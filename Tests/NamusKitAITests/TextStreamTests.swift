@@ -1,11 +1,8 @@
 import Testing
 @testable import NamusKitAI
 
-@Suite struct TextStreamTests {
-    private enum Elsewhere: Error {
-        case failed
-    }
-
+@Suite(.timeLimit(.minutes(1)))
+struct TextStreamTests {
     private func stream(_ snapshots: [String], endingWith error: (any Error)? = nil) -> TextStream {
         let (base, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
         for snapshot in snapshots {
@@ -39,7 +36,7 @@ import Testing
             try await stream([], endingWith: CancellationError()).collect()
         }
         await #expect(throws: AIError.generationFailed) {
-            try await stream(["Partial"], endingWith: Elsewhere.failed).collect()
+            try await stream(["Partial"], endingWith: FixtureError.offline).collect()
         }
     }
 

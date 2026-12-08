@@ -1,7 +1,7 @@
 import Testing
 @testable import NamusKitAI
 
-@Suite struct PromptTemplateTests {
+struct PromptTemplateTests {
     /// Placeholders are listed once each, in the order they first appear; spaces just inside the braces are allowed.
     @Test func placeholdersAreListedOnceInOrder() throws {
         let template = try PromptTemplate("Reply to {{ sender }} about {{topic}}. Sign off to {{sender}}.")
@@ -86,20 +86,18 @@ import Testing
     }
 
     /// Control characters are removed from values; tabs and newlines stay, and every line break becomes a newline.
-    @Test func controlCharactersAreRemovedFromValues() throws {
+    @Test(arguments: [
+        ("a\u{0}b\u{7}c", "abc"),
+        ("\u{1B}[31mred", "[31mred"),
+        ("a\tb\nc", "a\tb\nc"),
+        ("one\r\ntwo\rthree", "one\ntwo\nthree"),
+        ("\r\r\n", "\n\n"),
+        ("a\u{85}b\u{2028}c\u{2029}d", "a\nb\nc\nd"),
+        ("café 👨‍👩‍👧 नमस्ते", "café 👨‍👩‍👧 नमस्ते")
+    ])
+    func controlCharactersAreRemovedFromValues(value: String, expected: String) throws {
         let template = try PromptTemplate("<{{value}}>")
-        let cases: [(value: String, expected: String)] = [
-            ("a\u{0}b\u{7}c", "abc"),
-            ("\u{1B}[31mred", "[31mred"),
-            ("a\tb\nc", "a\tb\nc"),
-            ("one\r\ntwo\rthree", "one\ntwo\nthree"),
-            ("\r\r\n", "\n\n"),
-            ("a\u{85}b\u{2028}c\u{2029}d", "a\nb\nc\nd"),
-            ("café 👨‍👩‍👧 नमस्ते", "café 👨‍👩‍👧 नमस्ते")
-        ]
-        for (value, expected) in cases {
-            #expect(try template.filled(with: ["value": value]) == "<\(expected)>", "\(value.debugDescription)")
-        }
+        #expect(try template.filled(with: ["value": value]) == "<\(expected)>")
     }
 
     /// The template's own text is never changed, control characters and all.

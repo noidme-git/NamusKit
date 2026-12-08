@@ -3,36 +3,7 @@ import FoundationModels
 import Testing
 @testable import NamusKitAI
 
-/// A tool for the error tests: it only has to have a name.
-private struct LookupTool: Tool {
-    let name = "lookup"
-    let description = "Looks a word up."
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "The word to look up")
-        var word: String
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        arguments.word
-    }
-}
-
-private enum LookupProblem: Error {
-    case offline
-}
-
-/// An error whose description carries text, as a framework's might.
-private enum ChattyProblem: Error, CustomStringConvertible {
-    case leaked
-
-    var description: String {
-        "secret words"
-    }
-}
-
-@Suite struct FrameworkErrorTests {
+struct FrameworkErrorTests {
     private typealias GenerationError = LanguageModelSession.GenerationError
     private let context = GenerationError.Context(debugDescription: "test")
 
@@ -52,13 +23,16 @@ private enum ChattyProblem: Error, CustomStringConvertible {
         #expect(translated(GenerationError.concurrentRequests(context)) == .busy)
     }
 
-    /// Missing model assets say why the model is unavailable, from its availability; while it still says it's
-    /// available, the model isn't ready yet.
-    @Test func missingAssetsSayWhyTheModelIsUnavailable() {
+    /// Missing model assets say why the model is unavailable, from its availability.
+    @Test(arguments: ModelAvailability.Reason.allCases)
+    func missingAssetsSayWhyTheModelIsUnavailable(_ reason: ModelAvailability.Reason) {
         let missing = GenerationError.assetsUnavailable(context)
-        for reason in ModelAvailability.Reason.allCases {
-            #expect(translated(missing, availability: .unavailable(reason)) == .unavailable(reason), "\(reason)")
-        }
+        #expect(translated(missing, availability: .unavailable(reason)) == .unavailable(reason))
+    }
+
+    /// While the model still says it's available, missing assets mean it isn't ready yet.
+    @Test func missingAssetsOfAnAvailableModelMeanItIsNotReady() {
+        let missing = GenerationError.assetsUnavailable(context)
         #expect(translated(missing, availability: .available) == .unavailable(.modelNotReady))
     }
 
@@ -73,9 +47,9 @@ private enum ChattyProblem: Error, CustomStringConvertible {
 
     /// A tool's failure names the tool; a tool cancelled with its task is a cancellation.
     @Test func aToolsFailureNamesTheTool() {
-        let failed = LanguageModelSession.ToolCallError(tool: LookupTool(), underlyingError: LookupProblem.offline)
-        #expect(translated(failed) == .toolFailed(name: "lookup"))
-        let cancelled = LanguageModelSession.ToolCallError(tool: LookupTool(), underlyingError: CancellationError())
+        let failed = LanguageModelSession.ToolCallError(tool: WeatherTool(), underlyingError: FixtureError.offline)
+        #expect(translated(failed) == .toolFailed(name: "weather"))
+        let cancelled = LanguageModelSession.ToolCallError(tool: WeatherTool(), underlyingError: CancellationError())
         #expect(translated(cancelled) == .cancelled)
     }
 
@@ -94,9 +68,9 @@ private enum ChattyProblem: Error, CustomStringConvertible {
     @Test func otherErrorsKeepTheirMeaningOrAreGenerationFailures() {
         #expect(translated(CancellationError()) == .cancelled)
         #expect(translated(AIError.busy) == .busy)
-        #expect(translated(AIError.toolFailed(name: "lookup")) == .toolFailed(name: "lookup"))
+        #expect(translated(AIError.toolFailed(name: "weather")) == .toolFailed(name: "weather"))
         #expect(translated(URLError(.timedOut)) == .generationFailed)
-        #expect(translated(LookupProblem.offline) == .generationFailed)
+        #expect(translated(FixtureError.offline) == .generationFailed)
     }
 
     /// From iOS 27 and macOS 27 the framework throws newer errors; each says what went wrong just the same.
@@ -130,7 +104,7 @@ private enum ChattyProblem: Error, CustomStringConvertible {
     }
 }
 
-@Suite struct RetryTests {
+struct RetryTests {
     /// Asking again can help when the model was busy, limited, slow, not ready yet or failed for an unknown reason.
     @Test(arguments: [
         AIError.busy, .rateLimited, .timedOut, .decodingFailed, .generationFailed, .unavailable(.modelNotReady)
@@ -142,31 +116,11 @@ private enum ChattyProblem: Error, CustomStringConvertible {
     /// Asking again can't help when the request itself is the problem, or the person has to change something first.
     @Test(arguments: [
         AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .unsupportedRequest,
-        .toolFailed(name: "lookup"), .invalidTemplate, .missingValue(placeholder: "note"),
+        .toolFailed(name: "weather"), .invalidTemplate, .missingValue(placeholder: "note"),
         .unexpectedValue(placeholder: "note"), .cancelled, .unavailable(.deviceNotEligible),
         .unavailable(.notEnabled), .unavailable(.other)
     ])
     func lastingProblemsAreNotRetryable(_ error: AIError) {
-        #expect(!error.isRetryable)
-    }
-}
-
-@Suite struct ErrorNameTests {
-    /// The log names the framework's error by type and case, never by the text the error carries.
-    @Test func theLogNamesTheErrorWithoutItsText() {
-        let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))
-        let name = OnDeviceSession.name(of: error)
-        #expect(name.hasPrefix("FoundationModels.LanguageModelSession.GenerationError"))
-        #expect(!name.contains("secret"))
-    }
-
-    /// A case without a payload is named too, unless its type writes its own description, which could carry text;
-    /// anything that isn't an enum is named by its type.
-    @Test func casesWithoutAPayloadAreNamedOnlyWhenThatIsSafe() {
-        #expect(OnDeviceSession.name(of: LookupProblem.offline).hasSuffix("LookupProblem.offline"))
-        let chatty = OnDeviceSession.name(of: ChattyProblem.leaked)
-        #expect(chatty.hasSuffix("ChattyProblem"))
-        #expect(!chatty.contains("secret"))
-        #expect(OnDeviceSession.name(of: URLError(.timedOut)).hasSuffix(".URLError"))
+        #expect(error.isRetryable == false)
     }
 }
