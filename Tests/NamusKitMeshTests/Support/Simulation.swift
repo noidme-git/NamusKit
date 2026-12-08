@@ -1,13 +1,14 @@
 import Foundation
 import NamusKitIdentity
 @testable import NamusKitMesh
+import NamusKitTesting
 import Testing
 
 /// Several mesh nodes on one timeline, joined by links the test lays out, with every datagram delivered at once and
 /// in order unless the test loses it.
 ///
 /// It drives ``Node`` directly, the logic ``Mesh`` runs, so scenarios are synchronous and repeat exactly: time moves
-/// only in ``advance(by:)``, and each node's random numbers come from its own seed.
+/// only in ``advance(by:)``, and each node's random numbers come from its own seed, counted on from `firstSeed`.
 struct Simulation {
     struct Device {
         var node: Node
@@ -16,6 +17,8 @@ struct Simulation {
         var clockOffset: Duration
         /// The messages it has delivered, in order.
         var messages: [Mesh.Message] = []
+        /// How many times its peers have changed.
+        var peerChanges = 0
     }
 
     struct Connection {
@@ -33,7 +36,12 @@ struct Simulation {
     private(set) var datagramCount = 0
     /// Decides whether a datagram written by one device to another is lost.
     var isLost: (_ from: Int, _ to: Int, _ datagram: Data) -> Bool = { _, _, _ in false }
-    private var nextSeed: UInt64 = 1
+    private var nextSeed: UInt64
+
+    /// An empty simulation whose devices take seeds from `firstSeed` on.
+    init(firstSeed: UInt64 = 1) {
+        nextSeed = firstSeed
+    }
 
     // MARK: Layout
 
@@ -49,7 +57,7 @@ struct Simulation {
             identity: identity,
             announcement: announcement,
             policy: policy,
-            random: .seeded(nextSeed),
+            random: SeededRandomNumberGenerator(seed: nextSeed),
             log: .disabled
         )
         nextSeed += 1
@@ -83,6 +91,11 @@ struct Simulation {
         for (first, second) in zip(indices, indices.dropFirst()) {
             connect(first, second, maximumDatagramLength: maximumDatagramLength)
         }
+    }
+
+    /// Sets how far a device's date is from the simulation's, as when its clock is corrected.
+    mutating func setClockOffset(_ offset: Duration, of index: Int) {
+        devices[index].clockOffset = offset
     }
 
     /// Closes a connection on both sides.
@@ -204,6 +217,10 @@ struct Simulation {
     }
 
     private mutating func collectOutputs(of index: Int) {
-        devices[index].messages += devices[index].node.takeOutputs().messages
+        let outputs = devices[index].node.takeOutputs()
+        devices[index].messages += outputs.messages
+        if outputs.peersChanged {
+            devices[index].peerChanges += 1
+        }
     }
 }

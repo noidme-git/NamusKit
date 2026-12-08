@@ -18,36 +18,41 @@ extension Mesh {
         /// A packet that arrives asking for more hops is held to this.
         public var maximumHops: Int
 
-        /// How often the mesh announces this device to every peer it can reach, so they know it's still there.
+        /// How often the mesh announces this device to every peer it can reach, so they know it's still there. At least
+        /// one second.
         ///
         /// Each announce goes a little earlier or later, at random by up to a tenth of the interval, so devices that
         /// started together don't announce together. A device also announces itself at once to each new link.
         public var announceInterval: Duration
 
-        /// How long a peer that isn't linked directly stays known after its last announce.
+        /// How long a peer stays known after its last announce while no link leads straight to it. Never shorter than
+        /// ``announceInterval``.
         ///
         /// Keep it several ``announceInterval``s long, so one or two lost announces don't make a peer drop out. A
-        /// peer linked directly stays while its link is open; one whose last link closes leaves at once, and comes
-        /// back with its next announce if other devices still reach it.
+        /// peer linked directly stays while its link is open. When its last link closes it stays this long too, as
+        /// other devices may still reach it, unless its next announce comes and keeps it.
         public var peerTimeout: Duration
 
-        /// How long this device keeps a peer ID before it takes a new random one; nil keeps one per ``Mesh/start()``.
+        /// How long this device keeps a peer ID before it takes a new one; nil keeps one per ``Mesh/start()``. At least
+        /// one second.
         ///
         /// The peer ID is the short address in every packet's header. Changing it keeps an observer from linking
         /// packets sent far apart in time by their header alone. It doesn't hide the device: announces carry its
         /// public identity, which doesn't change. Packets sent to the old ID are still taken for a ``peerTimeout``.
         public var peerIDLifetime: Duration?
 
-        /// How far a packet's timestamp may be from this device's clock, either way, before the packet is dropped.
+        /// How far a packet's timestamp may be from this device's clock, either way, before the packet is dropped. At
+        /// least one second.
         ///
         /// It bounds how long packets are remembered to drop their copies: a copy that comes later than this is
         /// dropped as stale. Allow for devices whose clocks are a little apart.
         public var packetLifetime: Duration
 
-        /// How long a relay waits, at random within this range, before it sends a packet on.
+        /// How long a relay waits, at random within this range, before it sends a packet on. Negative bounds count as
+        /// zero.
         ///
-        /// The wait spreads relays out, and lets a device that hears a copy from a neighbour first skip its own relay
-        /// when it has more than two neighbours. A range of zero relays at once.
+        /// The wait spreads relays out, and lets a device leave out the neighbours it hears a copy from first: when
+        /// every neighbour it would send to has sent it a copy, it skips its relay. A range of zero relays at once.
         public var relayDelay: ClosedRange<Duration>
 
         /// The lowest chance, from 0 to 1, that a device relays a broadcast it receives.
@@ -58,21 +63,30 @@ extension Mesh {
         public var minimumRelayProbability: Double
 
         /// How long a message split into fragments may wait for its next fragment before what has arrived is
-        /// dropped.
+        /// dropped. At least one second.
         public var fragmentTimeout: Duration
 
-        /// The longest message payload the mesh sends or accepts, in bytes.
+        /// The longest message payload the mesh sends or accepts, in bytes. Negative counts as zero.
         ///
         /// A message longer than a link's datagrams is split into fragments, and each device on the way holds the
         /// fragments until the whole message has arrived. This bounds that memory.
         public var maximumMessageLength: Int
 
-        /// How many bytes may wait to be written on one link before the mesh drops the least urgent.
+        /// How many bytes may wait to be written on one link before the mesh drops the least urgent. At least 512,
+        /// the longest Bluetooth datagram.
         ///
         /// Announces go first, then this device's own messages, then the packets it relays. When a link's queue is
         /// full, relayed packets that haven't started are dropped to make room for more urgent ones; a send that
         /// still doesn't fit is refused.
         public var linkQueueCapacity: Int
+
+        /// The most peers the mesh keeps track of at once. At least 1.
+        ///
+        /// Identities cost nothing to make, so this bounds what one device announcing many of them can make the mesh
+        /// hold. When it's full, a new peer takes the place of the farthest peer not linked directly, the one heard
+        /// longest ago among equals, or is left out when it's farther than all of them. Peers linked directly always
+        /// stay.
+        public var maximumPeers: Int
 
         /// Creates a policy; each value defaults to the standard one.
         public init(
@@ -85,7 +99,8 @@ extension Mesh {
             minimumRelayProbability: Double = 0.5,
             fragmentTimeout: Duration = .seconds(30),
             maximumMessageLength: Int = 32 * 1024,
-            linkQueueCapacity: Int = 512 * 1024
+            linkQueueCapacity: Int = 512 * 1024,
+            maximumPeers: Int = 256
         ) {
             self.maximumHops = maximumHops
             self.announceInterval = announceInterval
@@ -97,10 +112,36 @@ extension Mesh {
             self.fragmentTimeout = fragmentTimeout
             self.maximumMessageLength = maximumMessageLength
             self.linkQueueCapacity = linkQueueCapacity
+            self.maximumPeers = maximumPeers
         }
 
         /// The standard policy.
         public static let standard = Policy()
+
+        /// This policy with every value inside the bounds its documentation states, as the mesh uses it.
+        func bounded() -> Policy {
+            var policy = self
+            let second = Duration.seconds(1)
+            policy.announceInterval = max(second, announceInterval)
+            policy.peerTimeout = max(policy.announceInterval, peerTimeout)
+            policy.peerIDLifetime = peerIDLifetime.map { max(second, $0) }
+            policy.packetLifetime = max(second, packetLifetime)
+            let lowestDelay = max(.zero, relayDelay.lowerBound)
+            policy.relayDelay = lowestDelay ... max(lowestDelay, relayDelay.upperBound)
+            policy.minimumRelayProbability = min(1, max(0, minimumRelayProbability))
+            policy.fragmentTimeout = max(second, fragmentTimeout)
+            policy.maximumMessageLength = max(0, maximumMessageLength)
+            policy.linkQueueCapacity = max(512, linkQueueCapacity)
+            policy.maximumPeers = max(1, maximumPeers)
+            return policy
+        }
+
+        /// ``packetLifetime`` in whole milliseconds, as packet timestamps count.
+        var packetLifetimeMilliseconds: UInt64 {
+            let components = packetLifetime.components
+            return UInt64(max(0, components.seconds)) * 1000
+                + UInt64(max(0, components.attoseconds) / 1_000_000_000_000_000)
+        }
 
         /// The hop limit packets start with and are held to.
         var hopLimit: UInt8 {
@@ -117,8 +158,7 @@ extension Mesh {
         /// The longest packet the mesh reassembles: the longest payload and its header and signature, or the longest
         /// announce.
         var maximumPacketLength: Int {
-            let longestAnnounce = Mesh.maximumAnnouncementLength + Packet.publicIdentityLength
-            return max(maximumMessageLength, longestAnnounce) + Packet.maximumOverhead
+            max(maximumMessageLength, AnnounceContent.maximumLength) + Packet.maximumOverhead
         }
     }
 }

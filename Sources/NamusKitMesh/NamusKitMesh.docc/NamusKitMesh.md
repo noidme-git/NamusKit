@@ -11,19 +11,25 @@ devices in one process for tests.
 
 - **Peers.** Each device announces its public identity, from NamusKitIdentity, with up to 512 bytes of the app's own,
   such as a display name. Announces are signed, so every ``Mesh/Peer`` has an identity that's been checked. A device's
-  address in packet headers is a short random peer ID that changes every
-  ``Mesh/Policy/peerIDLifetime``; peers are known by their identity's fingerprint, which doesn't.
+  address in packet headers is a short peer ID, derived from its key and a fresh random nonce, that changes every
+  ``Mesh/Policy/peerIDLifetime``: anyone can check that an ID is the announcing device's, so no other device can claim
+  it. Peers are known by their identity's fingerprint, which doesn't change. A peer is a neighbour only once it has
+  signed a challenge sent on its link, so a passed-on announce can't pose as one.
 - **Messages.** ``Mesh/broadcast(_:)`` sends to every device in reach, ``Mesh/send(_:to:)`` to one peer. Every message
-  is signed, and delivered only once its signature checks against its sender's announce.
-- **Relaying.** Every packet carries a hop limit and a random ID. Devices remember the IDs they've seen, so a copy
-  that comes back is dropped, and relay what's new after a random delay, until the hop limit runs out. In a dense
-  mesh each relays a broadcast only by chance, and skips its relay when it hears a neighbour's first. A packet for
-  one peer goes only over the link to it once it's a neighbour.
+  is signed, and delivered or relayed only once its signature checks against its sender's announce.
+- **Relaying.** Every packet carries a hop limit and a random ID. Devices remember the packets they've taken, so a
+  copy that comes back is dropped, and relay what's new after a random delay, until the hop limit runs out. A relay
+  leaves out the neighbours it has heard a copy from, and is called off when that's all of them. In a dense mesh each
+  device relays a broadcast only by chance. A packet for one peer goes only over the link to it once it's a
+  neighbour.
+- **Bounds.** The mesh holds at most ``Mesh/Policy/maximumPeers`` peers, a bounded number of packets it has seen,
+  relays waiting and messages waiting for their sender's announce, so a device announcing many identities or sending
+  junk can't make it grow without limit.
 - **Fragments.** A packet longer than a link's datagrams is split for that link and joined at its other end, so
   links of any length mix. Fragments that stop coming are dropped after ``Mesh/Policy/fragmentTimeout``.
 - **Write queues.** Each link has its own queue, written as fast as the radio takes datagrams. Announces go first,
   then this device's own messages, then relays, and a full queue drops relays first.
-- **State.** ``Mesh/states()`` reports whether Bluetooth is on and allowed, whether the mesh is scanning, and the
+- **State.** ``Mesh/stateUpdates()`` reports whether Bluetooth is on and allowed, whether the mesh is scanning, and the
   peers it reaches.
 
 The mesh carries messages to devices it reaches now. It doesn't keep them for devices out of reach, acknowledge
@@ -43,14 +49,14 @@ let mesh = Mesh(radio: radio, identity: identity, announcement: Data("Sam".utf8)
 await mesh.start()
 
 Task {
-    for await state in await mesh.states() {
+    for await state in mesh.stateUpdates() {
         showNearby(state.peers)          // each with .identity, .announcement and .hopCount
         showBluetooth(state.availability) // .poweredOff, .unauthorized, ...
     }
 }
 
 Task {
-    for await message in await mesh.messages() {
+    for await message in mesh.messages() {
         show(message.payload, from: message.sender)
     }
 }
@@ -72,10 +78,14 @@ let c = await airspace.makeRadio(maximumDatagramLength: 20) // an old device: ev
 await airspace.connect(a, b)
 await airspace.connect(b, c) // a reaches c only through b
 
-let alice = Mesh(radio: a, identity: Identity(), policy: policy, clock: testClock)
+let clock = ManualClock() // from NamusKitTesting
+let alice = Mesh(radio: a, identity: Identity(), policy: policy, clock: clock, now: { clock.date })
 ```
 
 Give the mesh a clock the test moves, so announces, relay delays and timeouts happen when the test says.
+
+Call ``Mesh/stop()`` when the app is done with a mesh. A mesh released while running stops its radio too, but only
+after it has gone.
 
 ## Topics
 

@@ -1,16 +1,17 @@
 import Foundation
 import NamusKitIdentity
 @testable import NamusKitMesh
+import NamusKitTesting
 import Testing
 
 /// Meshes on in-memory radios, as an app runs them: real actors and streams, with a test clock.
 @Suite(.timeLimit(.minutes(1)))
 struct MeshTests {
-    let clock = TestClock()
+    let clock = ManualClock(startDate: testStartDate)
     let airspace = InMemoryAirspace()
 
     func makeMesh(
-        on radio: InMemoryRadio,
+        on radio: some Mesh.Radio,
         identity: Identity = Identity(),
         announcement: Data = Data(),
         policy: Mesh.Policy = .immediateRelays,
@@ -24,14 +25,19 @@ struct MeshTests {
             policy: policy,
             clock: clock,
             now: { clock.date },
-            randomness: .seeded(seed),
+            random: SeededRandomNumberGenerator(seed: seed),
             log: .disabled
         )
     }
 
     /// Waits until `mesh` reaches at least `count` peers, or none when `count` is 0.
     func waitForPeers(_ count: Int, of mesh: Mesh) async -> Mesh.State? {
-        await first(in: await mesh.states()) { count == 0 ? $0.peers.isEmpty : $0.peers.count >= count }
+        await first(in: mesh.stateUpdates()) { count == 0 ? $0.peers.isEmpty : $0.peers.count >= count }
+    }
+
+    /// Waits until `mesh` has no neighbours left.
+    func waitForNoNeighbours(of mesh: Mesh) async -> Mesh.State? {
+        await first(in: mesh.stateUpdates()) { $0.neighbors.isEmpty }
     }
 
     @Test func twoMeshesInRangeFindEachOther() async throws {
@@ -65,7 +71,7 @@ struct MeshTests {
             makeMesh(on: radios[1], seed: 2),
             makeMesh(on: radios[2], seed: 3)
         ]
-        let received = await meshes[2].messages()
+        let received = meshes[2].messages()
         for mesh in meshes {
             await mesh.start()
         }
@@ -91,7 +97,7 @@ struct MeshTests {
         let bob = Identity()
         let meshA = makeMesh(on: radioA, seed: 1)
         let meshB = makeMesh(on: radioB, identity: bob, seed: 2)
-        let received = await meshB.messages()
+        let received = meshB.messages()
         await meshA.start()
         await meshB.start()
         _ = await waitForPeers(1, of: meshA)
@@ -114,7 +120,7 @@ struct MeshTests {
         await meshB.start()
         _ = await waitForPeers(1, of: meshA)
 
-        let states = await meshA.states()
+        let states = meshA.stateUpdates()
         await airspace.setAvailability(.poweredOff, of: radioA)
         let off = try #require(await first(in: states) { $0.availability == .poweredOff })
         #expect(off.peers.isEmpty)
@@ -131,12 +137,12 @@ struct MeshTests {
         await airspace.setAvailability(.unauthorized, of: radio)
         let mesh = makeMesh(on: radio, seed: 1)
         await mesh.start()
-        let state = try #require(await first(in: await mesh.states()) { $0.availability == .unauthorized })
+        let state = try #require(await first(in: mesh.stateUpdates()) { $0.availability == .unauthorized })
         #expect(state.isRunning)
         #expect(!state.isScanning)
     }
 
-    @Test func aMeshThatMovesOutOfRangeLeaves() async throws {
+    @Test func aMeshThatMovesOutOfRangeStopsBeingANeighbourAndLeavesAfterThePeerTimeout() async throws {
         let radioA = await airspace.makeRadio()
         let radioB = await airspace.makeRadio()
         await airspace.connect(radioA, radioB)
@@ -144,8 +150,11 @@ struct MeshTests {
         let meshB = makeMesh(on: radioB, seed: 2)
         await meshA.start()
         await meshB.start()
-        _ = await waitForPeers(1, of: meshA)
+        _ = await first(in: meshA.stateUpdates()) { $0.neighbors.count == 1 }
         await airspace.disconnect(radioA, radioB)
+        let away = try #require(await waitForNoNeighbours(of: meshA))
+        #expect(away.peers.count == 1, "another device may still reach it")
+        clock.advance(by: Mesh.Policy.standard.peerTimeout)
         #expect(await waitForPeers(0, of: meshA)?.peers.isEmpty == true)
     }
 
@@ -164,10 +173,48 @@ struct MeshTests {
         #expect(!stopped.isRunning)
         #expect(stopped.peers.isEmpty)
         await #expect(throws: MeshError.notRunning) { try await meshA.broadcast(Data([1])) }
-        #expect(await waitForPeers(0, of: meshB) != nil, "the other side sees the link close")
+        #expect(await waitForNoNeighbours(of: meshB) != nil, "the other side sees the link close")
 
         await meshA.start()
         #expect(await waitForPeers(1, of: meshA) != nil)
+    }
+
+    @Test func aStartStillWaitingOnTheRadioGivesWayToALaterStopAndStart() async throws {
+        let radioA = await airspace.makeRadio()
+        let radioB = await airspace.makeRadio()
+        await airspace.connect(radioA, radioB)
+        let held = HeldStartRadio(wrapping: radioA)
+        let meshA = makeMesh(on: held, seed: 1)
+        let meshB = makeMesh(on: radioB, seed: 2)
+        await meshB.start()
+
+        let firstStart = Task { await meshA.start() }
+        await held.waitForStarts(count: 1)
+        await meshA.stop()
+        let secondStart = Task { await meshA.start() }
+        await held.waitForStarts(count: 2)
+        // The later start's radio comes back first; the earlier one, whose events ended at the stop, comes back last
+        // and must not take the radio's events from the later one.
+        held.releaseLatestStart()
+        await secondStart.value
+        held.releaseLatestStart()
+        await firstStart.value
+        #expect(held.startCount == 2)
+        #expect(await waitForPeers(1, of: meshA) != nil)
+        try await meshA.broadcast(Data("still listening".utf8))
+    }
+
+    @Test func aMeshReleasedWhileRunningStopsItsRadio() async throws {
+        let radioA = await airspace.makeRadio()
+        let radioB = await airspace.makeRadio()
+        await airspace.connect(radioA, radioB)
+        let meshB = makeMesh(on: radioB, seed: 2)
+        await meshB.start()
+        var meshA: Mesh? = makeMesh(on: radioA, seed: 1)
+        await meshA?.start()
+        _ = await waitForPeers(1, of: meshB)
+        meshA = nil
+        #expect(await waitForNoNeighbours(of: meshB) != nil, "the released mesh's radio stopped")
     }
 
     @Test func sendingToAPeerOutOfReachFails() async throws {
@@ -190,8 +237,8 @@ struct MeshTests {
         await airspace.connect(radioA, radioB)
         let meshA = makeMesh(on: radioA, seed: 1)
         let meshB = makeMesh(on: radioB, seed: 2)
-        let inbox = await meshB.messages()
-        let otherInbox = await meshB.messages()
+        let inbox = meshB.messages()
+        let otherInbox = meshB.messages()
         await meshA.start()
         await meshB.start()
         _ = await waitForPeers(1, of: meshA)
@@ -213,7 +260,7 @@ struct MeshTests {
         _ = await waitForPeers(1, of: meshB)
         clock.advance(by: .seconds(1))
         try await meshA.setAnnouncement(Data("after".utf8))
-        let state = await first(in: await meshB.states()) { $0.peers.first?.announcement == Data("after".utf8) }
+        let state = await first(in: meshB.stateUpdates()) { $0.peers.first?.announcement == Data("after".utf8) }
         #expect(state != nil)
         await #expect(throws: MeshError.payloadTooLarge(length: 600, maximum: 512)) {
             try await meshA.setAnnouncement(.pattern(count: 600))

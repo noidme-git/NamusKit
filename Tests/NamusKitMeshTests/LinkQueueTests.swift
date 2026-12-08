@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitIdentity
 @testable import NamusKitMesh
 import Testing
 
@@ -70,7 +71,8 @@ import Testing
         #expect(taken2)
         let taken3 = queue.enqueue([bytes(4, count: 15)], urgency: .control)
         #expect(!taken3, "the started packet stays, and local isn't dropped")
-        let taken4 = queue.enqueue([bytes(5)], urgency: .relayed)
+        // 20 of the 30 bytes are queued: a relay one byte too big for the rest finds nothing it may drop.
+        let taken4 = queue.enqueue([bytes(5, count: 11)], urgency: .relayed)
         #expect(!taken4)
         let datagrams = drain(&queue)
         #expect(datagrams == [2, 3])
@@ -103,37 +105,47 @@ import Testing
 }
 
 @Suite struct SeenPacketsTests {
+    func key(_ id: UInt64, sender: UInt64 = 1) -> Packet.Key {
+        Packet.Key(sender: PeerID(rawValue: sender), id: id)
+    }
+
     @Test func aPacketIsNewOnlyOnceWithinItsLifetime() {
         var seen = SeenPackets(capacity: 10, lifetime: .seconds(240))
-        let isNew1 = seen.insert(1, at: .zero)
+        let isNew1 = seen.insert(key(1), at: .zero)
         #expect(isNew1)
-        let isNew2 = seen.insert(1, at: .seconds(239))
+        let isNew2 = seen.insert(key(1), at: .seconds(239))
         #expect(!isNew2)
-        #expect(seen.contains(1, at: .seconds(239)))
-        #expect(!seen.contains(1, at: .seconds(240)))
-        let isNew3 = seen.insert(1, at: .seconds(240))
+        #expect(seen.contains(key(1), at: .seconds(239)))
+        #expect(!seen.contains(key(1), at: .seconds(240)))
+        let isNew3 = seen.insert(key(1), at: .seconds(240))
         #expect(isNew3, "remembered for its lifetime only")
     }
 
-    @Test func aFloodPushesOutTheOldestIDs() {
+    @Test func anotherSendersPacketWithTheSameIDIsNew() {
+        var seen = SeenPackets(capacity: 10, lifetime: .seconds(240))
+        seen.insert(key(1, sender: 1), at: .zero)
+        #expect(!seen.contains(key(1, sender: 2), at: .zero))
+    }
+
+    @Test func aFloodPushesOutTheOldestKeys() {
         var seen = SeenPackets(capacity: 3, lifetime: .seconds(240))
         for id in UInt64(1) ... 5 {
-            let isNew = seen.insert(id, at: .zero)
+            let isNew = seen.insert(key(id), at: .zero)
             #expect(isNew)
         }
         #expect(seen.count == 3)
-        #expect(!seen.contains(1, at: .zero))
-        #expect(!seen.contains(2, at: .zero))
-        #expect(seen.contains(5, at: .zero))
+        #expect(!seen.contains(key(1), at: .zero))
+        #expect(!seen.contains(key(2), at: .zero))
+        #expect(seen.contains(key(5), at: .zero))
     }
 
     @Test func manyInsertionsKeepItBounded() {
         var seen = SeenPackets(capacity: 100, lifetime: .seconds(1))
         for id in UInt64(0) ..< 10_000 {
-            _ = seen.insert(id, at: .milliseconds(Int64(id)))
+            seen.insert(key(id), at: .milliseconds(Int64(id)))
         }
         #expect(seen.count <= 100)
-        #expect(seen.contains(9_999, at: .milliseconds(9_999)))
+        #expect(seen.contains(key(9_999), at: .milliseconds(9_999)))
     }
 }
 
@@ -149,6 +161,55 @@ import Testing
     @Test func theMinimumIsKeptBetweenZeroAndOne() {
         #expect(Mesh.Policy(minimumRelayProbability: 7).relayProbability(neighborCount: 30) == 1)
         #expect(Mesh.Policy(minimumRelayProbability: -1).relayProbability(neighborCount: 21) == 0.1)
+    }
+
+    @Test func valuesOutsideTheirBoundsAreHeldToThem() {
+        let policy = Mesh.Policy(
+            announceInterval: .zero,
+            peerTimeout: .seconds(-5),
+            peerIDLifetime: .milliseconds(1),
+            packetLifetime: .zero,
+            relayDelay: .milliseconds(-50) ... .milliseconds(-10),
+            minimumRelayProbability: 3,
+            fragmentTimeout: .zero,
+            maximumMessageLength: -1,
+            linkQueueCapacity: 10,
+            maximumPeers: 0
+        ).bounded()
+        #expect(policy.announceInterval == .seconds(1))
+        #expect(policy.peerTimeout == .seconds(1), "never shorter than the announce interval")
+        #expect(policy.peerIDLifetime == .seconds(1))
+        #expect(policy.packetLifetime == .seconds(1))
+        #expect(policy.relayDelay == .zero ... .zero)
+        #expect(policy.minimumRelayProbability == 1)
+        #expect(policy.fragmentTimeout == .seconds(1))
+        #expect(policy.maximumMessageLength == 0)
+        #expect(policy.linkQueueCapacity == 512)
+        #expect(policy.maximumPeers == 1)
+    }
+
+    @Test func valuesWithinTheirBoundsAreKept() {
+        #expect(Mesh.Policy.standard.bounded() == .standard)
+        var policy = Mesh.Policy.standard
+        policy.announceInterval = .seconds(30)
+        policy.peerTimeout = .seconds(20)
+        policy.peerIDLifetime = nil
+        let bounded = policy.bounded()
+        #expect(bounded.peerTimeout == .seconds(30))
+        #expect(bounded.peerIDLifetime == nil)
+    }
+
+    @Test func aNodeHoldsItsPolicyToItsBounds() {
+        var policy = Mesh.Policy.standard
+        policy.announceInterval = .zero
+        let node = Node(
+            identity: Identity(),
+            announcement: Data(),
+            policy: policy,
+            random: SystemRandomNumberGenerator(),
+            log: .disabled
+        )
+        #expect(node.policy.announceInterval == .seconds(1))
     }
 
     @Test func theHopLimitIsKeptBetweenOneAnd255() {

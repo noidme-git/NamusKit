@@ -4,6 +4,8 @@ import NamusKitIdentity
 
 // Sending packets: signing them, the relay chance and delay, which links each packet goes on, and the write queues.
 extension Node {
+    /// Relays a packet that came over `link` after a random delay, unless the hop limit or the relay chance says not
+    /// to.
     mutating func scheduleRelay(of packet: Packet, from link: Mesh.LinkID, at now: Moment) {
         guard packet.hopLimit > 1 else { return }
         if packet.recipient == nil {
@@ -13,22 +15,32 @@ extension Node {
         var relayed = packet
         relayed.hopLimit -= 1
         relayed.hopCount = packet.hopCount == .max ? .max : packet.hopCount + 1
-        let delay = random.duration(in: policy.relayDelay)
-        guard delay > .zero else {
-            sendRelay(relayed, from: link, at: now.elapsed)
+        let relay = ScheduledRelay(
+            due: now.elapsed + random.duration(in: policy.relayDelay),
+            packet: relayed,
+            skippedLinks: [link],
+            skippedPeers: links[link]?.peer.map { [$0] } ?? []
+        )
+        guard relay.due > now.elapsed else {
+            sendRelay(relay, at: now.elapsed)
             return
         }
         guard relays.count < Self.maximumScheduledRelays else {
             log.debug("Dropped a relay: too many waiting")
             return
         }
-        relays[packet.id] = ScheduledRelay(due: now.elapsed + delay, packet: relayed, ingress: link)
+        relays[packet.key] = relay
     }
 
-    mutating func sendRelay(_ packet: Packet, from ingress: Mesh.LinkID, at now: Duration) {
-        let destinations = targets(for: packet, excluding: ingress, at: now)
+    mutating func sendRelay(_ relay: ScheduledRelay, at now: Duration) {
+        let destinations = targets(
+            for: relay.packet,
+            skippingLinks: relay.skippedLinks,
+            peers: relay.skippedPeers,
+            at: now
+        )
         guard !destinations.isEmpty else { return }
-        if transmit(packet, on: destinations, urgency: .relayed) < destinations.count {
+        if transmit(relay.packet, on: destinations, urgency: .relayed) < destinations.count {
             log.debug("Dropped a relay on a full link")
         }
     }
@@ -48,22 +60,26 @@ extension Node {
         links.sorted { $0.value.order < $1.value.order }.map(\.key)
     }
 
-    /// The links a packet goes on: the link to its recipient when it's a neighbour, otherwise one link to each
-    /// neighbour but the one it came from. This device's own announces go on every link, so each binds to its peer.
-    func targets(for packet: Packet, excluding ingress: Mesh.LinkID?, at now: Duration) -> [Mesh.LinkID] {
-        let ingressPeer = ingress.flatMap { links[$0]?.peer }
+    /// The links a packet goes on, leaving out `skippedLinks` and the links to `skippedPeers` and to the peers bound
+    /// to `skippedLinks`: the link to its recipient when that's a neighbour, otherwise one link to each neighbour.
+    func targets(
+        for packet: Packet,
+        skippingLinks skippedLinks: Set<Mesh.LinkID>,
+        peers skippedPeers: Set<Fingerprint>,
+        at now: Duration
+    ) -> [Mesh.LinkID] {
+        let skipped = skippedPeers.union(skippedLinks.compactMap { links[$0]?.peer })
+        let open = orderedLinkIDs().filter { !skippedLinks.contains($0) }
         if let recipient = packet.recipient,
            let peer = peerTable.fingerprint(holding: recipient, at: now),
-           let direct = orderedLinkIDs().first(where: { links[$0]?.peer == peer }) {
-            return direct == ingress || peer == ingressPeer ? [] : [direct]
+           boundPeers.contains(peer) {
+            guard !skipped.contains(peer) else { return [] }
+            return open.first { links[$0]?.peer == peer }.map { [$0] } ?? []
         }
-        let isOwnAnnounce = packet.kind == .announce && packet.sender == peerID
         var reached: Set<Fingerprint> = []
-        return orderedLinkIDs().filter { id in
-            guard id != ingress else { return false }
+        return open.filter { id in
             guard let peer = links[id]?.peer else { return true }
-            guard peer != ingressPeer else { return false }
-            return isOwnAnnounce || reached.insert(peer).inserted
+            return !skipped.contains(peer) && reached.insert(peer).inserted
         }
     }
 
@@ -72,17 +88,23 @@ extension Node {
     mutating func transmit(_ packet: Packet, on targets: [Mesh.LinkID], urgency: LinkQueue.Urgency) -> Int {
         let bytes = packet.encoded()
         var taken = 0
-        for link in targets {
-            guard let length = links[link]?.maximumDatagramLength,
-                  let datagrams = Datagram.split(bytes, maximumLength: length, setID: random.next())
-            else { continue }
-            guard links[link]?.queue.enqueue(datagrams, urgency: urgency) == true else { continue }
+        for link in targets where enqueue(bytes, on: link, urgency: urgency) {
             taken += 1
-            if !outputs.readyLinks.contains(link) {
-                outputs.readyLinks.append(link)
-            }
         }
         return taken
+    }
+
+    /// Queues a frame on `link`, split to the link's length; returns whether the link's queue took it.
+    @discardableResult
+    mutating func enqueue(_ frame: Data, on link: Mesh.LinkID, urgency: LinkQueue.Urgency) -> Bool {
+        guard let length = links[link]?.maximumDatagramLength,
+              let datagrams = Datagram.split(frame, maximumLength: length, setID: random.next()),
+              links[link]?.queue.enqueue(datagrams, urgency: urgency) == true
+        else { return false }
+        if !outputs.readyLinks.contains(link) {
+            outputs.readyLinks.append(link)
+        }
+        return true
     }
 
     /// Makes a packet from this device under its current peer ID, signs it, and notes it as seen, so its copies
@@ -96,7 +118,7 @@ extension Node {
         var packet = Packet(
             kind: kind,
             id: random.next(),
-            timestamp: now.timestamp,
+            timestamp: nextTimestamp(at: now),
             sender: peerID,
             recipient: recipient,
             hopLimit: policy.hopLimit
@@ -106,7 +128,20 @@ extension Node {
         } catch {
             throw .signingFailed
         }
-        _ = seen.insert(packet.id, at: now.elapsed)
+        seen.insert(packet.key, at: now.elapsed)
         return packet
+    }
+
+    /// The timestamp for the next packet: the device's clock, but never at or behind the last one while that's within
+    /// a packet lifetime ahead of the clock.
+    ///
+    /// Peers order a device's announces by timestamp, so one that went back, as when the clock is corrected after
+    /// running ahead, would be taken for an old announce until the clock caught up. A last timestamp further ahead
+    /// than a packet lifetime was stale to peers anyway, so the clock takes over at once.
+    mutating func nextTimestamp(at now: Moment) -> UInt64 {
+        let clock = now.timestamp
+        let isClockBehind = lastTimestamp >= clock && lastTimestamp - clock < policy.packetLifetimeMilliseconds
+        lastTimestamp = isClockBehind ? lastTimestamp + 1 : clock
+        return lastTimestamp
     }
 }

@@ -195,7 +195,7 @@ import Testing
 
     // MARK: Flood control
 
-    @Test func inACrowdADeviceSkipsTheRelayANeighbourAlreadyMade() throws {
+    @Test func inACrowdEachRelaySkipsTheNeighboursItHeardFrom() throws {
         var policy = Mesh.Policy.standard
         policy.minimumRelayProbability = 1
         var mesh = Simulation()
@@ -212,8 +212,9 @@ import Testing
         for device in devices.dropFirst() {
             #expect(mesh.payloads(of: device) == [Data("crowd".utf8)])
         }
-        // The sender writes 5; the first relay writes 4; everyone else hears that relay before their own is due.
-        #expect(mesh.datagramCount - before == 9)
+        // The sender writes 5. Each relay then leaves out the neighbours it has heard a copy from: 4, 3, 2, 1, and
+        // the last device, which has heard from everyone, calls its relay off.
+        #expect(mesh.datagramCount - before == 15)
         #expect(mesh.devices.allSatisfy { $0.node.scheduledRelayCount == 0 })
     }
 
@@ -233,27 +234,12 @@ import Testing
 
     // MARK: Coming and going
 
-    @Test func aDeviceThatMovesAwayLeavesItsNeighbourAtOnceAndOthersAfterTheTimeout() {
-        var mesh = Simulation()
-        let devices = mesh.addDevices(3)
-        mesh.connect(devices[0], devices[1])
-        let farLink = mesh.connect(devices[1], devices[2])
-        mesh.advance(by: interval * 1.2)
-        #expect(mesh.peer(of: 0, for: 2) != nil)
-        mesh.disconnect(farLink)
-        #expect(mesh.peer(of: 1, for: 2) == nil)
-        #expect(mesh.peer(of: 0, for: 2) != nil, "device 0 hasn't heard yet")
-        mesh.advance(by: Mesh.Policy.standard.peerTimeout)
-        #expect(mesh.peer(of: 0, for: 2) == nil)
-        #expect(mesh.peer(of: 0, for: 1) != nil, "a neighbour stays while its link is open")
-    }
-
-    @Test func aDeviceThatComesBackIsKnownAgain() {
+    @Test func aDeviceThatComesBackIsANeighbourAgain() {
         var mesh = Simulation()
         let devices = mesh.addDevices(2)
         let link = mesh.connect(devices[0], devices[1])
         mesh.disconnect(link)
-        #expect(mesh.peers(of: devices[0]).isEmpty)
+        #expect(mesh.peer(of: devices[0], for: devices[1])?.isNeighbor == false)
         mesh.connect(devices[0], devices[1])
         #expect(mesh.peer(of: devices[0], for: devices[1])?.hopCount == 1)
     }

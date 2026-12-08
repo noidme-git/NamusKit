@@ -3,7 +3,7 @@ import NamusKitIdentity
 @testable import NamusKitMesh
 import Testing
 
-/// How a node takes announces: who it believes, and what it refuses.
+/// How a node takes announces and link proofs: who it believes, and what it refuses.
 @Suite struct NodeAnnounceTests: TwoNodeTesting {
     let alice = Identity()
     let bob = Identity()
@@ -19,37 +19,35 @@ import Testing
         #expect(peer.hopCount == 1)
         #expect(peer.isNeighbor)
         #expect(aliceNode.peers.map(\.identity) == [bob.publicIdentity])
+        #expect(aliceNode.peers.first?.isNeighbor == true)
         let outputs1 = aliceNode.takeOutputs()
         #expect(outputs1.peersChanged)
         let outputs2 = bobNode.takeOutputs()
         #expect(outputs2.peersChanged)
     }
 
-    @Test func anAnnounceWithABadSignatureIsDropped() {
+    @Test func anAnnounceWithABadSignatureIsDropped() throws {
         var aliceNode = makeNode(alice, seed: 1)
         var bobNode = makeNode(bob, seed: 2)
         aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
         bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        var datagram = drain(&aliceNode, aliceLink)[0]
+        var datagram = try #require(drain(&aliceNode, aliceLink).last, "the challenge, then the announce")
         datagram[datagram.count - 1] ^= 1
         bobNode.receive(datagram, over: bobLink, at: moment())
         #expect(bobNode.peers.isEmpty)
     }
 
-    @Test func anAnnounceClaimingAnotherPeersIDIsRefused() throws {
-        var (aliceNode, bobNode) = linkedPair()
+    @Test func aThirdIdentityCannotClaimAPeerIDBeforeItsHolderAnnounces() throws {
+        var aliceNode = makeNode(alice, announcement: Data("Alice".utf8), seed: 1)
+        var bobNode = makeNode(bob, seed: 2)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        // Mallory signs an announce for Alice's new peer ID and gets it to Bob before Alice's own.
         let mallory = Identity()
-        var forged = Packet(
-            kind: .announce,
-            id: 999,
-            timestamp: moment().timestamp + 1,
-            sender: aliceNode.peerID,
-            recipient: nil,
-            hopLimit: 7
-        )
-        let content = AnnounceContent(identity: mallory.publicIdentity, announcement: Data())
-        try forged.sign(content.encoded(), with: mallory.signingKey)
-        bobNode.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
+        let claim = try forgedAnnounce(by: mallory, claiming: aliceNode.peerID, at: moment())
+        bobNode.receive(claim, over: bobLink, at: moment())
+        #expect(bobNode.peers.isEmpty, "the ID isn't derived from Mallory's key")
+        exchange(&aliceNode, aliceLink, &bobNode, bobLink, at: moment())
         #expect(bobNode.peers.map(\.identity) == [alice.publicIdentity])
         try aliceNode.send(Data("still me".utf8), to: nil, at: moment())
         deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
@@ -57,19 +55,78 @@ import Testing
         #expect(outputs.messages.map(\.sender) == [alice.publicIdentity])
     }
 
+    @Test func anAnnounceWhoseNonceDoesNotGiveItsPeerIDIsDropped() throws {
+        var bobNode = makeNode(bob, seed: 2)
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        let nonce = Data(repeating: 1, count: PeerID.nonceLength)
+        let honestID = PeerID(verifyingKey: alice.publicIdentity.verifyingKey, nonce: nonce)
+        let wrongID = PeerID(rawValue: honestID.rawValue ^ 1)
+        let wrong = try forgedAnnounce(by: alice, claiming: wrongID, nonce: nonce, id: 1, at: moment())
+        bobNode.receive(wrong, over: bobLink, at: moment())
+        #expect(bobNode.peers.isEmpty)
+        let honest = try forgedAnnounce(by: alice, claiming: honestID, nonce: nonce, id: 2, at: moment())
+        bobNode.receive(honest, over: bobLink, at: moment())
+        #expect(bobNode.peers.map(\.identity) == [alice.publicIdentity])
+    }
+
+    @Test func anAnnounceReplayedWithNoHopsDoesNotTieALinkToItsSender() throws {
+        var aliceNode = makeNode(alice, seed: 1)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        let aliceAnnounce = try #require(drain(&aliceNode, aliceLink).last)
+        // Mallory's link to Bob: Mallory passes Alice's announce on as it came, its hop count still 0.
+        var bobNode = makeNode(bob, seed: 2)
+        let malloryLink = Mesh.LinkID.random()
+        let otherLink = Mesh.LinkID.random()
+        bobNode.openLink(malloryLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(otherLink, maximumDatagramLength: 512, at: moment())
+        _ = drain(&bobNode, malloryLink)
+        _ = drain(&bobNode, otherLink)
+        bobNode.receive(aliceAnnounce, over: malloryLink, at: moment())
+        let peer = try #require(bobNode.peers.first { $0.identity == alice.publicIdentity })
+        #expect(!peer.isNeighbor, "Alice never answered the challenge on Mallory's link")
+        #expect(peer.hopCount == 2)
+        #expect(bobNode.links[malloryLink]?.peer == nil)
+        // A message for Alice doesn't go over Mallory's link alone.
+        _ = drain(&bobNode, otherLink)
+        try bobNode.send(Data("for Alice".utf8), to: alice.fingerprint, at: moment())
+        let sent = drain(&bobNode, otherLink)
+        #expect(!sent.isEmpty)
+    }
+
+    @Test func aLinkIsTiedOnlyToTheIdentityThatAnswersItsOwnChallenge() throws {
+        var bobNode = makeNode(bob, seed: 2)
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        _ = drain(&bobNode, bobLink)
+        // Mallory answers a challenge of her own making rather than the one Bob sent.
+        let mallory = Identity()
+        let otherChallenge = LinkChallenge(nonce: Data(repeating: 9, count: LinkChallenge.nonceLength))
+        let wrongProof = try LinkProof(answering: otherChallenge, as: mallory)
+        bobNode.receive(Datagram.packet(wrongProof.encoded()).encoded(), over: bobLink, at: moment())
+        #expect(bobNode.links[bobLink]?.peer == nil)
+        let challenge = try #require(bobNode.links[bobLink]?.challenge)
+        let proof = try LinkProof(answering: challenge, as: mallory)
+        bobNode.receive(Datagram.packet(proof.encoded()).encoded(), over: bobLink, at: moment())
+        #expect(bobNode.links[bobLink]?.peer == mallory.fingerprint)
+    }
+
+    @Test func aNodeAnswersOneChallengePerLink() {
+        var bobNode = makeNode(bob, seed: 2)
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        _ = drain(&bobNode, bobLink)
+        for byte in UInt8(0) ..< 5 {
+            let challenge = LinkChallenge(nonce: Data(repeating: byte, count: LinkChallenge.nonceLength))
+            bobNode.receive(Datagram.packet(challenge.encoded()).encoded(), over: bobLink, at: moment())
+        }
+        let proofs = drain(&bobNode, bobLink)
+        #expect(proofs.count == 1)
+    }
+
     @Test func aNodeIgnoresAnnouncesOfItsOwnIdentity() throws {
         var (_, bobNode) = linkedPair()
-        var echo = Packet(
-            kind: .announce,
-            id: 5,
-            timestamp: moment().timestamp,
-            sender: PeerID(rawValue: 77),
-            recipient: nil,
-            hopLimit: 7
-        )
-        let content = AnnounceContent(identity: bob.publicIdentity, announcement: Data())
-        try echo.sign(content.encoded(), with: bob.signingKey)
-        bobNode.receive(Datagram.packet(echo.encoded()).encoded(), over: bobLink, at: moment())
+        let nonce = Data(repeating: 3, count: PeerID.nonceLength)
+        let echoID = PeerID(verifyingKey: bob.publicIdentity.verifyingKey, nonce: nonce)
+        let echo = try forgedAnnounce(by: bob, claiming: echoID, nonce: nonce, id: 5, at: moment())
+        bobNode.receive(echo, over: bobLink, at: moment())
         #expect(bobNode.peers.map(\.identity) == [alice.publicIdentity])
     }
 
@@ -89,135 +146,26 @@ import Testing
             try aliceNode.setAnnouncement(.pattern(count: 513), at: moment())
         }
     }
-}
 
-/// How a node delivers messages: signatures, order, freshness, copies and limits.
-@Suite struct NodeMessageTests: TwoNodeTesting {
-    let alice = Identity()
-    let bob = Identity()
-    let aliceLink = Mesh.LinkID.random()
-    let bobLink = Mesh.LinkID.random()
-
-    @Test func aMessageThatOvertakesItsSendersAnnounceWaitsForIt() throws {
-        var aliceNode = makeNode(alice, seed: 1)
-        var bobNode = makeNode(bob, seed: 2)
-        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        let announce = drain(&aliceNode, aliceLink)
-        try aliceNode.send(Data("hi".utf8), to: nil, at: moment())
-        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
-        let outputs1 = bobNode.takeOutputs()
-        #expect(outputs1.messages.isEmpty)
-        #expect(bobNode.heldMessageCount == 1)
-        deliver(announce, to: &bobNode, over: bobLink, at: moment())
-        let outputs2 = bobNode.takeOutputs()
-        #expect(outputs2.messages.map(\.payload) == [Data("hi".utf8)])
-        #expect(bobNode.heldMessageCount == 0)
-    }
-
-    @Test func aHeldMessageWhoseSenderNeverAnnouncesIsDropped() throws {
-        var aliceNode = makeNode(alice, seed: 1)
-        var bobNode = makeNode(bob, seed: 2)
-        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        let announce = drain(&aliceNode, aliceLink)
-        try aliceNode.send(Data("hi".utf8), to: nil, at: moment())
-        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
-        #expect(bobNode.heldMessageCount == 1)
-        bobNode.advance(to: moment(Mesh.Policy.standard.announceInterval))
-        #expect(bobNode.heldMessageCount == 0)
-        deliver(announce, to: &bobNode, over: bobLink, at: moment(.seconds(16)))
-        let outputs = bobNode.takeOutputs()
-        #expect(outputs.messages.isEmpty)
-    }
-
-    @Test func aMessageSignedByAnotherKeyIsDroppedAndNotRelayed() throws {
-        var (aliceNode, bobNode) = linkedPair()
-        let mallory = Identity()
-        var forged = Packet(
-            kind: .message,
-            id: 1_234,
-            timestamp: moment().timestamp,
-            sender: aliceNode.peerID,
-            recipient: nil,
-            hopLimit: 7
-        )
-        try forged.sign(MessageContent.encoded(Data("from Alice, honest".utf8)), with: mallory.signingKey)
-        let carol = Mesh.LinkID.random()
-        bobNode.openLink(carol, maximumDatagramLength: 512, at: moment())
-        _ = drain(&bobNode, carol)
-        bobNode.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
-        let outputs = bobNode.takeOutputs()
-        #expect(outputs.messages.isEmpty)
-        let datagrams = drain(&bobNode, carol)
-        #expect(datagrams.isEmpty)
-    }
-
-    @Test func aPacketFarFromTheClockIsDroppedAsStale() throws {
-        var (aliceNode, bobNode) = linkedPair()
-        let lifetime = Mesh.Policy.standard.packetLifetime
-        try aliceNode.send(Data("late".utf8), to: nil, at: moment())
-        let late = drain(&aliceNode, aliceLink)
-        try aliceNode.send(Data("in time".utf8), to: nil, at: moment())
-        let inTime = drain(&aliceNode, aliceLink)
-        deliver(late, to: &bobNode, over: bobLink, at: moment(lifetime + .seconds(1)))
-        deliver(inTime, to: &bobNode, over: bobLink, at: moment(lifetime))
-        let outputs = bobNode.takeOutputs()
-        #expect(outputs.messages.map(\.payload) == [Data("in time".utf8)])
-    }
-
-    @Test func aCopyOfAPacketIsDeliveredOnce() throws {
-        var (aliceNode, bobNode) = linkedPair()
-        try aliceNode.send(Data("once".utf8), to: nil, at: moment())
-        let datagrams = drain(&aliceNode, aliceLink)
-        for datagram in datagrams + datagrams { bobNode.receive(datagram, over: bobLink, at: moment()) }
-        let outputs = bobNode.takeOutputs()
-        #expect(outputs.messages.count == 1)
-    }
-
-    @Test func aMessageForAnotherDeviceIsNotDeliveredHere() throws {
-        var (aliceNode, bobNode) = linkedPair()
-        var packet = Packet(
-            kind: .message,
-            id: 77,
-            timestamp: moment().timestamp,
-            sender: aliceNode.peerID,
-            recipient: PeerID(rawValue: 0xC0FFEE),
-            hopLimit: 7
-        )
-        try packet.sign(MessageContent.encoded(Data("for Carol".utf8)), with: alice.signingKey)
-        bobNode.receive(Datagram.packet(packet.encoded()).encoded(), over: bobLink, at: moment())
-        let outputs = bobNode.takeOutputs()
-        #expect(outputs.messages.isEmpty)
-    }
-
-    @Test func aMessageTooLargeForThePolicyIsRefused() {
-        var (aliceNode, _) = linkedPair()
-        let maximum = Mesh.Policy.standard.maximumMessageLength
-        #expect(throws: MeshError.payloadTooLarge(length: maximum + 1, maximum: maximum)) {
-            try aliceNode.send(.pattern(count: maximum + 1), to: nil, at: moment())
-        }
-    }
-
-    @Test func sendingNeedsARunningNodeALinkAndAKnownRecipient() {
-        var stopped = Node(identity: alice, announcement: Data(), policy: .standard, random: .seeded(1), log: .disabled)
-        #expect(throws: MeshError.notRunning) { try stopped.send(Data([1]), to: nil, at: moment()) }
-        var alone = makeNode(alice, seed: 1)
-        #expect(throws: MeshError.notConnected) { try alone.send(Data([1]), to: nil, at: moment()) }
-        var (aliceNode, _) = linkedPair()
-        #expect(throws: MeshError.peerUnreachable) {
-            try aliceNode.send(Data([1]), to: Identity().fingerprint, at: moment())
-        }
-    }
-
-    @Test func aFullLinkRefusesMoreThanItHolds() throws {
+    @Test func aFloodOfIdentitiesKeepsThePeerTableBoundedAndNeighboursStay() throws {
         var policy = Mesh.Policy.immediateRelays
-        policy.linkQueueCapacity = 600
-        var (aliceNode, _) = linkedPair(policy: policy)
-        try aliceNode.send(.pattern(count: 400), to: nil, at: moment())
-        #expect(throws: MeshError.congested) { try aliceNode.send(.pattern(count: 400), to: nil, at: moment()) }
-        _ = drain(&aliceNode, aliceLink)
-        try aliceNode.send(.pattern(count: 400), to: nil, at: moment())
+        policy.maximumPeers = 8
+        var (_, bobNode) = linkedPair(policy: policy)
+        for index in 0 ..< 50 {
+            let identity = Identity()
+            let nonce = Data(repeating: UInt8(index), count: PeerID.nonceLength)
+            let peerID = PeerID(verifyingKey: identity.publicIdentity.verifyingKey, nonce: nonce)
+            let announce = try forgedAnnounce(
+                by: identity,
+                claiming: peerID,
+                nonce: nonce,
+                id: UInt64(index),
+                at: moment()
+            )
+            bobNode.receive(announce, over: bobLink, at: moment())
+        }
+        #expect(bobNode.peers.count == 8)
+        #expect(bobNode.peers.contains { $0.identity == alice.publicIdentity && $0.isNeighbor })
     }
 }
 
@@ -227,6 +175,17 @@ import Testing
     let bob = Identity()
     let aliceLink = Mesh.LinkID.random()
     let bobLink = Mesh.LinkID.random()
+
+    @Test func aPeerIDIsDerivedFromTheKeyAndANewNonceEachTime() {
+        var policy = Mesh.Policy.immediateRelays
+        policy.peerIDLifetime = .seconds(600)
+        var node = makeNode(alice, policy: policy, seed: 1)
+        let first = node.peerID
+        #expect(first == PeerID(verifyingKey: alice.publicIdentity.verifyingKey, nonce: node.peerIDNonce))
+        node.advance(to: moment(.seconds(600)))
+        #expect(node.peerID != first)
+        #expect(node.peerID == PeerID(verifyingKey: alice.publicIdentity.verifyingKey, nonce: node.peerIDNonce))
+    }
 
     @Test func aNodeTakesANewPeerIDEveryLifetimeAndPeersFollow() throws {
         var policy = Mesh.Policy.immediateRelays
@@ -274,6 +233,18 @@ import Testing
         let outputs = aliceNode.takeOutputs()
         #expect(outputs.messages.map(\.payload) == [Data("to the new ID".utf8)])
     }
+
+    @Test func timestampsNeverGoBackWhileTheClockDoesALittle() {
+        var node = makeNode(alice, seed: 1)
+        let ahead = Moment(elapsed: .zero, date: testStartDate.addingTimeInterval(60))
+        let first = node.nextTimestamp(at: ahead)
+        let corrected = Moment(elapsed: .seconds(1), date: testStartDate.addingTimeInterval(1))
+        let second = node.nextTimestamp(at: corrected)
+        #expect(second == first + 1)
+        let farBack = Moment(elapsed: .seconds(2), date: testStartDate.addingTimeInterval(-3_600))
+        let third = node.nextTimestamp(at: farBack)
+        #expect(third == farBack.timestamp, "a clock far behind takes over at once")
+    }
 }
 
 /// What a node does as links open, close and stop.
@@ -283,15 +254,29 @@ import Testing
     let aliceLink = Mesh.LinkID.random()
     let bobLink = Mesh.LinkID.random()
 
-    @Test func aPeerWhoseOnlyLinkClosesLeavesAtOnce() {
-        var (aliceNode, bobNode) = linkedPair()
+    @Test func aPeerWhoseOnlyLinkClosesStaysUntilThePeerTimeout() throws {
+        var (_, bobNode) = linkedPair()
         _ = bobNode.takeOutputs()
         bobNode.closeLink(bobLink, at: moment(.seconds(1)))
-        #expect(bobNode.peers.isEmpty)
+        let peer = try #require(bobNode.peers.first)
+        #expect(!peer.isNeighbor)
+        #expect(peer.hopCount == 2)
         let outputs = bobNode.takeOutputs()
         #expect(outputs.peersChanged)
+        let timeout = Mesh.Policy.standard.peerTimeout
+        bobNode.advance(to: moment(.seconds(1) + timeout - .milliseconds(1)))
+        #expect(bobNode.peers.count == 1)
+        bobNode.advance(to: moment(.seconds(1) + timeout))
+        #expect(bobNode.peers.isEmpty)
+    }
+
+    @Test func whenTheRadioGoesOffEveryPeerLeavesAtOnce() {
+        var (aliceNode, _) = linkedPair()
+        _ = aliceNode.takeOutputs()
         aliceNode.closeAllLinks(at: moment(.seconds(1)))
         #expect(aliceNode.peers.isEmpty)
+        let outputs = aliceNode.takeOutputs()
+        #expect(outputs.peersChanged)
     }
 
     @Test func aLinkTooShortForFragmentsIsIgnored() {

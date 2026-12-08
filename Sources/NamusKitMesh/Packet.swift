@@ -1,10 +1,32 @@
+import CryptoKit
 import Foundation
 import NamusKitIdentity
 import NamusKitWire
 
-/// A device's short-lived address in packet headers: 8 random bytes, changed every ``Mesh/Policy/peerIDLifetime``.
+/// A device's short-lived address in packet headers: 8 bytes, changed every ``Mesh/Policy/peerIDLifetime``.
+///
+/// An ID is derived from the device's verifying key and a random nonce it picks for each ID, and the nonce travels in
+/// the signed announce. Anyone can check that an ID belongs to the key that announces it, so no other device can claim
+/// it, while the nonce keeps IDs before and after a change from being linked by their bytes.
 struct PeerID: Hashable, Sendable, CustomStringConvertible {
     let rawValue: UInt64
+
+    /// How many bytes of nonce an ID is derived from.
+    static let nonceLength = 16
+    private static let derivationLabel = Data("mesh-peer-id-v1".utf8)
+
+    init(rawValue: UInt64) {
+        self.rawValue = rawValue
+    }
+
+    /// The ID `key` holds with `nonce`: the first 8 bytes of SHA-256 over a label, the key and the nonce.
+    init(verifyingKey key: VerifyingKey, nonce: Data) {
+        var hash = SHA256()
+        hash.update(data: Self.derivationLabel)
+        hash.update(data: key.rawRepresentation)
+        hash.update(data: nonce)
+        rawValue = hash.finalize().prefix(8).reduce(0) { $0 << 8 | UInt64($1) }
+    }
 
     var description: String {
         String(rawValue, radix: 16)
@@ -53,6 +75,18 @@ struct Packet: Sendable, Hashable {
 
     /// The longest header with a recipient, plus the signature, a payload's length prefix, and a datagram's header.
     static let maximumOverhead = 36 + signatureLength + 4 + Datagram.headerLength
+
+    /// What tells one packet from another: its sender and its ID. Copies share it; a packet from another sender that
+    /// reuses the ID doesn't.
+    struct Key: Hashable, Sendable {
+        var sender: PeerID
+        var id: UInt64
+    }
+
+    /// The packet's key.
+    var key: Key {
+        Key(sender: sender, id: id)
+    }
 
     /// The body without its signature.
     var content: Data {
@@ -153,25 +187,36 @@ extension Packet {
     }
 }
 
-/// What an announce carries: who sends it, and what its app announces.
+/// What an announce carries: who sends it, the nonce its peer ID is derived from, and what its app announces.
 ///
 /// ```
-/// identity (65 bytes) | announcement length u16 | announcement
+/// identity (65 bytes) | nonce (16 bytes) | announcement length u16 | announcement
 /// ```
 struct AnnounceContent: Sendable, Hashable {
     var identity: PublicIdentity
+    var nonce: Data
     var announcement: Data
 
+    /// The longest announce content.
+    static let maximumLength = Packet.publicIdentityLength + PeerID.nonceLength + 2 + Mesh.maximumAnnouncementLength
+
+    /// The peer ID the announce's sender holds: the one its packets must carry.
+    var peerID: PeerID {
+        PeerID(verifyingKey: identity.verifyingKey, nonce: nonce)
+    }
+
     func encoded() -> Data {
-        var writer = ByteWriter(capacity: Packet.publicIdentityLength + 2 + announcement.count)
+        var writer = ByteWriter(capacity: Packet.publicIdentityLength + nonce.count + 2 + announcement.count)
         writer.write(identity.rawRepresentation)
+        writer.write(nonce)
         // The mesh keeps announcements to `Mesh.maximumAnnouncementLength`, well inside a two-byte length.
         try? writer.write(announcement, lengthPrefix: .uint16)
         return writer.data
     }
 
-    init(identity: PublicIdentity, announcement: Data) {
+    init(identity: PublicIdentity, nonce: Data, announcement: Data) {
         self.identity = identity
+        self.nonce = nonce
         self.announcement = announcement
     }
 
@@ -180,6 +225,7 @@ struct AnnounceContent: Sendable, Hashable {
         do {
             let identityBytes = try reader.readBytes(count: Packet.publicIdentityLength)
             identity = try PublicIdentity(rawRepresentation: identityBytes)
+            nonce = try reader.readBytes(count: PeerID.nonceLength)
             announcement = try reader.readBytes(lengthPrefix: .uint16)
             try reader.expectEnd()
         } catch {
@@ -208,15 +254,17 @@ enum MessageContent {
     }
 }
 
-/// One datagram on a link: a whole packet, or one fragment of a packet too long for the link.
+/// One datagram on a link: a whole frame, or one fragment of a frame too long for the link.
 ///
 /// ```
-/// version u8 (1) | type u8 (1 packet, 2 fragment) | packet
+/// version u8 (1) | type u8 (1 whole, 2 fragment) | frame
 /// version u8 (1) | type u8 (2) | set u64 | index u16 | count u16 | piece
 /// ```
 ///
-/// Fragments belong to a link: a device reassembles the packet, then relays it whole, split again for each link it
-/// goes on. So links of different lengths mix, and a lost fragment is sent again only over the link it was lost on.
+/// A frame's first byte says what it is: a packet's kind (1 announce, 2 message), or a frame that stays on its link
+/// (3 challenge, 4 proof; see ``LinkChallenge``). Fragments belong to a link: a device reassembles the frame, then
+/// relays a packet whole, split again for each link it goes on. So links of different lengths mix, and a lost fragment
+/// is sent again only over the link it was lost on.
 enum Datagram: Sendable, Hashable {
     case packet(Data)
     case fragment(Fragment)
@@ -274,9 +322,9 @@ enum Datagram: Sendable, Hashable {
         }
     }
 
-    /// The datagrams that carry `packet` over a link whose datagrams are at most `maximumLength` bytes: the packet
-    /// whole when it fits, otherwise its fragments. Nil when the link is too short for even one byte of a fragment,
-    /// or the packet would need more fragments than a count can say.
+    /// The datagrams that carry a frame over a link whose datagrams are at most `maximumLength` bytes: the frame whole
+    /// when it fits, otherwise its fragments. Nil when the link is too short for even one byte of a fragment, or the
+    /// frame would need more fragments than a count can say.
     static func split(_ packet: Data, maximumLength: Int, setID: UInt64) -> [Data]? {
         if packet.count + headerLength <= maximumLength {
             return [Datagram.packet(packet).encoded()]

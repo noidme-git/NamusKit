@@ -15,7 +15,7 @@ import NamusKitIdentity
 /// await mesh.start()
 ///
 /// Task {
-///     for await message in await mesh.messages() {
+///     for await message in mesh.messages() {
 ///         show(message.payload, from: message.sender)
 ///     }
 /// }
@@ -24,10 +24,10 @@ import NamusKitIdentity
 ///
 /// - **Peers.** Each device announces its public identity, with a little data of the app's, such as a name, when a
 ///   link opens and every ``Policy/announceInterval``. Announces are signed, and bind the device's short-lived peer
-///   ID, which changes every ``Policy/peerIDLifetime``, to its identity. Peers come and go in ``states()``.
+///   ID, which changes every ``Policy/peerIDLifetime``, to its identity. Peers come and go in ``stateUpdates()``.
 /// - **Relaying.** Every packet carries a hop limit and a random ID. Devices relay what they haven't seen, after a
-///   random delay, until the hop limit runs out; in a dense mesh each relays a broadcast only by chance. A packet for
-///   one peer goes straight to it when it's a neighbour.
+///   random delay, until the hop limit runs out, leaving out the neighbours they heard a copy from; in a dense mesh
+///   each relays a broadcast only by chance. A packet for one peer goes straight to it when it's a neighbour.
 /// - **Fragments.** A packet longer than a link's datagrams is split into fragments for that link, and joined again
 ///   by the device at its other end. Fragments that stop coming are dropped after ``Policy/fragmentTimeout``.
 /// - **Write queues.** Each link has a queue the radio writes from as fast as it takes datagrams. Announces go first,
@@ -54,9 +54,8 @@ public actor Mesh {
     private var armedDeadline: Duration?
     private var writers: [LinkID: Writer] = [:]
     private var writerTokens: UInt64 = 0
-    private var stateSubscribers: [UUID: AsyncStream<State>.Continuation] = [:]
-    private var messageSubscribers: [UUID: AsyncStream<Message>.Continuation] = [:]
-    private var lastState: State
+    private let stateFanOut: FanOut<State>
+    private let messageFanOut: FanOut<Message>
 
     /// Creates a mesh. It does nothing until ``start()``.
     ///
@@ -64,12 +63,14 @@ public actor Mesh {
     ///   - radio: The radio that finds nearby devices and carries datagrams to them.
     ///   - identity: Who this device is. Everything it sends is signed with this identity's signing key.
     ///   - announcement: What this device tells every device in reach about itself, such as a display name, at most
-    ///     ``maximumAnnouncementLength`` bytes; longer data is cut to that length. Peers see it in
-    ///     ``Peer/announcement``.
+    ///     ``maximumAnnouncementLength`` bytes. Peers see it in ``Peer/announcement``.
     ///   - policy: How the mesh announces, relays and bounds what it holds.
     ///   - clock: The clock that times announces, relays and timeouts.
     ///   - now: The date stamped on packets, which other devices compare with their own clocks.
     ///   - log: Where the mesh writes what happens, under the category "mesh", with peer IDs redacted.
+    ///
+    /// - Precondition: `announcement` is at most ``maximumAnnouncementLength`` bytes. A longer one is a programmer
+    ///   error, as it is for ``setAnnouncement(_:)``, which throws instead for announcements made at run time.
     public init(
         radio: some Radio,
         identity: Identity,
@@ -86,12 +87,12 @@ public actor Mesh {
             policy: policy,
             clock: clock,
             now: now,
-            randomness: .system,
+            random: SystemRandomNumberGenerator(),
             log: log
         )
     }
 
-    /// Creates a mesh whose random numbers come from `randomness`, for tests.
+    /// Creates a mesh whose random numbers come from `random`, such as a seeded generator in tests.
     init(
         radio: some Radio,
         identity: Identity,
@@ -99,37 +100,41 @@ public actor Mesh {
         policy: Policy,
         clock: some Clock<Duration>,
         now: @escaping @Sendable () -> Date,
-        randomness: Randomness,
+        random: some RandomNumberGenerator & Sendable,
         log: Log
     ) {
+        precondition(
+            announcement.count <= Self.maximumAnnouncementLength,
+            "An announcement is at most \(Self.maximumAnnouncementLength) bytes."
+        )
         var log = log
         log.category = "mesh"
         self.radio = radio
         self.log = log
         self.now = now
         timeline = Timeline(clock)
-        node = Node(
-            identity: identity,
-            announcement: Data(announcement.prefix(Self.maximumAnnouncementLength)),
-            policy: policy,
-            random: randomness,
-            log: log
+        node = Node(identity: identity, announcement: announcement, policy: policy, random: random, log: log)
+        stateFanOut = FanOut(
+            bufferingNewest: 1,
+            latest: State(availability: .unknown, isRunning: false, peers: [])
         )
-        lastState = State(availability: .unknown, isRunning: false, peers: [])
+        messageFanOut = FanOut(bufferingNewest: 1_024)
     }
 
+    /// Ends every stream, and stops the radio if the mesh is still running, so it doesn't go on scanning and
+    /// advertising for a mesh that's gone.
     deinit {
         radioTask?.cancel()
         timerTask?.cancel()
         for writer in writers.values {
             writer.task.cancel()
         }
-        for continuation in stateSubscribers.values {
-            continuation.finish()
+        if node.isRunning {
+            let radio = radio
+            Task { await radio.stop() }
         }
-        for continuation in messageSubscribers.values {
-            continuation.finish()
-        }
+        stateFanOut.finish()
+        messageFanOut.finish()
     }
 
     // MARK: Running
@@ -157,6 +162,9 @@ public actor Mesh {
     }
 
     /// Stops the radio and forgets every link, peer and packet in flight. Messages sent and not yet written are lost.
+    ///
+    /// Call it when the app is done with the mesh. A mesh released while running also stops its radio, but only after
+    /// it has gone, from a task of its own.
     public func stop() async {
         guard node.isRunning else { return }
         generation += 1
@@ -216,8 +224,8 @@ public actor Mesh {
     // MARK: Observing
 
     /// What the mesh is doing now.
-    public var state: State {
-        currentState
+    public nonisolated var state: State {
+        stateFanOut.latest ?? State(availability: .unknown, isRunning: false, peers: [])
     }
 
     /// The mesh's state now and after every change: whether the radio can be used, whether the mesh is running, and
@@ -225,29 +233,16 @@ public actor Mesh {
     ///
     /// Each call returns a new stream that starts with the state now. A reader that falls behind gets the latest
     /// state, not every one in between. The stream ends when the mesh goes away.
-    public func states() -> AsyncStream<State> {
-        let (stream, continuation) = AsyncStream.makeStream(of: State.self, bufferingPolicy: .bufferingNewest(1))
-        let id = UUID()
-        stateSubscribers[id] = continuation
-        continuation.yield(currentState)
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeStateSubscriber(id) }
-        }
-        return stream
+    public nonisolated func stateUpdates() -> AsyncStream<State> {
+        stateFanOut.makeStream()
     }
 
     /// The messages that arrive for this device from now on: broadcasts, and messages sent to it.
     ///
     /// Each call returns a new stream, and each stream gets every message. A reader that falls more than 1,024
     /// messages behind loses the oldest. The stream ends when the mesh goes away.
-    public func messages() -> AsyncStream<Message> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Message.self, bufferingPolicy: .bufferingNewest(1_024))
-        let id = UUID()
-        messageSubscribers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeMessageSubscriber(id) }
-        }
-        return stream
+    public nonisolated func messages() -> AsyncStream<Message> {
+        messageFanOut.makeStream()
     }
 
 }
@@ -292,9 +287,7 @@ extension Mesh {
             startWriter(for: link)
         }
         for message in outputs.messages {
-            for continuation in messageSubscribers.values {
-                continuation.yield(message)
-            }
+            messageFanOut.yield(message)
         }
         if outputs.peersChanged {
             publishState()
@@ -366,24 +359,11 @@ extension Mesh {
 
     // MARK: State
 
-    private var currentState: State {
-        State(availability: availability, isRunning: node.isRunning, peers: node.peers)
-    }
-
+    /// Hands the state on when it changed. Only the mesh's actor publishes, so the check and the hand-off can't
+    /// interleave with another.
     private func publishState() {
-        let state = currentState
-        guard state != lastState else { return }
-        lastState = state
-        for continuation in stateSubscribers.values {
-            continuation.yield(state)
-        }
-    }
-
-    private func removeStateSubscriber(_ id: UUID) {
-        stateSubscribers[id] = nil
-    }
-
-    private func removeMessageSubscriber(_ id: UUID) {
-        messageSubscribers[id] = nil
+        let state = State(availability: availability, isRunning: node.isRunning, peers: node.peers)
+        guard state != stateFanOut.latest else { return }
+        stateFanOut.yield(state)
     }
 }
