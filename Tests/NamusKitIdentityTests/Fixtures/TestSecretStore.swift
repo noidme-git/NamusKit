@@ -33,6 +33,7 @@ final class TestSecretStore: SecretStore {
         try write(nil, to: key)
     }
 
+    /// Saves `data` under `key`, or removes the key's value when it's nil, unless the store refuses the write.
     private func write(_ data: Data?, to key: String) throws {
         try state.withLock { state in
             guard state.isLocked == false, state.refusesWrites == false, state.refusedKeys.contains(key) == false else {

@@ -5,8 +5,10 @@ The bytes this kit writes, so other implementations can read and write them.
 ## Overview
 
 Every format starts with a version byte where it can change, and each is built from standard parts: Ed25519
-(RFC 8032), X25519 (RFC 7748), HKDF-SHA256 (RFC 5869), ChaCha20-Poly1305 (RFC 8439) and HPKE (RFC 9180). A version this
-kit doesn't read throws ``IdentityError/unsupportedVersion``.
+(RFC 8032), X25519 (RFC 7748), HKDF-SHA256 (RFC 5869), ChaCha20-Poly1305 (RFC 8439) and HPKE (RFC 9180). Data whose
+first byte isn't a version this kit reads throws ``IdentityError/unsupportedVersion``. That byte alone can't tell a
+newer format from data of another kind, so ask for an update only when something else agrees, such as a version the
+other side announced.
 
 ### Keys and signatures
 

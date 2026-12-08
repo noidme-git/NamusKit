@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import Testing
 
@@ -149,6 +150,24 @@ struct IdentityStoreRecoveryTests {
         try await store.removeAll()
         _ = try await store.create(named: "main")
         #expect(try await store.names() == ["main"])
+    }
+
+    @Test("A data wipe over a list of names it can't read reports the failure, then finishes when run again")
+    func dataWipeFinishesOverADamagedList() async throws {
+        try secrets.save(Data("not a list".utf8), to: "identities")
+        var registry = Registry()
+        store.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+
+        let first = await wipe.run()
+        #expect(first.failures.map(\.step) == ["identities:identities"])
+        #expect(first.failures.first?.error as? IdentityError == .malformedStoredData)
+        #expect(wipe.isPending)
+
+        let second = await wipe.run()
+        #expect(second.isComplete)
+        #expect(wipe.isPending == false)
+        #expect(secrets.storedKeys.isEmpty)
     }
 
     // MARK: Programmer errors
