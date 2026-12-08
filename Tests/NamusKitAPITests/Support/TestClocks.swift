@@ -50,6 +50,11 @@ final class ImmediateClock: Clock {
         }
         await Task.yield()
     }
+
+    /// Moves the clock on by `duration`, as time passing between the events of a test, without recording a sleep.
+    func advance(by duration: Duration) {
+        state.withLock { $0.now = $0.now.advanced(by: duration) }
+    }
 }
 
 /// A clock that moves only when a test moves it.

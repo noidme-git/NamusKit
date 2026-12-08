@@ -52,6 +52,13 @@ public struct Endpoint<Response: Sendable>: Sendable {
     /// retries it as it retries a `GET`.
     public var isIdempotent: Bool
 
+    /// Whether the request changes something on the server, so the client's ``WriteBudget`` paces it.
+    ///
+    /// It starts as the opposite of the method's ``HTTPMethod/isSafe``: true for `POST`, `PUT`, `PATCH`, `DELETE` and
+    /// any method the kit doesn't know. Set it to `false` for a `POST` that only reads, such as a search or a GraphQL
+    /// query, so it goes without waiting for the budget.
+    public var isWrite: Bool
+
     /// How long one attempt may take, from the moment it's sent to the end of the answer; `nil` uses the client's
     /// timeout.
     public var timeout: Duration?
@@ -86,6 +93,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
         self.headers = headers
         self.body = body
         self.isIdempotent = method.isIdempotent
+        self.isWrite = !method.isSafe
         self.timeout = nil
         self.retryPolicy = nil
         self.decode = decode

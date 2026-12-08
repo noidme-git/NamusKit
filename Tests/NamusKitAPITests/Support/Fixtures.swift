@@ -94,13 +94,6 @@ func milliseconds(_ duration: Duration) -> Int64 {
     Int64((duration.inSeconds * 1_000).rounded())
 }
 
-/// Waits, yielding to other tasks, until `condition` holds.
-func waitUntil(_ condition: () async -> Bool) async {
-    while await condition() == false {
-        await Task.yield()
-    }
-}
-
 /// Keeps every log entry it's given.
 final class LogRecorder: LogSink {
     private let entries = Mutex<[LogEntry]>([])
@@ -132,16 +125,47 @@ final class Counter: Sendable {
     }
 }
 
-/// Keeps values in the order they come, across tasks.
+/// Keeps values in the order they come, across tasks, and tells a test when enough have come.
 final class Recorder<Value: Sendable>: Sendable {
-    private let values = Mutex<[Value]>([])
+    private struct Watcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var values: [Value] = []
+        var watchers: [Watcher] = []
+    }
+
+    private let state = Mutex(State())
 
     func append(_ value: Value) {
-        values.withLock { $0.append(value) }
+        let ready = state.withLock { state in
+            state.values.append(value)
+            let count = state.values.count
+            let ready = state.watchers.filter { $0.count <= count }.map(\.continuation)
+            state.watchers.removeAll { $0.count <= count }
+            return ready
+        }
+        ready.forEach { $0.resume() }
     }
 
     var all: [Value] {
-        values.withLock { $0 }
+        state.withLock { $0.values }
+    }
+
+    /// Returns once at least `count` values have come.
+    func waitForCount(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let arrived = state.withLock { state in
+                guard state.values.count < count else { return true }
+                state.watchers.append(Watcher(count: count, continuation: continuation))
+                return false
+            }
+            if arrived {
+                continuation.resume()
+            }
+        }
     }
 }
 
@@ -207,6 +231,16 @@ struct FakeRoute: NetworkRoute {
         asked.increment()
         guard let givenSession else { throw .routeUnavailable }
         return givenSession
+    }
+}
+
+/// A route that never hands out a session: asking it waits until the waiting task is cancelled.
+struct StalledRoute: NetworkRoute {
+    func session(for request: URLRequest) async throws(APIError) -> URLSession {
+        let (stream, continuation) = AsyncStream<Never>.makeStream()
+        for await _ in stream {}
+        withExtendedLifetime(continuation) {}
+        throw .cancelled
     }
 }
 

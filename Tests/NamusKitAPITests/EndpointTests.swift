@@ -206,6 +206,14 @@ struct EndpointTests {
         #expect(Endpoint<Void>(path: "items").method == .get)
     }
 
+    @Test func beingAWriteStartsFromTheMethod() {
+        #expect(Endpoint<Void>(method: .post, path: "items").isWrite)
+        #expect(Endpoint<Void>(method: .delete, path: "items/1").isWrite)
+        #expect(Endpoint<Void>(method: HTTPMethod(rawValue: "PROPFIND"), path: "items").isWrite)
+        #expect(Endpoint<Void>(path: "items").isWrite == false)
+        #expect(Endpoint<Void>(method: .head, path: "items").isWrite == false)
+    }
+
     // MARK: Reading the answer
 
     @Test func aDecodableResponseIsReadAsJSON() throws {

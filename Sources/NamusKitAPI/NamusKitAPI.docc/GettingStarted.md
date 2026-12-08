@@ -130,11 +130,12 @@ let client = APIClient(baseURL: baseURL, route: route)
 
 ## Pace writes
 
-When a server limits how fast a client may write, give the client a ``WriteBudget``. Requests whose method isn't
-safe wait for it, the most urgent first, and a 429 answer empties it for as long as the server asks:
+When a server limits how fast a client may write, give the client a ``WriteBudget``. Endpoints that are writes wait
+for it, the most urgent first, and a 429 answer empties it for as long as the server asks. An endpoint starts as a
+write when its method isn't safe; set ``Endpoint/isWrite`` to `false` for a `POST` that only reads, such as a search:
 
 ```swift
-let budget = WriteBudget(burst: 30, perSecond: 1.5, reserves: [.low: 10])
+let budget = WriteBudget(burst: 30, refillPerSecond: 1.5, reserves: [.low: 10])
 let client = APIClient(baseURL: baseURL, writeBudget: budget)
 try await client.send(.postMessage(text), priority: .high)
 ```

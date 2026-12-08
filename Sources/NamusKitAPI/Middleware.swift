@@ -5,7 +5,9 @@ import Foundation
 /// The client runs its middleware for every attempt, retries included, after the write budget and the network route
 /// have let the attempt go, so what a middleware adds is fresh each time. The first middleware in the client's list
 /// sees the request first and the answer last. A middleware passes the request on with `next`; it may change the
-/// request before, look at the answer after, or call `next` again, for example with a renewed credential.
+/// request before, look at the answer after, or call `next` again, for example with a renewed credential. Every call
+/// to `next` reaches the server, and when the endpoint is a write, each call after the first takes a write of its own
+/// from the client's ``WriteBudget``.
 public protocol Middleware: Sendable {
     /// Sends a request on through the rest of the chain, and at its end to the server, and gives back the answer,
     /// whatever its status.
