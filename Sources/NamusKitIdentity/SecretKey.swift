@@ -31,7 +31,7 @@ public struct SecretKey: Sendable {
     /// Creates a secret key from its 32 raw bytes, the form ``rawRepresentation`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let count = rawRepresentation.withUnsafeBytes { $0.count }
         guard count == Self.byteCount else { throw IdentityError.invalidKey }
         key = SymmetricKey(data: rawRepresentation)
@@ -67,8 +67,10 @@ public struct SecretKey: Sendable {
     ///     opening needs the same bytes. Empty by default.
     /// - Returns: The sealed data, 29 bytes longer than `message`.
     /// - Throws: ``IdentityError/sealingFailed`` if CryptoKit can't seal, which isn't expected.
-    public func seal(_ message: some DataProtocol, authenticating associatedData: some DataProtocol = Data()) throws
-        -> Data {
+    public func seal(
+        _ message: some DataProtocol,
+        authenticating associatedData: some DataProtocol = Data()
+    ) throws(IdentityError) -> Data {
         do {
             let box = try ChaChaPoly.seal(message, using: key, authenticating: associatedData)
             var sealed = Data([SealedBoxFormat.version])
@@ -85,15 +87,17 @@ public struct SecretKey: Sendable {
     ///   - sealedData: The sealed data.
     ///   - associatedData: The same associated data it was sealed with. Empty by default.
     /// - Returns: The original message.
-    /// - Throws: ``IdentityError/malformedSealedData`` if the data is too short or of an unknown format version, and
-    ///   ``IdentityError/authenticationFailed`` if it was changed, sealed with another key, or bound to other
-    ///   associated data.
-    public func open(_ sealedData: some DataProtocol, authenticating associatedData: some DataProtocol = Data()) throws
-        -> Data {
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the data starts with a format version this kit doesn't read,
+    ///   ``IdentityError/malformedSealedData`` if it's too short, and ``IdentityError/authenticationFailed`` if it was
+    ///   changed, sealed with another key, or bound to other associated data.
+    public func open(
+        _ sealedData: some DataProtocol,
+        authenticating associatedData: some DataProtocol = Data()
+    ) throws(IdentityError) -> Data {
         let sealed = Data(sealedData)
-        guard sealed.count >= SealedBoxFormat.minimumByteCount, sealed.first == SealedBoxFormat.version else {
-            throw IdentityError.malformedSealedData
-        }
+        guard let version = sealed.first else { throw .malformedSealedData }
+        guard version == SealedBoxFormat.version else { throw .unsupportedVersion }
+        guard sealed.count >= SealedBoxFormat.minimumByteCount else { throw .malformedSealedData }
         do {
             let box = try ChaChaPoly.SealedBox(combined: Data(sealed.dropFirst()))
             return try ChaChaPoly.open(box, using: key, authenticating: associatedData)

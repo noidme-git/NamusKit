@@ -20,7 +20,7 @@ public struct PrivateAgreementKey: Sendable {
     /// Creates a private agreement key from its 32 raw bytes, the form ``rawRepresentation`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         do {
             key = try Curve25519.KeyAgreement.PrivateKey(rawRepresentation: rawRepresentation)
         } catch {
@@ -43,6 +43,11 @@ public struct PrivateAgreementKey: Sendable {
     /// The other side gets the same key from its private key and this key's ``publicKey`` with the same `info` and
     /// `salt`. Use a different `info` for each purpose, so no key serves two.
     ///
+    /// The key is the same in both directions and names neither side: a message sealed with it can be reflected back
+    /// to its sender and still open, and nothing ties it to either side's verifying key. Between identities,
+    /// ``Identity/sharedKeys(with:info:)`` gives one key per direction, bound to both identities. The key stays the
+    /// same for as long as both private keys do, so it offers no forward secrecy.
+    ///
     /// - Parameters:
     ///   - publicKey: The other side's public agreement key.
     ///   - info: What the key is for, such as `Data("chat".utf8)`.
@@ -53,7 +58,7 @@ public struct PrivateAgreementKey: Sendable {
         with publicKey: PublicAgreementKey,
         info: some DataProtocol,
         salt: some DataProtocol = Data()
-    ) throws -> SecretKey {
+    ) throws(IdentityError) -> SecretKey {
         let secret: SharedSecret
         do {
             secret = try key.sharedSecretFromKeyAgreement(with: publicKey.key)

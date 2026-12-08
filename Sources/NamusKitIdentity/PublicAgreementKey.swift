@@ -19,7 +19,7 @@ public struct PublicAgreementKey: Sendable {
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 32 bytes, if the encoding isn't canonical (the top bit
     ///   is set or the value isn't below the field prime), or if the point has small order.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Array($0) }
         guard Self.isSafeToAgreeWith(bytes) else { throw IdentityError.invalidKey }
         do {
@@ -32,7 +32,7 @@ public struct PublicAgreementKey: Sendable {
     /// Creates a public agreement key from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if the text isn't canonical unpadded base64url of a valid key.
-    public init(base64URLEncoded text: String) throws {
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 
@@ -54,14 +54,8 @@ extension PublicAgreementKey {
     /// encodings unless only the canonical one is taken. Points of small order give an all-zero shared secret with
     /// every private key; with canonical encodings there are five of them (the list libsodium also refuses).
     static func isSafeToAgreeWith(_ bytes: [UInt8]) -> Bool {
-        guard bytes.count == 32, bytes[31] & 0x80 == 0, !isAtLeastFieldPrime(bytes) else { return false }
+        guard CurvePointEncoding.isCanonical(bytes), bytes[31] & 0x80 == 0 else { return false }
         return !smallOrderPoints.contains(bytes)
-    }
-
-    /// Whether the little-endian value with its top bit clear is at least p = 2^255 - 19: 0x7f, then thirty 0xff
-    /// bytes, then a lowest byte of 0xed or more.
-    private static func isAtLeastFieldPrime(_ bytes: [UInt8]) -> Bool {
-        bytes[31] == 0x7F && bytes[1...30].allSatisfy { $0 == 0xFF } && bytes[0] >= 0xED
     }
 
     /// The canonical encodings of the points of small order: 0, 1, the two points of order 8, and p - 1.
