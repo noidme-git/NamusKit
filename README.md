@@ -33,6 +33,9 @@ Kits ready on `main`:
 - **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
   redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
   (on disk and in memory), a registry other kits add entries to, and a resumable data wipe.
+- **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
+  sessions with streamed and structured responses, tools, prompt templates that keep values apart from
+  instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
 
 ## Licence
 
