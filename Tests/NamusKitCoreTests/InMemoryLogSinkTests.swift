@@ -100,8 +100,14 @@ struct SystemLogSinkTests {
         #expect(SystemLogSink.type(for: .error) == .error)
     }
 
-    @Test func recordsEntriesInSeveralCategoriesFromManyTasks() async {
-        let sink = SystemLogSink(subsystem: "com.example.tests")
+    @Test func messagesArePrivateUnlessTheSinkIsMadePublic() {
+        #expect(SystemLogSink(subsystem: "com.example.tests").privacy == .private)
+        #expect(SystemLogSink(subsystem: "com.example.tests", privacy: .public).privacy == .public)
+    }
+
+    @Test(arguments: [SystemLogSink.Privacy.private, .public])
+    func recordsEntriesInSeveralCategoriesFromManyTasks(privacy: SystemLogSink.Privacy) async {
+        let sink = SystemLogSink(subsystem: "com.example.tests", privacy: privacy)
         await withTaskGroup(of: Void.self) { group in
             for index in 0..<20 {
                 group.addTask {

@@ -10,8 +10,10 @@ import Foundation
 /// log.info("Synced \(count) items for \(redacted: accountID)")
 /// ```
 ///
-/// Never write secrets or personal data. Pass identifiers through `redacted:`, which writes a short salted hash, and
-/// interpolate errors as they are, which writes only their type and case, or domain and code (see ``LogMessage``).
+/// A message interpolates only what can't carry secrets or personal data: numbers, Booleans, durations, levels, and
+/// errors, which are written without their descriptions. Identifiers go through `redacted:`, which writes a short
+/// salted hash, and other text through `public:` once it's checked to be safe; anything else doesn't compile (see
+/// ``LogMessage``).
 public struct Log: Sendable {
     /// The category every entry from this log carries, such as "sync" or "storage".
     public var category: String

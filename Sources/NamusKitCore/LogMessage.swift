@@ -1,22 +1,29 @@
 import Foundation
 
-/// A log message: text with interpolated values, where identifiers can be redacted.
+/// A log message: literal text, and values interpolated in ways that keep secrets and personal data out of logs.
 ///
-/// Write a message as a string literal. Interpolated values are written as they describe themselves, with two
-/// exceptions that keep personal data out of logs:
+/// Write a message as a string literal. Only values that can't carry personal data are written as they are, so
+/// interpolating anything else doesn't compile until its author chooses how it's written:
 ///
+/// - Numbers, Booleans, durations and log levels are written as they are: `\(count)`, `\(isOnline)`, `\(elapsed)`.
+/// - `\(error)` writes only what identifies an error, optional or not: a Swift error's type and case
+///   (`StoreError.notFound`), or a Foundation error's domain and code followed by those of the errors beneath it
+///   (`NSCocoaErrorDomain 640 ← NSPOSIXErrorDomain 28`), and `nil` for no error. Never its description or payload,
+///   which can carry names, paths or message text.
 /// - `\(redacted: id)` writes a short salted hash of `id`, such as `<id:3fa9c1>`, so a log can follow one person,
 ///   device or conversation without revealing who or what it is. The ``Log`` writing the message supplies the
 ///   ``Redactor``; without one, the identifier is written as `<redacted>`.
-/// - `\(error)` writes only what identifies an error: a Swift error's type and case (`StoreError.notFound`), or
-///   a Foundation error's domain and code followed by those of the errors beneath it
-///   (`NSCocoaErrorDomain 640 ← NSPOSIXErrorDomain 28`). Never its description or payload, which can carry names,
-///   paths or message text.
+/// - `\(public: value)` writes a value's description as it is. Use it only for text checked to be free of secrets
+///   and personal data, such as the name of a state or a setting.
 ///
 /// ```swift
-/// log.info("Sent \(count) messages to \(redacted: contactID)")
+/// log.info("Sent \(count) messages to \(redacted: contactID) in \(elapsed)")
 /// log.error("Couldn't save the draft: \(error)")
+/// log.notice("Switched to the \(public: route.name) route")
 /// ```
+///
+/// Strings, URLs, dates, results and other values have no plain interpolation: a URL can carry a name or a token,
+/// and a result its payload. Write them with `public:` or `redacted:`, or log only the parts that are safe.
 public struct LogMessage: Sendable, ExpressibleByStringInterpolation {
     /// A piece of a message: text written as is, or an identifier written as its token.
     enum Segment: Sendable, Equatable {
@@ -26,14 +33,9 @@ public struct LogMessage: Sendable, ExpressibleByStringInterpolation {
 
     var segments: [Segment]
 
-    /// Creates a message from text with nothing redacted, such as a string built elsewhere.
-    public init(_ text: String) {
-        segments = [.text(text)]
-    }
-
     /// Creates a message from a string literal.
     public init(stringLiteral value: String) {
-        self.init(value)
+        segments = [.text(value)]
     }
 
     /// Creates a message from a string literal with interpolated values.
@@ -70,15 +72,41 @@ public struct LogMessage: Sendable, ExpressibleByStringInterpolation {
             appendText(literal)
         }
 
-        /// Appends a value as it describes itself.
-        public mutating func appendInterpolation<Value>(_ value: Value) {
+        /// Appends an integer, such as a count or a status code.
+        public mutating func appendInterpolation(_ value: some BinaryInteger) {
+            appendText(String(value))
+        }
+
+        /// Appends a floating-point number, such as a ratio or a time in seconds.
+        public mutating func appendInterpolation(_ value: some BinaryFloatingPoint) {
+            appendText(String(describing: value))
+        }
+
+        /// Appends `true` or `false`.
+        public mutating func appendInterpolation(_ value: Bool) {
+            appendText(String(describing: value))
+        }
+
+        /// Appends a duration, such as `1.5 seconds`.
+        public mutating func appendInterpolation(_ value: Duration) {
+            appendText(String(describing: value))
+        }
+
+        /// Appends a level's name, such as `warning`.
+        public mutating func appendInterpolation(_ value: LogLevel) {
             appendText(String(describing: value))
         }
 
         /// Appends what identifies an error, never its description: a Swift error's type and case, or a Foundation
-        /// error's domain and code followed by those of the errors beneath it.
-        public mutating func appendInterpolation(_ error: some Error) {
-            appendText(ErrorSummary.text(for: error))
+        /// error's domain and code followed by those of the errors beneath it; `nil` when there's no error.
+        public mutating func appendInterpolation(_ error: (any Error)?) {
+            appendText(error.map(ErrorSummary.text(for:)) ?? "nil")
+        }
+
+        /// Appends a value's description as it is. Use it only for text checked to be free of secrets and personal
+        /// data, such as the name of a state or a setting.
+        public mutating func appendInterpolation(public value: some CustomStringConvertible) {
+            appendText(value.description)
         }
 
         /// Appends a short salted hash of an identifier, such as `<id:3fa9c1>`, made from its description.

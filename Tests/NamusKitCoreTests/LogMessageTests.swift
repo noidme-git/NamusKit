@@ -40,12 +40,27 @@ struct LogMessageTests {
 
     @Test func literalTextIsWrittenAsItIs() {
         #expect(text("Started") == "Started")
-        #expect(text(LogMessage("Built elsewhere")) == "Built elsewhere")
     }
 
-    @Test func valuesAreWrittenAsTheyDescribeThemselves() {
-        let name = "drafts"
-        #expect(text("count=\(42) name=\(name) on=\(true) ratio=\(0.5)") == "count=42 name=drafts on=true ratio=0.5")
+    @Test func numbersBooleansDurationsAndLevelsAreWrittenAsTheyAre() {
+        let count: UInt8 = 42
+        let ratio: Float = 0.25
+        let message: LogMessage = """
+            count=\(count) offset=\(-7) on=\(true) ratio=\(ratio) seconds=\(0.5) \
+            took=\(Duration.milliseconds(1_500)) level=\(LogLevel.warning)
+            """
+        #expect(text(message) == "count=42 offset=-7 on=true ratio=0.25 seconds=0.5 took=1.5 seconds level=warning")
+    }
+
+    @Test func publicValuesAreWrittenAsTheyDescribeThemselves() throws {
+        let route = "direct"
+        let status = try #require(URL(string: "https://example.com/status"))
+        let written = text("route=\(public: route) checked=\(public: status)")
+        #expect(written == "route=direct checked=https://example.com/status")
+    }
+
+    @Test func publicTextIsNeverRedacted() {
+        #expect(text("route=\(public: "direct")", redactor: redactor) == "route=direct")
     }
 
     // MARK: Identifiers
@@ -86,6 +101,39 @@ struct LogMessageTests {
     @Test func anErrorKnownOnlyAsAnyErrorIsSummarisedToo() {
         let error: any Error = SampleError.missing
         #expect(text("failed: \(error)") == "failed: SampleError.missing")
+    }
+
+    @Test func anOptionalErrorIsWrittenWithoutItsPayload() {
+        // As a completion handler's `(any Error)?` arrives.
+        let error: (any Error)? = SampleError.rejected(reason: "Alice's diary")
+        #expect(text("failed: \(error)") == "failed: SampleError.rejected")
+    }
+
+    @Test func anOptionalErrorOfAKnownTypeIsWrittenWithoutItsPayload() {
+        let error: SampleError? = .rejected(reason: "Alice's diary")
+        #expect(text("failed: \(error)") == "failed: SampleError.rejected")
+    }
+
+    @Test func anOptionalFoundationErrorIsWrittenAsDomainAndCode() {
+        let error: NSError? = NSError(domain: NSCocoaErrorDomain, code: 4, userInfo: [
+            NSFilePathErrorKey: "/Users/someone/Diary.txt"
+        ])
+        #expect(text("failed: \(error)") == "failed: NSCocoaErrorDomain 4")
+    }
+
+    @Test func noErrorIsWrittenAsNil() {
+        let error: (any Error)? = nil
+        #expect(text("finished, error: \(error)") == "finished, error: nil")
+    }
+
+    @Test func theErrorOfAFailedResultIsWrittenWithoutItsPayload() {
+        // A result has no plain interpolation, so its payload can't reach a log by accident: write its error instead.
+        let result: Result<Data, SampleError> = .failure(.rejected(reason: "Alice's diary"))
+        let message: LogMessage = switch result {
+        case .success(let data): "uploaded \(data.count) bytes"
+        case .failure(let error): "upload failed: \(error)"
+        }
+        #expect(text(message) == "upload failed: SampleError.rejected")
     }
 
     @Test func anErrorThatDescribesItselfIsWrittenByItsTypeAlone() {
