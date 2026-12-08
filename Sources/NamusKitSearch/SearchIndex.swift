@@ -236,7 +236,12 @@ public actor SearchIndex {
         }
         let opened = try file.open()
         if let rebuild = try IndexSchema.prepare(opened) {
-            log.notice("Rebuilt a search index of version \(rebuild.version): \(rebuild.documentCount) documents")
+            switch rebuild.cause {
+            case .otherVersion(let version):
+                log.notice("Rebuilt a search index of version \(version): \(rebuild.documentCount) documents")
+            case .otherKeys:
+                log.notice("Rebuilt a search index after a system update: \(rebuild.documentCount) documents")
+            }
         }
         connection = Connection(database: opened, file: try file.identity())
         return opened

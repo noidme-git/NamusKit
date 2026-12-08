@@ -188,6 +188,29 @@ struct SearchIndexFileTests {
         }
     }
 
+    @Test func anIndexWhoseKeysAnotherSystemMadeIsRebuiltOnce() async throws {
+        try await withStore { store in
+            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
+            try await SearchIndex(storage: storage).save([message("a", "the north gate"), message("b", "the lake")])
+            let url = try store.url(for: "index.sqlite")
+            // As a system with other Unicode data leaves it: its keys read the sample differently.
+            try execute("UPDATE index_info SET value = 'older keys' WHERE name = 'keys'", onFileAt: url)
+
+            let sink = InMemoryLogSink()
+            let log = Log(category: "search", sink: sink, now: { start })
+            #expect(try await SearchIndex(storage: storage, log: log).ids(for: "gate") == ["a"])
+            #expect(try await SearchIndex(storage: storage, log: log).count() == 2)
+            #expect(sink.entries.map(\.level) == [.notice])
+        }
+    }
+
+    @Test func theKeyFingerprintReadsEveryPartOfTheSample() {
+        // A sample whose parts all made keys: an update that changes how any of them reads changes the fingerprint.
+        #expect(IndexSchema.keyFingerprint.contains("हिंदी"))
+        #expect(IndexSchema.keyFingerprint.contains("information"))
+        #expect(IndexSchema.keyFingerprint.contains("👍"))
+    }
+
     @Test func anIndexWhoseDocumentsCantBeReadIsReplacedWithAnEmptyOne() async throws {
         try await withStore { store in
             try store.save(Data(), to: "index.sqlite")
