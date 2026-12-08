@@ -15,12 +15,12 @@ struct SearchIndexWritingTests {
     }
 
     @Test func savingTheSameDocumentAgainKeepsOneOfIt() async throws {
-        let document = message("a", "the north gate", keywords: ["Asha"])
+        let document = message("a", "the north gate", keywords: ["Alice"])
         let index = try await SearchIndex.holding([document])
         try await index.save(document)
         try await index.save([document, document])
         #expect(try await index.count() == 1)
-        #expect(try await index.ids(for: "asha gate") == ["a"])
+        #expect(try await index.ids(for: "alice gate") == ["a"])
     }
 
     @Test func ofABatchsDocumentsWithOneIDTheLastIsKept() async throws {
@@ -39,10 +39,10 @@ struct SearchIndexWritingTests {
     }
 
     @Test func aDocumentsNewKeywordsAreSearched() async throws {
-        let index = try await SearchIndex.holding([message("a", "the gate", keywords: ["Asha"])])
-        try await index.save(message("a", "the gate", keywords: ["Ravi"]))
-        #expect(try await index.ids(for: "asha").isEmpty)
-        #expect(try await index.ids(for: "ravi") == ["a"])
+        let index = try await SearchIndex.holding([message("a", "the gate", keywords: ["Alice"])])
+        try await index.save(message("a", "the gate", keywords: ["Bob"]))
+        #expect(try await index.ids(for: "alice").isEmpty)
+        #expect(try await index.ids(for: "bob") == ["a"])
     }
 
     @Test func savesFromManyTasksAreAllKept() async throws {
@@ -79,11 +79,11 @@ struct SearchIndexWritingTests {
 
     @Test func removingAKindLeavesTheOtherKinds() async throws {
         let index = try await SearchIndex.holding([
-            message("m1", "Asha said hello"),
-            SearchDocument(id: "c1", kind: .contact, title: "Asha", date: start)
+            message("m1", "Alice said hello"),
+            SearchDocument(id: "c1", kind: .contact, title: "Alice", date: start)
         ])
         try await index.removeAll(matching: .kind(.message))
-        #expect(try await index.ids(for: "asha") == ["c1"])
+        #expect(try await index.ids(for: "alice") == ["c1"])
         #expect(try await index.count(matching: .kind(.message)) == 0)
         #expect(try await index.count(matching: .kind(.contact)) == 1)
     }

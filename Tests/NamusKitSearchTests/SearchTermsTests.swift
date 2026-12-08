@@ -14,8 +14,8 @@ struct SearchTermsTests {
 
     @Test func wordsJoinedByPunctuationMatchInARow() {
         #expect(SearchTerms(parsing: "e-mail").terms == [Term(keys: ["e", "mail"], isPrefix: true)])
-        let email = SearchTerms(parsing: "asha@example.com")
-        #expect(email.terms == [Term(keys: ["asha", "example", "com"], isPrefix: true)])
+        let email = SearchTerms(parsing: "alice@example.com")
+        #expect(email.terms == [Term(keys: ["alice", "example", "com"], isPrefix: true)])
     }
 
     @Test(arguments: ["\"good morning\"", "“good morning”", "„good morning“", "«good morning»", "＂good morning＂"])

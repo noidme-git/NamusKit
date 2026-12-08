@@ -21,8 +21,8 @@ struct HighlightedTextTests {
     }
 
     @Test func offsetsCountCharactersAsPeopleSeeThem() {
-        let text = title("🎉 नमस्ते Asha 👍🏽 asha", "asha नम 👍")
-        #expect(highlighted(text) == ["नमस्ते", "Asha", "👍🏽", "asha"])
+        let text = title("🎉 नमस्ते Alice 👍🏽 alice", "alice नम 👍")
+        #expect(highlighted(text) == ["नमस्ते", "Alice", "👍🏽", "alice"])
         // An emoji, and a syllable with its vowel sign, are one character each.
         #expect(title("🎉 party", "party").highlights == [2..<7])
         #expect(title("स्ते party", "party").highlights == [2..<7])

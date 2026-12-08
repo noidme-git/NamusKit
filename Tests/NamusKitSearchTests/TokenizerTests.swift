@@ -61,7 +61,7 @@ struct TokenizerTests {
     }
 
     @Test func punctuationSeparatesWords() {
-        #expect(keys("e-mail me: asha@example.com, OK?") == ["e", "mail", "me", "asha", "example", "com", "ok"])
+        #expect(keys("e-mail me: alice@example.com, OK?") == ["e", "mail", "me", "alice", "example", "com", "ok"])
         #expect(keys("don't") == ["don", "t"])
         #expect(keys("snake_case") == ["snake", "case"])
     }

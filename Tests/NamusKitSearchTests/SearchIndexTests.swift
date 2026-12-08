@@ -30,12 +30,12 @@ struct SearchIndexTests {
 
     @Test func wordsMatchAcrossTheFields() async throws {
         let index = try await SearchIndex.holding([
-            message("m1", "see you at the gate", title: "Family", keywords: ["Asha"]),
-            message("m2", "see you at the gate", title: "Work", keywords: ["Ravi"])
+            message("m1", "see you at the gate", title: "Family", keywords: ["Alice"]),
+            message("m2", "see you at the gate", title: "Work", keywords: ["Bob"])
         ])
-        #expect(try await index.ids(for: "asha gate") == ["m1"])
+        #expect(try await index.ids(for: "alice gate") == ["m1"])
         #expect(try await index.ids(for: "family gate") == ["m1"])
-        #expect(try await index.ids(for: "ravi family").isEmpty)
+        #expect(try await index.ids(for: "bob family").isEmpty)
     }
 
     @Test func caseAndAccentsDontMatter() async throws {
@@ -219,9 +219,9 @@ struct SearchIndexTests {
 
     @Test func aDocumentWithoutAContainerSaysSo() async throws {
         let index = try await SearchIndex.holding([
-            SearchDocument(id: "c1", kind: .contact, title: "Asha", date: start)
+            SearchDocument(id: "c1", kind: .contact, title: "Alice", date: start)
         ])
-        let result = try #require(try await index.results(for: "asha").first)
+        let result = try #require(try await index.results(for: "alice").first)
         #expect(result.container == nil)
         #expect(result.snippet.text.isEmpty)
     }
