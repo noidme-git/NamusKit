@@ -1,0 +1,233 @@
+import Foundation
+import NamusKitCore
+import NamusKitIdentity
+
+/// Keeps an app's groups: who's in each and in which role, the signed history of every change, and the keys of each
+/// group's epochs; and seals and opens the groups' messages.
+///
+/// The store never sends anything itself. Creating a group, changing one or receiving a change returns a
+/// ``Report`` whose ``Delivery`` values the app delivers over any transport, each to its recipient, whose app passes
+/// it to its own store's ``receive(_:)``. Messages work the same way: ``seal(_:in:)`` gives data to send to the
+/// group's members however the app reaches them, and ``open(_:)`` reads what arrives.
+///
+/// ```swift
+/// let groups = GroupStore(identity: identity, files: files, secrets: keychain)
+/// let report = try await groups.create(named: "Climbing", members: [ada, grace])
+/// for delivery in report.deliveries {
+///     try await transport.send(delivery.data, to: delivery.recipient)
+/// }
+/// let message = try await groups.seal(Data("Saturday at ten?".utf8), in: report.state.id)
+/// ```
+///
+/// Every change is a record its author signs, naming the records they'd seen. Every member's store checks each record
+/// against the group's rules and applies them in one order it computes the same way as everyone else's, so all of
+/// them agree on the group whatever order the records arrived in. Whenever who's in the group changes, the store that
+/// made the change rotates the group's key: it makes a new random key, the next epoch's, and seals it to each member,
+/// so someone taken out can't read what's sent after, and someone added can't read what was sent before. When a member
+/// leaves, the admin who ranks first rotates the key as soon as their store hears of it; until then, ``seal(_:in:)``
+/// throws ``GroupsError/keyRotationNeeded``, and any member can rotate it.
+///
+/// Every call is atomic: none suspends while it works, and each saves a group's history and keys before keeping them,
+/// so a failed save changes nothing. A group's history lives in one file of the file store, and its keys in one entry
+/// of the secret store. Every call can throw ``GroupsError/malformedStoredData`` or ``GroupsError/unsupportedVersion``
+/// when what's kept for a group can't be read; while the stores can't be read or written, as when the device is
+/// locked, calls rethrow their errors, so the app can try again later. Each method lists only the other errors it
+/// throws.
+public actor GroupStore {
+    let identity: Identity
+    let files: any FileStore
+    let secrets: any SecretStore
+    let namespace: String
+    let limits: Limits
+    let acceptsInvitation: @Sendable (PublicIdentity) -> Bool
+    let log: Log?
+    let now: @Sendable () -> Date
+
+    /// The groups read so far, by identifier, as last loaded or saved.
+    var cache: [GroupID: HeldGroup] = [:]
+
+    /// The continuations of the streams ``updates()`` made.
+    var observers: [UUID: AsyncStream<[GroupState]>.Continuation] = [:]
+
+    /// Creates a store.
+    ///
+    /// - Parameters:
+    ///   - identity: Your identity. It signs your changes and messages, and opens the keys sealed to you.
+    ///   - files: Where groups' histories are kept, such as a `DiskFileStore` with data protection: they name each
+    ///     group's members.
+    ///   - secrets: Where groups' keys are kept, such as the keychain.
+    ///   - namespace: The directory of the file store the histories are kept in, and the prefix of the secret store's
+    ///     keys, so the store shares both safely with other code. `"groups"` by default.
+    ///   - limits: How many old keys and waiting records the store keeps.
+    ///   - acceptsInvitation: Whether to keep a group you're added to, given the member who added you; a group you
+    ///     don't keep throws ``GroupsError/invitationDeclined``. Every group by default.
+    ///   - log: Where the store notes what it did, without personal data; nothing by default.
+    ///   - now: The clock that dates your changes and decides when old keys go.
+    public init(
+        identity: Identity,
+        files: any FileStore,
+        secrets: any SecretStore,
+        namespace: String = "groups",
+        limits: Limits = Limits(),
+        acceptsInvitation: @escaping @Sendable (_ inviter: PublicIdentity) -> Bool = { _ in true },
+        log: Log? = nil,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        precondition(limits.maximumPreviousEpochs >= 0, "A store can't keep a negative number of previous epochs")
+        precondition(limits.previousEpochLifetime >= .zero, "An epoch's key can't be kept for a negative time")
+        precondition(limits.maximumPendingRecords >= 0, "A store can't keep a negative number of waiting records")
+        self.identity = identity
+        self.files = files
+        self.secrets = secrets
+        self.namespace = namespace
+        self.limits = limits
+        self.acceptsInvitation = acceptsInvitation
+        self.log = log
+        self.now = now
+    }
+
+    deinit {
+        observers.values.forEach { $0.finish() }
+    }
+
+    // MARK: Reading
+
+    /// Every group the store holds, oldest first, including those you've left or were taken out of.
+    public func groups() throws -> [GroupState] {
+        try groupIDs()
+            .compactMap { try held($0)?.state }
+            .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
+    }
+
+    /// The group with `id`, or nil when the store holds none.
+    public func load(_ id: GroupID) throws -> GroupState? {
+        try held(id)?.state
+    }
+
+    /// The store's groups now, and again after every change, for as long as the stream is iterated.
+    ///
+    /// The stream holds only the newest list a slow reader hasn't taken yet. It finishes when the store goes.
+    public func updates() throws -> AsyncStream<[GroupState]> {
+        let groups = try groups()
+        let (stream, continuation) = AsyncStream.makeStream(of: [GroupState].self, bufferingPolicy: .bufferingNewest(1))
+        let id = UUID()
+        observers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            Task { await self.removeObserver(id) }
+        }
+        continuation.yield(groups)
+        return stream
+    }
+
+    // MARK: Changing
+
+    /// Creates a group with you as its admin, and seals its first key to every member.
+    ///
+    /// Deliver the report's deliveries: each carries the group's records and key to one member.
+    ///
+    /// - Parameters:
+    ///   - name: The group's name; it's cleaned, and may be empty.
+    ///   - members: The others to start with, as members. Your own identity and repeats are left out; promote admins
+    ///     afterwards.
+    /// - Throws: ``GroupsError/groupFull`` for more than ``GroupState/maximumMemberCount`` members with you, and
+    ///   ``GroupsError/alreadyAMember`` when two of them share a signing key.
+    public func create(named name: String, members: [PublicIdentity]) throws -> Report {
+        var seen: Set<Fingerprint> = [identity.fingerprint]
+        let others = members.filter { seen.insert($0.fingerprint).inserted }.map { Member(identity: $0) }
+        let initial = [Member(identity: identity.publicIdentity, role: .admin)] + others
+        guard initial.count <= GroupState.maximumMemberCount else { throw GroupsError.groupFull }
+        let body = Record.Body.create(nonce: Self.randomNonce(), name: GroupName.clean(name), members: initial)
+        try Roster().check(body, by: identity.fingerprint)
+        let creation = try RecordFormat.make(
+            body,
+            in: nil,
+            parents: [],
+            milliseconds: currentMilliseconds(),
+            signedBy: identity
+        )
+        var group = HeldGroup(history: try History(genesis: creation))
+        let rotation = try rotateKey(in: &group)
+        let deliveries = try deliveries(of: [creation, rotation], in: &group, before: [])
+        try save(group)
+        log?.info("Created group \(redacted: group.id) with \(initial.count) members")
+        return Report(
+            state: group.state,
+            changes: [creation, rotation].compactMap(\.change),
+            deliveries: deliveries,
+            isMissingRecords: false
+        )
+    }
+
+    /// Makes a change to a group: signs it, applies it, and rotates the group's key when it changes who's in the
+    /// group.
+    ///
+    /// Deliver the report's deliveries. Members get the change, and the new key when there is one; someone added gets
+    /// the group's whole history; someone taken out gets the change, so their store knows, and never the new key.
+    ///
+    /// - Parameters:
+    ///   - change: The change. ``Change/Kind/create(name:members:)`` isn't one: use ``create(named:members:)``.
+    ///   - id: The group.
+    /// - Throws: ``GroupsError/groupNotFound`` if the store holds no such group; ``GroupsError/notAMember`` if you're
+    ///   not in it; ``GroupsError/notAllowed`` if your role doesn't allow the change; and for the member it names,
+    ///   ``GroupsError/alreadyAMember``, ``GroupsError/memberNotFound``, ``GroupsError/roleUnchanged``,
+    ///   ``GroupsError/lastAdmin`` or ``GroupsError/groupFull``. ``GroupState/allows(_:by:)`` tells beforehand.
+    public func apply(_ change: Change.Kind, to id: GroupID) throws -> Report {
+        guard var group = try held(id) else { throw GroupsError.groupNotFound }
+        guard let body = Record.Body(change) else { throw GroupsError.notAllowed }
+        try group.fold.roster.check(body, by: identity.fingerprint)
+        let membersBefore = group.fold.roster.memberIDs
+        var made: [Record] = []
+        if case .rotateKey = change {
+            made.append(try rotateKey(in: &group))
+        } else {
+            let record = try append(body, to: &group)
+            // It follows every record the store has, so it applies last, exactly as checked.
+            guard group.fold.appliedIDs.contains(record.id) else { throw GroupsError.notAllowed }
+            made.append(record)
+            let membersAfter = group.fold.roster.memberIDs
+            if membersAfter != membersBefore, membersAfter.contains(identity.fingerprint) {
+                made.append(try rotateKey(in: &group))
+            }
+        }
+        let deliveries = try deliveries(of: made, in: &group, before: membersBefore)
+        try save(group)
+        log?.info("Changed group \(redacted: id): \(public: body.name)")
+        return Report(
+            state: group.state,
+            changes: made.compactMap(\.change),
+            deliveries: deliveries,
+            isMissingRecords: !group.history.pending.isEmpty
+        )
+    }
+
+    // MARK: Removing
+
+    /// Forgets a group on this device: its history and its keys.
+    ///
+    /// It tells nobody. To leave the group, apply ``Change/Kind/leave`` and deliver what it returns first. If a member
+    /// sends the group's records again, ``receive(_:)`` treats it as a group you're added to.
+    public func remove(_ id: GroupID) throws {
+        try secrets.remove(secretKey(for: id))
+        try files.remove(path(for: id))
+        cache[id] = nil
+        publish()
+    }
+
+    /// Forgets every group on this device: every history and every key.
+    ///
+    /// It's what an app's data wipe runs for this store. If it fails part way, calling it again finishes the job.
+    public func removeAll() throws {
+        for id in try groupIDs() {
+            try secrets.remove(secretKey(for: id))
+        }
+        try files.remove(namespace)
+        cache.removeAll()
+        publish()
+    }
+
+    /// Adds a step to `registry` that runs ``removeAll()`` when the app wipes its data.
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step("groups:\(namespace)") { try await self.removeAll() })
+    }
+}

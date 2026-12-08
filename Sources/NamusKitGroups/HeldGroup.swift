@@ -1,0 +1,112 @@
+import Foundation
+import NamusKitIdentity
+
+/// A group a store holds: its history, what the history adds up to, and the keys of its epochs this store has.
+struct HeldGroup: Sendable {
+    /// The group's history.
+    private(set) var history: History
+    /// What the history adds up to.
+    private(set) var fold: Fold
+    /// The keys of its epochs this store holds.
+    var keyRing: KeyRing
+    /// Who each rotation sealed its key to, by rotation. A rotation's recipients depend only on the records it follows,
+    /// which never change, so they're worked out once.
+    private var recipientCache: [RecordID: Set<Fingerprint>] = [:]
+
+    /// Holds a group with `history` and the keys in `keyRing`.
+    init(history: History, keyRing: KeyRing = KeyRing()) {
+        self.history = history
+        fold = Fold(history)
+        self.keyRing = keyRing
+    }
+
+    /// The group's identifier.
+    var id: GroupID {
+        history.groupID
+    }
+
+    /// The group as the app sees it.
+    var state: GroupState {
+        GroupState(id: id, roster: fold.roster)
+    }
+
+    /// Adds records to the history, and applies those that join.
+    ///
+    /// - Returns: The identifiers of the records that joined.
+    @discardableResult
+    mutating func insert(_ records: [Record], maximumPendingCount: Int, isTrusted: Bool = false) -> [RecordID] {
+        let joined = history.insert(records, maximumPendingCount: maximumPendingCount, isTrusted: isTrusted)
+        if !joined.isEmpty {
+            fold = Fold(history)
+        }
+        return joined
+    }
+
+    // MARK: Epochs
+
+    /// The members a rotation sealed its key to: the members as they were in the records the rotation follows.
+    mutating func recipients(of rotation: RecordID) -> Set<Fingerprint> {
+        if let recipients = recipientCache[rotation] {
+            return recipients
+        }
+        let ancestors = history.ancestors(of: rotation)
+        let earlier = history.orderedRecords.filter { ancestors.contains($0.id) }
+        let recipients = Fold(earlier, in: history).roster.memberIDs
+        recipientCache[rotation] = recipients
+        return recipients
+    }
+
+    /// Whether the current epoch's key is held by anyone other than the members, or not by all of them: someone left
+    /// or was taken out without a new key, or changes made at the same time left the key with the wrong members.
+    mutating func needsKeyRotation() -> Bool {
+        guard let current = fold.roster.currentRotation else { return true }
+        return recipients(of: current.id) != fold.roster.memberIDs
+    }
+
+    /// The current epoch's rotation and key, when `member` may seal with it: it's held by exactly the members, and
+    /// this store holds it.
+    mutating func sealingKey() -> (rotation: Rotation, key: SecretKey)? {
+        guard let current = fold.roster.currentRotation, !needsKeyRotation(),
+              let key = keyRing.key(for: current.id) else { return nil }
+        return (current, key)
+    }
+
+    /// The rotations in effect that started `epoch`, with the key of each this store holds.
+    func keys(at epoch: UInt64) -> [(rotation: Rotation, key: SecretKey)] {
+        fold.rotations.values
+            .filter { $0.epoch == epoch }
+            .sorted { $0.position < $1.position }
+            .compactMap { rotation in keyRing.key(for: rotation.id).map { (rotation, $0) } }
+    }
+
+    /// Whether `member` may yet get the key of `epoch`: a rotation in effect started it, it's sealed to them, and its
+    /// key is one the store keeps now. When it isn't, a message of that epoch can never be opened here.
+    mutating func mayYetHoldKey(at epoch: UInt64, for member: Fingerprint, retained: Set<RecordID>) -> Bool {
+        let rotations = fold.rotations.values.filter { $0.epoch == epoch && retained.contains($0.id) }
+        return rotations.contains { recipients(of: $0.id).contains(member) }
+    }
+
+    /// Takes the keys that came for rotations now in effect, when they match their rotation's commitment and the
+    /// rotation sealed them to `member`; drops the keys of rotations not in effect or no longer kept; and keeps waiting
+    /// the keys whose rotation hasn't joined the history.
+    mutating func settleKeys(for member: Fingerprint, retention: KeyRetention, at milliseconds: Int64) {
+        var stillPending: [EpochKey] = []
+        for candidate in keyRing.pending {
+            if fold.appliedIDs.contains(candidate.rotation) {
+                if isKey(candidate.key, of: candidate.rotation), recipients(of: candidate.rotation).contains(member) {
+                    keyRing.insert(candidate.key, for: candidate.rotation)
+                }
+            } else if history[candidate.rotation] == nil {
+                stillPending.append(candidate)
+            }
+        }
+        keyRing.replacePending(with: stillPending)
+        keyRing.retain(retention.retainedRotations(in: fold, at: milliseconds))
+    }
+
+    /// Whether `key` is the key the rotation record `rotation` commits to.
+    func isKey(_ key: SecretKey, of rotation: RecordID) -> Bool {
+        guard case .rotateKey(let epoch, let commitment)? = history[rotation]?.body else { return false }
+        return KeyCommitment.make(to: key, groupID: id, epoch: epoch) == commitment
+    }
+}
