@@ -20,7 +20,10 @@ extension Outbox {
         /// by it.
         public var destination: String
 
-        /// What the transports carry: the item already encoded and, where it needs to be, sealed.
+        /// What the transports carry, already encoded.
+        ///
+        /// A transport that seals what it sends to the destination's keys seals the payload as it sends it, so a copy
+        /// sent again after the keys change (``Outbox/resend(to:)``) is sealed to the new ones.
         public var payload: Data
 
         /// How urgent the item is.
