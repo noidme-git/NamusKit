@@ -90,6 +90,12 @@ Kits ready on `main`:
   for voice notes; a compact binary descriptor of each item for the receiver; and large files moved in chunks whose
   SHA-256 is checked, in any order, resuming after a restart. Long work reports progress and can be cancelled
   without leaving a partial file.
+- **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
+  fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
+  unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
+  message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
+  whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
+  never goes back.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
