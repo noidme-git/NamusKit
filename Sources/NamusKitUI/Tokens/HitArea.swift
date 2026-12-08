@@ -1,0 +1,35 @@
+import SwiftUI
+
+/// The smallest area a control should take taps or clicks in.
+public enum HitArea {
+    /// Apple's default minimum: 44 by 44 points on iOS, 28 by 28 on macOS.
+    #if os(macOS)
+    public static let minimumSize: CGFloat = 28
+    #else
+    public static let minimumSize: CGFloat = 44
+    #endif
+
+    /// `rect` grown about its centre to at least `minimum` in each direction; a side already that long is kept.
+    static func area(around rect: CGRect, minimum: CGFloat) -> CGRect {
+        rect.insetBy(dx: min(0, (rect.width - minimum) / 2), dy: min(0, (rect.height - minimum) / 2))
+    }
+}
+
+extension View {
+    /// Lets this view take taps over at least `size` by `size` points around its centre, without drawing it bigger.
+    ///
+    /// Use it on small controls such as an icon or a close button. Taps still stop at the edge of the views that
+    /// contain this one, such as a list row or a scroll view.
+    public func minimumHitArea(_ size: CGFloat = HitArea.minimumSize) -> some View {
+        contentShape(MinimumHitAreaShape(minimum: size))
+    }
+}
+
+/// The rectangle a view takes taps in: its own, grown to the minimum.
+struct MinimumHitAreaShape: Shape {
+    let minimum: CGFloat
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        Path(HitArea.area(around: rect, minimum: minimum))
+    }
+}
