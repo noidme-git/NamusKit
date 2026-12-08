@@ -131,9 +131,9 @@ struct AvatarColors: Hashable {
     /// The initials or symbol on it.
     let foreground: SRGBColor
 
-    /// The colours for `seed` in `appearance`.
+    /// The colours for `seed` in `appearance`, from the appearance's table.
     init(seed: String, appearance: Appearance) {
-        self.init(hue: Self.hue(for: seed), appearance: appearance)
+        self = AvatarColorTable.colors(hue: Self.hue(for: seed), in: appearance)
     }
 
     /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
@@ -152,14 +152,14 @@ struct AvatarColors: Hashable {
         foreground = mark.adjusted(toReach: target, against: [circle])
     }
 
-    /// A stable hue for `seed`, in degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device and
-    /// every launch (Swift's own hashing changes between launches).
-    static func hue(for seed: String) -> Double {
+    /// A stable hue for `seed`, in whole degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device
+    /// and every launch (Swift's own hashing changes between launches).
+    static func hue(for seed: String) -> Int {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
         for byte in seed.utf8 {
             hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
         }
-        return Double(hash % 360)
+        return Int(hash % 360)
     }
 
     /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are
@@ -170,6 +170,34 @@ struct AvatarColors: Hashable {
             word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
         }
         return letters.prefix(2).map { String($0).uppercased() }.joined()
+    }
+}
+
+/// The avatar colours of every hue, one table for each appearance.
+///
+/// Finding initials that read on a circle is a search, and an avatar's `body` runs whenever its parent updates, so
+/// each table is worked out once, the first time an avatar is drawn in its appearance, and kept. The tables are
+/// constants: they depend on nothing but the hue and the appearance.
+enum AvatarColorTable {
+    private static let light = colors(in: .light)
+    private static let dark = colors(in: .dark)
+    private static let lightIncreasedContrast = colors(in: Appearance(colorScheme: .light, contrast: .increased))
+    private static let darkIncreasedContrast = colors(in: Appearance(colorScheme: .dark, contrast: .increased))
+
+    /// The colours of `hue`, in whole degrees from 0 to 359, in `appearance`.
+    static func colors(hue: Int, in appearance: Appearance) -> AvatarColors {
+        let table = switch (appearance.isDark, appearance.isIncreasedContrast) {
+        case (false, false): light
+        case (true, false): dark
+        case (false, true): lightIncreasedContrast
+        case (true, true): darkIncreasedContrast
+        }
+        return table[hue]
+    }
+
+    /// Every hue's colours in `appearance`.
+    private static func colors(in appearance: Appearance) -> [AvatarColors] {
+        (0..<360).map { AvatarColors(hue: Double($0), appearance: appearance) }
     }
 }
 
