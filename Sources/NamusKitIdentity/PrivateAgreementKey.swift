@@ -43,6 +43,11 @@ public struct PrivateAgreementKey: Sendable {
     /// The other side gets the same key from its private key and this key's ``publicKey`` with the same `info` and
     /// `salt`. Use a different `info` for each purpose, so no key serves two.
     ///
+    /// The key is the same in both directions and names neither side: a message sealed with it can be reflected back
+    /// to its sender and still open, and nothing ties it to either side's verifying key. Between identities,
+    /// ``Identity/sharedKeys(with:info:)`` gives one key per direction, bound to both identities. The key stays the
+    /// same for as long as both private keys do, so it offers no forward secrecy.
+    ///
     /// - Parameters:
     ///   - publicKey: The other side's public agreement key.
     ///   - info: What the key is for, such as `Data("chat".utf8)`.

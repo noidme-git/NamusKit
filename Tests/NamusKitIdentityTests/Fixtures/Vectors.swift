@@ -182,6 +182,14 @@ enum Vectors {
                   hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a00")
     ]
 
+    /// HKDF-SHA256 over RFC 7748's shared secret, no salt, info "identity-shared-keys-v1", the fingerprint of RFC 8032
+    /// test 1's key with Alice's, the fingerprint of RFC 8032 test 2's key with Bob's, then "chat": the key from the
+    /// first identity to the second.
+    static let sharedKeyToBob = "5d143ba13ea73423d3faeff085da638692bfcff2f9befb2b1f682a1fc6c3b927"
+
+    /// The same with the two fingerprints swapped: the key from the second identity to the first.
+    static let sharedKeyToAlice = "d0fc569013c0baff9be5215b4e84e87bf79446a51f6b0e592779af853195ea24"
+
     // MARK: ChaCha20-Poly1305, RFC 8439 section 2.8.2
 
     static let chaChaKey = "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
