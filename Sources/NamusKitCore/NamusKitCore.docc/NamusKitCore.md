@@ -19,7 +19,7 @@ app's defaults or the disk.
 - **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
   back where it needs it, so a kit never needs to know the kits above it.
 - **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
-  past its time limit, and finishes at the next launch if the app was closed halfway through.
+  past its time limit, and at the next launch runs again only the steps that hadn't finished.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 
 ## Getting started
@@ -63,7 +63,9 @@ public struct Uploader {
 let uploader = Uploader(log: log)
 ```
 
-Collect what each part of the app adds, then finish any wipe the app was closed during, before anything else starts:
+Collect what each part of the app adds. Before anything else starts, finish a wipe the app was closed during, or
+that had a step fail: ``DataWipe/resume()`` runs only the steps that hadn't finished. Until it completes, don't start
+the app's usual work, which could save data a step then erases:
 
 ```swift
 var registry = Registry()
@@ -72,10 +74,16 @@ registry.add(DataWipe.Step("secrets", phase: .finish) { try secrets.removeAll() 
 
 let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: settings)
 if wipe.isPending {
-    let report = await wipe.run()
-    log.notice("Finished an interrupted wipe: \(report.isComplete)")
+    let report = await wipe.resume()
+    log.notice("Resumed a wipe; complete: \(report.isComplete)")
+    guard report.isComplete else {
+        // Say that erasing hasn't finished and offer to try again, instead of starting up.
+        return
+    }
 }
 ```
+
+When the person asks to erase everything, ``DataWipe/run()`` runs every step.
 
 Share what the log kept, for example from a support screen:
 
