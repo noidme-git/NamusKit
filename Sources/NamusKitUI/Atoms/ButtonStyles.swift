@@ -67,8 +67,9 @@ public struct SecondaryButtonStyle: ButtonStyle {
 /// release, and the glass surface's accessibility paths (a solid surface with Reduce Transparency, regular glass
 /// for clear with Increase Contrast). The label takes the colour that reads on what the surface draws.
 ///
-/// A destructive role turns tinted glass and clear glass to danger, keeping the label white on clear glass, and draws
-/// the label in danger's colour on untinted regular glass. A disabled button's glass is neutral and its label faded.
+/// A destructive role turns tinted glass and clear glass to danger, keeping the label white on clear glass (on a red
+/// that white reads on), and draws the label in danger's colour on untinted regular glass. A disabled button's glass
+/// is neutral and its label faded.
 ///
 /// ```swift
 /// Button("Done") { finish() }

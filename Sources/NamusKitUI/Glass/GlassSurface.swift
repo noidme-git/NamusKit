@@ -13,7 +13,8 @@ import SwiftUI
 /// ```
 ///
 /// The surface colours its content for what it actually draws: white on clear glass, the tone's content colour on
-/// tinted regular glass, and the content's own colour on regular glass. It adapts to accessibility settings: with
+/// tinted regular glass, and the content's own colour on regular glass. Clear glass takes a tint white reads on, so
+/// its content reads however strongly the tint shows. It adapts to accessibility settings: with
 /// Reduce Transparency it becomes a solid surface of the theme, filled with its tint or outlined by the separator,
 /// with the theme's text colours; with Increase Contrast, clear glass becomes regular glass.
 public struct GlassSurface: Sendable, Hashable {
@@ -33,8 +34,9 @@ public struct GlassSurface: Sendable, Hashable {
     /// bright content. Content on it is white, tinted or not.
     public static let clear = GlassSurface(isClear: true, tint: nil, isInteractive: false, dimming: 0.35)
 
-    /// This glass tinted with `tone`'s fill. On regular glass, content takes the tone's content colour; on clear
-    /// glass it stays white, which the dimming beneath is there for.
+    /// This glass tinted with `tone`. Regular glass takes the tone's fill, and its content the tone's content colour.
+    /// On clear glass the content stays white, which the dimming beneath is there for, so the tint is the fill
+    /// deepened in its own hue as far as white needs: a bright green or orange darkens, a deep blue stays as it is.
     public func tinted(_ tone: Tone = .accent) -> GlassSurface {
         var glass = self
         glass.tint = tone
@@ -105,6 +107,13 @@ extension GlassSurface {
         }
         return glass
     }
+
+    /// The tint of clear glass from a tone's `fill`: the fill itself if white reads on it, else the fill deepened in
+    /// its own hue until white does. Content on clear glass is white, and the tint may show at full strength.
+    static func clearTint(from fill: SRGBColor, in appearance: Appearance) -> SRGBColor {
+        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
+        return fill.adjusted(toReach: requirement.minimumRatio + PaletteGenerator.margin, against: [.white])
+    }
 }
 
 /// What a glass surface carries, so that it can colour it to read on what it draws.
@@ -142,8 +151,8 @@ extension GlassForeground where Value == Color {
     }
 }
 
-/// The colours a glass surface is drawn with, from any palette: the surface reads them from a `Palette<Color>`, and
-/// the tests measure them on a `Palette<SRGBColor>`.
+/// The colours a glass surface is drawn with, from any palette: the surface reads them from a `Palette<Color>` and the
+/// theme's clear-glass tints, and the tests measure them on a `Palette<SRGBColor>` and the tints of one appearance.
 ///
 /// The content's colour follows what the surface draws, not the glass it was asked for: accessibility settings turn
 /// clear glass into regular glass, and any glass into a solid surface.
@@ -162,14 +171,16 @@ struct GlassSurfaceColors<Value> {
     static var disabledOpacity: Double { 0.5 }
 
     /// The colours of `glass` carrying content of `kind`, drawn as `rendering` (the glass's rendering under the
-    /// current settings), in `palette`.
+    /// current settings), in `palette`, with `clearTint` giving a tone's tint on clear glass.
     init(
         glass: GlassSurface,
         carrying kind: GlassContentKind,
         rendering: GlassSurface.Rendering,
-        palette: Palette<Value>
+        palette: Palette<Value>,
+        clearTint: (Tone) -> Value
     ) {
-        let tone = glass.carrying(kind).tint.map { palette[$0] }
+        let toneName = glass.carrying(kind).tint
+        let tone = toneName.map { palette[$0] }
         let opacity = kind == .disabled ? Self.disabledOpacity : 1
         switch rendering {
         case .solid:
@@ -178,7 +189,7 @@ struct GlassSurfaceColors<Value> {
             outline = tone == nil ? palette.separator : nil
             foreground = .palette(tone?.onFill ?? Self.text(for: kind, in: palette))
         case .glass(isClear: true, _):
-            tint = tone?.fill
+            tint = toneName.map(clearTint)
             solidFill = nil
             outline = nil
             foreground = .white(opacity: opacity)
@@ -242,7 +253,11 @@ private struct GlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         let rendering = glass.rendering(reduceTransparency: reduceTransparency, contrast: contrast)
         let colors = GlassSurfaceColors(
-            glass: glass, carrying: contentKind, rendering: rendering, palette: theme.palette
+            glass: glass,
+            carrying: contentKind,
+            rendering: rendering,
+            palette: theme.palette,
+            clearTint: { theme.clearGlassTint($0) }
         )
         content
             .foregroundStyle(colors.foreground.shapeStyle)

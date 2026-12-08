@@ -36,12 +36,21 @@ public struct Theme: Sendable, Equatable {
         let palettes: AppearanceValues<Palette<SRGBColor>>
         let palette: Palette<Color>
         let bodyFont: Font
+        let clearGlassTints: AppearanceValues<ToneValues<SRGBColor>>
+        let clearGlassTint: ToneValues<Color>
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
             self.palettes = palettes
             palette = Palette(adapting: palettes)
             bodyFont = typography.font(.body)
+            let clearGlassTints = AppearanceValues { appearance in
+                ToneValues { GlassSurface.clearTint(from: palettes[appearance][$0].fill, in: appearance) }
+            }
+            self.clearGlassTints = clearGlassTints
+            clearGlassTint = ToneValues { tone in
+                Color(AdaptiveColor(values: AppearanceValues { clearGlassTints[$0][tone] }))
+            }
         }
     }
 
@@ -99,6 +108,17 @@ public struct Theme: Sendable, Equatable {
     /// The exact colours of one appearance, for contrast checks, tests and exporting the palette.
     public func palette(for appearance: Appearance) -> Palette<SRGBColor> {
         storage.palettes[appearance]
+    }
+
+    /// The tint of clear glass in `tone`, following the appearance it's drawn in: the tone's fill, deepened where
+    /// white needs it.
+    func clearGlassTint(_ tone: Tone) -> Color {
+        storage.clearGlassTint[tone]
+    }
+
+    /// The tint of clear glass in `tone` in one appearance.
+    func clearGlassTint(_ tone: Tone, in appearance: Appearance) -> SRGBColor {
+        storage.clearGlassTints[appearance][tone]
     }
 
     /// The pairs that read with less contrast than they need, in every appearance.
