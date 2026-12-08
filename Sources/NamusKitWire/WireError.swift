@@ -14,7 +14,8 @@ public enum WireError: Error, Sendable, Hashable {
     /// The value is spelled in a form its encoder never writes, so one value would have two encodings: a LEB128
     /// varint with redundant bytes, or base64url whose last character carries stray bits.
     case nonCanonical
-    /// Text has a character its encoding doesn't use, at this offset in its UTF-8 bytes.
+    /// Text has a character its format doesn't allow there, at this offset in its UTF-8 bytes: a digit outside the
+    /// alphabet, JSON out of place, or a JSON escape that names half of a surrogate pair.
     case invalidCharacter(offset: Int)
     /// Text has a length its encoding never produces: an odd number of hex digits, or base64url one character past
     /// a whole group.
@@ -24,4 +25,10 @@ public enum WireError: Error, Sendable, Hashable {
     /// A number a double can't carry: NaN or an infinity, one too large or too close to zero for a double, or a
     /// 64-bit integer that a double would turn into a different number.
     case unrepresentableNumber
+    /// A JSON object repeats a key, at this offset in its UTF-8 bytes. Keys compare as Swift strings do, so one key
+    /// spelled in two Unicode normalization forms is repeated too.
+    case duplicateKey(offset: Int)
+    /// JSON nests arrays and objects more deeply than the maximum, which keeps hostile input from exhausting the
+    /// stack.
+    case depthExceedsMaximum(maximum: Int)
 }

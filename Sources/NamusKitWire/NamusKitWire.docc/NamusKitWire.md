@@ -56,6 +56,14 @@ Sign JSON by its canonical bytes (RFC 8785):
 let bytes = try CanonicalJSONEncoder().encode(request)
 ```
 
+Check JSON you received by parsing it strictly, which refuses repeated keys and anything else readers could see
+differently, then canonicalizing what you parsed. From then on use the parsed value, never the received bytes:
+
+```swift
+let value = try JSONValue(parsing: received)
+guard key.isValidSignature(signature, for: try CanonicalJSONEncoder().encode(value)) else { throw … }
+```
+
 ## Topics
 
 ### Binary fields

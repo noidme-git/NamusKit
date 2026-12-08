@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitWire
 
 /// A deterministic random source (SplitMix64) for property-style tests: the same seed always generates the same
 /// cases, so a failure names a case that can be run again.
@@ -51,6 +52,29 @@ struct SeededGenerator: RandomNumberGenerator {
             significand: Double.random(in: 1..<2, using: &self)
         )
         return Bool.random(using: &self) ? magnitude : -magnitude
+    }
+
+    /// A random JSON value nested up to `depth` deep: any finite double, small integers, strings from
+    /// `string(upTo:)`, and arrays and objects of up to four members.
+    mutating func jsonValue(depth: Int) -> JSONValue {
+        switch Int.random(in: 0..<(depth > 0 ? 7 : 5), using: &self) {
+        case 0: return .null
+        case 1: return .bool(Bool.random(using: &self))
+        case 2:
+            let number = Double(bitPattern: next())
+            return .number(number.isFinite ? number : Double(Int32.random(in: .min ... .max, using: &self)))
+        case 3: return .number(Double(Int.random(in: -1_000...1_000, using: &self)))
+        case 4: return .string(string(upTo: 12))
+        case 5:
+            let count = Int.random(in: 0...4, using: &self)
+            return .array((0..<count).map { _ in jsonValue(depth: depth - 1) })
+        default:
+            var object: [String: JSONValue] = [:]
+            for _ in 0..<Int.random(in: 0...4, using: &self) {
+                object[string(upTo: 6)] = jsonValue(depth: depth - 1)
+            }
+            return .object(object)
+        }
     }
 
     /// `whole` cut into consecutive pieces of random sizes, empty pieces included.

@@ -2,6 +2,9 @@ import Foundation
 
 /// Any JSON value, for building or reading JSON whose shape isn't a fixed `Codable` type.
 ///
+/// Read JSON with ``init(parsing:)`` when it will be signed, hashed or compared: it refuses any document that two
+/// readers could take for different values. Decoding through `JSONDecoder` is the lenient path.
+///
 /// Numbers are doubles, as in JavaScript and I-JSON (RFC 7493), so integers beyond 2⁵³ lose precision: send
 /// identifiers that large as strings (RFC 8785 Appendix D). Reading refuses a 64-bit integer that a double would
 /// turn into a different number, unless the text is how JavaScript writes that double, as `1152921504606847000` is
@@ -9,7 +12,7 @@ import Foundation
 ///
 /// ```swift
 /// let profile: JSONValue = ["name": "Ada", "languages": ["en", "fr"], "age": 36]
-/// let value = try JSONDecoder().decode(JSONValue.self, from: data)
+/// let received = try JSONValue(parsing: data)
 /// ```
 public enum JSONValue: Sendable, Hashable {
     /// `null`.
@@ -26,8 +29,28 @@ public enum JSONValue: Sendable, Hashable {
     case object([String: JSONValue])
 }
 
+extension JSONValue {
+    /// Parses one JSON document strictly, so the value you check is the value every other reader sees.
+    ///
+    /// RFC 8785 asks this of JSON that will be signed or hashed. Beyond RFC 8259's grammar, parsing refuses what
+    /// I-JSON (RFC 7493) rules out, since parsers disagree on it:
+    /// - an object that repeats a key, or holds one key in two Unicode normalization forms;
+    /// - a string escape that names half of a surrogate pair, and strings that aren't UTF-8;
+    /// - a number a double can't carry, as ``JSONValue`` describes;
+    /// - a byte order mark, and arrays and objects nested more than 128 deep.
+    ///
+    /// - Throws: `WireError.truncated` when the bytes end inside the document, `trailingBytes` when more than
+    ///   whitespace follows it, `invalidCharacter` or `duplicateKey` with the offset of the problem in `bytes`,
+    ///   `invalidUTF8`, `unrepresentableNumber`, or `depthExceedsMaximum`.
+    public init(parsing bytes: some DataProtocol) throws(WireError) {
+        var parser = JSONParser(bytes)
+        self = try parser.parseDocument()
+    }
+}
+
 extension JSONValue: Codable {
-    /// Decodes any JSON value.
+    /// Decodes any JSON value. This is the lenient path: `JSONDecoder` quietly keeps the first of a repeated key,
+    /// so read JSON that will be signed, hashed or compared with ``init(parsing:)``.
     ///
     /// - Throws: `WireError.unrepresentableNumber` for a number a double can't carry: one too large or too close to
     ///   zero, or a 64-bit integer the double would change (see ``JSONValue``). A value that can't be read throws
