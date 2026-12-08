@@ -1,0 +1,135 @@
+# Getting started
+
+Make a client for your API, describe each call as an endpoint, and send it.
+
+## Make a client
+
+A client talks to one API. Give it the base URL that every path goes under:
+
+```swift
+import NamusKitAPI
+
+let client = APIClient(baseURL: URL(string: "https://api.example.com/v1/")!)
+```
+
+By default, requests go on a ``DirectRoute`` of the client's own: an ephemeral session that keeps no cookies, cache or
+credentials. Failed requests are retried under ``RetryPolicy/standard``, and an attempt that takes more than a minute
+fails with ``APIError/timedOut``.
+
+## Describe each call as an endpoint
+
+An ``Endpoint`` is a value: the method, the path, the query, the headers, the body, and the type of the answer. Make
+one with a static function for each call of your API:
+
+```swift
+struct Profile: Codable, Sendable {
+    var id: String
+    var name: String
+}
+
+extension Endpoint where Response == Profile {
+    static func profile(id: String) -> Endpoint {
+        Endpoint(path: "profiles/\(id)")
+    }
+
+    static func updateProfile(_ profile: Profile) -> Endpoint {
+        Endpoint(method: .put, path: "profiles/\(profile.id)", body: .json(profile))
+    }
+}
+
+extension Endpoint where Response == Void {
+    static func deleteProfile(id: String) -> Endpoint {
+        Endpoint(method: .delete, path: "profiles/\(id)")
+    }
+}
+```
+
+Paths and query values are plain text: the client percent-encodes them, and a path can't climb out of the base URL.
+A `Decodable` answer is read as JSON, a `Void` one is ignored, and a `Data` one comes back as it was sent. For any other
+format, pass a `decode` closure, which also sees the answer's headers.
+
+## Send it, and handle what went wrong
+
+```swift
+do throws(APIError) {
+    let profile = try await client.send(.profile(id: "42"))
+    show(profile)
+} catch .unacceptableStatus(let response, _) where response.statusCode == 404 {
+    showMissing()
+} catch .cancelled {
+    // The task was cancelled: nothing to show.
+} catch {
+    showFailure(error)
+}
+```
+
+``APIClient/send(_:priority:)`` throws only ``APIError``, so a `catch` can match its cases directly. The cases that
+say nothing was sent, such as ``APIError/routeUnavailable``, are safe to try again later.
+
+## Retry safely
+
+A request is retried when its failure is likely to pass, with waits that grow and are partly random. A request that
+isn't idempotent, such as a `POST`, is retried only when the server can't have acted on it, so it never happens
+twice. If your server deduplicates a `POST`, say so:
+
+```swift
+var endpoint = Endpoint<Receipt>(method: .post, path: "payments", headers: ["Idempotency-Key": key], body: .json(payment))
+endpoint.isIdempotent = true
+```
+
+## Add credentials
+
+Middleware runs for every attempt, so credentials and signatures are fresh on retries too:
+
+```swift
+let client = APIClient(
+    baseURL: URL(string: "https://api.example.com/v1/")!,
+    middleware: [
+        AuthorizationMiddleware.bearer {
+            try await tokens.accessToken()
+        } renew: {
+            try await tokens.refreshedAccessToken()
+        },
+        SigningMiddleware { request in
+            try signer.headers(for: request)
+        },
+    ]
+)
+```
+
+Credentials never follow a redirect to another origin.
+
+## Hide the device's address
+
+A ``PrivateRoute``, such as one through Tor, hides the device's network address from the server. A ``SwitchableRoute``
+follows a setting, and while the setting is on, requests go privately or not at all:
+
+```swift
+let route = SwitchableRoute(direct: DirectRoute(), private: privateRoute) {
+    await settings.hidesNetworkAddress
+}
+let client = APIClient(baseURL: baseURL, route: route)
+```
+
+## Pace writes
+
+When a server limits how fast a client may write, give the client a ``WriteBudget``. Requests whose method isn't
+safe wait for it, the most urgent first, and a 429 answer empties it for as long as the server asks:
+
+```swift
+let budget = WriteBudget(burst: 30, perSecond: 1.5, reserves: [.low: 10])
+let client = APIClient(baseURL: baseURL, writeBudget: budget)
+try await client.send(.postMessage(text), priority: .high)
+```
+
+## Test without a network
+
+Give the client a ``DirectRoute`` whose session answers from a `URLProtocol` subclass of your own, and a clock you
+control, so retries and timeouts take no real time:
+
+```swift
+let route = DirectRoute { configuration in
+    configuration.protocolClasses = [StubURLProtocol.self]
+}
+let client = APIClient(baseURL: baseURL, route: route, clock: testClock)
+```
