@@ -1,0 +1,169 @@
+import Foundation
+import Synchronization
+@testable import NamusKitAPI
+
+/// What the stub server answers one request with.
+enum StubReply: Sendable {
+    /// An answer with a status code, headers and a body.
+    case status(Int, headers: [String: String] = [:], body: Data = Data())
+
+    /// No answer: the transfer fails with this error, as when the network fails.
+    case failure(URLError.Code)
+
+    /// No answer at all until the request is cancelled.
+    case hang
+}
+
+/// A request as the stub server saw it.
+struct SeenRequest: Sendable {
+    let method: String
+    let url: URL
+    let headers: [String: String]
+    let body: Data
+
+    init(_ request: URLRequest) {
+        method = request.httpMethod ?? "GET"
+        url = request.url ?? URL(filePath: "/")
+        headers = request.allHTTPHeaderFields ?? [:]
+        body = Self.body(of: request)
+    }
+
+    /// The value of the header field `name`, matched without regard to case.
+    func header(_ name: String) -> String? {
+        headers.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+    }
+
+    /// The body, which URLSession hands a URL protocol as a stream.
+    private static func body(of request: URLRequest) -> Data {
+        if let body = request.httpBody {
+            return body
+        }
+        guard let stream = request.httpBodyStream else {
+            return Data()
+        }
+        stream.open()
+        defer { stream.close() }
+        var body = Data()
+        var buffer = [UInt8](repeating: 0, count: 4_096)
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            guard count > 0 else { break }
+            body.append(buffer, count: count)
+        }
+        return body
+    }
+}
+
+/// A fake HTTP server for one test, reached only through ``StubURLProtocol``: no request leaves the process.
+///
+/// Every server has a host of its own, so tests running in parallel never share answers.
+final class StubServer: Sendable {
+    private struct Watcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var replies: [StubReply]
+        var otherwise: StubReply
+        var requests: [SeenRequest] = []
+        var watchers: [Watcher] = []
+    }
+
+    /// The server's host, unique to it.
+    let host = "\(UUID().uuidString.lowercased()).test"
+
+    private let state: Mutex<State>
+
+    /// A server that answers with `replies` in turn, then with `otherwise` every time.
+    init(_ replies: [StubReply] = [], otherwise: StubReply = .status(200)) {
+        state = Mutex(State(replies: replies, otherwise: otherwise))
+        StubURLProtocol.register(self)
+    }
+
+    /// A base URL on this server, with a path that endpoints go under.
+    var baseURL: URL {
+        URL(string: "https://\(host)/v1/") ?? URL(filePath: "/")
+    }
+
+    /// A direct route whose requests stub servers answer.
+    func route() -> DirectRoute {
+        DirectRoute { configuration in
+            configuration.protocolClasses = [StubURLProtocol.self]
+        }
+    }
+
+    /// The requests the server has seen, in order.
+    var requests: [SeenRequest] {
+        state.withLock { $0.requests }
+    }
+
+    /// Returns once the server has seen `count` requests.
+    func waitForRequests(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let seen = state.withLock { state in
+                guard state.requests.count < count else { return true }
+                state.watchers.append(Watcher(count: count, continuation: continuation))
+                return false
+            }
+            if seen {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Records `request` and gives the answer for it.
+    func reply(to request: SeenRequest) -> StubReply {
+        let (reply, ready) = state.withLock { state in
+            state.requests.append(request)
+            let seen = state.requests.count
+            let reply = state.replies.isEmpty ? state.otherwise : state.replies.removeFirst()
+            let ready = state.watchers.filter { $0.count <= seen }.map(\.continuation)
+            state.watchers.removeAll { $0.count <= seen }
+            return (reply, ready)
+        }
+        ready.forEach { $0.resume() }
+        return reply
+    }
+}
+
+/// Answers each request from the ``StubServer`` registered for its host.
+final class StubURLProtocol: URLProtocol {
+    private static let servers = Mutex<[String: StubServer]>([:])
+
+    static func register(_ server: StubServer) {
+        servers.withLock { $0[server.host] = server }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        let seen = SeenRequest(request)
+        guard let url = request.url, let host = url.host(), let server = Self.servers.withLock({ $0[host] }) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
+            return
+        }
+        switch server.reply(to: seen) {
+        case .status(let code, let headers, let body):
+            guard let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: body)
+            client?.urlProtocolDidFinishLoading(self)
+        case .failure(let code):
+            client?.urlProtocol(self, didFailWithError: URLError(code))
+        case .hang:
+            break
+        }
+    }
+
+    override func stopLoading() {}
+}

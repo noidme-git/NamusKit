@@ -1,0 +1,179 @@
+import Foundation
+import NamusKitCore
+import Synchronization
+import Testing
+@testable import NamusKitAPI
+
+extension Tag {
+    /// Tests that send requests through the stub server. No request leaves the process.
+    @Tag static var networking: Self
+}
+
+/// A sample API resource.
+struct Profile: Codable, Equatable, Sendable {
+    var id: String
+    var name: String
+}
+
+extension Endpoint where Response == Profile {
+    /// A sample endpoint, made the way an app makes its own.
+    static func profile(id: String) -> Endpoint {
+        Endpoint(path: "profiles/\(id)")
+    }
+}
+
+/// An error for test closures to throw.
+struct TestFailure: Error {}
+
+/// A comparable name for each ``APIError`` case, for assertions.
+enum ErrorKind: Equatable, Sendable {
+    case invalidURL
+    case encodingFailed
+    case authenticationFailed
+    case routeUnavailable
+    case connectionFailed(URLError.Code)
+    case timedOut
+    case unacceptableStatus(Int)
+    case decodingFailed
+    case cancelled
+}
+
+extension APIError {
+    var kind: ErrorKind {
+        switch self {
+        case .invalidURL: .invalidURL
+        case .encodingFailed: .encodingFailed
+        case .authenticationFailed: .authenticationFailed
+        case .routeUnavailable: .routeUnavailable
+        case .connectionFailed(let error): .connectionFailed(error.code)
+        case .timedOut: .timedOut
+        case .unacceptableStatus(let response, _): .unacceptableStatus(response.statusCode)
+        case .decodingFailed: .decodingFailed
+        case .cancelled: .cancelled
+        }
+    }
+}
+
+/// An answer with `status` and `headers`.
+func makeResponse(_ status: Int, headers: [String: String] = [:]) -> HTTPURLResponse {
+    let url = URL(string: "https://api.example.com/v1/") ?? URL(filePath: "/")
+    return HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
+        ?? HTTPURLResponse()
+}
+
+/// A duration in whole milliseconds, rounded, for comparing computed waits.
+func milliseconds(_ duration: Duration) -> Int64 {
+    Int64((duration.inSeconds * 1_000).rounded())
+}
+
+/// Waits, yielding to other tasks, until `condition` holds.
+func waitUntil(_ condition: () async -> Bool) async {
+    while await condition() == false {
+        await Task.yield()
+    }
+}
+
+/// Keeps every log entry it's given.
+final class LogRecorder: LogSink {
+    private let entries = Mutex<[LogEntry]>([])
+
+    func record(_ entry: LogEntry) {
+        entries.withLock { $0.append(entry) }
+    }
+
+    var messages: [String] {
+        entries.withLock { $0.map(\.message) }
+    }
+}
+
+/// Counts events across tasks.
+final class Counter: Sendable {
+    private let count = Mutex(0)
+
+    /// Adds one and gives the new count.
+    @discardableResult
+    func increment() -> Int {
+        count.withLock { count in
+            count += 1
+            return count
+        }
+    }
+
+    var value: Int {
+        count.withLock { $0 }
+    }
+}
+
+/// Keeps values in the order they come, across tasks.
+final class Recorder<Value: Sendable>: Sendable {
+    private let values = Mutex<[Value]>([])
+
+    func append(_ value: Value) {
+        values.withLock { $0.append(value) }
+    }
+
+    var all: [Value] {
+        values.withLock { $0 }
+    }
+}
+
+/// A switch a test can flip while code under test reads it.
+final class Flag: Sendable {
+    private let state: Mutex<Bool>
+
+    init(_ value: Bool) {
+        state = Mutex(value)
+    }
+
+    var value: Bool {
+        state.withLock { $0 }
+    }
+
+    func set(_ value: Bool) {
+        state.withLock { $0 = value }
+    }
+}
+
+/// A route that hands out one session, or fails as a route that isn't ready, and counts how often it's asked.
+struct FakeRoute: NetworkRoute {
+    let givenSession: URLSession?
+    let asked = Counter()
+
+    init(_ session: URLSession?) {
+        givenSession = session
+    }
+
+    func session(for request: URLRequest) async throws(APIError) -> URLSession {
+        asked.increment()
+        guard let givenSession else { throw .routeUnavailable }
+        return givenSession
+    }
+}
+
+/// A private route that hands out one session, or fails as a private route that isn't ready.
+struct FakePrivateRoute: PrivateRoute {
+    let givenSession: URLSession?
+
+    init(_ session: URLSession?) {
+        givenSession = session
+    }
+
+    func session(for request: URLRequest) async throws(APIError) -> URLSession {
+        guard let givenSession else { throw .routeUnavailable }
+        return givenSession
+    }
+}
+
+/// A middleware that logs its name when an attempt passes it, and adds the name to an `X-Seen-By` header.
+struct TaggingMiddleware: Middleware {
+    let name: String
+    let log: Recorder<String>
+
+    func intercept(_ request: URLRequest, next: Next) async throws(APIError) -> (Data, HTTPURLResponse) {
+        log.append(name)
+        var request = request
+        let seenBy = request.value(forHTTPHeaderField: "X-Seen-By").map { "\($0),\(name)" } ?? name
+        request.setValue(seenBy, forHTTPHeaderField: "X-Seen-By")
+        return try await next(request)
+    }
+}
