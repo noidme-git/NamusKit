@@ -44,7 +44,7 @@ struct OutboxRedeliveryTests {
             update("1", .queued),
             update("1", .sending),
             update("1", .accepted),
-            update("1", .failed(.expired)),
+            update("1", .failed(.expired))
         ])
     }
 

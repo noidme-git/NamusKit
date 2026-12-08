@@ -28,6 +28,8 @@ public protocol Transport: Sendable {
     /// A direct link to another device is false: what it accepts is lost if the link drops before the other side
     /// takes it in. When such a transport accepts an item and no delivery receipt follows within the policy's
     /// ``Outbox/Policy/fallbackDelay``, the outbox sends the item through a transport that keeps it.
+    ///
+    /// The outbox reads it once, when it's created. A transport that's an actor answers from a `nonisolated` property.
     var keepsAcceptedItems: Bool { get }
 
     /// Whether the transport can carry `item` to its destination now: it's connected, and it reaches the

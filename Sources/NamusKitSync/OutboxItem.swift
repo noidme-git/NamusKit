@@ -57,8 +57,9 @@ extension Outbox {
     /// How urgent an item is.
     ///
     /// When more items are ready than the budget lets through, the most urgent go first. An item can also go ahead
-    /// of less urgent ones to the same destination that haven't been sent yet; items of one priority to one
-    /// destination go in the order they were added.
+    /// of less urgent ones to the same destination that haven't been sent yet. Items of one priority to one
+    /// destination are first sent in the order they were added; one a transport refuses is tried again later, without
+    /// holding back those behind it.
     public enum Priority: Sendable, Hashable, Comparable, CaseIterable {
         /// Background work, such as an automatic update. Copies the outbox sends again of items a transport already
         /// accepted go at this priority too.

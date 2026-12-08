@@ -18,9 +18,9 @@ it or is rate limited.
   repeat, come out of order, or come before their item, are safe.
 - **States.** Every change in an item's ``DeliveryState`` (queued, sending, accepted, delivered, read, or failed) comes
   through ``Outbox/updates()``, so a screen can show its ticks.
-- **Order and pacing.** Items to one destination go one at a time, those of one priority in the order they were added.
-  An ``Outbox/Budget`` paces sends with a burst and then a steady rate, the most urgent items first, so a message
-  someone just wrote doesn't wait behind a backlog.
+- **Order and pacing.** Items to one destination go one at a time, those of one priority first sent in the order they
+  were added. An ``Outbox/Budget`` paces sends with a burst and then a steady rate, the most urgent items first, so a
+  message someone just wrote doesn't wait behind a backlog.
 - **Relaunches.** Items are saved in a `FileStore` from NamusKitCore, encoded with NamusKitWire, so a relaunch goes on
   with them.
 
