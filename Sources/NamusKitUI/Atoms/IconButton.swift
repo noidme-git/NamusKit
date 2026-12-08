@@ -154,6 +154,12 @@ enum IconButtonMetrics {
     /// How far the circle grows with Dynamic Type: with the text, up to twice its size.
     static let maximumGrowth: CGFloat = 2
 
+    /// The circle's diameter at `size` while text is drawn at `textScale` times its default size: it grows with
+    /// larger text, up to ``maximumGrowth``, and keeps its size for smaller text.
+    static func diameter(_ size: ControlSize, textScale: CGFloat) -> CGFloat {
+        (diameter(size) * min(max(textScale, 1), maximumGrowth)).rounded()
+    }
+
     /// The symbol's size inside a circle of `diameter`.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
         (diameter * 0.45).rounded()
@@ -180,8 +186,7 @@ private struct IconButtonChrome: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     var body: some View {
-        let growth = min(max(textScale / 100, 1), IconButtonMetrics.maximumGrowth)
-        let diameter = (IconButtonMetrics.diameter(controlSize) * growth).rounded()
+        let diameter = IconButtonMetrics.diameter(controlSize, textScale: textScale / 100)
         let symbol = configuration.label
             .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)

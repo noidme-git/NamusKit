@@ -114,9 +114,11 @@ struct IconButtonTests {
         #expect(size < diameter * 0.5)
     }
 
-    @Test("With Dynamic Type the circle grows to at most twice its size")
-    func growthCap() {
-        #expect(IconButtonMetrics.maximumGrowth == 2)
+    @Test("With Dynamic Type the circle grows with the text, to at most twice its size, and never shrinks", arguments: [
+        (0.8, 36), (1, 36), (1.25, 45), (1.5, 54), (2, 72), (3.5, 72)
+    ] as [(CGFloat, CGFloat)])
+    func growsWithText(textScale: CGFloat, diameter: CGFloat) {
+        #expect(IconButtonMetrics.diameter(.regular, textScale: textScale) == diameter)
     }
 
     @Test("Styles take the button styles' words: in the accent, or on regular glass, unless told otherwise")
