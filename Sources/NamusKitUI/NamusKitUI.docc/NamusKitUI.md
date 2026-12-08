@@ -7,7 +7,9 @@ A design system for SwiftUI apps: tokens, themes made from a brand, Liquid Glass
 An app describes itself in a ``Brand``: an accent colour, its status colours, neutral or tinted surfaces, and its
 type. A ``Theme`` works out the rest: a palette for light and dark, at standard and increased contrast, in which every
 text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A colour that already reads is kept
-exactly; any other keeps its hue and moves only its lightness.
+exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
+from palettes drawn by hand instead, with ``Theme/init(typography:palette:)``, and checks them with
+``Theme/contrastFailures()``.
 
 The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
 themselves to VoiceOver, and take taps over Apple's minimum area. With Reduce Motion they stop settling when pressed
@@ -99,8 +101,9 @@ String Catalog, in English, Hindi, Tamil and Telugu. To add a language, add it t
 
 ### Keeping views still
 
-A theme is one reference to palettes and fonts made once, and two themes from equal brands are equal, so a root that
-updates often hands down equal values and nothing below it is drawn again. Build a theme once (a `static let` or
+A theme is one reference to palettes and fonts made once, and two themes that draw the same are equal (the same type
+and the same colours in every appearance, as two themes from equal brands have), so a root that updates often hands
+down equal values and nothing below it is drawn again. Build a theme once (a `static let` or
 `@State`), not in a view's `body`. Views read it through the single environment value `\.theme`, which only
 `.theme(_:)` sets.
 
