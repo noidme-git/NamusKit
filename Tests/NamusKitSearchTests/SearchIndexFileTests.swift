@@ -47,7 +47,9 @@ struct SearchIndexFileTests {
     }
 
     @Test func aFileLockedAgainstChangesIsNeverExplainedByALockedDevice() async throws {
-        try await withStore(protection: .complete) { store in
+        // A class that locks with the device, which every platform lets a test create: the Mac refuses `.complete`
+        // files to a process without data protection, so a store with that class can't save there at all.
+        try await withStore(protection: .completeUntilFirstUserAuthentication) { store in
             try await SearchIndex(storage: .file(path: "index.sqlite", files: store)).save(message("a", "the gate"))
             let url = try store.url(for: "index.sqlite")
             let path = url.path(percentEncoded: false)
