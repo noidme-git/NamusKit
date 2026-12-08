@@ -59,6 +59,11 @@ Kits ready on `main`:
   until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
   it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
   in-memory scheduler for tests.
+- **NamusKitGroups** (Domain): groups with members and admins that every member's device agrees on without a server:
+  signed membership changes applied in one order on every device, rules for what admins may do, a key per epoch that
+  rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
+  deliveries the app sends over any transport, invitations held until accepted, and history and keys kept in the
+  app's own file and secret stores.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
