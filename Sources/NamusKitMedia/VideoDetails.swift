@@ -1,0 +1,84 @@
+import AVFoundation
+import Foundation
+
+/// What a video file holds: how long it runs, its picture's size, whether it has sound, and how large it is.
+public struct VideoDetails: Sendable, Hashable {
+    /// How long it runs.
+    public var duration: Duration
+    /// The picture's size, upright: as it plays, after the rotation the file asks for.
+    public var pixelSize: PixelSize
+    /// Whether it has a sound track.
+    public var hasAudio: Bool
+    /// The file's size, in bytes.
+    public var byteCount: Int
+
+    /// Details of a video that runs for `duration`, shows a picture of `pixelSize`, has sound when `hasAudio`, and
+    /// takes `byteCount` bytes.
+    public init(duration: Duration, pixelSize: PixelSize, hasAudio: Bool, byteCount: Int) {
+        self.duration = duration
+        self.pixelSize = pixelSize
+        self.hasAudio = hasAudio
+        self.byteCount = byteCount
+    }
+
+    /// The details of the video file at `url`, read from its header.
+    ///
+    /// - Throws: ``MediaError/unreadable`` when it isn't a video with a picture, and ``MediaError/fileAccessFailed``
+    ///   when the file can't be read.
+    public init(contentsOf url: URL) async throws(MediaError) {
+        let byteCount = try FileReading.byteCount(of: url)
+        let tracks = try await VideoTracks(AVURLAsset(url: url))
+        self.init(
+            duration: tracks.duration,
+            pixelSize: tracks.uprightSize,
+            hasAudio: tracks.audio != nil,
+            byteCount: byteCount
+        )
+    }
+}
+
+/// A video asset's tracks and their shape, loaded once.
+struct VideoTracks {
+    let asset: AVURLAsset
+    let video: AVAssetTrack
+    let audio: AVAssetTrack?
+    let duration: Duration
+    /// The picture's size as stored, before its rotation.
+    let naturalSize: CGSize
+    /// The rotation the picture plays with.
+    let transform: CGAffineTransform
+
+    init(_ asset: AVURLAsset) async throws(MediaError) {
+        do {
+            guard let video = try await asset.loadTracks(withMediaType: .video).first else {
+                throw MediaError.unreadable
+            }
+            let (naturalSize, transform) = try await video.load(.naturalSize, .preferredTransform)
+            let time = try await asset.load(.duration)
+            guard naturalSize.width > 0, naturalSize.height > 0, time.isNumeric else { throw MediaError.unreadable }
+            self.asset = asset
+            self.video = video
+            self.audio = try await asset.loadTracks(withMediaType: .audio).first
+            self.naturalSize = naturalSize
+            self.transform = transform
+            self.duration = .seconds(max(0, time.seconds))
+        } catch let error as MediaError {
+            throw error
+        } catch {
+            throw Task.isCancelled ? .cancelled : .unreadable
+        }
+    }
+
+    /// Checks the picture's size against `limits` before any frame is decoded.
+    ///
+    /// - Throws: ``MediaError/exceedsDecodingLimits`` when it's past them.
+    func check(_ limits: DecodingLimits) throws(MediaError) {
+        guard limits.allows(uprightSize) else { throw .exceedsDecodingLimits }
+    }
+
+    /// The picture's size as it plays.
+    var uprightSize: PixelSize {
+        let turned = CGRect(origin: .zero, size: naturalSize).applying(transform)
+        return PixelSize(width: Int(abs(turned.width).rounded()), height: Int(abs(turned.height).rounded()))
+    }
+}
