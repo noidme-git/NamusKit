@@ -2,9 +2,12 @@ import Foundation
 
 /// Takes a byte stream in pieces of any size and returns the frames it completes.
 ///
-/// A frame may arrive split anywhere, even inside its length, and one piece may carry many frames. A frame longer
-/// than the format's maximum is refused from its length, so what the decoder holds never grows past one allowed
-/// frame. After an error the stream's framing is lost, so every later call throws the same error.
+/// A frame may arrive split anywhere, even inside its length, and one piece may carry many frames. However the
+/// stream is cut, the same frames come out, in order. A frame longer than the format's maximum is refused from its
+/// length, so what the decoder holds never grows past one allowed frame.
+///
+/// A length that can't be accepted means the stream's framing is lost. The frames completed before it are still
+/// returned, then every later call throws the error, `finish()` included.
 ///
 /// ```swift
 /// var decoder = FrameDecoder(format: format)
@@ -30,21 +33,23 @@ public struct FrameDecoder: Sendable {
     /// The payloads of the frames `chunk` completes, in order; empty while a frame is still arriving.
     ///
     /// - Throws: `WireError.lengthExceedsMaximum` when a frame announces a payload longer than the maximum, or the
-    ///   error from a length prefix that can't be read, such as `nonCanonical`.
+    ///   error from a length prefix that can't be read, such as `nonCanonical`. When `chunk` completes frames before
+    ///   the bad length, they're returned and the next call throws instead.
     public mutating func decode(_ chunk: some Sequence<UInt8>) throws(WireError) -> [Data] {
         if let failure { throw failure }
         buffer.append(contentsOf: chunk)
         var frames: [Data] = []
-        let consumed: Int
         do {
-            consumed = try readFrames(into: &frames)
+            let consumed = try readFrames(into: &frames)
+            if consumed > 0 {
+                buffer = Data(buffer.dropFirst(consumed))
+            }
         } catch {
+            // Nothing after the bad length can be framed, but the frames before it are whole: deliver them now,
+            // so what comes out doesn't depend on where the network cut the stream, and report the error next.
             failure = error
             buffer = Data()
-            throw error
-        }
-        if consumed > 0 {
-            buffer = Data(buffer.dropFirst(consumed))
+            if frames.isEmpty { throw error }
         }
         return frames
     }
