@@ -7,8 +7,8 @@ import Foundation
 ///
 /// ```swift
 /// let identity = Identity()
-/// let signature = try identity.signingKey.signature(for: message)
-/// let opened = try identity.agreementKey.open(sealedMessage)
+/// let sealed = try identity.seal(message, to: contact)
+/// let (opened, sender) = try identity.open(sealedForThisIdentity)
 /// ```
 public struct Identity: Sendable {
     /// The private key that signs for this identity.

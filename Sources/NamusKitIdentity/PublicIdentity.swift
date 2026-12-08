@@ -9,7 +9,7 @@ import Foundation
 ///
 /// ```swift
 /// let contact = try PublicIdentity(base64URLEncoded: scannedText)
-/// let isAuthentic = contact.verifyingKey.isValidSignature(signature, for: message)
+/// let sealed = try identity.seal(message, to: contact)
 /// ```
 public struct PublicIdentity: Sendable, Hashable {
     /// The format version the raw form starts with.
