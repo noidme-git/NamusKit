@@ -2,7 +2,7 @@ import Foundation
 import NamusKitTesting
 import Testing
 
-@Suite struct ManualClockTests {
+@Suite(.timeLimit(.minutes(1))) struct ManualClockTests {
     @Test func aSleepEndsOnlyOnceTheClockReachesItsDeadline() async throws {
         let clock = ManualClock()
         let sleep = Task { try await clock.sleep(for: .seconds(5)) }
@@ -121,6 +121,21 @@ import Testing
         await clock.waitForSleepers(count: 1)
         await clock.waitForSleepers(count: 1)
         sleep.cancel()
+    }
+
+    @Test func sleepsThatShareADeadlineAllEndWhenTheClockReachesIt() async throws {
+        let clock = ManualClock()
+        let first = Task { try await clock.sleep(for: .seconds(2)) }
+        let second = Task { try await clock.sleep(for: .seconds(2)) }
+        await clock.waitForSleepers(count: 2)
+        #expect(clock.nextDeadline == TestInstant(offset: .seconds(2)))
+
+        clock.advance(to: TestInstant(offset: .seconds(2)))
+
+        try await first.value
+        try await second.value
+        #expect(clock.sleeperCount == 0)
+        #expect(clock.nextDeadline == nil)
     }
 
     @Test func waitingForSleepersEndsWhenTheWaitingTaskIsCancelled() async {

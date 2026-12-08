@@ -19,7 +19,10 @@ import Synchronization
 ///
 /// It behaves like the system's clocks where code depends on it: a sleep whose deadline has passed ends at once, a
 /// sleep in a cancelled task throws `CancellationError`, and cancelling a sleeping task ends its sleep with
-/// `CancellationError`. Sleeps end in deadline order, the earliest first.
+/// `CancellationError`.
+///
+/// Sleeps that one move ends are resumed in deadline order, but the woken tasks may run in any order; when order
+/// matters, advance to one deadline at a time and wait in between.
 ///
 /// ``advance(by:)`` moves the time in one step, so a sleep that starts after the move is measured from the new time. To
 /// step a repeating timer through several firings, advance one interval at a time and wait for the next sleep in
@@ -116,17 +119,20 @@ public final class ManualClock: Clock, Sendable {
         }
     }
 
-    /// Moves the clock on by `duration`, and ends every sleep whose deadline it reaches, the earliest first.
+    /// Moves the clock on by `duration`, and ends every sleep whose deadline it reaches.
     ///
-    /// A negative duration moves the clock back, which the system's clocks never do: use it only to test code that
-    /// must cope with time going backwards. The ``date`` moves with the clock.
+    /// The sleeps are resumed in deadline order, but the woken tasks may run in any order. A negative duration moves
+    /// the clock back, which the system's clocks never do: use it only to test code that must cope with time going
+    /// backwards. The ``date`` moves with the clock.
     ///
     /// - Parameter duration: How far to move the clock.
     public func advance(by duration: Duration) {
         move { $0.advanced(by: duration) }
     }
 
-    /// Moves the clock to `instant`, and ends every sleep whose deadline it reaches, the earliest first.
+    /// Moves the clock to `instant`, and ends every sleep whose deadline it reaches.
+    ///
+    /// The sleeps are resumed in deadline order, but the woken tasks may run in any order.
     ///
     /// - Parameter instant: Where the clock moves to. An earlier moment moves it back, as with a negative
     ///   ``advance(by:)``.

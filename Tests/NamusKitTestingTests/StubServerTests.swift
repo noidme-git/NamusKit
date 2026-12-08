@@ -3,7 +3,7 @@ import NamusKitAPI
 import NamusKitTesting
 import Testing
 
-@Suite struct StubServerTests {
+@Suite(.timeLimit(.minutes(1))) struct StubServerTests {
     @Test func queuedResponsesAnswerRequestsInOrderThenNotFound() async throws {
         let server = StubServer(responses: [.text("first"), .status(201, body: Data("second".utf8))])
         let session = server.makeSession()
@@ -20,7 +20,7 @@ import Testing
         #expect(statusCode(of: third) == 404)
     }
 
-    @Test func otherwiseAnswersOnceTheQueueRunsOut() async throws {
+    @Test func theFallbackAnswersOnceTheQueueRunsOut() async throws {
         let server = StubServer { request in
             request.url.path() == "/ping" ? .text("pong") : .status(400)
         }
@@ -62,6 +62,7 @@ import Testing
         #expect(recorded.url.path() == "/notes")
         #expect(recorded.url.query() == "draft=true")
         #expect(recorded.value(forHTTPHeaderField: "authorization") == "Bearer token")
+        #expect(recorded.headers["Authorization"] == "Bearer token")
         #expect(recorded.value(forHTTPHeaderField: "X-Missing") == nil)
         #expect(recorded.body == Data(#"{"text":"hello"}"#.utf8))
     }
@@ -149,6 +150,7 @@ import Testing
         let origin = StubServer(responses: [.redirect(to: target.baseURL, status: 303)])
         var request = URLRequest(url: origin.baseURL)
         request.httpMethod = "POST"
+        request.setValue("text/plain", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data("form".utf8)
 
         _ = try await origin.makeSession().data(for: request)
@@ -156,6 +158,8 @@ import Testing
         let followed = try #require(target.requests.first)
         #expect(followed.method == .get)
         #expect(followed.body.isEmpty)
+        #expect(followed.value(forHTTPHeaderField: "Content-Type") == nil)
+        #expect(followed.value(forHTTPHeaderField: "Content-Length") == nil)
     }
 
     @Test func aDelayedResponseComesOnlyWhenTheClockReachesIt() async throws {
@@ -177,7 +181,9 @@ import Testing
 
     @Test func cancellingARequestEndsItsDelayedResponse() async {
         let clock = ManualClock()
-        let server = StubServer(responses: [StubResponse.status(200).delayed(by: .seconds(30))], clock: clock)
+        let (cancelledSleeps, cancelledSleep) = AsyncStream<Void>.makeStream()
+        let reporting = CancellationReportingClock(base: clock, cancelledSleep: cancelledSleep)
+        let server = StubServer(responses: [StubResponse.status(200).delayed(by: .seconds(30))], clock: reporting)
         let session = server.makeSession()
         let url = server.baseURL
         let response = Task { try await session.data(from: url) }
@@ -187,6 +193,10 @@ import Testing
 
         let code = await urlErrorCode { _ = try await response.value }
         #expect(code == .cancelled)
+        // The session may report the cancel before it stops the load; the stub's sleep must end once it does.
+        for await _ in cancelledSleeps { break }
+        #expect(clock.sleeperCount == 0)
+        #expect(server.requests.count == 1)
     }
 
     @Test func waitingForRequestsGivesEveryRequestSoFar() async throws {
@@ -213,7 +223,7 @@ import Testing
     }
 }
 
-@Suite struct StubServerWithAPIClientTests {
+@Suite(.timeLimit(.minutes(1))) struct StubServerWithAPIClientTests {
     @Test func aClientDecodesTheServersAnswer() async throws {
         let server = StubServer(responses: [try .json(Profile(id: "42", name: "Ada"))])
         let client = APIClient(baseURL: server.baseURL, route: server.makeRoute(), timeout: nil)
@@ -242,6 +252,28 @@ import Testing
 
         #expect(clock.sleeps == [.seconds(2)])
         #expect(server.requests.count == 2)
+    }
+
+    @Test func aRedirectTheClientRefusesEndsWithTheRedirectsOwnAnswer() async {
+        let other = StubServer(responses: [.status(200)])
+        let insecure = URL(string: "http://\(other.host)/") ?? other.baseURL
+        let server = StubServer(responses: [.redirect(to: insecure)])
+        let client = APIClient(baseURL: server.baseURL, route: server.makeRoute(), retryPolicy: .never, timeout: nil)
+
+        do {
+            let profile = try await client.send(.profile(id: "42"))
+            Issue.record("Expected the redirect's own answer, got \(profile)")
+        } catch let error as APIError {
+            guard case .unacceptableStatus(let response, _) = error else {
+                Issue.record("Expected the redirect's own answer, got \(error)")
+                return
+            }
+            #expect(response.statusCode == 302)
+        } catch {
+            Issue.record("Expected an APIError, got \(error)")
+        }
+        #expect(server.requests.count == 1)
+        #expect(other.requests.isEmpty)
     }
 
     @Test func aServerThatNeverAnswersTimesTheClientOutOnTheManualClock() async {

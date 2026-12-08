@@ -1,7 +1,7 @@
 import Foundation
 
-/// A random number generator that gives the same numbers for the same seed, on every run and every platform, so a
-/// test that needs random-looking input can repeat it exactly.
+/// A random number generator that gives the same numbers for the same seed, so a test that needs random-looking input
+/// can repeat it exactly.
 ///
 /// Pass it wherever an API takes `using:` a generator:
 ///
@@ -10,6 +10,11 @@ import Foundation
 /// let delays = (0..<5).map { _ in Double.random(in: 0..<1, using: &random) }
 /// let payload = random.nextBytes(count: 1_024)
 /// ```
+///
+/// ``next()`` and ``nextBytes(count:)`` give the same values for a seed on every run, platform and Swift version, so
+/// they're safe to pin in golden tests. Values the standard library derives from them, such as
+/// `Double.random(in:using:)` or `shuffled(using:)`, repeat on every run with one toolchain, but its algorithms may
+/// change between Swift versions, so don't hard-code them.
 ///
 /// It's SplitMix64: fast and well spread, and not for cryptography, since anyone who sees a few numbers can work out
 /// the rest.

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitTesting
 
 /// A sample API resource.
 struct Profile: Codable, Equatable, Sendable {
@@ -38,5 +39,26 @@ func urlErrorCode(_ body: () async throws -> Void) async -> URLError.Code? {
         return error.code
     } catch {
         return nil
+    }
+}
+
+/// A clock that keeps time with a ``ManualClock`` and reports every sleep on it that ends with an error, such as one
+/// cancelled when a stub server's request is stopped.
+struct CancellationReportingClock: Clock {
+    typealias Instant = TestInstant
+
+    let base: ManualClock
+    let cancelledSleep: AsyncStream<Void>.Continuation
+
+    var now: TestInstant { base.now }
+    var minimumResolution: Duration { base.minimumResolution }
+
+    func sleep(until deadline: TestInstant, tolerance: Duration?) async throws {
+        do {
+            try await base.sleep(until: deadline, tolerance: tolerance)
+        } catch {
+            cancelledSleep.yield()
+            throw error
+        }
     }
 }
