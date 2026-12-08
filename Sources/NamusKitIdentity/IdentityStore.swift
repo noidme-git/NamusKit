@@ -35,7 +35,7 @@ public actor IdentityStore {
     ///
     /// - Throws: ``IdentityError/unreadableStoredData`` if the stored data can't be read, or the secret store's error.
     public func load(named name: String) throws -> Identity? {
-        guard let record = try secrets.data(for: recordKey(for: name)) else { return nil }
+        guard let record = try secrets.load(recordKey(for: name)) else { return nil }
         return try IdentityRecord.decode(record)
     }
 
@@ -56,7 +56,7 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/identityAlreadyExists`` if an identity is stored under `name`, or the secret store's
     ///   error.
     public func create(named name: String) throws -> Identity {
-        guard try secrets.data(for: recordKey(for: name)) == nil else { throw IdentityError.identityAlreadyExists }
+        guard try secrets.load(recordKey(for: name)) == nil else { throw IdentityError.identityAlreadyExists }
         let identity = Identity()
         try store(identity, named: name)
         return identity
@@ -95,7 +95,7 @@ public actor IdentityStore {
     public func remove(named name: String) throws {
         // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
         // `removeAll()` clears.
-        try secrets.set(nil, for: recordKey(for: name))
+        try secrets.remove(recordKey(for: name))
         var names = try storedNames()
         if let index = names.firstIndex(of: name) {
             names.remove(at: index)
@@ -108,7 +108,7 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/unreadableStoredData`` if the list of names can't be read, or the secret store's
     ///   error.
     public func names() throws -> [String] {
-        try storedNames().filter { try secrets.data(for: recordKey(for: $0)) != nil }
+        try storedNames().filter { try secrets.load(recordKey(for: $0)) != nil }
     }
 
     /// Removes every identity in this store's namespace and the list of their names.
@@ -119,9 +119,9 @@ public actor IdentityStore {
     ///   error.
     public func removeAll() throws {
         for name in try storedNames() {
-            try secrets.set(nil, for: recordKey(for: name))
+            try secrets.remove(recordKey(for: name))
         }
-        try secrets.set(nil, for: namespace)
+        try secrets.remove(namespace)
     }
 
     // MARK: - Layout
@@ -138,11 +138,11 @@ public actor IdentityStore {
             names.append(name)
             try saveNames(names)
         }
-        try secrets.set(IdentityRecord.encode(identity), for: recordKey(for: name))
+        try secrets.save(IdentityRecord.encode(identity), to: recordKey(for: name))
     }
 
     private func storedNames() throws -> [String] {
-        guard let data = try secrets.data(for: namespace) else { return [] }
+        guard let data = try secrets.load(namespace) else { return [] }
         guard let names = try? JSONDecoder().decode([String].self, from: data) else {
             throw IdentityError.unreadableStoredData
         }
@@ -151,9 +151,9 @@ public actor IdentityStore {
 
     private func saveNames(_ names: [String]) throws {
         if names.isEmpty {
-            try secrets.set(nil, for: namespace)
+            try secrets.remove(namespace)
         } else {
-            try secrets.set(JSONEncoder().encode(names.sorted()), for: namespace)
+            try secrets.save(JSONEncoder().encode(names.sorted()), to: namespace)
         }
     }
 }

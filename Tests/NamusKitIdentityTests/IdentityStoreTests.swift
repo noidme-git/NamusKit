@@ -65,8 +65,8 @@ struct IdentityStoreTests {
     func storedLayout() async throws {
         try await store.save(knownIdentity(), named: "main")
         let record = try Data([1]) + Data(hex: Vectors.rfc8032Test1.seed) + Data(hex: Vectors.alicePrivateKey)
-        #expect(try secrets.data(for: "identities.main") == record)
-        #expect(try secrets.data(for: "identities") == Data(#"["main"]"#.utf8))
+        #expect(try secrets.load("identities.main") == record)
+        #expect(try secrets.load("identities") == Data(#"["main"]"#.utf8))
     }
 
     // MARK: Rotating and removing
@@ -116,7 +116,7 @@ struct IdentityStoreTests {
             _ = try await store.create(named: name)
         }
         #expect(try await store.names() == ["family", "main", "work"])
-        try secrets.set(nil, for: "identities.main")
+        try secrets.remove("identities.main")
         #expect(try await store.names() == ["family", "work"])
     }
 
@@ -135,7 +135,7 @@ struct IdentityStoreTests {
 
     @Test("Remove all clears a name whose identity was never written")
     func removeAllClearsANameWithoutAnIdentity() async throws {
-        try secrets.set(Data(#"["main"]"#.utf8), for: "identities")
+        try secrets.save(Data(#"["main"]"#.utf8), to: "identities")
         try await store.removeAll()
         #expect(secrets.storedKeys.isEmpty)
     }
@@ -198,7 +198,7 @@ struct IdentityStoreTests {
         UnreadableRecord(reason: "a newer format version", bytes: Data([2]) + Data(count: 64))
     ])
     func unreadableRecordStaysAsItWas(record: UnreadableRecord) async throws {
-        try secrets.set(record.bytes, for: "identities.main")
+        try secrets.save(record.bytes, to: "identities.main")
         await #expect(throws: IdentityError.unreadableStoredData) {
             try await store.load(named: "main")
         }
@@ -208,13 +208,13 @@ struct IdentityStoreTests {
         await #expect(throws: IdentityError.unreadableStoredData) {
             try await store.rotate(named: "main")
         }
-        #expect(try secrets.data(for: "identities.main") == record.bytes)
+        #expect(try secrets.load("identities.main") == record.bytes)
     }
 
     @Test("A list of names it can't read throws instead of being replaced")
     func unreadableNamesThrow() async throws {
         let names = Data("not a list".utf8)
-        try secrets.set(names, for: "identities")
+        try secrets.save(names, to: "identities")
         await #expect(throws: IdentityError.unreadableStoredData) {
             try await store.names()
         }
@@ -224,7 +224,7 @@ struct IdentityStoreTests {
         await #expect(throws: IdentityError.unreadableStoredData) {
             try await store.create(named: "main")
         }
-        #expect(try secrets.data(for: "identities") == names)
+        #expect(try secrets.load("identities") == names)
     }
 
     // MARK: Concurrency
