@@ -16,7 +16,7 @@ struct URLSessionWebSocketConnectorTests {
         "http://example.com/socket",
         "ftp://example.com/socket",
         "wss:///socket",
-        "/socket",
+        "/socket"
     ])
     func aURLThatIsntWebSocketIsRefusedBeforeAnythingIsSent(url: String) async throws {
         let connector = URLSessionWebSocketConnector(route: UnavailableRoute())
@@ -47,7 +47,8 @@ struct URLSessionWebSocketConnectorTests {
         #expect(RealtimeError(transferError: CancellationError()) == .cancelled)
         #expect(RealtimeError(transferError: URLError(.cancelled)) == .cancelled)
         #expect(RealtimeError(transferError: URLError(.timedOut)) == .timedOut)
-        #expect(RealtimeError(transferError: URLError(.notConnectedToInternet)) == .connectionFailed(.notConnectedToInternet))
+        let offline = URLError(.notConnectedToInternet)
+        #expect(RealtimeError(transferError: offline) == .connectionFailed(.notConnectedToInternet))
         let tooLarge = NSError(domain: NSPOSIXErrorDomain, code: Int(EMSGSIZE))
         #expect(RealtimeError(transferError: tooLarge) == .messageTooLarge)
         let reset = NSError(domain: NSPOSIXErrorDomain, code: Int(ECONNRESET))
@@ -59,7 +60,8 @@ struct URLSessionWebSocketConnectorTests {
     // MARK: Retry-After
 
     private func response(_ headers: [String: String]) throws -> HTTPURLResponse {
-        try #require(HTTPURLResponse(url: socketRequest.url!, statusCode: 503, httpVersion: "HTTP/1.1", headerFields: headers))
+        let url = try #require(socketRequest.url)
+        return try #require(HTTPURLResponse(url: url, statusCode: 503, httpVersion: "HTTP/1.1", headerFields: headers))
     }
 
     @Test func aRetryAfterInSecondsIsRead() throws {

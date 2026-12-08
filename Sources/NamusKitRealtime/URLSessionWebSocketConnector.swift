@@ -60,9 +60,20 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
 
 /// A socket on a `URLSessionWebSocketTask`.
 final class URLSessionWebSocket: WebSocket {
+    /// What the socket has received and who waits for it. The task takes one receive at a time, and a receive it
+    /// completes for a caller that has stopped waiting goes to the next caller, so cancelling a receive loses nothing.
+    private struct Reception {
+        /// Whether the task has a receive outstanding.
+        var isReceiving = false
+        /// What came for callers that had stopped waiting, oldest first.
+        var unclaimed: [Result<SocketMessage, RealtimeError>] = []
+        var receivers: [CompletionSlot<SocketMessage>] = []
+    }
+
     private let task: URLSessionWebSocketTask
     /// Whether this side closed the socket, so that what fails after is a cancellation, not a failure.
     private let isClosed = Mutex(false)
+    private let reception = Mutex(Reception())
 
     init(task: URLSessionWebSocketTask, maximumMessageSize: Int) {
         task.maximumMessageSize = maximumMessageSize
@@ -102,20 +113,49 @@ final class URLSessionWebSocket: WebSocket {
     }
 
     func receive() async throws(RealtimeError) -> SocketMessage {
-        let receiving = CompletionSlot<SocketMessage>()
+        let receiver = CompletionSlot<SocketMessage>()
+        let (ready, startsReceiving): (Result<SocketMessage, RealtimeError>?, Bool) = reception.withLock { reception in
+            if !reception.unclaimed.isEmpty {
+                return (Optional(reception.unclaimed.removeFirst()), false)
+            }
+            reception.receivers.append(receiver)
+            defer { reception.isReceiving = true }
+            return (nil, !reception.isReceiving)
+        }
+        if let ready {
+            return try ready.get()
+        }
+        if startsReceiving {
+            receiveNext()
+        }
+        return try await receiver.value()
+    }
+
+    /// Takes the next message from the task for the first caller still waiting, and goes on while callers wait.
+    private func receiveNext() {
         task.receive { [self] result in
-            switch result {
-            case .success(.string(let text)):
-                receiving.resolve(.success(.text(text)))
-            case .success(.data(let data)):
-                receiving.resolve(.success(.binary(data)))
-            case .success:
-                receiving.resolve(.failure(.connectionFailed(.cannotParseResponse)))
-            case .failure(let error):
-                receiving.resolve(.failure(failure(from: error)))
+            let outcome: Result<SocketMessage, RealtimeError> = switch result {
+            case .success(.string(let text)): .success(.text(text))
+            case .success(.data(let data)): .success(.binary(data))
+            case .success: .failure(.connectionFailed(.cannotParseResponse))
+            case .failure(let error): .failure(failure(from: error))
+            }
+            let goesOn = reception.withLock { reception in
+                var isClaimed = false
+                while !isClaimed, !reception.receivers.isEmpty {
+                    isClaimed = reception.receivers.removeFirst().resolve(outcome)
+                }
+                if !isClaimed {
+                    reception.unclaimed.append(outcome)
+                }
+                reception.receivers.removeAll { $0.isOpen == false }
+                reception.isReceiving = !reception.receivers.isEmpty
+                return reception.isReceiving
+            }
+            if goesOn {
+                receiveNext()
             }
         }
-        return try await receiving.value()
     }
 
     func ping() async throws(RealtimeError) {

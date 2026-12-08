@@ -32,7 +32,7 @@ public struct SystemNetworkMonitor: NetworkMonitor {
 extension NetworkPath {
     /// The kinds of interface a path is checked for, in the order the system prefers them.
     private static let interfaceTypes: [(NWInterface.InterfaceType, Interface)] = [
-        (.wifi, .wifi), (.cellular, .cellular), (.wiredEthernet, .wiredEthernet),
+        (.wifi, .wifi), (.cellular, .cellular), (.wiredEthernet, .wiredEthernet)
     ]
 
     /// The path the system reports, with the network it's on.

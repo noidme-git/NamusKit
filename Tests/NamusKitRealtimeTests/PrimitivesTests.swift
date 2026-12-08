@@ -65,10 +65,12 @@ struct DeadlineTests {
         let slot = CompletionSlot<Int>()
         let timedOut = Counter()
         let racing = Task {
-            try await withDeadline(.seconds(5), on: Timeline(clock), onTimeout: { timedOut.increment() }) {
-                () async throws(RealtimeError) in
-                try await slot.value()
-            }
+            try await withDeadline(
+                .seconds(5),
+                on: Timeline(clock),
+                onTimeout: { timedOut.increment() },
+                operation: { () async throws(RealtimeError) in try await slot.value() }
+            )
         }
         await clock.waitForSleepers(1)
         clock.advance(by: .seconds(5))
@@ -93,14 +95,18 @@ struct DeadlineTests {
         let clock = ManualClock()
         let discarded = Counter()
         let racing = Task {
-            try await withDeadline(.seconds(5), on: Timeline(clock), discard: { _ in discarded.increment() }) {
-                () async throws(RealtimeError) -> Int in
-                // Gives a value only once it's cancelled, as an operation that can't stop in time might.
-                while Task.isCancelled == false {
-                    await Task.yield()
+            try await withDeadline(
+                .seconds(5),
+                on: Timeline(clock),
+                discard: { _ in discarded.increment() },
+                operation: { () async throws(RealtimeError) -> Int in
+                    // Gives a value only once it's cancelled, as an operation that can't stop in time might.
+                    while Task.isCancelled == false {
+                        await Task.yield()
+                    }
+                    return 1
                 }
-                return 1
-            }
+            )
         }
         await clock.waitForSleepers(1)
         clock.advance(by: .seconds(5))
@@ -167,8 +173,8 @@ struct StateBroadcastTests {
     }
 
     @Test func statesDescribeThemselvesWithoutDetails() {
-        let state = WebSocketConnection.State.waitingToRetry(at: .now, after: .closedByServer(code: 4000, reason: "x"))
-        #expect(state.description == "waiting to retry")
+        let closed = RealtimeError.closedByServer(code: 4000, reason: "x")
+        #expect(WebSocketConnection.State.waitingToRetry(until: .now, after: closed).description == "waiting to retry")
         #expect(WebSocketConnection.State.closed(.stopped).description == "closed")
     }
 }

@@ -5,9 +5,10 @@ import Foundation
 /// A ``WebSocketConnection`` runs over a series of sockets, opening a new one for each attempt and each network
 /// handover. ``URLSessionWebSocketConnector`` makes real ones; ``ScriptedServer`` makes ones a test drives.
 ///
-/// Every call returns promptly when its task is cancelled, throwing ``RealtimeError/cancelled``. After the socket
-/// fails or closes, every pending and later call throws: the failure, or ``RealtimeError/cancelled`` once ``close()``
-/// was called.
+/// Every call returns promptly when its task is cancelled, throwing ``RealtimeError/cancelled``: a cancelled
+/// ``receive()`` leaves the message it would have got for the next call, and a cancelled ``send(_:)`` may still write
+/// its message. After the socket fails or closes, every pending and later call throws: the failure, or
+/// ``RealtimeError/cancelled`` once ``close()`` was called.
 public protocol WebSocket: Sendable {
     /// Sends a message, and returns once it's written: handed to the system to send, which doesn't mean the server
     /// has it yet.

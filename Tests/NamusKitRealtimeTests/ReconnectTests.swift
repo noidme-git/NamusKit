@@ -193,7 +193,7 @@ struct ReconnectTests {
         .authenticationRejected,
         .connectionFailed(.badURL),
         .connectionFailed(.unsupportedURL),
-        .connectionFailed(.appTransportSecurityRequiresSecureConnection),
+        .connectionFailed(.appTransportSecurityRequiresSecureConnection)
     ])
     func aFailureThatWouldHappenAgainCloses(failure: RealtimeError) async throws {
         let harness = Harness()
@@ -211,7 +211,7 @@ struct ReconnectTests {
         .connectionFailed(.secureConnectionFailed),
         .messageTooLarge,
         .timedOut,
-        .authenticationFailed,
+        .authenticationFailed
     ])
     func aFailureThatMayPassIsRetried(failure: RealtimeError) async throws {
         let harness = Harness()

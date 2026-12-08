@@ -49,12 +49,12 @@ public struct PendingSocket: Sendable {
     public let request: URLRequest
 
     private let socket: any WebSocket
-    private let exchange: Exchange
+    private let exchange: AuthenticationExchange
 
     init(socket: any WebSocket, request: URLRequest) {
         self.socket = socket
         self.request = request
-        exchange = Exchange()
+        exchange = AuthenticationExchange()
     }
 
     /// Sends a message on the new socket, and returns once it's written.
@@ -98,37 +98,37 @@ public struct PendingSocket: Sendable {
     func finish() -> [SocketMessage] {
         exchange.finish()
     }
+}
 
-    /// The exchange's shared state: whether it's still going, and what was forwarded.
-    private final class Exchange: Sendable {
-        private struct State {
-            var isFinished = false
-            var forwarded: [SocketMessage] = []
+/// A pending socket's shared state: whether its authentication is still going, and what was forwarded.
+private final class AuthenticationExchange: Sendable {
+    private struct State {
+        var isFinished = false
+        var forwarded: [SocketMessage] = []
+    }
+
+    private let state = Mutex(State())
+
+    func checkPending() throws(RealtimeError) {
+        let isFinished = state.withLock { $0.isFinished }
+        if isFinished {
+            throw .cancelled
         }
+    }
 
-        private let state = Mutex(State())
-
-        func checkPending() throws(RealtimeError) {
-            let isFinished = state.withLock { $0.isFinished }
-            if isFinished {
-                throw .cancelled
+    func forward(_ message: SocketMessage) {
+        state.withLock { state in
+            if !state.isFinished {
+                state.forwarded.append(message)
             }
         }
+    }
 
-        func forward(_ message: SocketMessage) {
-            state.withLock { state in
-                if !state.isFinished {
-                    state.forwarded.append(message)
-                }
-            }
-        }
-
-        func finish() -> [SocketMessage] {
-            state.withLock { state in
-                state.isFinished = true
-                defer { state.forwarded = [] }
-                return state.forwarded
-            }
+    func finish() -> [SocketMessage] {
+        state.withLock { state in
+            state.isFinished = true
+            defer { state.forwarded = [] }
+            return state.forwarded
         }
     }
 }

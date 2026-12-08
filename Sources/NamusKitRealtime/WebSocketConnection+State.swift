@@ -26,7 +26,7 @@ extension WebSocketConnection {
         /// device's clock.
         ///
         /// The error says how the last attempt failed, or why the socket dropped.
-        case waitingToRetry(at: Date, after: RealtimeError)
+        case waitingToRetry(until: Date, after: RealtimeError)
 
         /// The device has no usable network: the connection tries again as soon as one comes.
         case waitingForNetwork
