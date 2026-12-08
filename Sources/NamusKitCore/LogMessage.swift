@@ -2,14 +2,17 @@ import Foundation
 
 /// A log message: literal text, and values interpolated in ways that keep secrets and personal data out of logs.
 ///
-/// Write a message as a string literal. Only values that can't carry personal data are written as they are, so
-/// interpolating anything else doesn't compile until its author chooses how it's written:
+/// Write a message as a string literal. A few kinds of value are written as they are, errors are summarised, and
+/// anything else doesn't compile until its author chooses how it's written:
 ///
 /// - Numbers, Booleans, durations and log levels are written as they are: `\(count)`, `\(isOnline)`, `\(elapsed)`.
+///   A number can still be personal, such as an account number or a location: write a numeric identifier with
+///   `redacted:`, and a location only coarsely, or redacted.
 /// - `\(error)` writes only what identifies an error, optional or not: a Swift error's type and case
 ///   (`StoreError.notFound`), or a Foundation error's domain and code followed by those of the errors beneath it
 ///   (`NSCocoaErrorDomain 640 ← NSPOSIXErrorDomain 28`), and `nil` for no error. Never its description or payload,
-///   which can carry names, paths or message text.
+///   which can carry names, paths or message text. An error type can add details that are safe, such as a status
+///   code, by conforming to ``LoggableError``.
 /// - `\(redacted: id)` writes a short salted hash of `id`, such as `<id:3fa9c1>`, so a log can follow one person,
 ///   device or conversation without revealing who or what it is. The ``Log`` writing the message supplies the
 ///   ``Redactor``; without one, the identifier is written as `<redacted>`.
@@ -97,8 +100,9 @@ public struct LogMessage: Sendable, ExpressibleByStringInterpolation {
             appendText(String(describing: value))
         }
 
-        /// Appends what identifies an error, never its description: a Swift error's type and case, or a Foundation
-        /// error's domain and code followed by those of the errors beneath it; `nil` when there's no error.
+        /// Appends what identifies an error, never its description: a ``LoggableError``'s own summary, a Swift error's
+        /// type and case, or a Foundation error's domain and code, each followed by the domains and codes of the
+        /// errors beneath it; `nil` when there's no error.
         public mutating func appendInterpolation(_ error: (any Error)?) {
             appendText(error.map(ErrorSummary.text(for:)) ?? "nil")
         }
@@ -134,13 +138,19 @@ enum ErrorSummary {
     /// How many errors deep a summary follows the chain of underlying errors.
     static let maximumDepth = 4
 
-    /// "StoreError.notFound", or "NSCocoaErrorDomain 640 ← NSPOSIXErrorDomain 28".
+    /// "StoreError.notFound", "NSCocoaErrorDomain 640 ← NSPOSIXErrorDomain 28", or a ``LoggableError``'s own summary.
     static func text(for error: any Error) -> String {
         let nsError = error as NSError
-        // A Swift error that doesn't name its own domain bridges with its type's name as the domain, and a code that
-        // doesn't follow the order its cases were written in: its type and case say more.
-        let isSwiftError = nsError.domain == String(reflecting: type(of: error))
-        var parts = [isSwiftError ? swiftName(of: error) : "\(nsError.domain) \(nsError.code)"]
+        var parts: [String]
+        if let error = error as? any LoggableError {
+            parts = [error.logDescription]
+        } else if nsError.domain == String(reflecting: type(of: error)) {
+            // A Swift error that doesn't name its own domain bridges with its type's name as the domain, and a code
+            // that doesn't follow the order its cases were written in: its type and case say more.
+            parts = [name(of: error)]
+        } else {
+            parts = ["\(nsError.domain) \(nsError.code)"]
+        }
         var underlying = nsError.userInfo[NSUnderlyingErrorKey] as? NSError
         while let next = underlying, parts.count < maximumDepth {
             parts.append("\(next.domain) \(next.code)")
@@ -149,10 +159,10 @@ enum ErrorSummary {
         return parts.joined(separator: " ← ")
     }
 
-    /// "StoreError.notFound" for an enum's case, "DecodingProblem" for any other type.
-    private static func swiftName(of error: any Error) -> String {
+    /// "StoreError.notFound" for an enum's case, "Parser.Failure" for any other type: never the payload.
+    static func name(of error: any Error) -> String {
         let errorType = type(of: error)
-        let typeName = String(describing: errorType)
+        let typeName = Self.typeName(of: errorType)
         let mirror = Mirror(reflecting: error)
         guard mirror.displayStyle == .enum else { return typeName }
         // A case with a payload reflects as one child named after the case; the payload itself is left out.
@@ -166,5 +176,15 @@ enum ErrorSummary {
             || errorType is any CustomDebugStringConvertible.Type
             || errorType is any TextOutputStreamable.Type
         return describesItself ? typeName : "\(typeName).\(String(describing: error))"
+    }
+
+    /// A type's name with the types it's nested in, without its module: "Outer.InnerError". Its own name alone when
+    /// the full one has parts that aren't names, as a private type's or a function's local type's does.
+    static func typeName(of type: Any.Type) -> String {
+        let fullName = String(reflecting: type)
+        guard !fullName.contains("("), let moduleEnd = fullName.firstIndex(of: ".") else {
+            return String(describing: type)
+        }
+        return String(fullName[fullName.index(after: moduleEnd)...])
     }
 }
