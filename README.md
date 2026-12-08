@@ -79,6 +79,11 @@ Kits ready on `main`:
   rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
   deliveries the app sends over any transport, invitations held until accepted, and history and keys kept in the
   app's own file and secret stores.
+- **NamusKitPurchases** (Domain): in-app purchases through StoreKit 2 with no server: products, purchases and
+  offers, subscriptions with their renewal state and grace periods, and the person's entitlements taken from the
+  device's signed record. Only purchases whose signature verified grant anything; each reaches the app as an event
+  (purchased or revoked) before it's finished; and a marketplace seam puts the App Store in the app and an in-memory
+  marketplace in tests and previews.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
