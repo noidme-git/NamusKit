@@ -10,8 +10,8 @@ that needs it, and each store sits behind a protocol with an in-memory twin, so 
 app's defaults or the disk.
 
 - **Logging.** ``Log`` writes entries under a category to a ``LogSink``: the system log, an in-memory buffer, or
-  several at once. A ``LogMessage`` interpolates only what can't carry personal data, such as numbers, and errors,
-  which are written without their descriptions. Identifiers interpolated with `redacted:` become short salted hashes,
+  several at once. A ``LogMessage`` writes as they are only values that can't carry personal data, such as numbers.
+  Errors are written without their descriptions, identifiers interpolated with `redacted:` become short salted hashes,
   and any other text must be marked `public:`, so nothing reaches a log by accident. ``SystemLogSink`` keeps messages
   private in the system log unless the app makes it public.
 - **Secrets, settings and files.** ``KeychainSecretStore``, ``UserDefaultsKeyValueStore`` and ``DiskFileStore``, with
