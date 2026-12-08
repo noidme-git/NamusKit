@@ -464,6 +464,23 @@ struct Node: Sendable {
             }
     }
 
+    // MARK: For tests
+
+    /// How many packets are waiting for fragments.
+    var fragmentedPacketCount: Int {
+        reassembly.count
+    }
+
+    /// How many relays are waiting for their delay.
+    var scheduledRelayCount: Int {
+        relays.count
+    }
+
+    /// How many messages are waiting for their sender's announce.
+    var heldMessageCount: Int {
+        held.count
+    }
+
     // MARK: Helpers
 
     /// The identities linked directly to this device.

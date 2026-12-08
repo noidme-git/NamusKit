@@ -4,7 +4,8 @@ import Foundation
 ///
 /// What's queued together, such as a packet's fragments, stays together: it's taken whole or refused whole, and once
 /// its first datagram is written nothing goes ahead of the rest, and it isn't dropped to make room. Within one
-/// urgency, datagrams go in the order they were queued.
+/// urgency, datagrams go in the order they were queued. Only relays are ever dropped to make room: this device's own
+/// messages and announces, once taken, are written.
 struct LinkQueue: Sendable {
     /// How urgent a write is; earlier cases go first.
     enum Urgency: Int, Comparable, Sendable {
@@ -44,8 +45,8 @@ struct LinkQueue: Sendable {
         units.isEmpty
     }
 
-    /// Queues `datagrams` together; returns false when they don't fit even after dropping less urgent writes that
-    /// haven't started.
+    /// Queues `datagrams` together; returns false when they don't fit even after dropping the relays that haven't
+    /// started, when what's queued is more urgent than a relay.
     mutating func enqueue(_ datagrams: [Data], urgency: Urgency) -> Bool {
         let size = datagrams.reduce(0) { $0 + $1.count }
         guard !datagrams.isEmpty, size <= capacity else { return false }
@@ -54,7 +55,8 @@ struct LinkQueue: Sendable {
         var freed = 0
         var victims: [Int] = []
         if byteCount + size > capacity {
-            for index in units.indices.reversed() where index >= insertion && units[index].urgency > urgency {
+            for index in units.indices.reversed()
+            where index >= insertion && units[index].urgency == .relayed && urgency < .relayed {
                 victims.append(index)
                 freed += units[index].byteCount
                 if byteCount - freed + size <= capacity { break }
