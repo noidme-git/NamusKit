@@ -1,5 +1,7 @@
 import FoundationModels
 import NamusKitAI
+import NamusKitCore
+import Synchronization
 
 // Types the tests share: a structured response, tools for the scripted model to call, and errors.
 
@@ -88,6 +90,29 @@ enum DescribedError: Error, CustomStringConvertible {
 
     var description: String {
         "secret words"
+    }
+}
+
+/// An error that writes its own text when printed, as a framework's might.
+enum StreamedError: Error, TextOutputStreamable {
+    case leaked
+
+    func write<Target: TextOutputStream>(to target: inout Target) {
+        target.write("secret words")
+    }
+}
+
+/// A log sink that keeps every entry it's given.
+final class RecordingLogSink: LogSink {
+    private let recorded = Mutex<[LogEntry]>([])
+
+    /// The entries recorded, oldest first.
+    var entries: [LogEntry] {
+        recorded.withLock { $0 }
+    }
+
+    func record(_ entry: LogEntry) {
+        recorded.withLock { $0.append(entry) }
     }
 }
 

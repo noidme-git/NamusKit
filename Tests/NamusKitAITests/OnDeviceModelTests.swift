@@ -1,5 +1,6 @@
 import Foundation
 import FoundationModels
+import NamusKitCore
 import Testing
 @testable import NamusKitAI
 
@@ -28,22 +29,59 @@ struct OnDeviceModelTests {
             try await session.streamResponse(to: "x", options: options).collect()
         }
     }
+}
 
-    /// The log names the framework's error by type and case, never by the text the error carries.
-    @Test func theLogNamesTheErrorWithoutItsText() {
-        let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))
-        let name = OnDeviceSession.name(of: error)
-        #expect(name.hasPrefix("FoundationModels.LanguageModelSession.GenerationError"))
-        #expect(name.contains("secret") == false)
+struct OnDeviceFailureTests {
+    private let noon = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func failure(_ error: any Error, loggingTo sink: RecordingLogSink?) -> AIError {
+        OnDeviceSession.failure(from: error, availability: { .available }, logSink: sink, now: { noon })
     }
 
-    /// A case without a payload is named too, unless its type writes its own description, which could carry text;
-    /// anything that isn't an enum is named by its type.
-    @Test func casesWithoutAPayloadAreNamedOnlyWhenThatIsSafe() {
-        #expect(OnDeviceSession.name(of: FixtureError.offline).hasSuffix("FixtureError.offline"))
-        let described = OnDeviceSession.name(of: DescribedError.leaked)
-        #expect(described.hasSuffix("DescribedError"))
-        #expect(described.contains("secret") == false)
-        #expect(OnDeviceSession.name(of: URLError(.timedOut)).hasSuffix(".URLError"))
+    /// A failure the framework threw is logged once: a warning in the "ai" category, dated by the clock, naming the
+    /// error by type and case and never by the text it carries.
+    @Test func aFrameworkFailureIsLoggedWithoutItsText() {
+        let sink = RecordingLogSink()
+        let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))
+        #expect(failure(error, loggingTo: sink) == .guardrailViolation)
+        #expect(sink.entries == [
+            LogEntry(
+                level: .warning,
+                category: "ai",
+                message: "A response failed with guardrailViolation, from "
+                    + "LanguageModelSession.GenerationError.guardrailViolation",
+                date: noon
+            )
+        ])
+    }
+
+    /// A failure the framework passes on as an NSError is logged by its domain and code, never its description.
+    @Test func aFrameworkNSErrorIsLoggedByDomainAndCode() {
+        let sink = RecordingLogSink()
+        let error = NSError(
+            domain: "FoundationModels.LanguageModelError",
+            code: -1,
+            userInfo: [NSLocalizedDescriptionKey: "secret words"]
+        )
+        #expect(failure(error, loggingTo: sink) == .generationFailed)
+        #expect(sink.entries.map(\.message) == [
+            "A response failed with generationFailed, from FoundationModels.LanguageModelError -1"
+        ])
+    }
+
+    /// A cancellation, or an error the kit threw itself, isn't logged.
+    @Test func cancellationsAndTheKitsOwnErrorsAreNotLogged() {
+        let sink = RecordingLogSink()
+        let cancelledTool = LanguageModelSession.ToolCallError(tool: WeatherTool(), underlyingError: CancellationError())
+        #expect(failure(CancellationError(), loggingTo: sink) == .cancelled)
+        #expect(failure(cancelledTool, loggingTo: sink) == .cancelled)
+        #expect(failure(AIError.unsupportedRequest, loggingTo: sink) == .unsupportedRequest)
+        #expect(sink.entries.isEmpty)
+    }
+
+    /// Without a sink, a failure is only translated.
+    @Test func withoutASinkAFailureIsOnlyTranslated() {
+        let error = LanguageModelSession.GenerationError.refusal(.init(transcriptEntries: []), .init(debugDescription: ""))
+        #expect(failure(error, loggingTo: nil) == .refusal)
     }
 }

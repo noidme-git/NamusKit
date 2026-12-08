@@ -33,18 +33,19 @@ public struct OnDeviceModel: GenerativeModel {
     }
 
     private let model: SystemLanguageModel
-    private let log: (any LogSink)?
+    private let logSink: (any LogSink)?
 
     /// The system's model, tuned for `useCase` and checked by `guardrails`.
     ///
     /// - Parameters:
     ///   - useCase: What the model is tuned for.
     ///   - guardrails: How the system checks prompts and responses.
-    ///   - log: Where to record why responses fail, by the framework's error type and case only: never a prompt, a
-    ///     response or a tool's arguments.
-    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: (any LogSink)? = nil) {
+    ///   - logSink: Where to record why responses fail, as warnings in the "ai" category. An entry names the
+    ///     framework's error by its type and case, or its domain and code: never a prompt, a response or a tool's
+    ///     arguments.
+    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, logSink: (any LogSink)? = nil) {
         model = SystemLanguageModel(useCase: useCase.frameworkUseCase, guardrails: guardrails.frameworkGuardrails)
-        self.log = log
+        self.logSink = logSink
     }
 
     /// Whether the model can respond right now. It changes as the model downloads, so read it when you're about to
@@ -75,7 +76,7 @@ public struct OnDeviceModel: GenerativeModel {
     ///   - tools: Functions the model may call while it responds.
     /// - Returns: The new session.
     public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
-        OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
+        OnDeviceSession(model: model, instructions: instructions, tools: tools, logSink: logSink)
     }
 }
 
@@ -107,12 +108,12 @@ extension OnDeviceModel.Guardrails {
 struct OnDeviceSession: ModelSession {
     private let model: SystemLanguageModel
     private let session: LanguageModelSession
-    private let log: (any LogSink)?
+    private let logSink: (any LogSink)?
 
-    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], log: (any LogSink)?) {
+    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], logSink: (any LogSink)?) {
         self.model = model
         session = LanguageModelSession(model: model, tools: tools, instructions: instructions)
-        self.log = log
+        self.logSink = logSink
     }
 
     func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
@@ -180,37 +181,38 @@ struct OnDeviceSession: ModelSession {
 
     /// `error` in the kit's terms, recorded in the log when the framework threw it.
     private func failure(_ error: any Error) -> AIError {
-        let failure = AIError(foundationModelsError: error) { ModelAvailability(model.availability) }
-        if !(error is AIError), failure != .cancelled, let log {
-            log.record(LogEntry(
+        Self.failure(
+            from: error,
+            availability: { ModelAvailability(model.availability) },
+            logSink: logSink,
+            now: { Date() }
+        )
+    }
+
+    /// `error` in the kit's terms. A failure the framework threw is recorded in `logSink` by what identifies it,
+    /// never by its text; a cancellation, or an error the kit threw itself, isn't.
+    ///
+    /// - Parameters:
+    ///   - error: What a response failed with.
+    ///   - availability: The model's availability, read only when the framework says the model's assets are missing.
+    ///   - logSink: Where to record the failure, if anywhere.
+    ///   - now: The time to date the entry with.
+    /// - Returns: The kit's error.
+    static func failure(
+        from error: any Error,
+        availability: () -> ModelAvailability,
+        logSink: (any LogSink)?,
+        now: () -> Date
+    ) -> AIError {
+        let failure = AIError(foundationModelsError: error, availability: availability)
+        if let logSink, !(error is AIError), failure != .cancelled {
+            logSink.record(LogEntry(
                 level: .warning,
                 category: "ai",
-                message: "A response failed with \(failure), from \(Self.name(of: error))",
-                date: Date()
+                message: "A response failed with \(failure), from \(ErrorSummary.text(for: error))",
+                date: now()
             ))
         }
         return failure
-    }
-
-    /// The type and case of `error`, such as `GenerationError.guardrailViolation`, without the text it carries.
-    ///
-    /// A case with a payload is named by its label. A case without one is named by its description only when the
-    /// type doesn't write its own, which could carry text; otherwise, and for anything that isn't an enum, it's the
-    /// type alone.
-    static func name(of error: any Error) -> String {
-        let typeName = String(reflecting: type(of: error))
-        let mirror = Mirror(reflecting: error)
-        guard mirror.displayStyle == .enum else {
-            return typeName
-        }
-        if let caseName = mirror.children.first?.label {
-            return "\(typeName).\(caseName)"
-        }
-        // The type itself, not the value: any error value converts to NSError, which describes itself.
-        let errorType = type(of: error)
-        if errorType is any CustomStringConvertible.Type || errorType is any CustomDebugStringConvertible.Type {
-            return typeName
-        }
-        return "\(typeName).\(String(describing: error))"
     }
 }
