@@ -28,6 +28,20 @@ struct ResponseOptionsTests {
         )
     }
 
+    /// Options at the ends of their ranges are valid.
+    @Test(arguments: OptionSamples.inRange)
+    func optionsInTheirRangesAreValid(_ options: ResponseOptions) throws {
+        try options.validate()
+    }
+
+    /// Options outside their ranges, or that aren't numbers, are unsupported requests.
+    @Test(arguments: OptionSamples.outOfRange + OptionSamples.notANumber)
+    func optionsOutsideTheirRangesAreUnsupported(_ options: ResponseOptions) {
+        #expect(throws: AIError.unsupportedRequest) {
+            try options.validate()
+        }
+    }
+
     /// The same options are equal, so a test can check what a feature asked for.
     @Test func theSameOptionsAreEqual() {
         #expect(ResponseOptions(sampling: .greedy) == ResponseOptions(sampling: .greedy))

@@ -116,7 +116,7 @@ struct OnDeviceSession: ModelSession {
     }
 
     func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
-        try checkCanRespond()
+        try checkCanRespond(with: options)
         do {
             return try await session.respond(to: prompt, options: GenerationOptions(options)).content
         } catch {
@@ -129,7 +129,7 @@ struct OnDeviceSession: ModelSession {
         generating type: Content.Type,
         options: ResponseOptions
     ) async throws(AIError) -> Content {
-        try checkCanRespond()
+        try checkCanRespond(with: options)
         do {
             return try await session.respond(
                 to: prompt,
@@ -149,7 +149,7 @@ struct OnDeviceSession: ModelSession {
         )
         let writing = Task {
             do {
-                try self.checkCanRespond()
+                try self.checkCanRespond(with: options)
                 for try await snapshot in self.session.streamResponse(to: prompt, options: GenerationOptions(options)) {
                     continuation.yield(snapshot.content)
                 }
@@ -166,11 +166,13 @@ struct OnDeviceSession: ModelSession {
         session.prewarm()
     }
 
-    /// Throws when the task is cancelled or the model can't respond, before the framework is asked.
-    private func checkCanRespond() throws(AIError) {
+    /// Throws before the framework is asked when the task is cancelled, an option is out of its range, or the model
+    /// can't respond.
+    private func checkCanRespond(with options: ResponseOptions) throws(AIError) {
         if Task.isCancelled {
             throw .cancelled
         }
+        try options.validate()
         if case .unavailable(let reason) = ModelAvailability(model.availability) {
             throw .unavailable(reason)
         }

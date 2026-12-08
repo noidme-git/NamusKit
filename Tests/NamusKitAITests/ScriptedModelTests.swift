@@ -111,6 +111,36 @@ struct ScriptedRequestsTests {
     }
 }
 
+// MARK: - Options
+
+struct ScriptedOptionsTests {
+    /// Options at the ends of their ranges are accepted, and recorded with the request.
+    @Test(arguments: OptionSamples.inRange)
+    func optionsInTheirRangesAreAccepted(_ options: ResponseOptions) async throws {
+        let model = ScriptedModel(replies: [.text("ok")])
+        #expect(try await model.makeSession().respond(to: "x", options: options) == "ok")
+        #expect(await model.requests.map(\.options) == [options])
+    }
+
+    /// A request with an option outside its range fails as unsupported, whatever kind of request it is, before the
+    /// model is asked, so it isn't recorded.
+    @Test(arguments: OptionSamples.outOfRange + OptionSamples.notANumber)
+    func optionsOutsideTheirRangesAreTurnedAway(_ options: ResponseOptions) async {
+        let model = ScriptedModel(replies: [.text("Unused")])
+        let session = model.makeSession()
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", generating: String.self, options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.streamResponse(to: "x", options: options).collect()
+        }
+        #expect(await model.requests.isEmpty)
+    }
+}
+
 // MARK: - Availability
 
 struct ScriptedAvailabilityTests {

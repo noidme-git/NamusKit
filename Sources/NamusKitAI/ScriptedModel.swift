@@ -15,8 +15,9 @@ import FoundationModels
 /// ```
 ///
 /// It behaves like a real model where tests need it to: it fails with ``AIError/unavailable(_:)`` while its
-/// availability says so, a session that is still responding fails a second prompt with ``AIError/busy``, and a
-/// cancelled task fails with ``AIError/cancelled``.
+/// availability says so, a session that is still responding fails a second prompt with ``AIError/busy``, options
+/// outside their ranges fail with ``AIError/unsupportedRequest``, and a cancelled task fails with
+/// ``AIError/cancelled``.
 public actor ScriptedModel: GenerativeModel {
     /// What the model does with a request.
     public indirect enum Reply: Sendable, Equatable {
@@ -96,7 +97,7 @@ public actor ScriptedModel: GenerativeModel {
     }
 
     /// The prompts the model accepted, in order. A prompt it turned away, because the model was unavailable, the
-    /// session was busy or the task was already cancelled, isn't here.
+    /// session was busy, an option was out of its range or the task was already cancelled, isn't here.
     public private(set) var requests: [Request] = []
     /// The tool calls the model made, in order.
     public private(set) var toolCalls: [ToolCall] = []
@@ -189,6 +190,7 @@ extension ScriptedModel {
         if Task.isCancelled {
             throw .cancelled
         }
+        try options.validate()
         if case .unavailable(let reason) = availability {
             throw .unavailable(reason)
         }

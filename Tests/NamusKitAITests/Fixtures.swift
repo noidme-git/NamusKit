@@ -1,4 +1,5 @@
 import FoundationModels
+import NamusKitAI
 
 // Types the tests share: a structured response, tools for the scripted model to call, and errors.
 
@@ -88,4 +89,36 @@ enum DescribedError: Error, CustomStringConvertible {
     var description: String {
         "secret words"
     }
+}
+
+/// Response options at the ends of their ranges, and just outside them.
+enum OptionSamples {
+    /// Options at the ends of their ranges, which every session accepts.
+    static let inRange: [ResponseOptions] = [
+        ResponseOptions(),
+        ResponseOptions(sampling: .greedy),
+        ResponseOptions(temperature: 0),
+        ResponseOptions(temperature: 10),
+        ResponseOptions(maximumTokens: 1),
+        ResponseOptions(sampling: .random(top: 1)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 0)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 1))
+    ]
+
+    /// Options just outside their ranges, which the framework would refuse or quietly change.
+    static let outOfRange: [ResponseOptions] = [
+        ResponseOptions(temperature: -0.1),
+        ResponseOptions(temperature: .infinity),
+        ResponseOptions(maximumTokens: 0),
+        ResponseOptions(maximumTokens: -1),
+        ResponseOptions(sampling: .random(top: 0)),
+        ResponseOptions(sampling: .random(probabilityThreshold: -0.1)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 1.01))
+    ]
+
+    /// Options that aren't numbers. The framework can't encode them, and stops the process when asked with one.
+    static let notANumber: [ResponseOptions] = [
+        ResponseOptions(temperature: .nan),
+        ResponseOptions(sampling: .random(probabilityThreshold: .nan))
+    ]
 }

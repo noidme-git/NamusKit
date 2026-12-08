@@ -12,6 +12,23 @@ struct OnDeviceModelTests {
         #expect(OnDeviceModel.UseCase.contentTagging.frameworkUseCase == .contentTagging)
     }
 
+    /// Options outside their ranges fail as unsupported before the framework is asked, whatever the model's
+    /// availability. Options that aren't numbers are left to the option tests: if this check broke, the framework
+    /// would stop the test process on them.
+    @Test(arguments: OptionSamples.outOfRange)
+    func optionsOutsideTheirRangesAreTurnedAway(_ options: ResponseOptions) async {
+        let session = OnDeviceModel().makeSession()
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", generating: String.self, options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.streamResponse(to: "x", options: options).collect()
+        }
+    }
+
     /// The log names the framework's error by type and case, never by the text the error carries.
     @Test func theLogNamesTheErrorWithoutItsText() {
         let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))

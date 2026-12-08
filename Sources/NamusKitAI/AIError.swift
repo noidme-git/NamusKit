@@ -22,7 +22,8 @@ public enum AIError: Error, Sendable, Hashable {
     case timedOut
     /// The response couldn't be decoded into the requested type.
     case decodingFailed
-    /// The request asked for something the model can't do, such as a generation guide it doesn't support.
+    /// The request asked for something the model can't do, such as a generation guide it doesn't support, or a
+    /// ``ResponseOptions`` value outside its range.
     case unsupportedRequest
     /// A tool the model called threw an error.
     ///
