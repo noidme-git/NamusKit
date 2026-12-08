@@ -93,6 +93,10 @@ ListRow(contact.name)                                          // shown as it is
 ListRow(Text(lastSeen, style: .relative))                      // formatted
 ```
 
+The kit's own few words, the name of a banner's close button and a badge's count above its maximum, are in its
+String Catalog, in English, Hindi, Tamil and Telugu. To add a language, add it to every word in
+`Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages.
+
 ### Keeping views still
 
 A theme is one reference to palettes and fonts made once, and two themes from equal brands are equal, so a root that
