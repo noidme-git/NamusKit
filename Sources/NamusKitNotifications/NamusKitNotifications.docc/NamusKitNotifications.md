@@ -91,7 +91,7 @@ asks for before acting on it.
 
 ```swift
 let message = NotificationContent(
-    title: "Asha",
+    title: "Sam",
     body: "Lunch?",
     threadIdentifier: "chat-7",
     categoryIdentifier: "message",

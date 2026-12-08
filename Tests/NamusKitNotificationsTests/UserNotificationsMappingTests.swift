@@ -78,7 +78,7 @@ struct UserNotificationsMappingTests {
 
     @Test func contentBecomesTheSystemsAndReadsBackTheSame() {
         let content = NotificationContent(
-            title: "Asha",
+            title: "Sam",
             subtitle: "Family",
             body: "Lunch?",
             sound: .default,
@@ -92,7 +92,7 @@ struct UserNotificationsMappingTests {
 
         let made = UNMutableNotificationContent.make(content)
 
-        #expect(made.title == "Asha")
+        #expect(made.title == "Sam")
         #expect(made.subtitle == "Family")
         #expect(made.body == "Lunch?")
         #expect(made.sound != nil)
@@ -158,14 +158,14 @@ struct UserNotificationsMappingTests {
         let changed = NotificationContent.userInfo(
             current,
             changedFrom: ["chat": "7", "sealed": "abc", "kind": "message"],
-            to: ["chat": "7", "kind": "reply", "sender": "asha"]
+            to: ["chat": "7", "kind": "reply", "sender": "sam"]
         )
 
         #expect(changed["aps"] != nil)
         #expect(changed["chat"] as? String == "7")
         #expect(changed["sealed"] == nil)
         #expect(changed["kind"] as? String == "reply")
-        #expect(changed["sender"] as? String == "asha")
+        #expect(changed["sender"] as? String == "sam")
     }
 
     @Test func applyingChangesSetsOnlyWhatChanged() {
@@ -176,12 +176,12 @@ struct UserNotificationsMappingTests {
         let read = NotificationContent(pushed)
         let sound = pushed.sound
         var changed = read
-        changed.title = "Asha"
+        changed.title = "Sam"
         changed.body = "Lunch?"
 
         pushed.apply(changed, changedFrom: read)
 
-        #expect(pushed.title == "Asha")
+        #expect(pushed.title == "Sam")
         #expect(pushed.body == "Lunch?")
         #expect(pushed.sound === sound)
         #expect(pushed.userInfo["aps"] != nil)

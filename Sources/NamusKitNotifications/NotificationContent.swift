@@ -4,7 +4,7 @@ import Foundation
 /// whose actions it offers, and the values the app reads back when the person responds.
 ///
 /// ```swift
-/// var content = NotificationContent(title: "Asha", body: "Lunch?")
+/// var content = NotificationContent(title: "Sam", body: "Lunch?")
 /// content.threadIdentifier = "chat-7"
 /// content.categoryIdentifier = "message"
 /// content.userInfo = ["chat": "7"]

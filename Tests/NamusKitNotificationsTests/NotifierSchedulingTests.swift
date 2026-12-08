@@ -299,7 +299,7 @@ struct NotifierSchedulingTests {
 
         let text = sink.entries.map(\.message).joined(separator: "\n")
         #expect(!sink.entries.isEmpty)
-        for secret in ["Secret plans", "Muted plans", "Asha", "message-4242", "message-4343", "chat-7", "chat-9"] {
+        for secret in ["Secret plans", "Muted plans", "Sam", "message-4242", "message-4343", "chat-7", "chat-9"] {
             #expect(!text.contains(secret))
         }
     }

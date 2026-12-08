@@ -90,11 +90,11 @@ struct MuteListTests {
         let store = RecordingStore()
         let mutes = MuteList(store: store, now: date.clock)
 
-        mutes.mute("chat-with-asha")
+        mutes.mute("chat-with-sam")
 
         #expect(!store.keys.isEmpty)
         for key in store.keys {
-            #expect(!key.contains("asha"))
+            #expect(!key.contains("sam"))
         }
     }
 

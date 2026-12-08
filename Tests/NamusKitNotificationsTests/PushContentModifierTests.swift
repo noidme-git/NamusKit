@@ -21,10 +21,10 @@ struct PushContentModifierTests {
         let push = makePush()
         let modifier = PushContentModifier { push in
             var content = push.content
-            content.title = "Asha"
+            content.title = "Sam"
             content.body = "Lunch?"
             content.userInfo["sealed"] = nil
-            content.userInfo["sender"] = "asha"
+            content.userInfo["sender"] = "sam"
             return content
         }
         let handed = HandedContent()
@@ -32,14 +32,14 @@ struct PushContentModifierTests {
         await modifier.begin(push, contentHandler: handed.handler).value
 
         let shown = try #require(handed.only)
-        #expect(shown.title == "Asha")
+        #expect(shown.title == "Sam")
         #expect(shown.body == "Lunch?")
         #expect(shown.threadIdentifier == "chat-7")
         #expect(shown.sound == push.content.sound)
         #expect(shown.sound != UNNotificationSound.default)
         #expect(shown.userInfo["aps"] != nil)
         #expect(shown.userInfo["sealed"] == nil)
-        #expect(shown.userInfo["sender"] as? String == "asha")
+        #expect(shown.userInfo["sender"] as? String == "sam")
         #expect(shown.userInfo["chat"] as? String == "7")
     }
 

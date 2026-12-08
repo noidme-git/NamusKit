@@ -4,10 +4,10 @@ import Synchronization
 @testable import NamusKitNotifications
 
 extension NotificationContent {
-    /// A message from Asha, in a chat's thread, offering the message category's actions.
+    /// A message from Sam, in a chat's thread, offering the message category's actions.
     static func message(_ body: String = "Lunch?", thread: String? = "chat-7") -> NotificationContent {
         NotificationContent(
-            title: "Asha",
+            title: "Sam",
             body: body,
             threadIdentifier: thread,
             categoryIdentifier: "message",

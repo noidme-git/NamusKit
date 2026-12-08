@@ -11,7 +11,7 @@ import Synchronization
 ///     let app = ChatApp(notifier: notifier)
 ///
 ///     try await app.receive(message)
-///     #expect(scheduler.delivered.map(\.content.title) == ["Asha"])
+///     #expect(scheduler.delivered.map(\.content.title) == ["Sam"])
 ///
 ///     await scheduler.open(scheduler.delivered[0].id)
 ///     #expect(app.openChat == message.chat)

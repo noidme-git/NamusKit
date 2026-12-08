@@ -23,7 +23,7 @@ import Synchronization
 /// }
 ///
 /// try await notifier.schedule(
-///     NotificationContent(title: "Asha", body: "Lunch?", threadIdentifier: "chat-7", categoryIdentifier: "message"),
+///     NotificationContent(title: "Sam", body: "Lunch?", threadIdentifier: "chat-7", categoryIdentifier: "message"),
 ///     id: "message-42"
 /// )
 /// ```
