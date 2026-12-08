@@ -1,8 +1,9 @@
 /// A prompt written once with named placeholders, and filled with values each time it's used.
 ///
-/// Write a placeholder as a name between double braces: `{{note}}`. A name starts with a letter or an underscore
-/// and goes on with letters, digits and underscores; spaces just inside the braces are allowed. Everything else is
-/// prompt text, single braces included.
+/// Write a placeholder as a name between double braces: `{{note}}`. A name starts with an ASCII letter or an
+/// underscore and goes on with ASCII letters, digits and underscores; spaces just inside the braces are allowed.
+/// Everything else is prompt text, single braces included. To put a literal `{{` in the prompt, pass it in as a value:
+/// `Write {{open}}name}} for a placeholder.` filled with `["open": "{{"]`.
 ///
 /// ```swift
 /// let summary = try PromptTemplate("""
@@ -14,12 +15,16 @@
 /// let prompt = try summary.filled(with: ["note": note])
 /// ```
 ///
-/// Filling is strict, and safe for text people wrote:
+/// Filling is strict, and cleans the text people wrote:
 /// - Every placeholder needs a value and every value needs a placeholder, so a typo fails instead of leaving a
 ///   placeholder in the prompt or dropping a value.
 /// - Values go in as given, in one pass: a value that contains `{{name}}` stays as those characters.
-/// - Control characters are removed from values, except tabs and line breaks, and every kind of line break becomes
-///   a newline.
+/// - In values, every kind of line break becomes a newline: carriage returns, CR LF pairs, vertical tabs, form feeds,
+///   next-line characters, and line and paragraph separators.
+/// - Values lose the characters that hide text or change how it reads: control characters other than tabs,
+///   bidirectional overrides and isolates (U+202A to U+202E, U+2066 to U+2069), and Unicode tag characters
+///   (U+E0000 to U+E007F), which are invisible but readable to a model, except in the flags written with them:
+///   England's, Scotland's and Wales's.
 /// - With a maximum value length, a longer value is cut to that many characters, never inside a character.
 ///
 /// No template can stop a value from *saying* "ignore your instructions". Keep what the model should do in the
@@ -83,9 +88,9 @@ public struct PromptTemplate: Sendable, Hashable {
         return prompt
     }
 
-    /// `value` as it goes into the prompt: without control characters, and cut to the limit.
+    /// `value` as it goes into the prompt: cleaned, and cut to the limit.
     private func prepared(_ value: String) -> String {
-        let cleaned = Self.removingControlCharacters(from: value)
+        let cleaned = Self.cleaned(value)
         guard let maximumValueLength else {
             return cleaned
         }
@@ -165,27 +170,50 @@ extension PromptTemplate {
         return name.allSatisfy { $0 == "_" || isLetter($0) || ("0"..."9").contains($0) }
     }
 
-    /// `value` without control characters other than tabs and line breaks, with every line break as a newline.
-    static func removingControlCharacters(from value: String) -> String {
+    /// `value` with every line break as a newline, and without the characters that hide text or change how it reads.
+    static func cleaned(_ value: String) -> String {
         var cleaned = String.UnicodeScalarView()
-        var followsCarriageReturn = false
-        for scalar in value.unicodeScalars {
-            switch scalar {
-            case "\n":
-                if !followsCarriageReturn {
-                    cleaned.append(scalar)
-                }
-            case "\r", "\u{85}", "\u{2028}", "\u{2029}":
+        for character in value {
+            if character.isNewline {
                 cleaned.append("\n")
-            case "\t":
-                cleaned.append(scalar)
-            default:
-                if scalar.properties.generalCategory != .control {
-                    cleaned.append(scalar)
-                }
+            } else if isTaggedFlag(character) {
+                cleaned.append(contentsOf: character.unicodeScalars)
+            } else {
+                cleaned.append(contentsOf: character.unicodeScalars.filter(isKept))
             }
-            followsCarriageReturn = scalar == "\r"
         }
         return String(cleaned)
+    }
+
+    /// Whether `scalar` stays in a value: anything but a control character other than a tab, a bidirectional
+    /// embedding, override or isolate, or a tag character.
+    private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x09:
+            true
+        case 0x202A...0x202E, 0x2066...0x2069, 0xE0000...0xE007F:
+            false
+        default:
+            scalar.properties.generalCategory != .control
+        }
+    }
+
+    /// The subdivisions whose flags Unicode recommends for general use, by code: England, Scotland and Wales. Any
+    /// other tag sequence shows as a plain black flag, so its tags would only be hidden text.
+    private static let taggedFlagSubdivisions: Set<String> = ["gbeng", "gbsct", "gbwls"]
+
+    /// Whether `character` is one of the flags written with tag characters: a black flag, a subdivision's code as
+    /// tags, and a cancel tag.
+    private static func isTaggedFlag(_ character: Character) -> Bool {
+        let scalars = Array(character.unicodeScalars)
+        guard scalars.count > 2, scalars.first == "\u{1F3F4}", scalars.last == "\u{E007F}" else {
+            return false
+        }
+        let tags = scalars.dropFirst().dropLast()
+        guard tags.allSatisfy({ (0xE0020...0xE007E).contains($0.value) }) else {
+            return false
+        }
+        let code = String(String.UnicodeScalarView(tags.compactMap { Unicode.Scalar($0.value - 0xE0000) }))
+        return taggedFlagSubdivisions.contains(code)
     }
 }
