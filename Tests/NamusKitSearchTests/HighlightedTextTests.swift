@@ -96,6 +96,14 @@ struct HighlightedTextTests {
         #expect(text.highlights.isEmpty)
     }
 
+    @Test(arguments: 1...6)
+    func aSnippetNeverHoldsMoreThanItsLengthFromThreeUp(length: Int) {
+        let words = (1...30).map { "word\($0)" }.joined(separator: " ")
+        let text = snippet(words, "word20", length: length)
+        #expect(text.text.count <= max(3, length))
+        #expect(text.highlights.allSatisfy { $0.upperBound <= text.text.count })
+    }
+
     @Test func aSnippetOfNoLengthIsEmpty() {
         #expect(snippet("Meet at the gate", "gate", length: 0) == HighlightedText(text: ""))
         #expect(snippet("", "gate") == HighlightedText(text: ""))
