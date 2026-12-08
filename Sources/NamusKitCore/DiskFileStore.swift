@@ -54,7 +54,7 @@ public struct DiskFileStore: FileStore {
             switch Self.kind(of: url) {
             case .missing: return nil
             case .directory: throw CoreError.pathConflict(path)
-            case .file: throw Self.coreError(for: error)
+            case .file: throw Self.coreError(for: error, at: url)
             }
         }
     }
@@ -71,7 +71,7 @@ public struct DiskFileStore: FileStore {
         do {
             try data.write(to: url, options: writingOptions)
         } catch {
-            throw Self.coreError(for: error)
+            throw Self.coreError(for: error, at: url)
         }
         if let protection, Self.writingOption(for: protection) == nil {
             // A class the write options can't express is set once the file is in place.
@@ -81,7 +81,7 @@ public struct DiskFileStore: FileStore {
                     ofItemAtPath: url.path(percentEncoded: false)
                 )
             } catch {
-                throw Self.coreError(for: error)
+                throw Self.coreError(for: error, at: url)
             }
         }
     }
@@ -92,12 +92,13 @@ public struct DiskFileStore: FileStore {
         do {
             try FileManager.default.removeItem(at: url)
         } catch {
-            guard Self.kind(of: url) == .missing else { throw Self.coreError(for: error) }
+            guard Self.kind(of: url) == .missing else { throw Self.coreError(for: error, at: url) }
         }
     }
 
-    /// The names of the files and directories directly inside the directory at `path`, sorted.
-    public func contents(of path: String) throws -> [String] {
+    /// The names of the files and directories directly inside the directory at `path`, sorted; hidden files are left
+    /// out.
+    public func contentsOfDirectory(at path: String) throws -> [String] {
         let url = try path.isEmpty ? directory : self.url(for: path)
         do {
             return try FileManager.default
@@ -108,7 +109,7 @@ public struct DiskFileStore: FileStore {
             switch Self.kind(of: url) {
             case .missing: return []
             case .file: throw CoreError.pathConflict(path)
-            case .directory: throw Self.coreError(for: error)
+            case .directory: throw Self.coreError(for: error, at: url)
             }
         }
     }
@@ -122,7 +123,7 @@ public struct DiskFileStore: FileStore {
         do {
             items = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         } catch {
-            guard Self.kind(of: directory) == .missing else { throw Self.coreError(for: error) }
+            guard Self.kind(of: directory) == .missing else { throw Self.coreError(for: error, at: directory) }
             return
         }
         var firstFailure: CoreError?
@@ -131,7 +132,7 @@ public struct DiskFileStore: FileStore {
                 try fileManager.removeItem(at: item)
             } catch {
                 if firstFailure == nil, Self.kind(of: item) != .missing {
-                    firstFailure = Self.coreError(for: error)
+                    firstFailure = Self.coreError(for: error, at: item)
                 }
             }
         }
@@ -158,7 +159,7 @@ public struct DiskFileStore: FileStore {
             let runsThroughFile = StorePath.ancestors(of: names).contains { ancestor in
                 Self.kind(of: directory.appending(path: ancestor)) == .file
             }
-            throw runsThroughFile ? CoreError.pathConflict(path) : Self.coreError(for: error)
+            throw runsThroughFile ? CoreError.pathConflict(path) : Self.coreError(for: error, at: parent)
         }
         if isExcludedFromBackup {
             var values = URLResourceValues()
@@ -167,7 +168,7 @@ public struct DiskFileStore: FileStore {
             do {
                 try directory.setResourceValues(values)
             } catch {
-                throw Self.coreError(for: error)
+                throw Self.coreError(for: error, at: directory)
             }
         }
     }
@@ -206,19 +207,51 @@ public struct DiskFileStore: FileStore {
         return isDirectory.boolValue ? .directory : .file
     }
 
+    /// What a file system failure at `url` means for the caller.
+    static func coreError(for error: any Error, at url: URL) -> CoreError {
+        coreError(for: error, isProtectedWhileLocked: isProtectedWhileLocked(url))
+    }
+
     /// What a file system failure means for the caller.
-    static func coreError(for error: any Error) -> CoreError {
+    ///
+    /// - Parameter isProtectedWhileLocked: Whether data protection can explain a refusal of the item that failed.
+    static func coreError(for error: any Error, isProtectedWhileLocked: Bool) -> CoreError {
         let nsError = error as NSError
         let posixCode = posixCode(of: nsError)
         if posixCode == ENOSPC
             || (nsError.domain == NSCocoaErrorDomain && nsError.code == CocoaError.fileWriteOutOfSpace.rawValue) {
             return .outOfSpace
         }
-        // A file under data protection can't be opened while the device is locked; the system says so with EPERM.
-        if posixCode == EPERM {
-            return .locked
+        // A file under data protection can't be opened while the device is locked; the system says so with EPERM,
+        // as it does for a file locked against changes, a sandbox or a privacy setting, which no unlock changes.
+        if posixCode == EPERM, isProtectedWhileLocked {
+            return .deviceLocked
+        }
+        if posixCode == EPERM || posixCode == EACCES {
+            return .permissionDenied
         }
         return .unexpected(domain: nsError.domain, code: nsError.code)
+    }
+
+    /// Whether data protection can explain a refusal of the item at `url`, or of the directory it goes in when it
+    /// isn't there yet: the item has a protection class that locks with the device, and isn't locked against changes,
+    /// which refuses whatever the device does.
+    ///
+    /// Never on the Mac: an app there starts once the person has logged in, and a refusal comes from a permission,
+    /// such as a sandbox or privacy setting, or from a file locked against changes.
+    static func isProtectedWhileLocked(_ url: URL) -> Bool {
+        #if os(macOS)
+        return false
+        #else
+        let fileManager = FileManager.default
+        let attributes = (try? fileManager.attributesOfItem(atPath: url.path(percentEncoded: false)))
+            ?? (try? fileManager.attributesOfItem(atPath: url.deletingLastPathComponent().path(percentEncoded: false)))
+        guard let attributes,
+              attributes[.immutable] as? Bool != true,
+              let protection = attributes[.protectionKey] as? FileProtectionType
+        else { return false }
+        return protection != FileProtectionType.none
+        #endif
     }
 
     /// The POSIX code of the failure, or of the failure beneath it.

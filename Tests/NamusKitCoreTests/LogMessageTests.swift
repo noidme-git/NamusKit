@@ -29,6 +29,23 @@ struct CodedFailure: CustomNSError {
     }
 }
 
+enum Uploads {
+    enum Failure: Error {
+        case rejected(reason: String)
+    }
+}
+
+/// An error that writes a safe detail of its own, and leaves its message text out.
+enum UploadError: LoggableError {
+    case rejected(status: Int, body: String)
+
+    var logDescription: String {
+        switch self {
+        case .rejected(let status, _): "UploadError.rejected \(status)"
+        }
+    }
+}
+
 struct LogMessageTests {
     let redactor = Redactor(salt: testSalt)
 
@@ -170,4 +187,34 @@ struct LogMessageTests {
         }
         #expect(text("\(error)") == "level1 1 ← level2 2 ← level3 3 ← level4 4")
     }
+
+    @Test func aNestedErrorIsWrittenWithTheTypesItIsIn() {
+        let error = Uploads.Failure.rejected(reason: "Alice's photo")
+        #expect(text("failed: \(error)") == "failed: Uploads.Failure.rejected")
+    }
+
+    @Test func aPrivateErrorIsWrittenByItsOwnTypeName() {
+        #expect(text("failed: \(HiddenError.hidden)") == "failed: HiddenError.hidden")
+    }
+
+    @Test func aLoggableErrorWritesItsOwnSummary() {
+        let error = UploadError.rejected(status: 413, body: "Alice's photo is too large")
+        #expect(text("upload failed: \(error)") == "upload failed: UploadError.rejected 413")
+    }
+
+    @Test func anUnexpectedCoreErrorIsWrittenWithItsDomainAndCode() {
+        let error = CoreError.unexpected(domain: NSOSStatusErrorDomain, code: -25_300)
+        #expect(text("\(error)") == "CoreError.unexpected NSOSStatusErrorDomain -25300")
+    }
+
+    @Test func otherCoreErrorsAreWrittenByCaseWithoutTheirPaths() {
+        #expect(text("\(CoreError.timedOut)") == "CoreError.timedOut")
+        #expect(text("\(CoreError.invalidPath("Alice/diary.txt"))") == "CoreError.invalidPath")
+        #expect(text("\(CoreError.pathConflict("Alice"))") == "CoreError.pathConflict")
+    }
+}
+
+/// An error only this file can see, whose full type name has a part that isn't a name.
+private enum HiddenError: Error {
+    case hidden
 }

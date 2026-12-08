@@ -4,7 +4,7 @@ import Security
 /// A secret store backed by the keychain: one generic-password item per key, all under one service.
 ///
 /// Saving updates an existing item in place, so a failed save never loses the secret it was replacing, and every save
-/// also applies the store's `accessibility`, so items saved under an older setting move to the current one. Removing
+/// also applies the store's ``protection``, so items saved under an older setting move to the current one. Removing
 /// a key that isn't there succeeds.
 ///
 /// A store with an ``accessGroup`` reaches only that group's items. A store without one saves new items in the app's
@@ -23,8 +23,9 @@ import Security
 /// try secrets.save(Data(token.utf8), to: "session")
 /// ```
 public struct KeychainSecretStore: SecretStore {
-    /// When the keychain lets the app read an item, and whether the item can leave this device.
-    public enum Accessibility: Sendable, CaseIterable {
+    /// When the keychain lets the app read an item, and whether the item can leave this device: the data protection
+    /// an item gets, as ``DiskFileStore/protection`` is for files. The cases keep the keychain's own names.
+    public enum Protection: Sendable, CaseIterable {
         /// Readable while the device is unlocked. Moves to a new device with an encrypted backup.
         case whenUnlocked
         /// Readable while the device is unlocked. Never leaves this device.
@@ -51,7 +52,7 @@ public struct KeychainSecretStore: SecretStore {
     /// without an access group never reaches them.
     public let accessGroup: String?
     /// When the keychain lets the app read the items this store saves.
-    public let accessibility: Accessibility
+    public let protection: Protection
 
     private let keychain: any KeychainCalls
 
@@ -60,26 +61,26 @@ public struct KeychainSecretStore: SecretStore {
     /// - Parameters:
     ///   - service: The service every item is saved under, such as "com.example.app.tokens".
     ///   - accessGroup: The keychain access group to share the items in, or nil for none; see ``accessGroup``.
-    ///   - accessibility: When the items can be read; `.afterFirstUnlockThisDeviceOnly` by default.
+    ///   - protection: When the items can be read; `.afterFirstUnlockThisDeviceOnly` by default.
     public init(
         service: String,
         accessGroup: String? = nil,
-        accessibility: Accessibility = .afterFirstUnlockThisDeviceOnly
+        protection: Protection = .afterFirstUnlockThisDeviceOnly
     ) {
-        self.init(service: service, accessGroup: accessGroup, accessibility: accessibility, keychain: SystemKeychain())
+        self.init(service: service, accessGroup: accessGroup, protection: protection, keychain: SystemKeychain())
     }
 
     /// Creates a store that makes its keychain calls through `keychain`, for tests.
-    init(service: String, accessGroup: String?, accessibility: Accessibility, keychain: any KeychainCalls) {
+    init(service: String, accessGroup: String?, protection: Protection, keychain: any KeychainCalls) {
         self.service = service
         self.accessGroup = accessGroup
-        self.accessibility = accessibility
+        self.protection = protection
         self.keychain = keychain
     }
 
     /// The secret saved under `key`, or nil when there's none.
     ///
-    /// - Throws: ``CoreError/locked`` while the device is locked and the item isn't readable yet;
+    /// - Throws: ``CoreError/deviceLocked`` while the device is locked and the item isn't readable yet;
     ///   ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
     public func load(_ key: String) throws -> Data? {
         var query = itemQuery(for: key)
@@ -101,13 +102,13 @@ public struct KeychainSecretStore: SecretStore {
 
     /// Saves `data` under `key`, replacing what was there.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
     ///   ``CoreError/unexpected(domain:code:)``. A failed save leaves the previous secret in place.
     public func save(_ data: Data, to key: String) throws {
         let query = itemQuery(for: key)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
-            kSecAttrAccessible as String: accessibility.attributeValue
+            kSecAttrAccessible as String: protection.attributeValue
         ]
         var status = keychain.update(query, with: attributes)
         if status == errSecItemNotFound {
@@ -124,7 +125,8 @@ public struct KeychainSecretStore: SecretStore {
 
     /// Removes the secret saved under `key`. Does nothing when there's none.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
+    ///   ``CoreError/unexpected(domain:code:)``.
     public func remove(_ key: String) throws {
         try delete(itemQuery(for: key))
     }
@@ -132,7 +134,8 @@ public struct KeychainSecretStore: SecretStore {
     /// Removes every item under the store's service: in its access group or, for a store without one, in every group
     /// the app belongs to.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
+    ///   ``CoreError/unexpected(domain:code:)``.
     public func removeAll() throws {
         try delete(serviceQuery())
     }
@@ -167,7 +170,7 @@ public struct KeychainSecretStore: SecretStore {
     /// What a keychain status means for the caller.
     static func error(for status: OSStatus) -> CoreError {
         switch status {
-        case errSecInteractionNotAllowed: .locked
+        case errSecInteractionNotAllowed: .deviceLocked
         case errSecMissingEntitlement: .missingEntitlement
         case errSecDiskFull: .outOfSpace
         default: .unexpected(domain: NSOSStatusErrorDomain, code: Int(status))
@@ -175,8 +178,8 @@ public struct KeychainSecretStore: SecretStore {
     }
 }
 
-extension KeychainSecretStore.Accessibility {
-    /// The keychain's value for this accessibility.
+extension KeychainSecretStore.Protection {
+    /// The keychain's value for this protection, which it calls an accessibility.
     var attributeValue: CFString {
         switch self {
         case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
@@ -188,8 +191,7 @@ extension KeychainSecretStore.Accessibility {
     }
 }
 
-/// The four keychain calls the store makes, so tests can stand in for the keychain: the release gate runs tests
-/// without one.
+/// The four keychain calls the store makes, so tests can stand in for the keychain: unsigned test runs have none.
 protocol KeychainCalls: Sendable {
     /// `SecItemCopyMatching`: the status, and the result when there is one.
     func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: AnyObject?)
