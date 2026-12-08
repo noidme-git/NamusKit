@@ -10,7 +10,7 @@ struct InviteTests {
 
     @Test("An invite carries its maker's public identity, profile and expiration date")
     func carriesItsDetails() throws {
-        let profile = Profile(name: "Ada", appData: Data([1, 2, 3]))
+        let profile = try Profile(name: "Ada", appData: Data([1, 2, 3]))
         let invite = try Invite(signedBy: identity, profile: profile, expirationDate: expiration)
         #expect(invite.publicIdentity == identity.publicIdentity)
         #expect(invite.profile == profile)
@@ -19,9 +19,9 @@ struct InviteTests {
 
     @Test("An invite reads back the same from its bytes")
     func readsBack() throws {
-        let profile = Profile(name: "Ada", appData: Data([9]))
+        let profile = try Profile(name: "Ada", appData: Data([9]))
         let invite = try Invite(signedBy: identity, profile: profile, expirationDate: expiration)
-        #expect(try Invite.decode(invite.encoded) == invite)
+        #expect(try Invite.decode(invite.rawRepresentation) == invite)
     }
 
     @Test("Each invite gets its own ID, even with the same details")
@@ -37,22 +37,18 @@ struct InviteTests {
         #expect(invite.expirationDate == expiration)
     }
 
-    @Test("Making an invite refuses app data over the maximum, and takes the maximum")
+    @Test("An invite carries the most app data a profile holds")
     func appDataLimit() throws {
-        let tooLong = Profile(appData: Data(count: Profile.maximumAppDataLength + 1))
-        #expect(throws: ContactsError.appDataTooLong) {
-            try Invite(signedBy: identity, profile: tooLong, expirationDate: expiration)
-        }
-        let longest = Profile(appData: Data(repeating: 7, count: Profile.maximumAppDataLength))
+        let longest = try Profile(name: nil, appData: Data(repeating: 7, count: Profile.maximumAppDataLength))
         let invite = try Invite(signedBy: identity, profile: longest, expirationDate: expiration)
-        #expect(try Invite.decode(invite.encoded).profile == longest)
+        #expect(try Invite.decode(invite.rawRepresentation).profile == longest)
     }
 
     @Test("Changing any byte of an invite makes it fail to read")
     func everyByteIsCovered() throws {
         let invite = try Invite(signedBy: identity, profile: Profile(name: "Ada"), expirationDate: expiration)
-        for index in invite.encoded.indices {
-            var tampered = invite.encoded
+        for index in invite.rawRepresentation.indices {
+            var tampered = invite.rawRepresentation
             tampered[index] ^= 0x01
             do {
                 let read = try Invite.decode(tampered)
@@ -89,7 +85,7 @@ struct InviteTests {
         let bytes = try Invite.format.encode(records, signedWith: identity.signingKey)
         let invite = try Invite.decode(bytes)
         #expect(invite.profile.name == "Ada")
-        #expect(invite.encoded == bytes)
+        #expect(invite.rawRepresentation == bytes)
     }
 
     @Test("A field that appears twice makes an invite malformed")
@@ -147,7 +143,7 @@ struct InviteTests {
 
     @Test("Another format version is reported as one, not as damage")
     func otherVersionsAreReported() throws {
-        var bytes = try Invite(signedBy: identity, expirationDate: expiration).encoded
+        var bytes = try Invite(signedBy: identity, expirationDate: expiration).rawRepresentation
         bytes[bytes.startIndex] = 2
         #expect(throws: ContactsError.unsupportedVersion) {
             try Invite.decode(bytes)
@@ -160,5 +156,22 @@ struct InviteTests {
         #expect(throws: ContactsError.malformedInvite) { try Invite.decode(Data([1])) }
         let tooLong = Data(count: Invite.maximumEncodedLength + 1)
         #expect(throws: ContactsError.malformedInvite) { try Invite.decode(tooLong) }
+    }
+
+    @Test("An invite read from its raw bytes is checked: its signature, and its expiration date at the time given")
+    func rawRepresentationIsChecked() throws {
+        let invite = try Invite(signedBy: identity, profile: Profile(name: "Ada"), expirationDate: expiration)
+        let beforeExpiry = expiration.addingTimeInterval(-1)
+        #expect(try Invite(rawRepresentation: invite.rawRepresentation, at: beforeExpiry) == invite)
+        #expect(invite.isExpired(at: beforeExpiry) == false)
+        #expect(invite.isExpired(at: expiration))
+        #expect(throws: ContactsError.expired) {
+            try Invite(rawRepresentation: invite.rawRepresentation, at: expiration)
+        }
+        var tampered = invite.rawRepresentation
+        tampered[tampered.index(before: tampered.endIndex)] ^= 0x01
+        #expect(throws: ContactsError.authenticationFailed) {
+            try Invite(rawRepresentation: tampered, at: beforeExpiry)
+        }
     }
 }

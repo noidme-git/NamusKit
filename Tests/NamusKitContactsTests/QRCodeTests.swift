@@ -114,6 +114,16 @@ struct QRCodeTests {
         #expect(try modules(of: small, moduleSize: 2) == modules(of: large, moduleSize: 6))
     }
 
+    @Test("A module size that would make the image wider than 4,096 pixels is reduced to the largest that fits")
+    func imageSizeIsCapped() throws {
+        let code = QRCode(String(repeating: "a", count: 2_000))
+        let side = try code.image(moduleSize: 1).width // modules and margin, a pixel each
+        let image = try code.image(moduleSize: 100)
+        #expect(image.width == side * (4_096 / side))
+        #expect(image.height == image.width)
+        #expect(try QRCode(link).image(moduleSize: 10).width == (try QRCode(link).image(moduleSize: 1).width) * 10)
+    }
+
     @Test("Text too long for a QR code is refused")
     func tooLong() {
         #expect(throws: ContactsError.tooLongForQRCode) {

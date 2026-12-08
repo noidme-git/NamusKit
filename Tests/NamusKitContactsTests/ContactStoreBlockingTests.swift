@@ -23,7 +23,7 @@ struct ContactStoreBlockingTests {
         #expect(try await bob.store.snapshot().blockedIDs == [ada.id])
 
         try await ada.store.cancelRequest(to: bob.id)
-        let fresh = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let fresh = try await ada.store.makeRequest(to: bob.publicIdentity)
         #expect(try await bob.store.receive(fresh.data).ignoredReason == .blocked)
     }
 
@@ -47,10 +47,10 @@ struct ContactStoreBlockingTests {
 
     @Test("A contact you block stays a contact, and their requests are ignored")
     func blockingAContact() async throws {
-        try await bob.store.save(Contact(publicIdentity: ada.publicIdentity))
+        try await bob.store.save(Contact(publicIdentity: ada.publicIdentity, dateAdded: clock.now))
         try await bob.store.block(ada.id)
         #expect(try await bob.store.load(ada.id) != nil)
-        let message = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let message = try await ada.store.makeRequest(to: bob.publicIdentity)
         #expect(try await bob.store.receive(message.data).ignoredReason == .blocked)
     }
 

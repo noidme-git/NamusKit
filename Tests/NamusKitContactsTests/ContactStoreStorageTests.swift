@@ -18,14 +18,14 @@ struct ContactStoreStorageTests {
     func survivesRestart() async throws {
         try await ada.store.save(Contact(
             publicIdentity: Identity().publicIdentity,
-            profile: Profile(name: "Grace", appData: Data([1, 2])),
+            profile: try Profile(name: "Grace", appData: Data([1, 2])),
             nickname: "G",
             isVerified: true,
             dateAdded: clock.now.addingTimeInterval(0.25)
         ))
-        _ = try await ada.store.sendRequest(using: try bob.invite(), inPerson: true)
+        _ = try await ada.store.makeRequest(using: try bob.invite(), inPerson: true)
         let carol = Device("Carol", clock: clock)
-        _ = try await ada.store.receive(try await carol.store.sendRequest(to: ada.publicIdentity).data)
+        _ = try await ada.store.receive(try await carol.store.makeRequest(to: ada.publicIdentity).data)
         try await ada.store.block(Identity().fingerprint)
         let before = try await ada.store.snapshot()
 
@@ -35,7 +35,7 @@ struct ContactStoreStorageTests {
 
     @Test("A request you declined stays declined after a restart")
     func declinedStaysDeclined() async throws {
-        let message = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         _ = try await ada.store.receive(message.data)
         try await ada.store.declineRequest(from: bob.id)
 
@@ -45,7 +45,7 @@ struct ContactStoreStorageTests {
 
     @Test("A request sent before a restart is accepted after it, with its contact still verified")
     func waitingRequestSurvives() async throws {
-        let message = try await ada.store.sendRequest(using: try bob.invite(), inPerson: true)
+        let message = try await ada.store.makeRequest(using: try bob.invite(), inPerson: true)
         let restarted = ada.restarted()
         _ = try await bob.store.receive(message.data)
         let (_, reply) = try await bob.store.acceptRequest(from: ada.id)
@@ -55,7 +55,7 @@ struct ContactStoreStorageTests {
 
     @Test("The file starts with the format version, then JSON")
     func fileLayout() async throws {
-        try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity))
+        try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         let file = try #require(ada.files["contacts"])
         #expect(file.first == 1)
         #expect(try JSONSerialization.jsonObject(with: file.dropFirst()) is [String: Any])
@@ -68,9 +68,9 @@ struct ContactStoreStorageTests {
         ada.files["contacts"] = damaged
         await #expect(throws: ContactsError.malformedStoredData) { try await ada.store.snapshot() }
         await #expect(throws: ContactsError.malformedStoredData) {
-            try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity))
+            try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         }
-        let message = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         await #expect(throws: ContactsError.malformedStoredData) { try await ada.store.receive(message.data) }
         #expect(ada.files["contacts"] == damaged)
 
@@ -89,7 +89,11 @@ struct ContactStoreStorageTests {
 
     @Test("While the files are locked, calls rethrow and nothing is lost; once unlocked, everything is there")
     func lockedFiles() async throws {
-        let grace = Contact(publicIdentity: Identity().publicIdentity, profile: Profile(name: "Grace"))
+        let grace = Contact(
+            publicIdentity: Identity().publicIdentity,
+            profile: Profile(name: "Grace"),
+            dateAdded: clock.now
+        )
         try await ada.store.save(grace)
         let restarted = ada.restarted()
 
@@ -103,12 +107,12 @@ struct ContactStoreStorageTests {
 
     @Test("A save that fails changes nothing")
     func failedSave() async throws {
-        let grace = Contact(publicIdentity: Identity().publicIdentity)
+        let grace = Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now)
         ada.files.refusesWrites = true
         await #expect(throws: TestFileStore.Unavailable()) { try await ada.store.save(grace) }
         #expect(try await ada.store.load(grace.id) == nil)
 
-        let message = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         await #expect(throws: TestFileStore.Unavailable()) { try await ada.store.receive(message.data) }
         #expect(try await ada.store.snapshot().requests.isEmpty)
 
@@ -120,7 +124,7 @@ struct ContactStoreStorageTests {
 
     @Test("A change that changes nothing writes nothing")
     func noChangeNoWrite() async throws {
-        try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity))
+        try await ada.store.save(Contact(publicIdentity: Identity().publicIdentity, dateAdded: clock.now))
         let saves = ada.files.saveCount
         try await ada.store.unblock(Identity().fingerprint)
         try await ada.store.remove(Identity().fingerprint)
@@ -156,7 +160,7 @@ struct ContactStoreStorageTests {
     func handledMessagesAreForgotten() async throws {
         let limits = ContactStore.Limits(requestLifetime: .seconds(3_600))
         let ada = Device("Ada", clock: clock, limits: limits)
-        let message = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         _ = try await ada.store.receive(message.data)
         try await ada.store.declineRequest(from: bob.id)
         #expect(try StoredContacts.decode(try #require(ada.files["contacts"])).handled.count == 1)

@@ -46,7 +46,7 @@ struct ContactStoreContactsTests {
     @Test("You can't save yourself as a contact")
     func savingYourself() async throws {
         await #expect(throws: ContactsError.ownIdentity) {
-            try await ada.store.save(Contact(publicIdentity: ada.publicIdentity))
+            try await ada.store.save(Contact(publicIdentity: ada.publicIdentity, dateAdded: clock.now))
         }
     }
 
@@ -94,8 +94,8 @@ struct ContactStoreContactsTests {
     @Test("Removing a contact takes back the request you sent them")
     func removingTakesBackYourRequest() async throws {
         let bob = Device("Bob", clock: clock)
-        try await ada.store.save(Contact(publicIdentity: bob.publicIdentity))
-        _ = try await ada.store.sendRequest(to: bob.publicIdentity)
+        try await ada.store.save(Contact(publicIdentity: bob.publicIdentity, dateAdded: clock.now))
+        _ = try await ada.store.makeRequest(to: bob.publicIdentity)
         try await ada.store.remove(bob.id)
         #expect(try await ada.store.snapshot().requests.isEmpty)
     }

@@ -18,7 +18,7 @@ struct ContactStoreRequestsTests {
 
     @Test("A request goes to the person asked and waits there for an answer")
     func requestWaits() async throws {
-        let message = try await ada.store.sendRequest(to: bob.publicIdentity, profile: Profile(name: "Bobby"))
+        let message = try await ada.store.makeRequest(to: bob.publicIdentity, knownProfile: Profile(name: "Bobby"))
         #expect(message.recipient == bob.publicIdentity)
 
         let request = try #require(try await bob.store.receive(message.data).receivedRequest)
@@ -39,8 +39,8 @@ struct ContactStoreRequestsTests {
 
     @Test("Asking again repeats the same request, which the other side takes once")
     func askingAgainRepeats() async throws {
-        let first = try await ada.store.sendRequest(to: bob.publicIdentity)
-        let second = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let first = try await ada.store.makeRequest(to: bob.publicIdentity)
+        let second = try await ada.store.makeRequest(to: bob.publicIdentity)
         #expect(first.data != second.data, "each message is sealed afresh")
         #expect(try await bob.store.receive(first.data).receivedRequest != nil)
         #expect(try await bob.store.receive(second.data).ignoredReason == .duplicate)
@@ -50,11 +50,11 @@ struct ContactStoreRequestsTests {
     @Test("Asking yourself is refused")
     func askingYourself() async throws {
         await #expect(throws: ContactsError.ownIdentity) {
-            try await ada.store.sendRequest(to: ada.publicIdentity)
+            try await ada.store.makeRequest(to: ada.publicIdentity)
         }
         let invite = try ada.invite()
         await #expect(throws: ContactsError.ownIdentity) {
-            try await ada.store.sendRequest(using: invite)
+            try await ada.store.makeRequest(using: invite)
         }
     }
 
@@ -62,27 +62,17 @@ struct ContactStoreRequestsTests {
     func askingSomeoneBlocked() async throws {
         try await ada.store.block(bob.id)
         await #expect(throws: ContactsError.blocked) {
-            try await ada.store.sendRequest(to: bob.publicIdentity)
+            try await ada.store.makeRequest(to: bob.publicIdentity)
         }
     }
 
-    @Test("A profile with too much app data can't be set, and a store given one can't ask")
-    func appDataTooLong() async throws {
-        let tooLong = Profile(name: "Ada", appData: Data(count: Profile.maximumAppDataLength + 1))
-        await #expect(throws: ContactsError.appDataTooLong) {
-            try await ada.store.setProfile(tooLong)
-        }
-        let store = ContactStore(identity: Identity(), profile: tooLong, files: TestFileStore(), now: clock.reading)
-        await #expect(throws: ContactsError.appDataTooLong) {
-            try await store.sendRequest(to: bob.publicIdentity)
-        }
-    }
-
-    @Test("A request carries the profile set with setProfile")
+    @Test("A request carries the profile set with setProfile, with the most app data a profile holds")
     func profileTravels() async throws {
-        try await ada.store.setProfile(Profile(name: "Ada Lovelace", appData: Data([7])))
+        let appData = Data(repeating: 7, count: Profile.maximumAppDataLength)
+        let profile = try Profile(name: "Ada Lovelace", appData: appData)
+        await ada.store.setProfile(profile)
         let request = try await ada.asks(bob)
-        #expect(request.profile == Profile(name: "Ada Lovelace", appData: Data([7])))
+        #expect(request.profile == profile)
     }
 
     // MARK: Accepting
@@ -109,8 +99,8 @@ struct ContactStoreRequestsTests {
 
     @Test("Each asking the other makes them contacts on both sides, whichever arrives first")
     func crossingRequests() async throws {
-        let fromAda = try await ada.store.sendRequest(to: bob.publicIdentity)
-        let fromBob = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let fromAda = try await ada.store.makeRequest(to: bob.publicIdentity)
+        let fromBob = try await bob.store.makeRequest(to: ada.publicIdentity)
 
         let atBob = try #require(try await bob.store.receive(fromAda.data).addedContact)
         let atAda = try #require(try await ada.store.receive(fromBob.data).addedContact)
@@ -129,7 +119,7 @@ struct ContactStoreRequestsTests {
     @Test("Asking someone who asked you accepts their request")
     func askingBackAccepts() async throws {
         _ = try await ada.asks(bob)
-        let message = try await bob.store.sendRequest(to: ada.publicIdentity)
+        let message = try await bob.store.makeRequest(to: ada.publicIdentity)
         #expect(try await bob.store.load(ada.id) != nil)
         #expect(try await bob.store.snapshot().requests.isEmpty)
         let added = try #require(try await ada.store.receive(message.data).addedContact)
@@ -140,7 +130,8 @@ struct ContactStoreRequestsTests {
     func contactAsksAgain() async throws {
         _ = try await ada.asks(bob)
         _ = try await bob.store.acceptRequest(from: ada.id) // The acceptance never reaches Ada.
-        let again = try await ada.store.sendRequest(to: bob.publicIdentity)
+        clock.advance(by: 1)
+        let again = try await ada.store.makeRequest(to: bob.publicIdentity)
 
         let asked = try #require(try await bob.store.receive(again.data).contactAskingAgain)
         #expect(asked.contact.id == ada.id)
@@ -148,13 +139,17 @@ struct ContactStoreRequestsTests {
         #expect(try await ada.store.receive(asked.reply.data).addedContact?.contact.id == bob.id)
     }
 
-    @Test("A contact's request delivered twice is answered both times")
-    func contactAnsweredEveryTime() async throws {
-        let message = try await ada.store.sendRequest(to: bob.publicIdentity)
+    @Test("A contact's request delivered twice is answered once; a copy sent again later is answered again, once")
+    func contactAnsweredOncePerCopy() async throws {
+        let message = try await ada.store.makeRequest(to: bob.publicIdentity)
         _ = try await bob.store.receive(message.data)
         _ = try await bob.store.acceptRequest(from: ada.id)
-        #expect(try await bob.store.receive(message.data).contactAskingAgain != nil)
-        #expect(try await bob.store.receive(message.data).contactAskingAgain != nil)
+        #expect(try await bob.store.receive(message.data).ignoredReason == .duplicate)
+
+        clock.advance(by: 1)
+        let retry = try await ada.store.makeRequest(to: bob.publicIdentity)
+        #expect(try await bob.store.receive(retry.data).contactAskingAgain != nil)
+        #expect(try await bob.store.receive(retry.data).ignoredReason == .duplicate)
     }
 
     @Test("An acceptance from a contact updates their profile and changes nothing else")
@@ -163,8 +158,9 @@ struct ContactStoreRequestsTests {
         let (_, reply) = try await bob.store.acceptRequest(from: ada.id)
         _ = try await ada.store.receive(reply.data)
 
-        try await bob.store.setProfile(Profile(name: "Robert"))
-        let again = try await ada.store.sendRequest(to: bob.publicIdentity)
+        await bob.store.setProfile(Profile(name: "Robert"))
+        clock.advance(by: 1)
+        let again = try await ada.store.makeRequest(to: bob.publicIdentity)
         let asked = try #require(try await bob.store.receive(again.data).contactAskingAgain)
         #expect(try await ada.store.receive(asked.reply.data).ignoredReason == .duplicate)
         #expect(try await ada.store.load(bob.id)?.profile.name == "Robert")
@@ -181,7 +177,7 @@ struct ContactStoreRequestsTests {
             isVerified: true,
             dateAdded: added
         ))
-        let message = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let message = try await ada.store.makeRequest(to: bob.publicIdentity)
         let asked = try #require(try await bob.store.receive(message.data).contactAskingAgain)
         #expect(asked.contact.nickname == "Sis")
         #expect(asked.contact.isVerified)
@@ -193,7 +189,7 @@ struct ContactStoreRequestsTests {
 
     @Test("Declining is silent, and the same request delivered again changes nothing")
     func declining() async throws {
-        let message = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let message = try await ada.store.makeRequest(to: bob.publicIdentity)
         _ = try await bob.store.receive(message.data)
         try await bob.store.declineRequest(from: ada.id)
         #expect(try await bob.store.snapshot().requests.isEmpty)
@@ -208,7 +204,7 @@ struct ContactStoreRequestsTests {
         _ = try await ada.asks(bob)
         try await bob.store.declineRequest(from: ada.id)
         try await ada.store.cancelRequest(to: bob.id)
-        let fresh = try await ada.store.sendRequest(to: bob.publicIdentity)
+        let fresh = try await ada.store.makeRequest(to: bob.publicIdentity)
         #expect(try await bob.store.receive(fresh.data).receivedRequest?.id == ada.id)
     }
 

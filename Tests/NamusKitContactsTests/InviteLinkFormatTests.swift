@@ -44,7 +44,7 @@ struct InviteLinkFormatTests {
     func roundTrip(customScheme: Bool) throws {
         let format = customScheme ? custom : web
         let invite = try invite()
-        #expect(try format.decode(format.encode(invite), now: now) == invite)
+        #expect(try format.decode(format.encode(invite), at: now) == invite)
     }
 
     @Test("Scheme and host are kept in lowercase and match in any case")
@@ -56,7 +56,7 @@ struct InviteLinkFormatTests {
         let url = try changed(web.encode(invite)) {
             $0.replacingOccurrences(of: "https://example.com", with: "HTTPS://EXAMPLE.com")
         }
-        #expect(try web.decode(url, now: now) == invite)
+        #expect(try web.decode(url, at: now) == invite)
     }
 
     @Test("A query added to a link is ignored")
@@ -65,7 +65,7 @@ struct InviteLinkFormatTests {
         let url = try changed(web.encode(invite)) {
             $0.replacingOccurrences(of: "/invite#", with: "/invite?ref=share#")
         }
-        #expect(try web.decode(url, now: now) == invite)
+        #expect(try web.decode(url, at: now) == invite)
     }
 
     @Test("An empty path and / are the same path")
@@ -75,7 +75,7 @@ struct InviteLinkFormatTests {
         let withSlash = try changed(root.encode(invite)) {
             $0.replacingOccurrences(of: "example.com#", with: "example.com/#")
         }
-        #expect(try root.decode(withSlash, now: now) == invite)
+        #expect(try root.decode(withSlash, at: now) == invite)
     }
 
     @Test("Links that aren't this format's are refused", arguments: [
@@ -91,7 +91,7 @@ struct InviteLinkFormatTests {
         let fragment = try #require(web.encode(try invite()).fragment)
         let url = try #require(URL(string: link.prefix + fragment))
         #expect(throws: ContactsError.notAnInviteLink) {
-            try web.decode(url, now: now)
+            try web.decode(url, at: now)
         }
     }
 
@@ -100,10 +100,10 @@ struct InviteLinkFormatTests {
         let bare = try #require(URL(string: "https://example.com/invite"))
         let empty = try #require(URL(string: "https://example.com/invite#"))
         #expect(throws: ContactsError.notAnInviteLink) {
-            try web.decode(bare, now: now)
+            try web.decode(bare, at: now)
         }
         #expect(throws: ContactsError.notAnInviteLink) {
-            try web.decode(empty, now: now)
+            try web.decode(empty, at: now)
         }
     }
 
@@ -112,7 +112,7 @@ struct InviteLinkFormatTests {
         for fragment in ["%41%42", "AB=", "a", "A+/B"] {
             let url = try #require(URL(string: "https://example.com/invite#" + fragment))
             #expect(throws: ContactsError.malformedInvite, "\(fragment)") {
-                try web.decode(url, now: now)
+                try web.decode(url, at: now)
             }
         }
     }
@@ -121,7 +121,7 @@ struct InviteLinkFormatTests {
     func overlongLinks() throws {
         let url = try #require(URL(string: "https://example.com/invite#" + String(repeating: "A", count: 5_000)))
         #expect(throws: ContactsError.notAnInviteLink) {
-            try web.decode(url, now: now)
+            try web.decode(url, at: now)
         }
     }
 
@@ -129,12 +129,12 @@ struct InviteLinkFormatTests {
     func expiration() throws {
         let invite = try invite(lasting: 600)
         let url = web.encode(invite)
-        #expect(try web.decode(url, now: now.addingTimeInterval(599)) == invite)
+        #expect(try web.decode(url, at: now.addingTimeInterval(599)) == invite)
         #expect(throws: ContactsError.expired) {
-            try web.decode(url, now: now.addingTimeInterval(600))
+            try web.decode(url, at: now.addingTimeInterval(600))
         }
         #expect(throws: ContactsError.expired) {
-            try web.decode(url, now: now.addingTimeInterval(86_400))
+            try web.decode(url, at: now.addingTimeInterval(86_400))
         }
     }
 
@@ -148,7 +148,7 @@ struct InviteLinkFormatTests {
         characters[middle] = characters[middle] == "A" ? "B" : "A"
         let tampered = try #require(URL(string: "https://example.com/invite#" + String(characters)))
         do {
-            _ = try web.decode(tampered, now: now)
+            _ = try web.decode(tampered, at: now)
             Issue.record("A changed invite read")
         } catch {
             #expect([.authenticationFailed, .malformedInvite].contains(error))

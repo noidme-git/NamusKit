@@ -32,6 +32,26 @@ struct ProfileTests {
         NameCase(given: "स्\u{200C}त", kept: "स्\u{200C}त", reason: "a zero-width non-joiner stays"),
         NameCase(given: "👩\u{200D}💻", kept: "👩\u{200D}💻", reason: "an emoji sequence keeps its joiner"),
         NameCase(given: "e\u{0301}", kept: "\u{00E9}", reason: "a name is put in composed form"),
+        NameCase(
+            given: "e\u{200B}\u{0301}",
+            kept: "\u{00E9}",
+            reason: "a name is composed once hidden characters are gone, so none can keep a letter and its mark apart"
+        ),
+        NameCase(
+            given: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+            kept: "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+            reason: "a flag's emoji tag sequence keeps its tags"
+        ),
+        NameCase(
+            given: "Ada\u{E0067}\u{E0062}",
+            kept: "Ada",
+            reason: "tag characters outside an emoji tag sequence go"
+        ),
+        NameCase(
+            given: "\u{1F3F4}\u{E0067}\u{E007F}\u{E0067}",
+            kept: "\u{1F3F4}\u{E0067}\u{E007F}",
+            reason: "a tag after the cancel tag goes"
+        ),
         // No precomposed "x" carries any of these marks, so composing the name doesn't change how many there are.
         NameCase(
             given: "x\u{0300}\u{0301}\u{0302}\u{0303}\u{0304}\u{0306}",
@@ -42,7 +62,9 @@ struct ProfileTests {
 
     @Test("Names are cleaned when a profile is made", arguments: cleanedNames)
     func namesAreCleaned(_ name: NameCase) {
-        #expect(Profile(name: name.given).name == name.kept)
+        // Strings compare by canonical equivalence, so compare the scalars, which show the form a name is kept in.
+        let scalars = { (name: String?) in name.map { Array($0.unicodeScalars) } }
+        #expect(scalars(Profile(name: name.given).name) == scalars(name.kept))
     }
 
     @Test("A name set later is cleaned too")
@@ -74,16 +96,31 @@ struct ProfileTests {
     }
 
     @Test("Empty app data is no app data")
-    func emptyAppDataIsNil() {
-        #expect(Profile(appData: Data()).appData == nil)
-        var profile = Profile(appData: Data([1]))
-        profile.appData = Data()
+    func emptyAppDataIsNil() throws {
+        #expect(try Profile(name: nil, appData: Data()).appData == nil)
+        var profile = try Profile(name: nil, appData: Data([1]))
+        try profile.setAppData(Data())
         #expect(profile.appData == nil)
     }
 
     @Test("App data is kept as given")
-    func appDataIsKept() {
+    func appDataIsKept() throws {
         let data = Data([0, 1, 2, 255])
-        #expect(Profile(name: "Ada", appData: data).appData == data)
+        #expect(try Profile(name: "Ada", appData: data).appData == data)
+    }
+
+    @Test("A profile refuses app data over the maximum, however it's set, and takes the maximum")
+    func appDataLimit() throws {
+        let longest = Data(repeating: 7, count: Profile.maximumAppDataLength)
+        let tooLong = Data(count: Profile.maximumAppDataLength + 1)
+        #expect(throws: ContactsError.appDataTooLong) {
+            try Profile(name: "Ada", appData: tooLong)
+        }
+        var profile = try Profile(name: "Ada", appData: longest)
+        #expect(profile.appData == longest)
+        #expect(throws: ContactsError.appDataTooLong) {
+            try profile.setAppData(tooLong)
+        }
+        #expect(profile.appData == longest, "a refused change keeps what was there")
     }
 }

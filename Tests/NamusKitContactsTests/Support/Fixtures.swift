@@ -80,7 +80,7 @@ struct Device {
 
     /// Asks `other`, and has `other` receive it: the request waiting on their device.
     func asks(_ other: Device) async throws -> ContactRequest {
-        let message = try await store.sendRequest(to: other.publicIdentity)
+        let message = try await store.makeRequest(to: other.publicIdentity)
         return try #require(try await other.store.receive(message.data).receivedRequest)
     }
 
@@ -90,7 +90,7 @@ struct Device {
     }
 }
 
-extension ContactStore.ReceiveResult {
+extension ContactStore.ReceivedChange {
     /// The request that's waiting, if the result is one.
     var receivedRequest: ContactRequest? {
         switch self {
@@ -152,13 +152,15 @@ enum KnownIdentities {
 
 /// Builds messages the way a store does, or the way one shouldn't, to test how receiving treats them.
 enum MessageForge {
-    /// A message from `sender` to `recipient`, signed and sealed as a store would.
+    /// A message from `sender` to `recipient`, sealed as a store would. Its copy is sent at `sendDate`, or `date` when
+    /// that's nil.
     static func message(
         _ kind: MessageContent.Kind,
         from sender: Identity,
         to recipient: PublicIdentity,
         requestID: UUID = UUID(),
         date: Date,
+        sendDate: Date? = nil,
         profile: Profile = Profile(name: "Sender"),
         invite: Invite? = nil
     ) throws -> Data {
@@ -167,29 +169,29 @@ enum MessageForge {
             requestID: requestID,
             sender: sender.publicIdentity,
             date: RecordValue.truncated(date),
+            sendDate: RecordValue.truncated(sendDate ?? date),
             profile: profile,
             invite: invite
         ).sealed(by: sender, to: recipient).data
     }
 
-    /// Signed records under the message label, sealed to `recipient`: any fields, signed by `signer`.
+    /// Any fields, sealed by `sender` to `recipient` with `associatedData`, the messages' own by default.
     static func sealedRecords(
         _ records: [TLVRecord],
-        signedBy signer: Identity,
-        to recipient: PublicIdentity
+        from sender: Identity,
+        to recipient: PublicIdentity,
+        associatedData: Data = MessageContent.associatedData
     ) throws -> Data {
-        let signed = try MessageContent.format.encode(records, signedWith: signer.signingKey)
-        return try recipient.agreementKey.seal(signed, authenticating: MessageContent.associatedData)
+        try sender.seal(RecordFields.encode(records), to: recipient, authenticating: associatedData)
     }
 
-    /// The fields of a request from `sender` to `recipient`, as a store writes them.
-    static func requestRecords(from sender: Identity, to recipient: PublicIdentity, date: Date) -> [TLVRecord] {
+    /// The fields of a request made and sent at `date`, as a store writes them.
+    static func requestRecords(date: Date) -> [TLVRecord] {
         [
             TLVRecord(tag: MessageContent.Field.kind.rawValue, value: Data([MessageContent.Kind.request.rawValue])),
             TLVRecord(tag: MessageContent.Field.requestID.rawValue, value: UUID().bytes),
-            TLVRecord(tag: MessageContent.Field.sender.rawValue, value: sender.publicIdentity.rawRepresentation),
-            TLVRecord(tag: MessageContent.Field.recipient.rawValue, value: recipient.fingerprint.rawRepresentation),
-            TLVRecord(tag: MessageContent.Field.date.rawValue, value: RecordValue.date(date))
+            TLVRecord(tag: MessageContent.Field.date.rawValue, value: RecordValue.date(date)),
+            TLVRecord(tag: MessageContent.Field.sendDate.rawValue, value: RecordValue.date(date))
         ]
     }
 }
