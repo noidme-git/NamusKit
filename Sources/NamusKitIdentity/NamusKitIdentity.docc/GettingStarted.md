@@ -64,8 +64,8 @@ let messageKey = shared.derivedKey(info: Data("messages".utf8))
 let box = try messageKey.seal(message)
 ```
 
-## Rotate and wipe
+## Rotate and remove
 
 ``IdentityStore/rotate(named:)`` replaces an identity in one write and returns the previous one, so the app can sign
-the new public identity with the previous signing key. ``IdentityStore/wipe()`` removes every identity in the store,
-for an app's data wipe.
+the new public identity with the previous signing key. ``IdentityStore/removeAll()`` removes every identity in the
+store; it's the step to run in an app's data wipe.

@@ -14,7 +14,8 @@ import NamusKitCore
 /// ``IdentityError/unreadableStoredData`` and stays where it is.
 ///
 /// Each identity lives under the secret key `<namespace>.<name>`, and the list of names under `<namespace>` itself,
-/// so ``wipe()`` can find every identity. Use one store per namespace in a process; the store runs one call at a time.
+/// so ``removeAll()`` can find every identity. Use one store per namespace in a process; the store runs one call
+/// at a time.
 public actor IdentityStore {
     private let secrets: any SecretStore
     private let namespace: String
@@ -93,7 +94,7 @@ public actor IdentityStore {
     ///   error.
     public func remove(named name: String) throws {
         // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
-        // `wipe()` clears.
+        // `removeAll()` clears.
         try secrets.set(nil, for: recordKey(for: name))
         var names = try storedNames()
         if let index = names.firstIndex(of: name) {
@@ -110,14 +111,13 @@ public actor IdentityStore {
         try storedNames().filter { try secrets.data(for: recordKey(for: $0)) != nil }
     }
 
-    /// Removes every identity in this store's namespace and the list of their names: the step an app's data wipe
-    /// runs for this store.
+    /// Removes every identity in this store's namespace and the list of their names.
     ///
-    /// If it fails part way, calling it again finishes the job.
+    /// It's what an app's data wipe runs for this store. If it fails part way, calling it again finishes the job.
     ///
     /// - Throws: ``IdentityError/unreadableStoredData`` if the list of names can't be read, or the secret store's
     ///   error.
-    public func wipe() throws {
+    public func removeAll() throws {
         for name in try storedNames() {
             try secrets.set(nil, for: recordKey(for: name))
         }
@@ -131,7 +131,7 @@ public actor IdentityStore {
     }
 
     /// Writes the name before the identity: a failure in between leaves a name without an identity, never an
-    /// identity that `wipe()` can't find.
+    /// identity that `removeAll()` can't find.
     private func store(_ identity: Identity, named name: String) throws {
         var names = try storedNames()
         if !names.contains(name) {

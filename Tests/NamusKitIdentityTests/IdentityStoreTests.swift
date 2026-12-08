@@ -120,32 +120,32 @@ struct IdentityStoreTests {
         #expect(try await store.names() == ["family", "work"])
     }
 
-    @Test("Wipe removes every identity and the list of names, and can run again")
-    func wipeRemovesEverything() async throws {
+    @Test("Remove all removes every identity and the list of names, and can run again")
+    func removeAllRemovesEverything() async throws {
         for name in ["work", "main", "family"] {
             _ = try await store.create(named: name)
         }
-        try await store.wipe()
+        try await store.removeAll()
         #expect(secrets.storedKeys.isEmpty)
         #expect(try await store.names().isEmpty)
         #expect(try await store.load(named: "main") == nil)
-        try await store.wipe()
+        try await store.removeAll()
         #expect(secrets.storedKeys.isEmpty)
     }
 
-    @Test("Wipe clears a name whose identity was never written")
-    func wipeClearsANameWithoutAnIdentity() async throws {
+    @Test("Remove all clears a name whose identity was never written")
+    func removeAllClearsANameWithoutAnIdentity() async throws {
         try secrets.set(Data(#"["main"]"#.utf8), for: "identities")
-        try await store.wipe()
+        try await store.removeAll()
         #expect(secrets.storedKeys.isEmpty)
     }
 
-    @Test("Stores in different namespaces neither see nor wipe each other's identities")
+    @Test("Stores in different namespaces neither see nor remove each other's identities")
     func namespacesAreSeparate() async throws {
         let other = IdentityStore(secrets: secrets, namespace: "work-identities")
         _ = try await store.create(named: "main")
         _ = try await other.create(named: "main")
-        try await other.wipe()
+        try await other.removeAll()
         #expect(try await other.load(named: "main") == nil)
         #expect(try await store.load(named: "main") != nil)
         #expect(secrets.storedKeys == ["identities", "identities.main"])
@@ -219,7 +219,7 @@ struct IdentityStoreTests {
             try await store.names()
         }
         await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.wipe()
+            try await store.removeAll()
         }
         await #expect(throws: IdentityError.unreadableStoredData) {
             try await store.create(named: "main")
