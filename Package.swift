@@ -55,7 +55,7 @@ let package = Package(
         .testTarget(name: "NamusKitMessagingTests", dependencies: ["NamusKitMessaging"]),
         .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh"]),
         .testTarget(name: "NamusKitMediaTests", dependencies: ["NamusKitMedia"]),
-        .testTarget(name: "NamusKitCallsTests", dependencies: ["NamusKitCalls"]),
+        .testTarget(name: "NamusKitCallsTests", dependencies: ["NamusKitCalls", "NamusKitCore"]),
         .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases"]),
     ],
     swiftLanguageModes: [.v6]

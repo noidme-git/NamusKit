@@ -35,28 +35,28 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// Where the system hands what it performs; the ``CallCenter`` sets it.
     public var actionHandler: (@MainActor (CallSystemAction) -> Bool)?
 
-    private let provider: CXProvider
-    private let controller = CXCallController()
+    let provider: CXProvider
+    let controller = CXCallController()
     /// Whether the app's configuration keeps calls in the system's recent calls.
-    private let includesCallsInRecents: Bool
-    private let placeholderCallerName: String?
-    private let log: Log
+    let includesCallsInRecents: Bool
+    let placeholderCallerName: String?
+    let log: Log
 
     /// The calls this device makes, as the app asked to start them, until they end.
-    private var outgoingCalls: [UUID: Call] = [:]
+    var outgoingCalls: [UUID: Call] = [:]
     /// The system's Accept, held until the call connects, with the task that lets it go before CallKit's timeout.
-    private var heldAnswer: (action: CXAnswerCallAction, deadline: Task<Void, Never>)?
+    var heldAnswer: (action: CXAnswerCallAction, deadline: Task<Void, Never>)?
     /// Calls the app asked to hold, so their hold isn't taken for one the system did for another call.
-    private var requestedHolds: Set<UUID> = []
+    var requestedHolds: Set<UUID> = []
     /// Calls the system held for another call, until it gives them back.
-    private var systemHeldCalls: Set<UUID> = []
+    var systemHeldCalls: Set<UUID> = []
     /// Calls reported only to be ended: the system's recent calls are off while one is up.
-    private var discardedCalls: Set<UUID> = []
+    var discardedCalls: Set<UUID> = []
 
     /// A held Accept is let go this long before CallKit would end the call for it.
-    private static let answerTimeoutMargin: Duration = .seconds(5)
+    static let answerTimeoutMargin: Duration = .seconds(5)
     /// After the last other call ends, the system's own "off hold" has this long to come.
-    private static let resumeDelay: Duration = .milliseconds(500)
+    static let resumeDelay: Duration = .milliseconds(500)
 
     /// Creates the system's call screen.
     ///
@@ -181,7 +181,7 @@ public final class CallKitSystem: NSObject, CallSystem {
         try await request(CXSetMutedCallAction(call: id, muted: isMuted))
     }
 
-    private func request(_ action: CXCallAction) async throws(CallError) {
+    func request(_ action: CXCallAction) async throws(CallError) {
         do {
             try await controller.request(CXTransaction(action: action))
         } catch {
@@ -192,7 +192,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     // MARK: Bookkeeping
 
     /// The call is off the system's screen.
-    private func forget(_ id: UUID) {
+    func forget(_ id: UUID) {
         outgoingCalls[id] = nil
         requestedHolds.remove(id)
         systemHeldCalls.remove(id)
@@ -201,7 +201,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// The system's recent calls as the app configured them, except while a discarded call is up. Set only when
     /// that changes: each new configuration goes to the system's call service, which resets the provider when it's
     /// down.
-    private func applyRecents() {
+    func applyRecents() {
         let includes = includesCallsInRecents && discardedCalls.isEmpty
         guard provider.configuration.includesCallsInRecents != includes else { return }
         let configuration = provider.configuration.copy() as? CXProviderConfiguration ?? provider.configuration
@@ -211,7 +211,7 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     /// Holds the system's Accept until the call connects, or until shortly before CallKit would end the call for
     /// it: then the call's timer starts early, and the call goes on.
-    private func holdAnswer(_ action: CXAnswerCallAction) {
+    func holdAnswer(_ action: CXAnswerCallAction) {
         heldAnswer?.deadline.cancel()
         let id = action.callUUID
         let wait = Duration.seconds(max(0, action.timeoutDate.timeIntervalSinceNow)) - Self.answerTimeoutMargin
@@ -223,11 +223,11 @@ public final class CallKitSystem: NSObject, CallSystem {
         heldAnswer = (action, deadline)
     }
 
-    private func fulfillHeldAnswer(of id: UUID, connectedAt date: Date) {
+    func fulfillHeldAnswer(of id: UUID, connectedAt date: Date) {
         takeHeldAnswer(of: id)?.fulfill(withDateConnected: date)
     }
 
-    private func takeHeldAnswer(of id: UUID) -> CXAnswerCallAction? {
+    func takeHeldAnswer(of id: UUID) -> CXAnswerCallAction? {
         guard let held = heldAnswer, held.action.callUUID == id else { return nil }
         heldAnswer = nil
         held.deadline.cancel()
@@ -235,7 +235,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     }
 
     /// Takes off hold the calls the system held for another call, once no other call is going.
-    private func resumeSystemHeldCalls() {
+    func resumeSystemHeldCalls() {
         let observed = controller.callObserver.calls.map {
             HeldCallRecovery.ObservedCall(id: $0.uuid, hasEnded: $0.hasEnded, isOnHold: $0.isOnHold)
         }
@@ -251,13 +251,13 @@ public final class CallKitSystem: NSObject, CallSystem {
         }
     }
 
-    private func perform(_ action: CallSystemAction) -> Bool {
+    func perform(_ action: CallSystemAction) -> Bool {
         actionHandler?(action) ?? false
     }
 
     // MARK: Mapping
 
-    private static func handle(for handle: CallHandle) -> CXHandle {
+    static func handle(for handle: CallHandle) -> CXHandle {
         let type: CXHandle.HandleType = switch handle.kind {
         case .generic: .generic
         case .phoneNumber: .phoneNumber
@@ -266,7 +266,7 @@ public final class CallKitSystem: NSObject, CallSystem {
         return CXHandle(type: type, value: handle.value)
     }
 
-    private static func update(for call: Call) -> CXCallUpdate {
+    static func update(for call: Call) -> CXCallUpdate {
         let update = CXCallUpdate()
         update.localizedCallerName = call.displayName
         update.hasVideo = call.hasVideo
@@ -275,161 +275,20 @@ public final class CallKitSystem: NSObject, CallSystem {
     }
 
     /// Calls can be held, one person at a time, with no keypad.
-    private static func setFeatures(of update: CXCallUpdate) {
+    static func setFeatures(of update: CXCallUpdate) {
         update.supportsHolding = true
         update.supportsGrouping = false
         update.supportsUngrouping = false
         update.supportsDTMF = false
     }
 
-    private static func endedReason(for reason: CallEndReason) -> CXCallEndedReason {
+    static func endedReason(for reason: CallEndReason) -> CXCallEndedReason {
         switch SystemEndReason(reason) {
         case .remoteEnded: .remoteEnded
         case .unanswered: .unanswered
         case .failed: .failed
         case .answeredElsewhere: .answeredElsewhere
         case .declinedElsewhere: .declinedElsewhere
-        }
-    }
-}
-
-// MARK: - CallKit's delegate, on the main queue
-
-extension CallKitSystem: CXProviderDelegate {
-    /// The system's call service restarted: every call and action is gone.
-    public nonisolated func providerDidReset(_ provider: CXProvider) {
-        MainActor.assumeIsolated {
-            log.warning("The system's call service reset")
-            if let held = heldAnswer {
-                held.deadline.cancel()
-                heldAnswer = nil
-            }
-            outgoingCalls.removeAll()
-            requestedHolds.removeAll()
-            systemHeldCalls.removeAll()
-            discardedCalls.removeAll()
-            applyRecents()
-            _ = perform(.reset)
-        }
-    }
-
-    /// The system started this device's call, which it shows connecting.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
-        MainActor.assumeIsolated {
-            let id = action.callUUID
-            guard let call = outgoingCalls[id], perform(.start(id)) else {
-                forget(id)
-                action.fail()
-                return
-            }
-            action.fulfill()
-            // The screen names the call as the app does, rather than by its handle.
-            provider.reportCall(with: id, updated: Self.update(for: call))
-        }
-    }
-
-    /// The person answered: the Accept is held until the call connects.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
-        MainActor.assumeIsolated {
-            if perform(.answer(action.callUUID)) {
-                holdAnswer(action)
-            } else {
-                action.fail()
-            }
-        }
-    }
-
-    /// The person ended or declined the call.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
-        MainActor.assumeIsolated {
-            let id = action.callUUID
-            takeHeldAnswer(of: id)?.fail()
-            forget(id)
-            _ = perform(.end(id))
-            action.fulfill()
-        }
-    }
-
-    /// The call goes on hold or comes off it: the person's choice, the app's request, or the system's for another
-    /// call.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXSetHeldCallAction) {
-        MainActor.assumeIsolated {
-            let id = action.callUUID
-            let isDone = perform(.setHeld(id, isOnHold: action.isOnHold))
-            let isRequested = requestedHolds.remove(id) != nil
-            if isDone, action.isOnHold, !isRequested {
-                systemHeldCalls.insert(id)
-            } else if !action.isOnHold {
-                systemHeldCalls.remove(id)
-            }
-            if isDone {
-                action.fulfill()
-            } else {
-                action.fail()
-            }
-        }
-    }
-
-    /// The person muted or unmuted the call.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
-        MainActor.assumeIsolated {
-            if perform(.setMuted(action.callUUID, isMuted: action.isMuted)) {
-                action.fulfill()
-            } else {
-                action.fail()
-            }
-        }
-    }
-
-    /// Keypad tones aren't supported: refused at once.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXPlayDTMFCallAction) {
-        action.fail()
-    }
-
-    /// Merging calls isn't supported: refused at once.
-    public nonisolated func provider(_ provider: CXProvider, perform action: CXSetGroupCallAction) {
-        action.fail()
-    }
-
-    /// An action wasn't answered in time, such as one that reached the app while the system had it suspended. A
-    /// held Accept that timed out is dropped: it's neither fulfilled nor failed.
-    public nonisolated func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
-        MainActor.assumeIsolated {
-            if let answer = action as? CXAnswerCallAction {
-                _ = takeHeldAnswer(of: answer.callUUID)
-            }
-            log.warning("A system call action timed out")
-        }
-    }
-
-    /// The system activated the app's audio session: call audio can start.
-    public nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated {
-            _ = perform(.activateAudio)
-        }
-    }
-
-    /// The system deactivated the app's audio session: call audio stops.
-    public nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
-        MainActor.assumeIsolated {
-            _ = perform(.deactivateAudio)
-        }
-    }
-}
-
-// MARK: - The device's other calls, on the main queue
-
-extension CallKitSystem: CXCallObserverDelegate {
-    /// Another call on the device ended: once none is left, a call the system held for one comes off hold.
-    public nonisolated func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
-        let id = call.uuid
-        let hasEnded = call.hasEnded
-        MainActor.assumeIsolated {
-            guard !systemHeldCalls.isEmpty, hasEnded, !systemHeldCalls.contains(id) else { return }
-            Task { [weak self] in
-                try? await Task.sleep(for: Self.resumeDelay)
-                self?.resumeSystemHeldCalls()
-            }
         }
     }
 }
