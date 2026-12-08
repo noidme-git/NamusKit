@@ -4,22 +4,29 @@ import Synchronization
 
 /// A transport a test scripts: whether it can carry items, what it answers to each send, and whether it holds sends
 /// back until the test releases them. It records every item it's asked to send.
-final class FakeTransport: Transport {
+final class FakeTransport: Outbox.Transport {
     private struct State {
         var isReachable = true
         var unreachableDestinations: Set<String> = []
-        var outcomes: [SendOutcome]
-        var otherwise: SendOutcome
+        var outcomes: [Outbox.SendOutcome]
+        var otherwise: Outbox.SendOutcome
         var sent: [Outbox.Item] = []
         var isHolding = false
-        var held: [CheckedContinuation<SendOutcome, Never>] = []
+        var answersCancellation = false
+        var lastHeldID: UInt64 = 0
+        var held: [(id: UInt64, continuation: CheckedContinuation<Outbox.SendOutcome, Never>)] = []
+        var cancelledCount = 0
     }
 
     let keepsAcceptedItems: Bool
     private let state: Mutex<State>
 
     /// A transport that answers `outcomes` to its first sends, in order, and `otherwise` to the rest.
-    init(keepsAcceptedItems: Bool = true, outcomes: [SendOutcome] = [], otherwise: SendOutcome = .accepted) {
+    init(
+        keepsAcceptedItems: Bool = true,
+        outcomes: [Outbox.SendOutcome] = [],
+        otherwise: Outbox.SendOutcome = .accepted
+    ) {
         self.keepsAcceptedItems = keepsAcceptedItems
         state = Mutex(State(outcomes: outcomes, otherwise: otherwise))
     }
@@ -28,23 +35,36 @@ final class FakeTransport: Transport {
         state.withLock { $0.isReachable && !$0.unreachableDestinations.contains(item.destination) }
     }
 
-    func send(_ item: Outbox.Item) async -> SendOutcome {
-        let (outcome, holds) = state.withLock { state in
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        let (outcome, holds, id) = state.withLock { state in
             state.sent.append(item)
             let outcome = state.outcomes.isEmpty ? state.otherwise : state.outcomes.removeFirst()
-            return (outcome, state.isHolding)
+            state.lastHeldID += 1
+            return (outcome, state.isHolding, state.lastHeldID)
         }
         guard holds else { return outcome }
-        return await withCheckedContinuation { continuation in
-            // Released meanwhile: answer at once.
-            let answersNow = state.withLock { state in
-                guard state.isHolding else { return true }
-                state.held.append(continuation)
-                return false
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                // Released meanwhile: answer at once.
+                let answersNow = self.state.withLock { state in
+                    guard state.isHolding else { return true }
+                    state.held.append((id, continuation))
+                    return false
+                }
+                if answersNow {
+                    continuation.resume(returning: outcome)
+                }
             }
-            if answersNow {
-                continuation.resume(returning: outcome)
+        } onCancel: {
+            // A transport that honours cancellation answers at once that it couldn't send.
+            let continuation = self.state.withLock { state -> CheckedContinuation<Outbox.SendOutcome, Never>? in
+                guard state.answersCancellation, let index = state.held.firstIndex(where: { $0.id == id }) else {
+                    return nil
+                }
+                state.cancelledCount += 1
+                return state.held.remove(at: index).continuation
             }
+            continuation?.resume(returning: .unavailable)
         }
     }
 
@@ -73,26 +93,35 @@ final class FakeTransport: Transport {
         state.withLock { _ = $0.unreachableDestinations.insert(destination) }
     }
 
-    /// Makes the transport hold every send back until ``releaseNext(with:)``.
-    func hold() {
-        state.withLock { $0.isHolding = true }
+    /// How many held sends were cancelled and answered at once.
+    var cancelledCount: Int {
+        state.withLock { $0.cancelledCount }
+    }
+
+    /// Makes the transport hold every send back until ``releaseNext(with:)``; with `answersCancellation`, a held
+    /// send that's cancelled answers ``Outbox/SendOutcome/unavailable`` at once, as the transport contract asks.
+    func hold(answersCancellation: Bool = false) {
+        state.withLock { state in
+            state.isHolding = true
+            state.answersCancellation = answersCancellation
+        }
     }
 
     /// Ends the oldest send held back, with `outcome`.
-    func releaseNext(with outcome: SendOutcome = .accepted) {
+    func releaseNext(with outcome: Outbox.SendOutcome = .accepted) {
         let continuation = state.withLock { state in
-            state.held.isEmpty ? nil : state.held.removeFirst()
+            state.held.isEmpty ? nil : state.held.removeFirst().continuation
         }
         continuation?.resume(returning: outcome)
     }
 
     /// Stops holding sends back, and ends those held with `outcome`.
-    func releaseAll(with outcome: SendOutcome = .accepted) {
+    func releaseAll(with outcome: Outbox.SendOutcome = .accepted) {
         let held = state.withLock { state in
             state.isHolding = false
             defer { state.held = [] }
             return state.held
         }
-        held.forEach { $0.resume(returning: outcome) }
+        held.forEach { $0.continuation.resume(returning: outcome) }
     }
 }

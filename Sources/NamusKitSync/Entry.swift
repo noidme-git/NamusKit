@@ -131,7 +131,8 @@ struct Entry: Sendable {
     func priority(for reason: SendReason) -> Outbox.Priority {
         switch reason {
         case .first, .fallback: item.priority
-        case .redelivery, .resend: .low
+        case .redelivery: .low
+        case .resend: isKept ? .low : item.priority
         }
     }
 }

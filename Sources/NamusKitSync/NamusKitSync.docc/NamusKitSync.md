@@ -6,23 +6,23 @@ transports, and picks up where it left off after a relaunch; and a filter that d
 ## Overview
 
 An ``Outbox`` holds what an app has to send, such as messages, receipts and updates, until it gets there. The app
-gives it the ways items can go, its ``Transport``s, in the order to try them: a direct link to a nearby device, say,
-then a server. Each item goes by the first transport that can carry it now, and falls back to the next when one refuses
-it or is rate limited.
+gives it the ways items can go, its ``Outbox/Transport``s, in the order to try them: a direct link to a nearby device,
+say, then a server. Each item goes by the first transport that can carry it now, and falls back to the next when one
+doesn't take it.
 
-- **Sent once.** Until a transport accepts an item, the outbox tries it again after a growing ``Outbox/Backoff``, as
-  often as its ``Outbox/Policy`` allows. Once a transport accepts it, the outbox doesn't send it again, except as the
+- **Sent once.** Until a transport accepts an item, the outbox tries it again after a growing ``Outbox/Backoff``,
+  until it expires or the transports have refused it as often as its ``Outbox/Policy`` allows. Once a transport accepts it, the outbox doesn't send it again, except as the
   policy says: to back up a direct link that doesn't keep what it accepts, and once more after a long wait without a
   delivery receipt, before a server drops its copy. Items that aren't delivered in time fail as expired.
 - **Receipts.** Delivery and read receipts move items on through ``Outbox/acknowledge(_:from:as:)``. Receipts that
   repeat, come out of order, or come before their item, are safe.
 - **States.** Every change in an item's ``DeliveryState`` (queued, sending, accepted, delivered, read, or failed) comes
   through ``Outbox/updates()``, so a screen can show its ticks.
-- **Order and pacing.** Items to one destination go one at a time, those of one priority first sent in the order they
-  were added. An ``Outbox/Budget`` paces sends with a burst and then a steady rate, the most urgent items first, so a
-  message someone just wrote doesn't wait behind a backlog.
+- **Order.** Items to one destination go one at a time, more urgent ones first, so a message someone just wrote
+  doesn't wait behind a backlog, and those of one priority first sent in the order they were added. The outbox doesn't
+  pace its sends: a transport whose server limits how fast a client writes paces its own, by each item's priority.
 - **Relaunches.** Items are saved in a `FileStore` from NamusKitCore, encoded with NamusKitWire, so a relaunch goes on
-  with them.
+  with them. Payloads rest in the store as they were added, so protect its files and keep them out of backups.
 
 On the receiving side, a ``DuplicateFilter`` remembers the identifiers of recent items, so a copy that arrives by a
 second transport, or again after a lost receipt, is dropped.
@@ -36,23 +36,24 @@ what it accepts; a direct link doesn't, so the outbox backs it up:
 import NamusKitCore
 import NamusKitSync
 
-struct ServerTransport: Transport {
+struct ServerTransport: Outbox.Transport {
     let server: MessageServer
 
     func canCarry(_ item: Outbox.Item) async -> Bool {
         await server.isConnected
     }
 
-    func send(_ item: Outbox.Item) async -> SendOutcome {
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
         switch await server.store(item.payload, id: item.id, for: item.destination) {
         case .stored: .accepted
+        case .invalid: .refused
         case .tooManyRequests(let wait): .rateLimited(retryAfter: wait)
-        case .failed: .refused
+        case .serverError, .timedOut, .cancelled: .unavailable
         }
     }
 }
 
-struct NearbyTransport: Transport {
+struct NearbyTransport: Outbox.Transport {
     let links: NearbyLinks
 
     var keepsAcceptedItems: Bool { false }
@@ -61,8 +62,8 @@ struct NearbyTransport: Transport {
         await links.isConnected(to: item.destination)
     }
 
-    func send(_ item: Outbox.Item) async -> SendOutcome {
-        await links.write(item.payload, to: item.destination) ? .accepted : .refused
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        await links.write(item.payload, to: item.destination) ? .accepted : .unavailable
     }
 }
 ```
@@ -76,17 +77,19 @@ let outbox = Outbox(
         directory: .applicationSupportDirectory.appending(path: "Outbox"),
         protection: .completeUntilFirstUserAuthentication
     ),
-    policy: Outbox.Policy(expiry: .seconds(13 * 86_400), redeliveryDelay: .seconds(6 * 86_400)),
-    budget: Outbox.Budget(burst: 30, perSecond: 1.5, reserves: [.low: 10]),
+    policy: Outbox.Policy(lifetime: .seconds(5 * 86_400), redeliveryDelay: .seconds(2 * 86_400)),
     log: log
 )
 try await outbox.start()
 ```
 
+Here the server keeps items for 3 days, so the outbox sends one more copy of an undelivered item after 2, and gives up
+after 5. For a data wipe, add the outbox's step to the app's registry with ``Outbox/register(into:)``.
+
 Add what to send, and follow what happens to it:
 
 ```swift
-await outbox.add(Outbox.Item(id: message.id, destination: contact.id, payload: sealed, priority: .high))
+await outbox.add(Outbox.Item(id: message.id, destination: contact.id, payload: encoded, priority: .high))
 
 for await update in await outbox.updates() {
     conversation.setState(update.state, ofMessage: update.id)
@@ -124,14 +127,13 @@ In tests, give the outbox an `InMemoryFileStore`, a clock you move by hand, and 
 
 ### Transports
 
-- ``Transport``
-- ``SendOutcome``
+- ``Outbox/Transport``
+- ``Outbox/SendOutcome``
 
-### Policy and pacing
+### Policy
 
 - ``Outbox/Policy``
 - ``Outbox/Backoff``
-- ``Outbox/Budget``
 
 ### States and receipts
 

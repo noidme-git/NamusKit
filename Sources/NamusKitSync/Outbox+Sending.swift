@@ -10,16 +10,12 @@ extension Outbox {
         let key: Key
         let reason: SendReason
         let priority: Priority
-        let addedAt: Date
         let sequence: UInt64
 
         /// Whether this goes before `other`: more urgent, or as urgent and added earlier.
         func precedes(_ other: Candidate) -> Bool {
             if priority != other.priority {
                 return priority > other.priority
-            }
-            if addedAt != other.addedAt {
-                return addedAt < other.addedAt
             }
             if sequence != other.sequence {
                 return sequence < other.sequence
@@ -34,16 +30,24 @@ extension Outbox {
         var acceptedBy: Int?
         /// Whether a transport refused it.
         var wasRefused = false
+        /// Whether a transport couldn't send it just then, or didn't answer in time.
+        var wasUnavailable = false
         /// Whether a transport said it's rate limited.
         var wasRateLimited = false
         /// Whether any transport was asked to send it.
         var hasSent = false
         /// Whether the try stopped because the item left the outbox, or its task was cancelled.
         var isAbandoned = false
+
+        /// Whether the try counts towards the policy's most attempts: the transports refused the item, and none of
+        /// them was only unable to send it at the time.
+        var countsAsRefusal: Bool {
+            wasRefused && !wasUnavailable && !wasRateLimited
+        }
     }
 
     /// Fails what has expired, starts a send for each destination that has an item due and no send under way, the
-    /// most urgent first while the budget lasts, and sets the timer for when something is next due.
+    /// most urgent first, and sets the timer for when something is next due.
     func step() {
         guard isRunning else { return }
         let date = now()
@@ -58,22 +62,16 @@ extension Outbox {
                 key: key,
                 reason: reason,
                 priority: entry.priority(for: reason),
-                addedAt: entry.addedAt,
                 sequence: entry.sequence
             )
             if let head = heads[key.destination], head.precedes(candidate) { continue }
             heads[key.destination] = candidate
         }
 
-        var blocked: Candidate?
         for candidate in heads.values.sorted(by: { $0.precedes($1) }) {
-            if bucket != nil, bucket?.take(for: candidate.priority, at: mark) != true {
-                blocked = candidate
-                break
-            }
             startSend(candidate, at: mark)
         }
-        scheduleWake(date: date, mark: mark, blocked: blocked)
+        scheduleWake(date: date, mark: mark)
     }
 
     /// Starts a task that tries to send `candidate`'s item through its route.
@@ -86,18 +84,20 @@ extension Outbox {
             pausedUntil[index].map { $0 <= mark } ?? true
         }
         sendTasks[sendID] = Task { [weak self] in
-            await self?.attempt(sendID: sendID, key: candidate.key, reason: candidate.reason, route: route)
+            await self?.attempt(sendID: sendID, candidate: candidate, route: route)
         }
     }
 
     /// Offers the item to each transport of `route` in turn until one accepts it, then records what came of it.
-    private func attempt(sendID: UInt64, key: Key, reason: SendReason, route: [Int]) async {
+    private func attempt(sendID: UInt64, candidate: Candidate, route: [Int]) async {
+        let key = candidate.key
         var report = AttemptReport()
         for index in route {
-            guard let item = currentItem(key, sendID: sendID) else {
+            guard var item = currentItem(key, sendID: sendID) else {
                 report.isAbandoned = true
                 break
             }
+            item.priority = candidate.priority
             let transport = transports[index]
             guard await transport.canCarry(item) else { continue }
             guard currentItem(key, sendID: sendID) != nil else {
@@ -108,21 +108,62 @@ extension Outbox {
             if let pause = pausedUntil[index], pause > timeline.now { continue }
             noteSending(key)
             let transportName = transportNames[index]
-            log?.debug("Sending \(redacted: key.id) for \(redacted: key.destination) by \(public: transportName)")
+            log.debug("Sending \(redacted: key.id) for \(redacted: key.destination) by \(public: transportName)")
             report.hasSent = true
-            switch await transport.send(item) {
+            switch await send(item, by: index) {
             case .accepted:
                 report.acceptedBy = index
             case .refused:
                 report.wasRefused = true
-                log?.debug("\(public: transportNames[index]) refused \(redacted: key.id)")
+                log.debug("\(public: transportName) refused \(redacted: key.id)")
+            case .unavailable:
+                report.wasUnavailable = true
+                log.debug("\(public: transportName) couldn't send \(redacted: key.id) now")
             case .rateLimited(let retryAfter):
                 report.wasRateLimited = true
                 pause(index, for: retryAfter, at: timeline.now)
             }
             if report.acceptedBy != nil { break }
         }
-        finish(sendID: sendID, key: key, reason: reason, report: report)
+        finish(sendID: sendID, key: key, reason: candidate.reason, report: report)
+    }
+
+    /// Hands `item` to the transport at `index`, and cancels the send when it runs past the policy's time limit.
+    ///
+    /// A send cancelled that way is ``SendOutcome/unavailable``, unless the transport took the item or is rate
+    /// limited.
+    private func send(_ item: Item, by index: Int) async -> SendOutcome {
+        let transport = transports[index]
+        guard let timeout = policy.sendTimeout else {
+            return await transport.send(item)
+        }
+        let deadline = timeline.now + max(.zero, timeout)
+        let timeline = self.timeline
+        let (outcome, timedOut) = await withTaskGroup(
+            of: SendOutcome?.self,
+            returning: (SendOutcome, Bool).self
+        ) { group in
+            group.addTask { await transport.send(item) }
+            group.addTask {
+                try? await timeline.sleep(until: deadline)
+                return nil
+            }
+            var timedOut = false
+            while let result = await group.next() {
+                if let outcome = result {
+                    group.cancelAll()
+                    return (outcome, timedOut)
+                }
+                if !Task.isCancelled {
+                    timedOut = true
+                }
+                group.cancelAll()
+            }
+            return (SendOutcome.unavailable, timedOut)
+        }
+        guard timedOut else { return outcome }
+        log.warning("\(public: transportNames[index]) didn't answer within \(timeout)")
+        return outcome == .refused ? .unavailable : outcome
     }
 
     /// The item under `key` while the send `sendID` is still its send and hasn't been cancelled.
@@ -146,56 +187,72 @@ extension Outbox {
         if inFlight[key.destination] == sendID {
             inFlight[key.destination] = nil
         }
-        let mark = timeline.now
-        if !report.hasSent {
-            bucket?.giveBack(at: mark)
-        }
-        guard var entry = entries[key], entry.sendID == sendID else {
-            step()
-            return
-        }
+        defer { step() }
+        guard var entry = entries[key], entry.sendID == sendID else { return }
         entry.sendID = nil
+        let isResendRequestedDuringSend = entry.isResendRequestedDuringSend
+        entry.isResendRequestedDuringSend = false
         if let index = report.acceptedBy {
             let wasAccepted = entry.state == .accepted
             accept(&entry, by: index, for: reason, at: now())
+            if isResendRequestedDuringSend {
+                // The copy that went may carry what the request replaces: another goes.
+                entry.isResendRequested = true
+            }
             entries[key] = entry
             save(entry)
-            log?.debug("\(public: transportNames[index]) accepted \(redacted: key.id) for \(redacted: key.destination)")
+            log.debug("\(public: transportNames[index]) accepted \(redacted: key.id) for \(redacted: key.destination)")
             if !wasAccepted {
                 publish(update(key, .accepted))
             }
-        } else if report.wasRefused {
-            entry.attempts += 1
-            if reason == .first, entry.attempts >= max(1, policy.maximumAttempts) {
-                entries[key] = entry
-                fail(key, .refused)
-            } else {
-                entry.retryMark = mark + retryDelay(beforeRetry: entry.attempts + entry.routeWaits)
-                entries[key] = entry
-                save(entry)
-            }
-        } else if report.wasRateLimited {
-            entry.retryMark = earliestPauseEnd(for: reason, after: mark)
-                ?? mark + retryDelay(beforeRetry: entry.attempts + entry.routeWaits + 1)
-            entries[key] = entry
         } else {
-            // No transport could carry it, or the try stopped early: wait, and look again.
-            entry.routeWaits += 1
-            let backoffMark = mark + retryDelay(beforeRetry: entry.attempts + entry.routeWaits)
-            entry.retryMark = min(backoffMark, earliestPauseEnd(for: reason, after: mark) ?? backoffMark)
-            entries[key] = entry
-            if !report.isAbandoned {
-                log?.debug("No transport can carry \(redacted: key.id) for \(redacted: key.destination) now")
-            }
+            scheduleNextTry(of: entry, sentFor: reason, after: report)
         }
-        step()
+    }
+
+    /// Records a try that no transport accepted: the item fails once the transports have refused it the most times
+    /// the policy allows, and is otherwise tried again after a wait.
+    private func scheduleNextTry(of entry: Entry, sentFor reason: SendReason, after report: AttemptReport) {
+        var entry = entry
+        let key = entry.key
+        let mark = timeline.now
+        let wasResendRequested = entry.isResendRequested
+        if entry.state != .accepted {
+            // Its next send is a first one, which goes as it is now.
+            entry.isResendRequested = false
+        }
+        if report.countsAsRefusal {
+            entry.attempts += 1
+            entries[key] = entry
+            if reason == .first, entry.attempts >= max(1, policy.maximumAttempts) {
+                fail(key, .refused)
+                return
+            }
+            entry.retryMark = mark + retryDelay(beforeRetry: entry.attempts + entry.missedTries)
+            entry.isBackingOffAfterRefusal = true
+            entries[key] = entry
+            save(entry)
+            return
+        }
+        // No transport could carry it or send it just then, or the try stopped early: wait, and look again.
+        entry.missedTries += 1
+        entry.retryMark = nextTryMark(for: reason, after: mark, retry: entry.attempts + entry.missedTries)
+        entry.isBackingOffAfterRefusal = false
+        entries[key] = entry
+        if wasResendRequested != entry.isResendRequested {
+            save(entry)
+        }
+        if !report.hasSent, !report.isAbandoned {
+            log.debug("No transport can carry \(redacted: key.id) for \(redacted: key.destination) now")
+        }
     }
 
     /// Records that the transport at `index` accepted the item `entry` holds, sent for `reason`.
     private func accept(_ entry: inout Entry, by index: Int, for reason: SendReason, at date: Date) {
         entry.attempts = 0
-        entry.routeWaits = 0
+        entry.missedTries = 0
         entry.retryMark = nil
+        entry.isBackingOffAfterRefusal = false
         entry.state = max(entry.state, .accepted)
         if reason == .resend {
             entry.isResendRequested = false
@@ -234,37 +291,41 @@ extension Outbox {
         }
     }
 
-    /// When the first rate-limited transport an item sent for `reason` may go by is free again, if one is.
-    private func earliestPauseEnd(for reason: SendReason, after mark: Duration) -> Duration? {
-        transportIndices(for: reason).compactMap { pausedUntil[$0] }.filter { $0 > mark }.min()
+    /// When to try again an item sent for `reason` that no transport took, for retry number `retry`: after the
+    /// backoff, or sooner when a rate-limited transport it may go by is free again, or only then when every one is
+    /// rate limited.
+    private func nextTryMark(for reason: SendReason, after mark: Duration, retry: Int) -> Duration {
+        let backoffMark = mark + retryDelay(beforeRetry: retry)
+        let indices = transportIndices(for: reason)
+        let pauses = indices.compactMap { pausedUntil[$0] }.filter { $0 > mark }
+        guard let earliest = pauses.min() else { return backoffMark }
+        return pauses.count == indices.count ? earliest : min(backoffMark, earliest)
     }
 
-    /// Leaves the transport at `index` alone for `retryAfter`, and empties the budget.
+    /// Leaves the transport at `index` alone for `retryAfter`, or the backoff's first wait when that's nil.
     private func pause(_ index: Int, for retryAfter: Duration?, at mark: Duration) {
         let wait = max(.zero, retryAfter ?? policy.backoff.initialDelay)
         pausedUntil[index] = max(pausedUntil[index] ?? mark, mark + wait)
-        bucket?.empty(at: mark)
-        log?.notice("\(public: transportNames[index]) is rate limited for \(wait)")
+        log.notice("\(public: transportNames[index]) is rate limited for \(wait)")
     }
 
     /// The wait before retry number `retry` of an item, never shorter than a millisecond, so an item that no
     /// transport can carry is never tried in a tight loop.
     private func retryDelay(beforeRetry retry: Int) -> Duration {
-        max(.milliseconds(1), policy.backoff.delay(beforeRetry: retry, randomUnit: Double.random(in: 0..<1)))
+        max(.milliseconds(1), policy.backoff.delay(beforeRetry: retry, randomUnit: randomUnit()))
     }
 
     // MARK: Deadlines
 
     /// Fails every item that wasn't delivered by its deadline.
     private func expireEntries(at date: Date) {
-        for (key, entry) in entries where date >= entry.deadline(expiry: policy.expiry) {
+        for (key, entry) in entries where date >= entry.deadline(lifetime: policy.lifetime) {
             fail(key, .expired)
         }
     }
 
-    /// Sets the timer for the next moment something is due: a deadline, a retry, a fallback or a redelivery, or a
-    /// send the budget held back.
-    private func scheduleWake(date: Date, mark: Duration, blocked: Candidate?) {
+    /// Sets the timer for the next moment something is due: a deadline, a retry, a fallback or a redelivery.
+    private func scheduleWake(date: Date, mark: Duration) {
         var next: Duration?
         func consider(_ candidate: Duration) {
             next = min(next ?? candidate, candidate)
@@ -273,7 +334,7 @@ extension Outbox {
             mark + .seconds(max(0, due.timeIntervalSince(date)))
         }
         for entry in entries.values {
-            consider(markOf(entry.deadline(expiry: policy.expiry)))
+            consider(markOf(entry.deadline(lifetime: policy.lifetime)))
             guard entry.sendID == nil else { continue }
             if let retryMark = entry.retryMark, retryMark > mark {
                 consider(retryMark)
@@ -281,9 +342,6 @@ extension Outbox {
             if canFallBack, let due = entry.dueDate(policy: policy), due > date {
                 consider(markOf(due))
             }
-        }
-        if let blocked, let bucket {
-            consider(bucket.nextSend(for: blocked.priority, at: mark))
         }
         schedule(at: next)
     }
@@ -312,20 +370,5 @@ extension Outbox {
         timer = nil
         timerMark = nil
         step()
-    }
-
-    // MARK: Testing
-
-    /// Runs what's due now and waits for every send it starts, until nothing more is due: for tests that move a clock
-    /// and then check what the outbox did. Never call it while a transport holds a send back.
-    func settle() async {
-        while true {
-            step()
-            let running = Array(sendTasks.values)
-            guard !running.isEmpty else { return }
-            for task in running {
-                await task.value
-            }
-        }
     }
 }

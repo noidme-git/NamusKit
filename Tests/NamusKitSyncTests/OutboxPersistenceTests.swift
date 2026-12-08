@@ -62,8 +62,8 @@ struct OutboxPersistenceTests {
 
     @Test func aRelaunchKeepsTheRedeliveryAndExpiryClocks() async throws {
         var policy = Outbox.Policy.exact
-        policy.expiry = .seconds(13 * 86_400)
-        policy.redeliveryDelay = .seconds(6 * 86_400)
+        policy.lifetime = .seconds(5 * 86_400)
+        policy.redeliveryDelay = .seconds(2 * 86_400)
         let store = InMemoryFileStore()
         let outbox = makeOutbox([FakeTransport()], store: store, policy: policy)
         try await outbox.start()
@@ -71,13 +71,13 @@ struct OutboxPersistenceTests {
         await outbox.settle()
 
         let server = FakeTransport()
-        let sixDaysLater = TestClock(startDate: testStartDate.addingTimeInterval(6 * 86_400))
-        let relaunched = makeOutbox([server], store: store, policy: policy, clock: sixDaysLater)
+        let twoDaysLater = TestClock(startDate: testStartDate.addingTimeInterval(2 * 86_400))
+        let relaunched = makeOutbox([server], store: store, policy: policy, clock: twoDaysLater)
         try await relaunched.start()
         await relaunched.settle()
         #expect(server.sentIDs == ["1"])
 
-        sixDaysLater.advance(by: .seconds(7 * 86_400))
+        twoDaysLater.advance(by: .seconds(3 * 86_400))
         await relaunched.settle()
         #expect(await relaunched.state(of: "1", to: "ana") == .failed(.expired))
     }

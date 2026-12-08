@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitSync
 
@@ -98,5 +99,31 @@ struct OutboxOrderTests {
 
         #expect(server.sentIDs == ["1", "2"])
         #expect(await outbox.state(of: "2", to: "ana") == .accepted)
+    }
+
+    @Test func theOrderHoldsWhenTheDeviceClockIsSetBack() async throws {
+        let server = FakeTransport()
+        server.setReachable(false)
+        let date = ManualDate()
+        let clock = TestClock()
+        let outbox = Outbox(
+            transports: [server],
+            store: InMemoryFileStore(),
+            policy: .exact,
+            clock: clock,
+            now: { date.now },
+            randomUnit: { 0 },
+            log: .disabled
+        )
+        try await outbox.start()
+        await outbox.add(item("1"))
+        date.move(by: -3_600)
+        await outbox.add(item("2"))
+
+        server.setReachable(true)
+        await outbox.retry()
+        await outbox.settle()
+
+        #expect(server.sentIDs == ["1", "2"])
     }
 }

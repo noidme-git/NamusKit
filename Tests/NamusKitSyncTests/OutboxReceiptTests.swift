@@ -7,7 +7,7 @@ import Testing
 struct OutboxReceiptTests {
     /// An outbox that has sent the item "1" to "ana", with a stream of its updates from then on.
     private func sentOutbox(
-        _ transports: [any Transport] = [FakeTransport()],
+        _ transports: [any Outbox.Transport] = [FakeTransport()],
         clock: TestClock = TestClock()
     ) async throws -> (Outbox, AsyncStream<Outbox.Update>) {
         let outbox = makeOutbox(transports, clock: clock)

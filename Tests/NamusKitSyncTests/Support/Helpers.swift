@@ -20,23 +20,23 @@ extension Outbox.Policy {
     }
 }
 
-/// An outbox for a test: an in-memory store unless one is given, exact waits unless a policy is given, and a `now`
-/// that follows the test clock.
+/// An outbox for a test: an in-memory store unless one is given, exact waits unless a policy is given, a `now` that
+/// follows the test clock, and jitter from `randomUnit`.
 func makeOutbox(
-    _ transports: [any Transport],
+    _ transports: [any Outbox.Transport],
     store: any FileStore = InMemoryFileStore(),
     policy: Outbox.Policy = .exact,
-    budget: Outbox.Budget? = nil,
     clock: TestClock = TestClock(),
-    log: Log? = nil
+    randomUnit: @escaping @Sendable () -> Double = { 0 },
+    log: Log = .disabled
 ) -> Outbox {
     Outbox(
         transports: transports,
         store: store,
         policy: policy,
-        budget: budget,
         clock: clock,
         now: { clock.date },
+        randomUnit: randomUnit,
         log: log
     )
 }
@@ -96,6 +96,11 @@ final class LockableFileStore: FileStore {
         isLocked.withLock { $0 = false }
     }
 
+    /// Stops the store from being read or written, as when the device restarts.
+    func lock() {
+        isLocked.withLock { $0 = true }
+    }
+
     func load(_ path: String) throws -> Data? {
         try checkUnlocked()
         return try base.load(path)
@@ -125,5 +130,20 @@ final class LockableFileStore: FileStore {
         if isLocked.withLock({ $0 }) {
             throw CoreError.locked
         }
+    }
+}
+
+/// A date a test sets by hand, which can go back as a device's clock can when it's set.
+final class ManualDate: Sendable {
+    private let date = Mutex(testStartDate)
+
+    /// The date now.
+    var now: Date {
+        date.withLock { $0 }
+    }
+
+    /// Moves the date by `seconds`, back for a negative number.
+    func move(by seconds: TimeInterval) {
+        date.withLock { $0 = $0.addingTimeInterval(seconds) }
     }
 }

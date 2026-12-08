@@ -112,4 +112,59 @@ struct OutboxRemovalTests {
         #expect(await outbox.state(of: "1", to: "ana") == .queued)
         #expect(await outbox.state(of: "2", to: "bo") == .queued)
     }
+
+    @Test func aLessUrgentItemAddedToAFullDestinationIsTheOnePushedOut() async throws {
+        let server = FakeTransport()
+        server.setReachable(false)
+        var policy = Outbox.Policy.exact
+        policy.maximumItemsPerDestination = 2
+        let outbox = makeOutbox([server], policy: policy)
+        try await outbox.start()
+
+        await outbox.add(item("1", priority: .high))
+        await outbox.add(item("2", priority: .high))
+        await outbox.add(item("3", priority: .low))
+
+        #expect(await outbox.state(of: "1", to: "ana") == .queued)
+        #expect(await outbox.state(of: "2", to: "ana") == .queued)
+        #expect(await outbox.state(of: "3", to: "ana") == .failed(.evicted))
+    }
+
+    @Test func itemsAServerKeepsDontCountTowardsADestinationsRoom() async throws {
+        let server = FakeTransport()
+        var policy = Outbox.Policy.exact
+        policy.maximumItemsPerDestination = 1
+        let outbox = makeOutbox([server], policy: policy)
+        try await outbox.start()
+        await outbox.add(item("1"))
+        await outbox.settle()
+
+        server.setReachable(false)
+        await outbox.add(item("2"))
+
+        #expect(await outbox.state(of: "1", to: "ana") == .accepted)
+        #expect(await outbox.state(of: "2", to: "ana") == .queued)
+    }
+
+    // MARK: Data wipe
+
+    @Test func theOutboxAddsAStopStepToADataWipe() async throws {
+        let store = InMemoryFileStore()
+        let server = FakeTransport()
+        server.setReachable(false)
+        let outbox = makeOutbox([server], store: store)
+        try await outbox.start()
+        await outbox.add(item("1"))
+        var registry = Registry()
+
+        outbox.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+
+        #expect(steps.map(\.id) == ["outbox:outbox"])
+        #expect(steps.map(\.phase) == [.stop])
+        #expect(report.isComplete)
+        #expect(try savedNames(in: store).isEmpty)
+        #expect(await outbox.state(of: "1", to: "ana") == nil)
+    }
 }

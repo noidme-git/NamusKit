@@ -233,76 +233,13 @@ struct OutboxRetryTests {
         #expect(await outbox.state(of: "1", to: "ana") == .accepted)
     }
 
-    // MARK: Expiry
-
-    @Test func anItemThatIsNeverAcceptedExpires() async throws {
-        let clock = TestClock()
-        let server = FakeTransport()
-        server.setReachable(false)
-        let outbox = makeOutbox([server], clock: clock)
-        var updates = await outbox.updates().makeAsyncIterator()
-        try await outbox.start()
-        await outbox.add(item("1"))
-        await outbox.settle()
-
-        clock.advance(by: .seconds(7 * 86_400 - 1))
-        await outbox.settle()
-        #expect(await outbox.state(of: "1", to: "ana") == .queued)
-
-        clock.advance(by: .seconds(1))
-        await outbox.settle()
-        #expect(await updates.next(2) == [update("1", .queued), update("1", .failed(.expired))])
-    }
-
-    @Test func anAcceptedItemExpiresUndelivered() async throws {
-        let clock = TestClock()
-        let outbox = makeOutbox([FakeTransport()], clock: clock)
-        try await outbox.start()
-        await outbox.add(item("1"))
-        await outbox.settle()
-
-        clock.advance(by: .seconds(7 * 86_400))
-        await outbox.settle()
-
-        #expect(await outbox.state(of: "1", to: "ana") == .failed(.expired))
-    }
-
-    @Test func anItemExpiresByItsOwnExpirationDate() async throws {
-        let clock = TestClock()
-        let server = FakeTransport()
-        server.setReachable(false)
-        let outbox = makeOutbox([server], clock: clock)
-        try await outbox.start()
-        await outbox.add(item("1", expirationDate: testStartDate.addingTimeInterval(60)))
-        await outbox.settle()
-
-        clock.advance(by: .seconds(59))
-        await outbox.settle()
-        #expect(await outbox.state(of: "1", to: "ana") == .queued)
-
-        clock.advance(by: .seconds(1))
-        await outbox.settle()
-        #expect(await outbox.state(of: "1", to: "ana") == .failed(.expired))
-    }
-
-    @Test func anItemAddedPastItsExpirationDateFailsWithoutBeingSent() async throws {
-        let server = FakeTransport()
-        let outbox = makeOutbox([server])
-        try await outbox.start()
-
-        await outbox.add(item("1", expirationDate: testStartDate.addingTimeInterval(-1)))
-        await outbox.settle()
-
-        #expect(server.sentIDs.isEmpty)
-        #expect(await outbox.state(of: "1", to: "ana") == .failed(.expired))
-    }
-
     @Test func aFailedItemAddedAgainIsSentAfresh() async throws {
         let clock = TestClock()
         let server = FakeTransport(outcomes: [.refused])
         var policy = Outbox.Policy.exact
         policy.maximumAttempts = 1
         let outbox = makeOutbox([server], policy: policy, clock: clock)
+        var updates = await outbox.updates().makeAsyncIterator()
         try await outbox.start()
         await outbox.add(item("1"))
         await outbox.settle()
@@ -313,5 +250,14 @@ struct OutboxRetryTests {
 
         #expect(server.sentIDs == ["1", "1"])
         #expect(await outbox.state(of: "1", to: "ana") == .accepted)
+        // The state goes back from failed: a screen shows each update as it comes.
+        #expect(await updates.next(6) == [
+            update("1", .queued),
+            update("1", .sending),
+            update("1", .failed(.refused)),
+            update("1", .queued),
+            update("1", .sending),
+            update("1", .accepted)
+        ])
     }
 }

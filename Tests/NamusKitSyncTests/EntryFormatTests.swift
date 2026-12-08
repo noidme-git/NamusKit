@@ -53,14 +53,18 @@ struct EntryFormatTests {
     @Test func whatsKeptOnlyInMemoryIsntSaved() throws {
         var entry = sampleEntry()
         entry.retryMark = .seconds(5)
-        entry.routeWaits = 3
+        entry.isBackingOffAfterRefusal = true
+        entry.missedTries = 3
         entry.sendID = 9
+        entry.isResendRequestedDuringSend = true
 
         let decoded = try decodedEntry(EntryFormat.encode(entry))
 
         #expect(decoded.retryMark == nil)
-        #expect(decoded.routeWaits == 0)
+        #expect(decoded.isBackingOffAfterRefusal == false)
+        #expect(decoded.missedTries == 0)
         #expect(decoded.sendID == nil)
+        #expect(decoded.isResendRequestedDuringSend == false)
     }
 
     @Test(arguments: [DeliveryState.queued, .sending])
