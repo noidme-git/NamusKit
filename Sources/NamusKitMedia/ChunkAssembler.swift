@@ -10,7 +10,7 @@ import Foundation
 /// ``resumeOffset``, or ask for the ``missingChunkIndices``.
 ///
 /// ```swift
-/// let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL)
+/// let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL, maximumByteCount: 200 << 20)
 /// request(from: await assembler.resumeOffset)
 /// for await chunk in incoming {
 ///     try await assembler.receive(chunk)
@@ -18,6 +18,9 @@ import Foundation
 /// }
 /// try await assembler.finish()
 /// ```
+///
+/// A manifest comes from the sender, so it can claim any size. Pass the largest file the app accepts, and check the
+/// free space on the volume against ``ChunkManifest/byteCount`` before starting a large transfer.
 public actor ChunkAssembler {
     /// The manifest chunks are checked against.
     public let manifest: ChunkManifest
@@ -32,8 +35,16 @@ public actor ChunkAssembler {
     /// A new file is created. An existing one is cut to the manifest's size, and each whole chunk in it is checked
     /// against its hash: those that match count as received, and the rest are written again as they arrive.
     ///
-    /// - Throws: ``MediaError/fileAccessFailed`` when the file can't be created, read or written.
-    public init(manifest: ChunkManifest, file: URL) async throws(MediaError) {
+    /// - Parameters:
+    ///   - manifest: The file's manifest, as the sender sent it.
+    ///   - file: Where the file is put together.
+    ///   - maximumByteCount: The largest file accepted, in bytes. A manifest describing a larger one is refused
+    ///     before anything is created.
+    /// - Throws: ``MediaError/exceedsByteLimit`` when the manifest describes a file larger than `maximumByteCount`,
+    ///   ``MediaError/fileAccessFailed`` when the file can't be created, read or written, and
+    ///   ``MediaError/cancelled`` when the task is cancelled while existing chunks are checked.
+    public init(manifest: ChunkManifest, file: URL, maximumByteCount: Int) async throws(MediaError) {
+        guard manifest.byteCount <= maximumByteCount else { throw .exceedsByteLimit }
         self.manifest = manifest
         self.file = file
         let fileManager = FileManager.default
@@ -47,10 +58,10 @@ public actor ChunkAssembler {
             throw .fileAccessFailed
         }
         do {
-            received = try Self.chunksAlreadyReceived(in: opened, manifest: manifest)
+            received = try await Self.chunksAlreadyReceived(in: opened, manifest: manifest)
         } catch {
             try? opened.close()
-            throw .fileAccessFailed
+            throw error
         }
         handle = opened
     }
@@ -60,19 +71,31 @@ public actor ChunkAssembler {
     }
 
     /// Which of `manifest`'s chunks the file behind `handle` already holds, after cutting it to the manifest's size.
-    private static func chunksAlreadyReceived(in handle: FileHandle, manifest: ChunkManifest) throws -> [Bool] {
+    /// Read off the actor, as a large partial file takes a while to check.
+    @concurrent
+    private static func chunksAlreadyReceived(
+        in handle: FileHandle,
+        manifest: ChunkManifest
+    ) async throws(MediaError) -> [Bool] {
         var received = [Bool](repeating: false, count: manifest.chunkCount)
-        var size = Int(try handle.seekToEnd())
-        if size > manifest.byteCount {
-            try handle.truncate(atOffset: UInt64(manifest.byteCount))
-            size = manifest.byteCount
-        }
-        for index in 0..<manifest.chunkCount {
-            let range = try manifest.byteRange(ofChunk: index)
-            guard range.upperBound <= size else { break }
-            try handle.seek(toOffset: UInt64(range.lowerBound))
-            let data = try handle.read(upToCount: range.count) ?? Data()
-            received[index] = data.count == range.count && ContentHash(of: data) == manifest.chunkHashes[index]
+        do {
+            var size = Int(try handle.seekToEnd())
+            if size > manifest.byteCount {
+                try handle.truncate(atOffset: UInt64(manifest.byteCount))
+                size = manifest.byteCount
+            }
+            for index in 0..<manifest.chunkCount {
+                try MediaError.checkCancellation()
+                let range = try manifest.byteRange(ofChunk: index)
+                guard range.upperBound <= size else { break }
+                try handle.seek(toOffset: UInt64(range.lowerBound))
+                let data = try handle.read(upToCount: range.count) ?? Data()
+                received[index] = data.count == range.count && ContentHash(of: data) == manifest.chunkHashes[index]
+            }
+        } catch let error as MediaError {
+            throw error
+        } catch {
+            throw .fileAccessFailed
         }
         return received
     }
@@ -124,19 +147,20 @@ public actor ChunkAssembler {
 
     /// Checks the whole file against the manifest's hash, once every chunk is in.
     ///
-    /// The file stays where it is either way. After a ``MediaError/contentMismatch``, which only a manifest whose
-    /// chunk hashes don't add up to its whole hash can cause, delete it and start again.
+    /// The file is read off the actor, so the assembler goes on answering while a large file is checked. The file
+    /// stays where it is either way. After a ``MediaError/contentMismatch``, which only a manifest whose chunk hashes
+    /// don't add up to its whole hash can cause, delete it and start again.
     ///
     /// - Throws: ``MediaError/incomplete`` while chunks are missing, ``MediaError/contentMismatch`` when the file's
     ///   SHA-256 isn't the manifest's, ``MediaError/fileAccessFailed`` when it can't be read, and
     ///   ``MediaError/cancelled``.
-    public func finish() throws(MediaError) {
+    public func finish() async throws(MediaError) {
         guard isComplete else { throw .incomplete }
         do {
             try handle.synchronize()
         } catch {
             throw .fileAccessFailed
         }
-        guard try ContentHash(contentsOf: file) == manifest.contentHash else { throw .contentMismatch }
+        guard try await ContentHash(contentsOf: file) == manifest.contentHash else { throw .contentMismatch }
     }
 }

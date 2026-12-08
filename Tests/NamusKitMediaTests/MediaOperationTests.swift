@@ -59,6 +59,20 @@ struct MediaOperationTests {
         await #expect(throws: MediaError.cancelled) { try await waiting.value }
     }
 
+    @Test("Cancelling one of two awaiting tasks cancels the shared work for both")
+    func cancellingOneAwaiterCancelsAll() async {
+        let operation = MediaOperation<Int> { _ throws(MediaError) in
+            await Self.waitForCancellation()
+            try MediaError.checkCancellation()
+            return 1
+        }
+        let staying = Task { try await operation.output }
+        let leaving = Task { try await operation.output }
+        leaving.cancel()
+        await #expect(throws: MediaError.cancelled) { try await leaving.value }
+        await #expect(throws: MediaError.cancelled) { try await staying.value }
+    }
+
     @Test("Work cancelled on its way out that fails another way reports the cancellation")
     func cancellationWinsOverOtherErrors() async {
         let operation = MediaOperation<Int> { _ throws(MediaError) in

@@ -20,9 +20,13 @@ public struct ContentHash: Sendable, Hashable, CustomStringConvertible {
 
     /// The SHA-256 of the file at `url`, read a megabyte at a time so a large file never sits in memory whole.
     ///
+    /// The file is read off the caller's actor, so hashing a large file from the main actor keeps the interface
+    /// responsive.
+    ///
     /// - Throws: ``MediaError/fileAccessFailed`` when the file can't be read, or ``MediaError/cancelled`` when the
     ///   task is cancelled while it's read.
-    public init(contentsOf url: URL) throws(MediaError) {
+    @concurrent
+    public init(contentsOf url: URL) async throws(MediaError) {
         var hasher = SHA256()
         try FileReading.forEachBlock(of: url) { block throws(MediaError) in
             try MediaError.checkCancellation()
@@ -33,18 +37,18 @@ public struct ContentHash: Sendable, Hashable, CustomStringConvertible {
 
     /// The hash whose 32 bytes are `rawRepresentation`.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when there aren't exactly 32 bytes.
+    /// - Throws: ``MediaError/malformedData`` when there aren't exactly 32 bytes.
     public init(rawRepresentation: some DataProtocol) throws(MediaError) {
-        guard rawRepresentation.count == Self.byteCount else { throw .invalidEncoding }
+        guard rawRepresentation.count == Self.byteCount else { throw .malformedData }
         self.rawRepresentation = Data(rawRepresentation)
     }
 
     /// The hash spelled as 64 hex digits, either letter case.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when `text` isn't 64 hex digits.
+    /// - Throws: ``MediaError/malformedData`` when `text` isn't 64 hex digits.
     public init(hexEncoded text: some StringProtocol) throws(MediaError) {
         let bytes: Data
-        do { bytes = try Hex.decode(text) } catch { throw .invalidEncoding }
+        do { bytes = try Hex.decode(text) } catch { throw .malformedData }
         try self.init(rawRepresentation: bytes)
     }
 

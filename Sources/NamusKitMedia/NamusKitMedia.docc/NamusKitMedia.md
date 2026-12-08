@@ -14,13 +14,15 @@ decoded or kept.
   writes it as JPEG or HEIC (``ImageEncoding``), within a byte limit if asked, with a thumbnail and a
   ``Placeholder``.
 - **Videos.** ``VideoTranscoder`` writes a video again as an MP4 at the size, bit rates and codec of its
-  ``VideoSettings``, and takes poster frames. ``VideoDetails`` reads a video's length, size and sound.
+  ``VideoSettings``, in standard-range Rec. 709 colour with HDR tone-mapped, and takes poster frames, both within the
+  ``DecodingLimits``. ``VideoDetails`` reads a video's length, size and sound.
 - **Voice notes.** ``VoiceNoteSettings`` gives a recorder mono AAC settings, and ``VoiceNoteDetails`` reads a
   recording's length and ``Waveform``.
 - **Descriptions.** A ``MediaDescriptor`` carries a ``MediaKind``, size, shape, length, ``ContentHash``, a reference
   to the key that opens sealed media, and a placeholder or waveform, in a compact binary form newer writers can extend.
 - **Chunks.** ``FileChunker`` makes a file's ``ChunkManifest`` and reads its chunks; ``ChunkAssembler`` writes them
-  back in any order, checks each chunk's SHA-256 and the whole file's, and resumes after a restart.
+  back in any order, up to a size the app sets, checks each chunk's SHA-256 and the whole file's, and resumes after a
+  restart.
 
 Long work, such as a transcode or hashing a large file, is a ``MediaOperation``: its progress is an `AsyncStream`, and
 cancelling it leaves no partial file behind. Every error is a ``MediaError``, which writes nothing personal in a log.
@@ -64,7 +66,7 @@ for index in manifest.chunkIndices(resumingAt: receiverOffset) {
 }
 
 // On the receiving side:
-let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL)
+let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL, maximumByteCount: 500 << 20)
 try await assembler.receive(chunk)
 try await assembler.finish()
 ```
@@ -76,7 +78,7 @@ try await assembler.finish()
 - ``PhotoProcessor``
 - ``PhotoSettings``
 - ``PreparedPhoto``
-- ``MediaSource``
+- ``ImageSource``
 - ``ImageEncoding``
 - ``ImageFormat``
 - ``EncodedImage``

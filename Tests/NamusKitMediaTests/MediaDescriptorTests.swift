@@ -77,6 +77,12 @@ struct MediaDescriptorTests {
         let document = MediaKind(rawValue: 200)
         let descriptor = try MediaDescriptor(kind: document, byteCount: 1, contentHash: hash)
         #expect(try MediaDescriptor(rawRepresentation: descriptor.rawRepresentation).kind == document)
+        // The kind is a LEB128 varint like every other integer: 200 takes two bytes.
+        let expected: [UInt8] = [0x01]
+            + record(1, [0xC8, 0x01])
+            + record(2, [1])
+            + record(3, Array(hash.rawRepresentation))
+        #expect(Array(descriptor.rawRepresentation) == expected)
         #expect(document.description == "kind 200")
         #expect(MediaKind.voiceNote.description == "voiceNote")
     }
@@ -92,14 +98,14 @@ struct MediaDescriptorTests {
 
     @Test("A newer version of the format is reported, not misread")
     func reportsNewerVersion() {
-        #expect(throws: MediaError.unsupportedVersion(2)) {
+        #expect(throws: MediaError.unsupportedVersion) {
             try MediaDescriptor(rawRepresentation: [0x02] + requiredRecords)
         }
     }
 
     @Test("Bytes missing a required field, cut short, or repeating a field are refused", arguments: [
         "no kind", "no size", "no hash", "truncated", "repeated", "empty", "short hash", "two-byte kind",
-        "bad text", "extra pixel bytes", "zero width"
+        "kind past a byte", "bad text", "extra pixel bytes", "zero width"
     ])
     func refusesMalformed(_ name: String) throws {
         let hashBytes = Array(hash.rawRepresentation)
@@ -112,12 +118,13 @@ struct MediaDescriptorTests {
             "empty": [],
             "short hash": [0x01] + record(1, [1]) + record(2, [5]) + record(3, Array(hashBytes.prefix(31))),
             "two-byte kind": [0x01] + record(1, [1, 2]) + record(2, [5]) + record(3, hashBytes),
+            "kind past a byte": [0x01] + record(1, [0xAC, 0x02]) + record(2, [5]) + record(3, hashBytes),
             "bad text": [0x01] + requiredRecords + record(4, [0xFF, 0xFE]),
             "extra pixel bytes": [0x01] + requiredRecords + record(5, [4, 3, 0]),
             "zero width": [0x01] + requiredRecords + record(5, [0, 3])
         ]
         let bytes = try #require(cases[name])
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try MediaDescriptor(rawRepresentation: bytes)
         }
     }
@@ -125,7 +132,7 @@ struct MediaDescriptorTests {
     @Test("A placeholder in the bytes that isn't a small JPEG is refused")
     func refusesBadPlaceholder() {
         let bytes = [0x01] + requiredRecords + record(8, [4, 3, 0x89, 0x50, 0x4E, 0x47])
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try MediaDescriptor(rawRepresentation: bytes)
         }
     }
@@ -158,7 +165,7 @@ struct MediaDescriptorTests {
             }
         ]
         for attempt in attempts {
-            #expect(throws: MediaError.invalidEncoding) { try attempt() }
+            #expect(throws: MediaError.malformedData) { try attempt() }
         }
     }
 
@@ -190,20 +197,20 @@ struct ContentHashTests {
     }
 
     @Test("A file hashes to the same as its bytes, across blocks")
-    func hashesFile() throws {
+    func hashesFile() async throws {
         let directory = try TemporaryDirectory()
         let bytes = Data((0..<(FileReading.blockSize * 2 + 17)).map { UInt8(truncatingIfNeeded: $0 &* 31) })
         let file = try directory.write(bytes, to: "file.bin")
-        #expect(try ContentHash(contentsOf: file) == ContentHash(of: bytes))
+        #expect(try await ContentHash(contentsOf: file) == ContentHash(of: bytes))
         let empty = try directory.write(Data(), to: "empty.bin")
-        #expect(try ContentHash(contentsOf: empty) == ContentHash(of: Data()))
+        #expect(try await ContentHash(contentsOf: empty) == ContentHash(of: Data()))
     }
 
     @Test("A missing file can't be accessed")
-    func missingFile() throws {
+    func missingFile() async throws {
         let directory = try TemporaryDirectory()
-        #expect(throws: MediaError.fileAccessFailed) {
-            try ContentHash(contentsOf: directory.file("missing"))
+        await #expect(throws: MediaError.fileAccessFailed) {
+            try await ContentHash(contentsOf: directory.file("missing"))
         }
     }
 
@@ -218,13 +225,13 @@ struct ContentHashTests {
         "", "ab", "zz" + String(repeating: "0", count: 62), String(repeating: "0", count: 66)
     ])
     func refusesBadHex(_ text: String) {
-        #expect(throws: MediaError.invalidEncoding) { try ContentHash(hexEncoded: text) }
+        #expect(throws: MediaError.malformedData) { try ContentHash(hexEncoded: text) }
     }
 
     @Test("Raw bytes of the wrong length are refused")
     func refusesBadLength() {
-        #expect(throws: MediaError.invalidEncoding) { try ContentHash(rawRepresentation: Data(count: 31)) }
-        #expect(throws: MediaError.invalidEncoding) { try ContentHash(rawRepresentation: Data(count: 33)) }
+        #expect(throws: MediaError.malformedData) { try ContentHash(rawRepresentation: Data(count: 31)) }
+        #expect(throws: MediaError.malformedData) { try ContentHash(rawRepresentation: Data(count: 33)) }
     }
 }
 
@@ -233,9 +240,9 @@ struct MediaErrorTests {
     @Test("An error writes its case and number, nothing else", arguments: [
         (MediaError.chunkMismatch(index: 3), "MediaError.chunkMismatch 3"),
         (.chunkOutOfRange(index: 9), "MediaError.chunkOutOfRange 9"),
-        (.unsupportedVersion(2), "MediaError.unsupportedVersion 2"),
+        (.unsupportedVersion, "MediaError.unsupportedVersion"),
         (.cancelled, "MediaError.cancelled"),
-        (.imageTooLarge, "MediaError.imageTooLarge")
+        (.exceedsDecodingLimits, "MediaError.exceedsDecodingLimits")
     ])
     func describes(error: MediaError, expected: String) {
         #expect(error.logDescription == expected)

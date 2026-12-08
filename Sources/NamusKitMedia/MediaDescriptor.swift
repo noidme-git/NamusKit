@@ -56,7 +56,7 @@ public struct MediaDescriptor: Sendable, Hashable {
     ///
     /// `duration` is kept to the millisecond, as its encoding is.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when `byteCount` is negative, `mimeType` or `keyReference` is longer
+    /// - Throws: ``MediaError/malformedData`` when `byteCount` is negative, `mimeType` or `keyReference` is longer
     ///   than its maximum, `pixelSize` is empty or larger than ``maximumDimension``, or `duration` is negative or
     ///   longer than ``maximumDuration``.
     public init(
@@ -75,7 +75,7 @@ public struct MediaDescriptor: Sendable, Hashable {
               (keyReference?.count ?? 0) <= Self.maximumKeyReferenceLength,
               pixelSize.map(Self.isValid) ?? true,
               duration.map({ $0 >= .zero && $0 <= Self.maximumDuration }) ?? true
-        else { throw .invalidEncoding }
+        else { throw .malformedData }
         self.kind = kind
         self.byteCount = byteCount
         self.contentHash = contentHash
@@ -101,7 +101,7 @@ public struct MediaDescriptor: Sendable, Hashable {
     /// The descriptor in its compact binary form: a format version, then one record for each value it has.
     public var rawRepresentation: Data {
         var fields = FieldWriter()
-        fields.add(Tag.kind.rawValue, Data([kind.rawValue]))
+        fields.add(Tag.kind.rawValue, integers: UInt64(kind.rawValue))
         fields.add(Tag.byteCount.rawValue, integers: UInt64(byteCount))
         fields.add(Tag.contentHash.rawValue, contentHash.rawRepresentation)
         if let mimeType { fields.add(Tag.mimeType.rawValue, Data(mimeType.utf8)) }
@@ -123,17 +123,17 @@ public struct MediaDescriptor: Sendable, Hashable {
 
     /// The descriptor `rawRepresentation` holds.
     ///
-    /// - Throws: ``MediaError/unsupportedVersion(_:)`` when it was written in a newer format, and
-    ///   ``MediaError/invalidEncoding`` when it can't be read, lacks the kind, size or hash, repeats a field, or holds
+    /// - Throws: ``MediaError/unsupportedVersion`` when it was written in a newer format, and
+    ///   ``MediaError/malformedData`` when it can't be read, lacks the kind, size or hash, repeats a field, or holds
     ///   a value outside the limits.
     public init(rawRepresentation: some DataProtocol) throws(MediaError) {
         let fields = try RecordLayout.decode(rawRepresentation, knownTags: 1..<UInt64(Tag.allCases.count + 1))
-        let kind = try fields.required(Tag.kind.rawValue)
-        guard kind.count == 1, let kindValue = kind.first else { throw .invalidEncoding }
+        // A LEB128 varint like every other integer here, so kinds can grow past a byte without a new format.
+        guard let kind = UInt8(exactly: try fields.requiredInt(Tag.kind.rawValue)) else { throw .malformedData }
 
         var mimeType: String?
         if let bytes = fields.data(Tag.mimeType.rawValue) {
-            guard let text = String(validating: bytes, as: UTF8.self) else { throw .invalidEncoding }
+            guard let text = String(validating: bytes, as: UTF8.self) else { throw .malformedData }
             mimeType = text
         }
         var pixelSize: PixelSize?
@@ -142,7 +142,7 @@ public struct MediaDescriptor: Sendable, Hashable {
         }
         var duration: Duration?
         if let milliseconds = try fields.integers(Tag.duration.rawValue, count: 1)?.first {
-            guard let value = Int64(exactly: milliseconds) else { throw .invalidEncoding }
+            guard let value = Int64(exactly: milliseconds) else { throw .malformedData }
             duration = .milliseconds(value)
         }
         var placeholder: Placeholder?
@@ -150,17 +150,17 @@ public struct MediaDescriptor: Sendable, Hashable {
             var reader = ByteReader(bytes)
             let sides: [UInt64]
             do { sides = [try reader.readLEB128(UInt64.self), try reader.readLEB128(UInt64.self)] } catch {
-                throw .invalidEncoding
+                throw .malformedData
             }
             placeholder = try Placeholder(jpegData: reader.readRemainingBytes(), pixelSize: Self.pixelSize(sides))
         }
         var waveform: Waveform?
         if let bytes = fields.data(Tag.waveform.rawValue) {
-            guard bytes.count <= Waveform.maximumBarCount else { throw .invalidEncoding }
+            guard bytes.count <= Waveform.maximumBarCount else { throw .malformedData }
             waveform = Waveform(samples: Array(bytes))
         }
         try self.init(
-            kind: MediaKind(rawValue: kindValue),
+            kind: MediaKind(rawValue: kind),
             byteCount: fields.requiredInt(Tag.byteCount.rawValue),
             contentHash: ContentHash(rawRepresentation: fields.required(Tag.contentHash.rawValue)),
             mimeType: mimeType,
@@ -175,7 +175,7 @@ public struct MediaDescriptor: Sendable, Hashable {
     /// The size whose sides are `sides`, checked against ``maximumDimension``.
     private static func pixelSize(_ sides: [UInt64]) throws(MediaError) -> PixelSize {
         guard sides.count == 2, sides.allSatisfy({ $0 > 0 && $0 <= UInt64(maximumDimension) }) else {
-            throw .invalidEncoding
+            throw .malformedData
         }
         return PixelSize(width: Int(sides[0]), height: Int(sides[1]))
     }

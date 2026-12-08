@@ -14,6 +14,11 @@ import Synchronization
 ///
 /// Cancelling the task that awaits ``output``, or calling ``cancel()``, stops the work: it throws
 /// ``MediaError/cancelled`` and leaves no partial file behind.
+///
+/// The work is one piece shared by everything that awaits it, so cancelling any awaiting task stops it for all of
+/// them: a view's task that ends when the view goes stops a transcode an outbox is waiting for too. When the result has
+/// several readers that may stop waiting at different times, await ``output`` from one task that lives as long as the
+/// work should, such as the outbox's, and hand the result to the others.
 public struct MediaOperation<Output: Sendable>: Sendable {
     /// How far the work has got, from 0 to 1, each value larger than the last. Ends when the work ends, with 1 when it
     /// succeeded.
@@ -44,8 +49,8 @@ public struct MediaOperation<Output: Sendable>: Sendable {
 
     /// The work's result, once it ends.
     ///
-    /// Awaiting it from several places is fine: each gets the same result. Cancelling a task that awaits it cancels
-    /// the work.
+    /// Awaiting it from several places is fine: each gets the same result. Cancelling any task that awaits it cancels
+    /// the work for every one of them, which then throw ``MediaError/cancelled``.
     ///
     /// - Throws: The ``MediaError`` the work failed with, or ``MediaError/cancelled``.
     public var output: Output {

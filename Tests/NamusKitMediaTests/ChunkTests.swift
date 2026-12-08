@@ -114,16 +114,16 @@ struct ChunkManifestTests {
     @Test("A manifest whose hashes don't match its chunks is refused")
     func refusesInconsistent() throws {
         let hash = ContentHash(of: Data())
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try ChunkManifest(byteCount: 10, chunkSize: 4, chunkHashes: [hash, hash], contentHash: hash)
         }
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try ChunkManifest(byteCount: 10, chunkSize: 0, chunkHashes: [], contentHash: hash)
         }
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try ChunkManifest(byteCount: -1, chunkSize: 4, chunkHashes: [], contentHash: hash)
         }
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try ChunkManifest(
                 byteCount: 1, chunkSize: ChunkManifest.maximumChunkSize + 1, chunkHashes: [hash], contentHash: hash
             )
@@ -145,10 +145,10 @@ struct ChunkManifestTests {
         let oversized: [UInt8] = [0x01] + record(1, [4]) + record(2, [0x80, 0x80, 0x80, 0x10]) + record(3, hash)
             + record(4, hash)
         for bytes in [partialHash, noChunkSize, oversized] {
-            #expect(throws: MediaError.invalidEncoding) { try ChunkManifest(rawRepresentation: bytes) }
+            #expect(throws: MediaError.malformedData) { try ChunkManifest(rawRepresentation: bytes) }
         }
         let newer = [0x07] + valid.dropFirst()
-        #expect(throws: MediaError.unsupportedVersion(7)) { try ChunkManifest(rawRepresentation: newer) }
+        #expect(throws: MediaError.unsupportedVersion) { try ChunkManifest(rawRepresentation: newer) }
     }
 }
 

@@ -71,6 +71,9 @@ public struct FileChunker: Sendable {
 
     /// Chunk `index` of the file at `url`, checked against `manifest`.
     ///
+    /// It reads and hashes one chunk synchronously, on the caller's thread: at the default chunk size that's quick,
+    /// but call it from a background task rather than the main actor when chunks are large.
+    ///
     /// - Throws: ``MediaError/chunkOutOfRange(index:)`` when the manifest has no such chunk,
     ///   ``MediaError/chunkMismatch(index:)`` when the file changed since its manifest was made, and
     ///   ``MediaError/fileAccessFailed`` when it can't be read.

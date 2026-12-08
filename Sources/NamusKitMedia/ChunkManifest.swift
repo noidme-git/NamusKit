@@ -25,7 +25,7 @@ public struct ChunkManifest: Sendable, Hashable {
 
     /// A manifest of a file of `byteCount` bytes, cut into chunks of `chunkSize`, with their hashes.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when `byteCount` is negative, `chunkSize` is outside
+    /// - Throws: ``MediaError/malformedData`` when `byteCount` is negative, `chunkSize` is outside
     ///   1...``maximumChunkSize``, or there isn't one hash for each chunk.
     public init(
         byteCount: Int,
@@ -35,7 +35,7 @@ public struct ChunkManifest: Sendable, Hashable {
     ) throws(MediaError) {
         guard byteCount >= 0, (1...Self.maximumChunkSize).contains(chunkSize),
               chunkHashes.count == Self.chunkCount(byteCount: byteCount, chunkSize: chunkSize) else {
-            throw .invalidEncoding
+            throw .malformedData
         }
         self.byteCount = byteCount
         self.chunkSize = chunkSize
@@ -61,6 +61,7 @@ public struct ChunkManifest: Sendable, Hashable {
     /// from the chunk that holds that byte to the last. All of them for an offset of zero or less, none for one at or
     /// past the end.
     public func chunkIndices(resumingAt offset: Int) -> Range<Int> {
+        guard offset < byteCount else { return chunkCount..<chunkCount }
         let first = min(chunkCount, max(0, offset) / chunkSize)
         return first..<chunkCount
     }
@@ -90,14 +91,14 @@ public struct ChunkManifest: Sendable, Hashable {
 
     /// The manifest `rawRepresentation` holds.
     ///
-    /// - Throws: ``MediaError/unsupportedVersion(_:)`` when it was written in a newer format, and
-    ///   ``MediaError/invalidEncoding`` when it can't be read, lacks a field, or its hashes don't match its chunks.
+    /// - Throws: ``MediaError/unsupportedVersion`` when it was written in a newer format, and
+    ///   ``MediaError/malformedData`` when it can't be read, lacks a field, or its hashes don't match its chunks.
     public init(rawRepresentation: some DataProtocol) throws(MediaError) {
         let fields = try RecordLayout.decode(rawRepresentation, knownTags: 1..<UInt64(Tag.allCases.count + 1))
         let byteCount = try fields.requiredInt(Tag.byteCount.rawValue)
         let chunkSize = try fields.requiredInt(Tag.chunkSize.rawValue, maximum: Self.maximumChunkSize)
         let hashes = try fields.required(Tag.chunkHashes.rawValue)
-        guard chunkSize > 0, hashes.count % ContentHash.byteCount == 0 else { throw .invalidEncoding }
+        guard chunkSize > 0, hashes.count % ContentHash.byteCount == 0 else { throw .malformedData }
         var chunkHashes: [ContentHash] = []
         chunkHashes.reserveCapacity(hashes.count / ContentHash.byteCount)
         var start = hashes.startIndex
