@@ -28,13 +28,14 @@ struct ThemeTests {
         #expect(theme.typography.design == .rounded)
     }
 
+    /// iOS 26 and macOS 26 changed the system's colours: blue was #007AFF, orange #FF9500 and red #FF3B30.
     @Test("The standard brand is the system's blue, green, orange and red on neutral surfaces")
     func standardBrand() {
         let brand = Brand.standard
-        #expect(brand.accent == 0x007AFF)
+        #expect(brand.accent == 0x0088FF)
         #expect(brand.success == 0x34C759)
-        #expect(brand.warning == 0xFF9500)
-        #expect(brand.danger == 0xFF3B30)
+        #expect(brand.warning == 0xFF8D28)
+        #expect(brand.danger == 0xFF383C)
         #expect(brand.tintsSurfaces == false)
         #expect(brand.typography == .standard)
     }

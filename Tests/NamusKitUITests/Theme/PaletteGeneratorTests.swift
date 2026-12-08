@@ -79,7 +79,7 @@ struct PaletteGeneratorTests {
         let ratio = fill.contrastRatio(with: .white)
         #expect(ratio >= 4.5)
         #expect(ratio < 4.8)
-        #expect(AccentSweep.hueDistance(OKLCH(fill).hue, OKLCH(SRGBColor(hex: 0x007AFF)).hue) < 0.05)
+        #expect(AccentSweep.hueDistance(OKLCH(fill).hue, OKLCH(Brand.standard.accent).hue) < 0.05)
     }
 
     @Test("A bright accent keeps its brightness and carries dark content", arguments: [

@@ -23,12 +23,13 @@ public struct Brand: Sendable, Hashable {
     /// The brand's type.
     public var typography: Typography
 
-    /// Creates a brand. The status colours default to the system's green, orange and red.
+    /// Creates a brand. The status colours default to the system's green, orange and red, as iOS 26 and macOS 26 draw
+    /// them in the light appearance; the theme works out their dark and increased-contrast forms.
     public init(
         accent: SRGBColor,
         success: SRGBColor = 0x34C759,
-        warning: SRGBColor = 0xFF9500,
-        danger: SRGBColor = 0xFF3B30,
+        warning: SRGBColor = 0xFF8D28,
+        danger: SRGBColor = 0xFF383C,
         tintsSurfaces: Bool = false,
         typography: Typography = .standard
     ) {
@@ -40,8 +41,9 @@ public struct Brand: Sendable, Hashable {
         self.typography = typography
     }
 
-    /// The system's look: its blue accent, its status colours, neutral surfaces and the system font.
-    public static let standard = Brand(accent: 0x007AFF)
+    /// The system's look: its blue accent and status colours as iOS 26 and macOS 26 draw them in the light
+    /// appearance, neutral surfaces and the system font.
+    public static let standard = Brand(accent: 0x0088FF)
 
     /// The seed colour of `tone`.
     subscript(tone: Tone) -> SRGBColor {

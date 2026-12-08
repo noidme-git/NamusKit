@@ -61,8 +61,8 @@ struct SRGBColorTests {
         #expect(color.contrastRatio(with: color) == 1)
     }
 
-    /// Known values: #767676 is the lightest grey that reads on white at AA (4.54:1); #777777 is 4.48:1. The
-    /// system's blue on white is 4.02:1.
+    /// Known values: #767676 is the lightest grey that reads on white at AA (4.54:1); #777777 is 4.48:1. #007AFF on
+    /// white is 4.02:1.
     @Test("Contrast matches WCAG's known values", arguments: [
         (0x767676, 4.5422), (0x777777, 4.4781), (0x007AFF, 4.0170), (0x808080, 3.9494)
     ] as [(SRGBColor, Double)])
