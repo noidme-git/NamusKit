@@ -28,6 +28,12 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
 The full map of 32 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
+Kits ready on `main`:
+
+- **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
+  redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
+  (on disk and in memory), a registry other kits add entries to, and a resumable data wipe.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
