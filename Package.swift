@@ -16,6 +16,7 @@ let package = Package(
         .library(name: "NamusKitSync", targets: ["NamusKitSync"]),
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
+        .library(name: "NamusKitNotifications", targets: ["NamusKitNotifications"]),
     ],
     targets: [
         // Base layer
@@ -28,6 +29,7 @@ let package = Package(
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Design layer: depends on nothing but Apple's frameworks
         .target(name: "NamusKitUI"),
 
@@ -38,6 +40,7 @@ let package = Package(
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI"]),
+        .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications"]),
     ],
     swiftLanguageModes: [.v6]
 )
