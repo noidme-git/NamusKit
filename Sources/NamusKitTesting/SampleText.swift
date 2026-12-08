@@ -46,7 +46,7 @@ public enum SampleText {
     /// Every sample above, for a parameterised test.
     public static let edgeCases = [
         empty, whitespace, joinedEmoji, flag, combiningAccent, rightToLeft, mixedDirection, withoutSpaces,
-        zeroWidthSpace, controlCharacters, markup,
+        zeroWidthSpace, controlCharacters, markup
     ]
 
     /// `count` words of placeholder Latin, the same every time, for tests of long text: wrapping, truncation, limits.
@@ -57,7 +57,7 @@ public enum SampleText {
         precondition(count >= 0, "A word count can't be negative.")
         let source = [
             "lorem", "ipsum", "dolor", "sit", "amet", "consectetur", "adipiscing", "elit", "sed", "do", "eiusmod",
-            "tempor", "incididunt", "ut", "labore", "et", "dolore", "magna", "aliqua",
+            "tempor", "incididunt", "ut", "labore", "et", "dolore", "magna", "aliqua"
         ]
         return (0..<count).map { source[$0 % source.count] }.joined(separator: " ")
     }
