@@ -1,7 +1,8 @@
 /// What went wrong while reading or writing an encoded value.
 ///
-/// Every decoder in NamusKitWire reports bad input by throwing one of these, never by trapping, so bytes from the
-/// network can be passed straight in.
+/// The kit's decoders report bad input by throwing one of these, never by trapping, so bytes from the network can
+/// be passed straight in. Decoding a ``JSONValue`` through a `Decoder` throws these for what only this kit checks,
+/// such as how deeply the value nests, and the decoder's own errors for the rest.
 public enum WireError: Error, Sendable, Hashable {
     /// The bytes ended before the value they started.
     case truncated

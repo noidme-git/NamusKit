@@ -10,6 +10,10 @@ import Foundation
 /// turn into a different number, unless the text is how JavaScript writes that double, as `1152921504606847000` is
 /// for 2⁶⁰. Integers beyond 64 bits are rounded, as in any JSON parser.
 ///
+/// Values compare as Swift compares their parts, so strings and keys that differ only in Unicode normalization are
+/// equal, though their canonical bytes differ. Where that matters, as for a signature, compare the bytes
+/// ``CanonicalJSONEncoder`` writes.
+///
 /// ```swift
 /// let profile: JSONValue = ["name": "Ada", "languages": ["en", "fr"], "age": 36]
 /// let received = try JSONValue(parsing: data)

@@ -25,6 +25,9 @@ public struct CanonicalJSONEncoder: Sendable {
 
     /// Creates a canonical encoder. `encoder` turns `Encodable` values into JSON first, so its date, data and key
     /// strategies apply; its output formatting doesn't matter.
+    ///
+    /// Configure `encoder` before passing it in, and don't change it afterwards. It's a class, so this encoder and
+    /// every copy of it share it: a later change, made from any thread, would change the bytes they write.
     public init(encoder: JSONEncoder = JSONEncoder()) {
         self.encoder = encoder
     }
