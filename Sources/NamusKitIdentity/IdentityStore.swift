@@ -150,7 +150,7 @@ public actor IdentityStore {
     /// identity the list names, then the list, and if it fails part way, calling it again finishes the job. It finishes
     /// even when the list can't be read: it removes the list, then throws ``IdentityError/malformedStoredData``,
     /// because identities under names it couldn't read may remain. A complete wipe also clears the secret store
-    /// itself, as `KeychainSecretStore.removeAll()` does for every keychain item of the app's service.
+    /// itself, as `KeychainSecretStore.removeAll()` does for every item under its keychain service.
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` after removing a list of names it couldn't read, or the secret
     ///   store's error.
