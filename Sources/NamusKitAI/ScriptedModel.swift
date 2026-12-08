@@ -149,7 +149,7 @@ public actor ScriptedModel: GenerativeModel {
     }
 
     /// Waits until the model has accepted at least `count` requests, such as to be sure a request is under way
-    /// before a test cancels it.
+    /// before a test cancels it. It returns early if the waiting task is cancelled.
     ///
     /// - Parameter count: How many requests to wait for.
     /// - Returns: Every request accepted so far.
@@ -240,6 +240,9 @@ extension ScriptedModel {
             throw error
         case .callTool(let name, let arguments, let then):
             try await callTool(named: name, arguments: arguments, tools: tools)
+            if Task.isCancelled {
+                throw .cancelled
+            }
             return try await perform(then, tools: tools)
         case .pendingUntilCancelled:
             await Self.waitUntilCancelled()
