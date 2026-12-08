@@ -1,0 +1,225 @@
+/// Paces writes to a server that limits how fast a client may write: a token bucket.
+///
+/// The budget starts full, with ``burst`` writes that can go at once, and refills by ``refillPerSecond`` writes each
+/// second, never above the burst. ``acquire(_:)`` takes one write from it, waiting until there is one.
+///
+/// When writes wait, the most urgent go first, and writes of one priority go in the order they came. A priority can
+/// also leave part of the budget for more urgent writes, so that a message the user just typed goes at once even
+/// while a backlog of background writes drains.
+///
+/// Servers often count writes per network address, so other devices behind the same address spend the same budget.
+/// When a server refuses a write as too many, call ``exhaust(for:)``: its count is ahead of the client's.
+///
+/// ``APIClient`` paces the endpoints that are writes (see ``Endpoint/isWrite``) and does all of this itself. It takes
+/// a write for every request that reaches the server, one a middleware sends again included, and gives back a write
+/// whose request never left the device.
+///
+/// ```swift
+/// let budget = WriteBudget(burst: 30, refillPerSecond: 1.5, reserves: [.low: 10])
+/// try await budget.acquire(.high)
+/// ```
+public actor WriteBudget {
+    /// How urgent a write is. Waiting writes go from the most urgent to the least.
+    public enum Priority: Sendable, Comparable {
+        /// Background work, such as resending or syncing.
+        case low
+
+        /// Most writes.
+        case normal
+
+        /// What someone is waiting for, such as a message they just sent.
+        case high
+    }
+
+    /// How many writes can go at once when the budget is full.
+    public nonisolated let burst: Int
+
+    /// How many writes are added back to the budget each second.
+    public nonisolated let refillPerSecond: Double
+
+    private struct Waiter {
+        let id: UInt64
+        let priority: Priority
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
+    /// A hair under a whole write counts as one: refills are counted in floating point.
+    private static let slack = 1e-9
+
+    private let reserves: [Priority: Double]
+    private let timeline: Timeline
+    private var tokens: Double
+    private var refilledAt: Duration
+    private var heldUntil: Duration?
+    private var waiters: [Waiter] = []
+    private var waiterWatchers = CountWatchers()
+    private var lastWaiterID: UInt64 = 0
+    private var timer: Task<Void, Never>?
+
+    /// Creates a full budget.
+    ///
+    /// - Parameters:
+    ///   - burst: How many writes can go at once when the budget is full; at least 1.
+    ///   - refillPerSecond: How many writes are added back each second; more than 0.
+    ///   - reserves: How many writes each priority leaves in the budget for more urgent ones. With `[.low: 10]`, a
+    ///     low-priority write goes only while more than 10 are left. A reserve for ``Priority/high`` is ignored, and
+    ///     one as large as the burst counts as one less, so every priority can still go.
+    ///   - clock: The clock that times the refills.
+    public init(
+        burst: Int,
+        refillPerSecond: Double,
+        reserves: [Priority: Int] = [:],
+        clock: some Clock<Duration> = ContinuousClock()
+    ) {
+        precondition(burst >= 1, "A write budget needs a burst of at least one write.")
+        precondition(
+            refillPerSecond > 0 && refillPerSecond.isFinite,
+            "A write budget needs a positive, finite refill rate."
+        )
+        self.burst = burst
+        self.refillPerSecond = refillPerSecond
+        self.reserves = reserves.mapValues { Double(min(max(0, $0), burst - 1)) }
+        let timeline = Timeline(clock)
+        self.timeline = timeline
+        tokens = Double(burst)
+        refilledAt = timeline.now
+    }
+
+    deinit {
+        timer?.cancel()
+    }
+
+    /// Takes one write from the budget, waiting until there is one for `priority`.
+    ///
+    /// - Parameter priority: How urgent the write is.
+    /// - Throws: `CancellationError` when the waiting task is cancelled. The write then takes nothing from the budget.
+    public func acquire(_ priority: Priority = .normal) async throws(CancellationError) {
+        lastWaiterID &+= 1
+        let id = lastWaiterID
+        let granted = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(returning: false)
+                    return
+                }
+                enqueue(Waiter(id: id, priority: priority, continuation: continuation))
+                release()
+            }
+        } onCancel: {
+            Task { await self.withdraw(id) }
+        }
+        guard granted else {
+            throw CancellationError()
+        }
+    }
+
+    /// Empties the budget, so the next write waits for a refill, and holds every write for `duration` first, with
+    /// nothing refilling meanwhile.
+    ///
+    /// Call it when the server refuses a write as too many, with the wait its `Retry-After` header asks for.
+    ///
+    /// - Parameter duration: How long to hold every write before the budget starts to refill.
+    public func exhaust(for duration: Duration = .zero) {
+        let now = timeline.now
+        refill(at: now)
+        tokens = 0
+        if duration > .zero {
+            heldUntil = max(heldUntil ?? now, now + duration)
+        }
+        release()
+    }
+
+    /// Gives back a write that was taken but never sent, so that it doesn't count against the budget.
+    ///
+    /// The budget never goes above the burst. While writes are held, the server has just said its count is full,
+    /// which the write never reached, so nothing is given back.
+    func refund() {
+        refill(at: timeline.now)
+        guard heldUntil == nil else { return }
+        tokens = min(Double(burst), tokens + 1)
+        release()
+    }
+
+    /// How many writes are waiting.
+    var waitingCount: Int {
+        waiters.count
+    }
+
+    /// Returns once at least `count` writes are waiting, so a test can go on only after the writes it started queued.
+    func waitForWaiters(_ count: Int) async {
+        guard waiters.count < count else { return }
+        await withCheckedContinuation { waiterWatchers.add($0, for: count) }
+    }
+
+    /// Queues `waiter` behind every write at least as urgent.
+    private func enqueue(_ waiter: Waiter) {
+        let index = waiters.firstIndex { $0.priority < waiter.priority } ?? waiters.endIndex
+        waiters.insert(waiter, at: index)
+        waiterWatchers.resume(reaching: waiters.count)
+    }
+
+    /// Takes a cancelled write out of the queue, if it's still waiting.
+    private func withdraw(_ id: UInt64) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        waiters.remove(at: index).continuation.resume(returning: false)
+        release()
+    }
+
+    /// Lets every waiting write the budget has room for go, in order, and sets a timer for when the next one can.
+    private func release() {
+        let now = timeline.now
+        refill(at: now)
+        if heldUntil == nil {
+            while let first = waiters.first, tokens + Self.slack >= 1 + reserve(for: first.priority) {
+                tokens -= 1
+                waiters.removeFirst().continuation.resume(returning: true)
+            }
+        }
+        guard let first = waiters.first else {
+            timer?.cancel()
+            timer = nil
+            return
+        }
+        if let heldUntil {
+            schedule(at: heldUntil)
+        } else {
+            let missing = 1 + reserve(for: first.priority) - tokens
+            schedule(at: now + .seconds(missing / refillPerSecond))
+        }
+    }
+
+    /// Adds what has refilled since the last refill, never above the burst. Nothing refills while writes are held,
+    /// and a clock set back counts as no time passing, so the refill goes on from where the clock now is.
+    private func refill(at now: Duration) {
+        var start = refilledAt
+        if let held = heldUntil {
+            if now < held {
+                refilledAt = now
+                return
+            }
+            start = max(start, held)
+            heldUntil = nil
+        }
+        if now > start {
+            tokens = min(Double(burst), tokens + (now - start).inSeconds * refillPerSecond)
+        }
+        refilledAt = now
+    }
+
+    private func reserve(for priority: Priority) -> Double {
+        priority == .high ? 0 : reserves[priority, default: 0]
+    }
+
+    /// Runs ``release()`` again at `mark`, in place of any timer set before.
+    private func schedule(at mark: Duration) {
+        timer?.cancel()
+        timer = Task { [timeline, weak self] in
+            do {
+                try await timeline.sleep(until: mark)
+            } catch {
+                return
+            }
+            await self?.release()
+        }
+    }
+}
