@@ -13,8 +13,13 @@ final class StubURLProtocol: URLProtocol {
 
     private static let servers = Mutex<[String: WeakServer]>([:])
 
-    /// The delayed answer under way, cancelled when the session stops loading.
-    private let delivery = Mutex<Task<Void, Never>?>(nil)
+    /// A delayed answer under way, and whether the session has stopped loading, which cancels it.
+    private struct Delivery {
+        var task: Task<Void, Never>?
+        var isStopped = false
+    }
+
+    private let delivery = Mutex(Delivery())
 
     /// Makes `server` reachable at its host.
     static func register(_ server: StubServer) {
@@ -60,11 +65,21 @@ final class StubURLProtocol: URLProtocol {
             }
             loading.deliver(response.outcome)
         }
-        delivery.withLock { $0 = task }
+        let isStopped = delivery.withLock { delivery in
+            delivery.task = task
+            return delivery.isStopped
+        }
+        if isStopped {
+            task.cancel()
+        }
     }
 
     override func stopLoading() {
-        delivery.withLock { $0 }?.cancel()
+        let task = delivery.withLock { delivery in
+            delivery.isStopped = true
+            return delivery.task
+        }
+        task?.cancel()
     }
 
     /// Hands the session what the server does.
