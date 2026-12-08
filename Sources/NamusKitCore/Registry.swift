@@ -1,0 +1,47 @@
+/// Collects what kits add at start-up, such as wipe steps, settings sections or background tasks, for the app to read.
+///
+/// A kit never needs to know the app or the kits above it: it adds its entries, and whoever needs entries of a type
+/// reads them back. Entries are kept per type, in the order they were added, and identified within their type by
+/// their `id`.
+///
+/// ```swift
+/// extension MessageStore {
+///     func register(into registry: inout Registry) {
+///         registry.add(DataWipe.Step("messages") { try await self.removeAll() })
+///     }
+/// }
+///
+/// var registry = Registry()
+/// messageStore.register(into: &registry)
+/// let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: settings)
+/// ```
+///
+/// A registry is a value: build it once at start-up, then hand out copies.
+public struct Registry: Sendable {
+    /// The entries of each type, as an array of that type.
+    private var lists: [ObjectIdentifier: any Sendable] = [:]
+
+    /// Creates an empty registry.
+    public init() {}
+
+    /// Adds an entry after the others of its type.
+    ///
+    /// An entry with the same type and ID is replaced where it is: a later registration overrides an earlier one
+    /// without changing the order.
+    public mutating func add<Entry: Identifiable & Sendable>(_ entry: Entry) {
+        let key = ObjectIdentifier(Entry.self)
+        // Taken out of the dictionary first, so the array is changed in place rather than copied.
+        var list = lists.removeValue(forKey: key) as? [Entry] ?? []
+        if let index = list.firstIndex(where: { $0.id == entry.id }) {
+            list[index] = entry
+        } else {
+            list.append(entry)
+        }
+        lists[key] = list
+    }
+
+    /// The entries of one type, in the order they were added; empty when none were.
+    public func entries<Entry: Identifiable & Sendable>(of type: Entry.Type = Entry.self) -> [Entry] {
+        lists[ObjectIdentifier(type)] as? [Entry] ?? []
+    }
+}
