@@ -142,6 +142,12 @@ struct FrameTests {
         #expect(throws: WireError.nonCanonical) { try decoder.decode(Data([0x81, 0x00, 0xAA])) }
     }
 
+    @Test func refusesALengthBeyondInt() {
+        var decoder = FrameDecoder(format: FrameFormat(maximumPayloadLength: 100, lengthPrefix: .uint64))
+        #expect(throws: WireError.valueOutOfRange) { try decoder.decode(Data(repeating: 0xFF, count: 8)) }
+        #expect(throws: WireError.valueOutOfRange) { try decoder.finish() }
+    }
+
     @Test func refusesAVarintLengthThatNeverEnds() {
         var decoder = FrameDecoder(format: FrameFormat(maximumPayloadLength: 100, lengthPrefix: .leb128))
         #expect(throws: WireError.valueOutOfRange) { try decoder.decode(Data(repeating: 0x80, count: 10)) }
