@@ -2,6 +2,8 @@ import Foundation
 
 // The shared seams every kit codes against. Kits receive these through their initialisers; nothing in NamusKit
 // reaches for a global or a singleton. NamusKitCore ships the real implementations and in-memory ones for tests.
+// Code that logs takes a `Log` (Log.swift), `.disabled` by default, never a `LogSink`: the log redacts identifiers,
+// summarises errors, skips levels below its minimum and dates entries; a sink only receives what it builds.
 // Keep these signatures stable: every other kit is written against them.
 
 /// How important a log entry is.
@@ -21,7 +23,7 @@ public enum LogLevel: Int, Sendable, Comparable, CaseIterable {
     public static func < (lhs: LogLevel, rhs: LogLevel) -> Bool { lhs.rawValue < rhs.rawValue }
 }
 
-/// One log entry. `message` must never carry secrets or personal data; pass identifiers through `redacted`.
+/// One log entry, as a ``Log`` builds it for its sink. `message` never carries secrets or personal data.
 public struct LogEntry: Sendable, Equatable {
     /// How important the entry is.
     public var level: LogLevel
@@ -42,6 +44,9 @@ public struct LogEntry: Sendable, Equatable {
 }
 
 /// Where log entries go: the system log, memory for tests, a file, or several of these at once.
+///
+/// Code that logs doesn't write to a sink: it takes a ``Log``, which builds each entry and hands it to the log's sink.
+/// Implement a sink to send entries somewhere new.
 public protocol LogSink: Sendable {
     /// Takes one entry. Called on the thread that logged it, so it must be quick and must not log itself.
     func record(_ entry: LogEntry)

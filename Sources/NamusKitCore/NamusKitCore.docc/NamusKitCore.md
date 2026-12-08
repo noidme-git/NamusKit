@@ -45,6 +45,24 @@ let log = Log(
 log.info("Started on \(redacted: deviceID)")
 ```
 
+Give code that logs, a kit's types included, a ``Log`` through its initialiser, with ``Log/disabled`` as the default.
+It writes under a category of its own on a copy, and never takes a ``LogSink``, so every entry passes through the
+log's redactor, error summaries, minimum level and clock:
+
+```swift
+public struct Uploader {
+    private let log: Log
+
+    public init(log: Log = .disabled) {
+        var log = log
+        log.category = "uploads"
+        self.log = log
+    }
+}
+
+let uploader = Uploader(log: log)
+```
+
 Collect what each part of the app adds, then finish any wipe the app was closed during, before anything else starts:
 
 ```swift
