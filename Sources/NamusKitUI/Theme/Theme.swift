@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A complete design system made from a ``Brand``: a palette for every appearance, and the brand's type.
 ///
-/// Make a theme once, keep it, and install it at the root of each scene with ``SwiftUICore/View/theme(_:)``. Views
+/// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below read it from the environment:
 ///
 /// ```swift
@@ -98,7 +98,7 @@ public struct Theme: Sendable, Equatable {
 // MARK: - The environment
 
 extension EnvironmentValues {
-    /// The theme installed above this view with ``SwiftUICore/View/theme(_:)``, or ``Theme/standard``.
+    /// The theme installed above this view with `.theme(_:)`, or ``Theme/standard``.
     public internal(set) var theme: Theme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }

@@ -38,12 +38,22 @@ public struct ToneColors<Value> {
 
     /// The tone's colours, each transformed.
     public func map<Result>(_ transform: (Value) -> Result) -> ToneColors<Result> {
-        ToneColors<Result>(fill: transform(fill), onFill: transform(onFill), surface: transform(surface), text: transform(text))
+        ToneColors<Result>(
+            fill: transform(fill),
+            onFill: transform(onFill),
+            surface: transform(surface),
+            text: transform(text)
+        )
     }
 
     /// Pairs each colour with the same colour of `other`.
     func zip<Other>(_ other: ToneColors<Other>) -> ToneColors<(Value, Other)> {
-        ToneColors<(Value, Other)>(fill: (fill, other.fill), onFill: (onFill, other.onFill), surface: (surface, other.surface), text: (text, other.text))
+        ToneColors<(Value, Other)>(
+            fill: (fill, other.fill),
+            onFill: (onFill, other.onFill),
+            surface: (surface, other.surface),
+            text: (text, other.text)
+        )
     }
 }
 

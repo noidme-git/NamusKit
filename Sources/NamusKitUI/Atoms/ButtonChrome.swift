@@ -9,7 +9,12 @@ enum ButtonColors {
     }
 
     /// A filled button's colours (`isProminent`), or a tinted one's. Disabled buttons are neutral.
-    static func colors<Value>(isProminent: Bool, tone: Tone, isEnabled: Bool, in palette: Palette<Value>) -> (fill: Value, label: Value) {
+    static func colors<Value>(
+        isProminent: Bool,
+        tone: Tone,
+        isEnabled: Bool,
+        in palette: Palette<Value>
+    ) -> (fill: Value, label: Value) {
         guard isEnabled else {
             return (palette.fill, palette.secondaryText)
         }

@@ -27,7 +27,7 @@ public struct Appearance: Sendable, Hashable, CaseIterable, CustomStringConverti
         .light,
         .dark,
         Appearance(colorScheme: .light, contrast: .increased),
-        Appearance(colorScheme: .dark, contrast: .increased),
+        Appearance(colorScheme: .dark, contrast: .increased)
     ]
 
     /// The appearance in words, such as `dark, increased contrast`.

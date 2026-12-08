@@ -30,21 +30,31 @@ struct GlassSurfaceStyleTests {
         #expect(GlassSurfaceStyle.regular.dimmed(requested).dimming == kept)
     }
 
-    typealias Rendering = GlassSurfaceStyle.Rendering
+    /// A style, the settings it's drawn with, and what it draws.
+    struct RenderingCase {
+        var style: GlassSurfaceStyle
+        var reduceTransparency = false
+        var contrast = ColorSchemeContrast.standard
+        var rendering: GlassSurfaceStyle.Rendering
+    }
 
     @Test("Glass follows Reduce Transparency and Increase Contrast", arguments: [
-        (GlassSurfaceStyle.regular, false, ColorSchemeContrast.standard, Rendering.glass(isClear: false, dimming: 0)),
-        (.clear, false, .standard, .glass(isClear: true, dimming: 0.35)),
-        (.clear.dimmed(0.55), false, .standard, .glass(isClear: true, dimming: 0.55)),
-        (.regular.dimmed(0.2), false, .standard, .glass(isClear: false, dimming: 0.2)),
-        (.clear, false, .increased, .glass(isClear: false, dimming: 0)),
-        (.regular, false, .increased, .glass(isClear: false, dimming: 0)),
-        (.regular, true, .standard, .solid),
-        (.clear, true, .standard, .solid),
-        (.clear, true, .increased, .solid),
-        (.regular.tinted().interactive(), true, .standard, .solid),
-    ] as [(GlassSurfaceStyle, Bool, ColorSchemeContrast, Rendering)])
-    func rendering(style: GlassSurfaceStyle, reduceTransparency: Bool, contrast: ColorSchemeContrast, expected: Rendering) {
-        #expect(style.rendering(reduceTransparency: reduceTransparency, contrast: contrast) == expected)
+        RenderingCase(style: .regular, rendering: .glass(isClear: false, dimming: 0)),
+        RenderingCase(style: .clear, rendering: .glass(isClear: true, dimming: 0.35)),
+        RenderingCase(style: .clear.dimmed(0.55), rendering: .glass(isClear: true, dimming: 0.55)),
+        RenderingCase(style: .regular.dimmed(0.2), rendering: .glass(isClear: false, dimming: 0.2)),
+        RenderingCase(style: .clear, contrast: .increased, rendering: .glass(isClear: false, dimming: 0)),
+        RenderingCase(style: .regular, contrast: .increased, rendering: .glass(isClear: false, dimming: 0)),
+        RenderingCase(style: .regular, reduceTransparency: true, rendering: .solid),
+        RenderingCase(style: .clear, reduceTransparency: true, rendering: .solid),
+        RenderingCase(style: .clear, reduceTransparency: true, contrast: .increased, rendering: .solid),
+        RenderingCase(style: .regular.tinted().interactive(), reduceTransparency: true, rendering: .solid)
+    ])
+    func rendering(of testCase: RenderingCase) {
+        let rendering = testCase.style.rendering(
+            reduceTransparency: testCase.reduceTransparency,
+            contrast: testCase.contrast
+        )
+        #expect(rendering == testCase.rendering)
     }
 }

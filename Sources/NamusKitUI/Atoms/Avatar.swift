@@ -53,11 +53,13 @@ public struct Avatar: View {
 
     /// The avatar.
     public var body: some View {
-        let colors = AvatarColors(seed: colorSeed ?? name, appearance: Appearance(colorScheme: colorScheme, contrast: contrast))
+        let appearance = Appearance(colorScheme: colorScheme, contrast: contrast)
+        let colors = AvatarColors(seed: colorSeed ?? name, appearance: appearance)
+        let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
         ZStack {
             Circle()
                 .fill(Color(colors.background))
-            AvatarMark(initials: systemImage == nil ? AvatarColors.initials(from: name) : "", systemImage: systemImage, size: size)
+            AvatarMark(initials: initials, systemImage: systemImage, size: size)
                 .foregroundStyle(Color(colors.foreground))
             if let image {
                 image
@@ -158,6 +160,9 @@ struct AvatarColors: Hashable {
 private extension Character {
     /// Whether the character is drawn as an emoji.
     var isEmoji: Bool {
-        unicodeScalars.contains { $0.properties.isEmojiPresentation } || (unicodeScalars.count > 1 && unicodeScalars.contains { $0.properties.isEmoji })
+        let scalars = unicodeScalars
+        // An emoji either presents as one by default, or is a sequence (a ZWJ family, a flag, a keycap).
+        return scalars.contains { $0.properties.isEmojiPresentation }
+            || (scalars.count > 1 && scalars.contains { $0.properties.isEmoji })
     }
 }

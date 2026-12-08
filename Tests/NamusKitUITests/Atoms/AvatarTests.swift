@@ -17,7 +17,7 @@ struct AvatarTests {
         ("山田太郎", "山"),
         ("राम कुमार", "राकु"),
         ("😀 Party", "😀P"),
-        ("👩‍💻 Team", "👩‍💻T"),
+        ("👩‍💻 Team", "👩‍💻T")
     ])
     func initials(name: String, initials: String) {
         #expect(AvatarColors.initials(from: name) == initials)
@@ -30,7 +30,7 @@ struct AvatarTests {
 
     /// FNV-1a 64-bit values, worked out independently: "" is the offset basis 0xCBF29CE484222325.
     @Test("A seed's hue is FNV-1a modulo 360, the same on every device", arguments: [
-        ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99),
+        ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
     ] as [(String, Double)])
     func knownHues(seed: String, hue: Double) {
         #expect(AvatarColors.hue(for: seed) == hue)
@@ -49,7 +49,7 @@ struct AvatarTests {
         for hue in 0..<360 {
             let colors = AvatarColors(hue: Double(hue), appearance: appearance)
             let ratio = colors.foreground.contrastRatio(with: colors.background)
-            #expect(requirement.isMet(by: ratio), "hue \(hue): \(colors.foreground) on \(colors.background) is \(ratio)")
+            #expect(requirement.isMet(by: ratio), "hue \(hue): \(colors.foreground) on \(colors.background)")
         }
     }
 
@@ -59,14 +59,16 @@ struct AvatarTests {
             let light = AvatarColors(hue: hue, appearance: .light)
             let dark = AvatarColors(hue: hue, appearance: .dark)
             #expect(dark.background.relativeLuminance < light.background.relativeLuminance)
-            #expect(AccentSweep.hueDistance(OKLCH(light.foreground).hue, OKLCH(light.background).hue) < 0.35, "hue \(hue)")
+            let distance = AccentSweep.hueDistance(OKLCH(light.foreground).hue, OKLCH(light.background).hue)
+            #expect(distance < 0.35, "hue \(hue)")
         }
     }
 
     @Test("A seed's colours are the same every time")
     func stable() {
-        #expect(AvatarColors(seed: "Ada Lovelace", appearance: .light) == AvatarColors(seed: "Ada Lovelace", appearance: .light))
-        #expect(AvatarColors(seed: "Ada Lovelace", appearance: .light) == AvatarColors(hue: 166, appearance: .light))
+        let colors = AvatarColors(seed: "Ada Lovelace", appearance: .light)
+        #expect(colors == AvatarColors(seed: "Ada Lovelace", appearance: .light))
+        #expect(colors == AvatarColors(hue: 166, appearance: .light))
     }
 
     @Test("The sizes run from beside text to the top of a profile")

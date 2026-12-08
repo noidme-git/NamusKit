@@ -32,11 +32,16 @@ struct CornerRadiusTests {
         #expect(CornerRadius.scale == [8, 12, 20, 28])
     }
 
-    @Test("A shape inset inside another takes the outer radius less the inset", arguments: [
-        (20, 8, 12), (28, 4, 24), (12, 12, 0), (6, 8, 0),
-    ] as [(CGFloat, CGFloat, CGFloat)])
-    func concentric(outer: CGFloat, inset: CGFloat, radius: CGFloat) {
-        #expect(CornerRadius.concentric(outer: outer, inset: inset) == radius)
+    @Test("A shape inset inside another takes the outer radius less the inset")
+    func concentric() {
+        #expect(CornerRadius.concentric(outer: 20, inset: 8) == 12)
+        #expect(CornerRadius.concentric(outer: 28, inset: 4) == 24)
+    }
+
+    @Test("An inset as large as the radius, or larger, leaves square corners")
+    func concentricNeverNegative() {
+        #expect(CornerRadius.concentric(outer: 12, inset: 12) == 0)
+        #expect(CornerRadius.concentric(outer: 6, inset: 8) == 0)
     }
 }
 
@@ -53,7 +58,7 @@ struct HitAreaTests {
     @Test("A small view's area grows about its centre", arguments: [
         (CGRect(x: 10, y: 10, width: 20, height: 20), CGRect(x: -2, y: -2, width: 44, height: 44)),
         (CGRect(x: 0, y: 0, width: 100, height: 30), CGRect(x: 0, y: -7, width: 100, height: 44)),
-        (CGRect(x: 0, y: 0, width: 30, height: 100), CGRect(x: -7, y: 0, width: 44, height: 100)),
+        (CGRect(x: 0, y: 0, width: 30, height: 100), CGRect(x: -7, y: 0, width: 44, height: 100))
     ] as [(CGRect, CGRect)])
     func grows(rect: CGRect, area: CGRect) {
         #expect(HitArea.area(around: rect, minimum: 44) == area)

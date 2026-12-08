@@ -122,7 +122,11 @@ private struct GlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
 
     /// Content takes the tone's content colour on tinted glass, white on clear glass, the theme's text colour on a
     /// solid surface, and keeps its own colour on regular glass.
-    private func contentStyle(rendering: GlassSurfaceStyle.Rendering, tone: ToneColors<Color>?, palette: Palette<Color>) -> AnyShapeStyle {
+    private func contentStyle(
+        rendering: GlassSurfaceStyle.Rendering,
+        tone: ToneColors<Color>?,
+        palette: Palette<Color>
+    ) -> AnyShapeStyle {
         if let tone {
             return AnyShapeStyle(tone.onFill)
         }

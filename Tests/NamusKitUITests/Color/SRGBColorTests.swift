@@ -20,14 +20,15 @@ struct SRGBColorTests {
     }
 
     @Test("Its description is #RRGGBB, padded and in upper case", arguments: [
-        (0x007AFF, "#007AFF"), (0x00000A, "#00000A"), (0xFFFFFF, "#FFFFFF"), (0x000000, "#000000"), (0xABCDEF, "#ABCDEF"),
+        (0x007AFF, "#007AFF"), (0x00000A, "#00000A"), (0xFFFFFF, "#FFFFFF"), (0x000000, "#000000"),
+        (0xABCDEF, "#ABCDEF")
     ] as [(SRGBColor, String)])
     func description(color: SRGBColor, text: String) {
         #expect(color.description == text)
     }
 
     @Test("Six hex digits parse, with or without a leading #, in either case", arguments: [
-        ("#007AFF", 0x007AFF), ("007aff", 0x007AFF), ("#FfFfFf", 0xFFFFFF), ("000000", 0x000000),
+        ("#007AFF", 0x007AFF), ("007aff", 0x007AFF), ("#FfFfFf", 0xFFFFFF), ("000000", 0x000000)
     ] as [(String, UInt32)])
     func parsesHexText(text: String, hex: UInt32) {
         #expect(SRGBColor(hexString: text)?.hex == hex)
@@ -35,8 +36,9 @@ struct SRGBColorTests {
 
     /// Integer parsing would accept a sign, and Unicode calls fullwidth digits hex digits; neither is a colour.
     @Test("Anything else doesn't parse", arguments: [
-        "", "#", "#12345", "#1234567", "12345", "GGGGGG", "0x07AF", " 007AFF", "007AFF ", "##07AFF", "+07AFF", "#-07AFF",
-        "\u{FF10}07AFF", "\u{0660}\u{0660}7AFF",
+        "", "#", "#12345", "#1234567", "12345", "GGGGGG", "0x07AF", " 007AFF", "007AFF ", "##07AFF",
+        "+07AFF", "#-07AFF",
+        "\u{FF10}07AFF", "\u{0660}\u{0660}7AFF"
     ])
     func refusesOtherText(text: String) {
         #expect(SRGBColor(hexString: text) == nil)
@@ -62,7 +64,7 @@ struct SRGBColorTests {
     /// Known values: #767676 is the lightest grey that reads on white at AA (4.54:1); #777777 is 4.48:1. The
     /// system's blue on white is 4.02:1.
     @Test("Contrast matches WCAG's known values", arguments: [
-        (0x767676, 4.5422), (0x777777, 4.4781), (0x007AFF, 4.0170), (0x808080, 3.9494),
+        (0x767676, 4.5422), (0x777777, 4.4781), (0x007AFF, 4.0170), (0x808080, 3.9494)
     ] as [(SRGBColor, Double)])
     func knownContrast(color: SRGBColor, ratio: Double) {
         #expect(abs(color.contrastRatio(with: .white) - ratio) < 0.0005)
@@ -99,7 +101,7 @@ struct SRGBColorTests {
     }
 
     @Test("A light colour is darkened on light backgrounds until it reads, keeping its hue", arguments: [
-        0xFFD60A, 0x34C759, 0x5AC8FA, 0xFF9500,
+        0xFFD60A, 0x34C759, 0x5AC8FA, 0xFF9500
     ] as [SRGBColor])
     func darkensOnLight(seed: SRGBColor) {
         let backgrounds: [SRGBColor] = [.white, 0xF2F2F7, 0xE5E5EA]

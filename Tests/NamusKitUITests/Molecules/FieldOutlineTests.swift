@@ -2,11 +2,12 @@ import Testing
 @testable import NamusKitUI
 
 struct FieldOutlineTests {
-    @Test("An invalid field shows as invalid even while it's focused", arguments: [
-        (false, false, FieldOutline.idle), (true, false, .focused), (false, true, .invalid), (true, true, .invalid),
-    ] as [(Bool, Bool, FieldOutline)])
-    func state(isFocused: Bool, isInvalid: Bool, outline: FieldOutline) {
-        #expect(FieldOutline(isFocused: isFocused, isInvalid: isInvalid) == outline)
+    @Test("An invalid field shows as invalid even while it's focused")
+    func state() {
+        #expect(FieldOutline(isFocused: false, isInvalid: false) == .idle)
+        #expect(FieldOutline(isFocused: true, isInvalid: false) == .focused)
+        #expect(FieldOutline(isFocused: false, isInvalid: true) == .invalid)
+        #expect(FieldOutline(isFocused: true, isInvalid: true) == .invalid)
     }
 
     @Test("At rest the outline is a hairline; focused or invalid it's wider")
@@ -29,7 +30,8 @@ struct FieldOutlineTests {
         let palette = Theme.standard.palette(for: appearance)
         for outline in [FieldOutline.focused, .invalid] {
             for background in [palette.fill, palette.background, palette.groupedBackground, palette.surface] {
-                #expect(ContrastRequirement.nonText.isMet(by: outline.color(in: palette).contrastRatio(with: background)))
+                let ratio = outline.color(in: palette).contrastRatio(with: background)
+                #expect(ContrastRequirement.nonText.isMet(by: ratio), "\(outline) on \(background) in \(appearance)")
             }
         }
     }

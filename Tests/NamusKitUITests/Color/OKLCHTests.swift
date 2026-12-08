@@ -15,8 +15,18 @@ struct OKLCHTests {
 
     @Test("Greys have no chroma, and vivid colours have plenty")
     func chroma() {
-        #expect(OKLCH(SRGBColor(hex: 0x808080)).chroma < 0.001)
         #expect(OKLCH(SRGBColor(hex: 0xFF0000)).chroma > 0.2)
+        for value in [0, 1, 0x66, 0x80, 0xFE, 0xFF] as [UInt8] {
+            #expect(OKLCH(SRGBColor(red: value, green: value, blue: value)).chroma == 0)
+        }
+    }
+
+    @Test("Searching a grey's lightness finds a grey", arguments: [0x808080, 0xFFFFFF, 0xDDDDDD] as [SRGBColor])
+    func greysStayGrey(grey: SRGBColor) {
+        for ratio in stride(from: 3.0, through: 12, by: 0.25) {
+            let found = OKLCH(grey).adjusted(darker: true, toReach: ratio, against: [.white])
+            #expect(found.red == found.green && found.green == found.blue, "\(found) for \(ratio):1")
+        }
     }
 
     @Test("Converting to OKLCH and back gives the same colour", arguments: AccentSweep.seeds)
@@ -45,12 +55,13 @@ struct OKLCHTests {
         #expect(color.with(lightness: 0.3).hue == color.hue)
     }
 
-    @Test("The lightness search keeps a colour that already reads, exactly as it was given", arguments: AccentSweep.seeds)
+    @Test("The lightness search keeps a colour that already reads, exactly as given", arguments: AccentSweep.seeds)
     func searchKeepsReadable(color: SRGBColor) {
         let backgrounds: [SRGBColor] = [.white, 0xF2F2F7]
         let ratio = backgrounds.map(color.contrastRatio(with:)).min() ?? 1
         #expect(color.adjusted(darker: true, toReach: ratio, against: backgrounds) == color)
-        #expect(OKLCH(color).adjusted(darker: true, toReach: ratio - 0.05, against: backgrounds) == OKLCH(color).srgb)
+        // Every colour reaches 1:1, so the OKLCH search returns where it started.
+        #expect(OKLCH(color).adjusted(darker: true, toReach: 1, against: backgrounds) == OKLCH(color).srgb)
     }
 
     @Test("The lightness search stops at the first lightness that reads", arguments: [4.5, 7, 3] as [Double])

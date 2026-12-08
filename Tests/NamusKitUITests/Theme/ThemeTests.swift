@@ -56,7 +56,7 @@ struct ThemeTests {
             (theme.palette.secondaryText, expected.secondaryText),
             (theme.palette.accent.fill, expected.accent.fill),
             (theme.palette.accent.onFill, expected.accent.onFill),
-            (theme.palette.danger.text, expected.danger.text),
+            (theme.palette.danger.text, expected.danger.text)
         ]
         for (color, srgb) in pairs {
             let resolved = color.resolve(in: environment)

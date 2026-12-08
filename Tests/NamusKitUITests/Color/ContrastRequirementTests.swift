@@ -3,7 +3,7 @@ import NamusKitUI
 
 struct ContrastRequirementTests {
     @Test("The named requirements are WCAG 2.2's minimums", arguments: [
-        (ContrastRequirement.text, 4.5), (.largeText, 3), (.nonText, 3), (.enhancedText, 7), (.enhancedLargeText, 4.5),
+        (ContrastRequirement.text, 4.5), (.largeText, 3), (.nonText, 3), (.enhancedText, 7), (.enhancedLargeText, 4.5)
     ] as [(ContrastRequirement, Double)])
     func wcagValues(requirement: ContrastRequirement, ratio: Double) {
         #expect(requirement.minimumRatio == ratio)
@@ -23,7 +23,7 @@ struct ContrastRequirementTests {
     }
 
     @Test("It reads as WCAG writes it", arguments: [
-        (ContrastRequirement.text, "4.5:1"), (.nonText, "3:1"), (.enhancedText, "7:1"), (5.25, "5.25:1"),
+        (ContrastRequirement.text, "4.5:1"), (.nonText, "3:1"), (.enhancedText, "7:1"), (5.25, "5.25:1")
     ] as [(ContrastRequirement, String)])
     func description(requirement: ContrastRequirement, text: String) {
         #expect(requirement.description == text)

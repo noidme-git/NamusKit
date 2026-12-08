@@ -23,7 +23,8 @@ public struct ContrastFailure: Sendable, Hashable, CustomStringConvertible {
     /// The failure in words.
     public var description: String {
         let measured = (ratio * 100).rounded(.down) / 100
-        var text = "\(foregroundRole) \(foreground) on \(backgroundRole) \(background) is \(measured):1, needs \(requirement)"
+        let pair = "\(foregroundRole) \(foreground) on \(backgroundRole) \(background)"
+        var text = "\(pair) is \(measured):1, needs \(requirement)"
         if let appearance {
             text += " (\(appearance))"
         }
@@ -47,40 +48,68 @@ extension Palette where Value == SRGBColor {
     func contrastFailures(at contrast: ColorSchemeContrast, appearance: Appearance?) -> [ContrastFailure] {
         let text: ContrastRequirement = contrast == .increased ? .enhancedText : .text
         let nonText: ContrastRequirement = contrast == .increased ? .enhancedLargeText : .nonText
-        let neutral: [(String, SRGBColor)] = [
-            ("background", background),
-            ("groupedBackground", groupedBackground),
-            ("surface", surface),
-            ("secondarySurface", secondarySurface),
-            ("fill", fill),
+        let neutralSurfaces = [
+            RoleColor("background", background),
+            RoleColor("groupedBackground", groupedBackground),
+            RoleColor("surface", surface),
+            RoleColor("secondarySurface", secondarySurface),
+            RoleColor("fill", fill)
         ]
-        let tones = Tone.allCases.map { ("\($0)", self[$0]) }
-        let everySurface = neutral + tones.map { ("\($0.0).surface", $0.1.surface) }
+        let toneSurfaces = Tone.allCases.map { RoleColor("\($0).surface", self[$0].surface) }
 
-        var pairs: [(String, SRGBColor, String, SRGBColor, ContrastRequirement)] = []
-        for (backgroundRole, background) in everySurface {
-            pairs.append(("primaryText", primaryText, backgroundRole, background, text))
-            pairs.append(("secondaryText", secondaryText, backgroundRole, background, text))
-            pairs.append(("tertiaryText", tertiaryText, backgroundRole, background, nonText))
+        var pairs: [ContrastPair] = []
+        for surface in neutralSurfaces + toneSurfaces {
+            pairs.append(ContrastPair(RoleColor("primaryText", primaryText), on: surface, needs: text))
+            pairs.append(ContrastPair(RoleColor("secondaryText", secondaryText), on: surface, needs: text))
+            pairs.append(ContrastPair(RoleColor("tertiaryText", tertiaryText), on: surface, needs: nonText))
         }
-        for (name, colors) in tones {
-            pairs.append(("\(name).onFill", colors.onFill, "\(name).fill", colors.fill, text))
-            for (backgroundRole, background) in neutral + [("\(name).surface", colors.surface)] {
-                pairs.append(("\(name).text", colors.text, backgroundRole, background, text))
+        for tone in Tone.allCases {
+            let colors = self[tone]
+            let content = RoleColor("\(tone).onFill", colors.onFill)
+            pairs.append(ContrastPair(content, on: RoleColor("\(tone).fill", colors.fill), needs: text))
+            for surface in neutralSurfaces + [RoleColor("\(tone).surface", colors.surface)] {
+                pairs.append(ContrastPair(RoleColor("\(tone).text", colors.text), on: surface, needs: text))
             }
         }
-        return pairs.compactMap { foregroundRole, foreground, backgroundRole, background, requirement in
-            let ratio = foreground.contrastRatio(with: background)
-            guard !requirement.isMet(by: ratio) else { return nil }
-            return ContrastFailure(
-                foregroundRole: foregroundRole,
-                backgroundRole: backgroundRole,
-                foreground: foreground,
-                background: background,
-                ratio: ratio,
-                requirement: requirement,
-                appearance: appearance
-            )
-        }
+        return pairs.compactMap { $0.failure(in: appearance) }
+    }
+}
+
+/// A palette colour and the name of its role.
+private struct RoleColor {
+    let role: String
+    let color: SRGBColor
+
+    init(_ role: String, _ color: SRGBColor) {
+        self.role = role
+        self.color = color
+    }
+}
+
+/// A foreground on a background, and the contrast it needs there.
+private struct ContrastPair {
+    let foreground: RoleColor
+    let background: RoleColor
+    let requirement: ContrastRequirement
+
+    init(_ foreground: RoleColor, on background: RoleColor, needs requirement: ContrastRequirement) {
+        self.foreground = foreground
+        self.background = background
+        self.requirement = requirement
+    }
+
+    /// The failure, if the pair reads with less contrast than it needs.
+    func failure(in appearance: Appearance?) -> ContrastFailure? {
+        let ratio = foreground.color.contrastRatio(with: background.color)
+        guard !requirement.isMet(by: ratio) else { return nil }
+        return ContrastFailure(
+            foregroundRole: foreground.role,
+            backgroundRole: background.role,
+            foreground: foreground.color,
+            background: background.color,
+            ratio: ratio,
+            requirement: requirement,
+            appearance: appearance
+        )
     }
 }

@@ -58,7 +58,8 @@ public struct SRGBColor: Sendable, Hashable, CustomStringConvertible, Expressibl
 
     /// The colour as `#RRGGBB`.
     public var description: String {
-        "#" + String(hex, radix: 16, uppercase: true).leftPadded(to: 6)
+        let digits = String(hex, radix: 16, uppercase: true)
+        return "#" + String(repeating: "0", count: 6 - digits.count) + digits
     }
 
     /// White, `#FFFFFF`.
@@ -73,16 +74,16 @@ public struct SRGBColor: Sendable, Hashable, CustomStringConvertible, Expressibl
 extension SRGBColor {
     /// The colour's relative luminance as WCAG 2.2 defines it: 0 for black, 1 for white.
     public var relativeLuminance: Double {
-        let (red, green, blue) = linearComponents
-        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        let linear = self.linear
+        return 0.2126 * linear.red + 0.7152 * linear.green + 0.0722 * linear.blue
     }
 
     /// The WCAG 2.2 contrast ratio between this colour and `other`, from 1 (none) to 21 (black on white).
     ///
     /// The ratio is symmetric: which colour is the text and which is its background doesn't matter.
     public func contrastRatio(with other: SRGBColor) -> Double {
-        let (lighter, darker) = (max(relativeLuminance, other.relativeLuminance), min(relativeLuminance, other.relativeLuminance))
-        return (lighter + 0.05) / (darker + 0.05)
+        let luminances = (relativeLuminance, other.relativeLuminance)
+        return (max(luminances.0, luminances.1) + 0.05) / (min(luminances.0, luminances.1) + 0.05)
     }
 
     /// This colour drawn at `opacity` over an opaque `background`, as one opaque colour.
@@ -96,7 +97,11 @@ extension SRGBColor {
         func mix(_ top: UInt8, _ bottom: UInt8) -> UInt8 {
             UInt8((Double(top) * opacity + Double(bottom) * (1 - opacity)).rounded())
         }
-        return SRGBColor(red: mix(red, background.red), green: mix(green, background.green), blue: mix(blue, background.blue))
+        return SRGBColor(
+            red: mix(red, background.red),
+            green: mix(green, background.green),
+            blue: mix(blue, background.blue)
+        )
     }
 
     /// This colour, made lighter or darker in its own hue until it meets `requirement` against every one of
@@ -117,8 +122,8 @@ extension SRGBColor {
     }
 
     /// This colour itself if it already reaches `ratio` against every background; otherwise the nearest lightness of
-    /// its hue, darker or lighter, that does. Returning `self` keeps a colour that reads exactly as it was given, where
-    /// a trip through OKLCH could round a channel by one.
+    /// its hue, darker or lighter, that does. Returning `self` keeps a colour that reads exactly as it was given,
+    /// where a trip through OKLCH could round a channel by one.
     func adjusted(darker: Bool, toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
         if backgrounds.allSatisfy({ contrastRatio(with: $0) >= ratio }) {
             return self
@@ -126,9 +131,9 @@ extension SRGBColor {
         return OKLCH(self).adjusted(darker: darker, toReach: ratio, against: backgrounds)
     }
 
-    /// The components with sRGB's transfer function removed, from 0 to 1.
-    var linearComponents: (red: Double, green: Double, blue: Double) {
-        (Self.linear(red), Self.linear(green), Self.linear(blue))
+    /// The components with sRGB's transfer function removed.
+    var linear: LinearRGB {
+        LinearRGB(red: Self.linearize(red), green: Self.linearize(green), blue: Self.linearize(blue))
     }
 
     /// The colour as SwiftUI resolves colours: in sRGB, fully opaque.
@@ -136,9 +141,31 @@ extension SRGBColor {
         Color.Resolved(colorSpace: .sRGB, red: Float(red) / 255, green: Float(green) / 255, blue: Float(blue) / 255)
     }
 
-    private static func linear(_ component: UInt8) -> Double {
+    private static func linearize(_ component: UInt8) -> Double {
         let value = Double(component) / 255
         return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    }
+}
+
+/// A colour's sRGB components without the transfer function: proportional to light, from 0 to 1 inside the gamut.
+struct LinearRGB: Hashable {
+    var red: Double
+    var green: Double
+    var blue: Double
+
+    /// Whether every component is inside 0...1, within `tolerance`.
+    func isInGamut(tolerance: Double = 0.0001) -> Bool {
+        [red, green, blue].allSatisfy { $0 >= -tolerance && $0 <= 1 + tolerance }
+    }
+
+    /// The nearest 8-bit sRGB colour: components clamped to 0...1, encoded and rounded.
+    var srgb: SRGBColor {
+        func encode(_ value: Double) -> UInt8 {
+            let value = min(max(value, 0), 1)
+            let gamma = value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1 / 2.4) - 0.055
+            return UInt8((gamma * 255).rounded())
+        }
+        return SRGBColor(red: encode(red), green: encode(green), blue: encode(blue))
     }
 }
 
@@ -146,11 +173,5 @@ extension Color {
     /// A SwiftUI colour that draws `color` exactly, in sRGB, in every appearance.
     public init(_ color: SRGBColor) {
         self.init(.sRGB, red: Double(color.red) / 255, green: Double(color.green) / 255, blue: Double(color.blue) / 255)
-    }
-}
-
-private extension String {
-    func leftPadded(to length: Int) -> String {
-        count >= length ? self : String(repeating: "0", count: length - count) + self
     }
 }

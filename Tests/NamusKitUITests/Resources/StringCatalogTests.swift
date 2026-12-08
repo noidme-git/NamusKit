@@ -46,14 +46,18 @@ struct StringCatalogTests {
             for (language, localization) in entry.localizations {
                 let value = localization.stringUnit.value
                 #expect(value.isEmpty == false, "\(key) in \(language)")
-                #expect(value.components(separatedBy: "%lld").count == key.components(separatedBy: "%lld").count, "\(key) in \(language)")
+                let placeholders = value.components(separatedBy: "%lld").count - 1
+                #expect(placeholders == key.components(separatedBy: "%lld").count - 1, "\(key) in \(language)")
             }
         }
     }
 
     @Test(
         "A built kit carries its translations",
-        .enabled(if: Self.bundleHasCompiledStrings, "Only builds that compile String Catalogs (Xcode, SwiftPM's default build system) ship translations")
+        .enabled(
+            if: Self.bundleHasCompiledStrings,
+            "Only builds that compile String Catalogs (Xcode, SwiftPM's default build system) ship translations"
+        )
     )
     func builtTranslations() throws {
         let path = try #require(Bundle.module.path(forResource: "hi", ofType: "lproj"))

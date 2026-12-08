@@ -16,7 +16,9 @@ struct ContrastFailureTests {
         var palette = readable
         palette.secondaryText = palette.fill
         let failures = palette.contrastFailures()
-        let failure = try #require(failures.first { $0.foregroundRole == "secondaryText" && $0.backgroundRole == "fill" })
+        let failure = try #require(
+            failures.first { $0.foregroundRole == "secondaryText" && $0.backgroundRole == "fill" }
+        )
         #expect(failure.foreground == palette.fill)
         #expect(failure.background == palette.fill)
         #expect(failure.ratio == 1)

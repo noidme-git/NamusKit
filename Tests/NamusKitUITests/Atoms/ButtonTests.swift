@@ -39,9 +39,12 @@ struct ButtonColorsTests {
             for tone in Tone.allCases {
                 for isProminent in [true, false] {
                     for isEnabled in [true, false] {
-                        let colors = ButtonColors.colors(isProminent: isProminent, tone: tone, isEnabled: isEnabled, in: palette)
+                        let colors = ButtonColors.colors(
+                            isProminent: isProminent, tone: tone, isEnabled: isEnabled, in: palette
+                        )
                         let ratio = colors.label.contrastRatio(with: colors.fill)
-                        #expect(requirement.isMet(by: ratio), "\(accent) \(tone) prominent: \(isProminent) enabled: \(isEnabled): \(ratio)")
+                        let button = "\(accent) \(tone), prominent: \(isProminent), enabled: \(isEnabled)"
+                        #expect(requirement.isMet(by: ratio), "\(button): \(ratio)")
                     }
                 }
             }
@@ -62,7 +65,7 @@ struct ButtonMetricsTests {
     }
 
     @Test("Labels use text styles, so they follow Dynamic Type", arguments: zip(ButtonMetricsTests.sizes, [
-        .caption, .subheadline, .body, .body, .title3,
+        .caption, .subheadline, .body, .body, .title3
     ] as [Font.TextStyle]))
     func textStyles(size: ControlSize, style: Font.TextStyle) {
         #expect(ButtonMetrics(size).textStyle == style)

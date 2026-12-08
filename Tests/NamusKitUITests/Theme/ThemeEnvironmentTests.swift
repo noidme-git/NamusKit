@@ -93,12 +93,13 @@ private struct ProbeView: View {
     @Environment(\.font) private var font
 
     var body: some View {
-        let _ = record()
-        Text(verbatim: "Probe")
+        Text(verbatim: record())
     }
 
-    private func record() {
+    /// Records what the view was given, and returns its text.
+    private func record() -> String {
         probe.theme = theme
         probe.font = font
+        return "Probe"
     }
 }

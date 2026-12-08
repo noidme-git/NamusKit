@@ -35,6 +35,14 @@ struct PaletteGeneratorTests {
         #expect(dark.separator == 0x5A5A5E)
     }
 
+    @Test("The neutral text colours are true greys", arguments: Appearance.allCases)
+    func neutralGreys(appearance: Appearance) {
+        let palette = Theme.standard.palette(for: appearance)
+        for grey in [palette.primaryText, palette.secondaryText, palette.tertiaryText] {
+            #expect(grey.red == grey.green && grey.green == grey.blue, "\(grey) in \(appearance)")
+        }
+    }
+
     @Test("Every pair of the standard theme reads, in every appearance")
     func standardReads() {
         let failures = Theme.standard.contrastFailures()
@@ -45,7 +53,7 @@ struct PaletteGeneratorTests {
     func anyAccentReads(accent: SRGBColor) {
         for tintsSurfaces in [false, true] {
             let failures = Theme(brand: Brand(accent: accent, tintsSurfaces: tintsSurfaces)).contrastFailures()
-            #expect(failures.isEmpty, "tinted: \(tintsSurfaces), \(failures.count) failures; first: \(failures.prefix(3))")
+            #expect(failures.isEmpty, "tinted: \(tintsSurfaces); the first failures: \(failures.prefix(3))")
         }
     }
 
@@ -56,7 +64,7 @@ struct PaletteGeneratorTests {
     }
 
     @Test("An accent that already carries white text is kept exactly", arguments: [
-        0x0050A0, 0x8B0000, 0x1B5E20, 0x5B4BEB,
+        0x0050A0, 0x8B0000, 0x1B5E20, 0x5B4BEB
     ] as [SRGBColor])
     func keepsAReadableAccent(accent: SRGBColor) throws {
         try #require(accent.contrastRatio(with: .white) >= 4.5 + PaletteGenerator.margin)
@@ -75,7 +83,7 @@ struct PaletteGeneratorTests {
     }
 
     @Test("A bright accent keeps its brightness and carries dark content", arguments: [
-        0xFFD60A, 0x84CC16, 0xFF9500, 0x5AC8FA,
+        0xFFD60A, 0x84CC16, 0xFF9500, 0x5AC8FA
     ] as [SRGBColor])
     func keepsABrightAccent(accent: SRGBColor) throws {
         try #require(accent.contrastRatio(with: .white) < PaletteGenerator.lightSeedThreshold)
@@ -86,7 +94,7 @@ struct PaletteGeneratorTests {
     }
 
     @Test("A near-white or grey accent becomes a grey that stands out on white", arguments: [
-        0xFFFFFF, 0xF2F2F2, 0xDDDDDD,
+        0xFFFFFF, 0xF2F2F2, 0xDDDDDD
     ] as [SRGBColor])
     func greyAccent(accent: SRGBColor) {
         let light = Theme(brand: Brand(accent: accent)).palette(for: .light)
@@ -94,7 +102,7 @@ struct PaletteGeneratorTests {
         #expect(light.accent.fill.contrastRatio(with: light.background) >= 4.5)
     }
 
-    @Test("In dark appearances, fills carry dark content and stand out from the background", arguments: AccentSweep.seeds)
+    @Test("In the dark, fills carry dark content and stand out from the background", arguments: AccentSweep.seeds)
     func darkFills(accent: SRGBColor) {
         for appearance in [Appearance.dark, Appearance(colorScheme: .dark, contrast: .increased)] {
             let palette = Theme(brand: Brand(accent: accent)).palette(for: appearance)
@@ -110,7 +118,8 @@ struct PaletteGeneratorTests {
     func increasedContrastReachesAAA() {
         for colorScheme in [ColorScheme.light, .dark] {
             let palette = Theme.standard.palette(for: Appearance(colorScheme: colorScheme, contrast: .increased))
-            for surface in [palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface, palette.fill] {
+            let surfaces = [palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface]
+            for surface in surfaces + [palette.fill] {
                 #expect(palette.secondaryText.contrastRatio(with: surface) >= 7)
                 #expect(palette.accent.text.contrastRatio(with: surface) >= 7)
                 #expect(palette.tertiaryText.contrastRatio(with: surface) >= 4.5)
@@ -133,7 +142,8 @@ struct PaletteGeneratorTests {
             for surface in [surfaces.background, surfaces.groupedBackground, surfaces.fill] {
                 #expect(OKLCH(surface).chroma > 0.003, "\(surface) in \(appearance)")
             }
-            #expect(AccentSweep.hueDistance(OKLCH(surfaces.fill).hue, OKLCH(violet).hue) < 0.3, "\(surfaces.fill) in \(appearance)")
+            let distance = AccentSweep.hueDistance(OKLCH(surfaces.fill).hue, OKLCH(violet).hue)
+            #expect(distance < 0.3, "\(surfaces.fill) in \(appearance)")
             #expect(neutral.palette(for: appearance).background == Theme.standard.palette(for: appearance).background)
         }
     }

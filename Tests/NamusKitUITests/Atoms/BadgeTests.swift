@@ -2,19 +2,26 @@ import Testing
 @testable import NamusKitUI
 
 struct BadgeTests {
+    /// A count, the largest the badge shows, and what it shows.
+    struct CountCase {
+        var count: Int
+        var maximum = 99
+        var shown: BadgeCount
+    }
+
     @Test("A count badge shows nothing, the count, or the maximum with a plus sign", arguments: [
-        (0, 99, BadgeCount.hidden),
-        (-3, 99, .hidden),
-        (1, 99, .exact(1)),
-        (99, 99, .exact(99)),
-        (100, 99, .overflow(maximum: 99)),
-        (12_345, 99, .overflow(maximum: 99)),
-        (9, 9, .exact(9)),
-        (10, 9, .overflow(maximum: 9)),
-        (Int.max, 999, .overflow(maximum: 999)),
-    ] as [(Int, Int, BadgeCount)])
-    func counts(count: Int, maximum: Int, shown: BadgeCount) {
-        #expect(BadgeCount(count: count, maximum: maximum) == shown)
+        CountCase(count: 0, shown: .hidden),
+        CountCase(count: -3, shown: .hidden),
+        CountCase(count: 1, shown: .exact(1)),
+        CountCase(count: 99, shown: .exact(99)),
+        CountCase(count: 100, shown: .overflow(maximum: 99)),
+        CountCase(count: 12_345, shown: .overflow(maximum: 99)),
+        CountCase(count: 9, maximum: 9, shown: .exact(9)),
+        CountCase(count: 10, maximum: 9, shown: .overflow(maximum: 9)),
+        CountCase(count: Int.max, maximum: 999, shown: .overflow(maximum: 999))
+    ])
+    func counts(of testCase: CountCase) {
+        #expect(BadgeCount(count: testCase.count, maximum: testCase.maximum) == testCase.shown)
     }
 
     @Test("A maximum below 1 is treated as 1")

@@ -12,14 +12,7 @@ import SwiftUI
 public struct IconButton: View {
     /// How an icon button is drawn.
     public struct Variant: Sendable, Hashable {
-        enum Kind: Hashable {
-            case plain
-            case primary
-            case secondary
-            case glass(GlassSurfaceStyle)
-        }
-
-        let kind: Kind
+        let kind: IconButtonKind
 
         /// The symbol alone, in the tone's text colour.
         public static let plain = Variant(kind: .plain)
@@ -60,7 +53,9 @@ public struct IconButton: View {
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(titleKey), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action)
+        self.init(
+            title: Text(titleKey), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action
+        )
     }
 
     /// Creates an icon button named by a string that isn't localized.
@@ -73,10 +68,19 @@ public struct IconButton: View {
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
-        self.init(title: Text(title), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action)
+        self.init(
+            title: Text(title), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action
+        )
     }
 
-    private init(title: Text, systemImage: String, variant: Variant, tone: Tone, role: ButtonRole?, action: @escaping () -> Void) {
+    private init(
+        title: Text,
+        systemImage: String,
+        variant: Variant,
+        tone: Tone,
+        role: ButtonRole?,
+        action: @escaping () -> Void
+    ) {
         self.title = title
         self.systemImage = systemImage
         self.variant = variant
@@ -98,6 +102,14 @@ public struct IconButton: View {
         .buttonStyle(IconButtonStyle(variant: variant, tone: tone))
         .help(title)
     }
+}
+
+/// What an icon button's circle is drawn in.
+enum IconButtonKind: Hashable {
+    case plain
+    case primary
+    case secondary
+    case glass(GlassSurfaceStyle)
 }
 
 /// The circle's diameter at each control size, before Dynamic Type.
@@ -157,12 +169,13 @@ private struct IconButtonChrome: View {
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
         case .plain, .primary, .secondary:
             let colors = solidColors
+            let isSettling = configuration.isPressed && variant != .plain
             symbol
                 .foregroundStyle(colors.label)
                 .background(colors.fill, in: Circle())
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-                .scaleEffect(ButtonPress.scale(isPressed: configuration.isPressed && variant != .plain, reduceMotion: reduceMotion))
+                .scaleEffect(ButtonPress.scale(isPressed: isSettling, reduceMotion: reduceMotion))
                 .animation(Motion.quick.animation(reduceMotion: reduceMotion), value: configuration.isPressed)
         }
     }

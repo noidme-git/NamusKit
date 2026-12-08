@@ -18,40 +18,52 @@ struct OKLCH: Hashable {
         self.hue = hue
     }
 
+    /// The colour in OKLCH. The long, medium and short cone responses come from linear sRGB, then OKLab from their
+    /// cube roots, then chroma and hue from OKLab's a and b. A grey has no chroma and no hue: the matrices would
+    /// leave a trace of both, enough to tip a channel's rounding when the grey's lightness is searched.
     init(_ color: SRGBColor) {
-        let (red, green, blue) = color.linearComponents
-        let l = cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
-        let m = cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
-        let s = cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
-        let labL = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
-        let labA = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
-        let labB = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
-        lightness = labL
+        let rgb = color.linear
+        guard color.red != color.green || color.green != color.blue else {
+            lightness = cbrt(rgb.red)
+            chroma = 0
+            hue = 0
+            return
+        }
+        let long = cbrt(0.4122214708 * rgb.red + 0.5363325363 * rgb.green + 0.0514459929 * rgb.blue)
+        let medium = cbrt(0.2119034982 * rgb.red + 0.6806995451 * rgb.green + 0.1073969566 * rgb.blue)
+        let short = cbrt(0.0883024619 * rgb.red + 0.2817188376 * rgb.green + 0.6299787005 * rgb.blue)
+        let labA = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short
+        let labB = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short
+        lightness = 0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short
         chroma = (labA * labA + labB * labB).squareRoot()
         hue = atan2(labB, labA)
     }
 
     /// This colour with another lightness or chroma, clamped to valid values; the hue is kept.
     func with(lightness: Double? = nil, chroma: Double? = nil) -> OKLCH {
-        OKLCH(lightness: min(max(lightness ?? self.lightness, 0), 1), chroma: max(chroma ?? self.chroma, 0), hue: hue)
+        OKLCH(
+            lightness: min(max(lightness ?? self.lightness, 0), 1),
+            chroma: max(chroma ?? self.chroma, 0),
+            hue: hue
+        )
     }
 
     /// The nearest sRGB colour: chroma is reduced, by bisection, until the colour is inside the gamut.
     var srgb: SRGBColor {
-        if let exact = Self.srgb(lightness: lightness, chroma: chroma, hue: hue) {
-            return exact
+        if linear.isInGamut() {
+            return linear.srgb
         }
         var inside = 0.0
         var outside = chroma
         for _ in 0..<20 {
             let middle = (inside + outside) / 2
-            if Self.srgb(lightness: lightness, chroma: middle, hue: hue) != nil {
+            if with(chroma: middle).linear.isInGamut() {
                 inside = middle
             } else {
                 outside = middle
             }
         }
-        return Self.srgb(lightness: lightness, chroma: inside, hue: hue) ?? Self.clamped(lightness: lightness, hue: hue)
+        return with(chroma: inside).linear.srgb
     }
 
     /// The colour at the lightness nearest this one's, moving darker or lighter, that reaches `ratio` against every
@@ -86,39 +98,19 @@ struct OKLCH: Hashable {
         return result
     }
 
-    /// The linear sRGB components of an OKLCH colour; values outside 0...1 are out of gamut.
-    private static func linear(lightness: Double, chroma: Double, hue: Double) -> (Double, Double, Double) {
-        let a = chroma * cos(hue)
-        let b = chroma * sin(hue)
-        let l = pow(lightness + 0.3963377774 * a + 0.2158037573 * b, 3)
-        let m = pow(lightness - 0.1055613458 * a - 0.0638541728 * b, 3)
-        let s = pow(lightness - 0.0894841775 * a - 1.2914855480 * b, 3)
-        return (
-            4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-            -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-            -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    /// The colour in linear sRGB, which may be outside the gamut: OKLab from chroma and hue, the cone responses
+    /// from OKLab, then linear sRGB from the cubed responses.
+    private var linear: LinearRGB {
+        let labA = chroma * cos(hue)
+        let labB = chroma * sin(hue)
+        let long = pow(lightness + 0.3963377774 * labA + 0.2158037573 * labB, 3)
+        let medium = pow(lightness - 0.1055613458 * labA - 0.0638541728 * labB, 3)
+        let short = pow(lightness - 0.0894841775 * labA - 1.2914855480 * labB, 3)
+        return LinearRGB(
+            red: 4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+            green: -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+            blue: -0.0041960863 * long - 0.7034186147 * medium + 1.7076147010 * short
         )
-    }
-
-    private static func srgb(lightness: Double, chroma: Double, hue: Double) -> SRGBColor? {
-        let (red, green, blue) = linear(lightness: lightness, chroma: chroma, hue: hue)
-        let tolerance = 0.0001
-        guard [red, green, blue].allSatisfy({ $0 >= -tolerance && $0 <= 1 + tolerance }) else { return nil }
-        return pack(red, green, blue)
-    }
-
-    private static func clamped(lightness: Double, hue: Double) -> SRGBColor {
-        let (red, green, blue) = linear(lightness: lightness, chroma: 0, hue: hue)
-        return pack(red, green, blue)
-    }
-
-    private static func pack(_ red: Double, _ green: Double, _ blue: Double) -> SRGBColor {
-        func encode(_ value: Double) -> UInt8 {
-            let value = min(max(value, 0), 1)
-            let gamma = value <= 0.0031308 ? 12.92 * value : 1.055 * pow(value, 1 / 2.4) - 0.055
-            return UInt8((gamma * 255).rounded())
-        }
-        return SRGBColor(red: encode(red), green: encode(green), blue: encode(blue))
     }
 }
 

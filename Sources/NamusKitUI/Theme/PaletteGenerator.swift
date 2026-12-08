@@ -2,10 +2,10 @@ import Foundation
 
 /// Works out a palette from a brand, for one appearance.
 ///
-/// The surfaces are the system's neutral greys, or a faint wash of the accent's hue. Text colours start from a
-/// grey and move darker (light) or lighter (dark) until they read on every surface and fill. Each tone takes its seed
-/// colour as its fill, moved only as far as its content colour needs, and derives its quiet surface and its text
-/// colour from the same hue. Targets carry a small margin over WCAG's minimums, so other tools' rounding agrees.
+/// The surfaces are the system's neutral greys, or a faint wash of the accent's hue. Each tone takes its seed colour
+/// as its fill, moved only as far as its content colour needs, and derives a quiet surface and a text colour from the
+/// same hue. Text colours start from a grey and move darker (light) or lighter (dark) until they read on every
+/// surface, fill and tone surface. Targets carry a small margin over WCAG's minimums, so other tools' rounding agrees.
 enum PaletteGenerator {
     /// The margin each target carries over its WCAG minimum.
     static let margin = 0.05
@@ -23,21 +23,26 @@ enum PaletteGenerator {
 
     static func palette(for brand: Brand, in appearance: Appearance) -> Palette<SRGBColor> {
         let isDark = appearance.isDark
-        let text = (appearance.isIncreasedContrast ? ContrastRequirement.enhancedText : .text).minimumRatio + margin
-        let nonText = (appearance.isIncreasedContrast ? ContrastRequirement.enhancedLargeText : .nonText).minimumRatio + margin
+        let isIncreased = appearance.isIncreasedContrast
+        let text = (isIncreased ? ContrastRequirement.enhancedText : .text).minimumRatio + margin
+        let nonText = (isIncreased ? ContrastRequirement.enhancedLargeText : .nonText).minimumRatio + margin
         let wash = brand.tintsSurfaces ? HueWash(OKLCH(brand.accent)) : .neutral
         let surfaces = brand.tintsSurfaces
-            ? Surfaces.tinted(wash, isDark: isDark, increasedContrast: appearance.isIncreasedContrast)
-            : Surfaces.neutral(isDark: isDark, increasedContrast: appearance.isIncreasedContrast)
-
-        var toneSurfaces: [Tone: SRGBColor] = [:]
-        for tone in Tone.allCases {
-            toneSurfaces[tone] = toneSurface(seed: brand[tone], isDark: isDark)
-        }
-        let textBackgrounds = surfaces.textBackgrounds + Tone.allCases.compactMap { toneSurfaces[$0] }
+            ? Surfaces.tinted(wash, isDark: isDark, increasedContrast: isIncreased)
+            : Surfaces.neutral(isDark: isDark, increasedContrast: isIncreased)
 
         func tone(_ tone: Tone) -> ToneColors<SRGBColor> {
-            toneColors(seed: brand[tone], surface: toneSurfaces[tone] ?? surfaces.surface, isDark: isDark, ratio: text, neutralSurfaces: surfaces.textBackgrounds)
+            toneColors(seed: brand[tone], isDark: isDark, ratio: text, neutralSurfaces: surfaces.textBackgrounds)
+        }
+        let accent = tone(.accent)
+        let success = tone(.success)
+        let warning = tone(.warning)
+        let danger = tone(.danger)
+
+        let textBackgrounds = surfaces.textBackgrounds + [accent, success, warning, danger].map(\.surface)
+        func readable(lightness: Double, chroma: Double, reaching ratio: Double) -> SRGBColor {
+            wash.color(lightness: lightness, chroma: chroma)
+                .adjusted(darker: !isDark, toReach: ratio, against: textBackgrounds)
         }
 
         return Palette(
@@ -48,16 +53,14 @@ enum PaletteGenerator {
             fill: surfaces.fill,
             separator: surfaces.separator,
             primaryText: brand.tintsSurfaces
-                ? wash.color(lightness: isDark ? 0.96 : 0.17, chroma: isDark ? 0.006 : 0.012).adjusted(darker: !isDark, toReach: text, against: textBackgrounds)
+                ? readable(lightness: isDark ? 0.96 : 0.17, chroma: isDark ? 0.006 : 0.012, reaching: text)
                 : (isDark ? .white : .black),
-            secondaryText: wash.color(lightness: isDark ? 0.76 : 0.52, chroma: isDark ? 0.018 : 0.022)
-                .adjusted(darker: !isDark, toReach: text, against: textBackgrounds),
-            tertiaryText: wash.color(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018)
-                .adjusted(darker: !isDark, toReach: nonText, against: textBackgrounds),
-            accent: tone(.accent),
-            success: tone(.success),
-            warning: tone(.warning),
-            danger: tone(.danger)
+            secondaryText: readable(lightness: isDark ? 0.76 : 0.52, chroma: isDark ? 0.018 : 0.022, reaching: text),
+            tertiaryText: readable(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018, reaching: nonText),
+            accent: accent,
+            success: success,
+            warning: warning,
+            danger: danger
         )
     }
 
@@ -66,8 +69,13 @@ enum PaletteGenerator {
     /// In a light appearance the fill carries white content, darkened as far as white needs, unless the seed is too
     /// light for white even as large text; then the fill stays bright and carries a deep shade of its own hue. In a
     /// dark appearance the fill always carries the deep shade, lightened as far as it needs, so it stands out on
-    /// dark surfaces.
-    static func toneColors(seed: SRGBColor, surface: SRGBColor, isDark: Bool, ratio: Double, neutralSurfaces: [SRGBColor]) -> ToneColors<SRGBColor> {
+    /// dark surfaces. The text colour reads on the neutral surfaces and on the tone's own surface.
+    static func toneColors(
+        seed: SRGBColor,
+        isDark: Bool,
+        ratio: Double,
+        neutralSurfaces: [SRGBColor]
+    ) -> ToneColors<SRGBColor> {
         let color = OKLCH(seed)
         let deepShade = color.with(lightness: 0.22, chroma: min(color.chroma * 0.5, 0.045)).srgb
         let fill: SRGBColor
@@ -80,9 +88,12 @@ enum PaletteGenerator {
             fill = seed.adjusted(darker: true, toReach: ratio, against: [.white])
         } else {
             onFill = deepShade
-            let bright = color.lightness > maximumBrightLightness ? color.with(lightness: maximumBrightLightness).srgb : seed
+            let bright = color.lightness > maximumBrightLightness
+                ? color.with(lightness: maximumBrightLightness).srgb
+                : seed
             fill = bright.adjusted(darker: false, toReach: ratio, against: [deepShade])
         }
+        let surface = toneSurface(seed: seed, isDark: isDark)
         let text = fill.adjusted(darker: !isDark, toReach: ratio, against: neutralSurfaces + [surface])
         return ToneColors(fill: fill, onFill: onFill, surface: surface, text: text)
     }
@@ -115,13 +126,25 @@ struct Surfaces: Hashable {
     static func neutral(isDark: Bool, increasedContrast: Bool) -> Surfaces {
         switch (isDark, increasedContrast) {
         case (false, false):
-            Surfaces(background: 0xFFFFFF, groupedBackground: 0xF2F2F7, surface: 0xFFFFFF, secondarySurface: 0xF2F2F7, fill: 0xE5E5EA, separator: 0xC6C6C8)
+            Surfaces(
+                background: 0xFFFFFF, groupedBackground: 0xF2F2F7, surface: 0xFFFFFF,
+                secondarySurface: 0xF2F2F7, fill: 0xE5E5EA, separator: 0xC6C6C8
+            )
         case (false, true):
-            Surfaces(background: 0xFFFFFF, groupedBackground: 0xEBEBF0, surface: 0xFFFFFF, secondarySurface: 0xEBEBF0, fill: 0xD8D8DC, separator: 0x9E9EA3)
+            Surfaces(
+                background: 0xFFFFFF, groupedBackground: 0xEBEBF0, surface: 0xFFFFFF,
+                secondarySurface: 0xEBEBF0, fill: 0xD8D8DC, separator: 0x9E9EA3
+            )
         case (true, false):
-            Surfaces(background: 0x000000, groupedBackground: 0x000000, surface: 0x1C1C1E, secondarySurface: 0x1C1C1E, fill: 0x2C2C2E, separator: 0x38383A)
+            Surfaces(
+                background: 0x000000, groupedBackground: 0x000000, surface: 0x1C1C1E,
+                secondarySurface: 0x1C1C1E, fill: 0x2C2C2E, separator: 0x38383A
+            )
         case (true, true):
-            Surfaces(background: 0x000000, groupedBackground: 0x000000, surface: 0x242426, secondarySurface: 0x242426, fill: 0x363638, separator: 0x5A5A5E)
+            Surfaces(
+                background: 0x000000, groupedBackground: 0x000000, surface: 0x242426,
+                secondarySurface: 0x242426, fill: 0x363638, separator: 0x5A5A5E
+            )
         }
     }
 
