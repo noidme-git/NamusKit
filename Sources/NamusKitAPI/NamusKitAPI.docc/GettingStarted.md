@@ -44,7 +44,19 @@ extension Endpoint where Response == Void {
 }
 ```
 
-Paths and query values are plain text: the client percent-encodes them, and a path can't climb out of the base URL.
+A path is a ``RequestPath``: its literal text gives the structure, and each value you interpolate stays inside its
+segment. A name such as `"report/2026.pdf"` goes as `report%2F2026.pdf`, one segment, never two, and a `;` or `+` in a
+value is escaped too. When a value really is a path of several segments, such as a file inside a folder, say so with
+`subpath:`:
+
+```swift
+Endpoint(path: "files/\(name)")                     // one segment, whatever the name holds
+Endpoint(path: "folders/\(folder)/\(subpath: file)") // the file's own slashes separate segments
+```
+
+A path can't climb out of the base URL: a `.` or `..` segment, or an empty value, fails with ``APIError/invalidURL``
+before anything is sent. Query values are plain text too, and the client percent-encodes them.
+
 A `Decodable` answer is read as JSON, a `Void` one is ignored, and a `Data` one comes back as it was sent. For any other
 format, pass a `decode` closure, which also sees the answer's headers.
 

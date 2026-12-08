@@ -5,7 +5,7 @@ import Testing
 /// A base URL, a path under it, and the URL they make.
 struct PathExample: Sendable, CustomTestStringConvertible {
     let base: String
-    let path: String
+    let path: RequestPath
     let url: String
 
     var testDescription: String {
@@ -51,12 +51,82 @@ struct EndpointTests {
         #expect(url.fragment() == nil)
     }
 
-    @Test(arguments: ["..", "../admin", "users/../../admin", ".", "a/./b", "/.."])
-    func aPathCantLeaveTheBasePath(path: String) {
+    @Test(arguments: ["..", "../admin", "users/../../admin", ".", "a/./b", "/.."] as [RequestPath])
+    func aPathCantLeaveTheBasePath(path: RequestPath) {
         let error = #expect(throws: APIError.self) {
             try Endpoint<Void>(path: path).url(relativeTo: base)
         }
         #expect(error?.kind == .invalidURL)
+    }
+
+    // MARK: Values in the path
+
+    static let valueExamples: [(value: String, encoded: String)] = [
+        ("report/2026.pdf", "report%2F2026.pdf"),
+        ("me/settings", "me%2Fsettings"),
+        ("42;admin", "42%3Badmin"),
+        ("a+b", "a%2Bb"),
+        ("x=1,y:z@w", "x%3D1%2Cy%3Az%40w"),
+        ("zoë 1?#%", "zo%C3%AB%201%3F%23%25"),
+        ("A-z_0.9~", "A-z_0.9~"),
+        ("...", "...")
+    ]
+
+    @Test(arguments: valueExamples)
+    func anInterpolatedValueStaysInsideItsSegment(example: (value: String, encoded: String)) throws {
+        let url = try Endpoint<Void>(path: "files/\(example.value)/meta").url(relativeTo: base)
+        #expect(url.absoluteString == "https://api.example.com/v1/files/\(example.encoded)/meta")
+    }
+
+    @Test func valuesOfAnyKindAreWrittenAsTheirDescription() throws {
+        let id = try #require(UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"))
+        let url = try Endpoint<Void>(path: "users/\(42)/devices/\(id)").url(relativeTo: base)
+        #expect(url.absoluteString == "https://api.example.com/v1/users/42/devices/" + id.uuidString)
+    }
+
+    @Test(arguments: [".", "..", ""])
+    func aValueThatWouldClimbOrGoMissingIsRefused(value: String) {
+        let error = #expect(throws: APIError.self) {
+            try Endpoint<Void>(path: "files/\(value)").url(relativeTo: base)
+        }
+        #expect(error?.kind == .invalidURL)
+    }
+
+    @Test func literalTextKeepsTheCharactersAPathAllows() throws {
+        let url = try Endpoint<Void>(path: "items;v=2/users:activate/@me/a+b,c").url(relativeTo: base)
+        #expect(url.absoluteString == "https://api.example.com/v1/items;v=2/users:activate/@me/a+b,c")
+    }
+
+    @Test func aSubpathKeepsItsSlashesAndEncodesEachSegment() throws {
+        let file = "docs/a b/c;d.md"
+        let url = try Endpoint<Void>(path: "contents/\(subpath: file)").url(relativeTo: base)
+        #expect(url.absoluteString == "https://api.example.com/v1/contents/docs/a%20b/c%3Bd.md")
+    }
+
+    @Test(arguments: ["../etc/passwd", "a/../../b", "a/./b", "..", ""])
+    func aSubpathCantClimbOrGoMissing(subpath: String) {
+        let error = #expect(throws: APIError.self) {
+            try Endpoint<Void>(path: "contents/\(subpath: subpath)").url(relativeTo: base)
+        }
+        #expect(error?.kind == .invalidURL)
+    }
+
+    @Test func aPathInterpolatedIntoAnotherKeepsItsStructure() throws {
+        let owner: RequestPath = "owners/\("a/b")"
+        let url = try Endpoint<Void>(path: "\(owner)/items").url(relativeTo: base)
+        #expect(url.absoluteString == "https://api.example.com/v1/owners/a%2Fb/items")
+        let missing: RequestPath = "owners/\("")"
+        let error = #expect(throws: APIError.self) {
+            try Endpoint<Void>(path: "\(missing)/items").url(relativeTo: base)
+        }
+        #expect(error?.kind == .invalidURL)
+    }
+
+    @Test func aPathDescribesItselfPercentEncoded() {
+        let path: RequestPath = "files/\("a/b c")"
+        #expect(path.description == "files/a%2Fb%20c")
+        #expect(("users/\(42)" as RequestPath) == "users/42")
+        #expect(("users/\("a/b")" as RequestPath) != "users/a/b")
     }
 
     @Test(arguments: ["ftp://example.com/files/", "file:///tmp/", "mailto:someone@example.com", "/v1/relative"])

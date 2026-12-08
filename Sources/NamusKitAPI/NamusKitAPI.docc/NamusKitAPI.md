@@ -23,6 +23,7 @@ sink. There are no shared sessions or singletons, so tests can stub the network 
 
 ### Building requests
 
+- ``RequestPath``
 - ``HTTPMethod``
 - ``RequestBody``
 
