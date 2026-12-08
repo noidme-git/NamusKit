@@ -39,3 +39,11 @@ func knownIdentity() throws -> Identity {
         agreementKey: PrivateAgreementKey(rawRepresentation: Data(hex: Vectors.alicePrivateKey))
     )
 }
+
+/// The identity RFC 8032 test 2's seed and `agreementKey` make: RFC 7748's Bob by default.
+func secondKnownIdentity(agreementKey: String = Vectors.bobPrivateKey) throws -> Identity {
+    try Identity(
+        signingKey: SigningKey(rawRepresentation: Data(hex: Vectors.rfc8032Test2.seed)),
+        agreementKey: PrivateAgreementKey(rawRepresentation: Data(hex: agreementKey))
+    )
+}

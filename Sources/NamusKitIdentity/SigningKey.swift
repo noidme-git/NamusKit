@@ -21,7 +21,7 @@ public struct SigningKey: Sendable {
     /// Creates a signing key from its 32-byte seed, the form ``rawRepresentation`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if the seed isn't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         do {
             key = try Curve25519.Signing.PrivateKey(rawRepresentation: rawRepresentation)
         } catch {
@@ -45,7 +45,7 @@ public struct SigningKey: Sendable {
     /// reused in another context, put a label for the purpose at the start of the message.
     ///
     /// - Throws: ``IdentityError/signingFailed`` if CryptoKit can't sign, which isn't expected.
-    public func signature(for message: some DataProtocol) throws -> Signature {
+    public func signature(for message: some DataProtocol) throws(IdentityError) -> Signature {
         do {
             return try Signature(rawRepresentation: key.signature(for: message))
         } catch {

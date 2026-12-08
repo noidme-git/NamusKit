@@ -13,7 +13,7 @@ struct PublicAgreementKeyTests {
     }
 
     @Test("Weak, non-canonical or wrongly sized encodings are refused", arguments: Vectors.unsafeAgreementKeys)
-    func unsafeKeysAreRefused(key: UnsafeAgreementKey) throws {
+    func unsafeKeysAreRefused(key: UnsafeKey) throws {
         let bytes = try Data(hex: key.hex)
         #expect(throws: IdentityError.invalidKey) {
             try PublicAgreementKey(rawRepresentation: bytes)

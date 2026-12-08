@@ -18,6 +18,15 @@ extension Data {
         }
         self.init(bytes)
     }
+
+    /// The bytes in unpadded base64url, written with Foundation so the kit's text forms aren't checked against
+    /// themselves.
+    var unpaddedBase64URL: String {
+        base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
 }
 
 /// One Ed25519 test from RFC 8032, section 7.1.
@@ -31,8 +40,8 @@ struct Ed25519Vector: Sendable, CustomTestStringConvertible {
     var testDescription: String { name }
 }
 
-/// A public agreement key no one should agree with, and why.
-struct UnsafeAgreementKey: Sendable, CustomTestStringConvertible {
+/// An encoding a public key must refuse, and why.
+struct UnsafeKey: Sendable, CustomTestStringConvertible {
     let reason: String
     let hex: String
 
@@ -75,6 +84,57 @@ enum Vectors {
     static let rfc8032Test1SignatureText =
         "5VZDAMNgrHKQhuLMgG6CioSHfx645dl02HPgZSJJAVVfuIIVkKM7rMYeOXAc-bRr0lv18FlbviRlUUFDjnoQCw"
 
+    /// Curve points of large order whose encodings sit at the edges of what a verifying key takes; checked with the
+    /// RFC 8032 reference code's point decoding.
+    static let edgeVerifyingKeys = [
+        "0300000000000000000000000000000000000000000000000000000000000000", // y = 3
+        "0300000000000000000000000000000000000000000000000000000000000080", // y = 3 with the sign bit set
+        "eaffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f" // y = p - 3, the largest such y
+    ]
+
+    /// Encodings a verifying key must refuse: small order (libsodium's list, with and without the sign bit),
+    /// non-canonical, wrong length.
+    static let unsafeVerifyingKeys = [
+        UnsafeKey(reason: "the identity point, order 1",
+                  hex: "0100000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeKey(reason: "the identity point with the sign bit set",
+                  hex: "0100000000000000000000000000000000000000000000000000000000000080"),
+        UnsafeKey(reason: "zero, order 4",
+                  hex: "0000000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeKey(reason: "zero with the sign bit set, order 4",
+                  hex: "0000000000000000000000000000000000000000000000000000000000000080"),
+        UnsafeKey(reason: "a point of order 8",
+                  hex: "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"),
+        UnsafeKey(reason: "its negation, order 8",
+                  hex: "26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc85"),
+        UnsafeKey(reason: "the other point of order 8",
+                  hex: "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"),
+        UnsafeKey(reason: "the other point's negation, order 8",
+                  hex: "c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac03fa"),
+        UnsafeKey(reason: "p - 1, order 2",
+                  hex: "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p - 1 with the sign bit set",
+                  hex: "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"),
+        UnsafeKey(reason: "p, a second encoding of zero",
+                  hex: "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p + 1, a second encoding of the identity point",
+                  hex: "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p + 3, a second encoding of the point with y = 3",
+                  hex: "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p + 3 with the sign bit set",
+                  hex: "f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"),
+        UnsafeKey(reason: "2^255 - 1, at or above p",
+                  hex: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "31 bytes",
+                  hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f70751"),
+        UnsafeKey(reason: "33 bytes",
+                  hex: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a00")
+    ]
+
+    /// A signature whose R is the identity point and whose S is zero. Under the identity point it verifies every
+    /// message, and under a point of order 8 one message in eight; under any key the kit takes it verifies none.
+    static let universalSignature = "01" + String(repeating: "0", count: 126)
+
     // MARK: X25519, RFC 7748 section 6.1
 
     static let alicePrivateKey = "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
@@ -96,31 +156,39 @@ enum Vectors {
 
     /// Encodings a public agreement key must refuse: small order (libsodium's list), non-canonical, wrong length.
     static let unsafeAgreementKeys = [
-        UnsafeAgreementKey(reason: "zero, order 4",
-                           hex: "0000000000000000000000000000000000000000000000000000000000000000"),
-        UnsafeAgreementKey(reason: "one, order 1",
-                           hex: "0100000000000000000000000000000000000000000000000000000000000000"),
-        UnsafeAgreementKey(reason: "a point of order 8",
-                           hex: "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800"),
-        UnsafeAgreementKey(reason: "the other point of order 8",
-                           hex: "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"),
-        UnsafeAgreementKey(reason: "p - 1, order 2",
-                           hex: "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
-        UnsafeAgreementKey(reason: "p, a second encoding of zero",
-                           hex: "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
-        UnsafeAgreementKey(reason: "p + 1, a second encoding of one",
-                           hex: "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
-        UnsafeAgreementKey(reason: "2^255 - 1, at or above p",
-                           hex: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
-        UnsafeAgreementKey(reason: "Alice's key with the top bit set",
-                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4eea"),
-        UnsafeAgreementKey(reason: "zero with the top bit set",
-                           hex: "0000000000000000000000000000000000000000000000000000000000000080"),
-        UnsafeAgreementKey(reason: "31 bytes",
-                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e"),
-        UnsafeAgreementKey(reason: "33 bytes",
-                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a00")
+        UnsafeKey(reason: "zero, order 4",
+                  hex: "0000000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeKey(reason: "one, order 1",
+                  hex: "0100000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeKey(reason: "a point of order 8",
+                  hex: "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800"),
+        UnsafeKey(reason: "the other point of order 8",
+                  hex: "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"),
+        UnsafeKey(reason: "p - 1, order 2",
+                  hex: "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p, a second encoding of zero",
+                  hex: "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "p + 1, a second encoding of one",
+                  hex: "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "2^255 - 1, at or above p",
+                  hex: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeKey(reason: "Alice's key with the top bit set",
+                  hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4eea"),
+        UnsafeKey(reason: "zero with the top bit set",
+                  hex: "0000000000000000000000000000000000000000000000000000000000000080"),
+        UnsafeKey(reason: "31 bytes",
+                  hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e"),
+        UnsafeKey(reason: "33 bytes",
+                  hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a00")
     ]
+
+    /// HKDF-SHA256 over RFC 7748's shared secret, no salt, info "identity-shared-keys-v1", the fingerprint of RFC 8032
+    /// test 1's key with Alice's, the fingerprint of RFC 8032 test 2's key with Bob's, then "chat": the key from the
+    /// first identity to the second.
+    static let sharedKeyToBob = "5d143ba13ea73423d3faeff085da638692bfcff2f9befb2b1f682a1fc6c3b927"
+
+    /// The same with the two fingerprints swapped: the key from the second identity to the first.
+    static let sharedKeyToAlice = "d0fc569013c0baff9be5215b4e84e87bf79446a51f6b0e592779af853195ea24"
 
     // MARK: ChaCha20-Poly1305, RFC 8439 section 2.8.2
 
@@ -157,6 +225,36 @@ enum Vectors {
     static let hpkeCiphertext =
         "1c5250d8034ec2b784ba2cfd69dbdb8af406cfe3ff938e131f0def8c8b60b4db21993c62ce81883d2dd1b51a28"
 
+    // MARK: This kit's sealed formats, sealed by an independent HPKE implementation with RFC 9180's ephemeral key
+
+    /// Format 1: HPKE base mode with info "sealed-message-v1" to RFC 9180's recipient key, associated data
+    /// "Count-0", message "Beauty is truth, truth beauty".
+    static let sealedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4a3b23b920af3daf89d033323f27f61a\
+        f4a78eba7450767f4dcda4a62d4f98e8e3834af1c051d049fe5b76504286
+        """
+
+    /// A signed message, format 1, with info "signed-message-v1" and associated data "Count-0", message "Beauty is
+    /// truth, truth beauty", from the identity of RFC 8032 test 1's seed and Alice's key to the identity of RFC 8032
+    /// test 2's seed and RFC 9180's recipient key. Its signature is RFC 8032's deterministic one.
+    static let signedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4aab5f5ac4eaddd7e8948b639003937a\
+        7f6ae48f5de7e8f799f5ccf7a9afdfdf0886bc36ec362a87d4e162d6893d75898a43a1e888272409e7c2a1a296c7525d\
+        86e81703da1e3bdf2075923d72f84618cd9b6ce376c2bf31935dce071d20f6dd0c7baac41c7288c6568e228cd42c4dcd\
+        eedb0f1e3f19f9b3ced888b35e79f18137e3780a686aa8ed0ac5787b43a9b26d1baa512e4e0b80f62918682d751c511d\
+        6d51da63ec41673a1bff5fd1cc1759
+        """
+
+    /// The same signed content sealed on to the identity of RFC 8032 test 2's seed and Bob's key, as a recipient
+    /// passing it on would.
+    static let forwardedSignedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4a10951c8e8c2a05a9ee2e93fb01f3c3\
+        8213bc677ba5cd3f431a91e8f820d31418d964f27c963aea9f9fdab4fd61127f51766642d54774c7bf837d5c09388b05\
+        9dfce2a15379d1e4b49685506a429b7f972fba45a78974a6be6fd1c4fc9b220663a56d72a26d631a4ef55e0814ddf7a6\
+        04d3eca063acc5db5b14a06b4363115c1af3c0e9b3206f44d4e3499028c60953da73d13fbc3cc5421c7fa44086f48984\
+        b809bde3bc76d077356e4ddbd42eb4
+        """
+
     // MARK: Fingerprints and public identities
 
     /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Alice's public key.
@@ -165,7 +263,7 @@ enum Vectors {
     /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Bob's public key.
     static let fingerprintWithBob = "2b4dd1340bc85c6a3c94f1c261b8d9167199e7345a756d9d007c53bda28857bc"
 
-    /// RFC 8032 test 1's public key, then Alice's, in unpadded base64url.
+    /// Format version 1, RFC 8032 test 1's public key, then Alice's, in unpadded base64url.
     static let publicIdentityText =
-        "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURqFIPAJiTCnVHSLfdy0PvdaDb86DSY4GvTrpKmOqptOag"
+        "AddamAGCsQq31Uv-08lkBzoO4XLz2qYjJa8CGmj3B1EahSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"
 }

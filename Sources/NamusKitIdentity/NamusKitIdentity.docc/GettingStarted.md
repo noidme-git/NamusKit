@@ -26,46 +26,71 @@ let text = identity.publicIdentity.base64URLEncodedString()
 let contact = try PublicIdentity(base64URLEncoded: text)
 ```
 
-To check that a contact is who they say, compare fingerprints in person: show
-`contact.fingerprint.formatted(.full)` on both devices. Use ``Fingerprint/formatted(_:)`` with
-``Fingerprint/DisplayStyle/short`` for lists and titles.
+To check that a contact is who they say, compare fingerprints in person: show `contact.fingerprint.formatted()`, all
+64 digits, on both devices. The ``Fingerprint/FormatStyle`` `.short` shows the first 16, for lists and titles; in
+SwiftUI, `Text(contact.fingerprint, format: .short)`.
 
 ## Sign and verify
 
+Start what you sign with a label for its purpose, so a signature made for one purpose can't serve another:
+
 ```swift
-let message = Data("invite:2026-12-08".utf8)
-let signature = try identity.signingKey.signature(for: message)
-let isAuthentic = contact.verifyingKey.isValidSignature(signature, for: message)
+let statement = Data("invite:2026-12-08".utf8)
+let signature = try identity.signingKey.signature(for: statement)
+let isAuthentic = contact.verifyingKey.isValidSignature(signature, for: statement)
 ```
 
-## Seal to a contact and open
+## Seal a message to a contact
 
-Sealing needs only the contact's public agreement key; only their private key opens it. Associated data, such as a
-header sent alongside, binds the message to its context without being sealed with it:
+``Identity/seal(_:to:authenticating:)`` signs a message for one recipient and seals it to them: only they can open it,
+and opening tells them who sealed it. Associated data, such as a header sent alongside, binds the message to its
+context without being sealed with it:
 
 ```swift
 let header = Data("message-42".utf8)
-let sealed = try contact.agreementKey.seal(message, authenticating: header)
+let sealed = try identity.seal(message, to: contact, authenticating: header)
 
 // On the contact's device:
-let opened = try theirIdentity.agreementKey.open(sealed, authenticating: header)
+let (opened, sender) = try theirIdentity.open(sealed, authenticating: header)
+guard sender.fingerprint == expectedFingerprint else { return }
 ```
 
-The sealed message doesn't say who sealed it. To prove that, sign the message and seal the signature with it.
+The signature names both identities, so a recipient can't pass the message on as if it had been sealed to someone
+else, and only the recipient learns who sealed it. The recipient can show others that you sealed it to them; when you
+must be able to deny it, seal with shared keys instead. A copy can arrive twice, so check an identifier inside the
+message before acting on it twice.
 
-## Share a key and seal with it
+When the sender must stay unknown even to the recipient, seal to the contact's agreement key alone:
+`contact.agreementKey.seal(message)`, which they open with `theirIdentity.agreementKey.open(sealed)`.
 
-Two identities agree the same ``SecretKey`` from their own private key and the other's public key. Derive one key per
-purpose from it:
+## Share keys with a contact
+
+Two identities agree the same pair of ``SecretKey`` values, one for each direction, from their own private key and the
+other's public identity. The keys name both identities, so a message sealed one way never opens the other way:
 
 ```swift
-let shared = try identity.agreementKey.sharedKey(with: contact.agreementKey, info: Data("chat".utf8))
-let messageKey = shared.derivedKey(info: Data("messages".utf8))
-let box = try messageKey.seal(message)
+let keys = try identity.sharedKeys(with: contact, info: Data("chat".utf8))
+let box = try keys.sending.seal(message)
+
+// On the contact's device, with the keys it agreed with this identity:
+let opened = try theirKeys.receiving.open(box)
 ```
+
+The keys stay the same for as long as both identities do, so they have no forward secrecy: whoever later learns either
+private agreement key can open everything sealed with them. Derive keys for narrower purposes with
+``SecretKey/derivedKey(info:salt:)``.
 
 ## Rotate and remove
 
-``IdentityStore/rotate(named:)`` replaces an identity in one write and returns the previous one, so the app can sign
-the new public identity with the previous signing key. ``IdentityStore/removeAll()`` removes every identity in the
-store; it's the step to run in an app's data wipe.
+``IdentityStore/rotate(named:keepingPreviousAs:)`` replaces an identity with a new one and keeps the previous one under
+a second name, stored before the replacement so no failure loses it. Sign the new public identity with the previous
+signing key so contacts can trust the change, keep the previous identity while messages sealed to it may still arrive,
+then remove it:
+
+```swift
+let rotation = try await identities.rotate(named: "main", keepingPreviousAs: "main-previous")
+// Later, once nothing sealed to the previous identity is still on its way:
+try await identities.remove(named: "main-previous")
+```
+
+``IdentityStore/removeAll()`` removes every identity in the store; it's the step to run in an app's data wipe.

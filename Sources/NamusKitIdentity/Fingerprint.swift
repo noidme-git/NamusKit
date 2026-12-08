@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NamusKitWire
 
 /// A stable 32-byte digest that tells one public identity from another, for people to compare and apps to key by.
 ///
@@ -29,7 +30,7 @@ public struct Fingerprint: Sendable, Hashable {
     /// Creates a fingerprint from its 32 raw bytes, for example ones kept in a binary record.
     ///
     /// - Throws: ``IdentityError/invalidFingerprint`` if there aren't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Data($0) }
         guard bytes.count == Self.byteCount else { throw IdentityError.invalidFingerprint }
         self.rawRepresentation = bytes
@@ -38,7 +39,7 @@ public struct Fingerprint: Sendable, Hashable {
     /// Creates a fingerprint from 64 hexadecimal digits in either case, the form ``hexEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidFingerprint`` if the text isn't 64 hexadecimal digits.
-    public init(hexEncoded text: String) throws {
+    public init(hexEncoded text: String) throws(IdentityError) {
         let bytes: Data
         do {
             bytes = try Hex.decode(text)
@@ -53,29 +54,44 @@ public struct Fingerprint: Sendable, Hashable {
         Hex.encode(rawRepresentation)
     }
 
-    /// How ``formatted(_:)`` shows a fingerprint to people.
-    public enum DisplayStyle: Sendable {
-        /// All 64 digits in uppercase groups of four, four groups to a line: the form to compare when checking who
-        /// someone is.
-        case full
+    /// The fingerprint as people read it: groups of four uppercase hexadecimal digits on one line, all 64 digits
+    /// unless `style` asks for fewer.
+    public func formatted(_ style: FormatStyle = .full) -> String {
+        style.format(self)
+    }
+}
 
-        /// The first 16 digits in uppercase groups of four on one line, for lists and titles. It's too short to check
-        /// who someone is.
-        case short
+extension Fingerprint {
+    /// How a fingerprint shows to people: uppercase hexadecimal digits in groups of four, separated by spaces, on one
+    /// line.
+    ///
+    /// It's a Foundation `FormatStyle`, so SwiftUI's `Text(fingerprint, format: .short)` works as well as
+    /// `fingerprint.formatted(.short)`. Where the text wraps is the interface's choice; the spaces are where it can.
+    public struct FormatStyle: Foundation.FormatStyle, Sendable {
+        /// Whether the style shows only the first 16 digits.
+        let isAbbreviated: Bool
+
+        /// The fingerprint as people read it in this style.
+        public func format(_ value: Fingerprint) -> String {
+            let digits = Array(Hex.encode(value.rawRepresentation, uppercase: true))
+            let groupCount = isAbbreviated ? 4 : digits.count / 4
+            return stride(from: 0, to: groupCount * 4, by: 4)
+                .map { String(digits[$0 ..< $0 + 4]) }
+                .joined(separator: " ")
+        }
+    }
+}
+
+extension Foundation.FormatStyle where Self == Fingerprint.FormatStyle {
+    /// All 64 digits of a fingerprint in 16 groups: the form to compare when checking who someone is.
+    public static var full: Self {
+        Fingerprint.FormatStyle(isAbbreviated: false)
     }
 
-    /// The fingerprint as people read it, in groups of four uppercase hexadecimal digits.
-    public func formatted(_ style: DisplayStyle = .full) -> String {
-        let digits = Array(Hex.encode(rawRepresentation, uppercase: true))
-        let groups = stride(from: 0, to: digits.count, by: 4).map { String(digits[$0 ..< $0 + 4]) }
-        switch style {
-        case .short:
-            return groups.prefix(4).joined(separator: " ")
-        case .full:
-            return stride(from: 0, to: groups.count, by: 4)
-                .map { groups[$0 ..< $0 + 4].joined(separator: " ") }
-                .joined(separator: "\n")
-        }
+    /// The first 16 digits of a fingerprint in 4 groups, for lists and titles. It's too short to check who someone
+    /// is.
+    public static var short: Self {
+        Fingerprint.FormatStyle(isAbbreviated: true)
     }
 }
 
