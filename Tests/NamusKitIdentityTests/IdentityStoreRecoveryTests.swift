@@ -96,7 +96,7 @@ struct IdentityStoreRecoveryTests {
         )
     ])
     func unreadableRecordStaysAsItWas(record: UnreadableRecord) async throws {
-        try secrets.set(record.bytes, for: "identities/main")
+        try secrets.save(record.bytes, to: "identities/main")
         await #expect(throws: record.error) {
             try await store.load(named: "main")
         }
@@ -106,14 +106,14 @@ struct IdentityStoreRecoveryTests {
         await #expect(throws: record.error) {
             try await store.rotate(named: "main", keepingPreviousAs: "previous")
         }
-        #expect(try secrets.data(for: "identities/main") == record.bytes)
+        #expect(try secrets.load("identities/main") == record.bytes)
     }
 
     @Test("A list of names it can't read fails only the calls that need it, and stays as it was")
     func damagedListFailsOnlyWhatNeedsIt() async throws {
         let original = try await store.create(named: "main")
         let damaged = Data("not a list".utf8)
-        try secrets.set(damaged, for: "identities")
+        try secrets.save(damaged, to: "identities")
         await #expect(throws: IdentityError.malformedStoredData) {
             try await store.names()
         }
@@ -126,26 +126,26 @@ struct IdentityStoreRecoveryTests {
         expectSameKeys(try #require(try await store.load(named: "main")), original)
         expectSameKeys(try await store.loadOrCreate(named: "main"), original)
         #expect(try await store.load(named: "work") == nil)
-        #expect(try secrets.data(for: "identities") == damaged)
+        #expect(try secrets.load("identities") == damaged)
     }
 
     @Test("Removing with a list of names it can't read removes the identity and leaves the list")
     func removeWithADamagedList() async throws {
         _ = try await store.create(named: "main")
         let damaged = Data("not a list".utf8)
-        try secrets.set(damaged, for: "identities")
+        try secrets.save(damaged, to: "identities")
         try await store.remove(named: "main")
         #expect(try await store.load(named: "main") == nil)
-        #expect(try secrets.data(for: "identities") == damaged)
+        #expect(try secrets.load("identities") == damaged)
     }
 
     @Test("Remove all clears a list it can't read, says so, and leaves a store that works")
     func removeAllFinishesWithADamagedList() async throws {
-        try secrets.set(Data("not a list".utf8), for: "identities")
+        try secrets.save(Data("not a list".utf8), to: "identities")
         await #expect(throws: IdentityError.malformedStoredData) {
             try await store.removeAll()
         }
-        #expect(try secrets.data(for: "identities") == nil)
+        #expect(try secrets.load("identities") == nil)
         try await store.removeAll()
         _ = try await store.create(named: "main")
         #expect(try await store.names() == ["main"])

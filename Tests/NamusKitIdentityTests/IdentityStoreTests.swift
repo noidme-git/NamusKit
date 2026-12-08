@@ -78,8 +78,8 @@ struct IdentityStoreTests {
           .tags(.knownAnswer))
     func storedLayout() async throws {
         try await store.save(knownIdentity(), named: "main")
-        #expect(try secrets.data(for: "identities/main") == knownRecord)
-        #expect(try secrets.data(for: "identities") == Data(#"["main"]"#.utf8))
+        #expect(try secrets.load("identities/main") == knownRecord)
+        #expect(try secrets.load("identities") == Data(#"["main"]"#.utf8))
     }
 
     // MARK: Removing, names and namespaces
@@ -108,7 +108,7 @@ struct IdentityStoreTests {
             _ = try await store.create(named: name)
         }
         #expect(try await store.names() == ["family", "main", "work"])
-        try secrets.set(nil, for: "identities/main")
+        try secrets.remove("identities/main")
         #expect(try await store.names() == ["family", "work"])
     }
 
@@ -127,7 +127,7 @@ struct IdentityStoreTests {
 
     @Test("Remove all clears a name whose identity was never written")
     func removeAllClearsANameWithoutAnIdentity() async throws {
-        try secrets.set(Data(#"["main"]"#.utf8), for: "identities")
+        try secrets.save(Data(#"["main"]"#.utf8), to: "identities")
         try await store.removeAll()
         #expect(secrets.storedKeys.isEmpty)
     }

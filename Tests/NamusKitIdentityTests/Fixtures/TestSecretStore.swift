@@ -18,14 +18,23 @@ final class TestSecretStore: SecretStore {
 
     private let state = Mutex(State())
 
-    func data(for key: String) throws -> Data? {
+    func load(_ key: String) throws -> Data? {
         try state.withLock { state in
             guard state.isLocked == false else { throw Unavailable() }
             return state.values[key]
         }
     }
 
-    func set(_ data: Data?, for key: String) throws {
+    func save(_ data: Data, to key: String) throws {
+        try write(data, to: key)
+    }
+
+    func remove(_ key: String) throws {
+        try write(nil, to: key)
+    }
+
+    /// Saves `data` under `key`, or removes the key's value when it's nil, unless the store refuses the write.
+    private func write(_ data: Data?, to key: String) throws {
         try state.withLock { state in
             guard state.isLocked == false, state.refusesWrites == false, state.refusedKeys.contains(key) == false else {
                 throw Unavailable()

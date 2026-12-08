@@ -46,7 +46,7 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/malformedStoredData`` or ``IdentityError/unsupportedVersion`` if the stored identity
     ///   can't be read, or the secret store's error.
     public func load(named name: String) throws -> Identity? {
-        guard let record = try secrets.data(for: recordKey(for: name)) else { return nil }
+        guard let record = try secrets.load(recordKey(for: name)) else { return nil }
         return try IdentityRecord.decode(record)
     }
 
@@ -68,7 +68,7 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/alreadyExists`` if an identity is stored under `name`,
     ///   ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's error.
     public func create(named name: String) throws -> Identity {
-        guard try secrets.data(for: recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
+        guard try secrets.load(recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
         return try storeNewIdentity(named: name)
     }
 
@@ -129,7 +129,7 @@ public actor IdentityStore {
     public func remove(named name: String) throws {
         // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
         // `removeAll()` clears. A list of names that can't be read stays as it is, for `removeAll()` to clear.
-        try secrets.set(nil, for: recordKey(for: name))
+        try secrets.remove(recordKey(for: name))
         guard var names = try readableStoredNames() else { return }
         if let index = names.firstIndex(where: { Self.isSameKey($0, name) }) {
             names.remove(at: index)
@@ -141,7 +141,7 @@ public actor IdentityStore {
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's error.
     public func names() throws -> [String] {
-        try storedNames().filter { try secrets.data(for: recordKey(for: $0)) != nil }
+        try storedNames().filter { try secrets.load(recordKey(for: $0)) != nil }
     }
 
     /// Removes every identity in this store's namespace and the list of their names.
@@ -157,9 +157,9 @@ public actor IdentityStore {
     public func removeAll() throws {
         let names = try readableStoredNames()
         for name in names ?? [] {
-            try secrets.set(nil, for: recordKey(for: name))
+            try secrets.remove(recordKey(for: name))
         }
-        try secrets.set(nil, for: namesKey)
+        try secrets.remove(namesKey)
         guard names != nil else { throw IdentityError.malformedStoredData }
     }
 
@@ -187,7 +187,7 @@ public actor IdentityStore {
             names.append(name)
             try saveNames(names)
         }
-        try secrets.set(IdentityRecord.encode(identity), for: recordKey(for: name))
+        try secrets.save(IdentityRecord.encode(identity), to: recordKey(for: name))
     }
 
     /// Stores a new identity under `name` and returns the one the secret store then holds. They differ only when
@@ -199,7 +199,7 @@ public actor IdentityStore {
     }
 
     private func storedNames() throws -> [String] {
-        guard let data = try secrets.data(for: namesKey) else { return [] }
+        guard let data = try secrets.load(namesKey) else { return [] }
         guard let names = try? JSONDecoder().decode([String].self, from: data) else {
             throw IdentityError.malformedStoredData
         }
@@ -217,9 +217,9 @@ public actor IdentityStore {
 
     private func saveNames(_ names: [String]) throws {
         if names.isEmpty {
-            try secrets.set(nil, for: namesKey)
+            try secrets.remove(namesKey)
         } else {
-            try secrets.set(JSONEncoder().encode(names.sorted()), for: namesKey)
+            try secrets.save(JSONEncoder().encode(names.sorted()), to: namesKey)
         }
     }
 }
