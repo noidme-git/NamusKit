@@ -62,7 +62,7 @@ struct Harness {
             networkMonitor: network,
             configuration: configuration,
             clock: clock,
-            logSink: logs
+            log: Log(category: "tests", sink: logs, minimumLevel: .debug)
         )
     }
 

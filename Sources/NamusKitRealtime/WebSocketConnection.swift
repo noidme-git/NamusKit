@@ -58,7 +58,7 @@ public actor WebSocketConnection {
     nonisolated let opening: SocketOpening
     nonisolated let networkMonitor: (any NetworkMonitor)?
     nonisolated let timeline: Timeline
-    nonisolated let log: Log?
+    nonisolated let log: Log
     nonisolated let broadcast: StateBroadcast
     nonisolated let inbox: AsyncStream<SocketMessage>.Continuation
 
@@ -101,8 +101,8 @@ public actor WebSocketConnection {
     ///     always there, and a dead socket is found by its pings.
     ///   - configuration: How the connection retries, checks its socket, queues messages and moves between networks.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - logSink: Where the connection logs what happens to it: states, attempts, failures and handovers, never
-    ///     URLs, headers or messages.
+    ///   - log: Where the connection logs what happens to it, under the category "realtime": states, attempts,
+    ///     failures and handovers, never URLs, headers or messages. Silent by default.
     public init(
         request: URLRequest,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -110,7 +110,7 @@ public actor WebSocketConnection {
         networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
         configuration: Configuration = Configuration(),
         clock: some Clock<Duration> = ContinuousClock(),
-        logSink: (any LogSink)? = nil
+        log: Log = .disabled
     ) {
         let timeline = Timeline(clock)
         self.timeline = timeline
@@ -123,7 +123,9 @@ public actor WebSocketConnection {
             authenticationTimeout: configuration.authenticationTimeout,
             timeline: timeline
         )
-        log = logSink.map { Log(category: "realtime", sink: $0, minimumLevel: .debug) }
+        var log = log
+        log.category = "realtime"
+        self.log = log
         broadcast = StateBroadcast(.closed(.stopped))
         outbox = Outbox(capacity: configuration.queueCapacity, overflowPolicy: configuration.overflowPolicy)
         network = NetworkChangeTracker(settleTime: configuration.networkSettleTime)
