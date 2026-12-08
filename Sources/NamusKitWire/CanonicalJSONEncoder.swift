@@ -12,8 +12,14 @@ import Foundation
 /// let signature = try key.signature(for: bytes)
 /// ```
 ///
-/// To check a signature over JSON you received, canonicalize what you parsed:
-/// `try encoder.encode(JSONDecoder().decode(JSONValue.self, from: received))`.
+/// To check a signature over JSON you received, parse it strictly, canonicalize what you parsed, and from then on
+/// use only that value, never the received bytes:
+///
+/// ```swift
+/// let value = try JSONValue(parsing: received)
+/// let canonical = try CanonicalJSONEncoder().encode(value)
+/// guard key.isValidSignature(signature, for: canonical) else { throw … }
+/// ```
 public struct CanonicalJSONEncoder: Sendable {
     private let encoder: JSONEncoder
 
@@ -32,13 +38,13 @@ public struct CanonicalJSONEncoder: Sendable {
         return Data(output)
     }
 
-    /// The canonical bytes of `value`.
+    /// The canonical bytes of `value`, which `encoder` writes as JSON and ``JSONValue/init(parsing:)`` reads back.
     ///
-    /// - Throws: `WireError.unrepresentableNumber` for a number JSON can't carry exactly, or whatever `JSONEncoder`
-    ///   or `value`'s own `encode(to:)` throws.
+    /// - Throws: Whatever `JSONEncoder` or `value`'s own `encode(to:)` throws; `WireError.unrepresentableNumber` for
+    ///   a number a double can't carry, such as an `Int64` beyond 2⁵³ that no double holds; and
+    ///   `depthExceedsMaximum` for a value nested more deeply than ``JSONValue/init(parsing:)`` reads.
     public func encode(_ value: some Encodable) throws -> Data {
-        let json = try encoder.encode(value)
-        return try encode(JSONDecoder().decode(JSONValue.self, from: json))
+        try encode(JSONValue(parsing: encoder.encode(value)))
     }
 
     private static func write(_ value: JSONValue, to output: inout [UInt8]) throws(WireError) {

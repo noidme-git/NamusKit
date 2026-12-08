@@ -3,22 +3,22 @@ import Testing
 @testable import NamusKitWire
 
 struct ByteWriterReaderTests {
-    @Test func writesFixedWidthIntegersInEitherByteOrder() {
+    @Test func writesFixedWidthIntegersInEitherEndianness() {
         var writer = ByteWriter()
         writer.write(UInt16(0x0102))
-        writer.write(UInt16(0x0102), byteOrder: .littleEndian)
+        writer.write(UInt16(0x0102), endianness: .little)
         writer.write(Int32(-2))
-        writer.write(UInt64(0x0102_0304_0506_0708), byteOrder: .littleEndian)
+        writer.write(UInt64(0x0102_0304_0506_0708), endianness: .little)
         writer.write(UInt8(0xFF))
         #expect(writer.data == Data([
             0x01, 0x02, 0x02, 0x01, 0xFF, 0xFF, 0xFF, 0xFE, 0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01, 0xFF
         ]))
     }
 
-    @Test func readsFixedWidthIntegersInEitherByteOrder() throws {
+    @Test func readsFixedWidthIntegersInEitherEndianness() throws {
         var reader = ByteReader(Data([0x01, 0x02, 0x02, 0x01, 0xFF, 0xFF, 0xFF, 0xFE, 0x80]))
         #expect(try reader.read(UInt16.self) == 0x0102)
-        #expect(try reader.read(UInt16.self, byteOrder: .littleEndian) == 0x0102)
+        #expect(try reader.read(UInt16.self, endianness: .little) == 0x0102)
         #expect(try reader.read(Int32.self) == -2)
         #expect(try reader.read(Int8.self) == -128)
         #expect(reader.isAtEnd)
@@ -29,7 +29,7 @@ struct ByteWriterReaderTests {
         try writer.write(Data([0xAA, 0xBB]), lengthPrefix: .uint8)
         try writer.write("é", lengthPrefix: .uint16)
         try writer.write([UInt8](), lengthPrefix: .leb128)
-        try writer.write("hi", lengthPrefix: .uint32(.littleEndian))
+        try writer.write("hi", lengthPrefix: .uint32(.little))
         #expect(writer.data == Data([
             0x02, 0xAA, 0xBB, 0x00, 0x02, 0xC3, 0xA9, 0x00, 0x02, 0x00, 0x00, 0x00, 0x68, 0x69
         ]))
@@ -136,23 +136,23 @@ struct ByteWriterReaderTests {
 /// One field of a generated message, with the value it holds.
 private enum Field: Equatable {
     case uint8(UInt8)
-    case uint16(UInt16, ByteOrder)
-    case uint32(UInt32, ByteOrder)
-    case int64(Int64, ByteOrder)
+    case uint16(UInt16, Endianness)
+    case uint32(UInt32, Endianness)
+    case int64(Int64, Endianness)
     case unsignedLEB128(UInt64)
     case signedLEB128(Int64)
     case bytes(Data, IntegerEncoding)
     case string(String, IntegerEncoding)
 
     static func random(using generator: inout SeededGenerator) -> Field {
-        let order: ByteOrder = Bool.random(using: &generator) ? .bigEndian : .littleEndian
-        let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.littleEndian), .uint64, .leb128]
+        let endianness: Endianness = Bool.random(using: &generator) ? .big : .little
+        let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.little), .uint64, .leb128]
         let prefix = prefixes[Int.random(in: 0..<prefixes.count, using: &generator)]
         switch Int.random(in: 0..<8, using: &generator) {
         case 0: return .uint8(.random(in: .min ... .max, using: &generator))
-        case 1: return .uint16(.random(in: .min ... .max, using: &generator), order)
-        case 2: return .uint32(.random(in: .min ... .max, using: &generator), order)
-        case 3: return .int64(.random(in: .min ... .max, using: &generator), order)
+        case 1: return .uint16(.random(in: .min ... .max, using: &generator), endianness)
+        case 2: return .uint32(.random(in: .min ... .max, using: &generator), endianness)
+        case 3: return .int64(.random(in: .min ... .max, using: &generator), endianness)
         case 4:
             let shift = UInt64.random(in: 0...63, using: &generator)
             return .unsignedLEB128(UInt64.random(in: .min ... .max, using: &generator) >> shift)
@@ -167,9 +167,9 @@ private enum Field: Equatable {
     func write(to writer: inout ByteWriter) throws(WireError) {
         switch self {
         case .uint8(let value): writer.write(value)
-        case .uint16(let value, let order): writer.write(value, byteOrder: order)
-        case .uint32(let value, let order): writer.write(value, byteOrder: order)
-        case .int64(let value, let order): writer.write(value, byteOrder: order)
+        case .uint16(let value, let endianness): writer.write(value, endianness: endianness)
+        case .uint32(let value, let endianness): writer.write(value, endianness: endianness)
+        case .int64(let value, let endianness): writer.write(value, endianness: endianness)
         case .unsignedLEB128(let value): writer.writeLEB128(value)
         case .signedLEB128(let value): writer.writeLEB128(value)
         case .bytes(let value, let prefix): try writer.write(value, lengthPrefix: prefix)
@@ -180,9 +180,9 @@ private enum Field: Equatable {
     func read(from reader: inout ByteReader) throws(WireError) -> Field {
         switch self {
         case .uint8: .uint8(try reader.read(UInt8.self))
-        case .uint16(_, let order): .uint16(try reader.read(UInt16.self, byteOrder: order), order)
-        case .uint32(_, let order): .uint32(try reader.read(UInt32.self, byteOrder: order), order)
-        case .int64(_, let order): .int64(try reader.read(Int64.self, byteOrder: order), order)
+        case .uint16(_, let endianness): .uint16(try reader.read(UInt16.self, endianness: endianness), endianness)
+        case .uint32(_, let endianness): .uint32(try reader.read(UInt32.self, endianness: endianness), endianness)
+        case .int64(_, let endianness): .int64(try reader.read(Int64.self, endianness: endianness), endianness)
         case .unsignedLEB128: .unsignedLEB128(try reader.readLEB128(UInt64.self))
         case .signedLEB128: .signedLEB128(try reader.readLEB128(Int64.self))
         case .bytes(_, let prefix): .bytes(try reader.readBytes(lengthPrefix: prefix), prefix)
