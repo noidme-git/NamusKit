@@ -90,6 +90,13 @@ Kits ready on `main`:
   for voice notes; a compact binary descriptor of each item for the receiver; and large files moved in chunks whose
   SHA-256 is checked, in any order, resuming after a restart. Long work reports progress and can be cancelled
   without leaving a partial file.
+- **NamusKitCalls** (Domain): calls without their media or signalling, which stay the app's: a call center that moves
+  each call through its states (ringing, connecting, connected, reconnecting, on hold, ended with a reason), ends rings
+  and connections that run out of time on an injected clock, and holds, ends or turns away a second call by the app's
+  call waiting rule; the system's call screen through CallKit, or the app's own screens where there's none; a media
+  engine seam the app implements, started and stopped in order with the system's audio session; and VoIP pushes
+  through PushKit, each reported as a call at once, with the push token handed to the Notifications kit's push
+  registration.
 - **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
   fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
   unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
