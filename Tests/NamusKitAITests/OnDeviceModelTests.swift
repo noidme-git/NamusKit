@@ -59,7 +59,8 @@ struct OnDeviceFailureTests {
             LogEntry(
                 level: .warning,
                 category: "ai",
-                message: "A response failed with AIError.guardrailViolation, from GenerationError.guardrailViolation",
+                message: "A response failed with AIError.guardrailViolation, "
+                    + "from LanguageModelSession.GenerationError.guardrailViolation",
                 date: noon
             )
         ])
