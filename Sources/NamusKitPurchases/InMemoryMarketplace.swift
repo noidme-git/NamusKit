@@ -6,11 +6,11 @@ import Foundation
 /// ```swift
 /// @Test func buyingProUnlocksIt() async {
 ///     let marketplace = InMemoryMarketplace(products: [pro])
-///     let purchases = Purchases(marketplace: marketplace)
-///     await purchases.start()
+///     let purchaseCenter = PurchaseCenter(marketplace: marketplace)
+///     await purchaseCenter.start()
 ///
-///     guard case .purchased = await purchases.purchase(pro) else { Issue.record("Not bought"); return }
-///     #expect(await purchases.entitlements.contains(pro.id))
+///     guard case .purchased = await purchaseCenter.purchase(pro) else { Issue.record("Not bought"); return }
+///     #expect(await purchaseCenter.entitlements.contains(pro.id))
 ///     #expect(await marketplace.finishedPurchaseIDs.count == 1)
 /// }
 /// ```
@@ -84,10 +84,10 @@ public actor InMemoryMarketplace: Marketplace {
 
     // MARK: What it holds
 
-    private var catalog: [String: StoreProduct]
+    private var catalog: [String: MarketplaceProduct]
     private var held: HeldEntitlements
     private var unfinished: [Verification<Purchase>]
-    private var subscriptionsByGroup: [String: [Verification<Subscription>]] = [:]
+    private var subscriptionsByGroup: [String: [Verification<GroupSubscription>]] = [:]
     private var purchaseBehavior = PurchaseBehavior.complete
     private var errors: [Request: PurchaseError] = [:]
     private var refundOutcome = RefundRequestOutcome.submitted
@@ -105,7 +105,7 @@ public actor InMemoryMarketplace: Marketplace {
     ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered.
     ///   - now: The clock that dates new purchases and their subscription periods.
     public init(
-        products: [StoreProduct] = [],
+        products: [MarketplaceProduct] = [],
         entitlements: [Verification<Purchase>] = [],
         unfinished: [Verification<Purchase>] = [],
         now: @escaping @Sendable () -> Date = { Date() }
@@ -141,7 +141,7 @@ public actor InMemoryMarketplace: Marketplace {
     }
 
     /// Sets the subscriptions reported in a subscription group.
-    public func setSubscriptions(_ subscriptions: [Verification<Subscription>], inGroup groupID: String) {
+    public func setSubscriptions(_ subscriptions: [Verification<GroupSubscription>], inGroup groupID: String) {
         subscriptionsByGroup[groupID] = subscriptions
     }
 
@@ -170,7 +170,7 @@ public actor InMemoryMarketplace: Marketplace {
     public var canMakePayments: Bool { paymentsAllowed }
 
     /// The products it sells with the given identifiers, in the order asked for.
-    public func products(for ids: [String]) async throws(PurchaseError) -> [StoreProduct] {
+    public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
         if let error = errors[.products] { throw error }
         return ids.compactMap { catalog[$0] }
     }
@@ -232,7 +232,7 @@ public actor InMemoryMarketplace: Marketplace {
     }
 
     /// The subscriptions set for the group with ``setSubscriptions(_:inGroup:)``; none when none were.
-    public func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<Subscription>] {
+    public func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
         if let error = errors[.subscriptions] { throw error }
         return subscriptionsByGroup[groupID] ?? []
     }
@@ -252,7 +252,7 @@ public actor InMemoryMarketplace: Marketplace {
 
     // MARK: Helpers
 
-    private func newPurchase(of product: StoreProduct, options: PurchaseOptions) -> Purchase {
+    private func newPurchase(of product: MarketplaceProduct, options: PurchaseOptions) -> Purchase {
         let id = nextPurchaseID
         nextPurchaseID += 1
         let date = now()

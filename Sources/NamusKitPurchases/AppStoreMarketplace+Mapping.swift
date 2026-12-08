@@ -4,7 +4,7 @@ import StoreKit
 // How StoreKit's types become the kit's. StoreKit's kinds are open structs that may gain values, so each mapping
 // names the values it knows and chooses the least generous meaning for the rest.
 
-extension StoreProduct {
+extension MarketplaceProduct {
     /// A product as StoreKit lists it, with whether this person can still take its introductory offer.
     init(_ product: Product) async {
         var terms: SubscriptionTerms?
@@ -122,7 +122,7 @@ extension Purchase.Environment {
     }
 }
 
-extension Subscription.State {
+extension GroupSubscription.State {
     /// A renewal state; an unknown one is taken as expired, which grants nothing.
     init(_ state: Product.SubscriptionInfo.RenewalState) {
         switch state {
@@ -135,21 +135,21 @@ extension Subscription.State {
     }
 }
 
-extension Subscription.Renewal {
+extension GroupSubscription.Renewal {
     /// A subscription's renewal details.
     init(_ info: Product.SubscriptionInfo.RenewalInfo) {
         self.init(
             willAutoRenew: info.willAutoRenew,
             nextProductID: info.autoRenewPreference,
             renewalDate: info.renewalDate,
-            expirationReason: info.expirationReason.map(Subscription.ExpirationReason.init),
+            expirationReason: info.expirationReason.map(GroupSubscription.ExpirationReason.init),
             isInBillingRetry: info.isInBillingRetry,
             gracePeriodExpirationDate: info.gracePeriodExpirationDate
         )
     }
 }
 
-extension Subscription.ExpirationReason {
+extension GroupSubscription.ExpirationReason {
     /// Why a subscription expired.
     init(_ reason: Product.SubscriptionInfo.RenewalInfo.ExpirationReason) {
         switch reason {
@@ -189,21 +189,21 @@ extension PurchaseError {
         case .userCancelled: self = .cancelled
         case .networkError: self = .networkUnavailable
         case .notAvailableInStorefront: self = .productUnavailable
-        case .notEntitled, .unknown: self = .storeUnavailable
+        case .notEntitled, .unknown: self = .marketplaceUnavailable
         case .unsupported, .invalidPresentationContext: self = .unsupported
         case .systemError(let underlying):
             let nsError = underlying as NSError
             self = .unexpected(domain: nsError.domain, code: nsError.code)
-        @unknown default: self = .storeUnavailable
+        @unknown default: self = .marketplaceUnavailable
         }
     }
 
     private init(_ error: Transaction.RefundRequestError) {
         switch error {
         case .duplicateRequest: self = .refundAlreadyRequested
-        case .failed: self = .storeUnavailable
+        case .failed: self = .marketplaceUnavailable
         case .ineligible: self = .refundNotAllowed
-        @unknown default: self = .storeUnavailable
+        @unknown default: self = .marketplaceUnavailable
         }
     }
 
@@ -215,8 +215,8 @@ extension PurchaseError {
         case .ineligibleForOffer, .invalidOfferIdentifier, .invalidOfferPrice, .invalidOfferSignature,
              .missingOfferParameters:
             self = .offerUnavailable
-        case .paymentMethodBindingConfigurationRequired: self = .storeUnavailable
-        @unknown default: self = .storeUnavailable
+        case .paymentMethodBindingConfigurationRequired: self = .marketplaceUnavailable
+        @unknown default: self = .marketplaceUnavailable
         }
     }
 }

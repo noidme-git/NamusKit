@@ -1,6 +1,6 @@
 /// The marketplace an app sells through: it lists products, takes payments and reports the person's purchases.
 ///
-/// ``Purchases`` works through this protocol and adds the rules on top: only verified purchases grant, each is
+/// ``PurchaseCenter`` works through this protocol and adds the rules on top: only verified purchases grant, each is
 /// delivered before it's finished, and entitlements are kept current. Pass ``AppStoreMarketplace`` in the app and
 /// ``InMemoryMarketplace`` in tests and previews.
 ///
@@ -15,7 +15,7 @@ public protocol Marketplace: Sendable {
     ///
     /// - Parameter ids: The products' identifiers.
     /// - Returns: The products found.
-    func products(for ids: [String]) async throws(PurchaseError) -> [StoreProduct]
+    func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct]
 
     /// Asks the person to buy a product, showing the marketplace's payment sheet.
     ///
@@ -49,7 +49,7 @@ public protocol Marketplace: Sendable {
     ///
     /// - Parameter groupID: The subscription group's identifier.
     /// - Returns: Each subscription, verified or not.
-    func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<Subscription>]
+    func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>]
 
     /// Shows the marketplace's sheet for asking for a refund of a purchase.
     ///

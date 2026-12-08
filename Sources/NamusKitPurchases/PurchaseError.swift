@@ -25,7 +25,7 @@ public enum PurchaseError: Error, Hashable, Sendable {
     /// The device couldn't reach the marketplace.
     case networkUnavailable
     /// The marketplace couldn't do it now, or the app isn't set up for it.
-    case storeUnavailable
+    case marketplaceUnavailable
     /// The marketplace can't do this here: on this platform, or without what the app must supply, such as the
     /// window a sheet is shown over.
     case unsupported
@@ -35,7 +35,7 @@ public enum PurchaseError: Error, Hashable, Sendable {
     /// Whether trying again later might succeed: when the device or the marketplace couldn't be reached.
     public var isRetryable: Bool {
         switch self {
-        case .networkUnavailable, .storeUnavailable: true
+        case .networkUnavailable, .marketplaceUnavailable: true
         default: false
         }
     }
@@ -56,7 +56,7 @@ extension PurchaseError: LoggableError {
         case .refundNotAllowed: "PurchaseError.refundNotAllowed"
         case .cancelled: "PurchaseError.cancelled"
         case .networkUnavailable: "PurchaseError.networkUnavailable"
-        case .storeUnavailable: "PurchaseError.storeUnavailable"
+        case .marketplaceUnavailable: "PurchaseError.marketplaceUnavailable"
         case .unsupported: "PurchaseError.unsupported"
         }
     }

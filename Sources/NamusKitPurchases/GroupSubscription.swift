@@ -2,18 +2,18 @@ import Foundation
 
 /// The person's subscription in one subscription group: whether it's active, its latest purchase, and how it renews.
 ///
-/// Read it with ``Purchases/subscription(inGroup:)`` to show the subscription's state, such as a grace period that
+/// Read it with ``PurchaseCenter/subscription(inGroup:)`` to show the subscription's state, such as a grace period that
 /// asks the person to fix their payment method:
 ///
 /// ```swift
-/// if let subscription = try await purchases.subscription(inGroup: "pro") {
+/// if let subscription = try await purchaseCenter.subscription(inGroup: "pro") {
 ///     switch subscription.state {
 ///     case .inGracePeriod, .inBillingRetry: showFixPaymentBanner()
 ///     default: break
 ///     }
 /// }
 /// ```
-public struct Subscription: Sendable, Hashable {
+public struct GroupSubscription: Sendable, Hashable {
     /// Where a subscription stands.
     public enum State: Sendable, Hashable, CaseIterable {
         /// Paid up and active.

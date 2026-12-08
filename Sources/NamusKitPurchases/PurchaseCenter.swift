@@ -6,14 +6,14 @@ import NamusKitCore
 /// Make one at launch, start it, and keep it for the app's life:
 ///
 /// ```swift
-/// let purchases = Purchases(marketplace: AppStoreMarketplace(log: log), log: log) { purchase in
+/// let purchaseCenter = PurchaseCenter(marketplace: AppStoreMarketplace(log: log), log: log) { purchase in
 ///     if purchase.productID == "com.example.coins.100" {
 ///         try await wallet.addCoins(100 * purchase.quantity, forPurchase: purchase.id)
 ///     }
 /// }
-/// await purchases.start()
+/// await purchaseCenter.start()
 ///
-/// for await entitlements in await purchases.entitlementUpdates() {
+/// for await entitlements in await purchaseCenter.entitlementUpdates() {
 ///     isPro = entitlements.contains("com.example.pro.monthly")
 /// }
 /// ```
@@ -31,7 +31,7 @@ import NamusKitCore
 ///   nothing until ``stop()``.
 /// - **Entitlements come from the device.** No server is asked: ``entitlements`` are the marketplace's signed record
 ///   on this device, without refunded, upgraded, expired and consumable purchases.
-public actor Purchases {
+public actor PurchaseCenter {
     private let marketplace: any Marketplace
     private let log: Log
     private let now: @Sendable () -> Date
@@ -43,9 +43,9 @@ public actor Purchases {
     private var listener: Task<Void, Never>?
 
     /// The purchases that granted access when the entitlements were last read from the marketplace.
-    private var grants = Entitlements.none
+    private var grants = Entitlements.empty
     /// The entitlements last sent to subscribers, so they hear only of changes.
-    private var published = Entitlements.none
+    private var published = Entitlements.empty
     /// Each refresh's number, and the number of the latest refresh applied, so a slow read never overwrites a newer
     /// one.
     private var refreshCount = 0
@@ -133,7 +133,7 @@ public actor Purchases {
     ///
     /// - Parameter ids: The products' identifiers.
     /// - Returns: The products found, with names and prices for the person's storefront.
-    public func products(for ids: [String]) async throws(PurchaseError) -> [StoreProduct] {
+    public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
         var seen: Set<String> = []
         let unique = ids.filter { seen.insert($0).inserted }
         guard !unique.isEmpty else { return [] }
@@ -154,7 +154,7 @@ public actor Purchases {
     ///   - options: How many to buy, and the app's account identifier to tie the purchase to.
     /// - Returns: How the purchase ended.
     public func purchase(
-        _ product: StoreProduct,
+        _ product: MarketplaceProduct,
         options: PurchaseOptions = PurchaseOptions()
     ) async -> PurchaseOutcome {
         guard options.quantity >= 1 else { return .failed(.invalidQuantity) }
@@ -240,9 +240,9 @@ public actor Purchases {
     ///
     /// - Parameter groupID: The subscription group's identifier.
     /// - Returns: The subscription, with its state and renewal details.
-    public func subscription(inGroup groupID: String) async throws(PurchaseError) -> Subscription? {
+    public func subscription(inGroup groupID: String) async throws(PurchaseError) -> GroupSubscription? {
         let subscriptions = try await marketplace.subscriptions(inGroup: groupID)
-        var best: Subscription?
+        var best: GroupSubscription?
         for subscription in subscriptions {
             guard case .verified(let subscription) = subscription else {
                 log.warning("Left out a subscription in \(public: groupID): failed verification")

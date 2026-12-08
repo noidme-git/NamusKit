@@ -55,7 +55,7 @@ func eventually(_ condition: () async -> Bool) async -> Bool {
 enum Sample {
     static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-    static let lifetime = StoreProduct(
+    static let lifetime = MarketplaceProduct(
         id: "lifetime",
         kind: .nonConsumable,
         displayName: "Lifetime",
@@ -64,7 +64,7 @@ enum Sample {
         currencyCode: "USD"
     )
 
-    static let coins = StoreProduct(
+    static let coins = MarketplaceProduct(
         id: "coins",
         kind: .consumable,
         displayName: "100 coins",
@@ -73,7 +73,7 @@ enum Sample {
         currencyCode: "USD"
     )
 
-    static let monthly = StoreProduct(
+    static let monthly = MarketplaceProduct(
         id: "pro.monthly",
         kind: .autoRenewableSubscription,
         displayName: "Pro monthly",
@@ -83,7 +83,7 @@ enum Sample {
         subscription: SubscriptionTerms(groupID: "pro", period: BillingPeriod(1, .month))
     )
 
-    static let yearly = StoreProduct(
+    static let yearly = MarketplaceProduct(
         id: "pro.yearly",
         kind: .autoRenewableSubscription,
         displayName: "Pro yearly",
@@ -97,7 +97,7 @@ enum Sample {
 
     static func purchase(
         _ id: UInt64,
-        of product: StoreProduct = lifetime,
+        of product: MarketplaceProduct = lifetime,
         purchasedAt purchaseDate: Date = start,
         expiresAt expirationDate: Date? = nil,
         revokedAt revocationDate: Date? = nil,

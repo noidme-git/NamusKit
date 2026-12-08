@@ -4,14 +4,14 @@ import StoreKit
 
 /// The App Store, through StoreKit 2: the marketplace an app on Apple's platforms sells through.
 ///
-/// Give it to ``Purchases``, which adds the rules, rather than calling it directly:
+/// Give it to ``PurchaseCenter``, which adds the rules, rather than calling it directly:
 ///
 /// ```swift
-/// let purchases = Purchases(marketplace: AppStoreMarketplace(log: log), log: log)
+/// let purchaseCenter = PurchaseCenter(marketplace: AppStoreMarketplace(log: log), log: log)
 /// ```
 ///
 /// It verifies each signed transaction on the device with StoreKit, and reports whether it verified; it asks no
-/// server. Test it with a StoreKit configuration file in Xcode, and test the code that uses ``Purchases`` with
+/// server. Test it with a StoreKit configuration file in Xcode, and test the code that uses ``PurchaseCenter`` with
 /// ``InMemoryMarketplace``.
 ///
 /// The refund and offer code sheets need a window to show over, which only the app's interface has: supply them
@@ -78,17 +78,17 @@ public actor AppStoreMarketplace: Marketplace {
 
     /// The products with the given identifiers, in the order asked for, leaving out those the App Store doesn't
     /// sell in the person's storefront.
-    public func products(for ids: [String]) async throws(PurchaseError) -> [StoreProduct] {
+    public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
         let found: [Product]
         do {
             found = try await Product.products(for: ids)
         } catch {
             throw PurchaseError(error)
         }
-        var mapped: [String: StoreProduct] = [:]
+        var mapped: [String: MarketplaceProduct] = [:]
         for product in found {
             loadedProducts[product.id] = product
-            mapped[product.id] = await StoreProduct(product)
+            mapped[product.id] = await MarketplaceProduct(product)
         }
         return ids.compactMap { mapped[$0] }
     }
@@ -175,7 +175,7 @@ public actor AppStoreMarketplace: Marketplace {
     }
 
     /// The person's subscriptions in a subscription group, with their renewal details.
-    public func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<Subscription>] {
+    public func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
         let statuses: [Product.SubscriptionInfo.Status]
         do {
             statuses = try await Product.SubscriptionInfo.status(for: groupID)
@@ -184,19 +184,19 @@ public actor AppStoreMarketplace: Marketplace {
         }
         return statuses.map { status in
             let transaction = verification(of: status.transaction)
-            let renewal: Subscription.Renewal?
+            let renewal: GroupSubscription.Renewal?
             let renewalVerified: Bool
             switch status.renewalInfo {
             case .verified(let info):
-                renewal = Subscription.Renewal(info)
+                renewal = GroupSubscription.Renewal(info)
                 renewalVerified = true
             case .unverified(let info, let error):
                 log.warning("A subscription's renewal details failed verification: \(error)")
-                renewal = Subscription.Renewal(info)
+                renewal = GroupSubscription.Renewal(info)
                 renewalVerified = false
             }
-            let subscription = Subscription(
-                state: Subscription.State(status.state),
+            let subscription = GroupSubscription(
+                state: GroupSubscription.State(status.state),
                 latestPurchase: transaction.unsafeValue,
                 renewal: renewal
             )

@@ -45,8 +45,8 @@ struct EntitlementsTests {
     }
 
     @Test func noneIsEmpty() {
-        #expect(Entitlements.none.isEmpty)
-        #expect(Entitlements.none.productIDs.isEmpty)
+        #expect(Entitlements.empty.isEmpty)
+        #expect(Entitlements.empty.productIDs.isEmpty)
         #expect(!Entitlements(purchases: [Sample.purchase(1)]).isEmpty)
     }
 
@@ -98,12 +98,12 @@ struct PurchaseTests {
 
 @Suite("Subscription")
 struct SubscriptionTests {
-    func subscription(_ state: Subscription.State, expiresAt expiry: Date) -> Subscription {
-        Subscription(state: state, latestPurchase: Sample.purchase(1, of: Sample.monthly, expiresAt: expiry))
+    func subscription(_ state: GroupSubscription.State, expiresAt expiry: Date) -> GroupSubscription {
+        GroupSubscription(state: state, latestPurchase: Sample.purchase(1, of: Sample.monthly, expiresAt: expiry))
     }
 
-    @Test(arguments: Subscription.State.allCases)
-    func onlySubscribedAndGracePeriodAreActive(state: Subscription.State) {
+    @Test(arguments: GroupSubscription.State.allCases)
+    func onlySubscribedAndGracePeriodAreActive(state: GroupSubscription.State) {
         let isActive = subscription(state, expiresAt: Sample.start).isActive
 
         #expect(isActive == (state == .subscribed || state == .inGracePeriod))
@@ -118,13 +118,13 @@ struct SubscriptionTests {
     }
 
     @Test func theStatesRankByAccess() {
-        let order: [Subscription.State] = [.subscribed, .inGracePeriod, .inBillingRetry, .expired, .revoked]
+        let order: [GroupSubscription.State] = [.subscribed, .inGracePeriod, .inBillingRetry, .expired, .revoked]
 
         #expect(order.map { subscription($0, expiresAt: Sample.start).accessRank } == [0, 1, 2, 3, 4])
     }
 
     @Test func renewalDetailsDefaultToNothingPending() {
-        let renewal = Subscription.Renewal(willAutoRenew: true)
+        let renewal = GroupSubscription.Renewal(willAutoRenew: true)
 
         #expect(renewal.nextProductID == nil)
         #expect(renewal.expirationReason == nil)
@@ -148,7 +148,7 @@ struct VerificationTests {
 struct ErrorAndLogTests {
     @Test(arguments: [
         (PurchaseError.networkUnavailable, true),
-        (.storeUnavailable, true),
+        (.marketplaceUnavailable, true),
         (.cancelled, false),
         (.verificationFailed, false),
         (.paymentsNotAllowed, false),
@@ -168,12 +168,12 @@ struct ErrorAndLogTests {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data([1, 2, 3])))
         let marketplace = InMemoryMarketplace()
-        let purchases = Purchases(marketplace: marketplace, log: log)
-        await purchases.start()
+        let center = PurchaseCenter(marketplace: marketplace, log: log)
+        await center.start()
 
         await marketplace.send(.verified(Sample.purchase(987_654_321)))
 
-        #expect(await eventually { await purchases.entitlements.contains(Sample.lifetime.id) })
+        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
         let entries = sink.entries
         #expect(entries.allSatisfy { $0.category == "purchases" })
         #expect(entries.contains { $0.message.contains("<id:") })
@@ -185,9 +185,9 @@ struct ErrorAndLogTests {
         let log = Log(category: "app", sink: sink)
         let marketplace = InMemoryMarketplace(products: [Sample.lifetime])
         await marketplace.setPurchaseBehavior(.completeUnverified)
-        let purchases = Purchases(marketplace: marketplace, log: log)
+        let center = PurchaseCenter(marketplace: marketplace, log: log)
 
-        _ = await purchases.purchase(Sample.lifetime)
+        _ = await center.purchase(Sample.lifetime)
 
         #expect(sink.entries.contains { $0.level == .error && $0.message.contains("failed verification") })
     }

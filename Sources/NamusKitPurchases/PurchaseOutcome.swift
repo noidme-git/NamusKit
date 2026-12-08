@@ -1,9 +1,9 @@
 import Foundation
 
-/// How a purchase ended, as ``Purchases/purchase(_:options:)`` reports it.
+/// How a purchase ended, as ``PurchaseCenter/purchase(_:options:)`` reports it.
 ///
 /// ```swift
-/// switch await purchases.purchase(product) {
+/// switch await purchaseCenter.purchase(product) {
 /// case .purchased: showThanks()
 /// case .pending: showWaitingForApproval()
 /// case .cancelled: break
@@ -12,7 +12,7 @@ import Foundation
 /// ```
 public enum PurchaseOutcome: Sendable, Hashable {
     /// The marketplace charged for it and its signature verified. The purchase is delivered and finished, and, for a
-    /// product that lasts, already in ``Purchases/entitlements``.
+    /// product that lasts, already in ``PurchaseCenter/entitlements``.
     case purchased(Purchase)
     /// The purchase waits for something outside the app, such as a parent's approval through Ask to Buy. If it goes
     /// through, it arrives later, delivered and added to the entitlements like any other.

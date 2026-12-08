@@ -4,8 +4,8 @@ In-app purchases through StoreKit 2: products, purchases, subscriptions and enti
 
 ## Overview
 
-An app holds one ``Purchases``, which works through a ``Marketplace``: ``AppStoreMarketplace`` in the app, and
-``InMemoryMarketplace`` in tests and previews. ``Purchases`` holds to the rules that keep purchases safe whichever
+An app holds one ``PurchaseCenter``, which works through a ``Marketplace``: ``AppStoreMarketplace`` in the app, and
+``InMemoryMarketplace`` in tests and previews. ``PurchaseCenter`` holds to the rules that keep purchases safe whichever
 marketplace it's given: only purchases whose signature verified on the device grant anything, each is delivered
 before it's finished, the listener for purchases that arrive outside the app's own requests starts once, and the
 person's ``Entitlements`` come from the device's signed record, never from a server.
@@ -13,7 +13,7 @@ person's ``Entitlements`` come from the device's signed record, never from a ser
 Every failure is a ``PurchaseError`` whose cases say what went wrong, such as payments restricted on the device or an
 offer the person can't use. ``PurchaseError/isRetryable`` says whether trying again later might help.
 
-Give ``Purchases`` the app's NamusKitCore `Log` to see what happens: it writes under the "purchases" category, naming
+Give ``PurchaseCenter`` the app's NamusKitCore `Log` to see what happens: it writes under the "purchases" category, naming
 products by identifier and purchases by a redacted token, never by who bought them.
 
 ## Getting started
@@ -27,20 +27,20 @@ purchase can be delivered again after a crash:
 ```swift
 import NamusKitPurchases
 
-let purchases = Purchases(marketplace: AppStoreMarketplace(log: log), log: log) { purchase in
+let purchaseCenter = PurchaseCenter(marketplace: AppStoreMarketplace(log: log), log: log) { purchase in
     if purchase.productID == "com.example.coins.100" {
         try await wallet.addCoins(100 * purchase.quantity, forPurchase: purchase.id)
     }
 }
-await purchases.start()
+await purchaseCenter.start()
 ```
 
 ### Show products and buy one
 
 ```swift
-let products = try await purchases.products(for: ["com.example.pro.monthly", "com.example.pro.yearly"])
+let products = try await purchaseCenter.products(for: ["com.example.pro.monthly", "com.example.pro.yearly"])
 
-switch await purchases.purchase(products[0]) {
+switch await purchaseCenter.purchase(products[0]) {
 case .purchased: showThanks()
 case .pending: showWaitingForApproval()     // Ask to Buy: it arrives later if approved
 case .cancelled: break
@@ -51,19 +51,19 @@ case .failed(let error): showError(error)
 ### Unlock features
 
 ```swift
-for await entitlements in await purchases.entitlementUpdates() {
+for await entitlements in await purchaseCenter.entitlementUpdates() {
     isPro = entitlements.contains("com.example.pro.monthly")
         || entitlements.contains("com.example.pro.yearly")
 }
 ```
 
 A subscription that runs out arrives as nothing at all, so read the entitlements again when the app returns to the
-foreground, with ``Purchases/refreshEntitlements()``.
+foreground, with ``PurchaseCenter/refreshEntitlements()``.
 
 ### Show a subscription's state
 
 ```swift
-if let subscription = try await purchases.subscription(inGroup: "pro") {
+if let subscription = try await purchaseCenter.subscription(inGroup: "pro") {
     if subscription.state == .inGracePeriod || subscription.state == .inBillingRetry {
         showFixPaymentBanner()
     }
@@ -73,7 +73,7 @@ if let subscription = try await purchases.subscription(inGroup: "pro") {
 
 ### Restore, refunds and offer codes
 
-Offer ``Purchases/restore()`` behind a Restore Purchases button only, as it may ask the person to sign in. The
+Offer ``PurchaseCenter/restore()`` behind a Restore Purchases button only, as it may ask the person to sign in. The
 refund and offer code sheets need a window, which the app's interface supplies through
 ``AppStoreMarketplace/Sheets``.
 
@@ -83,10 +83,10 @@ refund and offer code sheets need a window, which the app's interface supplies t
 @Test func anUnverifiedPurchaseGrantsNothing() async {
     let marketplace = InMemoryMarketplace(products: [pro])
     await marketplace.setPurchaseBehavior(.completeUnverified)
-    let purchases = Purchases(marketplace: marketplace)
+    let purchaseCenter = PurchaseCenter(marketplace: marketplace)
 
-    #expect(await purchases.purchase(pro) == .failed(.verificationFailed))
-    #expect(await purchases.entitlements.isEmpty)
+    #expect(await purchaseCenter.purchase(pro) == .failed(.verificationFailed))
+    #expect(await purchaseCenter.entitlements.isEmpty)
 }
 ```
 
@@ -94,8 +94,8 @@ refund and offer code sheets need a window, which the app's interface supplies t
 
 ### Purchasing
 
-- ``Purchases``
-- ``StoreProduct``
+- ``PurchaseCenter``
+- ``MarketplaceProduct``
 - ``PurchaseOptions``
 - ``PurchaseOutcome``
 - ``Purchase``
@@ -103,7 +103,7 @@ refund and offer code sheets need a window, which the app's interface supplies t
 ### Entitlements and subscriptions
 
 - ``Entitlements``
-- ``Subscription``
+- ``GroupSubscription``
 - ``SubscriptionTerms``
 - ``BillingPeriod``
 - ``IntroductoryOffer``

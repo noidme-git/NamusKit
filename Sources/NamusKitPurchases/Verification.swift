@@ -1,6 +1,6 @@
 /// A value the marketplace signed, and whether its signature verified on this device.
 ///
-/// Only a verified value may grant anything. ``Purchases`` keeps verified purchases and drops the rest; a
+/// Only a verified value may grant anything. ``PurchaseCenter`` keeps verified purchases and drops the rest; a
 /// ``Marketplace`` reports both, so the check stays in one place.
 public enum Verification<Value: Sendable>: Sendable {
     /// The signature verified: the value is what the marketplace signed.

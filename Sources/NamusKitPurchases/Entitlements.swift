@@ -6,7 +6,7 @@ import Foundation
 /// only those whose signature it verified. Gate features by product:
 ///
 /// ```swift
-/// if await purchases.entitlements.contains("com.example.pro.monthly") {
+/// if await purchaseCenter.entitlements.contains("com.example.pro.monthly") {
 ///     showProFeatures()
 /// }
 /// ```
@@ -15,7 +15,7 @@ import Foundation
 /// never grant an entitlement.
 public struct Entitlements: Sendable, Hashable {
     /// No entitlements: what a person who has bought nothing has.
-    public static let none = Entitlements(purchases: [])
+    public static let empty = Entitlements(purchases: [])
 
     /// The purchase that grants each product, ordered by product identifier.
     public let purchases: [Purchase]

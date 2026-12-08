@@ -2,9 +2,9 @@ import Foundation
 
 /// Something an app sells, as the marketplace lists it in the person's storefront: its name, description and price.
 ///
-/// Load products with ``Purchases/products(for:)`` and show them as they are: the name, description and price come
+/// Load products with ``PurchaseCenter/products(for:)`` and show them as they are: the name, description and price come
 /// from the marketplace, already localised and in the storefront's currency.
-public struct StoreProduct: Sendable, Hashable, Identifiable {
+public struct MarketplaceProduct: Sendable, Hashable, Identifiable {
     /// The product's identifier, as set up in the marketplace, such as "com.example.pro.monthly".
     public var id: String
     /// What kind of product it is: bought once, used up, or a subscription.
