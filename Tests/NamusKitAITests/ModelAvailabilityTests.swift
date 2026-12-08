@@ -8,7 +8,7 @@ struct ModelAvailabilityTests {
         #expect(ModelAvailability(SystemLanguageModel.Availability.available) == .available)
         #expect(ModelAvailability(.unavailable(.deviceNotEligible)) == .unavailable(.deviceNotEligible))
         #expect(ModelAvailability(.unavailable(.appleIntelligenceNotEnabled)) == .unavailable(.notEnabled))
-        #expect(ModelAvailability(.unavailable(.modelNotReady)) == .unavailable(.modelNotReady))
+        #expect(ModelAvailability(.unavailable(.modelNotReady)) == .unavailable(.notReady))
     }
 
     /// A ready model is available.

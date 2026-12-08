@@ -11,9 +11,9 @@ public enum AIError: Error, Sendable, Hashable {
     case refusal
     /// The prompt is in a language or locale the model doesn't support.
     case unsupportedLanguage
-    /// The session's instructions, prompts, tool output and responses no longer fit in the model's context window.
-    /// Start a new session with less in it.
-    case contextWindowExceeded
+    /// The session's instructions, prompts, tool output and responses together have more tokens than the model's
+    /// context size. Start a new session with less in it.
+    case contextSizeExceeded
     /// The system is limiting how often the app may use the model, for example while the app is in the background.
     case rateLimited
     /// The session is still responding to an earlier prompt. A session takes one prompt at a time.
@@ -47,10 +47,10 @@ public enum AIError: Error, Sendable, Hashable {
     public var isRetryable: Bool {
         switch self {
         case .unavailable(let reason):
-            reason == .modelNotReady
+            reason == .notReady
         case .rateLimited, .busy, .timedOut, .decodingFailed, .generationFailed:
             true
-        case .guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .unsupportedRequest,
+        case .guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded, .unsupportedRequest,
              .toolFailed, .invalidTemplate, .missingValue, .unexpectedValue, .cancelled:
             false
         }

@@ -8,14 +8,14 @@ struct ResponseOptionsTests {
         let options = ResponseOptions()
         #expect(options.sampling == .automatic)
         #expect(options.temperature == nil)
-        #expect(options.maximumResponseTokens == nil)
+        #expect(options.maximumTokens == nil)
         #expect(GenerationOptions(options) == GenerationOptions())
     }
 
     /// Each choice reaches the framework as the same choice.
     @Test func choicesReachTheFrameworkUnchanged() {
         #expect(
-            GenerationOptions(ResponseOptions(sampling: .greedy, temperature: 0.2, maximumResponseTokens: 600))
+            GenerationOptions(ResponseOptions(sampling: .greedy, temperature: 0.2, maximumTokens: 600))
                 == GenerationOptions(samplingMode: .greedy, temperature: 0.2, maximumResponseTokens: 600)
         )
         #expect(
@@ -32,6 +32,6 @@ struct ResponseOptionsTests {
     @Test func theSameOptionsAreEqual() {
         #expect(ResponseOptions(sampling: .greedy) == ResponseOptions(sampling: .greedy))
         #expect(ResponseOptions(sampling: .random(top: 40)) != ResponseOptions(sampling: .random(top: 40, seed: 1)))
-        #expect(ResponseOptions(maximumResponseTokens: 600) != ResponseOptions())
+        #expect(ResponseOptions(maximumTokens: 600) != ResponseOptions())
     }
 }

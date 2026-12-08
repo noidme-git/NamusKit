@@ -13,7 +13,7 @@ struct FrameworkErrorTests {
 
     /// Each of the framework's generation errors says what went wrong.
     @Test func generationErrorsSayWhatWentWrong() {
-        #expect(translated(GenerationError.exceededContextWindowSize(context)) == .contextWindowExceeded)
+        #expect(translated(GenerationError.exceededContextWindowSize(context)) == .contextSizeExceeded)
         #expect(translated(GenerationError.guardrailViolation(context)) == .guardrailViolation)
         #expect(translated(GenerationError.refusal(.init(transcriptEntries: []), context)) == .refusal)
         #expect(translated(GenerationError.unsupportedLanguageOrLocale(context)) == .unsupportedLanguage)
@@ -33,7 +33,7 @@ struct FrameworkErrorTests {
     /// While the model still says it's available, missing assets mean it isn't ready yet.
     @Test func missingAssetsOfAnAvailableModelMeanItIsNotReady() {
         let missing = GenerationError.assetsUnavailable(context)
-        #expect(translated(missing, availability: .available) == .unavailable(.modelNotReady))
+        #expect(translated(missing, availability: .available) == .unavailable(.notReady))
     }
 
     /// Availability is read only when the framework says the assets are missing.
@@ -78,7 +78,7 @@ struct FrameworkErrorTests {
     @Test func newerFrameworkErrorsSayWhatWentWrong() {
         #expect(translated(LanguageModelError.contextSizeExceeded(
             .init(contextSize: 4_096, tokenCount: 5_000, debugDescription: "test")
-        )) == .contextWindowExceeded)
+        )) == .contextSizeExceeded)
         let limited = LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "test"))
         #expect(translated(limited) == .rateLimited)
         let flagged = LanguageModelError.guardrailViolation(.init(debugDescription: "test"))
@@ -100,14 +100,14 @@ struct FrameworkErrorTests {
     @Test func newerMissingAssetsSayWhyTheModelIsUnavailable() {
         let missing = SystemLanguageModel.Error.assetsUnavailable(.init(debugDescription: "test"))
         #expect(translated(missing, availability: .unavailable(.notEnabled)) == .unavailable(.notEnabled))
-        #expect(translated(missing, availability: .available) == .unavailable(.modelNotReady))
+        #expect(translated(missing, availability: .available) == .unavailable(.notReady))
     }
 }
 
 struct RetryTests {
     /// Asking again can help when the model was busy, limited, slow, not ready yet or failed for an unknown reason.
     @Test(arguments: [
-        AIError.busy, .rateLimited, .timedOut, .decodingFailed, .generationFailed, .unavailable(.modelNotReady)
+        AIError.busy, .rateLimited, .timedOut, .decodingFailed, .generationFailed, .unavailable(.notReady)
     ])
     func passingProblemsAreRetryable(_ error: AIError) {
         #expect(error.isRetryable)
@@ -115,7 +115,7 @@ struct RetryTests {
 
     /// Asking again can't help when the request itself is the problem, or the person has to change something first.
     @Test(arguments: [
-        AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .unsupportedRequest,
+        AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded, .unsupportedRequest,
         .toolFailed(name: "weather"), .invalidTemplate, .missingValue(placeholder: "note"),
         .unexpectedValue(placeholder: "note"), .cancelled, .unavailable(.deviceNotEligible),
         .unavailable(.notEnabled), .unavailable(.other)

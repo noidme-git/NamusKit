@@ -58,11 +58,12 @@ public struct OnDeviceModel: GenerativeModel {
         model.contextSize
     }
 
-    /// Whether the model supports the language of `locale`.
+    /// Whether the model can read and write the language of `locale`.
     ///
-    /// - Parameter locale: The locale to check, such as the language of a message you'd ask the model about.
-    /// - Returns: True when the model can read and write that language.
-    public func supportsLocale(_ locale: Locale = .current) -> Bool {
+    /// - Parameter locale: The locale whose language to check, such as that of a message you'd ask the model about.
+    ///   By default, the person's current locale.
+    /// - Returns: True when the model supports that language.
+    public func supportsLanguage(of locale: Locale = .current) -> Bool {
         model.supportsLocale(locale)
     }
 

@@ -45,7 +45,7 @@ struct ScriptedRepliesTests {
     }
 
     /// A scripted failure fails the request with that error.
-    @Test(arguments: [AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .rateLimited])
+    @Test(arguments: [AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded, .rateLimited])
     func aScriptedFailureFailsTheRequest(_ error: AIError) async {
         let session = ScriptedModel(replies: [.failure(error)]).makeSession()
         await #expect(throws: error) {
@@ -71,7 +71,7 @@ struct ScriptedRequestsTests {
         let model = ScriptedModel(replies: [.text("ok")])
         let first = model.makeSession(instructions: "Summarise.", tools: [WeatherTool()])
         let second = model.makeSession()
-        let greedy = ResponseOptions(sampling: .greedy, maximumResponseTokens: 600)
+        let greedy = ResponseOptions(sampling: .greedy, maximumTokens: 600)
         _ = try await first.respond(to: "Pick up the cake at five.", options: greedy)
         _ = try await second.respond(to: "Hello")
         _ = try await first.respond(to: "And the candles.")
@@ -117,16 +117,16 @@ struct ScriptedAvailabilityTests {
     /// While the model is unavailable every kind of request fails saying why, and none is recorded; once it's
     /// available, it responds.
     @Test func anUnavailableModelSaysWhy() async throws {
-        let model = ScriptedModel(availability: .unavailable(.modelNotReady), replies: [.text("Ready now")])
+        let model = ScriptedModel(availability: .unavailable(.notReady), replies: [.text("Ready now")])
         let session = model.makeSession()
-        #expect(await model.availability == .unavailable(.modelNotReady))
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        #expect(await model.availability == .unavailable(.notReady))
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.respond(to: "x")
         }
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.respond(to: "x", generating: String.self)
         }
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.streamResponse(to: "x").collect()
         }
         #expect(await model.requests.isEmpty)

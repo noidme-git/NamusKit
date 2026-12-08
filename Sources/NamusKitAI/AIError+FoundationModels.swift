@@ -32,18 +32,18 @@ extension AIError {
     }
 
     /// The reason a model is unavailable when the framework reports that its assets are missing: the reason its
-    /// availability gives, or ``ModelAvailability/Reason/modelNotReady`` while it still says it's available.
+    /// availability gives, or ``ModelAvailability/Reason/notReady`` while it still says it's available.
     static func reasonAssetsAreMissing(_ availability: ModelAvailability) -> ModelAvailability.Reason {
         if case .unavailable(let reason) = availability {
             return reason
         }
-        return .modelNotReady
+        return .notReady
     }
 
     private init(_ error: LanguageModelSession.GenerationError, availability: () -> ModelAvailability) {
         switch error {
         case .exceededContextWindowSize:
-            self = .contextWindowExceeded
+            self = .contextSizeExceeded
         case .assetsUnavailable:
             self = .unavailable(Self.reasonAssetsAreMissing(availability()))
         case .guardrailViolation:
@@ -86,7 +86,7 @@ extension AIError {
     private init(_ error: LanguageModelError) {
         switch error {
         case .contextSizeExceeded:
-            self = .contextWindowExceeded
+            self = .contextSizeExceeded
         case .rateLimited:
             self = .rateLimited
         case .guardrailViolation:

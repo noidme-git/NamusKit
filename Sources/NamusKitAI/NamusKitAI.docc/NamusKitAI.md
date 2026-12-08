@@ -9,8 +9,8 @@ Features depend on the ``GenerativeModel`` protocol. The app passes in ``OnDevic
 operating system, which runs on the device so prompts and responses never leave it. Tests pass in
 ``ScriptedModel``, which gives scripted replies and records what it was asked, so they never need the real model.
 
-Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a full context window
-or a language the model doesn't support. None of them carries prompt or response text.
+Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a session past the
+model's context size or a language the model doesn't support. None of them carries prompt or response text.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ let model: any GenerativeModel = OnDeviceModel()
 switch await model.availability {
 case .available:
     showWritingHelp()
-case .unavailable(.modelNotReady):
+case .unavailable(.notReady):
     showGettingReady()        // downloading: ask again later
 case .unavailable:
     break                     // not on this device, or turned off: offer nothing
@@ -39,7 +39,7 @@ let title = try await session.respond(to: note)
 ```
 
 Use a new session for each independent task: a session remembers every prompt and response, and they all count
-against the model's context window.
+against the model's context size.
 
 ### Show the response as it's written
 

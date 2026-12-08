@@ -17,7 +17,7 @@ public enum ModelAvailability: Sendable, Hashable {
         /// The person hasn't turned on Apple Intelligence in Settings.
         case notEnabled
         /// The model is still downloading, or the device is short of storage for it. Ask again later.
-        case modelNotReady
+        case notReady
         /// A reason this kit doesn't know yet, from a newer system.
         case other
     }
@@ -49,7 +49,7 @@ extension ModelAvailability.Reason {
         case .appleIntelligenceNotEnabled:
             self = .notEnabled
         case .modelNotReady:
-            self = .modelNotReady
+            self = .notReady
         @unknown default:
             self = .other
         }

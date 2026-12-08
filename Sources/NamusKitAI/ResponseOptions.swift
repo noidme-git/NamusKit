@@ -12,18 +12,18 @@ public struct ResponseOptions: Sendable, Hashable {
     public var temperature: Double?
     /// The most tokens the response may have, or nil to leave it to the model. A response that reaches the limit
     /// stops early, so leave room.
-    public var maximumResponseTokens: Int?
+    public var maximumTokens: Int?
 
     /// Options for one response.
     ///
     /// - Parameters:
     ///   - sampling: How the model picks each token.
     ///   - temperature: How adventurous the response is, or nil to leave it to the model.
-    ///   - maximumResponseTokens: The most tokens the response may have, or nil to leave it to the model.
-    public init(sampling: Sampling = .automatic, temperature: Double? = nil, maximumResponseTokens: Int? = nil) {
+    ///   - maximumTokens: The most tokens the response may have, or nil to leave it to the model.
+    public init(sampling: Sampling = .automatic, temperature: Double? = nil, maximumTokens: Int? = nil) {
         self.sampling = sampling
         self.temperature = temperature
-        self.maximumResponseTokens = maximumResponseTokens
+        self.maximumTokens = maximumTokens
     }
 
     /// How a model picks each token of a response.
@@ -72,7 +72,7 @@ extension GenerationOptions {
         self.init(
             samplingMode: SamplingMode(options.sampling),
             temperature: options.temperature,
-            maximumResponseTokens: options.maximumResponseTokens
+            maximumResponseTokens: options.maximumTokens
         )
     }
 }
