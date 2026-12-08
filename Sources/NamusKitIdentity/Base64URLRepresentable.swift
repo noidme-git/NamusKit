@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitWire
 
 /// A public value with a raw binary form whose text form is unpadded base64url: verifying keys, public agreement
 /// keys, signatures and public identities. Each conforming type forwards its public text and `Codable` members here,

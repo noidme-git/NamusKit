@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NamusKitWire
 
 /// A stable 32-byte digest that tells one public identity from another, for people to compare and apps to key by.
 ///
