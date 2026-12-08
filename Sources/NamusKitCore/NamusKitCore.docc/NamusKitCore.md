@@ -67,7 +67,8 @@ In tests, use the in-memory stores and an ``InMemoryLogSink``, and give the ``Lo
 
 ```swift
 let sink = InMemoryLogSink()
-let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { fixedDate })
+let start = Date(timeIntervalSince1970: 0)
+let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start })
 ```
 
 ## Topics
