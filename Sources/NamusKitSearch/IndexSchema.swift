@@ -82,14 +82,14 @@ enum IndexSchema {
     @discardableResult
     static func build(in database: Database) throws(SearchError) -> Int {
         try database.transaction { () throws(SearchError) -> Int in
-            try database.execute(createDocuments)
             do throws(SearchError) {
+                try database.execute(createDocuments)
                 try database.run(
                     "SELECT number, id, kind, container, date, title, body, keywords FROM documents LIMIT 0",
                     isCached: false
                 )
             } catch {
-                // A column is missing: another version laid the table out differently.
+                // A column is missing, for the table or one of its indexes: another version laid it out differently.
                 if case .unexpected(SearchError.sqliteDomain, let code) = error, Int32(code) & 0xFF == SQLITE_ERROR {
                     throw SearchError.unreadableIndex
                 }

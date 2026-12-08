@@ -104,13 +104,14 @@ struct SearchIndexFileTests {
         }
     }
 
-    @Test func aFileFromAnotherVersionIsRebuiltFromItsDocuments() async throws {
+    @Test(arguments: [0, IndexSchema.version + 1])
+    func aFileFromAnotherVersionIsRebuiltFromItsDocuments(version: Int32) async throws {
         try await withStore { store in
             let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
             try await SearchIndex(storage: storage).save([message("a", "the north gate"), message("b", "the lake")])
             let url = try store.url(for: "index.sqlite")
-            // As a version that indexed differently leaves it: other terms, and another version number.
-            try execute("DROP TABLE terms; PRAGMA user_version = 0", onFileAt: url)
+            // As an older or newer version that indexed differently leaves it: other terms, another version number.
+            try execute("DROP TABLE terms; PRAGMA user_version = \(version)", onFileAt: url)
 
             let sink = InMemoryLogSink()
             let index = SearchIndex(storage: storage, log: Log(category: "search", sink: sink, now: { start }))
@@ -119,6 +120,29 @@ struct SearchIndexFileTests {
             #expect(try integers("PRAGMA user_version", onFileAt: url) == [Int64(IndexSchema.version)])
             #expect(sink.entries.map(\.level) == [.notice])
             #expect(!sink.entries.contains { $0.message.contains("gate") || $0.message.contains("lake") })
+        }
+    }
+
+    @Test func anIndexWhoseDocumentsCantBeReadIsReplacedWithAnEmptyOne() async throws {
+        try await withStore { store in
+            try store.save(Data(), to: "index.sqlite")
+            let url = try store.url(for: "index.sqlite")
+            // An index of another version, whose documents table has other columns.
+            try execute(
+                """
+                PRAGMA application_id = \(IndexSchema.applicationID);
+                CREATE TABLE documents (identifier TEXT, text TEXT);
+                INSERT INTO documents VALUES ('a', 'gate');
+                PRAGMA user_version = 7
+                """,
+                onFileAt: url
+            )
+            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            await #expect(throws: SearchError.unreadableIndex) { try await index.count() }
+            #expect(try await index.count() == 0)
+            try await index.save(message("a", "the gate"))
+            #expect(try await index.ids(for: "gate") == ["a"])
+            #expect(try integers("PRAGMA user_version", onFileAt: url) == [Int64(IndexSchema.version)])
         }
     }
 
