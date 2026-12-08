@@ -150,14 +150,12 @@ extension Messenger {
         let participant = sender.fingerprint
         var changed: [Message] = []
         for id in ids {
-            await outbox.acknowledge(id, from: sender.destination, as: counted)
-            guard let messageID = Message.ID(validating: id) else { continue }
-            let message = try await store.update(messageID) { message in
-                message.mergeDeliveryState(state, for: participant)
-            }
-            if let message {
+            // The store first, so the receipt's own result says what it changed, rather than the outbox's update.
+            if let messageID = Message.ID(validating: id),
+               let message = try await store.update(messageID, { $0.mergeDeliveryState(state, for: participant) }) {
                 changed.append(message)
             }
+            await outbox.acknowledge(id, from: sender.destination, as: counted)
         }
         return .receipts(changed)
     }

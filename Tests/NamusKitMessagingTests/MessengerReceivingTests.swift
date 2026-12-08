@@ -1,0 +1,287 @@
+import Foundation
+import NamusKitIdentity
+import NamusKitSync
+import Testing
+@testable import NamusKitMessaging
+
+/// Receiving: Alice is a bare identity that seals events by hand; Bob is the messenger under test, whose outbox sends
+/// his receipts through a transport the test reads.
+@Suite(.timeLimit(.minutes(1)))
+struct MessengerReceivingTests {
+    private let alice = Identity()
+    private let now = TestNow(at(1_000))
+
+    private func makeBob(receiptPolicy: ReceiptPolicy = ReceiptPolicy()) async throws -> Person {
+        try await Person.make(isSending: true, receiptPolicy: receiptPolicy, now: now)
+    }
+
+    private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
+        try (sender ?? alice).seal(event.encoded(), to: bob.publicIdentity)
+    }
+
+    /// The next receipt Bob sends, opened by `recipient`.
+    private func nextReceipt(
+        _ sent: inout AsyncStream<Outbox.Item>.Iterator,
+        openedBy recipient: Identity? = nil
+    ) async throws -> Event.Content {
+        let item = try await sent.expectNext()
+        let (bytes, _) = try (recipient ?? alice).open(item.payload)
+        return try Event(decoding: bytes).content
+    }
+
+    // MARK: Messages
+
+    @Test func aFirstMessageStartsTheConversationWithItsSender() async throws {
+        let bob = try await makeBob()
+        let event = Event.message("Hi Bob", date: at(990))
+
+        let received = try await bob.messenger.receive(sealed(event, to: bob))
+
+        let chatID = Conversation.ID.direct(alice.fingerprint)
+        guard case .message(let message) = received else {
+            Issue.record("Expected a message, got \(received)")
+            return
+        }
+        #expect(message.id.rawValue == event.id)
+        #expect(message.conversationID == chatID)
+        #expect(message.author == alice.fingerprint)
+        #expect(message.direction == .incoming)
+        #expect(message.sentDate == at(990))
+        #expect(!message.isRead)
+        #expect(try await bob.store.loadConversation(chatID)?.participants == [alice.publicIdentity])
+        #expect(try await bob.store.unreadCount(in: chatID) == 1)
+    }
+
+    @Test func everyMessageFromAPersonLandsInTheirOneConversation() async throws {
+        let bob = try await makeBob()
+
+        // As if one came by a nearby link and the other through a server: two sealings, one sender.
+        try await bob.messenger.receive(sealed(.message("one", date: at(1)), to: bob))
+        try await bob.messenger.receive(sealed(.message("two", date: at(2)), to: bob))
+
+        let summaries = try await bob.store.loadSummaries()
+        #expect(summaries.count == 1)
+        let history = try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10)
+        #expect(history.map(\.body.text) == ["one", "two"])
+    }
+
+    @Test func aMessageIsAnsweredWithADeliveryReceipt() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        let event = Event.message("Hi")
+
+        try await bob.messenger.receive(sealed(event, to: bob))
+
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+    }
+
+    @Test func aCopyIsDroppedButAnsweredAgain() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        let event = Event.message("Hi")
+
+        try await bob.messenger.receive(sealed(event, to: bob))
+        let again = try await bob.messenger.receive(sealed(event, to: bob))
+
+        #expect(again == .duplicate)
+        #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).count == 1)
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [event.id]))
+    }
+
+    @Test func aCopyIsDroppedAfterTheMessengerForgetsWhatItSaw() async throws {
+        let bob = try await makeBob()
+        let event = Event.message("Hi")
+        try await bob.messenger.receive(sealed(event, to: bob))
+        let fresh = Messenger(identity: bob.identity, store: bob.store, outbox: bob.outbox)
+
+        #expect(try await fresh.receive(sealed(event, to: bob)) == .duplicate)
+    }
+
+    @Test func aSenderClockAheadOfOursIsCappedAtArrival() async throws {
+        let bob = try await makeBob()
+
+        let received = try await bob.messenger.receive(sealed(.message("From the future", date: at(5_000)), to: bob))
+
+        guard case .message(let message) = received else {
+            Issue.record("Expected a message")
+            return
+        }
+        #expect(message.sentDate == now.now)
+    }
+
+    @Test func dataThatDoesNotOpenIsRefused() async throws {
+        let bob = try await makeBob()
+        let forSomeoneElse = try alice.seal(Event.message("Hi").encoded(), to: Identity().publicIdentity)
+
+        await #expect(throws: IdentityError.self) { try await bob.messenger.receive(Data([1, 2, 3])) }
+        await #expect(throws: IdentityError.self) { try await bob.messenger.receive(forSomeoneElse) }
+        let garbage = try alice.seal(Data([1, 9, 9]), to: bob.publicIdentity)
+        await #expect(throws: MessagingError.malformedPayload) { try await bob.messenger.receive(garbage) }
+        #expect(try await bob.store.loadSummaries().isEmpty)
+    }
+
+    @Test func somethingFromANewerVersionIsSkippedAndAcknowledged() async throws {
+        let bob = try await makeBob()
+        var sent = bob.sent.makeAsyncIterator()
+        let event = Event(id: "future-1", group: nil, date: startDate, content: .unknown(kind: 77))
+
+        #expect(try await bob.messenger.receive(sealed(event, to: bob)) == .unknown)
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: ["future-1"]))
+    }
+
+    // MARK: Groups
+
+    @Test func aGroupMessageLandsInItsGroupFromAMember() async throws {
+        let bob = try await makeBob()
+        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
+
+        let received = try await bob.messenger.receive(sealed(.message("Hi team", group: "team"), to: bob))
+
+        guard case .message(let message) = received else {
+            Issue.record("Expected a message")
+            return
+        }
+        #expect(message.conversationID == .group("team"))
+        #expect(try await bob.store.loadConversation(.direct(alice.fingerprint)) == nil)
+    }
+
+    @Test func aGroupMessageFromSomeoneNotInTheGroupIsRefused() async throws {
+        let bob = try await makeBob()
+        try await bob.store.save(Conversation(group: "team", participants: [Identity().publicIdentity]))
+
+        await #expect(throws: MessagingError.notParticipant) {
+            try await bob.messenger.receive(sealed(.message("Let me in", group: "team"), to: bob))
+        }
+        await #expect(throws: MessagingError.conversationNotFound) {
+            try await bob.messenger.receive(sealed(.message("Hi", group: "unknown"), to: bob))
+        }
+        #expect(try await bob.store.loadMessages(in: .group("team"), limit: 10).isEmpty)
+    }
+
+    // MARK: Changes
+
+    /// Bob, holding a message from Alice.
+    private func bobWithMessage(_ text: String = "Helo", group: String? = nil) async throws -> (Person, Message.ID) {
+        let bob = try await makeBob()
+        if let group {
+            try await bob.store.save(Conversation(group: group, participants: [alice.publicIdentity]))
+        }
+        let event = Event.message(text, group: group, date: at(10))
+        try await bob.messenger.receive(sealed(event, to: bob))
+        return (bob, Message.ID(event.id))
+    }
+
+    @Test func anEditFromTheAuthorChangesTheText() async throws {
+        let (bob, id) = try await bobWithMessage()
+
+        let received = try await bob.messenger.receive(sealed(.change(.edit(id, text: "Hello"), date: at(20)), to: bob))
+
+        guard case .change(let message) = received else {
+            Issue.record("Expected a change")
+            return
+        }
+        #expect(message.body.text == "Hello")
+        #expect(message.editDate == at(20))
+    }
+
+    @Test func ofTwoEditsTheLaterOneCountsWhateverTheOrder() async throws {
+        let (bob, id) = try await bobWithMessage()
+
+        try await bob.messenger.receive(sealed(.change(.edit(id, text: "Second"), date: at(30)), to: bob))
+        let older = try await bob.messenger.receive(sealed(.change(.edit(id, text: "First"), date: at(20)), to: bob))
+
+        #expect(older == .duplicate)
+        #expect(try await bob.store.loadMessage(id)?.body.text == "Second")
+    }
+
+    @Test func onlyTheAuthorCanEditOrDelete() async throws {
+        let (bob, id) = try await bobWithMessage(group: "team")
+        let carol = Identity()
+        var group = try #require(try await bob.store.loadConversation(.group("team")))
+        group.participants.append(carol.publicIdentity)
+        try await bob.store.save(group)
+
+        await #expect(throws: MessagingError.notEditable) {
+            let edit = Event.change(.edit(id, text: "Mine now"), group: "team")
+            try await bob.messenger.receive(sealed(edit, from: carol, to: bob))
+        }
+        await #expect(throws: MessagingError.notEditable) {
+            try await bob.messenger.receive(sealed(.change(.deletion(id), group: "team"), from: carol, to: bob))
+        }
+        #expect(try await bob.store.loadMessage(id)?.body.text == "Helo")
+    }
+
+    @Test func aChangeNamingAnotherConversationIsRefused() async throws {
+        let (bob, id) = try await bobWithMessage(group: "team")
+        try await bob.store.save(Conversation(group: "other", participants: [alice.publicIdentity]))
+
+        await #expect(throws: MessagingError.notParticipant) {
+            try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "👍"), group: "other"), to: bob))
+        }
+    }
+
+    @Test func aDeletionClearsTheMessageAndItsReactions() async throws {
+        let (bob, id) = try await bobWithMessage()
+        try await bob.messenger.react(to: id, with: "👍")
+
+        let received = try await bob.messenger.receive(sealed(.change(.deletion(id)), to: bob))
+
+        guard case .change(let message) = received else {
+            Issue.record("Expected a change")
+            return
+        }
+        #expect(message.isDeleted)
+        #expect(message.body == Message.Body(text: ""))
+        #expect(message.reactions.isEmpty)
+        #expect(try await bob.store.unreadCount(in: .direct(alice.fingerprint)) == 0)
+        let edit = Event.change(.edit(id, text: "Back"), date: at(99))
+        let afterwards = try await bob.messenger.receive(sealed(edit, to: bob))
+        #expect(afterwards == .duplicate)
+    }
+
+    @Test func aReactionIsAddedReplacedAndTakenBackInDateOrder() async throws {
+        let (bob, id) = try await bobWithMessage()
+
+        try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "👍"), date: at(20)), to: bob))
+        try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "❤️"), date: at(30)), to: bob))
+        let older = Event.change(.reaction(id, emoji: "😮"), date: at(25))
+        let stale = try await bob.messenger.receive(sealed(older, to: bob))
+        #expect(stale == .duplicate)
+        let reactions = try await bob.store.loadMessage(id)?.reactions
+        #expect(reactions == [Reaction(author: alice.fingerprint, emoji: "❤️", date: at(30))])
+
+        try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: nil), date: at(40)), to: bob))
+        #expect(try await bob.store.loadMessage(id)?.reactions.isEmpty == true)
+    }
+
+    @Test func aChangeThatComesBeforeItsMessageIsAppliedWhenItComes() async throws {
+        let bob = try await makeBob()
+        let message = Event.message("Helo", date: at(10))
+        let id = Message.ID(message.id)
+
+        let early = try await bob.messenger.receive(sealed(.change(.edit(id, text: "Hello"), date: at(20)), to: bob))
+        #expect(early == .pending)
+
+        let received = try await bob.messenger.receive(sealed(message, to: bob))
+        guard case .message(let stored) = received else {
+            Issue.record("Expected a message")
+            return
+        }
+        #expect(stored.body.text == "Hello")
+        #expect(try await bob.store.loadMessage(id)?.isEdited == true)
+    }
+
+    @Test func aCopyOfAChangeIsDroppedButAnsweredAgain() async throws {
+        let (bob, id) = try await bobWithMessage()
+        var sent = bob.sent.makeAsyncIterator()
+        _ = try await nextReceipt(&sent)
+        let edit = Event.change(.edit(id, text: "Hello"), date: at(20))
+
+        try await bob.messenger.receive(sealed(edit, to: bob))
+        #expect(try await bob.messenger.receive(sealed(edit, to: bob)) == .duplicate)
+
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [edit.id]))
+        #expect(try await nextReceipt(&sent) == .receipt(.delivered, ids: [edit.id]))
+    }
+}
