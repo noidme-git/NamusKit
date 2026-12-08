@@ -8,6 +8,9 @@ import NamusKitCore
 /// request through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send
 /// it again and how long to wait first. A 2xx answer is decoded as the endpoint's response.
 ///
+/// Credentials never follow a redirect to another origin: the `Authorization`, `Proxy-Authorization` and `Cookie`
+/// headers are dropped from it, and a redirect from `https` to plain `http` isn't followed at all.
+///
 /// ```swift
 /// let client = APIClient(
 ///     baseURL: URL(string: "https://api.example.com/v1/")!,

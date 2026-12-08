@@ -127,6 +127,8 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
 
     /// Where a URL's requests go: its scheme, host and port, with the port filled in for `http` and `https`.
     private struct Origin: Equatable {
+        private static let defaultPorts = ["https": 443, "http": 80]
+
         let scheme: String?
         let host: String?
         let port: Int?
@@ -134,7 +136,7 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         init(_ url: URL) {
             scheme = url.scheme?.lowercased()
             host = url.host(percentEncoded: false)?.lowercased()
-            port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : nil)
+            port = url.port ?? scheme.flatMap { Self.defaultPorts[$0] }
         }
     }
 }
