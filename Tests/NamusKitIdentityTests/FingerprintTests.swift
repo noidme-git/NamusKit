@@ -27,14 +27,9 @@ struct FingerprintTests {
         #expect(withOtherVerifyingKey != fingerprint)
     }
 
-    @Test("The full form shows all 64 digits, four groups to a line", .tags(.knownAnswer))
+    @Test("The full form shows all 64 digits in groups of four on one line", .tags(.knownAnswer))
     func fullForm() {
-        let expected = """
-            78F2 23FE 744C E88E
-            31F5 52A8 DD5A 2643
-            6CF9 2C0E 4837 7175
-            3A09 8B10 7982 EFBB
-            """
+        let expected = "78F2 23FE 744C E88E 31F5 52A8 DD5A 2643 6CF9 2C0E 4837 7175 3A09 8B10 7982 EFBB"
         #expect(fingerprint.formatted(.full) == expected)
         #expect(fingerprint.formatted() == expected)
     }
@@ -42,6 +37,18 @@ struct FingerprintTests {
     @Test("The short form shows the first 16 digits in four groups", .tags(.knownAnswer))
     func shortForm() {
         #expect(fingerprint.formatted(.short) == "78F2 23FE 744C E88E")
+    }
+
+    @Test("Its styles are Foundation format styles, so generic formatting code takes them")
+    func stylesAreFoundationFormatStyles() throws {
+        func format<Style: FormatStyle>(_ value: Style.FormatInput, as style: Style) -> Style.FormatOutput {
+            style.format(value)
+        }
+        #expect(format(fingerprint, as: .short) == fingerprint.formatted(.short))
+        #expect(format(fingerprint, as: .full) == fingerprint.formatted(.full))
+        let encoded = try JSONEncoder().encode(Fingerprint.FormatStyle.short)
+        #expect(try JSONDecoder().decode(Fingerprint.FormatStyle.self, from: encoded) == .short)
+        #expect(Fingerprint.FormatStyle.short != .full)
     }
 
     @Test("Its hexadecimal form reads back in either case")

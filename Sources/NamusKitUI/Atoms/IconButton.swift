@@ -3,36 +3,59 @@ import SwiftUI
 /// A round button showing only a symbol, with a name for VoiceOver and pointer tooltips.
 ///
 /// The name is required, so the button is never silent to VoiceOver. The circle's size follows `controlSize` and
-/// grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction.
+/// grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the
+/// words of SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those
+/// styles do.
 ///
 /// ```swift
-/// IconButton("Share", systemImage: "square.and.arrow.up", variant: .glass) { share() }
-/// IconButton("Delete", systemImage: "trash", variant: .secondary, role: .destructive) { delete() }
+/// IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
+/// IconButton("Close", systemImage: "xmark", style: .glassSurface(.clear)) { close() }
+/// IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { delete() }
+/// IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { favourite() }
 /// ```
 public struct IconButton: View {
-    /// How an icon button is drawn.
-    public struct Variant: Sendable, Hashable {
+    /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
+    /// ``secondary`` or ``glassSurface``, as the kit's button styles are; in the accent or in another tone.
+    public struct Style: Sendable, Hashable {
+        /// What draws the button.
         let kind: IconButtonKind
 
-        /// The symbol alone, in the tone's text colour.
-        public static let plain = Variant(kind: .plain)
-        /// The symbol on a circle of the tone's fill.
-        public static let primary = Variant(kind: .primary)
-        /// The symbol on a circle of the tone's quiet surface.
-        public static let secondary = Variant(kind: .secondary)
-        /// The symbol on a circle of regular glass.
-        public static let glass = Variant(kind: .glass(.regular))
+        /// The symbol alone, in the accent's text colour, as a borderless button draws its label.
+        public static let borderless = Style(kind: .solid(.borderless, .accent))
 
-        /// The symbol on a circle of glass of `style`, such as `.clear` over a photo.
-        public static func glass(_ style: GlassSurfaceStyle) -> Variant {
-            Variant(kind: .glass(style))
+        /// The symbol alone, in `tone`'s text colour.
+        public static func borderless(_ tone: Tone) -> Style {
+            Style(kind: .solid(.borderless, tone))
+        }
+
+        /// The symbol on a circle of the accent's fill, as ``PrimaryButtonStyle`` draws a button.
+        public static let primary = Style(kind: .solid(.prominent, .accent))
+
+        /// The symbol on a circle of `tone`'s fill.
+        public static func primary(_ tone: Tone) -> Style {
+            Style(kind: .solid(.prominent, tone))
+        }
+
+        /// The symbol on a circle of the accent's quiet surface, as ``SecondaryButtonStyle`` draws a button.
+        public static let secondary = Style(kind: .solid(.tinted, .accent))
+
+        /// The symbol on a circle of `tone`'s quiet surface.
+        public static func secondary(_ tone: Tone) -> Style {
+            Style(kind: .solid(.tinted, tone))
+        }
+
+        /// The symbol on a circle of regular glass, as ``GlassSurfaceButtonStyle`` draws a button.
+        public static let glassSurface = Style(kind: .glassSurface(.regular))
+
+        /// The symbol on a circle of `glass`, such as `.clear` over a photo, or `.regular.tinted()`.
+        public static func glassSurface(_ glass: GlassSurface) -> Style {
+            Style(kind: .glassSurface(glass))
         }
     }
 
     private let title: Text
     private let systemImage: String
-    private let variant: Variant
-    private let tone: Tone
+    private let style: Style
     private let role: ButtonRole?
     private let action: () -> Void
 
@@ -41,50 +64,53 @@ public struct IconButton: View {
     /// - Parameters:
     ///   - titleKey: The button's name, for VoiceOver and tooltips.
     ///   - systemImage: The SF Symbol to show.
-    ///   - variant: How the button is drawn.
-    ///   - tone: The tone it's drawn in; a destructive `role` draws it in danger.
-    ///   - role: The button's role.
+    ///   - style: How the button is drawn.
+    ///   - role: The button's role; a destructive role draws any style in danger.
     ///   - action: What the button does.
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String,
-        variant: Variant = .plain,
-        tone: Tone = .accent,
+        style: Style = .borderless,
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
-        self.init(
-            title: Text(titleKey), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action
-        )
+        self.init(title: Text(titleKey), systemImage: systemImage, style: style, role: role, action: action)
     }
 
-    /// Creates an icon button named by a string that isn't localized.
+    /// Creates an icon button named by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        systemImage: String,
+        style: Style = .borderless,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(title: Text(titleResource), systemImage: systemImage, style: style, role: role, action: action)
+    }
+
+    /// Creates an icon button named by a string shown as it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(
         _ title: Title,
         systemImage: String,
-        variant: Variant = .plain,
-        tone: Tone = .accent,
+        style: Style = .borderless,
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
-        self.init(
-            title: Text(title), systemImage: systemImage, variant: variant, tone: tone, role: role, action: action
-        )
+        self.init(title: Text(title), systemImage: systemImage, style: style, role: role, action: action)
     }
 
     private init(
         title: Text,
         systemImage: String,
-        variant: Variant,
-        tone: Tone,
+        style: Style,
         role: ButtonRole?,
         action: @escaping () -> Void
     ) {
         self.title = title
         self.systemImage = systemImage
-        self.variant = variant
-        self.tone = tone
+        self.style = style
         self.role = role
         self.action = action
     }
@@ -99,17 +125,17 @@ public struct IconButton: View {
             }
             .labelStyle(.iconOnly)
         }
-        .buttonStyle(IconButtonStyle(variant: variant, tone: tone))
+        .buttonStyle(IconButtonChromeStyle(style: style))
         .help(title)
     }
 }
 
-/// What an icon button's circle is drawn in.
-enum IconButtonKind: Hashable {
-    case plain
-    case primary
-    case secondary
-    case glass(GlassSurfaceStyle)
+/// What draws an icon button.
+enum IconButtonKind: Sendable, Hashable {
+    /// The symbol in a tone, on its fill or quiet surface, or alone for borderless emphasis.
+    case solid(ButtonEmphasis, Tone)
+    /// The symbol on a circle of glass.
+    case glassSurface(GlassSurface)
 }
 
 /// The circle's diameter at each control size, before Dynamic Type.
@@ -128,25 +154,30 @@ enum IconButtonMetrics {
     /// How far the circle grows with Dynamic Type: with the text, up to twice its size.
     static let maximumGrowth: CGFloat = 2
 
+    /// The circle's diameter at `size` while text is drawn at `textScale` times its default size: it grows with
+    /// larger text, up to ``maximumGrowth``, and keeps its size for smaller text.
+    static func diameter(_ size: ControlSize, textScale: CGFloat) -> CGFloat {
+        (diameter(size) * min(max(textScale, 1), maximumGrowth)).rounded()
+    }
+
     /// The symbol's size inside a circle of `diameter`.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
         (diameter * 0.45).rounded()
     }
 }
 
-private struct IconButtonStyle: ButtonStyle {
-    let variant: IconButton.Variant
-    let tone: Tone
+/// Draws an icon button in its style.
+private struct IconButtonChromeStyle: ButtonStyle {
+    let style: IconButton.Style
 
     func makeBody(configuration: Configuration) -> some View {
-        IconButtonChrome(configuration: configuration, variant: variant, tone: tone)
+        IconButtonChrome(configuration: configuration, style: style)
     }
 }
 
 private struct IconButtonChrome: View {
     let configuration: ButtonStyleConfiguration
-    let variant: IconButton.Variant
-    let tone: Tone
+    let style: IconButton.Style
 
     @Environment(\.theme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -155,45 +186,35 @@ private struct IconButtonChrome: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     var body: some View {
-        let growth = min(max(textScale / 100, 1), IconButtonMetrics.maximumGrowth)
-        let diameter = (IconButtonMetrics.diameter(controlSize) * growth).rounded()
+        let diameter = IconButtonMetrics.diameter(controlSize, textScale: textScale / 100)
         let symbol = configuration.label
             .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
-        switch variant.kind {
-        case .glass(let style):
-            let glass = ButtonColors.glass(style, role: configuration.role)
-            let label = ButtonColors.glassLabel(
-                glass, role: configuration.role, isEnabled: isEnabled, in: theme.palette
-            )
+        switch style.kind {
+        case .glassSurface(let glass):
             symbol
-                .foregroundStyle(label)
-                .glassSurface(glass.interactive(isEnabled), in: Circle())
+                .glassSurface(
+                    glass.interactive(),
+                    in: Circle(),
+                    carrying: GlassContentKind(role: configuration.role, isEnabled: isEnabled)
+                )
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-        case .plain, .primary, .secondary:
-            let colors = solidColors
-            let isSettling = configuration.isPressed && variant != .plain
+        case .solid(let emphasis, let tone):
+            let colors = ButtonColors.colors(
+                emphasis,
+                tone: ButtonColors.tone(tone, role: configuration.role),
+                isEnabled: isEnabled,
+                in: theme.palette
+            )
+            let isSettling = configuration.isPressed && emphasis != .borderless
             symbol
                 .foregroundStyle(colors.label)
-                .background(colors.fill, in: Circle())
+                .background(colors.fill ?? .clear, in: Circle())
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
                 .scaleEffect(ButtonPress.scale(isPressed: isSettling, reduceMotion: reduceMotion))
                 .animation(Motion.quick.animation(reduceMotion: reduceMotion), value: configuration.isPressed)
-        }
-    }
-
-    private var solidColors: (fill: Color, label: Color) {
-        let palette = theme.palette
-        let tone = ButtonColors.tone(tone, role: configuration.role)
-        switch variant.kind {
-        case .primary:
-            return ButtonColors.colors(isProminent: true, tone: tone, isEnabled: isEnabled, in: palette)
-        case .secondary:
-            return ButtonColors.colors(isProminent: false, tone: tone, isEnabled: isEnabled, in: palette)
-        case .plain, .glass:
-            return (Color.clear, isEnabled ? palette[tone].text : palette.secondaryText)
         }
     }
 }

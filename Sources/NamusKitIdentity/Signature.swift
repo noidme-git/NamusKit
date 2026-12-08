@@ -12,7 +12,7 @@ public struct Signature: Sendable, Hashable {
     /// Creates a signature from its 64 raw bytes.
     ///
     /// - Throws: ``IdentityError/invalidSignature`` if there aren't 64 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Data($0) }
         guard bytes.count == Self.byteCount else { throw IdentityError.invalidSignature }
         self.rawRepresentation = bytes
@@ -21,7 +21,7 @@ public struct Signature: Sendable, Hashable {
     /// Creates a signature from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidSignature`` if the text isn't canonical unpadded base64url of 64 bytes.
-    public init(base64URLEncoded text: String) throws {
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 

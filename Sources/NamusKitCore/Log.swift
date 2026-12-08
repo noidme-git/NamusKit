@@ -10,10 +10,9 @@ import Foundation
 /// log.info("Synced \(count) items for \(redacted: accountID)")
 /// ```
 ///
-/// A message interpolates only what can't carry secrets or personal data: numbers, Booleans, durations, levels, and
-/// errors, which are written without their descriptions. Identifiers go through `redacted:`, which writes a short
-/// salted hash, and other text through `public:` once it's checked to be safe; anything else doesn't compile (see
-/// ``LogMessage``).
+/// A message writes numbers, Booleans, durations and levels as they are, and errors without their descriptions.
+/// Identifiers, numeric ones too, go through `redacted:`, which writes a short salted hash, and other text through
+/// `public:` once it's checked to be safe; anything else doesn't compile (see ``LogMessage``).
 ///
 /// Code that logs, a kit's types included, takes a log in its initialiser, with ``disabled`` as the default, and
 /// writes under a category of its own on a copy. It never takes a ``LogSink``: the log is what redacts identifiers,
@@ -35,6 +34,10 @@ public struct Log: Sendable {
     /// The category every entry from this log carries, such as "sync" or "storage".
     public var category: String
     /// The lowest level this log writes. Entries below it are dropped before their message is built.
+    ///
+    /// Each copy keeps its own, fixed when it's made: changing it changes this copy alone, not the copies already
+    /// handed out. To change what's written at run time, such as from a diagnostics switch, make the level as low as
+    /// the switch can go, and give the log a sink that decides which entries to keep.
     public var minimumLevel: LogLevel
 
     /// Where entries go; nil for a log that writes nothing.
@@ -77,7 +80,7 @@ public struct Log: Sendable {
     /// Writes a message at `level`, if the level reaches ``minimumLevel``.
     ///
     /// Use it when the level is decided at run time; otherwise call the method named after the level.
-    public func log(level: LogLevel, _ message: @autoclosure () -> LogMessage) {
+    public func write(_ message: @autoclosure () -> LogMessage, at level: LogLevel) {
         guard let sink, level >= minimumLevel else { return }
         sink.record(LogEntry(
             level: level,
@@ -89,26 +92,26 @@ public struct Log: Sendable {
 
     /// Writes a message that helps while developing: values, branches taken, timings.
     public func debug(_ message: @autoclosure () -> LogMessage) {
-        log(level: .debug, message())
+        write(message(), at: .debug)
     }
 
     /// Writes a message that helps understand what the app did.
     public func info(_ message: @autoclosure () -> LogMessage) {
-        log(level: .info, message())
+        write(message(), at: .info)
     }
 
     /// Writes a message about something worth noticing that isn't a problem: a setting changed, a fallback used.
     public func notice(_ message: @autoclosure () -> LogMessage) {
-        log(level: .notice, message())
+        write(message(), at: .notice)
     }
 
     /// Writes a message about a problem the app recovered from.
     public func warning(_ message: @autoclosure () -> LogMessage) {
-        log(level: .warning, message())
+        write(message(), at: .warning)
     }
 
     /// Writes a message about a failure: something the person asked for, or the app needed, didn't happen.
     public func error(_ message: @autoclosure () -> LogMessage) {
-        log(level: .error, message())
+        write(message(), at: .error)
     }
 }

@@ -1,14 +1,15 @@
 import SwiftUI
 
 /// A list row: something at the leading edge (an avatar, an icon), a title and an optional subtitle, and something
-/// at the trailing edge (a time, a badge, a toggle).
+/// at the trailing edge (a time, a badge, a value).
 ///
 /// ```swift
-/// ListRow(Text(contact.name), subtitle: Text(contact.status)) {
+/// ListRow(contact.name, subtitle: Text(contact.status)) {
 ///     Avatar(contact.name, colorSeed: contact.id)
 /// } trailing: {
 ///     Badge(count: contact.unread)
 /// }
+/// ListRow("Version", trailing: { Text(appVersion) })
 /// ```
 ///
 /// The row is at least ``HitArea/minimumSize`` tall, and VoiceOver reads it as one element: the title, the subtitle,
@@ -16,22 +17,57 @@ import SwiftUI
 /// At accessibility text sizes the trailing content moves under the title, where it has room.
 ///
 /// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
-/// label, as in `Toggle(isOn: $isOn) { ListRow(Text("Wi-Fi")) }`.
-///
-/// Molecules take `Text` values, so each can be localized, formatted or styled by the caller; a `Text` that sets its
-/// own font or colour keeps it.
+/// label, as in `Toggle(isOn: $isOn) { ListRow("Wi-Fi") }`.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?
     private let leading: Leading
     private let trailing: Trailing
 
-    /// Creates a row with content at both edges.
+    /// Creates a row titled by a localized string from the app's main bundle.
+    public init(
+        _ titleKey: LocalizedStringKey,
+        subtitle: Text? = nil,
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(Text(titleKey), subtitle: subtitle, leading: leading, trailing: trailing)
+    }
+
+    /// Creates a row titled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        subtitle: Text? = nil,
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(Text(titleResource), subtitle: subtitle, leading: leading, trailing: trailing)
+    }
+
+    /// Creates a row titled by a string shown as it is, such as a name.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        subtitle: Text? = nil,
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+    ) {
+        self.init(Text(title), subtitle: subtitle, leading: leading, trailing: trailing)
+    }
+
+    /// Creates a row titled by a `Text` you have formatted or styled.
+    ///
+    /// - Parameters:
+    ///   - title: What the row is. A `Text` that sets its own font or colour keeps it.
+    ///   - subtitle: A detail under the title.
+    ///   - leading: An avatar or icon before the title. None by default.
+    ///   - trailing: A time, badge or value after the title. None by default.
     public init(
         _ title: Text,
         subtitle: Text? = nil,
-        @ViewBuilder leading: () -> Leading,
-        @ViewBuilder trailing: () -> Trailing
+        @ViewBuilder leading: () -> Leading = { EmptyView() },
+        @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.title = title
         self.subtitle = subtitle
@@ -67,19 +103,5 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         }
         .frame(minHeight: HitArea.minimumSize)
         .accessibilityElement(children: .combine)
-    }
-}
-
-extension ListRow where Leading == EmptyView, Trailing == EmptyView {
-    /// Creates a row with only a title and an optional subtitle.
-    public init(_ title: Text, subtitle: Text? = nil) {
-        self.init(title, subtitle: subtitle, leading: { EmptyView() }, trailing: { EmptyView() })
-    }
-}
-
-extension ListRow where Trailing == EmptyView {
-    /// Creates a row with content at its leading edge.
-    public init(_ title: Text, subtitle: Text? = nil, @ViewBuilder leading: () -> Leading) {
-        self.init(title, subtitle: subtitle, leading: leading, trailing: { EmptyView() })
     }
 }

@@ -6,9 +6,11 @@ import SwiftUI
 /// drawn in, so views simply use it. ``Theme/palette(for:)`` is a `Palette<SRGBColor>` with the exact colours of one
 /// appearance, for contrast checks, tests and exporting the palette elsewhere.
 ///
-/// Every text colour reads on every surface and fill of its palette, and each tone's ``ToneColors/onFill`` reads on
-/// its ``ToneColors/fill``: at WCAG AA (4.5:1 for text, 3:1 for ``tertiaryText``), or AAA when Increase Contrast is
-/// on. ``contrastFailures(at:)`` lists the pairs that don't, for palettes built by hand.
+/// Every colour whose name ends in `Text`, and each tone's ``ToneColors/text``, reads as text on every surface and
+/// fill of its palette, and each tone's ``ToneColors/onFill`` reads on its ``ToneColors/fill``: at WCAG AA (4.5:1),
+/// or AAA (7:1) when Increase Contrast is on. ``icon`` is for marks that aren't words and ``outline`` for the edges of
+/// controls; both meet WCAG's minimum for them: 3:1, or 4.5:1 with Increase Contrast. ``contrastFailures(in:)`` lists
+/// the pairs that don't, for palettes built by hand.
 public struct Palette<Value> {
     /// The background of a plain screen.
     public var background: Value
@@ -20,14 +22,19 @@ public struct Palette<Value> {
     public var secondarySurface: Value
     /// A neutral fill for small controls: fields, chips, tracks, disabled buttons.
     public var fill: Value
-    /// Hairlines between rows and around surfaces. Decorative, so it has no contrast requirement.
+    /// Hairlines between rows and around surfaces. Decorative, so it has no contrast requirement; the edge of a
+    /// control is ``outline``.
     public var separator: Value
+    /// The edge of a control that people need to see to find it, such as a text field at rest: at least 3:1 on every
+    /// background, surface and fill (WCAG 1.4.11).
+    public var outline: Value
     /// Titles and body text.
     public var primaryText: Value
     /// Subtitles, captions and details: at least 4.5:1 on every surface.
     public var secondaryText: Value
-    /// Icons, chevrons and other marks that aren't words: at least 3:1 on every surface.
-    public var tertiaryText: Value
+    /// Icons, chevrons and other marks that aren't words: at least 3:1 on every surface, WCAG's minimum for them.
+    /// It doesn't read as text; the quietest text colour is ``secondaryText``.
+    public var icon: Value
     /// The brand's accent.
     public var accent: ToneColors<Value>
     /// Success: saved, sent, connected.
@@ -45,9 +52,10 @@ public struct Palette<Value> {
         secondarySurface: Value,
         fill: Value,
         separator: Value,
+        outline: Value,
         primaryText: Value,
         secondaryText: Value,
-        tertiaryText: Value,
+        icon: Value,
         accent: ToneColors<Value>,
         success: ToneColors<Value>,
         warning: ToneColors<Value>,
@@ -59,9 +67,10 @@ public struct Palette<Value> {
         self.secondarySurface = secondarySurface
         self.fill = fill
         self.separator = separator
+        self.outline = outline
         self.primaryText = primaryText
         self.secondaryText = secondaryText
-        self.tertiaryText = tertiaryText
+        self.icon = icon
         self.accent = accent
         self.success = success
         self.warning = warning
@@ -97,9 +106,10 @@ public struct Palette<Value> {
             secondarySurface: transform(secondarySurface),
             fill: transform(fill),
             separator: transform(separator),
+            outline: transform(outline),
             primaryText: transform(primaryText),
             secondaryText: transform(secondaryText),
-            tertiaryText: transform(tertiaryText),
+            icon: transform(icon),
             accent: accent.map(transform),
             success: success.map(transform),
             warning: warning.map(transform),
@@ -116,9 +126,10 @@ public struct Palette<Value> {
             secondarySurface: (secondarySurface, other.secondarySurface),
             fill: (fill, other.fill),
             separator: (separator, other.separator),
+            outline: (outline, other.outline),
             primaryText: (primaryText, other.primaryText),
             secondaryText: (secondaryText, other.secondaryText),
-            tertiaryText: (tertiaryText, other.tertiaryText),
+            icon: (icon, other.icon),
             accent: accent.zip(other.accent),
             success: success.zip(other.success),
             warning: warning.zip(other.warning),

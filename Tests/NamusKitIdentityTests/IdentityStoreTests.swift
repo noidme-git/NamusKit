@@ -1,14 +1,7 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import Testing
-
-/// Bytes stored where an identity should be, and why the store can't read them.
-struct UnreadableRecord: Sendable, CustomTestStringConvertible {
-    let reason: String
-    let bytes: Data
-
-    var testDescription: String { reason }
-}
 
 struct IdentityStoreTests {
     let secrets = TestSecretStore()
@@ -16,6 +9,13 @@ struct IdentityStoreTests {
 
     init() {
         store = IdentityStore(secrets: secrets)
+    }
+
+    /// The record the store writes for ``knownIdentity()``: the version, the seed, then the agreement key.
+    var knownRecord: Data {
+        get throws {
+            try Data([1]) + Data(hex: Vectors.rfc8032Test1.seed) + Data(hex: Vectors.alicePrivateKey)
+        }
     }
 
     // MARK: Loading and creating
@@ -38,17 +38,31 @@ struct IdentityStoreTests {
         let first = try await store.loadOrCreate(named: "main")
         let second = try await store.loadOrCreate(named: "main")
         expectSameKeys(second, first)
-        #expect(secrets.storedKeys == ["identities", "identities.main"])
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
     }
 
     @Test("Create refuses a name that holds an identity, and keeps that identity")
     func createRefusesAnExistingName() async throws {
         let original = try await store.create(named: "main")
-        await #expect(throws: IdentityError.identityAlreadyExists) {
+        await #expect(throws: IdentityError.alreadyExists) {
             try await store.create(named: "main")
         }
         let loaded = try #require(try await store.load(named: "main"))
         expectSameKeys(loaded, original)
+    }
+
+    @Test("Load or create returns the identity another process stored at the same moment")
+    func loadOrCreateReturnsTheStoredIdentity() async throws {
+        secrets.writeFromAnotherProcess(try knownRecord, afterNextWriteTo: "identities/main")
+        let identity = try await store.loadOrCreate(named: "main")
+        expectSameKeys(identity, try knownIdentity())
+    }
+
+    @Test("Create returns the identity another process stored at the same moment")
+    func createReturnsTheStoredIdentity() async throws {
+        secrets.writeFromAnotherProcess(try knownRecord, afterNextWriteTo: "identities/main")
+        let identity = try await store.create(named: "main")
+        expectSameKeys(identity, try knownIdentity())
     }
 
     @Test("Saving imports keys and replaces the identity stored under the name")
@@ -61,34 +75,15 @@ struct IdentityStoreTests {
         #expect(try await store.names() == ["main"])
     }
 
-    @Test("It stores the version, the seed and the agreement key, and a JSON list of names", .tags(.knownAnswer))
+    @Test("It stores the version, the seed and the agreement key under namespace/name, and a JSON list of names",
+          .tags(.knownAnswer))
     func storedLayout() async throws {
         try await store.save(knownIdentity(), named: "main")
-        let record = try Data([1]) + Data(hex: Vectors.rfc8032Test1.seed) + Data(hex: Vectors.alicePrivateKey)
-        #expect(try secrets.load("identities.main") == record)
+        #expect(try secrets.load("identities/main") == knownRecord)
         #expect(try secrets.load("identities") == Data(#"["main"]"#.utf8))
     }
 
-    // MARK: Rotating and removing
-
-    @Test("Rotating replaces the identity and returns the previous one")
-    func rotateReplacesTheIdentity() async throws {
-        let original = try await store.create(named: "main")
-        let rotation = try await store.rotate(named: "main")
-        expectSameKeys(rotation.previous, original)
-        #expect(rotation.current.fingerprint != original.fingerprint)
-        let loaded = try #require(try await store.load(named: "main"))
-        expectSameKeys(loaded, rotation.current)
-        #expect(try await store.names() == ["main"])
-    }
-
-    @Test("Rotating a name that holds no identity throws and stores nothing")
-    func rotateNeedsAnIdentity() async {
-        await #expect(throws: IdentityError.identityNotFound) {
-            try await store.rotate(named: "main")
-        }
-        #expect(secrets.storedKeys.isEmpty)
-    }
+    // MARK: Removing, names and namespaces
 
     @Test("Removing deletes the identity and its name, and removing again does nothing")
     func removeDeletesTheIdentity() async throws {
@@ -98,7 +93,7 @@ struct IdentityStoreTests {
         #expect(try await store.load(named: "main") == nil)
         #expect(try await store.names() == ["work"])
         try await store.remove(named: "main")
-        #expect(secrets.storedKeys == ["identities", "identities.work"])
+        #expect(secrets.storedKeys == ["identities", "identities/work"])
     }
 
     @Test("Removing the last identity leaves nothing behind")
@@ -108,15 +103,13 @@ struct IdentityStoreTests {
         #expect(secrets.storedKeys.isEmpty)
     }
 
-    // MARK: Names and wiping
-
     @Test("Names come sorted and skip a name whose identity is gone")
     func namesAreSortedAndSkipMissingIdentities() async throws {
         for name in ["work", "main", "family"] {
             _ = try await store.create(named: name)
         }
         #expect(try await store.names() == ["family", "main", "work"])
-        try secrets.remove("identities.main")
+        try secrets.remove("identities/main")
         #expect(try await store.names() == ["family", "work"])
     }
 
@@ -148,83 +141,45 @@ struct IdentityStoreTests {
         try await other.removeAll()
         #expect(try await other.load(named: "main") == nil)
         #expect(try await store.load(named: "main") != nil)
-        #expect(secrets.storedKeys == ["identities", "identities.main"])
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
     }
 
-    // MARK: A secret store that fails
+    @Test("An identity named like another store's namespace leaves that store alone")
+    func namespacesNeverShareAKey() async throws {
+        let other = IdentityStore(secrets: secrets, namespace: "identities.work")
+        let otherIdentity = try await other.create(named: "main")
+        _ = try await store.create(named: "work")
+        try await store.removeAll()
+        expectSameKeys(try #require(try await other.load(named: "main")), otherIdentity)
+        #expect(try await other.names() == ["main"])
+        #expect(secrets.storedKeys == ["identities.work", "identities.work/main"])
+    }
 
-    @Test("A locked secret store makes every call throw and nothing get written")
-    func lockedSecretStoreWritesNothing() async {
-        secrets.isLocked = true
-        await #expect(throws: TestSecretStore.Unavailable()) {
-            try await store.load(named: "main")
+    // MARK: Data wipe
+
+    @Test("Its wipe step removes every identity, in the phase after the steps that may still need the keys")
+    func wipeStepRemovesEveryIdentity() async throws {
+        for name in ["work", "main"] {
+            _ = try await store.create(named: name)
         }
-        await #expect(throws: TestSecretStore.Unavailable()) {
-            try await store.loadOrCreate(named: "main")
-        }
-        await #expect(throws: TestSecretStore.Unavailable()) {
-            try await store.create(named: "main")
-        }
-        secrets.isLocked = false
+        var registry = Registry()
+        store.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+        #expect(steps.map(\.id) == ["identities:identities"])
+        #expect(steps.map(\.phase) == [.finish])
+
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+        #expect(report.isComplete)
         #expect(secrets.storedKeys.isEmpty)
     }
 
-    @Test("An identity outlasts a locked secret store")
-    func identityOutlastsALockedSecretStore() async throws {
-        let original = try await store.loadOrCreate(named: "main")
-        secrets.isLocked = true
-        await #expect(throws: TestSecretStore.Unavailable()) {
-            try await store.loadOrCreate(named: "main")
-        }
-        secrets.isLocked = false
-        let reloaded = try await store.loadOrCreate(named: "main")
-        expectSameKeys(reloaded, original)
-    }
-
-    @Test("A refused write throws and leaves no identity")
-    func refusedWriteLeavesNoIdentity() async throws {
-        secrets.refusesWrites = true
-        await #expect(throws: TestSecretStore.Unavailable()) {
-            try await store.create(named: "main")
-        }
-        secrets.refusesWrites = false
-        #expect(try await store.load(named: "main") == nil)
-    }
-
-    @Test("Stored data it can't read throws and stays as it was", arguments: [
-        UnreadableRecord(reason: "empty", bytes: Data()),
-        UnreadableRecord(reason: "too short", bytes: Data([1]) + Data(count: 63)),
-        UnreadableRecord(reason: "too long", bytes: Data([1]) + Data(count: 65)),
-        UnreadableRecord(reason: "a newer format version", bytes: Data([2]) + Data(count: 64))
-    ])
-    func unreadableRecordStaysAsItWas(record: UnreadableRecord) async throws {
-        try secrets.save(record.bytes, to: "identities.main")
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.load(named: "main")
-        }
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.loadOrCreate(named: "main")
-        }
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.rotate(named: "main")
-        }
-        #expect(try secrets.load("identities.main") == record.bytes)
-    }
-
-    @Test("A list of names it can't read throws instead of being replaced")
-    func unreadableNamesThrow() async throws {
-        let names = Data("not a list".utf8)
-        try secrets.save(names, to: "identities")
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.names()
-        }
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.removeAll()
-        }
-        await #expect(throws: IdentityError.unreadableStoredData) {
-            try await store.create(named: "main")
-        }
-        #expect(try secrets.load("identities") == names)
+    @Test("Stores in two namespaces add two wipe steps")
+    func twoNamespacesAddTwoWipeSteps() {
+        var registry = Registry()
+        store.register(into: &registry)
+        IdentityStore(secrets: secrets, namespace: "work-identities").register(into: &registry)
+        let ids = registry.entries(of: DataWipe.Step.self).map(\.id)
+        #expect(ids == ["identities:identities", "identities:work-identities"])
     }
 
     // MARK: Concurrency

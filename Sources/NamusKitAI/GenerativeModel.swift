@@ -22,7 +22,7 @@ public protocol GenerativeModel: Sendable {
 
     /// Opens a session: a run of prompts and responses that the model remembers, in order.
     ///
-    /// A session's history counts against the model's context window, so open a new session for each independent
+    /// A session's history counts against the model's context size, so open a new session for each independent
     /// task, and keep one session only for a real back-and-forth.
     ///
     /// - Parameters:

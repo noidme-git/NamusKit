@@ -17,18 +17,19 @@ struct FieldOutlineTests {
         #expect(FieldOutline.invalid.lineWidth == 2)
     }
 
-    @Test("The outline is the separator at rest, the accent when focused and danger when invalid")
+    @Test("The outline is the palette's control edge at rest, the accent when focused and danger when invalid")
     func colours() {
         let palette = Theme.standard.palette(for: .light)
-        #expect(FieldOutline.idle.color(in: palette) == palette.separator)
+        #expect(FieldOutline.idle.color(in: palette) == palette.outline)
         #expect(FieldOutline.focused.color(in: palette) == palette.accent.text)
         #expect(FieldOutline.invalid.color(in: palette) == palette.danger.text)
     }
 
-    @Test("A focused or invalid outline stands out from the field and what's around it", arguments: Appearance.allCases)
+    /// A field at rest is found by its edge, so the edge needs WCAG 1.4.11's 3:1 too; the separator read 1.71:1.
+    @Test("Every outline, at rest too, stands out from the field and what's around it", arguments: Appearance.allCases)
     func outlinesStandOut(appearance: Appearance) {
         let palette = Theme.standard.palette(for: appearance)
-        for outline in [FieldOutline.focused, .invalid] {
+        for outline in [FieldOutline.idle, .focused, .invalid] {
             for background in [palette.fill, palette.background, palette.groupedBackground, palette.surface] {
                 let ratio = outline.color(in: palette).contrastRatio(with: background)
                 #expect(ContrastRequirement.nonText.isMet(by: ratio), "\(outline) on \(background) in \(appearance)")

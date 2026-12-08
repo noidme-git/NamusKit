@@ -6,21 +6,23 @@ import Foundation
 /// length alone, before buffering any of it.
 ///
 /// ```swift
-/// let format = FrameFormat(lengthPrefix: .uint32, maximumPayloadLength: 1 << 20)
+/// let format = FrameFormat(maximumPayloadLength: 1 << 20)
 /// try connection.send(format.encode(message))
 /// ```
 public struct FrameFormat: Sendable, Hashable {
-    /// How each frame's payload length is written.
-    public var lengthPrefix: IntegerEncoding
-    /// The largest payload a frame may carry, in bytes.
-    public var maximumPayloadLength: Int
+    /// The largest payload a frame may carry, in bytes. Never negative.
+    public let maximumPayloadLength: Int
+    /// How the length written before each frame's payload is laid out.
+    public let lengthPrefix: IntegerEncoding
 
     /// Creates a format whose frames carry at most `maximumPayloadLength` bytes, each after a length laid out as
-    /// `lengthPrefix`.
-    public init(lengthPrefix: IntegerEncoding = .uint32, maximumPayloadLength: Int) {
+    /// `lengthPrefix`: four bytes, big-endian, unless you say otherwise.
+    ///
+    /// - Precondition: `maximumPayloadLength` isn't negative.
+    public init(maximumPayloadLength: Int, lengthPrefix: IntegerEncoding = .uint32) {
         precondition(maximumPayloadLength >= 0, "A frame's maximum payload length can't be negative")
-        self.lengthPrefix = lengthPrefix
         self.maximumPayloadLength = maximumPayloadLength
+        self.lengthPrefix = lengthPrefix
     }
 
     /// One frame carrying `payload`.

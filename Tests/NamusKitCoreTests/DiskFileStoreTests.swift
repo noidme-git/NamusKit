@@ -20,7 +20,7 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         _ = try store.url(for: "a.txt")
         #expect(try store.load("a.txt") == nil)
-        #expect(try store.contents(of: "").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "").isEmpty)
         try store.remove("a.txt")
         try store.removeAll()
         #expect(DiskFileStore.kind(of: directory) == .missing)
@@ -34,6 +34,16 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         try store.save(Data("hello".utf8), to: "dir/a.txt")
         #expect(try Data(contentsOf: store.url(for: "dir/a.txt")) == Data("hello".utf8))
+    }
+
+    @Test func namesCompareAsTheVolumeDoes() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("upper".utf8), to: "Note.txt")
+        let volume = try directory.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        let isCaseSensitive = try #require(volume.volumeSupportsCaseSensitiveNames as Bool?)
+        #expect(try store.load("note.txt") == (isCaseSensitive ? nil : Data("upper".utf8)))
     }
 
     @Test(arguments: [true, false])
@@ -52,7 +62,7 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         try store.save(Data("hello".utf8), to: "visible")
         try Data("left over".utf8).write(to: directory.appending(path: ".DS_Store"))
-        #expect(try store.contents(of: "") == ["visible"])
+        #expect(try store.contentsOfDirectory(at: "") == ["visible"])
         try store.removeAll()
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
         #expect(DiskFileStore.kind(of: directory) == .directory)
@@ -80,19 +90,42 @@ struct DiskFileStoreTests {
 
     @Test func fileSystemFailuresSayWhatWentWrong() {
         let outOfSpace = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteOutOfSpace.rawValue)
-        #expect(DiskFileStore.coreError(for: outOfSpace) == .outOfSpace)
+        #expect(DiskFileStore.coreError(for: outOfSpace, isProtectedWhileLocked: false) == .outOfSpace)
         let noSpaceLeft = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
-        #expect(DiskFileStore.coreError(for: noSpaceLeft) == .outOfSpace)
-        let protectedWhileLocked = NSError(
+        #expect(DiskFileStore.coreError(for: noSpaceLeft, isProtectedWhileLocked: false) == .outOfSpace)
+        let other = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
+        #expect(
+            DiskFileStore.coreError(for: other, isProtectedWhileLocked: true)
+                == .unexpected(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
+        )
+    }
+
+    @Test func aRefusalIsTheLockedDeviceOnlyWhenDataProtectionCanExplainIt() {
+        let refused = NSError(
             domain: NSCocoaErrorDomain,
             code: CocoaError.fileReadNoPermission.rawValue,
             userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))]
         )
-        #expect(DiskFileStore.coreError(for: protectedWhileLocked) == .locked)
-        let other = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
-        #expect(
-            DiskFileStore.coreError(for: other)
-                == .unexpected(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
-        )
+        #expect(DiskFileStore.coreError(for: refused, isProtectedWhileLocked: true) == .deviceLocked)
+        #expect(DiskFileStore.coreError(for: refused, isProtectedWhileLocked: false) == .permissionDenied)
+        let notAllowed = NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+        #expect(DiskFileStore.coreError(for: notAllowed, isProtectedWhileLocked: true) == .permissionDenied)
+    }
+
+    /// A file locked against changes, as the Finder's Locked checkbox does: no unlock of the device lets it change.
+    @Test func aFileLockedAgainstChangesCannotBeSavedOrRemovedAndSaysSo() throws {
+        let directory = temporaryDirectory()
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("kept".utf8), to: "note.txt")
+        let file = try store.url(for: "note.txt")
+        try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: file.path(percentEncoded: false))
+        defer {
+            try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: file.path(percentEncoded: false))
+            try? FileManager.default.removeItem(at: directory)
+        }
+        #expect(DiskFileStore.isProtectedWhileLocked(file) == false)
+        #expect(throws: CoreError.permissionDenied) { try store.save(Data("changed".utf8), to: "note.txt") }
+        #expect(throws: CoreError.permissionDenied) { try store.remove("note.txt") }
+        #expect(try store.load("note.txt") == Data("kept".utf8))
     }
 }

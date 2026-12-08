@@ -121,12 +121,12 @@ struct SecretKeyTests {
         }
     }
 
-    @Test("An unknown format version is malformed", arguments: [UInt8(0), 2, 0xFF])
-    func unknownVersionIsMalformed(version: UInt8) throws {
+    @Test("An unknown format version is reported as unsupported", arguments: [UInt8(0), 2, 0xFF])
+    func unknownVersionIsUnsupported(version: UInt8) throws {
         let key = SecretKey()
         var sealed = try key.seal(Data("hello".utf8))
         sealed[0] = version
-        #expect(throws: IdentityError.malformedSealedData) {
+        #expect(throws: IdentityError.unsupportedVersion) {
             try key.open(sealed)
         }
     }

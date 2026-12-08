@@ -2,8 +2,9 @@ import SwiftUI
 
 extension View {
     /// Draws a text field (or a secure field, a text editor, or another input) on the theme's field surface: a
-    /// filled, rounded box at least ``HitArea/minimumSize`` tall, outlined in the accent while focused and in danger
-    /// while invalid.
+    /// filled, rounded box at least ``HitArea/minimumSize`` tall. At rest its edge is the palette's
+    /// ``Palette/outline``, which people can see at 3:1 on any background; while focused it's the accent, and while
+    /// invalid, danger.
     ///
     /// It replaces the field's own border, so the field takes `.textFieldStyle(.plain)`. Pass the focus from the
     /// field's `@FocusState`, and say why a field is invalid in words near it: colour alone doesn't tell everyone.
@@ -34,10 +35,10 @@ enum FieldOutline: Hashable {
         self == .idle ? 1 : 2
     }
 
-    /// The outline's colour in `palette`.
+    /// The outline's colour in `palette`: at rest the edge of a control, which reads at 3:1 on every surface.
     func color<Value>(in palette: Palette<Value>) -> Value {
         switch self {
-        case .idle: palette.separator
+        case .idle: palette.outline
         case .focused: palette.accent.text
         case .invalid: palette.danger.text
         }

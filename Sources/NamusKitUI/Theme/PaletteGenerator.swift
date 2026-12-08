@@ -4,8 +4,10 @@ import Foundation
 ///
 /// The surfaces are the system's neutral greys, or a faint wash of the accent's hue. Each tone takes its seed colour
 /// as its fill, moved only as far as its content colour needs, and derives a quiet surface and a text colour from the
-/// same hue. Text colours start from a grey and move darker (light) or lighter (dark) until they read on every
-/// surface, fill and tone surface. Targets carry a small margin over WCAG's minimums, so other tools' rounding agrees.
+/// same hue. Text and icon colours start from a grey and move darker (light) or lighter (dark) until they read on every
+/// surface, fill and tone surface; the outline starts from a pale grey and moves only until it reads on the neutral
+/// surfaces, so a control's edge is as light as it may be. Targets carry a small margin over WCAG's minimums, so other
+/// tools' rounding agrees.
 enum PaletteGenerator {
     /// The margin each target carries over its WCAG minimum.
     static let margin = 0.05
@@ -42,7 +44,7 @@ enum PaletteGenerator {
         let textBackgrounds = surfaces.textBackgrounds + [accent, success, warning, danger].map(\.surface)
         func readable(lightness: Double, chroma: Double, reaching ratio: Double) -> SRGBColor {
             wash.color(lightness: lightness, chroma: chroma)
-                .adjusted(darker: !isDark, toReach: ratio, against: textBackgrounds)
+                .adjusted(toReach: ratio, against: textBackgrounds)
         }
 
         return Palette(
@@ -52,11 +54,13 @@ enum PaletteGenerator {
             secondarySurface: surfaces.secondarySurface,
             fill: surfaces.fill,
             separator: surfaces.separator,
+            outline: wash.color(lightness: isDark ? 0.40 : 0.80, chroma: isDark ? 0.016 : 0.018)
+                .adjusted(toReach: nonText, against: surfaces.textBackgrounds),
             primaryText: brand.tintsSurfaces
                 ? readable(lightness: isDark ? 0.96 : 0.17, chroma: isDark ? 0.006 : 0.012, reaching: text)
                 : (isDark ? .white : .black),
             secondaryText: readable(lightness: isDark ? 0.76 : 0.52, chroma: isDark ? 0.018 : 0.022, reaching: text),
-            tertiaryText: readable(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018, reaching: nonText),
+            icon: readable(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018, reaching: nonText),
             accent: accent,
             success: success,
             warning: warning,
@@ -82,19 +86,19 @@ enum PaletteGenerator {
         let onFill: SRGBColor
         if isDark {
             onFill = deepShade
-            fill = seed.adjusted(darker: false, toReach: ratio, against: [deepShade])
+            fill = seed.adjusted(toReach: ratio, against: [deepShade])
         } else if seed.contrastRatio(with: .white) >= lightSeedThreshold || color.chroma < minimumBrightChroma {
             onFill = .white
-            fill = seed.adjusted(darker: true, toReach: ratio, against: [.white])
+            fill = seed.adjusted(toReach: ratio, against: [.white])
         } else {
             onFill = deepShade
             let bright = color.lightness > maximumBrightLightness
                 ? color.with(lightness: maximumBrightLightness).srgb
                 : seed
-            fill = bright.adjusted(darker: false, toReach: ratio, against: [deepShade])
+            fill = bright.adjusted(toReach: ratio, against: [deepShade])
         }
         let surface = toneSurface(seed: seed, isDark: isDark)
-        let text = fill.adjusted(darker: !isDark, toReach: ratio, against: neutralSurfaces + [surface])
+        let text = fill.adjusted(toReach: ratio, against: neutralSurfaces + [surface])
         return ToneColors(fill: fill, onFill: onFill, surface: surface, text: text)
     }
 

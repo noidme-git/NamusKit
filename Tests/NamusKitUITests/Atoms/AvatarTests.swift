@@ -31,8 +31,8 @@ struct AvatarTests {
     /// FNV-1a 64-bit values, worked out independently: "" is the offset basis 0xCBF29CE484222325.
     @Test("A seed's hue is FNV-1a modulo 360, the same on every device", arguments: [
         ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
-    ] as [(String, Double)])
-    func knownHues(seed: String, hue: Double) {
+    ] as [(String, Int)])
+    func knownHues(seed: String, hue: Int) {
         #expect(AvatarColors.hue(for: seed) == hue)
     }
 
@@ -47,7 +47,7 @@ struct AvatarTests {
     func initialsRead(appearance: Appearance) {
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
         for hue in 0..<360 {
-            let colors = AvatarColors(hue: Double(hue), appearance: appearance)
+            let colors = AvatarColorTable.colors(hue: hue, in: appearance)
             let ratio = colors.foreground.contrastRatio(with: colors.background)
             #expect(requirement.isMet(by: ratio), "hue \(hue): \(colors.foreground) on \(colors.background)")
         }
@@ -64,6 +64,15 @@ struct AvatarTests {
         }
     }
 
+    /// An avatar's body looks its colours up instead of searching for them each time it runs.
+    @Test("The tables hold the colours the search finds, for every hue", arguments: Appearance.allCases)
+    func tablesMatchTheSearch(appearance: Appearance) {
+        for hue in 0..<360 {
+            let searched = AvatarColors(hue: Double(hue), appearance: appearance)
+            #expect(AvatarColorTable.colors(hue: hue, in: appearance) == searched, "hue \(hue)")
+        }
+    }
+
     @Test("A seed's colours are the same every time")
     func stable() {
         let colors = AvatarColors(seed: "Ada Lovelace", appearance: .light)
@@ -71,8 +80,11 @@ struct AvatarTests {
         #expect(colors == AvatarColors(hue: 166, appearance: .light))
     }
 
-    @Test("The sizes run from beside text to the top of a profile")
+    @Test("The sizes run from beside text to the top of a profile, and any diameter is a size")
     func sizes() {
-        #expect([AvatarSize.small, AvatarSize.medium, AvatarSize.large, AvatarSize.xLarge] == [28, 40, 56, 88])
+        let sizes: [AvatarSize] = [.small, .medium, .large, .xLarge]
+        #expect(sizes.map(\.diameter) == [28, 40, 56, 88])
+        #expect(AvatarSize(diameter: 72).diameter == 72)
+        #expect(AvatarSize(diameter: 40) == .medium)
     }
 }

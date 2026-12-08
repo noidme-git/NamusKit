@@ -6,13 +6,15 @@ import Foundation
 ///
 /// Under one salt, the same identifier always gets the same token, such as `<id:3fa9c1>`. A token can't be turned
 /// back into its identifier, and can't be matched with a token made under another salt, so logs from two installs
-/// can't be joined up. Keep one salt per install and never send it anywhere: ``init(keepingSaltIn:key:)`` makes one
-/// and keeps it for you. Removing the salt makes every identifier's token new.
+/// can't be joined up. Whoever has the salt, though, can hash guesses at a phone number or an email address until one
+/// matches, so keep one salt per install with the app's secrets, and never send it anywhere:
+/// ``init(keepingSaltIn:key:)`` makes one and keeps it for you. An app and its extensions get matching tokens only
+/// from a salt kept in a store they share. Removing the salt makes every identifier's token new.
 ///
 /// A token is six hex digits: short enough to read, and two identifiers in one log rarely share one.
 ///
 /// ```swift
-/// let redactor = Redactor(keepingSaltIn: settings, key: "log.salt")
+/// let redactor = Redactor(keepingSaltIn: secrets, key: "log.salt")
 /// redactor.redact(accountID) // "<id:3fa9c1>"
 /// ```
 ///
@@ -29,8 +31,11 @@ public struct Redactor: Sendable {
 
     /// Creates a redactor that hashes with `salt`.
     ///
-    /// Use at least 32 random bytes, kept for the life of the install and never shared.
+    /// Use 32 random bytes, kept for the life of the install and never shared.
+    ///
+    /// - Precondition: `salt` has at least 16 bytes.
     public init(salt: Data) {
+        precondition(salt.count >= Self.minimumSaltByteCount, "A salt has at least 16 bytes.")
         key = SymmetricKey(data: salt)
     }
 
@@ -41,13 +46,23 @@ public struct Redactor: Sendable {
 
     /// Creates a redactor with the salt kept in `store` under `key`, making and saving a random one the first time.
     ///
-    /// A kept salt shorter than 16 bytes is replaced with a new one.
-    public init(keepingSaltIn store: any KeyValueStore, key: String) {
-        if let salt = store.load(key), salt.count >= Self.minimumSaltByteCount {
-            self.init(salt: salt)
+    /// A kept salt shorter than 16 bytes is replaced with a new one. When the store can't be read, such as before the
+    /// device's first unlock, or can't save a new salt, the redactor hashes with a salt that isn't kept, so its tokens
+    /// match only within its lifetime; a salt already kept stays as it was.
+    public init(keepingSaltIn store: any SecretStore, key: String) {
+        let kept: Data?
+        do {
+            kept = try store.load(key)
+        } catch {
+            self.init()
+            return
+        }
+        if let kept, kept.count >= Self.minimumSaltByteCount {
+            self.init(salt: kept)
         } else {
             let salt = Self.makeSalt()
-            store.save(salt, to: key)
+            // A salt the store can't keep still serves this redactor.
+            try? store.save(salt, to: key)
             self.init(salt: salt)
         }
     }

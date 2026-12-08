@@ -1,7 +1,8 @@
 /// The least contrast a foreground needs against its background, as a WCAG 2.2 ratio.
 ///
 /// The named requirements are WCAG's success criteria: ``text`` and ``largeText`` are 1.4.3 (level AA),
-/// ``nonText`` is 1.4.11 (AA), and the enhanced ones are 1.4.6 (AAA). Any other ratio can be written as a literal:
+/// ``nonText`` is 1.4.11 (AA), and the enhanced ones are 1.4.6 (AAA). Any other ratio from 1 to 21, the range of
+/// contrast ratios, can be written as a literal:
 ///
 /// ```swift
 /// let requirement: ContrastRequirement = 5.0
@@ -12,7 +13,11 @@ public struct ContrastRequirement: Sendable, Hashable, Comparable, ExpressibleBy
     public let minimumRatio: Double
 
     /// Creates a requirement for a contrast ratio of at least `minimumRatio`.
+    ///
+    /// - Precondition: `minimumRatio` is from 1 (no contrast) to 21 (black on white). Any other number, infinity or
+    ///   not-a-number is a programming error.
     public init(minimumRatio: Double) {
+        precondition((1...21).contains(minimumRatio), "A contrast ratio is from 1 to 21, not \(minimumRatio)")
         self.minimumRatio = minimumRatio
     }
 
@@ -41,10 +46,9 @@ public struct ContrastRequirement: Sendable, Hashable, Comparable, ExpressibleBy
         ratio >= minimumRatio
     }
 
-    /// The requirement as WCAG writes it, such as `4.5:1`.
+    /// The requirement as WCAG writes it, such as `4.5:1` or `7:1`.
     public var description: String {
-        let ratio = minimumRatio.rounded() == minimumRatio ? String(Int(minimumRatio)) : String(minimumRatio)
-        return ratio + ":1"
+        (Int(exactly: minimumRatio).map(String.init) ?? String(minimumRatio)) + ":1"
     }
 
     /// Orders requirements from the least demanding to the most.

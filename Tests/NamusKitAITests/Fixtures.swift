@@ -1,4 +1,6 @@
 import FoundationModels
+import NamusKitAI
+import Synchronization
 
 // Types the tests share: a structured response, tools for the scripted model to call, and errors.
 
@@ -81,11 +83,69 @@ enum FixtureError: Error {
     case offline
 }
 
-/// An error whose description carries text, as a framework's might.
-enum DescribedError: Error, CustomStringConvertible {
-    case leaked
+/// Response options at the ends of their ranges, and just outside them.
+enum OptionSamples {
+    /// Options at the ends of their ranges, which every session accepts.
+    static let inRange: [ResponseOptions] = [
+        ResponseOptions(),
+        ResponseOptions(sampling: .greedy),
+        ResponseOptions(temperature: 0),
+        ResponseOptions(temperature: 10),
+        ResponseOptions(maximumTokens: 1),
+        ResponseOptions(sampling: .random(top: 1)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 0)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 1))
+    ]
 
-    var description: String {
-        "secret words"
+    /// Options just outside their ranges, which the framework would refuse or quietly change.
+    static let outOfRange: [ResponseOptions] = [
+        ResponseOptions(temperature: -0.1),
+        ResponseOptions(temperature: .infinity),
+        ResponseOptions(maximumTokens: 0),
+        ResponseOptions(maximumTokens: -1),
+        ResponseOptions(sampling: .random(top: 0)),
+        ResponseOptions(sampling: .random(probabilityThreshold: -0.1)),
+        ResponseOptions(sampling: .random(probabilityThreshold: 1.01))
+    ]
+
+    /// Options that aren't numbers. The framework can't encode them, and stops the process when asked with one.
+    static let notANumber: [ResponseOptions] = [
+        ResponseOptions(temperature: .nan),
+        ResponseOptions(sampling: .random(probabilityThreshold: .nan))
+    ]
+}
+
+/// A count that tasks can add to.
+final class Counter: Sendable {
+    private let count = Mutex(0)
+
+    /// The count so far.
+    var value: Int {
+        count.withLock { $0 }
     }
+
+    func increment() {
+        count.withLock { $0 += 1 }
+    }
+}
+
+/// A flag one task raises and another checks.
+final class Flag: Sendable {
+    private let raised = Mutex(false)
+
+    /// Whether the flag is up.
+    var isRaised: Bool {
+        raised.withLock { $0 }
+    }
+
+    func raise() {
+        raised.withLock { $0 = true }
+    }
+}
+
+/// Returns once the calling task is cancelled.
+func waitUntilCancelled() async {
+    let (never, continuation) = AsyncStream<Never>.makeStream()
+    for await _ in never {}
+    withExtendedLifetime(continuation) {}
 }

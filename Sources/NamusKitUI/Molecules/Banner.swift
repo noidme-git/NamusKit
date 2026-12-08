@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// A message about the state of things, on a tone's quiet surface: an optional title, the message, and actions.
+/// A message about the state of things, on a tone's quiet surface: a title, an optional message under it, and
+/// actions.
+///
+/// Its words follow TipKit's tips: the title says what happened or what to do, in a few words, and the message says
+/// more.
 ///
 /// ```swift
 /// Banner(
-///     title: Text("You're offline"),
+///     "You're offline",
 ///     message: Text("Messages will send when you're back online."),
 ///     systemImage: "wifi.slash",
 ///     tone: .warning,
@@ -12,6 +16,8 @@ import SwiftUI
 /// ) {
 ///     Button("Settings") { openSettings() }
 /// }
+///
+/// Banner("Saved", systemImage: "checkmark.circle", tone: .success)
 /// ```
 ///
 /// Given `isPresented`, the banner has a close button that sets it to `false`, and draws nothing while it's `false`;
@@ -21,29 +27,88 @@ import SwiftUI
 /// The symbol is in the tone's text colour and the words in the theme's text colour, all of which read on the tone's
 /// surface. VoiceOver reads the banner's words, then its actions and the close button.
 public struct Banner<Actions: View>: View {
-    private let title: Text?
-    private let message: Text
+    private let title: Text
+    private let message: Text?
     private let systemImage: String?
     private let tone: Tone
     private let isPresented: Binding<Bool>?
     private let actions: Actions
 
-    /// Creates a banner with actions.
-    ///
-    /// - Parameters:
-    ///   - title: A short title above the message.
-    ///   - message: What happened, or what to do.
-    ///   - systemImage: An SF Symbol before the words.
-    ///   - tone: The banner's tone: its surface and its symbol's colour.
-    ///   - isPresented: Whether the banner shows. Without it, the banner always shows and has no close button.
-    ///   - actions: Buttons under the message.
+    /// Creates a banner titled by a localized string from the app's main bundle.
     public init(
-        title: Text? = nil,
-        message: Text,
+        _ titleKey: LocalizedStringKey,
+        message: Text? = nil,
         systemImage: String? = nil,
         tone: Tone = .accent,
         isPresented: Binding<Bool>? = nil,
-        @ViewBuilder actions: () -> Actions
+        @ViewBuilder actions: () -> Actions = { EmptyView() }
+    ) {
+        self.init(
+            Text(titleKey),
+            message: message,
+            systemImage: systemImage,
+            tone: tone,
+            isPresented: isPresented,
+            actions: actions
+        )
+    }
+
+    /// Creates a banner titled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        message: Text? = nil,
+        systemImage: String? = nil,
+        tone: Tone = .accent,
+        isPresented: Binding<Bool>? = nil,
+        @ViewBuilder actions: () -> Actions = { EmptyView() }
+    ) {
+        self.init(
+            Text(titleResource),
+            message: message,
+            systemImage: systemImage,
+            tone: tone,
+            isPresented: isPresented,
+            actions: actions
+        )
+    }
+
+    /// Creates a banner titled by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        message: Text? = nil,
+        systemImage: String? = nil,
+        tone: Tone = .accent,
+        isPresented: Binding<Bool>? = nil,
+        @ViewBuilder actions: () -> Actions = { EmptyView() }
+    ) {
+        self.init(
+            Text(title),
+            message: message,
+            systemImage: systemImage,
+            tone: tone,
+            isPresented: isPresented,
+            actions: actions
+        )
+    }
+
+    /// Creates a banner titled by a `Text` you have formatted or styled.
+    ///
+    /// - Parameters:
+    ///   - title: What happened, or what to do, in a few words.
+    ///   - message: More about it, under the title.
+    ///   - systemImage: An SF Symbol before the words.
+    ///   - tone: The banner's tone: its surface and its symbol's colour.
+    ///   - isPresented: Whether the banner shows. Without it, the banner always shows and has no close button.
+    ///   - actions: Buttons under the words. None by default.
+    public init(
+        _ title: Text,
+        message: Text? = nil,
+        systemImage: String? = nil,
+        tone: Tone = .accent,
+        isPresented: Binding<Bool>? = nil,
+        @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
         self.title = title
         self.message = message
@@ -84,43 +149,30 @@ public struct Banner<Actions: View>: View {
     }
 }
 
-extension Banner where Actions == EmptyView {
-    /// Creates a banner without actions.
-    public init(
-        title: Text? = nil,
-        message: Text,
-        systemImage: String? = nil,
-        tone: Tone = .accent,
-        isPresented: Binding<Bool>? = nil
-    ) {
-        self.init(title: title, message: message, systemImage: systemImage, tone: tone, isPresented: isPresented) {
-            EmptyView()
-        }
-    }
-}
-
 /// A banner's title and message, in their own view, so they're drawn again only when they change.
 private struct BannerWords: View {
-    let title: Text?
-    let message: Text
+    let title: Text
+    let message: Text?
 
     @Environment(\.theme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-            if let title {
-                title
-                    .textAppearance(.subheadline, weight: .semibold, color: theme.palette.primaryText)
-            }
-            message
-                .textAppearance(.subheadline, color: theme.palette.primaryText)
+            title
+                .textAppearance(.subheadline, weight: .semibold, color: theme.palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
+            if let message {
+                message
+                    .textAppearance(.subheadline, color: theme.palette.primaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
 
-/// The X that closes a banner, with the standard motion (a short fade with Reduce Motion).
-private struct BannerCloseButton: View {
+/// The X that closes a banner. The banner fades out, in the standard motion, or in ``Motion/reduced`` with Reduce
+/// Motion.
+struct BannerCloseButton: View {
     let isPresented: Binding<Bool>
     let color: Color
 
@@ -129,9 +181,7 @@ private struct BannerCloseButton: View {
 
     var body: some View {
         Button {
-            withAnimation(Motion.standard.animation(reduceMotion: reduceMotion)) {
-                isPresented.wrappedValue = false
-            }
+            Self.close(isPresented, reduceMotion: reduceMotion)
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: symbolSize, weight: .semibold))
@@ -142,5 +192,12 @@ private struct BannerCloseButton: View {
         .accessibilityLabel(
             Text("Close", bundle: #bundle, comment: "The spoken name of the X button that closes a banner.")
         )
+    }
+
+    /// What the button does: sets `isPresented` to `false`, animating the change in the standard motion.
+    static func close(_ isPresented: Binding<Bool>, reduceMotion: Bool) {
+        withAnimation(Motion.standard.animation(reduceMotion: reduceMotion)) {
+            isPresented.wrappedValue = false
+        }
     }
 }

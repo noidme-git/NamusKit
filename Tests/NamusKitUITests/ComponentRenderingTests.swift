@@ -8,7 +8,7 @@ import Testing
 struct ComponentRenderingTests {
     @Test("Every component renders", arguments: [ColorScheme.light, .dark])
     func rendersEveryComponent(colorScheme: ColorScheme) {
-        let theme = Theme(brand: Brand(accent: 0x5B4BEB, tintsSurfaces: true, typography: Typography(design: .rounded)))
+        let theme = Theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true, typography: Typography(design: .rounded)))
         let renderer = ImageRenderer(content: Gallery().theme(theme).environment(\.colorScheme, colorScheme))
         renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
         #expect(renderer.cgImage != nil)
@@ -22,21 +22,23 @@ private struct Gallery: View {
             HStack {
                 Button { } label: { Text(verbatim: "Primary") }.buttonStyle(.primary)
                 Button { } label: { Text(verbatim: "Secondary") }.buttonStyle(.secondary)
-                Button { } label: { Text(verbatim: "Delete") }.buttonStyle(.destructive)
+                Button(role: .destructive) { } label: { Text(verbatim: "Delete") }.buttonStyle(.primary)
                 Button { } label: { Text(verbatim: "Glass") }.buttonStyle(.glassSurface(.clear))
             }
             .controlSize(.large)
             HStack {
                 IconButton("Share", systemImage: "square.and.arrow.up") { }
-                IconButton("Add", systemImage: "plus", variant: .primary) { }
-                IconButton("Delete", systemImage: "trash", variant: .secondary, role: .destructive) { }
-                IconButton("Close", systemImage: "xmark", variant: .glass(.regular.tinted())) { }
+                IconButton("Add", systemImage: "plus", style: .primary) { }
+                IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { }
+                IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { }
+                IconButton("Close", systemImage: "xmark", style: .glassSurface(.regular.tinted())) { }
                     .disabled(true)
+                IconButton("Remove", systemImage: "trash", style: .glassSurface(.clear), role: .destructive) { }
             }
             HStack {
                 Avatar("Ada Lovelace")
-                Avatar("", size: AvatarSize.small)
-                Avatar("Design team", systemImage: "person.3.fill", size: AvatarSize.large)
+                Avatar("", size: .small)
+                Avatar("Design team", systemImage: "person.3.fill", size: .large)
                 Badge(count: 0)
                 Badge(count: 7)
                 Badge(count: 1_000)
@@ -54,8 +56,10 @@ private struct Gallery: View {
                 Badge(count: 2)
             }
             ListRow(Text(verbatim: "Wi-Fi"))
+            ListRow(LocalizedStringResource("Version", bundle: #bundle), trailing: { Text(verbatim: "1.0") })
+            ListRow("Storage", subtitle: Text(verbatim: "12 GB")) { Image(systemName: "internaldrive") }
             Banner(
-                title: Text(verbatim: "Offline"),
+                Text(verbatim: "Offline"),
                 message: Text(verbatim: "Messages send later."),
                 systemImage: "wifi.slash",
                 tone: .warning,
@@ -63,8 +67,8 @@ private struct Gallery: View {
             ) {
                 Button { } label: { Text(verbatim: "Settings") }
             }
-            Banner(message: Text(verbatim: "Saved"), tone: .success)
-            Banner(message: Text(verbatim: "Hidden"), isPresented: .constant(false))
+            Banner(Text(verbatim: "Saved"), systemImage: "checkmark.circle", tone: .success)
+            Banner(Text(verbatim: "Hidden"), isPresented: .constant(false))
             TextField(text: .constant("")) { Text(verbatim: "Email") }
                 .fieldSurface(isFocused: true, isInvalid: false)
             Text(verbatim: "Floating")
@@ -75,7 +79,7 @@ private struct Gallery: View {
             EmptyState(
                 Text(verbatim: "No Messages"),
                 systemImage: "tray",
-                message: Text(verbatim: "New messages appear here.")
+                description: Text(verbatim: "New messages appear here.")
             ) {
                 Button { } label: { Text(verbatim: "Start") }.buttonStyle(.primary)
             }

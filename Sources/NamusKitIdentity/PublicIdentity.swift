@@ -3,14 +3,21 @@ import Foundation
 /// The public half of an ``Identity``: what others need to check its signatures, seal messages to it and tell it
 /// apart from other identities.
 ///
-/// Share it freely. Its raw form is the verifying key's 32 bytes followed by the agreement key's 32 bytes; its text
-/// form is that in unpadded base64url, and its `Codable` form is an object with both keys as base64url strings.
+/// Share it freely. Its raw form is a format-version byte (1), the verifying key's 32 bytes, then the agreement key's
+/// 32 bytes. Its text form, its `Codable` form and its description are that in unpadded base64url, 87 characters, for
+/// links, QR codes and JSON alike.
 ///
 /// ```swift
-/// let sealed = try contact.agreementKey.seal(message)
-/// let isAuthentic = contact.verifyingKey.isValidSignature(signature, for: message)
+/// let contact = try PublicIdentity(base64URLEncoded: scannedText)
+/// let sealed = try identity.seal(message, to: contact)
 /// ```
-public struct PublicIdentity: Sendable, Hashable, Codable {
+public struct PublicIdentity: Sendable, Hashable {
+    /// The format version the raw form starts with.
+    static let formatVersion: UInt8 = 1
+
+    /// The length of the raw form.
+    static let byteCount = 65
+
     /// The key that checks this identity's signatures.
     public let verifyingKey: VerifyingKey
 
@@ -23,32 +30,40 @@ public struct PublicIdentity: Sendable, Hashable, Codable {
         self.agreementKey = agreementKey
     }
 
-    /// Creates a public identity from its 64 raw bytes: the verifying key, then the agreement key.
+    /// Creates a public identity from its 65 raw bytes: the format version, the verifying key, then the agreement key.
     ///
-    /// - Throws: ``IdentityError/invalidKey`` if there aren't 64 bytes or either half isn't a valid key.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the first byte isn't a format version this kit reads, and
+    ///   ``IdentityError/invalidKey`` if there aren't 65 bytes or either key is refused, as ``VerifyingKey`` and
+    ///   ``PublicAgreementKey`` refuse encodings that aren't canonical or have small order.
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Array($0) }
-        guard bytes.count == 64 else { throw IdentityError.invalidKey }
+        guard let version = bytes.first else { throw .invalidKey }
+        guard version == Self.formatVersion else { throw .unsupportedVersion }
+        guard bytes.count == Self.byteCount else { throw .invalidKey }
         try self.init(
-            verifyingKey: VerifyingKey(rawRepresentation: bytes[..<32]),
-            agreementKey: PublicAgreementKey(rawRepresentation: bytes[32...])
+            verifyingKey: VerifyingKey(rawRepresentation: bytes[1 ..< 33]),
+            agreementKey: PublicAgreementKey(rawRepresentation: bytes[33 ..< 65])
         )
     }
 
     /// Creates a public identity from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
-    /// - Throws: ``IdentityError/invalidKey`` if the text isn't canonical unpadded base64url of a valid public
-    ///   identity.
-    public init(base64URLEncoded text: String) throws {
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the first byte it holds isn't a format version this kit reads,
+    ///   and ``IdentityError/invalidKey`` if it isn't canonical unpadded base64url of a valid public identity.
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 
-    /// The 64 raw bytes: the verifying key, then the agreement key.
+    /// The 65 raw bytes: the format version, the verifying key, then the agreement key.
     public var rawRepresentation: Data {
-        verifyingKey.rawRepresentation + agreementKey.rawRepresentation
+        var bytes = Data([Self.formatVersion])
+        bytes.reserveCapacity(Self.byteCount)
+        bytes.append(verifyingKey.rawRepresentation)
+        bytes.append(agreementKey.rawRepresentation)
+        return bytes
     }
 
-    /// The 64 raw bytes as unpadded base64url text, 86 characters long, for links and QR codes.
+    /// The raw bytes as unpadded base64url text, 87 characters long, for links and QR codes.
     public func base64URLEncodedString() -> String {
         base64URLText
     }
@@ -61,4 +76,23 @@ public struct PublicIdentity: Sendable, Hashable, Codable {
 
 extension PublicIdentity: Base64URLRepresentable {
     static var invalidValueError: IdentityError { .invalidKey }
+}
+
+extension PublicIdentity: Codable {
+    /// Decodes a public identity from its unpadded base64url string.
+    public init(from decoder: any Decoder) throws {
+        try self.init(decodingBase64URLFrom: decoder)
+    }
+
+    /// Encodes the public identity as its unpadded base64url string.
+    public func encode(to encoder: any Encoder) throws {
+        try encodeBase64URL(to: encoder)
+    }
+}
+
+extension PublicIdentity: CustomStringConvertible {
+    /// The public identity's unpadded base64url text.
+    public var description: String {
+        base64URLText
+    }
 }

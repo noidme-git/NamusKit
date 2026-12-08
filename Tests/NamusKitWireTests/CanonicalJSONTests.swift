@@ -109,20 +109,89 @@ struct CanonicalJSONTests {
         #expect(try encoder.encode(Identifier(id: 9_007_199_254_740_992)) == Data(#"{"id":9007199254740992}"#.utf8))
     }
 
+    /// JavaScript, RFC 8785 and this encoder write most doubles from 2⁵³ up in digits that aren't the double's exact
+    /// value: 2⁶⁰ is 1152921504606846976, written 1152921504606847000. That text reads back as the double.
+    @Test func readsBackALargeDoubleFromItsCanonicalText() throws {
+        let text = try CanonicalJSONEncoder.canonicalNumber(0x1p60)
+        #expect(text == "1152921504606847000")
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) == .number(0x1p60))
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data("-\(text)".utf8)) == .number(-0x1p60))
+    }
+
+    @Test func readsBackGeneratedLargeDoublesFromTheirCanonicalText() throws {
+        var generator = SeededGenerator(seed: 0x2053)
+        for index in 0..<400 {
+            let number = generator.largeWholeDouble()
+            let bytes = try encoder.encode(.number(number))
+            #expect(try JSONDecoder().decode(JSONValue.self, from: bytes) == .number(number), "case \(index)")
+        }
+    }
+
+    @Test func canonicalizesAnEncodableHoldingALargeDouble() throws {
+        struct Reading: Encodable {
+            var value: Double
+        }
+        #expect(try encoder.encode(Reading(value: 0x1p60)) == Data(#"{"value":1152921504606847000}"#.utf8))
+    }
+
+    /// Past 64 bits an integer rounds to the nearest double, as in any JSON parser: 2⁷⁰ + 1 reads as 2⁷⁰.
+    @Test func roundsIntegersBeyond64Bits() throws {
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data("[1180591620717411303425]".utf8))
+        #expect(value == [.number(0x1p70)])
+    }
+
+    /// A value of the right kind that can't be read reports why, not a mismatch from the last kind tried.
+    @Test func reportsTheErrorOfTheValuesOwnKind() {
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[1e400]".utf8))
+        }
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[1e-400]".utf8))
+        }
+        let surrogateError = #expect(throws: (any Error).self) {
+            try JSONDecoder().decode(JSONValue.self, from: Data(#"["\ud800"]"#.utf8))
+        }
+        #expect(isTypeMismatch(surrogateError) == false, "\(String(describing: surrogateError))")
+    }
+
     /// The same document, however it was formatted, canonicalizes to the same bytes.
     @Test func canonicalizesReceivedJSON() throws {
         let received = Data(#"{ "b" : [ 1.0E2 , -0 ], "a" : "\u0041\/" }"#.utf8)
-        let value = try JSONDecoder().decode(JSONValue.self, from: received)
-        #expect(try encoder.encode(value) == Data(#"{"a":"A/","b":[100,0]}"#.utf8))
+        #expect(try encoder.encode(JSONValue(parsing: received)) == Data(#"{"a":"A/","b":[100,0]}"#.utf8))
+    }
+
+    /// Equality follows Swift's strings, so two values can be equal while their canonical bytes differ: compare the
+    /// bytes where that matters.
+    @Test func equalValuesCanHaveDifferentCanonicalBytes() throws {
+        let composed: JSONValue = ["\u{E9}": "\u{E9}"]
+        let decomposed: JSONValue = ["e\u{301}": "e\u{301}"]
+        #expect(composed == decomposed)
+        #expect(try encoder.encode(composed) == Data(#"{"\#u{E9}":"\#u{E9}"}"#.utf8))
+        #expect(try encoder.encode(decomposed) == Data(#"{"e\#u{301}":"e\#u{301}"}"#.utf8))
+    }
+
+    /// RFC 8785 §3.2.4's example: parsed, then canonicalized.
+    @Test func canonicalizesTheRFCExample() throws {
+        let received = #"""
+            {
+              "numbers": [333333333.33333329, 1E30, 4.50,
+                          2e-3, 0.000000000000000000000000001],
+              "string": "\u20ac$\u000F\u000aA'\u0042\u0022\u005c\\\"\/",
+              "literals": [null, true, false]
+            }
+            """#
+        let expected = #"{"literals":[null,true,false],"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],"#
+            + #""string":"€$\u000f\nA'B\"\\\\\"/"}"#
+        #expect(try encoder.encode(JSONValue(parsing: Data(received.utf8))) == Data(expected.utf8))
     }
 
     /// Canonical bytes parse back to the same value, and canonicalizing them again changes nothing.
     @Test func generatedValuesRoundTripAndCanonicalizationIsIdempotent() throws {
         var generator = SeededGenerator(seed: 0x15017)
         for index in 0..<300 {
-            let value = randomValue(depth: 3, using: &generator)
+            let value = generator.jsonValue(depth: 3)
             let bytes = try encoder.encode(value)
-            let parsed = try JSONDecoder().decode(JSONValue.self, from: bytes)
+            let parsed = try JSONValue(parsing: bytes)
             #expect(parsed == value, "case \(index)")
             #expect(try encoder.encode(parsed) == bytes, "case \(index)")
         }
@@ -136,26 +205,17 @@ struct CanonicalJSONTests {
         #expect(try JSONDecoder().decode(JSONValue.self, from: json) == expected)
     }
 
-    private func randomValue(depth: Int, using generator: inout SeededGenerator) -> JSONValue {
-        let kind = Int.random(in: 0..<(depth > 0 ? 7 : 5), using: &generator)
-        switch kind {
-        case 0: return .null
-        case 1: return .bool(Bool.random(using: &generator))
-        case 2:
-            let number = Double(bitPattern: generator.next())
-            return .number(number.isFinite ? number : Double(Int32.random(in: .min ... .max, using: &generator)))
-        case 3: return .number(Double(Int.random(in: -1_000...1_000, using: &generator)))
-        case 4: return .string(generator.string(upTo: 12))
-        case 5:
-            return .array((0..<Int.random(in: 0...4, using: &generator)).map { _ in
-                randomValue(depth: depth - 1, using: &generator)
-            })
-        default:
-            var object: [String: JSONValue] = [:]
-            for _ in 0..<Int.random(in: 0...4, using: &generator) {
-                object[generator.string(upTo: 6)] = randomValue(depth: depth - 1, using: &generator)
-            }
-            return .object(object)
+    /// A decoder whose format has non-finite numbers, such as a property list's, can't put one in a JSON value.
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func refusesNonFiniteNumbersFromAnyDecoder(number: Double) throws {
+        let propertyList = try PropertyListEncoder().encode([number])
+        #expect(throws: WireError.unrepresentableNumber) {
+            try PropertyListDecoder().decode(JSONValue.self, from: propertyList)
         }
+    }
+
+    private func isTypeMismatch(_ error: (any Error)?) -> Bool {
+        guard let decodingError = error as? DecodingError, case .typeMismatch = decodingError else { return false }
+        return true
     }
 }

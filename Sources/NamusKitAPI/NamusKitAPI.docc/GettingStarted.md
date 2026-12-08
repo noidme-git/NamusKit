@@ -16,6 +16,13 @@ By default, requests go on a ``DirectRoute`` of the client's own: an ephemeral s
 credentials. Failed requests are retried under ``RetryPolicy/standard``, and an attempt that takes more than a minute
 fails with ``APIError/timedOut``.
 
+To see what happens to requests, give the client a `Log` from NamusKitCore. The client writes under the category
+`api`: methods, statuses, attempts and timings, never paths, queries, headers or bodies.
+
+```swift
+let client = APIClient(baseURL: URL(string: "https://api.example.com/v1/")!, log: log)
+```
+
 ## Describe each call as an endpoint
 
 An ``Endpoint`` is a value: the method, the path, the query, the headers, the body, and the type of the answer. Make
@@ -44,7 +51,19 @@ extension Endpoint where Response == Void {
 }
 ```
 
-Paths and query values are plain text: the client percent-encodes them, and a path can't climb out of the base URL.
+A path is a ``RequestPath``: its literal text gives the structure, and each value you interpolate stays inside its
+segment. A name such as `"report/2026.pdf"` goes as `report%2F2026.pdf`, one segment, never two, and a `;` or `+` in a
+value is escaped too. When a value really is a path of several segments, such as a file inside a folder, say so with
+`subpath:`:
+
+```swift
+Endpoint(path: "files/\(name)")                     // one segment, whatever the name holds
+Endpoint(path: "folders/\(folder)/\(subpath: file)") // the file's own slashes separate segments
+```
+
+A path can't climb out of the base URL: a `.` or `..` segment, or an empty value, fails with ``APIError/invalidURL``
+before anything is sent. Query values are plain text too, and the client percent-encodes them.
+
 A `Decodable` answer is read as JSON, a `Void` one is ignored, and a `Data` one comes back as it was sent. For any other
 format, pass a `decode` closure, which also sees the answer's headers.
 
@@ -64,7 +83,9 @@ do throws(APIError) {
 ```
 
 ``APIClient/send(_:priority:)`` throws only ``APIError``, so a `catch` can match its cases directly. The cases that
-say nothing was sent, such as ``APIError/routeUnavailable``, are safe to try again later.
+come before the server acts on a request, such as ``APIError/routeUnavailable``, are safe to try again later. An error
+describes itself only by its case and a status or error code, such as `APIError.unacceptableStatus 404`, so logging
+one writes nothing from the request.
 
 ## Retry safely
 
@@ -79,7 +100,8 @@ endpoint.isIdempotent = true
 
 ## Add credentials
 
-Middleware runs for every attempt, so credentials and signatures are fresh on retries too:
+Middleware runs for every attempt, so credentials and signatures are fresh on retries too. When the server answers
+401, the request is sent once more with a newer credential, and requests refused together share one renewal:
 
 ```swift
 let client = APIClient(
@@ -97,7 +119,10 @@ let client = APIClient(
 )
 ```
 
-Credentials never follow a redirect to another origin.
+When the server redirects a request to another origin, only the header fields that describe the content asked for,
+such as `Accept` and `Content-Type`, go with it. Credentials, signatures, keys and every other field stay behind, and a
+redirect from `https` to `http` isn't followed. Keep credentials in middleware rather than in a session's
+`httpAdditionalHeaders`, which the session sends with every request.
 
 ## Hide the device's address
 
@@ -113,11 +138,12 @@ let client = APIClient(baseURL: baseURL, route: route)
 
 ## Pace writes
 
-When a server limits how fast a client may write, give the client a ``WriteBudget``. Requests whose method isn't
-safe wait for it, the most urgent first, and a 429 answer empties it for as long as the server asks:
+When a server limits how fast a client may write, give the client a ``WriteBudget``. Endpoints that are writes wait
+for it, the most urgent first, and a 429 answer empties it for as long as the server asks. An endpoint starts as a
+write when its method isn't safe; set ``Endpoint/isWrite`` to `false` for a `POST` that only reads, such as a search:
 
 ```swift
-let budget = WriteBudget(burst: 30, perSecond: 1.5, reserves: [.low: 10])
+let budget = WriteBudget(burst: 30, refillPerSecond: 1.5, reserves: [.low: 10])
 let client = APIClient(baseURL: baseURL, writeBudget: budget)
 try await client.send(.postMessage(text), priority: .high)
 ```

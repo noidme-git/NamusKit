@@ -9,6 +9,24 @@
             "state" : "translated",
             "value" : "%lld+"
           }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld+"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld+"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld+"
+          }
         }
       }
     },
@@ -48,6 +66,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More than %lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld से अधिक"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld-க்கும் மேல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld కంటే ఎక్కువ"
           }
         }
       }

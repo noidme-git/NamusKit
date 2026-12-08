@@ -9,20 +9,32 @@ Features depend on the ``GenerativeModel`` protocol. The app passes in ``OnDevic
 operating system, which runs on the device so prompts and responses never leave it. Tests pass in
 ``ScriptedModel``, which gives scripted replies and records what it was asked, so they never need the real model.
 
-Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a full context window
-or a language the model doesn't support. None of them carries prompt or response text.
+Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a session past the
+model's context size or a language the model doesn't support. None of them carries prompt or response text.
+``AIError/isRetryable`` says whether asking again might help, and ``AIError/retryAfter`` how long to wait when the
+system said.
+
+To see why responses fail, give ``OnDeviceModel`` the app's NamusKitCore `Log`. It writes each failure the framework
+reports as a warning under the "ai" category, naming the error by its type and case, or its domain and code, and never
+by a prompt, a response or a tool's arguments.
 
 ## Getting started
 
 ### Check that the model can respond
 
+Import Foundation Models beside the kit. The kit works with Foundation Models' own `@Generable`, `@Guide`, `Tool` and
+`GeneratedContent`, and doesn't import them for you.
+
 ```swift
+import FoundationModels
+import NamusKitAI
+
 let model: any GenerativeModel = OnDeviceModel()
 
 switch await model.availability {
 case .available:
     showWritingHelp()
-case .unavailable(.modelNotReady):
+case .unavailable(.notReady):
     showGettingReady()        // downloading: ask again later
 case .unavailable:
     break                     // not on this device, or turned off: offer nothing
@@ -39,7 +51,7 @@ let title = try await session.respond(to: note)
 ```
 
 Use a new session for each independent task: a session remembers every prompt and response, and they all count
-against the model's context window.
+against the model's context size.
 
 ### Show the response as it's written
 
@@ -93,8 +105,11 @@ a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
 
 ### Fill prompts safely
 
-``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, puts values in
-without reading them as template text, removes control characters, and can cut long values.
+``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, and puts values in
+without reading them as template text. It removes from values the characters known to hide text or change its order:
+control characters other than tabs, bidirectional embeddings, overrides and isolates, tag characters outside the flags
+written with them, and variation selectors that vary nothing, such as a run of them after an emoji. It can also cut
+long values.
 
 ```swift
 let summary = try PromptTemplate("Summarise this message in one sentence:\n\n{{message}}", maximumValueLength: 2_000)

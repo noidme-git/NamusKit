@@ -4,10 +4,16 @@ Byte formats for apps: binary fields, framing, TLV records, versioned payloads, 
 
 ## Overview
 
-Every decoder here is strict and total: it accepts exactly what its encoder writes, reports anything else by
-throwing a ``WireError``, and never traps, so bytes from the network can be passed straight in. Where a value
-could be spelled two ways (an overlong varint, stray base64url bits), decoding refuses the second spelling, so
-bytes that decode can be compared, hashed and signed.
+Every decoder here reports bad input by throwing and never traps, so bytes from the network can be passed straight
+in. The kit's own decoders throw a ``WireError``; decoding a ``JSONValue`` through a `Decoder` can also throw that
+decoder's errors.
+
+Binary fields, varints, frames, TLV records, versioned payloads and base64url give each value one spelling, and
+decoding refuses any other, such as a varint with redundant bytes or base64url with stray bits. Their bytes can be
+compared, hashed and signed as they are. Hex decodes either letter case, so compare the bytes it decodes to rather
+than the text. JSON has many spellings of one value, so compare, hash and sign the bytes ``CanonicalJSONEncoder``
+writes for it: never the bytes received, nor ``JSONValue`` equality, which counts strings that differ only in
+Unicode normalization as equal.
 
 ### Getting started
 
@@ -31,7 +37,7 @@ try reader.expectEnd()
 Send messages over a stream, and take them back out of chunks of any size:
 
 ```swift
-let format = FrameFormat(lengthPrefix: .uint32, maximumPayloadLength: 1 << 20)
+let format = FrameFormat(maximumPayloadLength: 1 << 20)     // a 4-byte big-endian length, then the payload
 try connection.send(format.encode(message))
 
 var decoder = FrameDecoder(format: format)
@@ -56,13 +62,22 @@ Sign JSON by its canonical bytes (RFC 8785):
 let bytes = try CanonicalJSONEncoder().encode(request)
 ```
 
+Check JSON you received by parsing it strictly, which refuses repeated keys and anything else readers could see
+differently, then canonicalizing what you parsed. From then on use the parsed value, never the received bytes:
+
+```swift
+let value = try JSONValue(parsing: received)
+guard key.isValidSignature(signature, for: try CanonicalJSONEncoder().encode(value)) else { throw … }
+```
+
 ## Topics
 
 ### Binary fields
 
 - ``ByteWriter``
 - ``ByteReader``
-- ``ByteOrder``
+- ``ExactWidthInteger``
+- ``Endianness``
 - ``IntegerEncoding``
 
 ### Streams and records

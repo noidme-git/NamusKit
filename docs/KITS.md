@@ -25,7 +25,7 @@ it provides doubles for, and nothing imports Testing except test targets.
 | # | Kit (product) | Layer | What it gives an app | Wave |
 |---|---|---|---|---|
 | 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics | 1 |
-| 2 | NamusKitWire | Base | encoding: binary framing, versioned formats, JSON helpers, base64url and hex, golden test vectors | 1 |
+| 2 | NamusKitWire | Base | encoding: binary fields and framing, TLV records, versioned formats, strict and canonical JSON, base64url and hex | 1 |
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
 | 5 | NamusKitRealtime | Network | WebSocket connections: reconnect with backoff, heartbeats, make-before-break handover on network changes | 2 |
@@ -72,10 +72,14 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   a more specific role name instead (`PrimaryButtonStyle`, `Avatar`, `LogSink`).
 - **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "route" picks a network
   path, "policy" decides, "budget" paces. Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`,
-  `seal`/`open`, `encode`/`decode`.
+  `seal`/`open`, `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
+  (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
+- **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
+  Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
+  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
-  (`GlassButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
+  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).
 - **Small and composable.** Prefer a few general types that combine over many special-purpose ones. Public only what
   an app needs.
