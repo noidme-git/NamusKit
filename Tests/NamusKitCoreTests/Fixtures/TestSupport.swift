@@ -67,6 +67,38 @@ struct PlannedFailure: Error, Equatable {
     var reason = "planned"
 }
 
+/// A secret store that can be neither read nor written, as the keychain before the device's first unlock.
+final class LockedSecretStore: SecretStore {
+    /// How many saves were tried.
+    let saves = Counter()
+
+    func load(_ key: String) throws -> Data? {
+        throw CoreError.deviceLocked
+    }
+
+    func save(_ data: Data, to key: String) throws {
+        saves.increment()
+        throw CoreError.deviceLocked
+    }
+
+    func remove(_ key: String) throws {
+        throw CoreError.deviceLocked
+    }
+}
+
+/// A secret store that reads but can't save, as a full device's keychain.
+final class FullSecretStore: SecretStore {
+    func load(_ key: String) throws -> Data? {
+        nil
+    }
+
+    func save(_ data: Data, to key: String) throws {
+        throw CoreError.outOfSpace
+    }
+
+    func remove(_ key: String) throws {}
+}
+
 /// The two file stores, so every behaviour is checked on disk and in memory alike.
 enum FileStoreKind: CaseIterable, Sendable, CustomTestStringConvertible {
     case disk
