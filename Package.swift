@@ -35,7 +35,7 @@ let package = Package(
         .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         // Design layer: depends on nothing but Apple's frameworks
-        .target(name: "NamusKitUI"),
+        .target(name: "NamusKitUI", resources: [.process("Resources")]),
 
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
