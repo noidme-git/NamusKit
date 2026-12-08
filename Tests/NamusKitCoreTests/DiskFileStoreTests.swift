@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import NamusKitCore
+
+/// What only the disk store does; what both stores do is in `FileStoreTests`.
+struct DiskFileStoreTests {
+    @Test func aPathsURLIsInsideTheDirectory() throws {
+        let store = DiskFileStore(directory: URL(filePath: "/tmp/root", directoryHint: .isDirectory))
+        #expect(try store.url(for: "a/b.txt").path(percentEncoded: false) == "/tmp/root/a/b.txt")
+    }
+
+    @Test func aURLIsNotGivenForAPathThatCouldLeaveTheDirectory() {
+        let store = DiskFileStore(directory: URL(filePath: "/tmp/root", directoryHint: .isDirectory))
+        #expect(throws: CoreError.invalidPath("../outside")) { try store.url(for: "../outside") }
+    }
+
+    @Test func nothingIsCreatedBeforeTheFirstSave() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        _ = try store.url(for: "a.txt")
+        #expect(try store.load("a.txt") == nil)
+        #expect(try store.contents(of: "").isEmpty)
+        try store.remove("a.txt")
+        try store.removeAll()
+        #expect(DiskFileStore.kind(of: directory) == .missing)
+        try store.save(Data("hello".utf8), to: "a.txt")
+        #expect(DiskFileStore.kind(of: directory) == .directory)
+    }
+
+    @Test func aSavedFileIsAtItsURL() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("hello".utf8), to: "dir/a.txt")
+        #expect(try Data(contentsOf: store.url(for: "dir/a.txt")) == Data("hello".utf8))
+    }
+
+    @Test(arguments: [true, false])
+    func theDirectoryIsLeftOutOfBackupsWhenAsked(isExcludedFromBackup: Bool) throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory, isExcludedFromBackup: isExcludedFromBackup)
+        try store.save(Data("hello".utf8), to: "a.txt")
+        let values = try directory.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        #expect(values.isExcludedFromBackup == isExcludedFromBackup)
+    }
+
+    @Test func hiddenFilesAreNotListedButRemoveAllRemovesThemAndKeepsTheDirectory() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("hello".utf8), to: "visible")
+        try Data("left over".utf8).write(to: directory.appending(path: ".DS_Store"))
+        #expect(try store.contents(of: "") == ["visible"])
+        try store.removeAll()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
+        #expect(DiskFileStore.kind(of: directory) == .directory)
+    }
+
+    @Test func filesSavedWithAProtectionClassReadBack() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory, protection: .completeUntilFirstUserAuthentication)
+        try store.save(Data("hello".utf8), to: "dir/a.txt")
+        #expect(store.protection == .completeUntilFirstUserAuthentication)
+        #expect(try store.load("dir/a.txt") == Data("hello".utf8))
+    }
+
+    @Test func protectionClassesBecomeWriteOptions() {
+        #expect(DiskFileStore.writingOption(for: .complete) == .completeFileProtection)
+        #expect(DiskFileStore.writingOption(for: .completeUnlessOpen) == .completeFileProtectionUnlessOpen)
+        #expect(
+            DiskFileStore.writingOption(for: .completeUntilFirstUserAuthentication)
+                == .completeFileProtectionUntilFirstUserAuthentication
+        )
+        #expect(DiskFileStore.writingOption(for: .none) == .noFileProtection)
+        #expect(DiskFileStore.writingOption(for: FileProtectionType(rawValue: "SomeFutureClass")) == nil)
+    }
+
+    @Test func fileSystemFailuresSayWhatWentWrong() {
+        let outOfSpace = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileWriteOutOfSpace.rawValue)
+        #expect(DiskFileStore.coreError(for: outOfSpace) == .outOfSpace)
+        let noSpaceLeft = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        #expect(DiskFileStore.coreError(for: noSpaceLeft) == .outOfSpace)
+        let protectedWhileLocked = NSError(
+            domain: NSCocoaErrorDomain,
+            code: CocoaError.fileReadNoPermission.rawValue,
+            userInfo: [NSUnderlyingErrorKey: NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM))]
+        )
+        #expect(DiskFileStore.coreError(for: protectedWhileLocked) == .locked)
+        let other = NSError(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
+        #expect(
+            DiskFileStore.coreError(for: other)
+                == .unexpected(domain: NSCocoaErrorDomain, code: CocoaError.fileReadCorruptFile.rawValue)
+        )
+    }
+}
