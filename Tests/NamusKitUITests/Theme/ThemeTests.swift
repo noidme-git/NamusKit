@@ -20,12 +20,59 @@ struct ThemeTests {
         #expect(Theme(brand: brand).palette != Theme.standard.palette)
     }
 
-    @Test("A theme gives back its brand and its typography")
-    func brandAndTypography() {
+    @Test("A theme gives back its brand's typography")
+    func typography() {
         let brand = Brand(accent: 0x84CC16, typography: Typography(design: .rounded))
-        let theme = Theme(brand: brand)
-        #expect(theme.brand == brand)
-        #expect(theme.typography.design == .rounded)
+        #expect(Theme(brand: brand).typography == brand.typography)
+    }
+
+    @Test("A theme made by hand draws exactly the palettes it was given")
+    func handMadePalettes() {
+        let generated = Theme(brand: Brand(accent: 0x84CC16))
+        let theme = Theme(typography: Typography(design: .serif)) { appearance in
+            var palette = generated.palette(for: appearance)
+            palette.groupedBackground = appearance.colorScheme == .dark ? 0x121214 : 0xF4F2EE
+            return palette
+        }
+        for appearance in Appearance.allCases {
+            var expected = generated.palette(for: appearance)
+            expected.groupedBackground = appearance.colorScheme == .dark ? 0x121214 : 0xF4F2EE
+            #expect(theme.palette(for: appearance) == expected)
+        }
+        #expect(theme.typography.design == .serif)
+        var environment = EnvironmentValues()
+        environment.colorScheme = .dark
+        let resolved = theme.palette.groupedBackground.resolve(in: environment)
+        #expect(abs(resolved.red - Float(0x12) / 255) < 0.002)
+    }
+
+    /// The environment compares a theme it receives again with the last one; a theme made by hand must compare by
+    /// what it draws, so a changed colour reaches the views and an unchanged one doesn't redraw them.
+    @Test("Themes are equal when they draw the same, however they were made")
+    func equalByWhatTheyDraw() {
+        let copy = Theme { Theme.standard.palette(for: $0) }
+        #expect(copy == Theme.standard)
+        let changed = Theme { appearance in
+            var palette = Theme.standard.palette(for: appearance)
+            palette.accent.text = palette.primaryText
+            return palette
+        }
+        #expect(changed != Theme.standard)
+        #expect(Theme(typography: Typography(design: .rounded)) { Theme.standard.palette(for: $0) } != Theme.standard)
+    }
+
+    @Test("A hand-made palette that doesn't read is reported in the appearance it fails in")
+    func handMadeFailures() {
+        let theme = Theme { appearance in
+            var palette = Theme.standard.palette(for: appearance)
+            if appearance == .dark {
+                palette.secondaryText = palette.surface
+            }
+            return palette
+        }
+        let failures = theme.contrastFailures()
+        #expect(failures.isEmpty == false)
+        #expect(failures.allSatisfy { $0.appearance == .dark && $0.foregroundRole == "secondaryText" })
     }
 
     /// iOS 26 and macOS 26 changed the system's colours: blue was #007AFF, orange #FF9500 and red #FF3B30.

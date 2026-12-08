@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A complete design system made from a ``Brand``: a palette for every appearance, and the brand's type.
+/// A complete design system: a palette for every appearance, and type. Make it from a ``Brand``, which works out the
+/// palettes, or from palettes made by hand.
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below read it from the environment:
@@ -8,7 +9,7 @@ import SwiftUI
 /// ```swift
 /// @main
 /// struct ExampleApp: App {
-///     private let theme = Theme(brand: Brand(accent: 0x5B4BEB))
+///     private let theme = Theme(brand: Brand(accent: 0x6B4FD8))
 ///
 ///     var body: some Scene {
 ///         WindowGroup {
@@ -27,21 +28,20 @@ import SwiftUI
 /// ```
 ///
 /// Generating the palettes takes a little work, so build a theme once (a `static let`, or `@State`) rather than in a
-/// view's `body`. A theme is a single reference to its generated palettes: copying, storing and comparing it is cheap,
-/// and two themes made from equal brands are equal.
+/// view's `body`. A theme is a single reference to its palettes: copying and storing it is cheap, and two themes with
+/// the same type and the same colours in every appearance are equal, as two themes made from equal brands are.
 public struct Theme: Sendable, Equatable {
     private final class Storage: Sendable {
-        let brand: Brand
+        let typography: Typography
         let palettes: AppearanceValues<Palette<SRGBColor>>
         let palette: Palette<Color>
         let bodyFont: Font
 
-        init(brand: Brand) {
-            self.brand = brand
-            let palettes = AppearanceValues { PaletteGenerator.palette(for: brand, in: $0) }
+        init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
+            self.typography = typography
             self.palettes = palettes
             palette = Palette(adapting: palettes)
-            bodyFont = brand.typography.font(.body)
+            bodyFont = typography.font(.body)
         }
     }
 
@@ -49,28 +49,49 @@ public struct Theme: Sendable, Equatable {
 
     /// Creates the theme of `brand`, generating its palettes.
     public init(brand: Brand = .standard) {
-        storage = Storage(brand: brand)
+        storage = Storage(
+            typography: brand.typography,
+            palettes: AppearanceValues { PaletteGenerator.palette(for: brand, in: $0) }
+        )
+    }
+
+    /// Creates a theme from palettes made by hand: a designer's own colours, or a generated theme's with a role
+    /// changed.
+    ///
+    /// The components read every role, so each colour must read where its role is used, as ``Palette`` describes.
+    /// Check the theme in your tests:
+    ///
+    /// ```swift
+    /// let generated = Theme(brand: brand)
+    /// let theme = Theme(typography: brand.typography) { appearance in
+    ///     var palette = generated.palette(for: appearance)
+    ///     palette.groupedBackground = appearance.colorScheme == .dark ? 0x121214 : 0xF4F2EE
+    ///     return palette
+    /// }
+    /// #expect(theme.contrastFailures().isEmpty)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - typography: The theme's type. The system font by default.
+    ///   - palette: The palette of an appearance. It's called once for each of the four.
+    public init(typography: Typography = .standard, palette: (Appearance) -> Palette<SRGBColor>) {
+        storage = Storage(typography: typography, palettes: AppearanceValues(palette))
     }
 
     /// The system's look: what views get when no theme is installed above them.
     public static let standard = Theme()
-
-    /// The brand the theme is made from.
-    public var brand: Brand {
-        storage.brand
-    }
 
     /// The colours to draw with. Each follows the appearance it is drawn in.
     public var palette: Palette<Color> {
         storage.palette
     }
 
-    /// The brand's type.
+    /// The theme's type.
     public var typography: Typography {
-        storage.brand.typography
+        storage.typography
     }
 
-    /// The brand's body font, made once so the root hands down the same value every time.
+    /// The body font, made once so the root hands down the same value every time.
     var bodyFont: Font {
         storage.bodyFont
     }
@@ -82,16 +103,18 @@ public struct Theme: Sendable, Equatable {
 
     /// The pairs that read with less contrast than they need, in every appearance.
     ///
-    /// A theme generated from a brand has none; the check is here so an app's own tests can prove it.
+    /// A theme generated from a brand has none; the check is here so an app's own tests can prove it, above all for
+    /// palettes made by hand.
     public func contrastFailures() -> [ContrastFailure] {
         Appearance.allCases.flatMap { appearance in
             palette(for: appearance).contrastFailures(in: appearance)
         }
     }
 
-    /// Whether two themes are the same: made from equal brands.
+    /// Whether two themes are the same: the same type, and the same colours in every appearance.
     public static func == (lhs: Theme, rhs: Theme) -> Bool {
-        lhs.storage === rhs.storage || lhs.storage.brand == rhs.storage.brand
+        lhs.storage === rhs.storage
+            || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes)
     }
 }
 
@@ -113,7 +136,7 @@ extension View {
     /// Installs `theme` for this view and everything below it.
     ///
     /// Besides the theme itself, the modifier sets the tint to the accent's text colour, which reads on every
-    /// surface, so links, toggles and the system's own controls take the brand's colour; it makes the brand's body
+    /// surface, so links, toggles and the system's own controls take the theme's accent; it makes the theme's body
     /// font the default and its design the design of every system font below. Apply it once at the root of each
     /// scene, and again only where a part of the app wears another theme. The values it hands down are made once
     /// per theme, so a root that updates often doesn't make the views below it update.
