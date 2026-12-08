@@ -6,9 +6,9 @@ import NamusKitCore
 ///
 /// ```swift
 /// let secrets = FaultInjectingSecretStore()
-/// secrets.failOperations([.load, .save], with: CoreError.deviceLocked)   // before the first unlock
+/// secrets.fail([.load, .save], with: CoreError.deviceLocked)    // before the first unlock
 /// #expect(throws: CoreError.deviceLocked) { try await store.loadOrCreate(named: "main") }
-/// secrets.stopFailing()                                                   // unlocked
+/// secrets.stopFailing()                                         // unlocked
 /// ```
 ///
 /// A failed operation changes nothing in the store underneath, as a failed keychain call changes nothing. Every call
@@ -40,7 +40,7 @@ public final class FaultInjectingSecretStore: SecretStore {
     /// - Parameters:
     ///   - operations: The operations that fail; every one by default.
     ///   - error: What they throw, such as `CoreError.deviceLocked` or `CoreError.outOfSpace`.
-    public func failOperations(_ operations: Set<Operation> = Set(Operation.allCases), with error: any Error) {
+    public func fail(_ operations: Set<Operation> = Set(Operation.allCases), with error: any Error) {
         faults.fail(operations, with: error)
     }
 

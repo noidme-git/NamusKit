@@ -8,7 +8,7 @@ public struct RecordedRequest: Sendable, Equatable {
     /// The request's full URL, with its query.
     public let url: URL
     /// The request's header fields, as the session handed them over.
-    public let headerFields: [String: String]
+    public let headers: [String: String]
     /// The request's body; empty when it had none.
     public let body: Data
 
@@ -16,7 +16,7 @@ public struct RecordedRequest: Sendable, Equatable {
     init(_ request: URLRequest) {
         method = HTTPMethod(rawValue: request.httpMethod ?? "GET")
         url = request.url ?? URL(filePath: "/")
-        headerFields = request.allHTTPHeaderFields ?? [:]
+        headers = request.allHTTPHeaderFields ?? [:]
         body = request.httpBody ?? request.httpBodyStream.map(Self.contents(of:)) ?? Data()
     }
 
@@ -25,7 +25,7 @@ public struct RecordedRequest: Sendable, Equatable {
     ///
     /// - Parameter field: The field's name, such as "Authorization".
     public func value(forHTTPHeaderField field: String) -> String? {
-        headerFields.first { $0.key.caseInsensitiveCompare(field) == .orderedSame }?.value
+        headers.first { $0.key.caseInsensitiveCompare(field) == .orderedSame }?.value
     }
 
     /// Everything `stream` holds.

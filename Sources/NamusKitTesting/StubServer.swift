@@ -18,7 +18,7 @@ import Synchronization
 /// #expect(server.requests.map(\.url.path) == ["/profiles/42", "/profiles/42"])
 /// ```
 ///
-/// The server gives the queued responses in order, one for each request, and once they run out asks `otherwise`,
+/// The server gives the queued responses in order, one for each request, and once they run out asks its `fallback`,
 /// which by default answers 404 (Not Found), as a real server does for a path it doesn't know.
 public final class StubServer: Sendable {
     private struct State {
@@ -31,7 +31,7 @@ public final class StubServer: Sendable {
     public let host: String
 
     private let state: Mutex<State>
-    private let otherwise: @Sendable (RecordedRequest) -> StubResponse
+    private let fallback: @Sendable (RecordedRequest) -> StubResponse
     private let sleeper: @Sendable (Duration) async throws -> Void
 
     /// Creates a server and makes it reachable from sessions that ``configure(_:)`` set up.
@@ -40,16 +40,16 @@ public final class StubServer: Sendable {
     ///   - responses: The answers to the first requests, in order.
     ///   - clock: The clock that times ``StubResponse/delay``: a ``ManualClock`` lets the test decide when a delayed
     ///     answer comes.
-    ///   - otherwise: The answer to each request once the queued responses run out, such as one picked by the
+    ///   - fallback: The answer to each request once the queued responses run out, such as one picked by the
     ///     request's path; 404 (Not Found) by default.
     public init(
         responses: [StubResponse] = [],
         clock: some Clock<Duration> = ContinuousClock(),
-        otherwise: @escaping @Sendable (RecordedRequest) -> StubResponse = { _ in .status(404) }
+        fallback: @escaping @Sendable (RecordedRequest) -> StubResponse = { _ in .status(404) }
     ) {
         host = "\(UUID().uuidString.lowercased()).test"
         state = Mutex(State(responses: responses))
-        self.otherwise = otherwise
+        self.fallback = fallback
         sleeper = { delay in try await clock.sleep(for: delay) }
         StubURLProtocol.register(self)
     }
@@ -128,7 +128,7 @@ public final class StubServer: Sendable {
             return (queued, state.requestWaiters.takeReady(reaching: state.requests.count))
         }
         ready.forEach { $0.resume() }
-        return queued ?? otherwise(request)
+        return queued ?? fallback(request)
     }
 
     /// Waits for `delay` on the server's clock.

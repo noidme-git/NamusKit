@@ -20,7 +20,7 @@ import Testing
     @Test func aFailingOperationThrowsTheChosenErrorAndChangesNothing() throws {
         let secrets = FaultInjectingSecretStore()
         try secrets.save(Data([1]), to: "token")
-        secrets.failOperations([.save, .remove], with: CoreError.outOfSpace)
+        secrets.fail([.save, .remove], with: CoreError.outOfSpace)
 
         #expect(throws: CoreError.outOfSpace) { try secrets.save(Data([2]), to: "token") }
         #expect(throws: CoreError.outOfSpace) { try secrets.remove("token") }
@@ -29,7 +29,7 @@ import Testing
 
     @Test func everyOperationFailsWhenNoneIsNamed() {
         let secrets = FaultInjectingSecretStore()
-        secrets.failOperations(with: CoreError.deviceLocked)
+        secrets.fail(with: CoreError.deviceLocked)
 
         #expect(throws: CoreError.deviceLocked) { try secrets.load("token") }
         #expect(throws: CoreError.deviceLocked) { try secrets.save(Data(), to: "token") }
@@ -38,7 +38,7 @@ import Testing
 
     @Test func stoppingFailingMakesEveryOperationWorkAgain() throws {
         let secrets = FaultInjectingSecretStore()
-        secrets.failOperations(with: PlannedFailure())
+        secrets.fail(with: PlannedFailure())
         secrets.stopFailing()
 
         try secrets.save(Data([9]), to: "token")
@@ -47,15 +47,15 @@ import Testing
 
     @Test func aLaterFailureReplacesAnEarlierOneForTheSameOperation() {
         let secrets = FaultInjectingSecretStore()
-        secrets.failOperations([.load], with: CoreError.deviceLocked)
-        secrets.failOperations([.load], with: CoreError.permissionDenied)
+        secrets.fail([.load], with: CoreError.deviceLocked)
+        secrets.fail([.load], with: CoreError.permissionDenied)
         #expect(throws: CoreError.permissionDenied) { try secrets.load("token") }
     }
 
     @Test func everyCallIsCountedFailedOnesToo() throws {
         let secrets = FaultInjectingSecretStore()
         _ = try secrets.load("a")
-        secrets.failOperations([.load], with: PlannedFailure())
+        secrets.fail([.load], with: PlannedFailure())
         _ = try? secrets.load("a")
         try secrets.save(Data(), to: "a")
 
@@ -69,7 +69,7 @@ import Testing
         let identities = IdentityStore(secrets: secrets)
         let original = try await identities.loadOrCreate(named: "main")
 
-        secrets.failOperations([.load, .save], with: CoreError.deviceLocked)
+        secrets.fail([.load, .save], with: CoreError.deviceLocked)
         await #expect(throws: CoreError.deviceLocked) { try await identities.loadOrCreate(named: "main") }
 
         secrets.stopFailing()
@@ -102,14 +102,14 @@ import Testing
 
     @Test func aFailureTheTestSetComesBeforeThePathRules() {
         let files = FaultInjectingFileStore()
-        files.failOperations([.save], with: CoreError.deviceLocked)
+        files.fail([.save], with: CoreError.deviceLocked)
         #expect(throws: CoreError.deviceLocked) { try files.save(Data(), to: "../escape") }
     }
 
     @Test func aFullDiskFailsSavesButStillReadsAndLists() throws {
         let files = FaultInjectingFileStore()
         try files.save(Data("kept".utf8), to: "draft.txt")
-        files.failOperations([.save], with: CoreError.outOfSpace)
+        files.fail([.save], with: CoreError.outOfSpace)
 
         #expect(throws: CoreError.outOfSpace) { try files.save(Data("new".utf8), to: "draft.txt") }
         #expect(try files.load("draft.txt") == Data("kept".utf8))
@@ -120,7 +120,7 @@ import Testing
         let files = FaultInjectingFileStore()
         for operation in FaultInjectingFileStore.Operation.allCases {
             files.stopFailing()
-            files.failOperations([operation], with: PlannedFailure())
+            files.fail([operation], with: PlannedFailure())
             #expect(throws: PlannedFailure()) { try call(operation, on: files) }
             let others = FaultInjectingFileStore.Operation.allCases.filter { $0 != operation }
             for other in others {
@@ -131,7 +131,7 @@ import Testing
 
     @Test func everyCallIsCountedFailedOnesToo() throws {
         let files = FaultInjectingFileStore()
-        files.failOperations([.contentsOfDirectory], with: PlannedFailure())
+        files.fail([.contentsOfDirectory], with: PlannedFailure())
         _ = try? files.contentsOfDirectory(at: "")
         _ = try? files.contentsOfDirectory(at: "")
         try files.removeAll()

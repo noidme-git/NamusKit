@@ -21,7 +21,7 @@ public struct StubResponse: Sendable {
     let outcome: Outcome
 
     /// How long the server takes before it answers, measured on its clock from when the request reaches it.
-    public var delay: Duration
+    public private(set) var delay: Duration
 
     private init(_ outcome: Outcome, delay: Duration = .zero) {
         self.outcome = outcome

@@ -7,7 +7,7 @@ import NamusKitCore
 ///
 /// ```swift
 /// let files = FaultInjectingFileStore()
-/// files.failOperations([.save], with: CoreError.outOfSpace)
+/// files.fail([.save], with: CoreError.outOfSpace)
 /// await #expect(throws: CoreError.outOfSpace) { try await drafts.save(draft) }
 /// ```
 ///
@@ -44,7 +44,7 @@ public final class FaultInjectingFileStore: FileStore {
     /// - Parameters:
     ///   - operations: The operations that fail; every one by default.
     ///   - error: What they throw, such as `CoreError.deviceLocked` or `CoreError.outOfSpace`.
-    public func failOperations(_ operations: Set<Operation> = Set(Operation.allCases), with error: any Error) {
+    public func fail(_ operations: Set<Operation> = Set(Operation.allCases), with error: any Error) {
         faults.fail(operations, with: error)
     }
 

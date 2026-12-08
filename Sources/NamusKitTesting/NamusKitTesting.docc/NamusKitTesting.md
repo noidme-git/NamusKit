@@ -66,7 +66,7 @@ import Testing
 
 ```swift
 let secrets = FaultInjectingSecretStore()
-secrets.failOperations([.load, .save], with: CoreError.deviceLocked)
+secrets.fail([.load, .save], with: CoreError.deviceLocked)
 let identities = IdentityStore(secrets: secrets)
 await #expect(throws: CoreError.deviceLocked) { try await identities.loadOrCreate(named: "main") }
 secrets.stopFailing()
