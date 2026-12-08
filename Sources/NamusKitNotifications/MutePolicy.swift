@@ -2,7 +2,7 @@
 /// back.
 ///
 /// What muting means is the app's choice, so a ``MuteList`` takes a policy, and the ``Notifier`` and the
-/// ``PushContentModifier`` given the list both follow it. The ``standard`` policy holds a muted thread's notifications
+/// ``PushContentRewriter`` given the list both follow it. The ``standard`` policy holds a muted thread's notifications
 /// back but lets time-sensitive ones through, such as a reminder that's due:
 ///
 /// ```swift
@@ -13,7 +13,7 @@
 ///     default: .holdBack
 ///     }
 /// }
-/// let mutes = MuteList(store: settings, policy: policy)
+/// let mutes = MuteList(store: files, policy: policy)
 /// ```
 ///
 /// A mute never silences a critical notification, which is for emergencies: the policy isn't asked about one, and it's

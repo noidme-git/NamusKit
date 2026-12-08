@@ -34,7 +34,7 @@ let package = Package(
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
-        .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitSearch", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitContacts", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),

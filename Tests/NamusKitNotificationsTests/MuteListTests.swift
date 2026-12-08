@@ -1,23 +1,22 @@
 import Foundation
 import NamusKitCore
-import Synchronization
 import Testing
 @testable import NamusKitNotifications
 
 @Suite("Mute list")
 struct MuteListTests {
     let date = TestDate()
-    let store = InMemoryKeyValueStore()
+    let store = InMemoryFileStore()
 
     func makeList() -> MuteList {
         MuteList(store: store, now: date.clock)
     }
 
-    @Test func aThreadMutedUntilADateIsMutedUntilThen() {
+    @Test func aThreadMutedUntilADateIsMutedUntilThen() throws {
         let mutes = makeList()
         let end = date.now.addingTimeInterval(8 * 3_600)
 
-        mutes.mute("chat-7", until: end)
+        try mutes.mute("chat-7", until: end)
 
         #expect(mutes.isMuted("chat-7"))
         #expect(mutes.muteEnd(for: "chat-7") == end)
@@ -29,118 +28,115 @@ struct MuteListTests {
         #expect(mutes.muteEnd(for: "chat-7") == nil)
     }
 
-    @Test func aThreadMutedWithoutADateStaysMutedUntilUnmuted() {
+    @Test func aThreadMutedWithoutADateStaysMutedUntilUnmuted() throws {
         let mutes = makeList()
 
-        mutes.mute("chat-7")
+        try mutes.mute("chat-7")
         date.advance(by: 10 * 365 * 24 * 3_600)
 
         #expect(mutes.muteEnd(for: "chat-7") == .distantFuture)
-        mutes.unmute("chat-7")
+        try mutes.unmute("chat-7")
         #expect(!mutes.isMuted("chat-7"))
     }
 
-    @Test func mutingUntilADateThatHasPassedUnmutes() {
+    @Test func mutingUntilADateThatHasPassedUnmutes() throws {
         let mutes = makeList()
-        mutes.mute("chat-7")
+        try mutes.mute("chat-7")
 
-        mutes.mute("chat-7", until: date.now)
+        try mutes.mute("chat-7", until: date.now)
 
         #expect(!mutes.isMuted("chat-7"))
-        #expect(store.load("notifications.mutes.index") == nil)
+        #expect(try store.contents(of: "notification-mutes").isEmpty)
     }
 
-    @Test func mutingAgainMovesTheEnd() {
+    @Test func mutingAgainMovesTheEnd() throws {
         let mutes = makeList()
         let later = date.now.addingTimeInterval(7 * 24 * 3_600)
 
-        mutes.mute("chat-7", until: date.now.addingTimeInterval(3_600))
-        mutes.mute("chat-7", until: later)
+        try mutes.mute("chat-7", until: date.now.addingTimeInterval(3_600))
+        try mutes.mute("chat-7", until: later)
 
         #expect(mutes.muteEnd(for: "chat-7") == later)
     }
 
-    @Test func unmutingAThreadThatIsntMutedDoesNothing() {
+    @Test func unmutingAThreadThatIsntMutedDoesNothing() throws {
         let mutes = makeList()
-        mutes.mute("chat-9")
+        try mutes.mute("chat-9")
 
-        mutes.unmute("chat-7")
+        try mutes.unmute("chat-7")
 
         #expect(mutes.isMuted("chat-9"))
     }
 
-    @Test func mutesLastAcrossLaunches() {
-        makeList().mute("chat-7", until: date.now.addingTimeInterval(3_600))
+    @Test func mutesLastAcrossLaunches() throws {
+        try makeList().mute("chat-7", until: date.now.addingTimeInterval(3_600))
 
         let relaunched = makeList()
 
         #expect(relaunched.isMuted("chat-7"))
     }
 
-    @Test func equalIdentifiersMuteAlikeWhicheverWayTheyreWritten() {
+    @Test func equalIdentifiersMuteAlikeWhicheverWayTheyreWritten() throws {
         let mutes = makeList()
 
-        mutes.mute("caf\u{E9}")
+        try mutes.mute("caf\u{E9}")
 
         #expect(mutes.isMuted("cafe\u{301}"))
         #expect(!mutes.isMuted("Caf\u{E9}"))
     }
 
-    @Test func theStoreHoldsNoThreadIdentifier() {
-        let store = RecordingStore()
-        let mutes = MuteList(store: store, now: date.clock)
+    @Test func theStoreHoldsNoThreadIdentifier() throws {
+        let mutes = makeList()
 
-        mutes.mute("chat-with-sam")
+        try mutes.mute("chat-with-sam")
 
-        #expect(!store.keys.isEmpty)
-        for key in store.keys {
-            #expect(!key.contains("sam"))
+        let names = try store.contents(of: "notification-mutes")
+        #expect(names.count == 1)
+        #expect(names.allSatisfy { !$0.contains("sam") && $0.count == 32 })
+    }
+
+    @Test func eachMuteIsAFileOfItsOwnInTheListsDirectory() throws {
+        let mutes = MuteList(store: store, directory: "settings/mutes", now: date.clock)
+
+        try mutes.mute("chat-1")
+        try mutes.mute("chat-2")
+
+        #expect(try store.contents(of: "settings/mutes").count == 2)
+        #expect(try store.load(mutes.path(for: "chat-1")) == MuteList.encode(.distantFuture))
+    }
+
+    /// Two processes, the app and its notification service extension, each with its own list on one store: neither
+    /// can overwrite the other's mutes, and removing every mute from either removes them all.
+    @Test func listsSharingAStoreSeeEachOthersMutesAndRemoveThemAll() throws {
+        let app = makeList()
+        let serviceExtension = makeList()
+        try app.mute("chat-1")
+        try serviceExtension.mute("chat-3", until: date.now.addingTimeInterval(60))
+        try app.mute("chat-2")
+
+        #expect(serviceExtension.isMuted("chat-1"))
+        #expect(app.isMuted("chat-3"))
+        try app.removeAll()
+
+        for thread in ["chat-1", "chat-2", "chat-3"] {
+            #expect(!serviceExtension.isMuted(thread))
         }
+        #expect(try store.contents(of: "").isEmpty)
     }
 
-    /// A process started before the first unlock reads the store as empty. Muting a thread there mustn't unmute the
-    /// others once the store can be read again.
-    @Test func mutingInAProcessThatReadsTheStoreAsEmptyKeepsTheOtherMutes() {
+    @Test func savedDataThatIsntAMuteMutesNothing() throws {
         let mutes = makeList()
-        mutes.mute("chat-1")
-        mutes.mute("chat-2", until: date.now.addingTimeInterval(3_600))
-        let locked = ReadsEmptyStore(store)
-        let beforeUnlock = MuteList(store: locked, now: date.clock)
-
-        beforeUnlock.mute("chat-3")
-
-        let afterUnlock = makeList()
-        #expect(afterUnlock.isMuted("chat-1"))
-        #expect(afterUnlock.isMuted("chat-2"))
-        #expect(afterUnlock.isMuted("chat-3"))
-    }
-
-    @Test func unmutingInAProcessThatReadsTheStoreAsEmptyLeavesTheOthersForTheWipe() {
-        let mutes = makeList()
-        mutes.mute("chat-1")
-        mutes.mute("chat-2")
-        let beforeUnlock = MuteList(store: ReadsEmptyStore(store), now: date.clock)
-
-        beforeUnlock.unmute("chat-1")
-
-        let afterUnlock = makeList()
-        #expect(!afterUnlock.isMuted("chat-1"))
-        #expect(afterUnlock.isMuted("chat-2"))
-        afterUnlock.removeAll()
-        #expect(store.load("notifications.mutes." + ThreadDigest("chat-2").hex) == nil)
-    }
-
-    @Test func savedDataThatIsntAMuteMutesNothing() {
-        let mutes = makeList()
-        mutes.mute("chat-7")
-        let entryKey = "notifications.mutes." + ThreadDigest("chat-7").hex
-        #expect(store.load(entryKey) != nil)
+        try mutes.mute("chat-7")
+        let path = mutes.path(for: "chat-7")
         let notANumber = Data([1]) + withUnsafeBytes(of: Double.nan.bitPattern.bigEndian) { Data($0) }
-
         let truncated = MuteList.encode(.now).dropLast()
-        let corrupted = [Data(), Data([1, 2, 3]), Data(repeating: 9, count: 9), truncated, notANumber]
+        let tooLong = MuteList.encode(.now) + [0]
+        let newerFormat = Data([2]) + MuteList.encode(.now).dropFirst()
+
+        let garbage = [Data(), Data([1, 2, 3]), Data(repeating: 9, count: 9)]
+        let corrupted = garbage + [truncated, tooLong, notANumber, newerFormat]
         for corrupt in corrupted {
-            store.save(corrupt, to: entryKey)
+            try store.save(corrupt, to: path)
             #expect(!mutes.isMuted("chat-7"))
         }
     }
@@ -151,22 +147,29 @@ struct MuteListTests {
         }
     }
 
-    @Test func removingAllUnmutesEveryThreadAndLeavesNothingSaved() {
-        let mutes = makeList()
-        mutes.mute("chat-1")
-        mutes.mute("chat-2", until: date.now.addingTimeInterval(60))
+    @Test func aMuteThatCantBeReadCountsAsNotMuted() throws {
+        let locked = UnreadableFileStore()
+        let mutes = MuteList(store: locked, now: date.clock)
 
-        mutes.removeAll()
+        #expect(!mutes.isMuted("chat-7"))
+        #expect(throws: CoreError.self) { try mutes.mute("chat-7") }
+    }
+
+    @Test func removingAllUnmutesEveryThreadAndLeavesNothingSaved() throws {
+        let mutes = makeList()
+        try mutes.mute("chat-1")
+        try mutes.mute("chat-2", until: date.now.addingTimeInterval(60))
+
+        try mutes.removeAll()
 
         #expect(!mutes.isMuted("chat-1"))
         #expect(!mutes.isMuted("chat-2"))
-        #expect(store.load("notifications.mutes.index") == nil)
-        #expect(store.load("notifications.mutes." + ThreadDigest("chat-1").hex) == nil)
+        #expect(try store.contents(of: "").isEmpty)
     }
 
-    @Test func theWipeStepRemovesEveryMute() async {
+    @Test func theWipeStepRemovesEveryMute() async throws {
         let mutes = makeList()
-        mutes.mute("chat-1")
+        try mutes.mute("chat-1")
         var registry = Registry()
         mutes.register(into: &registry)
 
@@ -178,61 +181,52 @@ struct MuteListTests {
         #expect(!mutes.isMuted("chat-1"))
     }
 
-    @Test func anEndedMuteLeavesTheStoreOnceItsSeen() {
+    @Test func theWipeStaysPendingWhenTheMutesCantBeRemoved() async {
+        let mutes = MuteList(store: UnreadableFileStore(), now: date.clock)
+        var registry = Registry()
+        mutes.register(into: &registry)
+        let journal = InMemoryKeyValueStore()
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: journal)
+
+        let report = await wipe.run()
+
+        #expect(report.failures.map(\.step) == ["notification-mutes"])
+        #expect(wipe.isPending)
+    }
+
+    @Test func anEndedMuteLeavesTheStoreOnceItsSeen() throws {
         let mutes = makeList()
-        mutes.mute("chat-1", until: date.now.addingTimeInterval(60))
-        mutes.mute("chat-2")
+        try mutes.mute("chat-1", until: date.now.addingTimeInterval(60))
+        try mutes.mute("chat-2")
         date.advance(by: 61)
 
         #expect(!mutes.isMuted("chat-1"))
 
-        #expect(store.load("notifications.mutes." + ThreadDigest("chat-1").hex) == nil)
-        #expect(store.load("notifications.mutes.index")?.count == ThreadDigest.byteCount)
+        #expect(try store.load(mutes.path(for: "chat-1")) == nil)
+        #expect(try store.contents(of: "notification-mutes").count == 1)
         #expect(mutes.isMuted("chat-2"))
     }
 }
 
-/// A store that keeps every key it was given.
-private final class RecordingStore: KeyValueStore {
-    private let inner = InMemoryKeyValueStore()
-    private let savedKeys = Mutex<Set<String>>([])
-
-    var keys: Set<String> {
-        savedKeys.withLock { $0 }
+/// A file store that can't be read or written, as one protected until the first unlock is before it.
+private struct UnreadableFileStore: FileStore {
+    func load(_ path: String) throws -> Data? {
+        throw CoreError.locked
     }
 
-    func load(_ key: String) -> Data? {
-        inner.load(key)
+    func save(_ data: Data, to path: String) throws {
+        throw CoreError.locked
     }
 
-    func save(_ data: Data, to key: String) {
-        savedKeys.withLock { _ = $0.insert(key) }
-        inner.save(data, to: key)
+    func remove(_ path: String) throws {
+        throw CoreError.locked
     }
 
-    func remove(_ key: String) {
-        inner.remove(key)
-    }
-}
-
-/// A store that reads as empty but saves through, as the system's defaults can in a process started before the
-/// device's first unlock.
-private struct ReadsEmptyStore: KeyValueStore {
-    let store: any KeyValueStore
-
-    init(_ store: any KeyValueStore) {
-        self.store = store
+    func contents(of path: String) throws -> [String] {
+        throw CoreError.locked
     }
 
-    func load(_ key: String) -> Data? {
-        nil
-    }
-
-    func save(_ data: Data, to key: String) {
-        store.save(data, to: key)
-    }
-
-    func remove(_ key: String) {
-        store.remove(key)
+    func removeAll() throws {
+        throw CoreError.locked
     }
 }
