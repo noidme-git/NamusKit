@@ -117,7 +117,7 @@ public final class APIClient: Sendable {
         do throws(APIError) {
             return try endpoint.request(relativeTo: baseURL)
         } catch {
-            log.notice("\(public: endpoint.method) wasn't sent: \(public: error)")
+            log.notice("\(public: endpoint.method) wasn't sent: \(error)")
             throw error
         }
     }
@@ -161,11 +161,11 @@ public final class APIClient: Sendable {
             if case .cancelled = failure {
                 log.debug("\(public: method) cancelled after \(attempts) attempt(s)")
             } else {
-                log.notice("\(public: method) failed after \(attempts) attempt(s): \(public: failure)")
+                log.notice("\(public: method) failed after \(attempts) attempt(s): \(failure)")
             }
             throw failure
         }
-        log.info("\(public: method) attempt \(attempts) failed (\(public: failure)); retrying in \(delay)")
+        log.info("\(public: method) attempt \(attempts) failed (\(failure)); retrying in \(delay)")
         return delay
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// What went wrong with a request.
 ///
@@ -6,10 +7,10 @@ import Foundation
 /// ``credentialUnavailable(_:)``, ``signingFailed(_:)`` and ``routeUnavailable``) are safe to try again later, even
 /// for a request that isn't idempotent.
 ///
-/// An error describes itself only by its case and a status or error code, so writing one to a log, as with
-/// `"\(error)"`, writes nothing from the request or the answer. Match the cases to reach the response, the body or the
-/// underlying error.
-public enum APIError: Error, CustomStringConvertible, CustomDebugStringConvertible {
+/// An error describes itself only by its case and a status or error code, such as `APIError.unacceptableStatus 404`:
+/// in a `Log` message, printed, or interpolated into a string, it writes nothing from the request or the answer.
+/// Match the cases to reach the response, the body or the underlying error.
+public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebugStringConvertible {
     /// The endpoint doesn't make a URL under the client's base URL: the base URL isn't an absolute `http` or `https`
     /// URL, or the path has a `.` or `..` segment or an empty interpolated value. Nothing was sent.
     case invalidURL
@@ -51,26 +52,34 @@ public enum APIError: Error, CustomStringConvertible, CustomDebugStringConvertib
     /// The request was cancelled.
     case cancelled
 
-    /// What went wrong, without anything from the request or the answer: the case, with the status code or the
-    /// `URLError` code where it has one, such as `unacceptable status 404`.
-    public var description: String {
+    /// What went wrong, without anything from the request or the answer: the type and case, then the status code or
+    /// the `URLError` domain and code where the case has one, such as `APIError.unacceptableStatus 404` or
+    /// `APIError.connectionFailed NSURLErrorDomain -1004`.
+    ///
+    /// A `Log` message from NamusKitCore writes it for `\(error)`.
+    public var logDescription: String {
         switch self {
-        case .invalidURL: "invalid URL"
-        case .encodingFailed: "request body encoding failed"
-        case .credentialUnavailable: "credential unavailable"
-        case .signingFailed: "signing failed"
-        case .routeUnavailable: "network route unavailable"
-        case .connectionFailed(let error): "connection failed (URLError \(error.code.rawValue))"
-        case .timedOut: "timed out"
-        case .unacceptableStatus(let response, _): "unacceptable status \(response.statusCode)"
-        case .decodingFailed: "response decoding failed"
-        case .cancelled: "cancelled"
+        case .invalidURL: "APIError.invalidURL"
+        case .encodingFailed: "APIError.encodingFailed"
+        case .credentialUnavailable: "APIError.credentialUnavailable"
+        case .signingFailed: "APIError.signingFailed"
+        case .routeUnavailable: "APIError.routeUnavailable"
+        case .connectionFailed(let error): "APIError.connectionFailed \(URLError.errorDomain) \(error.code.rawValue)"
+        case .timedOut: "APIError.timedOut"
+        case .unacceptableStatus(let response, _): "APIError.unacceptableStatus \(response.statusCode)"
+        case .decodingFailed: "APIError.decodingFailed"
+        case .cancelled: "APIError.cancelled"
         }
     }
 
-    /// The same as ``description``: what went wrong, without anything from the request or the answer.
+    /// The same as ``logDescription``: what went wrong, without anything from the request or the answer.
+    public var description: String {
+        logDescription
+    }
+
+    /// The same as ``logDescription``: what went wrong, without anything from the request or the answer.
     public var debugDescription: String {
-        description
+        logDescription
     }
 
     /// The status code the server answered with, when it was outside 200–299.

@@ -140,7 +140,7 @@ struct APIClientTests {
         let entries = sink.entries
         #expect(entries.map(\.level) == [.info])
         #expect(entries.allSatisfy { $0.category == "api" && $0.date == date })
-        #expect(entries.first?.message.hasPrefix("GET attempt 1 failed (unacceptable status 503)") == true)
+        #expect(entries.first?.message.hasPrefix("GET attempt 1 failed (APIError.unacceptableStatus 503)") == true)
     }
 }
 

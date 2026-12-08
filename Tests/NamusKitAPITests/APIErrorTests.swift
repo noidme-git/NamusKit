@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
@@ -30,18 +31,27 @@ struct APIErrorTests {
     }
 
     static let descriptions: [(error: APIError, description: String)] = [
-        (.unacceptableStatus(makeResponse(500), body: Data()), "unacceptable status 500"),
-        (.connectionFailed(URLError(.cannotFindHost)), "connection failed (URLError -1003)"),
-        (.credentialUnavailable(TestFailure()), "credential unavailable"),
-        (.signingFailed(TestFailure()), "signing failed"),
-        (.decodingFailed(TestFailure()), "response decoding failed"),
-        (.routeUnavailable, "network route unavailable")
+        (.unacceptableStatus(makeResponse(500), body: Data()), "APIError.unacceptableStatus 500"),
+        (.connectionFailed(URLError(.cannotFindHost)), "APIError.connectionFailed NSURLErrorDomain -1003"),
+        (.credentialUnavailable(TestFailure()), "APIError.credentialUnavailable"),
+        (.signingFailed(TestFailure()), "APIError.signingFailed"),
+        (.decodingFailed(TestFailure()), "APIError.decodingFailed"),
+        (.routeUnavailable, "APIError.routeUnavailable"),
+        (.timedOut, "APIError.timedOut")
     ]
 
     @Test(arguments: descriptions)
     func anErrorDescribesItselfByItsCaseAndCode(example: (error: APIError, description: String)) {
+        #expect(example.error.logDescription == example.description)
         #expect(String(describing: example.error) == example.description)
         #expect(String(reflecting: example.error) == example.description)
+    }
+
+    @Test(arguments: descriptions)
+    func aLogWritesAnErrorAsItsCaseAndCode(example: (error: APIError, description: String)) {
+        let sink = InMemoryLogSink()
+        Log(category: "test", sink: sink).error("\(example.error)")
+        #expect(sink.entries.map(\.message) == [example.description])
     }
 
     /// An error whose own description carries personal data.
@@ -66,8 +76,12 @@ struct APIErrorTests {
             .credentialUnavailable(RevealingFailure()),
             .signingFailed(RevealingFailure())
         ]
+        let sink = InMemoryLogSink()
+        let log = Log(category: "test", sink: sink)
         for failure in failures {
-            for text in [String(describing: failure), String(reflecting: failure), "\(failure)"] {
+            log.error("\(failure)")
+            let logged = sink.entries.last?.message ?? ""
+            for text in [String(describing: failure), String(reflecting: failure), "\(failure)", logged] {
                 for secret in ["someone", "example.com", "people", "session", "abc123"] {
                     #expect(text.contains(secret) == false, "\(text) carries \(secret)")
                 }
