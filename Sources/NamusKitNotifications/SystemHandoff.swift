@@ -24,3 +24,8 @@ struct SystemObject<Object: AnyObject>: @unchecked Sendable {
         self.object = object
     }
 }
+
+/// A scheduler's delegate, held weakly, so the scheduler doesn't keep it once whoever set it is gone.
+struct WeakDelegate: Sendable {
+    weak var delegate: (any NotificationSchedulerDelegate)?
+}

@@ -3,9 +3,10 @@ import Foundation
 /// When a scheduled notification is delivered.
 ///
 /// ```swift
-/// try await notifier.schedule(reminder, id: "standup", trigger: .calendar(matching: DateComponents(hour: 9, minute: 30), repeats: true))
+/// let weekdayMornings = DateComponents(hour: 9, minute: 30)
+/// try await notifier.schedule(reminder, id: "standup", trigger: .calendar(matching: weekdayMornings, repeats: true))
 /// try await notifier.schedule(followUp, id: "follow-up", trigger: .after(.seconds(30 * 60)))
-/// try await notifier.schedule(boarding, id: "boarding", trigger: .at(boardingTime))
+/// try await notifier.schedule(boarding, id: "boarding", trigger: .date(boardingTime))
 /// ```
 ///
 /// The system keeps at most 64 scheduled notifications for an app and drops the ones due last, so schedule what's
@@ -20,7 +21,7 @@ public enum NotificationTrigger: Sendable, Hashable {
 
     /// At `date`, the same moment wherever the person is: changing time zone doesn't move it. A date that has passed
     /// delivers at once.
-    case at(Date)
+    case date(Date)
 
     /// When the date and time match `components` in the person's calendar and time zone, such as every day at 9:30
     /// when `repeats` is true. A time zone change moves it, as an alarm clock's would.
@@ -37,7 +38,7 @@ extension NotificationTrigger {
     ///   components that name no part of a date.
     func validate() throws(NotificationError) {
         switch self {
-        case .immediately, .at:
+        case .immediately, .date:
             return
         case .after(let interval, let repeats):
             if repeats, interval < Self.shortestRepeatInterval {
@@ -58,7 +59,7 @@ extension NotificationTrigger {
             true
         case .after(let interval, let repeats):
             !repeats && interval <= .zero
-        case .at(let date):
+        case .date(let date):
             date <= now
         case .calendar:
             false
@@ -71,7 +72,7 @@ extension DateComponents {
     var namesPartOfADate: Bool {
         let parts: [Int?] = [
             era, year, month, day, hour, minute, second, nanosecond, weekday, weekdayOrdinal, quarter, weekOfMonth,
-            weekOfYear, yearForWeekOfYear,
+            weekOfYear, yearForWeekOfYear
         ]
         return parts.contains { $0 != nil }
     }

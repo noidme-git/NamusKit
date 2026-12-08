@@ -106,7 +106,8 @@ public final class SystemNotificationScheduler: NotificationScheduler {
         }
     }
 
-    /// Sends notifications arriving in the foreground and the person's responses to `delegate`; nil stops it.
+    /// Sends notifications arriving in the foreground and the person's responses to `delegate`, which it holds
+    /// weakly; nil stops it.
     ///
     /// The scheduler becomes the system's notification delegate the first time it's given one.
     public func setDelegate(_ delegate: (any NotificationSchedulerDelegate)?) {
@@ -120,10 +121,14 @@ public final class SystemNotificationScheduler: NotificationScheduler {
 /// The system's notification delegate: it turns what the system reports into this kit's values and passes them to
 /// the scheduler's delegate, answering the system once the delegate has.
 private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, Sendable {
-    private let target = Mutex<(any NotificationSchedulerDelegate)?>(nil)
+    private let target = Mutex(WeakDelegate())
 
     func setTarget(_ delegate: (any NotificationSchedulerDelegate)?) {
-        target.withLock { $0 = delegate }
+        target.withLock { $0.delegate = delegate }
+    }
+
+    private var delegate: (any NotificationSchedulerDelegate)? {
+        target.withLock { $0.delegate }
     }
 
     func userNotificationCenter(
@@ -131,7 +136,7 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        guard let delegate = target.withLock({ $0 }) else {
+        guard let delegate else {
             completionHandler([])
             return
         }
@@ -148,7 +153,7 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        guard let delegate = target.withLock({ $0 }) else {
+        guard let delegate else {
             completionHandler()
             return
         }
@@ -161,7 +166,7 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
-        guard let delegate = target.withLock({ $0 }) else { return }
+        guard let delegate else { return }
         let event = NotificationEvent.settingsRequested(notification.map(DeliveredNotification.init))
         Task {
             await delegate.handle(event)

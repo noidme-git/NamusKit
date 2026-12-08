@@ -47,16 +47,16 @@ public protocol NotificationScheduler: Sendable {
     func setBadgeCount(_ count: Int) async throws(NotificationError)
 
     /// Sends what the system reports while the app runs, notifications arriving in the foreground and the person's
-    /// responses, to `delegate`; nil stops it.
+    /// responses, to `delegate`; nil stops it. The scheduler holds its delegate weakly.
     func setDelegate(_ delegate: (any NotificationSchedulerDelegate)?)
 }
 
 /// Receives what the system reports while the app runs: notifications arriving while the app is in the foreground,
 /// and what the person does with notifications.
 ///
-/// A ``Notifier`` sets its own delegate on the scheduler it's given. A scheduler of your own calls these methods as
-/// the system reports.
-public protocol NotificationSchedulerDelegate: Sendable {
+/// A ``Notifier`` sets its own delegate on the scheduler it's given, and keeps it. A scheduler of your own holds its
+/// delegate weakly and calls these methods as the system reports.
+public protocol NotificationSchedulerDelegate: AnyObject, Sendable {
     /// How to show `notification`, which arrived while the app is in the foreground.
     func presentation(for notification: DeliveredNotification) async -> ForegroundPresentation
 

@@ -220,7 +220,7 @@ extension NotificationTrigger {
             return nil
         case .after(let interval, let repeats):
             return UNTimeIntervalNotificationTrigger(timeInterval: interval.timeInterval, repeats: repeats)
-        case .at(let date):
+        case .date(let date):
             return UNTimeIntervalNotificationTrigger(timeInterval: date.timeIntervalSince(now), repeats: false)
         case .calendar(let components, let repeats):
             return UNCalendarNotificationTrigger(dateMatching: components, repeats: repeats)

@@ -39,11 +39,6 @@ public struct NotificationEvents: AsyncSequence, Sendable {
     /// Gives the events one at a time, telling the system the previous one was handled each time it's asked for the
     /// next, and when the loop ends.
     public struct Iterator: AsyncIteratorProtocol {
-        /// The events are ``NotificationEvent`` values.
-        public typealias Element = NotificationEvent
-        /// Iterating never fails.
-        public typealias Failure = Never
-
         private var base: AsyncStream<EventDelivery>.Iterator
         private let current = HeldDelivery()
 

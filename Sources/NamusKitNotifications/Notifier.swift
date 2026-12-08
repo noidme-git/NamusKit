@@ -8,7 +8,8 @@ import Synchronization
 /// notifications, sets the badge, and turns taps, actions and text replies into ``events``. It works through a
 /// ``NotificationScheduler``: ``SystemNotificationScheduler`` in the app, ``InMemoryNotificationScheduler`` in tests.
 ///
-/// Make one before the app finishes launching, so a tap that launched the app reaches it:
+/// Make one before the app finishes launching, so a tap that launched the app reaches it, and keep it for as long as
+/// the app runs: the scheduler holds it only weakly.
 ///
 /// ```swift
 /// let mutes = MuteList(store: settings)
@@ -342,7 +343,7 @@ private final class Responder: NotificationSchedulerDelegate {
                 return
             }
             if handling.finish() {
-                log?.warning("Told the system an event was handled when the time limit ran out, before the app was done")
+                log?.warning("Told the system an event was handled: the time limit ran out before the app was done")
             }
         }
         await handling.wait()

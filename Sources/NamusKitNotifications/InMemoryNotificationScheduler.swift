@@ -32,7 +32,7 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
         var pending: [NotificationRequest] = []
         var delivered: [DeliveredNotification] = []
         var badgeCount = 0
-        var delegate: (any NotificationSchedulerDelegate)?
+        var delegate = WeakDelegate()
     }
 
     private let state: Mutex<State>
@@ -201,9 +201,9 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
         state.withLock { $0.badgeCount = max(0, count) }
     }
 
-    /// Sends the simulated foreground arrivals and responses to `delegate`.
+    /// Sends the simulated foreground arrivals and responses to `delegate`, which it holds weakly.
     public func setDelegate(_ delegate: (any NotificationSchedulerDelegate)?) {
-        state.withLock { $0.delegate = delegate }
+        state.withLock { $0.delegate.delegate = delegate }
     }
 
     // MARK: Acting as the system and the person
@@ -239,7 +239,7 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
     /// Asks the delegate how to show `notification`, as the system does when it arrives while the app is in the
     /// foreground. Without a delegate the system shows nothing, and so does this.
     public func present(_ notification: DeliveredNotification) async -> ForegroundPresentation {
-        guard let delegate = state.withLock({ $0.delegate }) else { return [] }
+        guard let delegate = state.withLock({ $0.delegate.delegate }) else { return [] }
         return await delegate.presentation(for: notification)
     }
 
@@ -275,7 +275,7 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
     /// identifier, or with nil, from the Settings app.
     public func openSettings(from id: String? = nil) async {
         let (notification, delegate) = state.withLock { state in
-            (state.delivered.first { $0.id == id }, state.delegate)
+            (state.delivered.first { $0.id == id }, state.delegate.delegate)
         }
         await delegate?.handle(.settingsRequested(notification))
     }
@@ -285,7 +285,7 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
     private func respond(to id: String, with event: (DeliveredNotification) -> NotificationEvent) async -> Bool {
         let found = state.withLock { state -> (DeliveredNotification, (any NotificationSchedulerDelegate)?)? in
             guard let index = state.delivered.firstIndex(where: { $0.id == id }) else { return nil }
-            return (state.delivered.remove(at: index), state.delegate)
+            return (state.delivered.remove(at: index), state.delegate.delegate)
         }
         guard let found else { return false }
         let (notification, delegate) = found
@@ -299,7 +299,7 @@ extension NotificationTrigger {
     var repeats: Bool {
         switch self {
         case .after(_, let repeats), .calendar(_, let repeats): repeats
-        case .immediately, .at: false
+        case .immediately, .date: false
         }
     }
 }
