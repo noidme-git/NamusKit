@@ -160,10 +160,12 @@ struct RelayTests {
 
     @Test func aSubscriptionMadeBeforeStartingGoesOutWhenTheSocketOpens() async throws {
         let harness = RelayHarness()
-        _ = try await harness.relay.subscribe(to: [Filter(kinds: [.metadata])], id: "early")
+        // Kept to the end: a dropped subscription is cancelled, and would go out as a CLOSE instead.
+        let subscription = try await harness.relay.subscribe(to: [Filter(kinds: [.metadata])], id: "early")
         let socket = try await harness.open()
         #expect(try await socket.nextClientMessage()
             == .request(subscriptionID: "early", filters: [Filter(kinds: [.metadata])]))
+        withExtendedLifetime(subscription) {}
     }
 
     @Test func unsubscribingClosesItOnTheRelayAndEndsTheSequence() async throws {

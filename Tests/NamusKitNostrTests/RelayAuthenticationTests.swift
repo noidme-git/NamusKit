@@ -123,7 +123,7 @@ struct RelayAuthenticationTests {
             )
         )
         let filter = Filter(kinds: [.giftWrap])
-        _ = try await harness.relay.subscribe(to: [filter], id: "inbox")
+        let subscription = try await harness.relay.subscribe(to: [filter], id: "inbox")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
         socket.deliver(.authenticationChallenge("challenge-1"))
@@ -138,6 +138,7 @@ struct RelayAuthenticationTests {
         #expect(await harness.relay.authenticatedKeys == [alice.publicKey])
         var notices = harness.relay.notices.makeAsyncIterator()
         #expect(await notices.next() == "welcome")
+        withExtendedLifetime(subscription) {}
     }
 
     @Test func aRelayThatSendsNoChallengeCostsOnlyTheWait() async throws {
@@ -148,7 +149,7 @@ struct RelayAuthenticationTests {
                 challengeWait: .seconds(2)
             )
         )
-        _ = try await harness.relay.subscribe(to: [Filter()], id: "all")
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
         await harness.relay.start()
         let socket = try await harness.server.nextSocket()
         socket.accept()
@@ -158,6 +159,7 @@ struct RelayAuthenticationTests {
         #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
         await harness.relay.waitUntil { $0 == .open }
         #expect(await harness.relay.authenticatedKeys.isEmpty)
+        withExtendedLifetime(subscription) {}
     }
 
     @Test func aFirstMessageThatIsntAChallengeIsPassedOn() async throws {
