@@ -55,7 +55,7 @@ Use the components and styles:
 Button("Continue") { next() }
     .buttonStyle(.primary)
 
-IconButton("Share", systemImage: "square.and.arrow.up", variant: .glass) { share() }
+IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
 
 ListRow(Text(contact.name), subtitle: Text(contact.status)) {
     Avatar(contact.name, colorSeed: contact.id)

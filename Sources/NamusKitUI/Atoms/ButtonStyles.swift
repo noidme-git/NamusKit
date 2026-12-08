@@ -28,7 +28,7 @@ public struct PrimaryButtonStyle: ButtonStyle {
 
     /// Draws the button.
     public func makeBody(configuration: Configuration) -> some View {
-        SolidButtonChrome(configuration: configuration, isProminent: true, tone: tone, shape: shape)
+        SolidButtonChrome(configuration: configuration, emphasis: .prominent, tone: tone, shape: shape)
     }
 }
 
@@ -48,7 +48,7 @@ public struct SecondaryButtonStyle: ButtonStyle {
 
     /// Draws the button.
     public func makeBody(configuration: Configuration) -> some View {
-        SolidButtonChrome(configuration: configuration, isProminent: false, tone: tone, shape: shape)
+        SolidButtonChrome(configuration: configuration, emphasis: .tinted, tone: tone, shape: shape)
     }
 }
 

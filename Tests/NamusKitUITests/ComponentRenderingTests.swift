@@ -28,10 +28,12 @@ private struct Gallery: View {
             .controlSize(.large)
             HStack {
                 IconButton("Share", systemImage: "square.and.arrow.up") { }
-                IconButton("Add", systemImage: "plus", variant: .primary) { }
-                IconButton("Delete", systemImage: "trash", variant: .secondary, role: .destructive) { }
-                IconButton("Close", systemImage: "xmark", variant: .glass(.regular.tinted())) { }
+                IconButton("Add", systemImage: "plus", style: .primary) { }
+                IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { }
+                IconButton("Favourite", systemImage: "star.fill", style: .plain(.warning)) { }
+                IconButton("Close", systemImage: "xmark", style: .glassSurface(.regular.tinted())) { }
                     .disabled(true)
+                IconButton("Remove", systemImage: "trash", style: .glassSurface(.clear), role: .destructive) { }
             }
             HStack {
                 Avatar("Ada Lovelace")

@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// How strongly a button drawn in solid colours shows its tone.
+enum ButtonEmphasis: Hashable, Sendable, CaseIterable {
+    /// On the tone's fill: a primary button.
+    case prominent
+    /// On the tone's quiet surface: a secondary button.
+    case tinted
+    /// No fill: the label alone, in the tone's text colour.
+    case plain
+}
+
 /// The fill and label colours of a kit button, by its emphasis, tone and state, from any palette: the views read
 /// them from a `Palette<Color>`, and the tests check them on a `Palette<SRGBColor>`.
 enum ButtonColors {
@@ -8,18 +18,23 @@ enum ButtonColors {
         role == .destructive ? .danger : tone
     }
 
-    /// A filled button's colours (`isProminent`), or a tinted one's. Disabled buttons are neutral.
+    /// A button's fill (`nil` for a plain one) and label. Every label reads on its fill, and a plain one on every
+    /// surface. Disabled buttons are neutral.
     static func colors<Value>(
-        isProminent: Bool,
+        _ emphasis: ButtonEmphasis,
         tone: Tone,
         isEnabled: Bool,
         in palette: Palette<Value>
-    ) -> (fill: Value, label: Value) {
+    ) -> (fill: Value?, label: Value) {
         guard isEnabled else {
-            return (palette.fill, palette.secondaryText)
+            return (emphasis == .plain ? nil : palette.fill, palette.secondaryText)
         }
         let colors = palette[tone]
-        return isProminent ? (colors.fill, colors.onFill) : (colors.surface, colors.text)
+        switch emphasis {
+        case .prominent: return (colors.fill, colors.onFill)
+        case .tinted: return (colors.surface, colors.text)
+        case .plain: return (nil, colors.text)
+        }
     }
 }
 
@@ -70,7 +85,7 @@ enum ButtonPress {
 /// A button filled with a solid colour: a tone's fill (prominent) or its surface (tinted).
 struct SolidButtonChrome: View {
     let configuration: ButtonStyleConfiguration
-    let isProminent: Bool
+    let emphasis: ButtonEmphasis
     let tone: Tone
     let shape: ButtonBorderShape
 
@@ -82,7 +97,7 @@ struct SolidButtonChrome: View {
     var body: some View {
         let metrics = ButtonMetrics(controlSize)
         let tone = ButtonColors.tone(tone, role: configuration.role)
-        let colors = ButtonColors.colors(isProminent: isProminent, tone: tone, isEnabled: isEnabled, in: theme.palette)
+        let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
         let isCircle = shape == .circle
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))
@@ -90,7 +105,7 @@ struct SolidButtonChrome: View {
             .foregroundStyle(colors.label)
             .padding(.vertical, metrics.vertical)
             .padding(.horizontal, isCircle ? metrics.vertical : metrics.horizontal)
-            .background(colors.fill, in: shape)
+            .background(colors.fill ?? .clear, in: shape)
             .minimumHitArea()
             .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
             .scaleEffect(ButtonPress.scale(isPressed: configuration.isPressed, reduceMotion: reduceMotion))
