@@ -3,7 +3,7 @@ import Testing
 @testable import NamusKitWire
 
 struct FrameTests {
-    private static let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.littleEndian), .uint64, .leb128]
+    private static let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.little), .uint64, .leb128]
 
     @Test func encodesTheLengthThenThePayload() throws {
         let format = FrameFormat(lengthPrefix: .uint16, maximumPayloadLength: 100)
@@ -85,6 +85,50 @@ struct FrameTests {
         #expect(throws: WireError.lengthExceedsMaximum(length: 2, maximum: 1)) { try decoder.decode(Data([0x02])) }
         #expect(throws: WireError.lengthExceedsMaximum(length: 2, maximum: 1)) { try decoder.decode(Data([0x00])) }
         #expect(throws: WireError.lengthExceedsMaximum(length: 2, maximum: 1)) { try decoder.finish() }
+    }
+
+    /// A bad length never takes the whole frames before it: they come out whether or not the same chunk carries the
+    /// bad length, and the error follows on the next call.
+    @Test func keepsTheFramesBeforeABadLength() throws {
+        let format = FrameFormat(lengthPrefix: .uint8, maximumPayloadLength: 4)
+        let refusal = WireError.lengthExceedsMaximum(length: 9, maximum: 4)
+
+        var together = FrameDecoder(format: format)
+        #expect(try together.decode(Data([0x01, 0xAA, 0x09])) == [Data([0xAA])])
+        #expect(together.bufferedByteCount == 0)
+        #expect(throws: refusal) { try together.decode(Data([0x00])) }
+        #expect(throws: refusal) { try together.finish() }
+
+        var split = FrameDecoder(format: format)
+        #expect(try split.decode(Data([0x01, 0xAA])) == [Data([0xAA])])
+        #expect(throws: refusal) { try split.decode(Data([0x09])) }
+        #expect(throws: refusal) { try split.finish() }
+    }
+
+    /// However a stream that ends in a bad length is cut, the same frames come out before the same error.
+    @Test func decodesTheSameFramesBeforeABadLengthHoweverTheStreamIsCut() throws {
+        let format = FrameFormat(lengthPrefix: .uint8, maximumPayloadLength: 4)
+        var generator = SeededGenerator(seed: 0xBAD1E)
+        for index in 0..<200 {
+            let payloads = (0..<Int.random(in: 0...6, using: &generator)).map { _ in generator.bytes(upTo: 4) }
+            let badLength = UInt8.random(in: 5...UInt8.max, using: &generator)
+            var stream = Data()
+            for payload in payloads { stream += try format.encode(payload) }
+            stream.append(badLength)
+            let refusal = WireError.lengthExceedsMaximum(length: Int(badLength), maximum: 4)
+
+            var decoder = FrameDecoder(format: format)
+            var decoded: [Data] = []
+            for chunk in generator.chunks(of: stream, maximumChunkLength: Int.random(in: 1...12, using: &generator)) {
+                do {
+                    decoded += try decoder.decode(chunk)
+                } catch {
+                    #expect(error == refusal, "case \(index)")
+                }
+            }
+            #expect(decoded == payloads, "case \(index)")
+            #expect(throws: refusal, "case \(index)") { try decoder.finish() }
+        }
     }
 
     @Test func refusesANonCanonicalVarintLength() {

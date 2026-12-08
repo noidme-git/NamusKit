@@ -14,7 +14,7 @@ struct TLVTests {
     @Test func roundTripsGeneratedRecords() throws {
         let formats = [
             TLVFormat(tag: .uint8, length: .uint8), TLVFormat(tag: .leb128, length: .leb128),
-            TLVFormat(tag: .uint16(.littleEndian), length: .uint32), TLVFormat(tag: .uint64, length: .uint16)
+            TLVFormat(tag: .uint16(.little), length: .uint32), TLVFormat(tag: .uint64, length: .uint16)
         ]
         var generator = SeededGenerator(seed: 0x7171)
         for index in 0..<300 {
