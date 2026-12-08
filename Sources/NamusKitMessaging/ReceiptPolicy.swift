@@ -1,6 +1,7 @@
 /// Which receipts this device sends for the messages it receives, and how it treats the read receipts others send.
 ///
-/// Delivery receipts always go: the sender's outbox needs them to stop sending a message again. Read receipts follow
+/// Delivery receipts go for whatever a sender the messenger accepts sends: the sender's outbox needs them to stop
+/// sending a message again. Senders held as requests or refused get none (see ``SenderDecision``). Read receipts follow
 /// the person's setting, which the app passes in and can change at any time with
 /// ``Messenger/setReceiptPolicy(_:)``.
 public struct ReceiptPolicy: Sendable, Hashable {

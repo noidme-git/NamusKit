@@ -17,9 +17,16 @@ final class Database {
 
     /// Opens the database at `path`, creating it if needed, or a private in-memory database for ":memory:".
     ///
+    /// - Parameters:
+    ///   - path: The file's path, or ":memory:".
+    ///   - protection: The data protection SQLite gives the file and the journal files it keeps beside it, or nil to
+    ///     leave them as their directory makes them.
     /// - Throws: ``MessagingError/storageFailed(code:)`` when it can't be opened.
-    init(path: String) throws {
-        let flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX
+    init(path: String, protection: FileProtectionType? = nil) throws {
+        var flags = SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_NOMUTEX
+        if let protection {
+            flags |= Self.flag(for: protection)
+        }
         let result = sqlite3_open_v2(path, &handle, flags, nil)
         guard result == SQLITE_OK else {
             sqlite3_close_v2(handle)
@@ -93,29 +100,42 @@ final class Database {
     /// A row a query is on.
     struct Cursor {
         fileprivate let statement: OpaquePointer?
+        /// The index of the column this cursor calls 0.
+        private var offset: Int32 = 0
+
+        fileprivate init(statement: OpaquePointer?) {
+            self.statement = statement
+        }
+
+        /// A cursor on the same row whose column 0 is `cursor`'s column `offset`: to read a run of columns that
+        /// follows others.
+        init(_ cursor: Cursor, offset: Int32) {
+            statement = cursor.statement
+            self.offset = cursor.offset + offset
+        }
 
         /// Whether the column at `index` is null.
         func isNull(_ index: Int32) -> Bool {
-            sqlite3_column_type(statement, index) == SQLITE_NULL
+            sqlite3_column_type(statement, offset + index) == SQLITE_NULL
         }
 
         /// The column at `index` as a number.
         func integer(_ index: Int32) -> Int64 {
-            sqlite3_column_int64(statement, index)
+            sqlite3_column_int64(statement, offset + index)
         }
 
         /// The column at `index` as text, or nil when it's null.
         func text(_ index: Int32) -> String? {
-            guard let bytes = sqlite3_column_text(statement, index) else { return nil }
-            let count = Int(sqlite3_column_bytes(statement, index))
+            guard let bytes = sqlite3_column_text(statement, offset + index) else { return nil }
+            let count = Int(sqlite3_column_bytes(statement, offset + index))
             return String(validating: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
         }
 
         /// The column at `index` as bytes, or nil when it's null.
         func blob(_ index: Int32) -> Data? {
             guard !isNull(index) else { return nil }
-            let count = Int(sqlite3_column_bytes(statement, index))
-            guard count > 0, let bytes = sqlite3_column_blob(statement, index) else { return Data() }
+            let count = Int(sqlite3_column_bytes(statement, offset + index))
+            guard count > 0, let bytes = sqlite3_column_blob(statement, offset + index) else { return Data() }
             return Data(bytes: bytes, count: count)
         }
     }
@@ -165,6 +185,17 @@ final class Database {
     private static func error(_ result: Int32) -> any Error {
         if result & 0xFF == SQLITE_FULL { return CoreError.outOfSpace }
         return MessagingError.storageFailed(code: result)
+    }
+
+    /// SQLite's open flag for `protection`.
+    private static func flag(for protection: FileProtectionType) -> Int32 {
+        switch protection {
+        case .complete: SQLITE_OPEN_FILEPROTECTION_COMPLETE
+        case .completeUnlessOpen: SQLITE_OPEN_FILEPROTECTION_COMPLETEUNLESSOPEN
+        case .completeUntilFirstUserAuthentication: SQLITE_OPEN_FILEPROTECTION_COMPLETEUNTILFIRSTUSERAUTHENTICATION
+        case .none: SQLITE_OPEN_FILEPROTECTION_NONE
+        default: SQLITE_OPEN_FILEPROTECTION_COMPLETE
+        }
     }
 
     /// Tells SQLite to copy bound text and bytes, as `SQLITE_TRANSIENT` does in C.

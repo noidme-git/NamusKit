@@ -7,11 +7,13 @@ import NamusKitSync
 /// A ``Messenger`` makes the messages this device sends and records those it receives, and a ``MessageStore`` keeps
 /// them. Make one yourself to import history or to show sample data.
 public struct Message: Sendable, Hashable, Identifiable {
-    /// A message's identifier: unique among all messages, and the same on every device that holds the message.
+    /// A message's identifier: the same on every device that holds the message.
     ///
-    /// Receipts, replies, edits and reactions name a message by it, and a copy that arrives twice is recognised by it.
-    public struct ID: Sendable, Hashable, CustomStringConvertible {
-        /// The identifier's text.
+    /// The author picks it, so it's unique among one author's messages in a conversation: a store keeps a message by
+    /// its conversation, its author and its ID, and a copy that arrives twice is recognised by all three. Receipts,
+    /// replies, edits and reactions name a message by it.
+    public struct ID: Sendable, Hashable, RawRepresentable, CustomStringConvertible {
+        /// The identifier's text: 1 to 128 bytes of UTF-8.
         public let rawValue: String
 
         /// Creates a new, random identifier.
@@ -19,16 +21,9 @@ public struct Message: Sendable, Hashable, Identifiable {
             rawValue = UUID().uuidString.lowercased()
         }
 
-        /// Creates an identifier from its text.
-        ///
-        /// - Precondition: `rawValue` isn't empty and is at most 128 bytes of UTF-8.
-        public init(_ rawValue: String) {
-            precondition(Self.isValid(rawValue), "A message ID is 1 to 128 bytes of UTF-8.")
-            self.rawValue = rawValue
-        }
-
-        /// Creates an identifier from text that came from elsewhere; nil when it can't be one.
-        init?(validating rawValue: String) {
+        /// Creates an identifier from its text, as one that came from elsewhere; nil for empty text or text longer
+        /// than 128 bytes of UTF-8.
+        public init?(rawValue: String) {
             guard Self.isValid(rawValue) else { return nil }
             self.rawValue = rawValue
         }
@@ -100,7 +95,7 @@ public struct Message: Sendable, Hashable, Identifiable {
     public var body: Body
 
     /// The message this one replies to, if any.
-    public var replyTo: ID?
+    public var inReplyTo: ID?
 
     /// When the author last edited the message, or nil when they never did.
     public var editDate: Date?
@@ -111,6 +106,10 @@ public struct Message: Sendable, Hashable, Identifiable {
 
     /// The reactions to the message: at most one from each person, oldest first.
     public var reactions: [Reaction]
+
+    /// When each person last took their reaction back, by their fingerprint: so that a reaction older than its
+    /// take-back, arriving after it, doesn't come back.
+    var reactionRemovals: [Fingerprint: Date] = [:]
 
     /// For a message sent from here, how far it has got to each participant, by their fingerprint. Empty for an
     /// incoming message.
@@ -131,7 +130,7 @@ public struct Message: Sendable, Hashable, Identifiable {
     ///   - direction: Whether it was written here or came from someone else.
     ///   - sentDate: When it was sent.
     ///   - body: What it says.
-    ///   - replyTo: The message it replies to; none by default.
+    ///   - inReplyTo: The message it replies to; none by default.
     ///   - editDate: When it was last edited; nil by default.
     ///   - isDeleted: Whether it was deleted for everyone; false by default.
     ///   - reactions: The reactions to it; none by default.
@@ -145,7 +144,7 @@ public struct Message: Sendable, Hashable, Identifiable {
         direction: Direction,
         sentDate: Date,
         body: Body,
-        replyTo: ID? = nil,
+        inReplyTo: ID? = nil,
         editDate: Date? = nil,
         isDeleted: Bool = false,
         reactions: [Reaction] = [],
@@ -158,7 +157,7 @@ public struct Message: Sendable, Hashable, Identifiable {
         self.direction = direction
         self.sentDate = sentDate
         self.body = body
-        self.replyTo = replyTo
+        self.inReplyTo = inReplyTo
         self.editDate = editDate
         self.isDeleted = isDeleted
         self.reactions = reactions

@@ -93,15 +93,17 @@ struct Person {
     ///   - followsOutbox: Whether the messenger starts following the outbox. A test that hands the messenger outbox
     ///     updates itself doesn't, so the outbox's own updates can't race them.
     ///   - receiptPolicy: The messenger's receipt policy.
-    ///   - now: The messenger's clock.
+    ///   - now: The messenger's and the store's clock.
+    ///   - senderPolicy: The messenger's sender policy; everyone is accepted by default.
     static func make(
         isSending: Bool = false,
         followsOutbox: Bool = true,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
-        now: TestNow = TestNow()
+        now: TestNow = TestNow(),
+        senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
     ) async throws -> Person {
         let identity = Identity()
-        let store = try MessageStore(location: .inMemory)
+        let store = try MessageStore(location: .inMemory, now: now.closure)
         let transport = RecordingTransport()
         let outbox = Outbox(
             transports: isSending ? [transport] : [UnreachableTransport()],
@@ -113,7 +115,8 @@ struct Person {
             store: store,
             outbox: outbox,
             receiptPolicy: receiptPolicy,
-            now: now.closure
+            now: now.closure,
+            senderPolicy: senderPolicy
         )
         if followsOutbox {
             await messenger.start()
@@ -137,6 +140,13 @@ extension Messenger {
     }
 }
 
+extension Message.ID {
+    /// An identifier a test writes out, which must be a valid one.
+    init(_ text: String) {
+        self.init(rawValue: text)!
+    }
+}
+
 extension AsyncStream.Iterator {
     /// The next element, which a test expects to come.
     mutating func expectNext(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Element {
@@ -151,9 +161,9 @@ extension Event {
         id: String = Message.ID().rawValue,
         group: String? = nil,
         date: Date = startDate,
-        replyTo: Message.ID? = nil
+        inReplyTo: Message.ID? = nil
     ) -> Event {
-        Event(id: id, group: group, date: date, content: .message(Message.Body(text: text), replyTo: replyTo))
+        Event(id: id, group: group, date: date, content: .message(Message.Body(text: text), inReplyTo: inReplyTo))
     }
 
     /// A change from a test: an edit, a deletion or a reaction.

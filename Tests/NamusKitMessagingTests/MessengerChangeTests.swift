@@ -28,7 +28,7 @@ struct MessengerChangeTests {
         await #expect(throws: MessagingError.emptyMessage) { try await alice.messenger.edit(message.id, text: "") }
     }
 
-    @Test func aDeletionGoesOnlyToThoseTheMessageReached() async throws {
+    @Test func aDeletionGoesToEveryoneAndUnsentCopiesNeverGo() async throws {
         let alice = try await Person.make(followsOutbox: false)
         let ana = Identity().publicIdentity
         let ben = Identity().publicIdentity
@@ -44,10 +44,33 @@ struct MessengerChangeTests {
         #expect(deleted.body.text.isEmpty)
         // Ben was never sent it, and won't be.
         #expect(await alice.outbox.state(of: message.id.rawValue, to: benDestination) == nil)
+
         await #expect(throws: MessagingError.notEditable) { try await alice.messenger.delete(message.id) }
         await #expect(throws: MessagingError.notEditable) {
             try await alice.messenger.react(to: message.id, with: "👍")
         }
+    }
+
+    @Test func aDeletionReachesThoseTheStoreStillShowsAsQueued() async throws {
+        // The outbox's transport took both copies, but the messenger hasn't heard: the store still says queued.
+        let alice = try await Person.make(isSending: true, followsOutbox: false)
+        let ana = try await Person.make()
+        let ben = try await Person.make()
+        try await alice.store.save(Conversation(group: "team", participants: [ana.publicIdentity, ben.publicIdentity]))
+        var sent = alice.sent.makeAsyncIterator()
+        let message = try await alice.messenger.send(Message.Body(text: "Oops"), in: .group("team"))
+        _ = try [await sent.expectNext(), await sent.expectNext()]
+        #expect(try await alice.store.loadMessage(message.id)?.deliveryStates[ana.fingerprint] == .queued)
+
+        try await alice.messenger.delete(message.id)
+
+        var deletions: [Fingerprint: Event.Content] = [:]
+        for _ in 0..<2 {
+            let item = try await sent.expectNext()
+            let recipient = item.destination == ana.publicIdentity.destination ? ana : ben
+            deletions[recipient.fingerprint] = try open(item, by: recipient).event.content
+        }
+        #expect(deletions == [ana.fingerprint: .deletion(message.id), ben.fingerprint: .deletion(message.id)])
     }
 
     @Test func aReactionReplacesTheLastAndCanBeTakenBack() async throws {
@@ -73,9 +96,42 @@ struct MessengerChangeTests {
         #expect(events == [
             .reaction(theirs.id, emoji: "👍"), .reaction(theirs.id, emoji: "😂"), .reaction(theirs.id, emoji: nil)
         ])
-        await #expect(throws: MessagingError.malformedPayload) {
+        await #expect(throws: MessagingError.invalidReaction) {
             try await alice.messenger.react(to: theirs.id, with: "")
         }
+        await #expect(throws: MessagingError.invalidReaction) {
+            try await alice.messenger.react(to: theirs.id, with: String(repeating: "x", count: 65))
+        }
+    }
+
+    // MARK: Concurrency
+
+    @Test func anEditRacingADeletionNeverBringsTheTextBack() async throws {
+        for _ in 0..<20 {
+            let alice = try await Person.make(followsOutbox: false)
+            let chat = try await alice.messenger.conversation(with: Identity().publicIdentity)
+            let message = try await alice.messenger.send(Message.Body(text: "Secret"), in: chat.id)
+
+            async let edited: Message? = try? alice.messenger.edit(message.id, text: "Still secret")
+            async let deleted: Message? = try? alice.messenger.delete(message.id)
+            _ = await (edited, deleted)
+
+            let stored = try #require(try await alice.store.loadMessage(message.id))
+            #expect(stored.isDeleted)
+            #expect(stored.body.text.isEmpty)
+        }
+    }
+
+    @Test func startingTwiceAtOnceFollowsOnce() async throws {
+        let alice = try await Person.make(followsOutbox: false)
+
+        async let first: Void = alice.messenger.start()
+        async let second: Void = alice.messenger.start()
+        _ = await (first, second)
+
+        #expect(await alice.messenger.followTasks.count == 2)
+        await alice.messenger.stop()
+        #expect(await alice.messenger.followTasks.isEmpty)
     }
 
     // MARK: Read receipts
@@ -159,6 +215,33 @@ struct MessengerChangeTests {
         try await alice.messenger.removeConversation(.group("team"))
 
         #expect(await alice.outbox.state(of: message.id.rawValue, to: ana.fingerprint.hexEncodedString()) == nil)
+    }
+
+    @Test func removingAMessageHereTakesItOutOfTheOutbox() async throws {
+        let alice = try await Person.make(followsOutbox: false)
+        let ana = Identity().publicIdentity
+        let chat = try await alice.messenger.conversation(with: ana)
+        let message = try await alice.messenger.send(Message.Body(text: "Never mind"), in: chat.id)
+
+        try await alice.messenger.removeMessage(message.id)
+
+        #expect(await alice.outbox.state(of: message.id.rawValue, to: ana.destination) == nil)
+        #expect(try await alice.store.loadMessage(message.id) == nil)
+    }
+
+    @Test func retentionThroughTheMessengerTakesOldUnsentMessagesOutOfTheOutbox() async throws {
+        let now = TestNow()
+        let alice = try await Person.make(followsOutbox: false, now: now)
+        let ana = Identity().publicIdentity
+        let chat = try await alice.messenger.conversation(with: ana)
+        let old = try await alice.messenger.send(Message.Body(text: "Old"), in: chat.id)
+        now.advance(by: 100)
+        let recent = try await alice.messenger.send(Message.Body(text: "Recent"), in: chat.id)
+
+        #expect(try await alice.messenger.removeMessages(sentBefore: at(50)) == 1)
+
+        #expect(await alice.outbox.state(of: old.id.rawValue, to: ana.destination) == nil)
+        #expect(await alice.outbox.state(of: recent.id.rawValue, to: ana.destination) == .queued)
     }
 
     @Test func removingTheChatWithAPersonLeavesTheirGroupMessagesQueued() async throws {

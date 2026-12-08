@@ -18,7 +18,7 @@ struct EventFormatTests {
                     Attachment(reference: "sha256:abc", contentType: "image/jpeg", byteCount: 1_024, name: "photo.jpg"),
                     Attachment(reference: "k", contentType: "audio/mp4")
                 ]),
-                replyTo: target
+                inReplyTo: target
             )
         ),
         Event.change(.edit(target, text: "Fixed")),

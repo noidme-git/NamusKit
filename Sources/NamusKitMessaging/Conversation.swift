@@ -13,7 +13,7 @@ import NamusKitIdentity
 /// ```
 public struct Conversation: Sendable, Hashable, Identifiable {
     /// What a conversation is keyed by.
-    public enum ID: Sendable, Hashable, CustomStringConvertible {
+    public enum ID: Sendable, Hashable, LosslessStringConvertible {
         /// The conversation with the person whose public identity has this fingerprint.
         case direct(Fingerprint)
         /// The conversation of the group with this identifier.
@@ -86,6 +86,13 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     /// Whether the person archived the conversation, to keep it out of their main list.
     public var isArchived: Bool
 
+    /// Whether the conversation is a request: someone the app doesn't know yet started it, and the person hasn't
+    /// accepted it.
+    ///
+    /// A ``Messenger`` starts one when its sender policy says ``SenderDecision/holdAsRequest``, and sends no receipt
+    /// for what arrives in it until ``Messenger/acceptRequest(_:)``. Only a conversation with one person is a request.
+    public var isRequest: Bool
+
     /// Whether the conversation is with one person or a group.
     public var kind: Kind {
         id.kind
@@ -98,12 +105,20 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     ///   - title: A name to show, or nil for the person's.
     ///   - isMuted: Whether new messages don't alert; false by default.
     ///   - isArchived: Whether it's kept out of the main list; false by default.
-    public init(with person: PublicIdentity, title: String? = nil, isMuted: Bool = false, isArchived: Bool = false) {
+    ///   - isRequest: Whether it's a request the person hasn't accepted; false by default.
+    public init(
+        with person: PublicIdentity,
+        title: String? = nil,
+        isMuted: Bool = false,
+        isArchived: Bool = false,
+        isRequest: Bool = false
+    ) {
         id = .direct(person.fingerprint)
         participants = [person]
         self.title = title
         self.isMuted = isMuted
         self.isArchived = isArchived
+        self.isRequest = isRequest
     }
 
     /// Creates a group's conversation.
@@ -126,6 +141,7 @@ public struct Conversation: Sendable, Hashable, Identifiable {
         self.title = title
         self.isMuted = isMuted
         self.isArchived = isArchived
+        isRequest = false
     }
 
     /// The participant whose fingerprint is `fingerprint`, or nil when they aren't in the conversation.
@@ -134,13 +150,13 @@ public struct Conversation: Sendable, Hashable, Identifiable {
     }
 
     /// Whether the conversation is well formed: one with a person holds exactly that person, and a group's has a
-    /// valid identifier and no participant twice.
+    /// valid identifier, no participant twice, and isn't a request.
     var isValid: Bool {
         switch id {
         case .direct(let person):
             participants.count == 1 && participants[0].fingerprint == person
         case .group(let group):
-            ID.isValidGroupID(group) && Set(participants.map(\.fingerprint)).count == participants.count
+            !isRequest && ID.isValidGroupID(group) && Set(participants.map(\.fingerprint)).count == participants.count
         }
     }
 }

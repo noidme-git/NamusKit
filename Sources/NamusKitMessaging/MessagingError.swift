@@ -11,16 +11,16 @@ public enum MessagingError: Error, Equatable, Sendable {
     /// The store holds no message with that ID.
     case messageNotFound
     /// The conversation isn't well formed: one with a person must hold exactly that person, and a group's needs an
-    /// identifier of 1 to 128 bytes and no participant twice.
+    /// identifier of 1 to 128 bytes, no participant twice, and can't be a request.
     case invalidConversation
     /// The message has nothing to send: no text beyond white space, and no attachment.
     case emptyMessage
+    /// A reaction is empty, or longer than 64 bytes of UTF-8.
+    case invalidReaction
     /// The message is too large to send: more than 1 MiB once encoded.
     case tooLarge
     /// Only a message's author can change or delete it for everyone, and only while it isn't deleted.
     case notEditable
-    /// The sender of received data isn't a participant of the conversation it names.
-    case notParticipant
     /// Received data was written in a format version this kit doesn't read, most likely by a newer version.
     case unsupportedVersion
     /// Received data doesn't parse, or breaks a limit, such as an identifier that's too long.

@@ -4,23 +4,26 @@ import NamusKitIdentity
 import NamusKitSync
 
 /// Sends and receives the messages of a person's conversations: seals what goes out to each participant and hands it
-/// to an outbox, opens what comes in, keeps both in a ``MessageStore``, and follows receipts to the ticks each message
-/// shows.
+/// to an outbox, opens what comes in, keeps both in a ``MessageStore``, and follows receipts to the delivery state
+/// each message shows.
 ///
 /// - **One conversation per person.** Everything to or from a person lands in the conversation keyed by their
-///   fingerprint, whichever transport carried it. A message from someone new starts that conversation.
+///   fingerprint, whichever transport carried it. A message from someone new starts that conversation, as the app's
+///   sender policy allows (see ``SenderDecision``).
 /// - **Going out.** Each message, edit, deletion or reaction is sealed to each participant with NamusKitIdentity and
 ///   added to the ``NamusKitSync/Outbox`` as one item per participant. An item's destination is the participant's
 ///   fingerprint in hexadecimal, so the app's transports look up where to carry it by that. The outbox's states drive
 ///   each participant's ``Message/deliveryStates``.
-/// - **Coming in.** ``receive(_:)`` opens sealed data, which proves who sent it, decodes it, and drops copies that
-///   arrive twice by their IDs. It answers what arrived with a delivery receipt, and ``markRead(in:through:)`` sends
-///   read receipts as the ``ReceiptPolicy`` allows.
+/// - **Coming in.** ``receive(_:)`` opens sealed data, which proves who sent it, asks the sender policy, decodes it,
+///   and drops copies that arrive twice. It answers what arrived with a delivery receipt, and
+///   ``markRead(in:through:)`` sends read receipts as the ``ReceiptPolicy`` allows.
 /// - **Receipts.** Receipts count only from the participants a message went to, and are merged with the outbox's
 ///   updates so that repeated, late and out-of-order ones never take a message back.
 ///
 /// ```swift
-/// let messenger = Messenger(identity: identity, store: store, outbox: outbox, log: log)
+/// let messenger = Messenger(identity: identity, store: store, outbox: outbox, log: log) { sender in
+///     await contacts.contains(sender.fingerprint) ? .accept : .holdAsRequest
+/// }
 /// await messenger.start()
 /// try await outbox.start()
 ///
@@ -28,23 +31,34 @@ import NamusKitSync
 /// try await messenger.send(Message.Body(text: "On my way"), in: chat.id)
 ///
 /// // Wherever a transport delivers data for this device:
-/// let received = try await messenger.receive(sealedData)
+/// let arrival = try await messenger.receive(sealedData)
 /// ```
 ///
 /// Call ``start()`` before starting the outbox, so no update is missed.
+///
+/// A receipt this messenger sends leaves the outbox once a transport accepts it, so receipts don't wait days for
+/// answers that never come. A receipt a transport that doesn't keep what it accepts took, such as a direct link that
+/// then drops, is lost: the sender's outbox sends its item again in time, which brings a new receipt. Receipts still
+/// waiting when the app stops stay in the outbox until they're accepted and then expire.
 public actor Messenger {
     /// What ``receive(_:)`` did with what arrived.
-    public enum Received: Sendable, Hashable {
+    public enum Arrival: Sendable, Hashable {
         /// A new message, now in the store.
         case message(Message)
         /// An edit, a deletion or a reaction changed this message.
         case change(Message)
-        /// A change to a message that hasn't arrived yet, kept to apply when it does.
-        case pending
+        /// Kept until what it needs arrives: a change to a message that hasn't come yet, or something for a group the
+        /// store doesn't hold, or doesn't list its sender in, yet. A group's events wait unanswered, so the sender's
+        /// outbox may send them again; save the group's conversation before its messages are due.
+        case deferred
         /// Receipts moved these messages on; empty when none of them changed what a message shows.
         case receipts([Message])
-        /// A copy of something received already, or a change that's older than what the message shows.
+        /// A copy of something received already, or of a message removed from this device since.
         case duplicate
+        /// A change that's no newer than what the message shows already.
+        case unchanged
+        /// The sender policy refuses the sender: nothing was kept, and nothing answered.
+        case refused
         /// Something a newer version of this kit sends, which this one skips.
         case unknown
     }
@@ -52,6 +66,7 @@ public actor Messenger {
     let identity: Identity
     let store: MessageStore
     let outbox: Outbox
+    let senderPolicy: @Sendable (PublicIdentity) async -> SenderDecision
     let now: @Sendable () -> Date
     let log: Log
 
@@ -62,17 +77,15 @@ public actor Messenger {
     var receiptItems: Set<ItemKey> = []
     /// The events received lately that aren't messages, by sender, to drop copies.
     var receivedEvents = DuplicateFilter<EventKey>(capacity: 10_000)
-    /// Changes to messages that haven't arrived yet, by the message they change.
-    var pendingChanges: [Message.ID: [(event: Event, sender: PublicIdentity)]] = [:]
-    /// The messages of ``pendingChanges``, oldest first, to forget the oldest when there are too many.
-    var pendingOrder: [Message.ID] = []
-    /// The task that follows the outbox's updates.
-    private var followTask: Task<Void, Never>?
+    /// Events waiting for a message or a group to arrive.
+    var heldEvents = HeldEvents(maximumCount: 1_000, maximumByteCount: 8 << 20)
+    /// Whether ``start()`` was called, and ``stop()`` not since.
+    private var isStarted = false
+    /// The tasks that follow the outbox's updates and the store's changes.
+    var followTasks: [Task<Void, Never>] = []
 
     /// How long a receipt waits for a transport before it's given up on.
     static let receiptLifetime: TimeInterval = 3 * 86_400
-    /// The most messages changes wait for.
-    static let maximumPendingMessages = 500
 
     /// Creates a messenger. It follows the outbox from ``start()``.
     ///
@@ -84,18 +97,22 @@ public actor Messenger {
     ///   - receiptPolicy: Which receipts are sent; read receipts on by default.
     ///   - now: The clock messages and receipts are dated by.
     ///   - log: Where the messenger writes what happens, under its own category, with identifiers redacted.
+    ///   - senderPolicy: Decides, for each sender, whether what they send is taken in, held as a request, or
+    ///     refused; by default everyone is accepted. Asked for everything that arrives, so keep it quick.
     public init(
         identity: Identity,
         store: MessageStore,
         outbox: Outbox,
         receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
         now: @escaping @Sendable () -> Date = { Date() },
-        log: Log = .disabled
+        log: Log = .disabled,
+        senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
     ) {
         self.identity = identity
         self.store = store
         self.outbox = outbox
         self.receiptPolicy = receiptPolicy
+        self.senderPolicy = senderPolicy
         self.now = now
         var log = log
         log.category = "messenger"
@@ -103,29 +120,51 @@ public actor Messenger {
     }
 
     deinit {
-        followTask?.cancel()
+        for task in followTasks {
+            task.cancel()
+        }
     }
 
     // MARK: Running
 
-    /// Starts following the outbox, so each participant's delivery state follows it, and hands the outbox again any
-    /// message the last run stored but didn't get to add to it. Calling it again does nothing.
+    /// Starts following the outbox, so each participant's delivery state follows it, and the store, so events held
+    /// for a group are taken in once its conversation is saved; and hands the outbox again any message the last run
+    /// stored but didn't get to add to it. Calling it again does nothing.
     public func start() async {
-        guard followTask == nil else { return }
+        guard !isStarted else { return }
+        // Set before the first suspension, so a second call made meanwhile returns at once.
+        isStarted = true
         let updates = await outbox.updates()
-        followTask = Task { [weak self] in
-            for await update in updates {
-                guard let self else { return }
-                await self.apply(update)
+        let changes = await store.updates()
+        // Stopped, or stopped and started again, while this waited: the later start follows.
+        guard isStarted, followTasks.isEmpty else { return }
+        followTasks = [
+            Task { [weak self] in
+                for await update in updates {
+                    guard let self else { return }
+                    await self.apply(update)
+                }
+            },
+            Task { [weak self] in
+                for await change in changes {
+                    guard let self else { return }
+                    if case .conversationSaved(let conversation) = change, let group = conversation.group {
+                        await self.releaseHeldEvents(for: group)
+                    }
+                }
             }
-        }
+        ]
         await resumeQueuedMessages()
     }
 
-    /// Stops following the outbox. The outbox goes on sending; states it reports meanwhile aren't recorded.
+    /// Stops following the outbox and the store. The outbox goes on sending; states it reports meanwhile aren't
+    /// recorded.
     public func stop() {
-        followTask?.cancel()
-        followTask = nil
+        isStarted = false
+        for task in followTasks {
+            task.cancel()
+        }
+        followTasks = []
     }
 
     /// Changes which receipts are sent from now on, as when the person changes the setting. Messages read before
@@ -141,15 +180,55 @@ public actor Messenger {
         try await store.loadOrAdd(Conversation(with: person))
     }
 
+    /// Accepts a conversation someone the app didn't know started: it's no longer a request, and the messages that
+    /// arrived in it are answered with delivery receipts now. Does nothing for a conversation that isn't a request.
+    ///
+    /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
+    public func acceptRequest(_ id: Conversation.ID) async throws {
+        guard var conversation = try await store.loadConversation(id) else {
+            throw MessagingError.conversationNotFound
+        }
+        guard conversation.isRequest else { return }
+        conversation.isRequest = false
+        try await store.save(conversation)
+        let ids = try await store.loadIncomingMessageIDs(in: id)
+        guard let person = conversation.participants.first, !ids.isEmpty else { return }
+        await sendReceipt(.delivered, for: ids.map(\.rawValue), to: person)
+    }
+
     /// Removes a conversation and its messages from this device, and takes the messages that haven't reached
-    /// everyone out of the outbox. Others keep their copies.
+    /// everyone out of the outbox. Others keep their copies, and copies that arrive again stay out.
     public func removeConversation(_ id: Conversation.ID) async throws {
         for message in try await store.loadUndeliveredMessages(in: id) {
-            for participant in message.deliveryStates.keys {
-                await outbox.cancel(message.id.rawValue, to: participant.destination)
-            }
+            await cancelUndelivered(message)
         }
         try await store.removeConversation(id)
+        heldEvents.removeAll(in: id)
+    }
+
+    /// Removes a message from this device, the one ``MessageStore/loadMessage(_:)`` returns, and, for one sent from
+    /// here, takes it out of the outbox for those it hasn't reached. Others keep their copies; to delete a message
+    /// for everyone, use ``delete(_:)``.
+    public func removeMessage(_ id: Message.ID) async throws {
+        guard let message = try await store.loadMessage(id) else { return }
+        await cancelUndelivered(message)
+        try await store.removeMessage(message)
+        _ = heldEvents.take(.message(message.conversationID, message.id))
+    }
+
+    /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
+    /// messages for some days; messages sent from here that haven't reached everyone leave the outbox too.
+    ///
+    /// - Parameters:
+    ///   - date: Messages sent before it are removed, and those that arrive later are dropped.
+    ///   - conversationID: The conversation, or nil, the default, for every conversation.
+    /// - Returns: How many messages were removed.
+    @discardableResult
+    public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
+        for message in try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date) {
+            await cancelUndelivered(message)
+        }
+        return try await store.removeMessages(sentBefore: date, in: conversationID)
     }
 
     // MARK: Following the outbox
@@ -171,10 +250,10 @@ public actor Messenger {
             return
         }
         guard let participant = try? Fingerprint(hexEncoded: update.destination),
-              let id = Message.ID(validating: update.id)
+              let id = Message.ID(rawValue: update.id)
         else { return }
         do {
-            try await store.update(id) { message in
+            try await store.update(id, by: identity.fingerprint) { message in
                 message.mergeDeliveryState(update.state, for: participant)
             }
         } catch {
@@ -197,6 +276,14 @@ public actor Messenger {
             }
         } catch {
             log.error("Couldn't resume queued messages: \(error)")
+        }
+    }
+
+    /// Takes a message sent from here out of the outbox for each participant it hasn't reached.
+    private func cancelUndelivered(_ message: Message) async {
+        guard message.direction == .outgoing else { return }
+        for (participant, state) in message.deliveryStates where state < .delivered {
+            await outbox.cancel(message.id.rawValue, to: participant.destination)
         }
     }
 }
@@ -246,7 +333,7 @@ extension Event {
             id: message.id.rawValue,
             group: conversation.group,
             date: message.sentDate,
-            content: .message(message.body, replyTo: message.replyTo)
+            content: .message(message.body, inReplyTo: message.inReplyTo)
         )
     }
 }

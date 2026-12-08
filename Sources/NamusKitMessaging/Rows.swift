@@ -27,11 +27,12 @@ enum Schema {
                     participants BLOB NOT NULL,
                     title TEXT,
                     is_muted INTEGER NOT NULL,
-                    is_archived INTEGER NOT NULL
+                    is_archived INTEGER NOT NULL,
+                    is_request INTEGER NOT NULL
                 );
                 CREATE TABLE messages (
                     seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                    id TEXT NOT NULL UNIQUE,
+                    id TEXT NOT NULL,
                     conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
                     author BLOB NOT NULL,
                     is_outgoing INTEGER NOT NULL,
@@ -44,13 +45,27 @@ enum Schema {
                     is_read INTEGER NOT NULL,
                     reactions BLOB NOT NULL,
                     delivery BLOB NOT NULL,
-                    overall_state INTEGER
+                    overall_state INTEGER,
+                    UNIQUE (conversation_id, author, id)
                 );
+                CREATE INDEX messages_by_id ON messages (id);
                 CREATE INDEX messages_by_date ON messages (conversation_id, sent_ms, seq);
                 CREATE INDEX messages_by_sent_date ON messages (sent_ms);
                 CREATE INDEX messages_unread ON messages (conversation_id)
                     WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0;
                 CREATE INDEX messages_undelivered ON messages (overall_state) WHERE is_outgoing = 1;
+                CREATE TABLE removed_messages (
+                    conversation_id TEXT NOT NULL,
+                    author BLOB NOT NULL,
+                    id TEXT NOT NULL,
+                    removed_ms INTEGER NOT NULL,
+                    PRIMARY KEY (conversation_id, author, id)
+                ) WITHOUT ROWID;
+                CREATE INDEX removed_messages_by_date ON removed_messages (removed_ms);
+                CREATE TABLE retention (
+                    scope TEXT PRIMARY KEY NOT NULL,
+                    kept_since_ms INTEGER NOT NULL
+                ) WITHOUT ROWID;
                 PRAGMA user_version = \(version);
                 """
             )
@@ -62,7 +77,8 @@ enum Schema {
 enum Rows {
     // MARK: Conversations
 
-    static let conversationColumns = "id, participants, title, is_muted, is_archived"
+    static let conversationColumns = "id, participants, title, is_muted, is_archived, is_request"
+    static let conversationColumnCount: Int32 = 6
 
     static func values(of conversation: Conversation) -> [Database.Value] {
         var participants = Data()
@@ -74,7 +90,8 @@ enum Rows {
             .blob(participants),
             conversation.title.map { .text($0) } ?? .null,
             .integer(conversation.isMuted ? 1 : 0),
-            .integer(conversation.isArchived ? 1 : 0)
+            .integer(conversation.isArchived ? 1 : 0),
+            .integer(conversation.isRequest ? 1 : 0)
         ]
     }
 
@@ -94,7 +111,7 @@ enum Rows {
         switch id {
         case .direct:
             guard let person = participants.first else { throw corrupt }
-            conversation = Conversation(with: person)
+            conversation = Conversation(with: person, isRequest: cursor.integer(5) != 0)
         case .group(let group):
             conversation = Conversation(group: group, participants: participants)
         }
@@ -137,18 +154,26 @@ enum Rows {
             .integer(message.sentDate.millisecondsSince1970),
             .text(message.body.text),
             .blob(RecordList.encode(message.body.attachments.map(\.encoded))),
-            message.replyTo.map { .text($0.rawValue) } ?? .null,
+            message.inReplyTo.map { .text($0.rawValue) } ?? .null,
             message.editDate.map { .integer($0.millisecondsSince1970) } ?? .null,
             .integer(message.isDeleted ? 1 : 0),
             .integer(message.isRead ? 1 : 0),
-            .blob(RecordList.encode(message.reactions.map(\.encoded))),
+            .blob(RecordList.encode(message.reactions.map(\.encoded) + message.reactionRemovals.sorted {
+                $0.key < $1.key
+            }.map { Reaction(author: $0.key, emoji: "", date: $0.value).encoded })),
             .blob(RecordList.encode(delivery)),
             message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null
         ]
     }
 
     static func message(_ cursor: Database.Cursor) throws -> Message {
-        guard let id = cursor.text(0).flatMap(Message.ID.init(validating:)),
+        try message(cursor, from: 0)
+    }
+
+    /// Reads a message from the columns of ``messageColumns`` that start at `first`, as after a conversation's.
+    static func message(_ cursor: Database.Cursor, from first: Int32) throws -> Message {
+        let cursor = Database.Cursor(cursor, offset: first)
+        guard let id = cursor.text(0).flatMap(Message.ID.init(rawValue:)),
               let conversationID = cursor.text(1).flatMap(Conversation.ID.init),
               let author = cursor.blob(2).flatMap({ try? Fingerprint(rawRepresentation: $0) }),
               let attachmentBytes = cursor.blob(6),
@@ -164,7 +189,11 @@ enum Rows {
                 else { throw corrupt }
                 deliveryStates[participant] = state
             }
-            return Message(
+            // A reaction with no emoji records when its author took theirs back.
+            let reactions = try RecordList.decode(reactionBytes).map { data throws(MessagingError) in
+                try Reaction(encoded: data)
+            }
+            var message = Message(
                 id: id,
                 conversationID: conversationID,
                 author: author,
@@ -176,15 +205,17 @@ enum Rows {
                         try Attachment(encoded: data)
                     }
                 ),
-                replyTo: cursor.text(7).flatMap(Message.ID.init(validating:)),
+                inReplyTo: cursor.text(7).flatMap(Message.ID.init(rawValue:)),
                 editDate: cursor.isNull(8) ? nil : Date(millisecondsSince1970: cursor.integer(8)),
                 isDeleted: cursor.integer(9) != 0,
-                reactions: try RecordList.decode(reactionBytes).map { data throws(MessagingError) in
-                    try Reaction(encoded: data)
-                },
+                reactions: reactions.filter { !$0.emoji.isEmpty },
                 deliveryStates: deliveryStates,
                 isRead: cursor.integer(10) != 0
             )
+            for removal in reactions where removal.emoji.isEmpty {
+                message.reactionRemovals[removal.author] = removal.date
+            }
+            return message
         } catch is MessagingError {
             throw corrupt
         }

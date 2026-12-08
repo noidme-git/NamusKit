@@ -113,9 +113,9 @@ struct MessageTests {
 
     @Test func messageIDsAreUniqueAndKeepTheirText() {
         #expect(Message.ID() != Message.ID())
-        #expect(Message.ID("abc").rawValue == "abc")
-        #expect(Message.ID(validating: "") == nil)
-        #expect(Message.ID(validating: String(repeating: "x", count: 129)) == nil)
-        #expect(Message.ID(validating: String(repeating: "x", count: 128)) != nil)
+        #expect(Message.ID(rawValue: "abc")?.rawValue == "abc")
+        #expect(Message.ID(rawValue: "") == nil)
+        #expect(Message.ID(rawValue: String(repeating: "x", count: 129)) == nil)
+        #expect(Message.ID(rawValue: String(repeating: "x", count: 128)) != nil)
     }
 }

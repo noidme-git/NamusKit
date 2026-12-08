@@ -8,21 +8,29 @@ extension Message {
         isDeleted = true
         body = Body(text: "")
         reactions = []
+        reactionRemovals = [:]
     }
 
-    /// Sets `author`'s reaction to `emoji`, or takes it back for nil, unless theirs is as recent already.
+    /// Sets `author`'s reaction to `emoji`, or takes it back for nil, unless they reacted or took a reaction back
+    /// as recently already.
     ///
-    /// - Returns: Whether anything changed.
+    /// A take-back is remembered by its date, so an older reaction that arrives after it stays out.
+    ///
+    /// - Returns: Whether anything changed, the date of a take-back included.
     mutating func setReaction(_ emoji: String?, by author: Fingerprint, at date: Date) -> Bool {
         let index = reactions.firstIndex { $0.author == author }
+        let latest = max(index.map { reactions[$0].date } ?? .distantPast, reactionRemovals[author] ?? .distantPast)
+        guard latest < date else { return false }
         if let index {
-            guard reactions[index].date < date else { return false }
             reactions.remove(at: index)
         }
         if let emoji {
             reactions.append(Reaction(author: author, emoji: emoji, date: date))
+            reactionRemovals[author] = nil
+        } else {
+            reactionRemovals[author] = date
         }
-        return index != nil || emoji != nil
+        return true
     }
 
     /// Merges `state` into `participant`'s delivery state, for a participant the message went to.

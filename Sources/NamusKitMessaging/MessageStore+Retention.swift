@@ -8,6 +8,10 @@ extension MessageStore {
     /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
     /// messages for some days.
     ///
+    /// The cutoff stays: a message sent before it that arrives later, as a copy a server serves again, isn't added.
+    /// The outbox is left alone, so messages sent from here that haven't reached everyone still go;
+    /// ``Messenger/removeMessages(sentBefore:in:)`` takes those out too.
+    ///
     /// ```swift
     /// let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
     /// try await store.removeMessages(sentBefore: cutoff)
@@ -33,12 +37,19 @@ extension MessageStore {
                 "DELETE FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)",
                 [.integer(cutoff), filter]
             )
+            try database.run(
+                """
+                INSERT INTO retention (scope, kept_since_ms) VALUES (?, ?)
+                ON CONFLICT(scope) DO UPDATE SET kept_since_ms = max(kept_since_ms, excluded.kept_since_ms)
+                """,
+                [.text(conversationID?.description ?? ""), .integer(cutoff)]
+            )
             return rows
         }
         var byConversation: [Conversation.ID: [Message.ID]] = [:]
         var order: [Conversation.ID] = []
         for (id, conversation) in removed {
-            guard let messageID = Message.ID(validating: id), let conversationID = Conversation.ID(conversation) else {
+            guard let messageID = Message.ID(rawValue: id), let conversationID = Conversation.ID(conversation) else {
                 continue
             }
             if byConversation[conversationID] == nil {
@@ -53,14 +64,19 @@ extension MessageStore {
         return removed.count
     }
 
-    /// Removes every conversation and message, as for a data wipe.
+    /// Removes every conversation and message, and what the store remembers of removals and retention, as for a data
+    /// wipe.
     public func removeAll() throws {
         try database.transaction {
             try database.run("DELETE FROM messages")
             try database.run("DELETE FROM conversations")
+            try database.run("DELETE FROM removed_messages")
+            try database.run("DELETE FROM retention")
         }
-        // Gives the freed pages back, so nothing deleted lingers in the file.
+        // Gives the freed pages back, so nothing deleted lingers in the file, then empties the write-ahead log, which
+        // may still hold the pages until a checkpoint.
         try database.execute("VACUUM")
+        try database.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         publish([.allRemoved])
         log.notice("Removed every message")
     }

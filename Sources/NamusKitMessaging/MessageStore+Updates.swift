@@ -48,7 +48,10 @@ extension MessageStore {
     }
 
     /// A stream of the list of conversations, as ``loadSummaries(includingArchived:)`` returns it: now, and again
-    /// after every change.
+    /// after changes.
+    ///
+    /// Changes made together, such as the messages one receipt moves on, bring one new list, made once the store has
+    /// finished them; a reader that falls behind gets the latest list.
     ///
     /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
     public func summaryUpdates(includingArchived: Bool = true) -> AsyncStream<[ConversationSummary]> {
@@ -105,7 +108,17 @@ extension MessageStore {
                 }
             }
         }
-        guard !summarySubscribers.isEmpty else { return }
+        guard !summarySubscribers.isEmpty, !isSummaryRefreshScheduled else { return }
+        // Made once the work under way is done, so a run of changes makes one list rather than one each.
+        isSummaryRefreshScheduled = true
+        Task { [weak self] in
+            await self?.sendSummaries()
+        }
+    }
+
+    /// Sends each summary stream the list of conversations as it is now.
+    private func sendSummaries() {
+        isSummaryRefreshScheduled = false
         var lists: [Bool: [ConversationSummary]] = [:]
         for subscriber in summarySubscribers.values {
             do {

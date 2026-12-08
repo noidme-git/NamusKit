@@ -34,7 +34,7 @@ struct MessengerSendingTests {
         let message = try await alice.messenger.send(
             Message.Body(text: "Hello", attachments: [Attachment(reference: "r", contentType: "image/jpeg")]),
             in: chat.id,
-            replyingTo: Message.ID("earlier")
+            inReplyTo: Message.ID("earlier")
         )
 
         let item = try await sent.expectNext()

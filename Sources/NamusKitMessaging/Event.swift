@@ -26,7 +26,7 @@ struct Event: Sendable, Equatable {
     /// What the event says.
     enum Content: Sendable, Equatable {
         /// A new message.
-        case message(Message.Body, replyTo: Message.ID?)
+        case message(Message.Body, inReplyTo: Message.ID?)
         /// New text for a message the sender wrote.
         case edit(Message.ID, text: String)
         /// The sender deleted a message they wrote, for everyone.
@@ -127,14 +127,14 @@ extension Event {
     /// Writes what `content` says.
     private static func write(_ content: Content, to writer: inout RecordWriter) {
         switch content {
-        case .message(let body, let replyTo):
+        case .message(let body, let inReplyTo):
             writer.append(Tag.kind, Kind.message)
             writer.append(Tag.text, body.text)
             for attachment in body.attachments {
                 writer.append(Tag.attachment, attachment.encoded)
             }
-            if let replyTo {
-                writer.append(Tag.target, replyTo.rawValue)
+            if let inReplyTo {
+                writer.append(Tag.target, inReplyTo.rawValue)
             }
         case .edit(let target, let text):
             writer.append(Tag.kind, Kind.edit)
@@ -223,11 +223,11 @@ extension Event {
         }
         let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
         guard !body.isEmpty else { throw .malformedPayload }
-        let replyTo = try reader.string(Tag.target).map { text throws(MessagingError) in
-            guard let id = Message.ID(validating: text) else { throw .malformedPayload }
+        let inReplyTo = try reader.string(Tag.target).map { text throws(MessagingError) in
+            guard let id = Message.ID(rawValue: text) else { throw .malformedPayload }
             return id
         }
-        return .message(body, replyTo: replyTo)
+        return .message(body, inReplyTo: inReplyTo)
     }
 
     /// A receipt's content.
@@ -253,7 +253,7 @@ extension Event {
     ///
     /// - Throws: ``MessagingError/malformedPayload`` when it's missing or isn't a valid ID.
     private static func target(in reader: RecordReader) throws(MessagingError) -> Message.ID {
-        guard let text = try reader.string(Tag.target), let id = Message.ID(validating: text) else {
+        guard let text = try reader.string(Tag.target), let id = Message.ID(rawValue: text) else {
             throw .malformedPayload
         }
         return id

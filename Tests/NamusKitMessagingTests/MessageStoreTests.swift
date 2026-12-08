@@ -81,7 +81,7 @@ struct MessageStoreTests {
                 Attachment(reference: "blob:1", contentType: "image/png", byteCount: 42, name: "a.png"),
                 Attachment(reference: "blob:2", contentType: "video/mp4")
             ]),
-            replyTo: Message.ID("m0"),
+            inReplyTo: Message.ID("m0"),
             editDate: at(20),
             reactions: [Reaction(author: ana.fingerprint, emoji: "❤️", date: at(30))],
             deliveryStates: [ana.fingerprint: .failed(.refused)]
@@ -218,6 +218,112 @@ struct MessageStoreTests {
         try await store.save(marker)
 
         #expect(try await updates.expectNext() == .conversationSaved(marker))
+    }
+
+    // MARK: Identity
+
+    @Test func twoAuthorsCanUseOneIDWithoutReplacingEachOther() async throws {
+        let (store, chat) = try await storeWithChat()
+        let theirs = storedMessage("Theirs", id: "x", in: chat.id, author: ana.fingerprint, sentAt: 1)
+        let mine = storedMessage("Mine", id: "x", in: chat.id, author: me, direction: .outgoing, sentAt: 2)
+
+        #expect(try await store.add(theirs))
+        #expect(try await store.add(mine))
+        #expect(try await !store.add(theirs))
+
+        #expect(try await store.loadMessages(in: chat.id, limit: 10).map(\.body.text) == ["Theirs", "Mine"])
+        // An ID alone means this device's own message.
+        #expect(try await store.loadMessage(Message.ID("x"))?.body.text == "Mine")
+    }
+
+    @Test func oneReceiptsMessagesAreSavedTogether() async throws {
+        let (store, chat) = try await storeWithChat()
+        let ids = ["a", "b", "c"]
+        for (offset, id) in ids.enumerated() {
+            var message = storedMessage(id, id: id, in: chat.id, author: me, direction: .outgoing, sentAt: Double(offset))
+            message.deliveryStates = [ana.fingerprint: .accepted]
+            try await store.add(message)
+        }
+        var updates = await store.updates().makeAsyncIterator()
+
+        let changed = try await store.mergeDeliveryState(
+            .delivered, for: ana.fingerprint, of: ids.map { Message.ID($0) } + [Message.ID("missing")], by: me
+        )
+
+        #expect(changed.map(\.id.rawValue) == ids)
+        guard case .messagesSaved(let saved, in: chat.id) = try await updates.expectNext() else {
+            Issue.record("Expected one change for the receipt")
+            return
+        }
+        #expect(saved.map(\.deliveryState) == [.delivered, .delivered, .delivered])
+    }
+
+    @Test func aTakeBackIsKeptWithTheMessage() async throws {
+        let (store, chat) = try await storeWithChat()
+        var message = storedMessage("Hi", in: chat.id, author: ana.fingerprint)
+        let tookBack = message.setReaction(nil, by: me, at: at(40))
+        #expect(tookBack)
+        try await store.add(message)
+
+        var loaded = try #require(try await store.loadMessage(message.id))
+        #expect(loaded.reactions.isEmpty)
+        let olderCounted = loaded.setReaction("👍", by: me, at: at(30))
+        let newerCounted = loaded.setReaction("👍", by: me, at: at(50))
+        #expect(!olderCounted)
+        #expect(newerCounted)
+    }
+
+    @Test func summariesListTheLatestMessageAndUnreadCountOfEachConversation() async throws {
+        let (store, chat) = try await storeWithChat()
+        let quiet = Conversation(with: ben)
+        try await store.save(quiet)
+        let group = Conversation(group: "team", participants: [ana, ben])
+        try await store.save(group)
+        try await store.add(storedMessage("first", in: chat.id, author: ana.fingerprint, sentAt: 1))
+        try await store.add(storedMessage("later", in: chat.id, author: ana.fingerprint, sentAt: 5))
+        try await store.add(storedMessage("team", in: group.id, author: ben.fingerprint, sentAt: 3, isRead: true))
+
+        let summaries = try await store.loadSummaries()
+
+        #expect(summaries.map(\.id) == [chat.id, group.id, quiet.id])
+        #expect(summaries.map { $0.lastMessage?.body.text } == ["later", "team", nil])
+        #expect(summaries.map(\.unreadCount) == [2, 0, 0])
+    }
+
+    // MARK: Data wipes
+
+    @Test func storesInDifferentPlacesAddWipeStepsOfTheirOwn() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var registry = Registry()
+        for account in ["one", "two"] {
+            let directory = root.appending(path: account)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try MessageStore(location: .file(directory.appending(path: "messages.sqlite"))).register(into: &registry)
+        }
+        try MessageStore(location: .inMemory).register(into: &registry)
+        try MessageStore(location: .inMemory).register(into: &registry)
+
+        #expect(registry.entries(of: DataWipe.Step.self).count == 4)
+    }
+
+    @Test func aWipeLeavesNoMessageInTheWriteAheadLog() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "messages-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "messages.sqlite")
+        let store = try MessageStore(location: .file(url))
+        let chat = Conversation(with: ana)
+        try await store.save(chat)
+        try await store.add(storedMessage("Wipe me", in: chat.id, author: ana.fingerprint))
+
+        try await store.removeAll()
+
+        let log = directory.appending(path: "messages.sqlite-wal")
+        let size = (try? FileManager.default.attributesOfItem(atPath: log.path(percentEncoded: false))[.size] as? Int) ?? 0
+        #expect(size == 0)
+        let main = try Data(contentsOf: url)
+        #expect(main.range(of: Data("Wipe me".utf8)) == nil)
     }
 
     // MARK: Files
