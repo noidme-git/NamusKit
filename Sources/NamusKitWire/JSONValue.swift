@@ -52,9 +52,15 @@ extension JSONValue: Codable {
     /// Decodes any JSON value. This is the lenient path: `JSONDecoder` quietly keeps the first of a repeated key,
     /// so read JSON that will be signed, hashed or compared with ``init(parsing:)``.
     ///
-    /// - Throws: `WireError.unrepresentableNumber` for a number JSON can't carry: NaN or an infinity, one too large
-    ///   or too close to zero for a double, or a 64-bit integer the double would change (see ``JSONValue``). A value
-    ///   that can't be read throws the decoder's own error for it, such as a string with a lone surrogate.
+    /// Arrays and objects nest at most 128 deep, as ``init(parsing:)`` allows, counted from the top of the document
+    /// the decoder reads. Deeper input is refused before it can exhaust the stack.
+    ///
+    /// - Throws: `WireError.depthExceedsMaximum` for nesting deeper than that. `WireError.unrepresentableNumber` for
+    ///   a number JSON can't carry: NaN or an infinity, one too large or too close to zero for a double, or a 64-bit
+    ///   integer the double would change (see ``JSONValue``). This path sees a number only as the decoder reads it,
+    ///   so it also refuses a fraction above 2⁵³ that the decoder reads as a 64-bit integer, as `JSONDecoder` reads
+    ///   `9007199254740993.5`; ``init(parsing:)`` rounds such a fraction to the nearest double. A value that can't
+    ///   be read throws the decoder's own error for it, such as a string with a lone surrogate.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if container.decodeNil() {
@@ -65,12 +71,19 @@ extension JSONValue: Codable {
             self = .string(string)
         } else if let number = try Self.decodeNumber(from: container) {
             self = .number(number)
-        } else if (try? decoder.unkeyedContainer()) != nil {
-            // Only the kind is tested here: decoding the elements outside `try?` keeps a nested error, such as an
-            // unrepresentable number, from turning into a misleading type mismatch.
-            self = .array(try container.decode([JSONValue].self))
         } else {
-            self = .object(try container.decode([String: JSONValue].self))
+            // Members decode recursively, one level of the stack for each level of nesting, so refuse to go deeper
+            // than the strict path does. The coding path grows by one key at each level.
+            guard decoder.codingPath.count < Self.maximumDepth else {
+                throw WireError.depthExceedsMaximum(maximum: Self.maximumDepth)
+            }
+            if (try? decoder.unkeyedContainer()) != nil {
+                // Only the kind is tested here: decoding the elements outside `try?` keeps a nested error, such as an
+                // unrepresentable number, from turning into a misleading type mismatch.
+                self = .array(try container.decode([JSONValue].self))
+            } else {
+                self = .object(try container.decode([String: JSONValue].self))
+            }
         }
     }
 
@@ -126,6 +139,10 @@ extension JSONValue: Codable {
 }
 
 extension JSONValue {
+    /// How deeply arrays and objects may nest in JSON that's read, by either path. Deeper input is refused, so it
+    /// can't exhaust the stack while it's read, or later while the value is compared, encoded or freed.
+    static let maximumDepth = 128
+
     /// Whether JSON text naming the whole number `integer` may be read as the double `number`: the double holds it
     /// exactly, or the text is how JavaScript writes that double (RFC 8785 §3.2.2.3), so a double wrote it.
     /// Otherwise a reader of doubles and a reader of 64-bit integers would take the text for different numbers.
