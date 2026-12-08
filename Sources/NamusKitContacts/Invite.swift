@@ -31,8 +31,9 @@ public struct Invite: Identifiable, Sendable, Hashable {
     /// whole seconds, so the fraction of a second is dropped when one is made.
     public let expirationDate: Date
 
-    /// The signed bytes, as links and messages carry them.
-    let encoded: Data
+    /// The invite's signed bytes, as links and messages carry them: for sharing it another way, such as over NFC or
+    /// in a QR code of the app's own. Read them back with ``init(rawRepresentation:at:)``.
+    public let rawRepresentation: Data
 
     /// The longest invite this kit reads, in bytes: room for the largest profile with the signature and every field.
     static let maximumEncodedLength = 2_048
@@ -55,11 +56,8 @@ public struct Invite: Identifiable, Sendable, Hashable {
     ///   - identity: Your identity: the invite carries its public half and its signature.
     ///   - profile: What you share about yourself with whoever opens it.
     ///   - expirationDate: When it stops working. Whole seconds only: the fraction of a second is dropped.
-    /// - Throws: ``ContactsError/appDataTooLong`` if the profile's app data is longer than
-    ///   ``Profile/maximumAppDataLength``, and ``ContactsError/signingFailed`` if CryptoKit can't sign, which isn't
-    ///   expected.
+    /// - Throws: ``ContactsError/signingFailed`` if CryptoKit can't sign, which isn't expected.
     public init(signedBy identity: Identity, profile: Profile = Profile(), expirationDate: Date) throws(ContactsError) {
-        try profile.checkShareable()
         let id = UUID()
         let expirationDate = RecordValue.truncated(expirationDate)
         var records = [
@@ -78,20 +76,40 @@ public struct Invite: Identifiable, Sendable, Hashable {
             publicIdentity: identity.publicIdentity,
             profile: profile,
             expirationDate: expirationDate,
-            encoded: try Self.format.encode(records, signedWith: identity.signingKey)
+            rawRepresentation: try Self.format.encode(records, signedWith: identity.signingKey)
         )
     }
 
-    private init(id: UUID, publicIdentity: PublicIdentity, profile: Profile, expirationDate: Date, encoded: Data) {
+    private init(
+        id: UUID,
+        publicIdentity: PublicIdentity,
+        profile: Profile,
+        expirationDate: Date,
+        rawRepresentation: Data
+    ) {
         self.id = id
         self.publicIdentity = publicIdentity
         self.profile = profile
         self.expirationDate = expirationDate
-        self.encoded = encoded
+        self.rawRepresentation = rawRepresentation
     }
 
-    /// Whether the invite has stopped working at `date`.
-    func isExpired(at date: Date) -> Bool {
+    /// Reads an invite from its ``rawRepresentation``, checking its signature and its expiration date.
+    ///
+    /// - Parameters:
+    ///   - rawRepresentation: The invite's signed bytes.
+    ///   - date: The time to check the expiration date against, by the app's clock.
+    /// - Throws: ``ContactsError/malformedInvite`` if the bytes don't parse, ``ContactsError/unsupportedVersion`` if
+    ///   a newer version of this kit made them, ``ContactsError/authenticationFailed`` if they were changed or the
+    ///   signature isn't the inviter's, and ``ContactsError/expired`` if the expiration date has passed.
+    public init(rawRepresentation: some DataProtocol, at date: Date) throws(ContactsError) {
+        let invite = try Self.decode(Data(rawRepresentation))
+        guard !invite.isExpired(at: date) else { throw .expired }
+        self = invite
+    }
+
+    /// Whether the invite has stopped working at `date`: whether its ``expirationDate`` has come.
+    public func isExpired(at date: Date) -> Bool {
         date >= expirationDate
     }
 
@@ -111,14 +129,14 @@ public struct Invite: Identifiable, Sendable, Hashable {
         guard signed.isSigned(by: publicIdentity.verifyingKey) else { throw .authenticationFailed }
         let profile = Profile(
             name: try fields.optionalText(Field.name.rawValue, maximumLength: NameCleaning.maximumReceivedByteCount),
-            appData: try fields.optionalData(Field.appData.rawValue, maximumLength: Profile.maximumAppDataLength)
+            checkedAppData: try fields.optionalData(Field.appData.rawValue, maximumLength: Profile.maximumAppDataLength)
         )
         return Invite(
             id: try fields.uuid(Field.id.rawValue),
             publicIdentity: publicIdentity,
             profile: profile,
             expirationDate: try fields.date(Field.expirationDate.rawValue),
-            encoded: Data(bytes)
+            rawRepresentation: Data(bytes)
         )
     }
 }

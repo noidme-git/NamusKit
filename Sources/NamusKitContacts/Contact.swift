@@ -41,13 +41,13 @@ public struct Contact: Identifiable, Sendable, Hashable {
     ///   - profile: What they share about themselves, such as the profile in their invite.
     ///   - nickname: A name you gave them; cleaned like profile names.
     ///   - isVerified: Whether you've checked that the keys are theirs. False by default.
-    ///   - dateAdded: When they became a contact; now by default.
+    ///   - dateAdded: When they became a contact, by the app's clock.
     public init(
         publicIdentity: PublicIdentity,
         profile: Profile = Profile(),
         nickname: String? = nil,
         isVerified: Bool = false,
-        dateAdded: Date = Date()
+        dateAdded: Date
     ) {
         id = publicIdentity.fingerprint
         self.publicIdentity = publicIdentity

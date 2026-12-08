@@ -8,8 +8,11 @@ import Foundation
 /// most four combining marks, and a name longer than ``maximumNameLength`` characters is cut. A name with nothing left
 /// is nil.
 ///
+/// A profile always fits in an invite or a message: app data longer than ``maximumAppDataLength`` is refused when it's
+/// set, so an oversized profile can't exist.
+///
 /// ```swift
-/// let profile = Profile(name: "  Ada \u{202E}Lovelace ", appData: mailboxAddress)
+/// let profile = try Profile(name: "  Ada \u{202E}Lovelace ", appData: mailboxAddress)
 /// profile.name // "Ada Lovelace"
 /// ```
 public struct Profile: Sendable, Hashable {
@@ -17,8 +20,7 @@ public struct Profile: Sendable, Hashable {
     /// sequences can't make it large.
     public static let maximumNameLength = NameCleaning.maximumCharacterCount
 
-    /// The most bytes of app data invites and messages carry. Making an invite, or giving a ``ContactStore`` a profile,
-    /// with more throws ``ContactsError/appDataTooLong``.
+    /// The most bytes of app data a profile holds, so it fits in invites, links, QR codes and messages.
     public static let maximumAppDataLength = 1_024
 
     /// The name they go by, cleaned; nil when they gave none.
@@ -27,25 +29,40 @@ public struct Profile: Sendable, Hashable {
     }
 
     /// Data of the app's own that travels with the profile, such as an address to reach its owner at; nil for none.
+    /// Change it with ``setAppData(_:)``.
     ///
     /// The kit carries it, signed with the rest of an invite or message, and never reads it: treat what arrives as the
     /// sender's word. Keep it small, as invites carry it in links and QR codes. Empty data is nil.
-    public var appData: Data? {
-        didSet {
-            if appData?.isEmpty == true { appData = nil }
-        }
+    public private(set) var appData: Data?
+
+    /// Creates a profile with a name and no app data, cleaning the name.
+    public init(name: String? = nil) {
+        self.name = NameCleaning.clean(name)
     }
 
     /// Creates a profile, cleaning the name.
-    public init(name: String? = nil, appData: Data? = nil) {
-        self.name = NameCleaning.clean(name)
+    ///
+    /// - Throws: ``ContactsError/appDataTooLong`` if `appData` is longer than ``maximumAppDataLength``.
+    public init(name: String?, appData: Data?) throws(ContactsError) {
+        self.init(name: name)
+        try setAppData(appData)
+    }
+
+    /// Creates a profile from fields a reader has already limited to ``maximumAppDataLength`` bytes.
+    init(name: String?, checkedAppData appData: Data?) {
+        precondition((appData?.count ?? 0) <= Self.maximumAppDataLength, "App data was checked before")
+        self.init(name: name)
         self.appData = appData?.isEmpty == true ? nil : appData
     }
 
-    /// Throws ``ContactsError/appDataTooLong`` if the profile can't travel in an invite or a message.
-    func checkShareable() throws(ContactsError) {
+    /// Sets the app data; empty data is nil.
+    ///
+    /// - Throws: ``ContactsError/appDataTooLong`` if `appData` is longer than ``maximumAppDataLength``; the profile
+    ///   keeps what it had.
+    public mutating func setAppData(_ appData: Data?) throws(ContactsError) {
         if let appData, appData.count > Self.maximumAppDataLength {
             throw .appDataTooLong
         }
+        self.appData = appData?.isEmpty == true ? nil : appData
     }
 }

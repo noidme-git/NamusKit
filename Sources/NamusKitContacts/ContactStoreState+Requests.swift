@@ -3,6 +3,10 @@ import NamusKitIdentity
 
 // The rules of requests, as changes to a store's state. They decide everything but the sealed replies, which the store
 // makes from what they return, so they're pure and the store's I/O stays apart from them.
+//
+// Every message is applied once: a copy of one already applied, or one sent before what a contact's profile came
+// from, changes nothing. An acceptance makes a contact only if it names a request this store sent and nobody has
+// answered yet, so a copy of an old acceptance can't bring back a contact you removed.
 
 extension ContactStoreState {
     /// What applying a received message did, before any reply is sealed.
@@ -33,6 +37,8 @@ extension ContactStoreState {
         limits: ContactStore.Limits
     ) -> Received {
         guard !isBlocked(message.sender.fingerprint) else { return .ignored(.blocked) }
+        // The copy's send date is never before the message's own date, so this bounds both.
+        guard message.sendDate <= now.addingTimeInterval(limits.clockSkew) else { return .ignored(.postdated) }
         guard now < message.date.addingTimeInterval(limits.lifetime) else { return .ignored(.expired) }
         switch message.kind {
         case .request:
@@ -64,8 +70,9 @@ extension ContactStoreState {
                 requests = requests.map { $0 == waiting ? verifying : $0 }
                 return .requestWaiting(verifying)
             }
-            end(waiting, as: .replaced)
+            end(waiting)
         }
+        let messageDate = RecordValue.truncated(now)
         let request = ContactRequest(
             direction: .outgoing,
             publicIdentity: publicIdentity,
@@ -73,17 +80,26 @@ extension ContactStoreState {
             date: now,
             invite: invite,
             messageID: UUID(),
-            sentDate: RecordValue.truncated(now),
+            messageDate: messageDate,
+            sendDate: messageDate,
             verifiesContact: inPerson
         )
         requests.insert(request, at: 0)
+        noteSent(request)
         return .requestWaiting(request)
     }
 
     /// Accepts `request`, which someone sent you: they become a contact, verified if `verified` is true.
     mutating func accept(_ request: ContactRequest, verified: Bool, at now: Date) -> Contact {
-        end(request, as: .accepted)
-        return addContact(request.publicIdentity, profile: request.profile, verified: verified, at: now)
+        end(request)
+        markAnswered(request.id)
+        return addContact(
+            request.publicIdentity,
+            profile: request.profile,
+            sentAt: request.sendDate,
+            verified: verified,
+            at: now
+        )
     }
 
     /// Applies a request.
@@ -95,32 +111,19 @@ extension ContactStoreState {
     ) -> Received {
         let sender = message.sender.fingerprint
         let waiting = pendingRequest(with: sender, direction: .outgoing)
-        // A contact who asks has lost your acceptance, or removed you: answer every time, as sending the same request
-        // again is how they ask once an acceptance was lost.
+        // A contact who asks has lost your acceptance, or removed you. Sending the request again is how they ask
+        // once an acceptance was lost, so answer each newer copy; one sent before their profile came is old news.
         if contacts[sender] != nil {
-            if let waiting {
-                end(waiting, as: .accepted)
-            }
-            let contact = addContact(
-                message.sender,
-                profile: message.profile,
-                verified: waiting?.verifiesContact ?? false,
-                at: now
-            )
-            noteHandled(message, lifetime: limits.lifetime)
+            guard profileDates[sender].map({ message.sendDate > $0 }) ?? true else { return .ignored(.duplicate) }
+            noteHandled(message, at: now, limits: limits)
+            let contact = makeContact(message, settling: waiting, at: now)
             return .contactAskedAgain(contact, acceptingRequest: message.requestID)
         }
-        guard !hasHandled(message.requestID, from: sender) else { return .ignored(.duplicate) }
+        guard !hasHandled(message) else { return .ignored(.duplicate) }
+        noteHandled(message, at: now, limits: limits)
         // Each of you asked the other, so you both want this: you're contacts. A reply goes in case yours was lost.
         if let waiting {
-            end(waiting, as: .accepted)
-            let contact = addContact(
-                message.sender,
-                profile: message.profile,
-                verified: waiting.verifiesContact,
-                at: now
-            )
-            noteHandled(message, lifetime: limits.lifetime)
+            let contact = makeContact(message, settling: waiting, at: now)
             return .contactAdded(contact, acceptingRequest: message.requestID)
         }
         let invite = message.invite.flatMap { invite in
@@ -136,29 +139,46 @@ extension ContactStoreState {
         limits: ContactStore.Limits
     ) -> Received {
         let sender = message.sender.fingerprint
+        guard !hasHandled(message) else { return .ignored(.duplicate) }
+        noteHandled(message, at: now, limits: limits)
         let waiting = pendingRequest(with: sender, direction: .outgoing)
         if contacts[sender] != nil {
-            // Contacts already: keep their latest profile, and settle a request you sent them again.
-            if let waiting {
-                end(waiting, as: .accepted)
-            }
-            addContact(message.sender, profile: message.profile, verified: waiting?.verifiesContact ?? false, at: now)
+            // Contacts already: settle a request you sent them again, and keep their profile if it's newer.
+            makeContact(message, settling: waiting, at: now)
             return .ignored(.duplicate)
         }
+        guard let sentRequest = sent[MessageKey(person: sender, kind: .request, requestID: message.requestID)] else {
+            return .ignored(.unknownRequest)
+        }
+        // Answered already: they became a contact once, and you may have removed them since.
+        guard !sentRequest.isAnswered else { return .ignored(.duplicate) }
         if let waiting {
-            end(waiting, as: .accepted)
-            let contact = addContact(
-                message.sender,
-                profile: message.profile,
-                verified: waiting.verifiesContact,
-                at: now
-            )
-            return .contactAdded(contact, acceptingRequest: nil)
+            return .contactAdded(makeContact(message, settling: waiting, at: now), acceptingRequest: nil)
         }
         // No request of yours waits for this answer: you took it back, or it expired. They want to be contacts all the
         // same, so it waits for your answer as their request.
-        guard !hasHandled(message.requestID, from: sender) else { return .ignored(.duplicate) }
         return addIncomingRequest(message, invite: nil, at: now, limits: limits)
+    }
+
+    /// Makes `message`'s sender a contact, or updates the contact they are, and settles `waiting`, your request to
+    /// them, if there's one: its contact is verified if it was made in person.
+    @discardableResult
+    private mutating func makeContact(
+        _ message: MessageContent,
+        settling waiting: ContactRequest?,
+        at now: Date
+    ) -> Contact {
+        if let waiting {
+            end(waiting)
+        }
+        markAnswered(message.sender.fingerprint)
+        return addContact(
+            message.sender,
+            profile: message.profile,
+            sentAt: message.sendDate,
+            verified: waiting?.verifiesContact ?? false,
+            at: now
+        )
     }
 
     /// Adds a request from someone who isn't a contact, and whom you aren't asking, to the requests waiting for you.
@@ -168,12 +188,11 @@ extension ContactStoreState {
         at now: Date,
         limits: ContactStore.Limits
     ) -> Received {
-        noteHandled(message, lifetime: limits.lifetime)
         var invite = invite
         if let waiting = pendingRequest(with: message.sender.fingerprint, direction: .incoming) {
-            // A request older than the one waiting, arriving late, changes nothing but being noted.
-            guard waiting.sentDate <= message.date else { return .ignored(.duplicate) }
-            end(waiting, as: .replaced)
+            // A request older than the one waiting, arriving late, changes nothing.
+            guard waiting.messageDate <= message.date else { return .ignored(.duplicate) }
+            end(waiting)
             // Whoever came with one of your invites has still seen it.
             if invite == nil, let earlier = waiting.invite, !earlier.isExpired(at: now) {
                 invite = earlier
@@ -186,7 +205,8 @@ extension ContactStoreState {
             date: now,
             invite: invite,
             messageID: message.requestID,
-            sentDate: message.date,
+            messageDate: message.date,
+            sendDate: message.sendDate,
             verifiesContact: false
         )
         requests.insert(request, at: 0)
@@ -195,30 +215,24 @@ extension ContactStoreState {
     }
 }
 
-extension ContactRequest {
-    /// The same request, its contact verified once made.
-    func makingVerifiedContact() -> ContactRequest {
-        ContactRequest(
-            direction: direction,
-            publicIdentity: publicIdentity,
-            profile: profile,
-            date: date,
-            invite: invite,
-            messageID: messageID,
-            sentDate: sentDate,
-            verifiesContact: true
-        )
-    }
-}
-
 extension ContactStore.Limits {
     /// How long requests last, in seconds.
     var lifetime: TimeInterval {
-        TimeInterval(requestLifetime.components.seconds) + TimeInterval(requestLifetime.components.attoseconds) / 1e18
+        Self.seconds(requestLifetime)
     }
 
-    /// The most handled request messages remembered at once, so a flood of them can't grow the file without end.
-    var maximumHandledRequests: Int {
+    /// How far ahead of this device's clock a message may be dated, in seconds.
+    var clockSkew: TimeInterval {
+        Self.seconds(maximumClockSkew)
+    }
+
+    /// The most handled messages, and the most sent requests, remembered at once, so a flood of them can't grow the
+    /// file without end.
+    var maximumRememberedMessages: Int {
         max(1_000, 10 * maximumIncomingRequests)
+    }
+
+    private static func seconds(_ duration: Duration) -> TimeInterval {
+        TimeInterval(duration.components.seconds) + TimeInterval(duration.components.attoseconds) / 1e18
     }
 }

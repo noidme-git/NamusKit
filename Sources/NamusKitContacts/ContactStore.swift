@@ -12,7 +12,7 @@ import NamusKitIdentity
 ///
 /// ```swift
 /// let contacts = ContactStore(identity: identity, profile: Profile(name: "Ada"), files: files)
-/// let request = try await contacts.sendRequest(using: invite, inPerson: true)
+/// let request = try await contacts.makeRequest(using: invite, inPerson: true)
 /// try await transport.send(request.data, to: request.recipient)
 ///
 /// if case .requestReceived(let request) = try await contacts.receive(data) { show(request) }
@@ -21,8 +21,13 @@ import NamusKitIdentity
 /// Two people become contacts when one accepts the other's request, or when each asks the other. There's at most one
 /// pending request with each person: a newer request from someone replaces their older one, the store keeps the newest
 /// ``Limits/maximumIncomingRequests`` from others, and a request expires after ``Limits/requestLifetime``. Declining is
-/// silent, and a copy of a request already handled changes nothing, so a request you declined doesn't come back when a
-/// transport delivers it again. Messages from someone you blocked are ignored.
+/// silent. Every message is applied once: a copy of one already handled, or one sent before the newest message from the
+/// same person, changes nothing, so a request you declined doesn't come back, and an old profile doesn't return, when a
+/// transport delivers a message again. Messages from someone you blocked are ignored.
+///
+/// Keep one store per file, in one process. The store reads its file once and keeps the state in memory, so two stores
+/// on one file, such as an app's and its extension's over a shared container, would overwrite each other's changes.
+/// Have an extension hand the messages it receives to the app, rather than open the store itself.
 ///
 /// Every call is atomic: none suspends while it works, and each saves the whole state before keeping it, so a failed
 /// save changes nothing. The state lives in one file of the file store. Every call can throw
@@ -50,12 +55,12 @@ public actor ContactStore {
     ///
     /// - Parameters:
     ///   - identity: Your identity. It signs your requests and acceptances, and opens what's sealed to you.
-    ///   - profile: What your requests and acceptances tell people about you. Change it with ``setProfile(_:)``. If its
-    ///     app data is too long, asking and accepting throw ``ContactsError/appDataTooLong`` until you do.
+    ///   - profile: What your requests and acceptances tell people about you. Change it with ``setProfile(_:)``.
     ///   - files: Where the state is kept, such as a `DiskFileStore` with data protection.
     ///   - path: The file the state lives in, within `files`. `"contacts"` by default.
     ///   - limits: How many requests and blocked identities the store keeps, and how long requests last.
-    ///   - now: The clock that dates requests, contacts and expirations.
+    ///   - now: The clock that dates requests, contacts and expirations. The system clock by default, a convenience;
+    ///     tests pass their own.
     public init(
         identity: Identity,
         profile: Profile = Profile(),
@@ -67,6 +72,7 @@ public actor ContactStore {
         precondition(limits.maximumIncomingRequests > 0, "A store must keep at least one incoming request")
         precondition(limits.maximumBlockedIDs >= 0, "A store can't keep a negative number of blocked IDs")
         precondition(limits.requestLifetime > .zero, "Requests must last some time")
+        precondition(limits.maximumClockSkew >= .zero, "A clock skew can't be negative")
         self.identity = identity
         self.profile = profile
         self.files = files
@@ -82,10 +88,7 @@ public actor ContactStore {
     // MARK: Your profile
 
     /// Sets what your requests and acceptances tell people about you from now on, including requests you send again.
-    ///
-    /// - Throws: ``ContactsError/appDataTooLong`` if its app data is longer than ``Profile/maximumAppDataLength``.
-    public func setProfile(_ profile: Profile) throws(ContactsError) {
-        try profile.checkShareable()
+    public func setProfile(_ profile: Profile) {
         self.profile = profile
     }
 
@@ -93,14 +96,14 @@ public actor ContactStore {
 
     /// Everything the store holds now.
     public func snapshot() throws -> Snapshot {
-        try state().snapshot
+        try state().snapshot(limits: limits)
     }
 
     /// The store's contents now, and again after every change, for as long as the stream is iterated.
     ///
     /// The stream holds only the newest snapshot a slow reader hasn't taken yet. It finishes when the store goes.
     public func updates() throws -> AsyncStream<Snapshot> {
-        let snapshot = try state().snapshot
+        let snapshot = try state().snapshot(limits: limits)
         let (stream, continuation) = AsyncStream.makeStream(of: Snapshot.self, bufferingPolicy: .bufferingNewest(1))
         let id = UUID()
         observers[id] = continuation
@@ -129,11 +132,16 @@ public actor ContactStore {
     /// Use it to add someone without a request, such as from an invite you trust, or to import contacts. To change a
     /// contact, use ``update(_:_:)``, which can't undo a change that arrives meanwhile.
     ///
+    /// A pending request with them ends, as they're a contact now, and they aren't told: their request waits no more,
+    /// and yours is settled when their acceptance comes. To answer their request, use ``acceptRequest(from:)`` instead,
+    /// which tells them.
+    ///
     /// - Throws: ``ContactsError/ownIdentity`` for your own identity.
     public func save(_ contact: Contact) throws {
         guard contact.id != identity.fingerprint else { throw ContactsError.ownIdentity }
         var state = try state()
         state.contacts[contact.id] = contact
+        state.endRequests(with: contact.id)
         try commit(state)
     }
 
@@ -158,56 +166,58 @@ public actor ContactStore {
     /// Removes the contact with `id`, and takes back a request you sent them. Removing an ID that isn't a contact does
     /// nothing.
     ///
-    /// They aren't told. A request from them later waits for your answer like anyone's.
+    /// They aren't told. A new request from them later waits for your answer like anyone's; a copy of a message they
+    /// sent before changes nothing.
     public func remove(_ id: Fingerprint) throws {
         var state = try state()
         guard state.contacts.removeValue(forKey: id) != nil else { return }
+        state.profileDates[id] = nil
         if let waiting = state.pendingRequest(with: id, direction: .outgoing) {
-            state.end(waiting, as: .cancelled)
+            state.end(waiting)
         }
         try commit(state)
     }
 
     // MARK: Requests
 
-    /// Asks the person with `publicIdentity` to become contacts, and returns the request to deliver to them.
+    /// Makes a request to become contacts with the person with `publicIdentity`, for you to deliver to them.
     ///
     /// If they've asked you already, this accepts their request instead: they become a contact, and the message is your
     /// acceptance. If you've asked them already, it's that request again, for when it may not have arrived.
     ///
     /// - Parameters:
     ///   - publicIdentity: Who to ask.
-    ///   - profile: What you know of them so far, such as the name a group shows for them, to show while the request
-    ///     waits. Their acceptance brings their own.
+    ///   - knownProfile: What you know of them so far, such as the name a group shows for them, to show while the
+    ///     request waits. Their acceptance brings their own.
     /// - Returns: The request, or your acceptance, to deliver to them.
-    /// - Throws: ``ContactsError/ownIdentity`` for your own identity, ``ContactsError/blocked`` if you blocked them,
-    ///   or ``ContactsError/appDataTooLong`` if your profile's app data is too long.
-    public func sendRequest(to publicIdentity: PublicIdentity, profile: Profile = Profile()) throws -> ContactMessage {
-        try ask(publicIdentity, knownProfile: profile, invite: nil, inPerson: false)
+    /// - Throws: ``ContactsError/ownIdentity`` for your own identity, or ``ContactsError/blocked`` if you blocked them.
+    public func makeRequest(
+        to publicIdentity: PublicIdentity,
+        knownProfile: Profile = Profile()
+    ) throws -> ContactMessage {
+        try ask(publicIdentity, knownProfile: knownProfile, invite: nil, inPerson: false)
     }
 
-    /// Asks the person whose invite you opened to become contacts, and returns the request to deliver to them.
+    /// Makes a request to become contacts with the person whose invite you opened, for you to deliver to them.
     ///
     /// The request carries the invite, so their store tells them it came with one of their invites, and their app may
-    /// accept it without asking. Otherwise it works like ``sendRequest(to:profile:)``; asking again with an invite your
-    /// waiting request didn't carry makes a new request that replaces it.
+    /// accept it without asking. Otherwise it works like ``makeRequest(to:knownProfile:)``; asking again with an invite
+    /// your waiting request didn't carry makes a new request that replaces it.
     ///
     /// - Parameters:
     ///   - invite: Their invite.
     ///   - inPerson: Whether you scanned the invite from their own screen, in person, which shows the keys are theirs:
     ///     the contact the request makes is verified. False by default.
     /// - Returns: The request, or your acceptance, to deliver to them.
-    /// - Throws: ``ContactsError/ownIdentity`` for your own invite, ``ContactsError/blocked`` if you blocked them, or
-    ///   ``ContactsError/appDataTooLong`` if your profile's app data is too long.
-    public func sendRequest(using invite: Invite, inPerson: Bool = false) throws -> ContactMessage {
+    /// - Throws: ``ContactsError/ownIdentity`` for your own invite, or ``ContactsError/blocked`` if you blocked them.
+    public func makeRequest(using invite: Invite, inPerson: Bool = false) throws -> ContactMessage {
         try ask(invite.publicIdentity, knownProfile: invite.profile, invite: invite, inPerson: inPerson)
     }
 
     /// Accepts the request `id`'s person sent you: they become a contact, and the reply tells them.
     ///
     /// - Returns: The contact, and your acceptance to deliver to them.
-    /// - Throws: ``ContactsError/notFound`` if no request from them is waiting, or ``ContactsError/appDataTooLong`` if
-    ///   your profile's app data is too long.
+    /// - Throws: ``ContactsError/notFound`` if no request from them is waiting.
     public func acceptRequest(from id: Fingerprint) throws -> (contact: Contact, reply: ContactMessage) {
         var state = try state()
         guard let request = state.pendingRequest(with: id, direction: .incoming) else { throw ContactsError.notFound }
@@ -225,7 +235,7 @@ public actor ContactStore {
     public func declineRequest(from id: Fingerprint) throws {
         var state = try state()
         guard let request = state.pendingRequest(with: id, direction: .incoming) else { throw ContactsError.notFound }
-        state.end(request, as: .declined)
+        state.end(request)
         try commit(state)
     }
 
@@ -236,7 +246,7 @@ public actor ContactStore {
     public func cancelRequest(to id: Fingerprint) throws {
         var state = try state()
         guard let request = state.pendingRequest(with: id, direction: .outgoing) else { throw ContactsError.notFound }
-        state.end(request, as: .cancelled)
+        state.end(request)
         try commit(state)
     }
 
@@ -247,12 +257,12 @@ public actor ContactStore {
     /// - Throws: ``ContactsError/authenticationFailed`` if it isn't sealed and signed for you by its sender;
     ///   ``ContactsError/malformedMessage`` if it doesn't parse; ``ContactsError/unsupportedVersion`` if a newer
     ///   version of this kit wrote it; or ``ContactsError/ownIdentity`` if you sent it.
-    public func receive(_ data: Data) throws -> ReceiveResult {
+    public func receive(_ data: Data) throws -> ReceivedChange {
         let message = try MessageContent.open(data, with: identity)
         guard message.sender.fingerprint != identity.fingerprint else { throw ContactsError.ownIdentity }
         var state = try state()
         let now = self.now()
-        let result: ReceiveResult
+        let result: ReceivedChange
         switch state.apply(message, ownIdentity: identity.publicIdentity, at: now, limits: limits) {
         case .requestReceived(let request):
             result = .requestReceived(request)
@@ -282,9 +292,7 @@ public actor ContactStore {
             guard state.blocked.count < limits.maximumBlockedIDs else { throw ContactsError.blockListFull }
             state.blocked.append(id)
         }
-        for request in state.requests where request.id == id {
-            state.end(request, as: .blocked)
-        }
+        state.endRequests(with: id)
         try commit(state)
     }
 
@@ -315,7 +323,7 @@ public actor ContactStore {
 
     // MARK: Messages
 
-    /// Asks `publicIdentity`'s person, accepts the request they sent, or repeats yours; see the `sendRequest` methods.
+    /// Asks `publicIdentity`'s person, accepts the request they sent, or repeats yours; see the `makeRequest` methods.
     private func ask(
         _ publicIdentity: PublicIdentity,
         knownProfile: Profile,
@@ -323,7 +331,6 @@ public actor ContactStore {
         inPerson: Bool
     ) throws -> ContactMessage {
         guard publicIdentity.fingerprint != identity.fingerprint else { throw ContactsError.ownIdentity }
-        try profile.checkShareable()
         var state = try state()
         guard !state.isBlocked(publicIdentity.fingerprint) else { throw ContactsError.blocked }
         let now = self.now()
@@ -332,14 +339,8 @@ public actor ContactStore {
         case .accepted(_, let requestID):
             message = try acceptance(of: requestID, to: publicIdentity, at: now)
         case .requestWaiting(let request):
-            message = try MessageContent(
-                kind: .request,
-                requestID: request.messageID,
-                sender: identity.publicIdentity,
-                date: request.sentDate,
-                profile: profile,
-                invite: request.invite
-            ).sealed(by: identity, to: publicIdentity)
+            message = try MessageContent.copy(of: request, from: identity.publicIdentity, profile: profile, at: now)
+                .sealed(by: identity, to: publicIdentity)
         }
         try commit(state)
         return message
@@ -347,15 +348,8 @@ public actor ContactStore {
 
     /// Your acceptance of the request `requestID`, for `recipient`, who sent it.
     private func acceptance(of requestID: UUID, to recipient: PublicIdentity, at now: Date) throws -> ContactMessage {
-        try profile.checkShareable()
-        return try MessageContent(
-            kind: .acceptance,
-            requestID: requestID,
-            sender: identity.publicIdentity,
-            date: RecordValue.truncated(now),
-            profile: profile,
-            invite: nil
-        ).sealed(by: identity, to: recipient)
+        try MessageContent.acceptance(of: requestID, from: identity.publicIdentity, profile: profile, at: now)
+            .sealed(by: identity, to: recipient)
     }
 
     // MARK: State
@@ -365,14 +359,14 @@ public actor ContactStore {
     private func state() throws -> ContactStoreState {
         let now = self.now()
         if var state = cachedState {
-            if state.prune(at: now, lifetime: limits.lifetime, maximumHandled: limits.maximumHandledRequests) {
+            if state.prune(at: now, limits: limits) {
                 cachedState = state
                 publish()
             }
             return state
         }
         var state = try files.load(path).map { try StoredContacts.decode($0) } ?? ContactStoreState()
-        _ = state.prune(at: now, lifetime: limits.lifetime, maximumHandled: limits.maximumHandledRequests)
+        _ = state.prune(at: now, limits: limits)
         cachedState = state
         return state
     }
@@ -388,7 +382,7 @@ public actor ContactStore {
     /// Sends the current state to every stream ``updates()`` made.
     private func publish() {
         guard !observers.isEmpty, let cachedState else { return }
-        let snapshot = cachedState.snapshot
+        let snapshot = cachedState.snapshot(limits: limits)
         for observer in observers.values {
             observer.yield(snapshot)
         }

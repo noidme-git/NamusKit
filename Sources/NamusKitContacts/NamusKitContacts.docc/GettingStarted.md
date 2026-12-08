@@ -16,13 +16,16 @@ import NamusKitIdentity
 let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "main")
 let contacts = ContactStore(
     identity: identity,
-    profile: Profile(name: "Ada", appData: mailboxAddress),
+    profile: try Profile(name: "Ada", appData: mailboxAddress),
     files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication)
 )
 
 var registry = Registry()
 contacts.register(into: &registry) // the app's data wipe empties the store
 ```
+
+Keep one store per file, in the app's process. An extension that receives messages hands them to the app rather than
+opening the store too, or the two would overwrite each other's changes.
 
 Show the contacts and requests, and keep showing them as they change:
 
@@ -54,13 +57,13 @@ message the store returns. If you scanned the code from their screen, say so: th
 verified.
 
 ```swift
-let invite = try links.decode(url)
-let request = try await contacts.sendRequest(using: invite, inPerson: true)
+let invite = try links.decode(url, at: .now)
+let request = try await contacts.makeRequest(using: invite, inPerson: true)
 try await transport.send(request.data, to: request.recipient)
 ```
 
 To ask someone you know only by their public identity, such as a group member, use
-``ContactStore/sendRequest(to:profile:)``.
+``ContactStore/makeRequest(to:knownProfile:)``.
 
 ## Receive and answer
 
@@ -70,8 +73,8 @@ someone you were asking, makes a contact. Deliver every reply the store hands ba
 ```swift
 switch try await contacts.receive(data) {
 case .requestReceived(let request):
-    if request.invite != nil {
-        // They used one of your invites, so they've seen it: accept without asking.
+    if let invite = request.invite, honouredInvites.contains(invite.id) {
+        // They used an invite you still honour: accept without asking.
         let (_, reply) = try await contacts.acceptRequest(from: request.id)
         try await transport.send(reply.data, to: reply.recipient)
     } else {
@@ -86,6 +89,17 @@ case .ignored:
     break
 }
 ```
+
+An invite works for anyone who holds it, as often as they like, until it expires, and a link can be forwarded or
+posted. So accept without asking only requests whose invite your app still honours: keep the IDs of the invites you
+made, mark one meant for a single use as used once it's been, and drop any the person takes back.
+
+A message that changed nothing comes back as `.ignored`, with the reason: a copy of one already handled, or sent before
+the newest from that person; from someone you blocked; dated too long ago, or too far ahead of the device's clock; or
+an acceptance of a request you never sent.
+
+A request that expires goes at the store's next call. Each snapshot's `nextExpirationDate` says when to call it, for
+example to refresh the list, so an expired request isn't shown.
 
 Answer a request with ``ContactStore/acceptRequest(from:)``, ``ContactStore/declineRequest(from:)``, which the sender
 isn't told about, or ``ContactStore/block(_:)``, after which their messages are ignored.

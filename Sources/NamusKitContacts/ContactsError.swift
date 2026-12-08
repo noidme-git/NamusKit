@@ -36,8 +36,11 @@ public enum ContactsError: Error, Sendable, Hashable {
     /// CryptoKit couldn't sign the invite. Not expected with a valid key.
     case signingFailed
 
-    /// The text is too long for a QR code, or Core Image couldn't draw the code, which isn't expected.
+    /// The text is too long for a QR code: more than about 2,300 bytes at error correction level M.
     case tooLongForQRCode
+
+    /// Core Image or Core Graphics couldn't draw the QR code, for example short of memory. Not expected.
+    case drawingFailed
 
     /// The identity is your own: you can't ask, accept, block or add yourself, and a message from yourself means
     /// nothing.

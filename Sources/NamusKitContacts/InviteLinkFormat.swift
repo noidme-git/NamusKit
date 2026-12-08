@@ -9,7 +9,7 @@ import NamusKitWire
 /// ```swift
 /// let links = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")
 /// let url = links.encode(invite)            // https://example.com/invite#AQ…
-/// let opened = try links.decode(url)        // signature and expiration date checked
+/// let opened = try links.decode(url, at: .now) // signature and expiration date checked
 /// ```
 ///
 /// Decoding reads only the format's own links. The scheme and host match in any case, as URLs allow; the path must
@@ -25,7 +25,7 @@ public struct InviteLinkFormat: Sendable, Hashable {
     /// The links' path, such as `/invite`, or empty.
     public let path: String
 
-    /// The longest link ``decode(_:now:)`` reads, in bytes of UTF-8: room for the largest invite, and a limit for
+    /// The longest link ``decode(_:at:)`` reads, in bytes of UTF-8: room for the largest invite, and a limit for
     /// whatever else is pasted or scanned.
     static let maximumLinkLength = 4_096
 
@@ -45,7 +45,7 @@ public struct InviteLinkFormat: Sendable, Hashable {
 
     /// The link that carries `invite`.
     public func encode(_ invite: Invite) -> URL {
-        guard let url = makeURL(fragment: Base64URL.encode(invite.encoded)) else {
+        guard let url = makeURL(fragment: Base64URL.encode(invite.rawRepresentation)) else {
             preconditionFailure("A valid scheme, host and path with a base64url fragment always make a URL")
         }
         return url
@@ -55,12 +55,12 @@ public struct InviteLinkFormat: Sendable, Hashable {
     ///
     /// - Parameters:
     ///   - url: A link opened, pasted or scanned.
-    ///   - now: The time to check the expiration date against; now by default.
+    ///   - date: The time to check the expiration date against, by the app's clock.
     /// - Throws: ``ContactsError/notAnInviteLink`` if `url` isn't one of this format's links;
     ///   ``ContactsError/malformedInvite`` if the invite in it doesn't parse; ``ContactsError/unsupportedVersion`` if
     ///   a newer version of this kit made it; ``ContactsError/authenticationFailed`` if it was changed or its signature
     ///   isn't its inviter's; and ``ContactsError/expired`` if its expiration date has passed.
-    public func decode(_ url: URL, now: Date = Date()) throws(ContactsError) -> Invite {
+    public func decode(_ url: URL, at date: Date) throws(ContactsError) -> Invite {
         guard url.absoluteString.utf8.count <= Self.maximumLinkLength,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               components.scheme?.lowercased() == scheme,
@@ -76,9 +76,7 @@ public struct InviteLinkFormat: Sendable, Hashable {
         } catch {
             throw .malformedInvite
         }
-        let invite = try Invite.decode(bytes)
-        guard !invite.isExpired(at: now) else { throw .expired }
-        return invite
+        return try Invite(rawRepresentation: bytes, at: date)
     }
 
     /// The link with this format's scheme, host and path, and `fragment`.

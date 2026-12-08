@@ -4,30 +4,30 @@ The bytes this kit writes, so other implementations can read and write them.
 
 ## Overview
 
-Invites and messages share one signed layout, built from standard parts: Ed25519 (RFC 8032) for signatures, HPKE
-(RFC 9180) through the Identity kit for sealing, unpadded base64url (RFC 4648 §5) for text, and SHA-512 (FIPS 180-4) for
-safety numbers.
+Invites, messages and safety numbers are built from standard parts: Ed25519 (RFC 8032) for signatures, HPKE (RFC 9180)
+through the Identity kit for sealing, unpadded base64url (RFC 4648 §5) for text, and SHA-512 (FIPS 180-4) for safety
+numbers.
 
-### Signed records
+### Fields
+
+The fields of invites and messages are TLV records: each is its tag, then its value's length, both unsigned LEB128
+varints, then the value. A tag appears at most once. Readers skip tags they don't know, so a newer writer can add
+fields; a change older readers must not miss takes a new version.
+
+Dates are whole seconds since 1970 as 8-byte big-endian signed integers. Names are UTF-8, at most 1,024 bytes, cleaned
+by the reader; app data is at most 1,024 bytes. Public identities are in their raw form from the Identity kit.
+
+### Invite
+
+At most 2,048 bytes, signed by the inviter:
 
 | Bytes | Content |
 |---|---|
 | 1 | format version: 1 |
 | 64 | the Ed25519 signature |
-| rest | the fields, as TLV records |
+| rest | the fields |
 
-Each record is its tag, then its value's length, both unsigned LEB128 varints, then the value. A tag appears at most
-once. Readers skip tags they don't know, so a newer writer can add fields; a change older readers must not miss takes a
-new version. The signature covers the format's ASCII label, the version byte, then the records, so a signature made for
-one format never checks out as another.
-
-Dates are whole seconds since 1970 as 8-byte big-endian signed integers. Names are UTF-8, at most 1,024 bytes, cleaned
-by the reader; app data is at most 1,024 bytes. Public identities and fingerprints are in their raw forms from the
-Identity kit.
-
-### Invite
-
-Signed records under the label `contact-invite-v1`, signed by the inviter, at most 2,048 bytes.
+The signature covers the ASCII label `contact-invite-v1`, the version byte, then the fields.
 
 | Tag | Field | Value |
 |---|---|---|
@@ -41,22 +41,25 @@ An invite link is the format's scheme, host and path, then `#` and the invite in
 
 ### Message
 
-Signed records under the label `contact-message-v1`, signed by the sender, then sealed to the recipient's public
-agreement key with associated data `contact-message-v1`. A sealed message is at most 8,192 bytes.
+The fields, sealed to the recipient with the Identity kit's signed sealing (`Identity.seal(_:to:authenticating:)`) and
+associated data `contact-message-v1`: the sender signs for that one recipient, and only the recipient can open it. A
+sealed message is at most 8,192 bytes.
 
 | Tag | Field | Value |
 |---|---|---|
 | 1 | kind | 1 byte: 1 for a request, 2 for an acceptance |
 | 2 | request identifier | 16 bytes: the request, or the one an acceptance accepts |
-| 3 | sender | the sender's public identity |
-| 4 | recipient | the recipient's fingerprint |
-| 5 | date | a date, by the sender's clock |
-| 6 | name | optional |
-| 7 | app data | optional |
-| 8 | invite | optional, requests only: the recipient's invite the request was made with |
+| 3 | date | a date, by the sender's clock: when the request or acceptance was made |
+| 4 | send date | a date, by the sender's clock: when this copy was sent, never before the date |
+| 5 | name | optional |
+| 6 | app data | optional |
+| 7 | invite | optional, requests only: the recipient's invite the request was made with |
 
-A reader accepts a message only if the signature is the sender's and the recipient is the reader. A kind it doesn't
-know comes from a newer version. The same sender and request identifier is the same request: a reader acts on it once.
+A kind a reader doesn't know comes from a newer version; an invite that doesn't parse is dropped, and the request stands
+without it. A request sent again keeps its identifier and date, and only its send date moves on. A reader applies each
+message once: the same sender, kind and request identifier is the same message, and from a contact, a copy sent no
+later than the newest message already applied from them changes nothing. An acceptance counts only if it names a
+request the reader sent its sender.
 
 ### Safety number
 
@@ -68,5 +71,6 @@ make 30 digits. The number is the two identities' digits ordered by fingerprint,
 ### Stored contacts
 
 A ``ContactStore`` keeps its state in one file: the format version as an unsigned LEB128 varint (1), then a JSON
-document with the contacts, the pending requests, the request messages already handled and the blocked fingerprints.
+document with the contacts, the pending requests, the messages already handled, the requests it sent and the blocked
+fingerprints.
 Readers ignore keys they don't know and leave out records whose keys don't parse.

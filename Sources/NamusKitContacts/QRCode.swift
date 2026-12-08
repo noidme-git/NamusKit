@@ -19,8 +19,9 @@ public struct QRCode: Sendable, Hashable {
     /// The width of the light margin around the code, in modules, as the QR code standard asks.
     static let quietZoneModules = 4
 
-    /// The largest module size ``image(moduleSize:)`` draws, in pixels: far more than a screen needs.
-    static let maximumModuleSize = 100
+    /// The widest image ``image(moduleSize:)`` draws, in pixels: far more than a screen needs, and at most 16 MB of
+    /// grey pixels, so even an app extension can afford it.
+    static let maximumImageSide = 4_096
 
     /// Creates a code that holds a link.
     public init(_ url: URL) {
@@ -34,13 +35,19 @@ public struct QRCode: Sendable, Hashable {
 
     /// The code drawn in black on white, with its light margin.
     ///
-    /// - Parameter moduleSize: The width of each module, the code's smallest square, in pixels: 1 to 100. 10 by
+    /// The image is at most 4,096 pixels square: a module size that would make it wider is reduced to the largest
+    /// that fits, so a long link can't make an image too large to hold in memory.
+    ///
+    /// - Parameter moduleSize: The width of each module, the code's smallest square, in pixels: at least 1. 10 by
     ///   default.
     /// - Returns: A grayscale image `(modules + 8) × moduleSize` pixels square.
-    /// - Throws: ``ContactsError/tooLongForQRCode`` if the text doesn't fit in a QR code at level M, about 2,300 bytes.
+    /// - Throws: ``ContactsError/tooLongForQRCode`` if the text doesn't fit in a QR code at level M, about 2,300 bytes,
+    ///   or ``ContactsError/drawingFailed`` if Core Image or Core Graphics can't draw it, which isn't expected.
     public func image(moduleSize: Int = 10) throws(ContactsError) -> CGImage {
-        precondition((1...Self.maximumModuleSize).contains(moduleSize), "A QR module must be 1 to 100 pixels")
-        return try Self.draw(Self.modules(of: payload), moduleSize: moduleSize)
+        precondition(moduleSize >= 1, "A QR module must be at least 1 pixel")
+        let modules = try Self.modules(of: payload)
+        let fittingModuleSize = Self.maximumImageSide / (modules.count + 2 * Self.quietZoneModules)
+        return try Self.draw(modules, moduleSize: min(moduleSize, fittingModuleSize))
     }
 
     /// The code's modules, row by row from the top, true for dark, without the margin.
@@ -53,7 +60,7 @@ public struct QRCode: Sendable, Hashable {
         // pixels back and find the code: the finder patterns fill three of its corners, so the dark pixels' bounds are
         // the code's own.
         let extent = output.extent.integral
-        guard let rendered = CIContext().createCGImage(output, from: extent) else { throw .tooLongForQRCode }
+        guard let rendered = CIContext().createCGImage(output, from: extent) else { throw .drawingFailed }
         let width = rendered.width
         let height = rendered.height
         var pixels = [UInt8](repeating: 255, count: width * height)
@@ -71,7 +78,7 @@ public struct QRCode: Sendable, Hashable {
             context.draw(rendered, in: CGRect(x: 0, y: 0, width: width, height: height))
             return true
         }
-        guard drew else { throw .tooLongForQRCode }
+        guard drew else { throw .drawingFailed }
         // A bitmap context's first row in memory is the image's top row.
         let isDark = { (row: Int, column: Int) in pixels[row * width + column] < 128 }
         let darkRows = (0..<height).filter { row in (0..<width).contains { isDark(row, $0) } }
@@ -79,7 +86,7 @@ public struct QRCode: Sendable, Hashable {
         guard let top = darkRows.first, let bottom = darkRows.last,
               let left = darkColumns.first, let right = darkColumns.last,
               bottom - top == right - left else {
-            throw .tooLongForQRCode
+            throw .drawingFailed
         }
         return (top...bottom).map { row in (left...right).map { column in isDark(row, column) } }
     }
@@ -112,7 +119,7 @@ public struct QRCode: Sendable, Hashable {
                   shouldInterpolate: false,
                   intent: .defaultIntent
               ) else {
-            throw .tooLongForQRCode
+            throw .drawingFailed
         }
         return image
     }

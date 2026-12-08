@@ -38,16 +38,25 @@ enum NameCleaning {
     /// conjuncts and emoji sequences join with.
     private static let joiners: Set<UInt32> = [0x200C, 0x200D]
 
+    /// The black flag that starts an emoji tag sequence, such as the flags of England, Scotland and Wales.
+    private static let tagSequenceBase: UInt32 = 0x1F3F4
+
+    /// The tag characters, format characters an emoji tag sequence spells its region with.
+    private static let tags: ClosedRange<UInt32> = 0xE0020...0xE007F
+
+    /// The cancel tag, which ends an emoji tag sequence.
+    private static let cancelTag: UInt32 = 0xE007F
+
     /// `name` made safe to show, or nil when nothing is left.
     ///
-    /// The name is put in canonical composed form (NFC); any run of whitespace, line breaks included, becomes one
-    /// space, and none is left at either end; control characters, format characters other than the two joiners, and
-    /// the characters in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks;
-    /// and the name is cut to ``maximumCharacterCount`` characters and ``maximumByteCount`` bytes, never inside a
-    /// character.
+    /// Any run of whitespace, line breaks included, becomes one space, and none is left at either end; control
+    /// characters, format characters other than the two joiners and an emoji tag sequence's tags, and the characters
+    /// in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks. Only then is the
+    /// name put in canonical composed form (NFC), so characters a hidden one kept apart compose; and last it's cut to
+    /// ``maximumCharacterCount`` characters and ``maximumByteCount`` bytes, never inside a character.
     static func clean(_ name: String?) -> String? {
         guard let name else { return nil }
-        let cleaned = cut(String(visibleScalars(of: name.precomposedStringWithCanonicalMapping)))
+        let cleaned = cut(String(visibleScalars(of: name)).precomposedStringWithCanonicalMapping)
         return cleaned.isEmpty ? nil : cleaned
     }
 
@@ -56,13 +65,19 @@ enum NameCleaning {
         var kept = String.UnicodeScalarView()
         var marks = 0
         var spacePending = false
+        var inTagSequence = false
         for scalar in name.unicodeScalars {
+            let isTag = tags.contains(scalar.value)
+            // Tags count only straight after the black flag or another tag of its sequence, up to the cancel tag.
+            defer {
+                inTagSequence = scalar.value == tagSequenceBase || (inTagSequence && isTag && scalar.value != cancelTag)
+            }
             if scalar.properties.isWhitespace {
                 spacePending = !kept.isEmpty
                 marks = 0
                 continue
             }
-            if isHidden(scalar) { continue }
+            if isTag ? !inTagSequence : isHidden(scalar) { continue }
             if isCombiningMark(scalar) {
                 marks += 1
                 if marks > maximumMarksPerCharacter { continue }

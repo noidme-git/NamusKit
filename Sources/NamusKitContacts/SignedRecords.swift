@@ -2,8 +2,8 @@ import Foundation
 import NamusKitIdentity
 import NamusKitWire
 
-/// The signed layout invites and messages share: a format-version byte, a 64-byte Ed25519 signature, then the fields
-/// as TLV records, each tag and length a LEB128 varint.
+/// The signed layout of invites: a format-version byte, a 64-byte Ed25519 signature, then the fields as TLV records
+/// (see ``RecordFields``).
 ///
 /// The signature covers the format's label, the version byte and the records, so a signature made for one format
 /// never checks out as another. A reader skips fields it doesn't know, which the signature still covers, so a newer
@@ -14,9 +14,6 @@ struct SignedRecords {
 
     /// The length of an Ed25519 signature.
     static let signatureLength = 64
-
-    /// How the fields are laid out.
-    static let recordFormat = TLVFormat(tag: .leb128, length: .leb128)
 
     /// The label the signature starts with, naming the format.
     let label: Data
@@ -30,13 +27,7 @@ struct SignedRecords {
     ///
     /// - Throws: ``ContactsError/signingFailed`` if CryptoKit can't sign, which isn't expected.
     func encode(_ records: [TLVRecord], signedWith signingKey: SigningKey) throws(ContactsError) -> Data {
-        let body: Data
-        do {
-            body = try Self.recordFormat.encode(records)
-        } catch {
-            // LEB128 tags and lengths fit any record a Data can hold.
-            preconditionFailure("TLV records with LEB128 tags and lengths always encode")
-        }
+        let body = RecordFields.encode(records)
         let signature: Signature
         do {
             signature = try signingKey.signature(for: signedBytes(body: body))
@@ -64,7 +55,7 @@ struct SignedRecords {
         let body = Data(bytes.dropFirst(1 + Self.signatureLength))
         let records: [TLVRecord]
         do {
-            records = try Self.recordFormat.decode(body)
+            records = try RecordFields.format.decode(body)
         } catch {
             throw malformed
         }
@@ -99,10 +90,34 @@ struct SignedRecords {
 }
 
 /// The fields of a run of TLV records, by tag: each tag at most once, as two values for one field would be ambiguous.
-/// Tags no reader asks for are skipped.
+/// Tags no reader asks for are skipped. Each tag and length is an unsigned LEB128 varint.
 struct RecordFields {
+    /// How the records are laid out.
+    static let format = TLVFormat(tag: .leb128, length: .leb128)
+
     private let values: [UInt64: Data]
     private let malformed: ContactsError
+
+    /// `records` as bytes.
+    static func encode(_ records: [TLVRecord]) -> Data {
+        do {
+            return try format.encode(records)
+        } catch {
+            // LEB128 tags and lengths fit any record a Data can hold.
+            preconditionFailure("TLV records with LEB128 tags and lengths always encode")
+        }
+    }
+
+    /// Reads the records in `bytes`, throwing `malformed` if they don't parse or a tag appears twice.
+    init(decoding bytes: Data, malformed: ContactsError) throws(ContactsError) {
+        let records: [TLVRecord]
+        do {
+            records = try Self.format.decode(bytes)
+        } catch {
+            throw malformed
+        }
+        try self.init(records, malformed: malformed)
+    }
 
     /// Reads `records`, throwing `malformed` if a tag appears twice.
     init(_ records: [TLVRecord], malformed: ContactsError) throws(ContactsError) {
@@ -119,6 +134,11 @@ struct RecordFields {
         guard let value = values[tag] else { return nil }
         guard value.count <= maximumLength else { throw malformed }
         return value
+    }
+
+    /// The value under `tag`, however long, or nil when there's none: for a field whose own reader limits its length.
+    func unlimitedData(_ tag: UInt64) -> Data? {
+        values[tag]
     }
 
     /// The value under `tag`.

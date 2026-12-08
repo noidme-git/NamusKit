@@ -49,23 +49,21 @@ enum StoredContacts {
     struct Document: Codable {
         var contacts: [StoredContact]
         var requests: [StoredRequest]
-        var handled: [StoredHandledRequest]
+        var handled: [StoredMessage]
+        var sent: [StoredSentRequest]
         var blocked: [Data]
 
         init(_ state: ContactStoreState) {
             contacts = state.contacts.values
                 .sorted { ($0.dateAdded, $0.id) < ($1.dateAdded, $1.id) }
-                .map(StoredContact.init)
+                .map { StoredContact($0, profileDate: state.profileDates[$0.id]) }
             requests = state.requests.map(StoredRequest.init)
             handled = state.handled
-                .map { key, forgetDate in
-                    StoredHandledRequest(
-                        sender: key.sender.rawRepresentation,
-                        messageID: key.messageID,
-                        forgetDate: forgetDate
-                    )
-                }
-                .sorted { ($0.forgetDate, $0.messageID.uuidString) < ($1.forgetDate, $1.messageID.uuidString) }
+                .map { StoredMessage(key: $0.key, forgetDate: $0.value) }
+                .sorted { ($0.forgetDate, $0.requestID.uuidString) < ($1.forgetDate, $1.requestID.uuidString) }
+            sent = state.sent
+                .map { StoredSentRequest(key: $0.key, request: $0.value) }
+                .sorted { ($0.messageDate, $0.requestID.uuidString) < ($1.messageDate, $1.requestID.uuidString) }
             blocked = state.blocked.map(\.rawRepresentation)
         }
 
@@ -75,13 +73,19 @@ enum StoredContacts {
             for record in contacts {
                 guard let contact = record.contact else { continue }
                 state.contacts[contact.id] = contact
+                state.profileDates[contact.id] = record.profileDate
             }
             // At most one pending request with each person, as the store keeps them.
             var requestIDs = Set<Fingerprint>()
             state.requests = requests.compactMap(\.request).filter { requestIDs.insert($0.id).inserted }
             for record in handled {
-                guard let sender = try? Fingerprint(rawRepresentation: record.sender) else { continue }
-                state.handled[.init(sender: sender, messageID: record.messageID)] = record.forgetDate
+                guard let key = record.key else { continue }
+                state.handled[key] = record.forgetDate
+            }
+            for record in sent {
+                guard let person = try? Fingerprint(rawRepresentation: record.recipient) else { continue }
+                let key = ContactStoreState.MessageKey(person: person, kind: .request, requestID: record.requestID)
+                state.sent[key] = .init(messageDate: record.messageDate, isAnswered: record.isAnswered)
             }
             var blockedKeys = Set<Fingerprint>()
             state.blocked = blocked.compactMap { try? Fingerprint(rawRepresentation: $0) }
@@ -98,14 +102,17 @@ enum StoredContacts {
         var nickname: String?
         var isVerified: Bool
         var dateAdded: Date
+        /// When the message their profile came in was sent, by their clock; nil if it didn't come in one.
+        var profileDate: Date?
 
-        init(_ contact: Contact) {
+        init(_ contact: Contact, profileDate: Date?) {
             publicIdentity = contact.publicIdentity.rawRepresentation
             name = contact.profile.name
             appData = contact.profile.appData
             nickname = contact.nickname
             isVerified = contact.isVerified
             dateAdded = contact.dateAdded
+            self.profileDate = profileDate
         }
 
         /// The contact, or nil if its public identity doesn't parse.
@@ -113,7 +120,7 @@ enum StoredContacts {
             guard let identity = try? PublicIdentity(rawRepresentation: publicIdentity) else { return nil }
             return Contact(
                 publicIdentity: identity,
-                profile: Profile(name: name, appData: appData),
+                profile: Profile(stored: name, appData: appData),
                 nickname: nickname,
                 isVerified: isVerified,
                 dateAdded: dateAdded
@@ -132,7 +139,8 @@ enum StoredContacts {
         /// The invite's signed bytes.
         var invite: Data?
         var messageID: UUID
-        var sentDate: Date
+        var messageDate: Date
+        var sendDate: Date
         var verifiesContact: Bool
 
         init(_ request: ContactRequest) {
@@ -141,9 +149,10 @@ enum StoredContacts {
             name = request.profile.name
             appData = request.profile.appData
             date = request.date
-            invite = request.invite?.encoded
+            invite = request.invite?.rawRepresentation
             messageID = request.messageID
-            sentDate = request.sentDate
+            messageDate = request.messageDate
+            sendDate = request.sendDate
             verifiesContact = request.verifiesContact
         }
 
@@ -160,20 +169,61 @@ enum StoredContacts {
             return ContactRequest(
                 direction: direction,
                 publicIdentity: identity,
-                profile: Profile(name: name, appData: appData),
+                profile: Profile(stored: name, appData: appData),
                 date: date,
                 invite: invite.flatMap { try? Invite.decode($0) },
                 messageID: messageID,
-                sentDate: sentDate,
+                messageDate: messageDate,
+                sendDate: sendDate,
                 verifiesContact: verifiesContact
             )
         }
     }
 
-    /// A request message already handled.
-    struct StoredHandledRequest: Codable {
+    /// A message already handled.
+    struct StoredMessage: Codable {
+        /// Who sent it.
         var sender: Data
-        var messageID: UUID
+        /// 1 for a request, 2 for an acceptance.
+        var kind: UInt8
+        var requestID: UUID
         var forgetDate: Date
+
+        init(key: ContactStoreState.MessageKey, forgetDate: Date) {
+            sender = key.person.rawRepresentation
+            kind = key.kind.rawValue
+            requestID = key.requestID
+            self.forgetDate = forgetDate
+        }
+
+        /// The message, or nil if its sender or kind doesn't parse.
+        var key: ContactStoreState.MessageKey? {
+            guard let sender = try? Fingerprint(rawRepresentation: sender),
+                  let kind = MessageContent.Kind(rawValue: kind) else { return nil }
+            return ContactStoreState.MessageKey(person: sender, kind: kind, requestID: requestID)
+        }
+    }
+
+    /// A request this store sent.
+    struct StoredSentRequest: Codable {
+        var recipient: Data
+        var requestID: UUID
+        var messageDate: Date
+        var isAnswered: Bool
+
+        init(key: ContactStoreState.MessageKey, request: ContactStoreState.SentRequest) {
+            recipient = key.person.rawRepresentation
+            requestID = key.requestID
+            messageDate = request.messageDate
+            isAnswered = request.isAnswered
+        }
+    }
+}
+
+extension Profile {
+    /// A profile as the file holds it. App data longer than a profile holds, which only a damaged file has, is left
+    /// out.
+    init(stored name: String?, appData: Data?) {
+        self.init(name: name, checkedAppData: appData.flatMap { $0.count <= Self.maximumAppDataLength ? $0 : nil })
     }
 }
