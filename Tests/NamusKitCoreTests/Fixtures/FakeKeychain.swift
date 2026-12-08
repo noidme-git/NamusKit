@@ -5,7 +5,13 @@ import Synchronization
 
 /// Stands in for the keychain: keeps generic-password items in memory, answers with the statuses the `SecItem`
 /// functions give, records what every call asked for, and fails on demand. Tests never touch the real keychain.
+///
+/// Access groups work as `SecItem.h` describes: an add that names no group puts the item in the app's default group,
+/// and a read, update or delete that names none reaches the matching items in every group.
 final class FakeKeychain: KeychainCalls {
+    /// The group an add that names none puts its item in, as the app's default access group.
+    static let defaultAccessGroup = "TEAMID.com.example.app"
+
     enum Call: Sendable, Equatable {
         case copyMatching, add, update, delete
     }
@@ -32,7 +38,7 @@ final class FakeKeychain: KeychainCalls {
 
     private struct ItemKey: Hashable {
         var service: String
-        var accessGroup: String?
+        var accessGroup: String
         var account: String
     }
 
@@ -88,13 +94,19 @@ final class FakeKeychain: KeychainCalls {
     }
 
     /// Puts an item in place, as an earlier save would have.
-    func insert(_ data: Data, service: String, accessGroup: String? = nil, account: String, accessible: String? = nil) {
+    func insert(
+        _ data: Data,
+        service: String,
+        accessGroup: String = FakeKeychain.defaultAccessGroup,
+        account: String,
+        accessible: String? = nil
+    ) {
         let key = ItemKey(service: service, accessGroup: accessGroup, account: account)
         state.withLock { $0.items[key] = Item(data: data, accessible: accessible) }
     }
 
-    /// The item saved under `account`, or nil.
-    func item(service: String, accessGroup: String? = nil, account: String) -> Item? {
+    /// The item saved under `account` in `accessGroup`, or nil.
+    func item(service: String, accessGroup: String = FakeKeychain.defaultAccessGroup, account: String) -> Item? {
         let key = ItemKey(service: service, accessGroup: accessGroup, account: account)
         return state.withLock { $0.items[key] }
     }
@@ -110,7 +122,7 @@ final class FakeKeychain: KeychainCalls {
                 state.readsSomethingOtherThanData = false
                 return .somethingOtherThanData
             }
-            guard let key = Self.itemKey(for: request), let item = state.items[key] else {
+            guard let item = state.items.first(where: { Self.matches($0.key, request) })?.value else {
                 return .status(errSecItemNotFound)
             }
             return .data(item.data)
@@ -127,7 +139,11 @@ final class FakeKeychain: KeychainCalls {
         return state.withLock { state in
             state.requests.append(request)
             if let status = state.takeFailure(for: .add) { return status }
-            guard let key = Self.itemKey(for: request), let data = request.value else { return errSecParam }
+            guard let service = request.service, let account = request.account, let data = request.value else {
+                return errSecParam
+            }
+            let group = request.accessGroup ?? Self.defaultAccessGroup
+            let key = ItemKey(service: service, accessGroup: group, account: account)
             if let racingItem = state.racingWriterItem {
                 state.racingWriterItem = nil
                 state.items[key] = racingItem
@@ -145,14 +161,17 @@ final class FakeKeychain: KeychainCalls {
         return state.withLock { state in
             state.requests.append(request)
             if let status = state.takeFailure(for: .update) { return status }
-            guard let key = Self.itemKey(for: request), var item = state.items[key] else { return errSecItemNotFound }
-            if let data = request.value {
-                item.data = data
+            // `SecItemUpdate` changes every item the query matches.
+            let matching = state.items.keys.filter { Self.matches($0, request) }
+            guard !matching.isEmpty else { return errSecItemNotFound }
+            for key in matching {
+                if let data = request.value {
+                    state.items[key]?.data = data
+                }
+                if let accessible = request.accessible {
+                    state.items[key]?.accessible = accessible
+                }
             }
-            if let accessible = request.accessible {
-                item.accessible = accessible
-            }
-            state.items[key] = item
             return errSecSuccess
         }
     }
@@ -162,11 +181,7 @@ final class FakeKeychain: KeychainCalls {
         return state.withLock { state in
             state.requests.append(request)
             if let status = state.takeFailure(for: .delete) { return status }
-            let matching = state.items.keys.filter { key in
-                key.service == request.service
-                    && key.accessGroup == request.accessGroup
-                    && (request.account == nil || key.account == request.account)
-            }
+            let matching = state.items.keys.filter { Self.matches($0, request) }
             guard !matching.isEmpty else { return errSecItemNotFound }
             for key in matching {
                 state.items[key] = nil
@@ -192,8 +207,11 @@ final class FakeKeychain: KeychainCalls {
         )
     }
 
-    private static func itemKey(for request: Request) -> ItemKey? {
-        guard let service = request.service, let account = request.account else { return nil }
-        return ItemKey(service: service, accessGroup: request.accessGroup, account: account)
+    /// Whether a query reaches an item: the same service, the query's group or any group when it names none, and the
+    /// query's account or any account when it names none.
+    private static func matches(_ key: ItemKey, _ request: Request) -> Bool {
+        key.service == request.service
+            && (request.accessGroup == nil || key.accessGroup == request.accessGroup)
+            && (request.account == nil || key.account == request.account)
     }
 }

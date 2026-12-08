@@ -2,6 +2,21 @@ import Foundation
 import Testing
 @testable import NamusKitCore
 
+/// Code that logs, written the way the kits are: it takes a log, silent by default, and writes under its own category.
+struct Uploader {
+    private let log: Log
+
+    init(log: Log = .disabled) {
+        var log = log
+        log.category = "uploads"
+        self.log = log
+    }
+
+    func upload(_ count: Int) {
+        log.info("Uploaded \(count) files")
+    }
+}
+
 struct LogTests {
     let sink = InMemoryLogSink()
 
@@ -86,6 +101,34 @@ struct LogTests {
     @Test func identifiersAreHiddenWithoutARedactor() {
         makeLog().info("Synced for \(redacted: "peer-42")")
         #expect(sink.entries.map(\.message) == ["Synced for <redacted>"])
+    }
+
+    // MARK: Taking a log
+
+    @Test func theDisabledLogNeverBuildsItsMessages() {
+        let built = Counter()
+        func message() -> LogMessage {
+            built.increment()
+            return "expensive"
+        }
+        Log.disabled.error(message())
+        Log.disabled.log(level: .error, message())
+        #expect(built.value == 0)
+    }
+
+    @Test func aCopyOfTheDisabledLogStaysSilentWhateverItsLevel() {
+        let built = Counter()
+        var log = Log.disabled
+        log.category = "sync"
+        log.minimumLevel = .debug
+        log.debug("\(built.incremented())")
+        #expect(built.value == 0)
+    }
+
+    @Test func codeGivenALogWritesUnderItsOwnCategoryThroughTheAppsSink() {
+        Uploader(log: makeLog()).upload(3)
+        let expected = LogEntry(level: .info, category: "uploads", message: "Uploaded 3 files", date: fixedDate)
+        #expect(sink.entries == [expected])
     }
 
     @Test func eachEntryIsDatedWhenItIsWritten() {
