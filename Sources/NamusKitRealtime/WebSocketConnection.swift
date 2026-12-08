@@ -79,7 +79,7 @@ public actor WebSocketConnection {
     /// Sockets handed over from, still delivering what the server sent them.
     var draining: [UInt64: Link] = [:]
     /// Messages waiting to be written.
-    var outbox: Outbox
+    var outbox: Outbox<Outgoing>
     /// The message being written now.
     var write: Write?
     /// Follows the network path while the connection runs.
