@@ -12,6 +12,10 @@ enum StubReply: Sendable {
 
     /// No answer at all until the request is cancelled.
     case hang
+
+    /// A 302 (Found) to `location`: the session asks the client's redirect guard how to follow it, then sends the
+    /// request it gives to `location`, whose own stub server answers.
+    case redirect(location: URL)
 }
 
 /// A request as the stub server saw it.
@@ -93,6 +97,11 @@ final class StubServer: Sendable {
         }
     }
 
+    /// Adds `reply` after the replies still to give, for a reply that needs the server's own URL.
+    func queue(_ reply: StubReply) {
+        state.withLock { $0.replies.append(reply) }
+    }
+
     /// The requests the server has seen, in order.
     var requests: [SeenRequest] {
         state.withLock { $0.requests }
@@ -163,6 +172,16 @@ final class StubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(code))
         case .hang:
             break
+        case .redirect(let location):
+            let fields = ["Location": location.absoluteString]
+            let response = HTTPURLResponse(url: url, statusCode: 302, httpVersion: "HTTP/1.1", headerFields: fields)
+            guard let response else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+                return
+            }
+            var redirected = request
+            redirected.url = location
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
         }
     }
 

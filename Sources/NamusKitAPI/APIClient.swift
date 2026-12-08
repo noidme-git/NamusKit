@@ -8,8 +8,11 @@ import NamusKitCore
 /// request through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send
 /// it again and how long to wait first. A 2xx answer is decoded as the endpoint's response.
 ///
-/// Credentials never follow a redirect to another origin: the `Authorization`, `Proxy-Authorization` and `Cookie`
-/// headers are dropped from it, and a redirect from `https` to plain `http` isn't followed at all.
+/// When an answer redirects a request to another origin, only the header fields that describe the content asked for
+/// go with it: `Accept`, `Accept-Encoding`, `Accept-Language`, `Content-Encoding`, `Content-Language`,
+/// `Content-Type`, `Range`, `User-Agent` and the conditional `If-` fields. Credentials, cookies, signatures, keys and
+/// every other field stay with the origin they were meant for, and a redirect from `https` to plain `http` isn't
+/// followed at all.
 ///
 /// ```swift
 /// let client = APIClient(

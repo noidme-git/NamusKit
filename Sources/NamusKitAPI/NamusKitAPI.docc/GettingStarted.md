@@ -97,7 +97,10 @@ let client = APIClient(
 )
 ```
 
-Credentials never follow a redirect to another origin.
+When the server redirects a request to another origin, only the header fields that describe the content asked for,
+such as `Accept` and `Content-Type`, go with it. Credentials, signatures, keys and every other field stay behind, and a
+redirect from `https` to `http` isn't followed. Keep credentials in middleware rather than in a session's
+`httpAdditionalHeaders`, which the session sends with every request.
 
 ## Hide the device's address
 
