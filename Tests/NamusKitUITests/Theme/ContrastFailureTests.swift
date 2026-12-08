@@ -42,11 +42,11 @@ struct ContrastFailureTests {
         #expect(failures.contains { $0.foregroundRole == "warning.text" && $0.backgroundRole == "warning.surface" })
     }
 
-    @Test("Tertiary text needs only the non-text minimum")
-    func tertiaryNeedsLess() {
+    @Test("The icon colour needs only the non-text minimum")
+    func iconNeedsLess() {
         var palette = readable
-        palette.tertiaryText = 0x727272
-        let ratio = palette.tertiaryText.contrastRatio(with: palette.fill)
+        palette.icon = 0x727272
+        let ratio = palette.icon.contrastRatio(with: palette.fill)
         #expect(ratio > 3)
         #expect(ratio < 4.5)
         #expect(palette.contrastFailures().isEmpty)
@@ -59,7 +59,7 @@ struct ContrastFailureTests {
         #expect(palette.contrastFailures(at: .standard).isEmpty)
         let failures = palette.contrastFailures(at: .increased)
         #expect(failures.contains { $0.foregroundRole == "secondaryText" && $0.requirement == .enhancedText })
-        #expect(failures.contains { $0.foregroundRole == "tertiaryText" && $0.requirement == .enhancedLargeText })
+        #expect(failures.contains { $0.foregroundRole == "icon" && $0.requirement == .enhancedLargeText })
     }
 
     @Test("A failure reads as roles, colours, its ratio and the requirement")

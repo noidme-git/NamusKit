@@ -4,7 +4,7 @@ import Foundation
 ///
 /// The surfaces are the system's neutral greys, or a faint wash of the accent's hue. Each tone takes its seed colour
 /// as its fill, moved only as far as its content colour needs, and derives a quiet surface and a text colour from the
-/// same hue. Text colours start from a grey and move darker (light) or lighter (dark) until they read on every
+/// same hue. Text and icon colours start from a grey and move darker (light) or lighter (dark) until they read on every
 /// surface, fill and tone surface. Targets carry a small margin over WCAG's minimums, so other tools' rounding agrees.
 enum PaletteGenerator {
     /// The margin each target carries over its WCAG minimum.
@@ -56,7 +56,7 @@ enum PaletteGenerator {
                 ? readable(lightness: isDark ? 0.96 : 0.17, chroma: isDark ? 0.006 : 0.012, reaching: text)
                 : (isDark ? .white : .black),
             secondaryText: readable(lightness: isDark ? 0.76 : 0.52, chroma: isDark ? 0.018 : 0.022, reaching: text),
-            tertiaryText: readable(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018, reaching: nonText),
+            icon: readable(lightness: isDark ? 0.62 : 0.64, chroma: isDark ? 0.016 : 0.018, reaching: nonText),
             accent: accent,
             success: success,
             warning: warning,

@@ -35,9 +35,9 @@ public struct ContrastFailure: Sendable, Hashable, CustomStringConvertible {
 extension Palette where Value == SRGBColor {
     /// The pairs of this palette that read with less contrast than they need.
     ///
-    /// Every text colour is checked on every background, surface, fill and tone surface; each tone's text on the
-    /// neutral surfaces and its own surface; and each tone's content on its fill. Text needs 4.5:1 and
-    /// ``tertiaryText`` 3:1, or 7:1 and 4.5:1 for a palette made for increased contrast.
+    /// Every text colour and ``icon`` are checked on every background, surface, fill and tone surface; each tone's
+    /// text on the neutral surfaces and its own surface; and each tone's content on its fill. Text needs 4.5:1 and
+    /// ``icon`` 3:1, or 7:1 and 4.5:1 for a palette made for increased contrast.
     ///
     /// - Parameter contrast: The contrast the palette is meant for.
     /// - Returns: The failing pairs, or an empty array when every pair reads.
@@ -61,7 +61,7 @@ extension Palette where Value == SRGBColor {
         for surface in neutralSurfaces + toneSurfaces {
             pairs.append(ContrastPair(RoleColor("primaryText", primaryText), on: surface, needs: text))
             pairs.append(ContrastPair(RoleColor("secondaryText", secondaryText), on: surface, needs: text))
-            pairs.append(ContrastPair(RoleColor("tertiaryText", tertiaryText), on: surface, needs: nonText))
+            pairs.append(ContrastPair(RoleColor("icon", icon), on: surface, needs: nonText))
         }
         for tone in Tone.allCases {
             let colors = self[tone]

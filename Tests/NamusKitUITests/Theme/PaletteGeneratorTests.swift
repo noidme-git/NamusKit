@@ -38,7 +38,7 @@ struct PaletteGeneratorTests {
     @Test("The neutral text colours are true greys", arguments: Appearance.allCases)
     func neutralGreys(appearance: Appearance) {
         let palette = Theme.standard.palette(for: appearance)
-        for grey in [palette.primaryText, palette.secondaryText, palette.tertiaryText] {
+        for grey in [palette.primaryText, palette.secondaryText, palette.icon] {
             #expect(grey.red == grey.green && grey.green == grey.blue, "\(grey) in \(appearance)")
         }
     }
@@ -122,7 +122,7 @@ struct PaletteGeneratorTests {
             for surface in surfaces + [palette.fill] {
                 #expect(palette.secondaryText.contrastRatio(with: surface) >= 7)
                 #expect(palette.accent.text.contrastRatio(with: surface) >= 7)
-                #expect(palette.tertiaryText.contrastRatio(with: surface) >= 4.5)
+                #expect(palette.icon.contrastRatio(with: surface) >= 4.5)
             }
             #expect(palette.accent.onFill.contrastRatio(with: palette.accent.fill) >= 7)
         }
