@@ -51,7 +51,8 @@ struct MeshTests {
         await meshA.start()
         await meshB.start()
 
-        let state = try #require(await waitForPeers(1, of: meshB))
+        // The announce can come a moment before the proof that ties the link to Alice.
+        let state = try #require(await first(in: meshB.stateUpdates()) { $0.neighbors.count == 1 })
         #expect(state.isRunning)
         #expect(state.isScanning)
         #expect(state.availability == .available)
