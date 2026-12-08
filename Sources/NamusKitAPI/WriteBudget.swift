@@ -1,7 +1,7 @@
 /// Paces writes to a server that limits how fast a client may write: a token bucket.
 ///
-/// The budget starts full, with ``burst`` writes that can go at once, and refills by ``perSecond`` writes each second,
-/// never above the burst. ``acquire(_:)`` takes one write from it, waiting until there is one.
+/// The budget starts full, with ``burst`` writes that can go at once, and refills by ``refillPerSecond`` writes each
+/// second, never above the burst. ``acquire(_:)`` takes one write from it, waiting until there is one.
 ///
 /// When writes wait, the most urgent go first, and writes of one priority go in the order they came. A priority can
 /// also leave part of the budget for more urgent writes, so that a message the user just typed goes at once even
@@ -9,10 +9,13 @@
 ///
 /// Servers often count writes per network address, so other devices behind the same address spend the same budget.
 /// When a server refuses a write as too many, call ``exhaust(for:)``: its count is ahead of the client's.
-/// ``APIClient`` does this itself for the writes it paces.
+///
+/// ``APIClient`` paces the endpoints that are writes (see ``Endpoint/isWrite``) and does all of this itself. It takes
+/// a write for every request that reaches the server, one a middleware sends again included, and gives back a write
+/// whose request never left the device.
 ///
 /// ```swift
-/// let budget = WriteBudget(burst: 30, perSecond: 1.5, reserves: [.low: 10])
+/// let budget = WriteBudget(burst: 30, refillPerSecond: 1.5, reserves: [.low: 10])
 /// try await budget.acquire(.high)
 /// ```
 public actor WriteBudget {
@@ -31,13 +34,18 @@ public actor WriteBudget {
     /// How many writes can go at once when the budget is full.
     public nonisolated let burst: Int
 
-    /// How many writes the budget refills by each second.
-    public nonisolated let perSecond: Double
+    /// How many writes are added back to the budget each second.
+    public nonisolated let refillPerSecond: Double
 
     private struct Waiter {
         let id: UInt64
         let priority: Priority
         let continuation: CheckedContinuation<Bool, Never>
+    }
+
+    private struct WaiterWatcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
     }
 
     /// A hair under a whole write counts as one: refills are counted in floating point.
@@ -49,6 +57,7 @@ public actor WriteBudget {
     private var refilledAt: Duration
     private var heldUntil: Duration?
     private var waiters: [Waiter] = []
+    private var waiterWatchers: [WaiterWatcher] = []
     private var lastWaiterID: UInt64 = 0
     private var timer: Task<Void, Never>?
 
@@ -56,26 +65,33 @@ public actor WriteBudget {
     ///
     /// - Parameters:
     ///   - burst: How many writes can go at once when the budget is full; at least 1.
-    ///   - perSecond: How many writes the budget refills by each second; more than 0.
+    ///   - refillPerSecond: How many writes are added back each second; more than 0.
     ///   - reserves: How many writes each priority leaves in the budget for more urgent ones. With `[.low: 10]`, a
     ///     low-priority write goes only while more than 10 are left. A reserve for ``Priority/high`` is ignored, and
     ///     one as large as the burst counts as one less, so every priority can still go.
     ///   - clock: The clock that times the refills.
     public init(
         burst: Int,
-        perSecond: Double,
+        refillPerSecond: Double,
         reserves: [Priority: Int] = [:],
         clock: some Clock<Duration> = ContinuousClock()
     ) {
         precondition(burst >= 1, "A write budget needs a burst of at least one write.")
-        precondition(perSecond > 0 && perSecond.isFinite, "A write budget needs a positive, finite refill rate.")
+        precondition(
+            refillPerSecond > 0 && refillPerSecond.isFinite,
+            "A write budget needs a positive, finite refill rate."
+        )
         self.burst = burst
-        self.perSecond = perSecond
+        self.refillPerSecond = refillPerSecond
         self.reserves = reserves.mapValues { Double(min(max(0, $0), burst - 1)) }
         let timeline = Timeline(clock)
         self.timeline = timeline
         tokens = Double(burst)
         refilledAt = timeline.now
+    }
+
+    deinit {
+        timer?.cancel()
     }
 
     /// Takes one write from the budget, waiting until there is one for `priority`.
@@ -118,15 +134,38 @@ public actor WriteBudget {
         release()
     }
 
+    /// Gives back a write that was taken but never sent, so that it doesn't count against the budget.
+    ///
+    /// The budget never goes above the burst. While writes are held, the server has just said its count is full,
+    /// which the write never reached, so nothing is given back.
+    func refund() {
+        refill(at: timeline.now)
+        guard heldUntil == nil else { return }
+        tokens = min(Double(burst), tokens + 1)
+        release()
+    }
+
     /// How many writes are waiting.
     var waitingCount: Int {
         waiters.count
+    }
+
+    /// Returns once at least `count` writes are waiting, so a test can go on only after the writes it started queued.
+    func waitForWaiters(_ count: Int) async {
+        guard waiters.count < count else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            waiterWatchers.append(WaiterWatcher(count: count, continuation: continuation))
+        }
     }
 
     /// Queues `waiter` behind every write at least as urgent.
     private func enqueue(_ waiter: Waiter) {
         let index = waiters.firstIndex { $0.priority < waiter.priority } ?? waiters.endIndex
         waiters.insert(waiter, at: index)
+        let waiting = waiters.count
+        let ready = waiterWatchers.filter { $0.count <= waiting }
+        waiterWatchers.removeAll { $0.count <= waiting }
+        ready.forEach { $0.continuation.resume() }
     }
 
     /// Takes a cancelled write out of the queue, if it's still waiting.
@@ -155,7 +194,7 @@ public actor WriteBudget {
             schedule(at: heldUntil)
         } else {
             let missing = 1 + reserve(for: first.priority) - tokens
-            schedule(at: now + .seconds(missing / perSecond))
+            schedule(at: now + .seconds(missing / refillPerSecond))
         }
     }
 
@@ -172,7 +211,7 @@ public actor WriteBudget {
             heldUntil = nil
         }
         if now > start {
-            tokens = min(Double(burst), tokens + (now - start).inSeconds * perSecond)
+            tokens = min(Double(burst), tokens + (now - start).inSeconds * refillPerSecond)
         }
         refilledAt = now
     }

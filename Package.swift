@@ -29,7 +29,7 @@ let package = Package(
         // Identity layer
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Network layer
-        .target(name: "NamusKitAPI", dependencies: ["NamusKitCore", "NamusKitWire"]),
+        .target(name: "NamusKitAPI", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitRealtime", dependencies: ["NamusKitCore", "NamusKitAPI"]),
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Domain layer

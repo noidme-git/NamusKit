@@ -1,21 +1,30 @@
 import Foundation
 
-/// Percent-encoding for the parts of a request the kit builds from plain text: path segments, query items and form
-/// fields. Each encoder keeps only characters that mean the same thing to every server, and writes the rest as
-/// `%XX` escapes of their UTF-8 bytes.
+/// Percent-encoding for the parts of a request the kit builds from text: paths, query items and form fields. Each
+/// encoder writes the characters it doesn't keep as `%XX` escapes of their UTF-8 bytes.
+///
+/// Values (a value in a path, a query item, a form field) keep only characters that mean the same thing to every
+/// server. Literal path text, which code writes as the path's structure, also keeps the characters RFC 3986 allows
+/// in a path, so its `/` separates segments and its `;`, `=` or `:` reach the server as written.
 enum PercentEncoding {
-    /// A path segment: everything outside RFC 3986's `pchar` set is escaped, so `/`, `?`, `#` and `%` in the text
-    /// stay text instead of starting a new segment, a query or a fragment.
-    static func pathSegment(_ text: some StringProtocol) -> String {
+    /// Literal path text: everything outside RFC 3986's `pchar` set and `/` is escaped, so `?`, `#` and `%` in the
+    /// text stay text instead of starting a query, a fragment or an escape, while `/` still separates segments.
+    static func pathLiteral(_ text: some StringProtocol) -> String {
         encode(text) { byte in
-            isUnreserved(byte) || isSubDelimiter(byte) || byte == UInt8(ascii: ":") || byte == UInt8(ascii: "@")
+            isUnreserved(byte) || isSubDelimiter(byte) || ":@/".utf8.contains(byte)
         }
+    }
+
+    /// A value inside one path segment: only RFC 3986's unreserved characters stay, so a `/` can't start a segment,
+    /// a `;` or `=` can't start a parameter, and a `+` is never read as a space.
+    static func pathValue(_ text: some StringProtocol) -> String {
+        encode(text, keeping: isUnreserved)
     }
 
     /// Query items joined with `&`, each as `name=value`, or as its bare name when it has no value.
     ///
-    /// Only RFC 3986's unreserved characters stay, so a `+`, `&` or `=` in a name or value arrives as written:
-    /// many servers read an unescaped `+` in a query as a space.
+    /// Only RFC 3986's unreserved characters stay, so a `+`, `&` or `=` in a name or value arrives as written: many
+    /// servers read an unescaped `+` in a query as a space.
     static func query(_ items: [URLQueryItem]) -> String {
         items.map { item in
             let name = encode(item.name, keeping: isUnreserved)

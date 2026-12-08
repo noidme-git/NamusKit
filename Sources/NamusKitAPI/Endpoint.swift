@@ -15,17 +15,21 @@ import Foundation
 /// let profile = try await client.send(.profile(id: "42"))
 /// ```
 ///
+/// The path is a ``RequestPath``: its literal text gives the structure, and `id` stays one segment whatever it holds.
+///
 /// A `Decodable` response is read as JSON and a `Void` one ignores the body;
 /// ``init(method:path:query:headers:body:decode:)`` reads any other format.
 public struct Endpoint<Response: Sendable>: Sendable {
     /// The request method.
     public var method: HTTPMethod
 
-    /// The path under the client's base URL, as plain text: the client percent-encodes it.
+    /// The path under the client's base URL: literal text gives its structure, and every interpolated value stays
+    /// inside its segment.
     ///
-    /// Slashes separate segments, and a leading slash still means "under the base URL". A segment can't be `.` or
-    /// `..`, so a request never leaves the base URL's path; one that tries fails with ``APIError/invalidURL``.
-    public var path: String
+    /// The client percent-encodes it (see ``RequestPath``), and a leading slash still means "under the base URL". A
+    /// path with a `.` or `..` segment, or with an empty interpolated value, fails with ``APIError/invalidURL``, so a
+    /// request never leaves the base URL's path.
+    public var path: RequestPath
 
     /// The query items, sent in order after the base URL's own.
     ///
@@ -48,6 +52,13 @@ public struct Endpoint<Response: Sendable>: Sendable {
     /// retries it as it retries a `GET`.
     public var isIdempotent: Bool
 
+    /// Whether the request changes something on the server, so the client's ``WriteBudget`` paces it.
+    ///
+    /// It starts as the opposite of the method's ``HTTPMethod/isSafe``: true for `POST`, `PUT`, `PATCH`, `DELETE` and
+    /// any method the kit doesn't know. Set it to `false` for a `POST` that only reads, such as a search or a GraphQL
+    /// query, so it goes without waiting for the budget.
+    public var isWrite: Bool
+
     /// How long one attempt may take, from the moment it's sent to the end of the answer; `nil` uses the client's
     /// timeout.
     public var timeout: Duration?
@@ -62,7 +73,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
     ///
     /// - Parameters:
     ///   - method: The request method.
-    ///   - path: The path under the client's base URL, as plain text.
+    ///   - path: The path under the client's base URL; interpolated values stay inside their segments.
     ///   - query: The query items, as plain text.
     ///   - headers: Header fields sent with the request.
     ///   - body: The request body, or `nil` for none.
@@ -70,7 +81,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
     ///     headers. An error it throws fails the request with ``APIError/decodingFailed(_:)``.
     public init(
         method: HTTPMethod = .get,
-        path: String,
+        path: RequestPath,
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: RequestBody? = nil,
@@ -82,6 +93,7 @@ public struct Endpoint<Response: Sendable>: Sendable {
         self.headers = headers
         self.body = body
         self.isIdempotent = method.isIdempotent
+        self.isWrite = !method.isSafe
         self.timeout = nil
         self.retryPolicy = nil
         self.decode = decode
@@ -95,14 +107,14 @@ extension Endpoint where Response: Decodable {
     ///
     /// - Parameters:
     ///   - method: The request method.
-    ///   - path: The path under the client's base URL, as plain text.
+    ///   - path: The path under the client's base URL; interpolated values stay inside their segments.
     ///   - query: The query items, as plain text.
     ///   - headers: Header fields sent with the request.
     ///   - body: The request body, or `nil` for none.
     ///   - decoder: The decoder to use, for its key and date strategies.
     public init(
         method: HTTPMethod = .get,
-        path: String,
+        path: RequestPath,
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: RequestBody? = nil,
@@ -122,13 +134,13 @@ extension Endpoint where Response == Void {
     ///
     /// - Parameters:
     ///   - method: The request method.
-    ///   - path: The path under the client's base URL, as plain text.
+    ///   - path: The path under the client's base URL; interpolated values stay inside their segments.
     ///   - query: The query items, as plain text.
     ///   - headers: Header fields sent with the request.
     ///   - body: The request body, or `nil` for none.
     public init(
         method: HTTPMethod = .get,
-        path: String,
+        path: RequestPath,
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: RequestBody? = nil
@@ -160,21 +172,17 @@ extension Endpoint {
 
     /// This endpoint's URL: its path under `baseURL`'s path, its query after `baseURL`'s own, and no fragment.
     func url(relativeTo baseURL: URL) throws(APIError) -> URL {
-        guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: true),
+        guard path.isValid,
+              var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: true),
               let scheme = components.scheme?.lowercased(), scheme == "https" || scheme == "http",
               let host = components.host, !host.isEmpty else {
             throw .invalidURL
         }
-        let relativePath = path.drop { $0 == "/" }
+        let relativePath = path.percentEncoded.drop { $0 == "/" }
         if !relativePath.isEmpty {
-            let segments = relativePath.split(separator: "/", omittingEmptySubsequences: false)
-            guard segments.allSatisfy({ $0 != "." && $0 != ".." }) else {
-                throw .invalidURL
-            }
             let basePath = components.percentEncodedPath
             let prefix = basePath.hasSuffix("/") ? basePath : basePath + "/"
-            let encodedSegments = segments.map { PercentEncoding.pathSegment($0) }
-            components.percentEncodedPath = prefix + encodedSegments.joined(separator: "/")
+            components.percentEncodedPath = prefix + relativePath
         }
         if !query.isEmpty {
             let ownQuery = components.percentEncodedQuery.flatMap { $0.isEmpty ? nil : $0 }
