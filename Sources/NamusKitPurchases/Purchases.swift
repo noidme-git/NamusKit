@@ -153,7 +153,10 @@ public actor Purchases {
     ///   - product: The product, as ``products(for:)`` returned it.
     ///   - options: How many to buy, and the app's account identifier to tie the purchase to.
     /// - Returns: How the purchase ended.
-    public func purchase(_ product: StoreProduct, options: PurchaseOptions = PurchaseOptions()) async -> PurchaseOutcome {
+    public func purchase(
+        _ product: StoreProduct,
+        options: PurchaseOptions = PurchaseOptions()
+    ) async -> PurchaseOutcome {
         guard options.quantity >= 1 else { return .failed(.invalidQuantity) }
         let response: PurchaseResponse
         do {
@@ -221,7 +224,7 @@ public actor Purchases {
             case .verified(let purchase):
                 verified.append(purchase)
             case .unverified(let purchase):
-                log.warning("Left out purchase \(redacted: purchase.id) of \(public: purchase.productID): failed verification")
+                log.warning("Left out purchase \(redacted: purchase.id) of \(public: purchase.productID): unverified")
             }
         }
         let date = now()
@@ -312,7 +315,7 @@ public actor Purchases {
             log.info("Purchase \(redacted: purchase.id) of \(public: purchase.productID) arrived")
             await deliverAndFinish(purchase)
         case .unverified(let purchase):
-            log.warning("Ignored purchase \(redacted: purchase.id) of \(public: purchase.productID): failed verification")
+            log.warning("Ignored purchase \(redacted: purchase.id) of \(public: purchase.productID): unverified")
         }
         await refreshEntitlements()
     }

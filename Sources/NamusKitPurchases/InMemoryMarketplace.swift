@@ -176,7 +176,10 @@ public actor InMemoryMarketplace: Marketplace {
     }
 
     /// Records the request, then does what ``setPurchaseBehavior(_:)`` set.
-    public func purchase(_ productID: String, options: PurchaseOptions) async throws(PurchaseError) -> PurchaseResponse {
+    public func purchase(
+        _ productID: String,
+        options: PurchaseOptions
+    ) async throws(PurchaseError) -> PurchaseResponse {
         purchaseRequests.append(PurchaseRequest(productID: productID, options: options))
         guard let product = catalog[productID] else { throw .productUnavailable }
         guard paymentsAllowed else { throw .paymentsNotAllowed }

@@ -94,7 +94,10 @@ public actor AppStoreMarketplace: Marketplace {
     }
 
     /// Shows the App Store's payment sheet for a product.
-    public func purchase(_ productID: String, options: PurchaseOptions) async throws(PurchaseError) -> PurchaseResponse {
+    public func purchase(
+        _ productID: String,
+        options: PurchaseOptions
+    ) async throws(PurchaseError) -> PurchaseResponse {
         let product = try await loadedProduct(productID)
         var storeOptions: Set<Product.PurchaseOption> = [.quantity(options.quantity)]
         if let token = options.appAccountToken {

@@ -23,22 +23,22 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         case localTesting
     }
 
+    /// How an offer reached the person.
+    public enum OfferKind: Sendable, Hashable, CaseIterable {
+        /// The offer a new subscriber gets.
+        case introductory
+        /// An offer the app presented, signed for the person.
+        case promotional
+        /// An offer code the person redeemed.
+        case code
+        /// An offer to win back someone whose subscription lapsed.
+        case winBack
+    }
+
     /// An offer a purchase was made with.
     public struct Offer: Sendable, Hashable {
         /// How the offer reached the person.
-        public enum Kind: Sendable, Hashable, CaseIterable {
-            /// The offer a new subscriber gets.
-            case introductory
-            /// An offer the app presented, signed for the person.
-            case promotional
-            /// An offer code the person redeemed.
-            case code
-            /// An offer to win back someone whose subscription lapsed.
-            case winBack
-        }
-
-        /// How the offer reached the person.
-        public var kind: Kind
+        public var kind: OfferKind
         /// The offer's identifier, such as an offer code's reference name; nil for an introductory offer.
         public var id: String?
 
@@ -47,7 +47,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         /// - Parameters:
         ///   - kind: How the offer reached the person.
         ///   - id: The offer's identifier, if it has one.
-        public init(kind: Kind, id: String? = nil) {
+        public init(kind: OfferKind, id: String? = nil) {
             self.kind = kind
             self.id = id
         }

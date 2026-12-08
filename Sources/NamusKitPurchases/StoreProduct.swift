@@ -164,7 +164,13 @@ public struct IntroductoryOffer: Sendable, Hashable {
     ///   - period: How long each of the offer's periods lasts.
     ///   - periodCount: How many periods the offer lasts.
     ///   - paymentMode: How the subscriber pays during the offer.
-    public init(displayPrice: String, price: Decimal, period: BillingPeriod, periodCount: Int, paymentMode: PaymentMode) {
+    public init(
+        displayPrice: String,
+        price: Decimal,
+        period: BillingPeriod,
+        periodCount: Int,
+        paymentMode: PaymentMode
+    ) {
         self.displayPrice = displayPrice
         self.price = price
         self.period = period

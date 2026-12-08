@@ -99,7 +99,7 @@ extension Purchase {
 extension Purchase.Offer {
     /// A transaction's offer; nil for a kind the kit doesn't know.
     init?(_ offer: Transaction.Offer) {
-        let kind: Kind
+        let kind: Purchase.OfferKind
         switch offer.type {
         case .introductory: kind = .introductory
         case .promotional: kind = .promotional
@@ -142,14 +142,14 @@ extension Subscription.Renewal {
             willAutoRenew: info.willAutoRenew,
             nextProductID: info.autoRenewPreference,
             renewalDate: info.renewalDate,
-            expirationReason: info.expirationReason.map(ExpirationReason.init),
+            expirationReason: info.expirationReason.map(Subscription.ExpirationReason.init),
             isInBillingRetry: info.isInBillingRetry,
             gracePeriodExpirationDate: info.gracePeriodExpirationDate
         )
     }
 }
 
-extension Subscription.Renewal.ExpirationReason {
+extension Subscription.ExpirationReason {
     /// Why a subscription expired.
     init(_ reason: Product.SubscriptionInfo.RenewalInfo.ExpirationReason) {
         switch reason {
@@ -173,12 +173,7 @@ extension PurchaseError {
         case let error as Product.PurchaseError:
             self.init(error)
         case let error as Transaction.RefundRequestError:
-            self = switch error {
-            case .duplicateRequest: .refundAlreadyRequested
-            case .failed: .storeUnavailable
-            case .ineligible: .refundNotAllowed
-            @unknown default: .storeUnavailable
-            }
+            self.init(error)
         case is URLError:
             self = .networkUnavailable
         case is CancellationError:
@@ -199,6 +194,15 @@ extension PurchaseError {
         case .systemError(let underlying):
             let nsError = underlying as NSError
             self = .unexpected(domain: nsError.domain, code: nsError.code)
+        @unknown default: self = .storeUnavailable
+        }
+    }
+
+    private init(_ error: Transaction.RefundRequestError) {
+        switch error {
+        case .duplicateRequest: self = .refundAlreadyRequested
+        case .failed: self = .storeUnavailable
+        case .ineligible: self = .refundNotAllowed
         @unknown default: self = .storeUnavailable
         }
     }

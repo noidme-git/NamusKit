@@ -29,22 +29,22 @@ public struct Subscription: Sendable, Hashable {
         case revoked
     }
 
+    /// Why a subscription ended, or will end.
+    public enum ExpirationReason: Sendable, Hashable, CaseIterable {
+        /// The subscriber turned renewal off.
+        case cancelled
+        /// The marketplace couldn't charge the subscriber.
+        case billingError
+        /// The subscriber didn't accept a price increase.
+        case priceIncreaseNotAccepted
+        /// The product wasn't for sale when the subscription was due to renew.
+        case productUnavailable
+        /// Another reason, or one the marketplace didn't give.
+        case other
+    }
+
     /// How a subscription renews at the end of its period.
     public struct Renewal: Sendable, Hashable {
-        /// Why a subscription ended, or will end.
-        public enum ExpirationReason: Sendable, Hashable, CaseIterable {
-            /// The subscriber turned renewal off.
-            case cancelled
-            /// The marketplace couldn't charge the subscriber.
-            case billingError
-            /// The subscriber didn't accept a price increase.
-            case priceIncreaseNotAccepted
-            /// The product wasn't for sale when the subscription was due to renew.
-            case productUnavailable
-            /// Another reason, or one the marketplace didn't give.
-            case other
-        }
-
         /// Whether the subscription renews at the end of its period.
         public var willAutoRenew: Bool
         /// The product the subscription renews as, which differs from the current one when the subscriber chose
