@@ -36,7 +36,7 @@ struct AuthorizationMiddlewareTests {
                 return (Data(), makeResponse(200))
             }
         }
-        #expect(error?.kind == .authenticationFailed)
+        #expect(error?.kind == .credentialUnavailable)
         #expect(sent.value == 0)
     }
 
@@ -133,7 +133,7 @@ struct SigningMiddlewareTests {
                 return (Data(), makeResponse(200))
             }
         }
-        #expect(error?.kind == .authenticationFailed)
+        #expect(error?.kind == .signingFailed)
         #expect(sent.value == 0)
     }
 }

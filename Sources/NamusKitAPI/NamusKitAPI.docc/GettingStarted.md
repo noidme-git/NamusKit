@@ -76,7 +76,8 @@ do throws(APIError) {
 ```
 
 ``APIClient/send(_:priority:)`` throws only ``APIError``, so a `catch` can match its cases directly. The cases that
-say nothing was sent, such as ``APIError/routeUnavailable``, are safe to try again later.
+come before the server acts on a request, such as ``APIError/routeUnavailable``, are safe to try again later. An error
+describes itself only by its case and a status or error code, so logging one writes nothing from the request.
 
 ## Retry safely
 

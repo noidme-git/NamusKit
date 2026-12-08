@@ -17,8 +17,8 @@ public protocol Middleware: Sendable {
     ///   - request: The request as the middleware before this one passed it on.
     ///   - next: Sends a request on through the rest of the chain.
     /// - Returns: The answer: the body and the response, usually as `next` gave them.
-    /// - Throws: What `next` throws, or ``APIError/authenticationFailed(_:)`` when a credential or signature can't
-    ///   be made.
+    /// - Throws: What `next` throws, or an ``APIError`` that says why the middleware stopped the request, such as
+    ///   ``APIError/credentialUnavailable(_:)`` or ``APIError/signingFailed(_:)``.
     func intercept(_ request: URLRequest, next: Next) async throws(APIError) -> (Data, HTTPURLResponse)
 }
 
@@ -40,7 +40,7 @@ public struct AuthorizationMiddleware: Middleware {
     ///
     /// - Parameters:
     ///   - credential: Gives the header's whole value, such as `"Bearer abc123"`, or `nil` to send the request as it
-    ///     is. An error it throws fails the request with ``APIError/authenticationFailed(_:)`` before it's sent.
+    ///     is. An error it throws fails the request with ``APIError/credentialUnavailable(_:)`` before it's sent.
     ///   - renew: Gives a new value after the server answers 401, or `nil` to keep that answer. The request is then
     ///     sent once more with the new value. Several requests can get a 401 at once, so let concurrent calls share
     ///     one renewal.
@@ -91,7 +91,7 @@ public struct AuthorizationMiddleware: Middleware {
         } catch is CancellationError {
             throw .cancelled
         } catch {
-            throw .authenticationFailed(error)
+            throw .credentialUnavailable(error)
         }
     }
 
@@ -114,7 +114,7 @@ public struct SigningMiddleware: Middleware {
     /// Creates a middleware that adds the headers `sign` gives.
     ///
     /// - Parameter sign: Gives the header fields to add for a request; its `httpBody` holds the body's bytes. An error
-    ///   it throws fails the request with ``APIError/authenticationFailed(_:)`` before it's sent.
+    ///   it throws fails the request with ``APIError/signingFailed(_:)`` before it's sent.
     public init(sign: @escaping @Sendable (URLRequest) async throws -> [String: String]) {
         self.sign = sign
     }
@@ -131,7 +131,7 @@ public struct SigningMiddleware: Middleware {
         } catch is CancellationError {
             throw .cancelled
         } catch {
-            throw .authenticationFailed(error)
+            throw .signingFailed(error)
         }
         var signed = request
         for (field, value) in fields {

@@ -55,7 +55,8 @@ struct TestFailure: Error {}
 enum ErrorKind: Equatable, Sendable {
     case invalidURL
     case encodingFailed
-    case authenticationFailed
+    case credentialUnavailable
+    case signingFailed
     case routeUnavailable
     case connectionFailed(URLError.Code)
     case timedOut
@@ -69,7 +70,8 @@ extension APIError {
         switch self {
         case .invalidURL: .invalidURL
         case .encodingFailed: .encodingFailed
-        case .authenticationFailed: .authenticationFailed
+        case .credentialUnavailable: .credentialUnavailable
+        case .signingFailed: .signingFailed
         case .routeUnavailable: .routeUnavailable
         case .connectionFailed(let error): .connectionFailed(error.code)
         case .timedOut: .timedOut

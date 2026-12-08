@@ -112,7 +112,7 @@ public final class APIClient: Sendable {
         do throws(APIError) {
             return try endpoint.request(relativeTo: baseURL)
         } catch {
-            log(.notice, "\(endpoint.method) wasn't sent: \(error.logDescription)")
+            log(.notice, "\(endpoint.method) wasn't sent: \(error)")
             throw error
         }
     }
@@ -156,12 +156,12 @@ public final class APIClient: Sendable {
             if case .cancelled = failure {
                 log(.debug, "\(method) cancelled after \(attempts) attempt(s)")
             } else {
-                log(.notice, "\(method) failed after \(attempts) attempt(s): \(failure.logDescription)")
+                log(.notice, "\(method) failed after \(attempts) attempt(s): \(failure)")
             }
             throw failure
         }
         let wait = Self.seconds(delay)
-        log(.info, "\(method) attempt \(attempts) failed (\(failure.logDescription)); retrying in \(wait)")
+        log(.info, "\(method) attempt \(attempts) failed (\(failure)); retrying in \(wait)")
         return delay
     }
 

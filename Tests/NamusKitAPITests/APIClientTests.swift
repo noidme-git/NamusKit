@@ -102,7 +102,7 @@ struct APIClientTests {
         let error = await #expect(throws: APIError.self) {
             try await client.send(Endpoint<Void>(path: "ping"))
         }
-        #expect(error?.kind == .authenticationFailed)
+        #expect(error?.kind == .credentialUnavailable)
         #expect(server.requests.isEmpty)
     }
 
