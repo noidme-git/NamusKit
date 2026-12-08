@@ -31,18 +31,18 @@ public struct ByteReader: Sendable {
     /// Whether every byte has been read.
     public var isAtEnd: Bool { index == data.endIndex }
 
-    /// Reads an integer of `type`'s width.
+    /// Reads an integer of `type`'s width, big-endian unless `endianness` says otherwise.
     ///
     /// - Throws: `WireError.truncated` when fewer bytes are left than the type needs.
     public mutating func read<Integer: FixedWidthInteger>(
         _ type: Integer.Type,
-        byteOrder: ByteOrder = .bigEndian
+        endianness: Endianness = .big
     ) throws(WireError) -> Integer {
         let byteCount = Integer.bitWidth / 8
         guard remainingByteCount >= byteCount else { throw .truncated }
         var magnitude = Integer.Magnitude.zero
         for position in 0..<byteCount {
-            let source = byteOrder == .bigEndian ? position : byteCount - 1 - position
+            let source = endianness == .big ? position : byteCount - 1 - position
             magnitude = magnitude << 8 | Integer.Magnitude(data[index + source])
         }
         index += byteCount
@@ -141,9 +141,9 @@ public struct ByteReader: Sendable {
     mutating func readInteger(_ encoding: IntegerEncoding) throws(WireError) -> UInt64 {
         switch encoding.layout {
         case .fixed(1, _): UInt64(try read(UInt8.self))
-        case .fixed(2, let byteOrder): UInt64(try read(UInt16.self, byteOrder: byteOrder))
-        case .fixed(4, let byteOrder): UInt64(try read(UInt32.self, byteOrder: byteOrder))
-        case .fixed(_, let byteOrder): try read(UInt64.self, byteOrder: byteOrder)
+        case .fixed(2, let endianness): UInt64(try read(UInt16.self, endianness: endianness))
+        case .fixed(4, let endianness): UInt64(try read(UInt32.self, endianness: endianness))
+        case .fixed(_, let endianness): try read(UInt64.self, endianness: endianness)
         case .leb128: try readLEB128(UInt64.self)
         }
     }

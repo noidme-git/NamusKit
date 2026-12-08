@@ -23,7 +23,7 @@ struct VersionedEnvelopeTests {
         #expect(try fixed.encode(Data([0xAA]), version: .first) == Data([0x00, 0x01, 0xAA]))
     }
 
-    @Test(arguments: [IntegerEncoding.leb128, .uint8, .uint32(.littleEndian)])
+    @Test(arguments: [IntegerEncoding.leb128, .uint8, .uint32(.little)])
     func roundTripsKnownVersions(encoding: IntegerEncoding) throws {
         let format = EnvelopeFormat<NoteVersion>(versionEncoding: encoding)
         var generator = SeededGenerator(seed: 0xE4E)
