@@ -32,14 +32,15 @@ enum SendReason: Sendable, Hashable {
 struct Entry: Sendable {
     /// The item itself.
     var item: Outbox.Item
-    /// Breaks ties in the order of items added at the same moment.
+    /// Where the item comes in the order items were added, which carries over relaunches: items of one priority to
+    /// one destination are first sent in this order, and the oldest of the least urgent is the first pushed out.
     var sequence: UInt64
-    /// When the item was added. Its expiry runs from here.
+    /// When the item was added. Its lifetime runs from here.
     var addedAt: Date
     /// Where the item is: ``DeliveryState/queued``, ``DeliveryState/sending`` or ``DeliveryState/accepted``. Items
     /// further on leave the outbox.
     var state: DeliveryState = .queued
-    /// Sends the transports refused since the last acceptance.
+    /// Tries since the last acceptance that ended in refusals: they count towards the policy's most attempts.
     var attempts = 0
     /// When a transport that keeps items last took a copy that stands: a first copy, or one sent again by request.
     var heldSince: Date?
@@ -54,20 +55,48 @@ struct Entry: Sendable {
 
     /// The moment on the outbox's timeline before which the item isn't tried again.
     var retryMark: Duration?
-    /// Tries in a row that found no transport able to carry the item, for the backoff.
-    var routeWaits = 0
+    /// Whether ``retryMark`` is the backoff after a refusal, which ``Outbox/retry(for:)`` leaves in place: each try
+    /// it allows counts towards the policy's most attempts.
+    var isBackingOffAfterRefusal = false
+    /// Tries in a row that didn't count as attempts: no transport could carry the item, or one couldn't send it just
+    /// then. They lengthen the backoff.
+    var missedTries = 0
     /// The send under way for the item, if any.
     var sendID: UInt64?
+    /// Whether the app asked for another copy while ``sendID``'s send was under way, which may carry what the
+    /// request replaces, such as a payload sealed to keys that have changed.
+    var isResendRequestedDuringSend = false
 
     var key: Key {
         Key(item)
     }
 
-    /// When the item fails as expired: its expiry after it was added, or its own expiration date if that's sooner.
-    func deadline(expiry: Duration) -> Date {
-        let byPolicy = addedAt.addingTimeInterval(max(0, expiry.timeInterval))
+    /// Whether a transport that keeps what it accepts holds the item, so it waits only for its receipts.
+    var isKept: Bool {
+        state == .accepted && heldSince != nil
+    }
+
+    /// When the item fails as expired: its lifetime after it was added, or its own expiration date if that's sooner.
+    func deadline(lifetime: Duration) -> Date {
+        let byPolicy = addedAt.addingTimeInterval(max(0, lifetime.timeInterval))
         guard let expirationDate = item.expirationDate else { return byPolicy }
         return min(byPolicy, expirationDate)
+    }
+
+    /// Clears the waits a request to send again cuts short, and asks for another copy when one went, or may be going,
+    /// to a transport already.
+    ///
+    /// - Returns: Whether the saved part of the entry changed.
+    mutating func requestResend() -> Bool {
+        retryMark = nil
+        isBackingOffAfterRefusal = false
+        missedTries = 0
+        if sendID != nil {
+            isResendRequestedDuringSend = true
+        }
+        guard state == .accepted || sendID != nil, !isResendRequested else { return false }
+        isResendRequested = true
+        return true
     }
 
     /// Why the item is to be sent at `date`, or nil when it waits for a receipt or for a deadline.

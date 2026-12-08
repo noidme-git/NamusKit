@@ -3,20 +3,21 @@ import Foundation
 extension Outbox {
     /// When the outbox sends an item again, and when it gives up on it.
     ///
-    /// Until a transport accepts an item, the outbox tries it again after each refusal, waiting longer every time
-    /// (``backoff``), until the transports have refused it ``maximumAttempts`` times. Once a transport has accepted
-    /// it, the outbox doesn't send it again, with two exceptions:
+    /// Until a transport accepts an item, the outbox tries it again after each try, waiting longer every time
+    /// (``backoff``). A transport that couldn't send it now, or was rate limited, doesn't count against it; one that
+    /// refused it does, and the item fails once the transports have refused it ``maximumAttempts`` times. Once a
+    /// transport has accepted it, the outbox doesn't send it again, with two exceptions:
     ///
     /// - A transport that doesn't keep what it accepts, such as a direct link, is backed up: when no delivery receipt
     ///   comes within ``fallbackDelay``, the item goes through a transport that keeps it.
     /// - With a ``redeliveryDelay``, an item a transport keeps but no delivery receipt comes for that long is sent once
     ///   more, for a transport that drops what it holds after a while.
     ///
-    /// An item that isn't delivered within ``expiry`` of being added fails as expired, accepted or not.
+    /// An item that isn't delivered within its ``lifetime`` fails as expired, accepted or not.
     ///
     /// ```swift
-    /// // The server keeps items for 7 days: send one more copy after 6, and give up after 13.
-    /// let policy = Outbox.Policy(expiry: .seconds(13 * 86_400), redeliveryDelay: .seconds(6 * 86_400))
+    /// // The server keeps items for 3 days: send one more copy after 2, and give up after 5.
+    /// let policy = Outbox.Policy(lifetime: .seconds(5 * 86_400), redeliveryDelay: .seconds(2 * 86_400))
     /// ```
     public struct Policy: Sendable, Hashable {
         /// How long to wait before trying an item again that no transport has accepted.
@@ -24,12 +25,13 @@ extension Outbox {
 
         /// How many times the transports may refuse an item before it fails as refused; values below 1 count as 1.
         ///
-        /// A rate-limited send doesn't count, nor does a try that found no transport able to carry the item: those
-        /// wait, and the item fails only when it expires.
+        /// A try counts only when a transport refused the item and none was rate limited or couldn't send it just
+        /// then (``SendOutcome/unavailable``). Tries that find no transport able to carry the item don't count either:
+        /// those wait, and the item fails only when it expires.
         public var maximumAttempts: Int
 
         /// How long after it's added an item may go undelivered before it fails as expired.
-        public var expiry: Duration
+        public var lifetime: Duration
 
         /// How long after a transport that keeps items accepts one, with no delivery receipt, the outbox sends it
         /// once more; nil never sends it again.
@@ -45,10 +47,21 @@ extension Outbox {
         /// expire; call ``Outbox/resend(to:)`` when a link to their destination comes back.
         public var fallbackDelay: Duration
 
-        /// The most items the outbox holds for one destination; values below 1 count as 1.
+        /// How long a transport may take to answer a send before the outbox cancels it; nil waits however long it
+        /// takes.
         ///
-        /// Adding an item beyond it pushes out the least urgent of the others, the oldest first, which fails as
-        /// evicted.
+        /// A send cancelled this way counts as ``SendOutcome/unavailable`` unless the transport says it took the item
+        /// or is rate limited, and the outbox goes on to the next transport. It's a safety net for a transport that
+        /// never answers, which would otherwise hold back every later item for its destination: make it longer than
+        /// the transports' own time limits, and than the time a transport that paces its sends may hold one back.
+        public var sendTimeout: Duration?
+
+        /// The most items the outbox holds for one destination that no transport keeps yet; values below 1 count
+        /// as 1.
+        ///
+        /// Adding an item beyond it pushes out the least urgent, the oldest first, which fails as evicted. That may be
+        /// the new item itself, when it's less urgent than all the others. Items a transport keeps, such as those a
+        /// server holds, only wait for their receipts: they don't count, and they're never pushed out.
         public var maximumItemsPerDestination: Int
 
         /// Creates a policy.
@@ -56,30 +69,36 @@ extension Outbox {
         /// - Parameters:
         ///   - backoff: How long to wait before trying an item again that no transport has accepted.
         ///   - maximumAttempts: How many times the transports may refuse an item before it fails.
-        ///   - expiry: How long after it's added an item may go undelivered; 7 days by default.
+        ///   - lifetime: How long after it's added an item may go undelivered; 7 days by default.
         ///   - redeliveryDelay: How long after a transport that keeps items accepts one, without a delivery receipt,
         ///     the outbox sends it once more; nil, the default, never does.
         ///   - fallbackDelay: How long to wait for a delivery receipt after a transport that doesn't keep items takes
         ///     one, before sending it through a transport that does.
-        ///   - maximumItemsPerDestination: The most items the outbox holds for one destination.
+        ///   - sendTimeout: How long a transport may take to answer a send before the outbox cancels it; 5 minutes by
+        ///     default, and nil waits however long it takes.
+        ///   - maximumItemsPerDestination: The most items the outbox holds for one destination that no transport
+        ///     keeps yet.
         public init(
             backoff: Backoff = Backoff(),
             maximumAttempts: Int = 10,
-            expiry: Duration = .seconds(7 * 86_400),
+            lifetime: Duration = .seconds(7 * 86_400),
             redeliveryDelay: Duration? = nil,
             fallbackDelay: Duration = .seconds(30),
+            sendTimeout: Duration? = .seconds(300),
             maximumItemsPerDestination: Int = 1_000
         ) {
             self.backoff = backoff
             self.maximumAttempts = maximumAttempts
-            self.expiry = expiry
+            self.lifetime = lifetime
             self.redeliveryDelay = redeliveryDelay
             self.fallbackDelay = fallbackDelay
+            self.sendTimeout = sendTimeout
             self.maximumItemsPerDestination = maximumItemsPerDestination
         }
 
-        /// Ten attempts with a backoff from one second up to five minutes, a week to deliver, a fallback after 30
-        /// seconds, no redelivery, and up to 1,000 items for each destination.
+        /// Ten refusals with a backoff from one second up to five minutes, a week to deliver, a fallback after 30
+        /// seconds, no redelivery, five minutes for a transport to answer, and up to 1,000 items waiting for each
+        /// destination.
         public static let standard = Policy()
     }
 
@@ -143,61 +162,10 @@ extension Outbox {
             return .seconds(max(0, seconds))
         }
     }
-
-    /// How fast the outbox sends: a token bucket shared by all its items.
-    ///
-    /// The budget starts full, with ``burst`` sends that can go at once, and refills by ``perSecond`` sends each
-    /// second, never above the burst. Each try at sending an item takes one send from it; a try that finds no
-    /// transport able to carry the item gives it back. When more items are ready than the budget lets through, the
-    /// most urgent go first, and a priority can leave part of the budget for more urgent items, so that a message
-    /// someone just wrote goes at once even while a backlog drains.
-    ///
-    /// Servers often count writes per network address, which other devices behind the same address share, so give the
-    /// outbox less than a server allows. When a transport answers that it's rate limited, the budget empties, and
-    /// sends go on at its steady rate.
-    ///
-    /// ```swift
-    /// // The server takes 60 writes at once, then 3 a second, per address: keep to half.
-    /// let budget = Outbox.Budget(burst: 30, perSecond: 1.5, reserves: [.normal: 5, .low: 10])
-    /// ```
-    public struct Budget: Sendable, Hashable {
-        /// How many sends can go at once when the budget is full.
-        public let burst: Int
-
-        /// How many sends the budget refills by each second.
-        public let perSecond: Double
-
-        /// How many sends each priority leaves in the budget for more urgent items. With `[.low: 10]`, a low-priority
-        /// item goes only while more than 10 sends are left.
-        ///
-        /// A reserve for ``Priority/high`` is ignored, and one as large as the burst counts as one less, so every
-        /// priority can still go.
-        public let reserves: [Priority: Int]
-
-        /// Creates a budget.
-        ///
-        /// - Parameters:
-        ///   - burst: How many sends can go at once when the budget is full; at least 1.
-        ///   - perSecond: How many sends the budget refills by each second; more than 0.
-        ///   - reserves: How many sends each priority leaves for more urgent items.
-        public init(burst: Int, perSecond: Double, reserves: [Priority: Int] = [:]) {
-            precondition(burst >= 1, "A budget needs a burst of at least one send.")
-            precondition(perSecond > 0 && perSecond.isFinite, "A budget needs a positive, finite refill rate.")
-            self.burst = burst
-            self.perSecond = perSecond
-            self.reserves = reserves
-        }
-
-        /// How many sends `priority` leaves for more urgent items.
-        func reserve(for priority: Priority) -> Double {
-            guard priority != .high else { return 0 }
-            return Double(min(max(0, reserves[priority, default: 0]), burst - 1))
-        }
-    }
 }
 
 extension Duration {
-    /// The duration in seconds, as a floating-point number for date and rate arithmetic.
+    /// The duration in seconds, as a floating-point number for date arithmetic.
     var timeInterval: TimeInterval {
         let parts = components
         return Double(parts.seconds) + Double(parts.attoseconds) / 1e18

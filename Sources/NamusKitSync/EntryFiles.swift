@@ -5,9 +5,8 @@ import NamusKitWire
 
 /// Keeps each entry in a file of its own under one directory of a file store.
 ///
-/// A file is named after a hash of its item's destination and ID, so one entry can be saved, replaced or removed
-/// without reading the others, even before the outbox has loaded them: a receipt or a cancellation that comes first
-/// removes the saved copy, and it never comes back.
+/// A file is named after a hash of its item's destination and ID, so one entry can be read, saved, replaced or
+/// removed without reading the others, even before the outbox has loaded them.
 struct EntryFiles: Sendable {
     /// One file the directory holds, and what's in it.
     struct File: Sendable {
@@ -63,35 +62,45 @@ struct EntryFiles: Sendable {
         try store.remove(path(named: name))
     }
 
+    /// What's saved for `key`'s item, or nil when nothing is, without reading the other files.
+    ///
+    /// - Throws: The store's error when the file can't be read, such as `CoreError.locked` while the device is locked.
+    func load(_ key: Key) throws -> Content? {
+        try content(named: Self.name(for: key))
+    }
+
     /// Every file in the directory, in name order. A name that's a directory instead is skipped.
     ///
     /// - Throws: The store's error when the directory or a file can't be read, such as `CoreError.locked` while the
     ///   device is locked.
     func loadAll() throws -> [File] {
-        var files: [File] = []
-        for name in try store.contents(of: directory) {
-            let data: Data?
-            do {
-                data = try store.load(path(named: name))
-            } catch CoreError.pathConflict {
-                continue
-            }
-            guard let data else { continue }
-            do throws(WireError) {
-                switch try EntryFormat.decode(data) {
-                case .entry(let entry): files.append(File(name: name, content: .entry(entry)))
-                case .newerVersion(let version): files.append(File(name: name, content: .newerVersion(version)))
-                }
-            } catch {
-                files.append(File(name: name, content: .unreadable(error)))
-            }
+        try store.contents(of: directory).compactMap { name in
+            try content(named: name).map { File(name: name, content: $0) }
         }
-        return files
     }
 
     /// Removes the directory and every file in it.
     func removeAll() throws {
         try store.remove(directory)
+    }
+
+    /// What the file named `name` holds, or nil when there's no such file, or it's a directory.
+    private func content(named name: String) throws -> Content? {
+        let data: Data?
+        do {
+            data = try store.load(path(named: name))
+        } catch CoreError.pathConflict {
+            return nil
+        }
+        guard let data else { return nil }
+        do throws(WireError) {
+            switch try EntryFormat.decode(data) {
+            case .entry(let entry): return .entry(entry)
+            case .newerVersion(let version): return .newerVersion(version)
+            }
+        } catch {
+            return .unreadable(error)
+        }
     }
 
     private func path(named name: String) -> String {

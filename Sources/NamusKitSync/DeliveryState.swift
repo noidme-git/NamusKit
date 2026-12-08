@@ -1,8 +1,14 @@
 /// How far an item has got on its way to its destination.
 ///
-/// An item's state only moves forward, in the order the cases are declared, and `Comparable` follows that order, so
-/// `max` keeps the further of two reports. A failure gives way to a delivery: a receipt can still come after an item
-/// failed, from a copy that got there after all.
+/// An item moves forward through the cases in the order they're declared, which `Comparable` follows, until it's
+/// delivered, read or fails. A failure isn't always the end:
+///
+/// - A receipt can still come after an item failed, from a copy that got there after all, and moves it on to
+///   delivered or read.
+/// - An item added again after it failed starts over at ``queued``, and goes on from there.
+///
+/// So show each ``Outbox/Update`` as it comes, rather than keeping the further of two states: an update always
+/// carries the item's state now. Only receipts never go back: once delivered or read, an item stays so.
 public enum DeliveryState: Sendable, Hashable, Comparable {
     /// Waiting to be sent for the first time.
     case queued
@@ -24,15 +30,15 @@ public enum DeliveryState: Sendable, Hashable, Comparable {
 
     /// Why the outbox gave up on an item.
     public enum FailureReason: Sendable, Hashable, Comparable {
-        /// The item wasn't delivered before it expired: by the policy's ``Outbox/Policy/expiry``, or by the item's
+        /// The item wasn't delivered before it expired: by the policy's ``Outbox/Policy/lifetime``, or by the item's
         /// own ``Outbox/Item/expirationDate``.
         case expired
 
         /// The transports refused the item as many times as the policy's ``Outbox/Policy/maximumAttempts`` allows.
         case refused
 
-        /// The outbox already held the most items the policy allows for the destination, and pushed this one out
-        /// to make room for a newer one.
+        /// An item was added to a destination that already had the most items the policy allows, and this one was the
+        /// least urgent of them, or the oldest of the least urgent (``Outbox/Policy/maximumItemsPerDestination``).
         case evicted
     }
 }
