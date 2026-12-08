@@ -64,15 +64,35 @@ Kits ready on `main`:
   until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
   it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
   in-memory scheduler for tests.
+- **NamusKitContacts** (Domain): contacts keyed by the fingerprint of their public identity, with their profile, a
+  nickname and whether their keys are verified; requests to become contacts, signed by the sender and sealed to the
+  recipient, that the app delivers over any transport and each of which is applied once; blocked identities; signed
+  invites with an expiration date, shared as a link or a QR code; safety numbers both people can compare; names from
+  others cleaned before an app shows them; and everything kept in the app's own file store.
+- **NamusKitSearch** (Domain): an on-device full-text index on the system's SQLite and FTS5, kept in a file store
+  of the app's own: documents with a kind, a container, a title, a body, hidden keywords and a date; text searched as
+  a person types it, word starts in any order or quoted phrases, with case, accents and keyboard spellings of Indic
+  scripts, digits and emoji ignored, and scripts without spaces found anywhere; results ranked by BM25 or newest
+  first, filtered and paged, with titles and snippets highlighted; and a step for Core's data wipe.
 - **NamusKitGroups** (Domain): groups with members and admins that every member's device agrees on without a server:
   signed membership changes applied in one order on every device, rules for what admins may do, a key per epoch that
   rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
   deliveries the app sends over any transport, invitations held until accepted, and history and keys kept in the
   app's own file and secret stores.
+- **NamusKitPurchases** (Domain): in-app purchases through StoreKit 2 with no server: products, purchases and
+  offers, subscriptions with their renewal state and grace periods, and the person's entitlements taken from the
+  device's signed record. Only purchases whose signature verified grant anything; each reaches the app as an event
+  (purchased or revoked) before it's finished; and a marketplace seam puts the App Store in the app and an in-memory
+  marketplace in tests and previews.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
   Transparency; and accessible components (avatar, badge, chip, buttons, banner, empty state, list row, field).
+- **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
+  clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
+  that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
+  route for the API kit's client, identities and keys from a seed, a seeded random number generator, and sample text
+  that breaks code assuming one byte per character.
 
 ## Licence
 
