@@ -1,0 +1,33 @@
+# NamusKit
+
+A family of small, composable Swift kits for building apps on Apple platforms.
+
+Each kit is its own library product in one Swift package, so an app links only what it uses: a design system,
+API clients, identities and encryption, realtime connections, messaging, media, calls and more. An app becomes a thin
+composition of kits plus its own settings and brand.
+
+> **Status:** early. The first kits are being built now, and their APIs will change until 1.0.
+
+## Requirements
+
+- iOS 26 or later, macOS 26 or later
+- Swift 6.2 (Xcode 27)
+
+## Installation
+
+Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`:
+
+```swift
+.package(url: "https://github.com/noidme-git/NamusKit.git", branch: "main")
+```
+
+Then add the kits you need to your target, for example `NamusKitUI` and `NamusKitAPI`.
+
+## The kits
+
+The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
+The full map of 32 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
