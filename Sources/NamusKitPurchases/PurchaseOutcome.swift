@@ -11,11 +11,12 @@ import Foundation
 /// }
 /// ```
 public enum PurchaseOutcome: Sendable, Hashable {
-    /// The marketplace charged for it and its signature verified. The purchase is delivered and finished, and, for a
-    /// product that lasts, already in ``PurchaseCenter/entitlements``.
+    /// The marketplace charged for it and its signature verified. The app's `handle` closure has had it, and, for a
+    /// product that lasts, it's already in ``PurchaseCenter/entitlements``. When `handle` threw, the purchase stays
+    /// unfinished and goes to `handle` again at the next start or restore.
     case purchased(Purchase)
     /// The purchase waits for something outside the app, such as a parent's approval through Ask to Buy. If it goes
-    /// through, it arrives later, delivered and added to the entitlements like any other.
+    /// through, it arrives later, handled and added to the entitlements like any other.
     case pending
     /// The person closed the payment sheet. Nothing was charged.
     case cancelled

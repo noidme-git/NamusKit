@@ -1,7 +1,7 @@
 /// The marketplace an app sells through: it lists products, takes payments and reports the person's purchases.
 ///
 /// ``PurchaseCenter`` works through this protocol and adds the rules on top: only verified purchases grant, each is
-/// delivered before it's finished, and entitlements are kept current. Pass ``AppStoreMarketplace`` in the app and
+/// handled before it's finished, and entitlements are kept current. Pass ``AppStoreMarketplace`` in the app and
 /// ``InMemoryMarketplace`` in tests and previews.
 ///
 /// A marketplace reports what it's told, verified or not, and decides nothing: implement one to sell through
@@ -10,11 +10,11 @@ public protocol Marketplace: Sendable {
     /// Whether the person can make payments on this device; false when, for example, Screen Time restricts purchases.
     var canMakePayments: Bool { get async }
 
-    /// The products with the given identifiers, in the order asked for, leaving out those the marketplace doesn't
-    /// sell in the person's storefront.
+    /// The products with the given identifiers, leaving out those the marketplace doesn't sell in the person's
+    /// storefront.
     ///
-    /// - Parameter ids: The products' identifiers.
-    /// - Returns: The products found.
+    /// - Parameter ids: The products' identifiers, once each.
+    /// - Returns: The products found, in any order: ``PurchaseCenter`` puts them in the order asked for.
     func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct]
 
     /// Asks the person to buy a product, showing the marketplace's payment sheet.
@@ -31,7 +31,13 @@ public protocol Marketplace: Sendable {
     /// Each call returns a new sequence, which ends when its task is cancelled.
     func updates() async -> AsyncStream<Verification<Purchase>>
 
-    /// The latest purchase of each product the person may be entitled to, verified or not.
+    /// What the person is entitled to now, verified or not: the latest purchase of each non-consumable and
+    /// auto-renewable subscription, and every purchase of a non-renewing subscription.
+    ///
+    /// The marketplace decides: report an auto-renewable subscription while it grants access, including through a
+    /// billing grace period after its expiration date, and leave it out once it has expired. ``PurchaseCenter``
+    /// keeps every verified purchase reported here, whatever its expiration date, and drops a subscription by the
+    /// clock only when its period ends after the read.
     func currentEntitlements() async -> [Verification<Purchase>]
 
     /// Purchases not yet finished: those the app may not have delivered.

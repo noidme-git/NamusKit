@@ -24,10 +24,10 @@ public enum PurchaseError: Error, Hashable, Sendable {
     case cancelled
     /// The device couldn't reach the marketplace.
     case networkUnavailable
-    /// The marketplace couldn't do it now, or the app isn't set up for it.
+    /// The marketplace couldn't do it now. Trying again later might work.
     case marketplaceUnavailable
     /// The marketplace can't do this here: on this platform, or without what the app must supply, such as the
-    /// window a sheet is shown over.
+    /// window a sheet is shown over, or the entitlement or setup the marketplace needs. Trying again won't help.
     case unsupported
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)

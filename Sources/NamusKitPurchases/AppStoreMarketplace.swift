@@ -56,8 +56,6 @@ public actor AppStoreMarketplace: Marketplace {
     private let log: Log
     /// Products loaded so far, by identifier, to buy without loading them again.
     private var loadedProducts: [String: Product] = [:]
-    /// Transactions reported but not yet finished, by identifier, so ``finish(_:)`` can finish them.
-    private var unfinishedTransactions: [UInt64: Transaction] = [:]
 
     /// Creates the App Store marketplace.
     ///
@@ -76,8 +74,9 @@ public actor AppStoreMarketplace: Marketplace {
         AppStore.canMakePayments
     }
 
-    /// The products with the given identifiers, in the order asked for, leaving out those the App Store doesn't
-    /// sell in the person's storefront.
+    /// The products with the given identifiers that the App Store sells in the person's storefront, with whether
+    /// the person can still take each subscription group's introductory offer, asked once per group and all groups
+    /// at once.
     public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
         let found: [Product]
         do {
@@ -85,12 +84,29 @@ public actor AppStoreMarketplace: Marketplace {
         } catch {
             throw PurchaseError(error)
         }
-        var mapped: [String: MarketplaceProduct] = [:]
         for product in found {
             loadedProducts[product.id] = product
-            mapped[product.id] = await MarketplaceProduct(product)
         }
-        return ids.compactMap { mapped[$0] }
+        let groupIDs = Set(found.compactMap { $0.subscription?.subscriptionGroupID })
+        let eligibleGroupIDs = await withTaskGroup(of: (String, Bool).self) { group in
+            for groupID in groupIDs {
+                group.addTask {
+                    (groupID, await Product.SubscriptionInfo.isEligibleForIntroOffer(for: groupID))
+                }
+            }
+            var eligible: Set<String> = []
+            for await (groupID, isEligible) in group where isEligible {
+                eligible.insert(groupID)
+            }
+            return eligible
+        }
+        return found.map { product in
+            let groupID = product.subscription?.subscriptionGroupID
+            return MarketplaceProduct(
+                product,
+                isEligibleForIntroductoryOffer: groupID.map(eligibleGroupIDs.contains) ?? false
+            )
+        }
     }
 
     /// Shows the App Store's payment sheet for a product.
@@ -111,7 +127,7 @@ public actor AppStoreMarketplace: Marketplace {
         }
         switch result {
         case .success(let verification):
-            return .completed(remember(verification))
+            return .completed(self.verification(of: verification))
         case .pending:
             return .pending
         case .userCancelled:
@@ -127,7 +143,7 @@ public actor AppStoreMarketplace: Marketplace {
             let task = Task { [weak self] in
                 for await update in Transaction.updates {
                     guard let self else { break }
-                    continuation.yield(await self.remember(update))
+                    continuation.yield(await self.verification(of: update))
                 }
                 continuation.finish()
             }
@@ -148,19 +164,20 @@ public actor AppStoreMarketplace: Marketplace {
     public func unfinishedPurchases() async -> [Verification<Purchase>] {
         var unfinished: [Verification<Purchase>] = []
         for await transaction in Transaction.unfinished {
-            unfinished.append(remember(transaction))
+            unfinished.append(verification(of: transaction))
         }
         return unfinished
     }
 
-    /// Finishes the purchase's transaction, so StoreKit stops reporting it as unfinished.
+    /// Finishes the purchase's verified transaction, so StoreKit stops reporting it as unfinished. Does nothing when
+    /// StoreKit no longer holds it unfinished.
+    ///
+    /// The transaction is looked up in StoreKit's unfinished ones each time, rather than kept from when it was
+    /// reported, so nothing piles up for transactions that are never finished.
     public func finish(_ purchase: Purchase) async {
-        if let transaction = unfinishedTransactions.removeValue(forKey: purchase.id) {
+        for await unfinished in Transaction.unfinished {
+            guard case .verified(let transaction) = unfinished, transaction.id == purchase.id else { continue }
             await transaction.finish()
-            return
-        }
-        for await unfinished in Transaction.unfinished where unfinished.unsafePayloadValue.id == purchase.id {
-            await unfinished.unsafePayloadValue.finish()
             return
         }
     }
@@ -175,7 +192,9 @@ public actor AppStoreMarketplace: Marketplace {
     }
 
     /// The person's subscriptions in a subscription group, with their renewal details.
-    public func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
+    public func subscriptions(
+        inGroup groupID: String
+    ) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
         let statuses: [Product.SubscriptionInfo.Status]
         do {
             statuses = try await Product.SubscriptionInfo.status(for: groupID)
@@ -238,13 +257,6 @@ public actor AppStoreMarketplace: Marketplace {
         _ = try await products(for: [productID])
         guard let product = loadedProducts[productID] else { throw .productUnavailable }
         return product
-    }
-
-    /// Maps a transaction, keeping it to finish later.
-    private func remember(_ result: VerificationResult<Transaction>) -> Verification<Purchase> {
-        let transaction = result.unsafePayloadValue
-        unfinishedTransactions[transaction.id] = transaction
-        return verification(of: result)
     }
 
     private func verification(of result: VerificationResult<Transaction>) -> Verification<Purchase> {

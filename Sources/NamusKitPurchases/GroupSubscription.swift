@@ -122,7 +122,7 @@ public struct GroupSubscription: Sendable, Hashable {
 
     /// Whether this subscription is the better one to show of two in the same group: the one with more access, then
     /// the one whose period ends later.
-    func ranksAbove(_ other: Subscription) -> Bool {
+    func ranksAbove(_ other: GroupSubscription) -> Bool {
         if accessRank != other.accessRank { return accessRank < other.accessRank }
         return latestPurchase.outlasts(other.latestPurchase)
     }

@@ -63,7 +63,8 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     public var productKind: ProductKind
     /// When the marketplace charged for it, or, for a renewal, when the subscription renewed.
     public var purchaseDate: Date
-    /// When a subscription period ends; nil for products that don't expire.
+    /// When an auto-renewable subscription's period ends; nil for other products, including non-renewing
+    /// subscriptions, whose length the app decides.
     public var expirationDate: Date?
     /// When the marketplace refunded or revoked it; nil while it stands.
     public var revocationDate: Date?
@@ -129,13 +130,5 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         self.appAccountToken = appAccountToken
         self.environment = environment
         self.subscriptionGroupID = subscriptionGroupID
-    }
-
-    /// Whether the purchase still grants its product at `date`: not revoked, not replaced by an upgrade, not expired,
-    /// and not a consumable, which the app delivers once instead.
-    func grantsAccess(at date: Date) -> Bool {
-        guard productKind != .consumable, revocationDate == nil, !isUpgraded else { return false }
-        guard let expirationDate else { return true }
-        return expirationDate > date
     }
 }

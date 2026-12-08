@@ -5,15 +5,16 @@ import StoreKit
 // names the values it knows and chooses the least generous meaning for the rest.
 
 extension MarketplaceProduct {
-    /// A product as StoreKit lists it, with whether this person can still take its introductory offer.
-    init(_ product: Product) async {
+    /// A product as StoreKit lists it, with whether this person can still take its subscription group's
+    /// introductory offer.
+    init(_ product: Product, isEligibleForIntroductoryOffer: Bool) {
         var terms: SubscriptionTerms?
         if let subscription = product.subscription {
             terms = SubscriptionTerms(
                 groupID: subscription.subscriptionGroupID,
                 period: BillingPeriod(subscription.subscriptionPeriod),
                 introductoryOffer: subscription.introductoryOffer.map(IntroductoryOffer.init),
-                isEligibleForIntroductoryOffer: await subscription.isEligibleForIntroOffer
+                isEligibleForIntroductoryOffer: isEligibleForIntroductoryOffer
             )
         }
         self.init(
@@ -189,8 +190,8 @@ extension PurchaseError {
         case .userCancelled: self = .cancelled
         case .networkError: self = .networkUnavailable
         case .notAvailableInStorefront: self = .productUnavailable
-        case .notEntitled, .unknown: self = .marketplaceUnavailable
-        case .unsupported, .invalidPresentationContext: self = .unsupported
+        case .unknown: self = .marketplaceUnavailable
+        case .notEntitled, .unsupported, .invalidPresentationContext: self = .unsupported
         case .systemError(let underlying):
             let nsError = underlying as NSError
             self = .unexpected(domain: nsError.domain, code: nsError.code)
