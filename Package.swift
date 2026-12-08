@@ -23,7 +23,7 @@ let package = Package(
         // Identity layer
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Network layer
-        .target(name: "NamusKitAPI", dependencies: ["NamusKitCore", "NamusKitWire"]),
+        .target(name: "NamusKitAPI", dependencies: ["NamusKitCore"]),
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
         // Design layer: depends on nothing but Apple's frameworks
