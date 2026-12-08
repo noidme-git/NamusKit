@@ -14,7 +14,7 @@ public struct VerifyingKey: Sendable {
     /// Creates a verifying key from its 32 raw bytes.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         do {
             key = try Curve25519.Signing.PublicKey(rawRepresentation: rawRepresentation)
         } catch {
@@ -25,7 +25,7 @@ public struct VerifyingKey: Sendable {
     /// Creates a verifying key from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if the text isn't canonical unpadded base64url of 32 bytes.
-    public init(base64URLEncoded text: String) throws {
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 

@@ -5,7 +5,7 @@ import NamusKitWire
 /// keys, signatures and public identities. Each conforming type forwards its public text and `Codable` members here,
 /// so the rules live in one place.
 protocol Base64URLRepresentable {
-    init(rawRepresentation: some ContiguousBytes) throws
+    init(rawRepresentation: some ContiguousBytes) throws(IdentityError)
     var rawRepresentation: Data { get }
 
     /// What to throw when bytes or text don't hold this kind of value.
@@ -13,7 +13,7 @@ protocol Base64URLRepresentable {
 }
 
 extension Base64URLRepresentable {
-    init(base64URLText text: String) throws {
+    init(base64URLText text: String) throws(IdentityError) {
         let bytes: Data
         do {
             bytes = try Base64URL.decode(text)

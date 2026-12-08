@@ -26,7 +26,7 @@ public struct PublicIdentity: Sendable, Hashable, Codable {
     /// Creates a public identity from its 64 raw bytes: the verifying key, then the agreement key.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 64 bytes or either half isn't a valid key.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Array($0) }
         guard bytes.count == 64 else { throw IdentityError.invalidKey }
         try self.init(
@@ -39,7 +39,7 @@ public struct PublicIdentity: Sendable, Hashable, Codable {
     ///
     /// - Throws: ``IdentityError/invalidKey`` if the text isn't canonical unpadded base64url of a valid public
     ///   identity.
-    public init(base64URLEncoded text: String) throws {
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 

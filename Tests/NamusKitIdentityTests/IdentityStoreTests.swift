@@ -2,10 +2,11 @@ import Foundation
 import NamusKitIdentity
 import Testing
 
-/// Bytes stored where an identity should be, and why the store can't read them.
+/// Bytes stored where an identity should be, why the store can't read them, and what it throws.
 struct UnreadableRecord: Sendable, CustomTestStringConvertible {
     let reason: String
     let bytes: Data
+    let error: IdentityError
 
     var testDescription: String { reason }
 }
@@ -44,7 +45,7 @@ struct IdentityStoreTests {
     @Test("Create refuses a name that holds an identity, and keeps that identity")
     func createRefusesAnExistingName() async throws {
         let original = try await store.create(named: "main")
-        await #expect(throws: IdentityError.identityAlreadyExists) {
+        await #expect(throws: IdentityError.alreadyExists) {
             try await store.create(named: "main")
         }
         let loaded = try #require(try await store.load(named: "main"))
@@ -84,7 +85,7 @@ struct IdentityStoreTests {
 
     @Test("Rotating a name that holds no identity throws and stores nothing")
     func rotateNeedsAnIdentity() async {
-        await #expect(throws: IdentityError.identityNotFound) {
+        await #expect(throws: IdentityError.notFound) {
             try await store.rotate(named: "main")
         }
         #expect(secrets.storedKeys.isEmpty)
@@ -192,20 +193,20 @@ struct IdentityStoreTests {
     }
 
     @Test("Stored data it can't read throws and stays as it was", arguments: [
-        UnreadableRecord(reason: "empty", bytes: Data()),
-        UnreadableRecord(reason: "too short", bytes: Data([1]) + Data(count: 63)),
-        UnreadableRecord(reason: "too long", bytes: Data([1]) + Data(count: 65)),
-        UnreadableRecord(reason: "a newer format version", bytes: Data([2]) + Data(count: 64))
+        UnreadableRecord(reason: "empty", bytes: Data(), error: .malformedStoredData),
+        UnreadableRecord(reason: "too short", bytes: Data([1]) + Data(count: 63), error: .malformedStoredData),
+        UnreadableRecord(reason: "too long", bytes: Data([1]) + Data(count: 65), error: .malformedStoredData),
+        UnreadableRecord(reason: "a newer format version", bytes: Data([2]) + Data(count: 64), error: .unsupportedVersion)
     ])
     func unreadableRecordStaysAsItWas(record: UnreadableRecord) async throws {
         try secrets.set(record.bytes, for: "identities.main")
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: record.error) {
             try await store.load(named: "main")
         }
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: record.error) {
             try await store.loadOrCreate(named: "main")
         }
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: record.error) {
             try await store.rotate(named: "main")
         }
         #expect(try secrets.data(for: "identities.main") == record.bytes)
@@ -215,13 +216,13 @@ struct IdentityStoreTests {
     func unreadableNamesThrow() async throws {
         let names = Data("not a list".utf8)
         try secrets.set(names, for: "identities")
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: IdentityError.malformedStoredData) {
             try await store.names()
         }
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: IdentityError.malformedStoredData) {
             try await store.removeAll()
         }
-        await #expect(throws: IdentityError.unreadableStoredData) {
+        await #expect(throws: IdentityError.malformedStoredData) {
             try await store.create(named: "main")
         }
         #expect(try secrets.data(for: "identities") == names)

@@ -107,12 +107,12 @@ struct PublicKeySealingTests {
         }
     }
 
-    @Test("An unknown format version is malformed", arguments: [UInt8(0), 2, 0xFF])
-    func unknownVersionIsMalformed(version: UInt8) throws {
+    @Test("An unknown format version is reported as unsupported", arguments: [UInt8(0), 2, 0xFF])
+    func unknownVersionIsUnsupported(version: UInt8) throws {
         let recipient = PrivateAgreementKey()
         var sealed = try recipient.publicKey.seal(Data("hello".utf8))
         sealed[0] = version
-        #expect(throws: IdentityError.malformedSealedData) {
+        #expect(throws: IdentityError.unsupportedVersion) {
             try recipient.open(sealed)
         }
     }

@@ -30,7 +30,7 @@ public struct Fingerprint: Sendable, Hashable {
     /// Creates a fingerprint from its 32 raw bytes, for example ones kept in a binary record.
     ///
     /// - Throws: ``IdentityError/invalidFingerprint`` if there aren't 32 bytes.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Data($0) }
         guard bytes.count == Self.byteCount else { throw IdentityError.invalidFingerprint }
         self.rawRepresentation = bytes
@@ -39,7 +39,7 @@ public struct Fingerprint: Sendable, Hashable {
     /// Creates a fingerprint from 64 hexadecimal digits in either case, the form ``hexEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidFingerprint`` if the text isn't 64 hexadecimal digits.
-    public init(hexEncoded text: String) throws {
+    public init(hexEncoded text: String) throws(IdentityError) {
         let bytes: Data
         do {
             bytes = try Hex.decode(text)

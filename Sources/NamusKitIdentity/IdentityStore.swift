@@ -11,7 +11,7 @@ import NamusKitCore
 /// The store never makes an identity over one it couldn't read. When the secret store can't be read, for example a
 /// keychain before the device's first unlock, every call rethrows the secret store's error, so the app can wait and
 /// try again instead of replacing someone's identity. Stored data the store can't read throws
-/// ``IdentityError/unreadableStoredData`` and stays where it is.
+/// ``IdentityError/malformedStoredData`` and stays where it is.
 ///
 /// Each identity lives under the secret key `<namespace>.<name>`, and the list of names under `<namespace>` itself,
 /// so ``removeAll()`` can find every identity. Use one store per namespace in a process; the store runs one call
@@ -33,7 +33,7 @@ public actor IdentityStore {
 
     /// The identity stored under `name`, or nil if there's none.
     ///
-    /// - Throws: ``IdentityError/unreadableStoredData`` if the stored data can't be read, or the secret store's error.
+    /// - Throws: ``IdentityError/malformedStoredData`` if the stored data can't be read, or the secret store's error.
     public func load(named name: String) throws -> Identity? {
         guard let record = try secrets.data(for: recordKey(for: name)) else { return nil }
         return try IdentityRecord.decode(record)
@@ -43,7 +43,7 @@ public actor IdentityStore {
     ///
     /// It makes one only after the secret store answered that there's none, never when it couldn't be read.
     ///
-    /// - Throws: ``IdentityError/unreadableStoredData`` if the stored data can't be read, or the secret store's error.
+    /// - Throws: ``IdentityError/malformedStoredData`` if the stored data can't be read, or the secret store's error.
     public func loadOrCreate(named name: String) throws -> Identity {
         if let identity = try load(named: name) { return identity }
         let identity = Identity()
@@ -53,10 +53,10 @@ public actor IdentityStore {
 
     /// Makes a new identity and stores it under `name`.
     ///
-    /// - Throws: ``IdentityError/identityAlreadyExists`` if an identity is stored under `name`, or the secret store's
+    /// - Throws: ``IdentityError/alreadyExists`` if an identity is stored under `name`, or the secret store's
     ///   error.
     public func create(named name: String) throws -> Identity {
-        guard try secrets.data(for: recordKey(for: name)) == nil else { throw IdentityError.identityAlreadyExists }
+        guard try secrets.data(for: recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
         let identity = Identity()
         try store(identity, named: name)
         return identity
@@ -78,11 +78,11 @@ public actor IdentityStore {
     /// key, or keep the previous identity elsewhere to open messages sealed to it while they're still arriving.
     /// The new identity has a different fingerprint.
     ///
-    /// - Throws: ``IdentityError/identityNotFound`` if no identity is stored under `name`,
-    ///   ``IdentityError/unreadableStoredData`` if it can't be read, or the secret store's error.
+    /// - Throws: ``IdentityError/notFound`` if no identity is stored under `name`,
+    ///   ``IdentityError/malformedStoredData`` if it can't be read, or the secret store's error.
     @discardableResult
     public func rotate(named name: String) throws -> (previous: Identity, current: Identity) {
-        guard let previous = try load(named: name) else { throw IdentityError.identityNotFound }
+        guard let previous = try load(named: name) else { throw IdentityError.notFound }
         let current = Identity()
         try store(current, named: name)
         return (previous, current)
@@ -90,7 +90,7 @@ public actor IdentityStore {
 
     /// Removes the identity stored under `name`. Removing a name that holds none does nothing.
     ///
-    /// - Throws: ``IdentityError/unreadableStoredData`` if the list of names can't be read, or the secret store's
+    /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's
     ///   error.
     public func remove(named name: String) throws {
         // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
@@ -105,7 +105,7 @@ public actor IdentityStore {
 
     /// The names that hold an identity, in ascending order.
     ///
-    /// - Throws: ``IdentityError/unreadableStoredData`` if the list of names can't be read, or the secret store's
+    /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's
     ///   error.
     public func names() throws -> [String] {
         try storedNames().filter { try secrets.data(for: recordKey(for: $0)) != nil }
@@ -115,7 +115,7 @@ public actor IdentityStore {
     ///
     /// It's what an app's data wipe runs for this store. If it fails part way, calling it again finishes the job.
     ///
-    /// - Throws: ``IdentityError/unreadableStoredData`` if the list of names can't be read, or the secret store's
+    /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's
     ///   error.
     public func removeAll() throws {
         for name in try storedNames() {
@@ -144,7 +144,7 @@ public actor IdentityStore {
     private func storedNames() throws -> [String] {
         guard let data = try secrets.data(for: namespace) else { return [] }
         guard let names = try? JSONDecoder().decode([String].self, from: data) else {
-            throw IdentityError.unreadableStoredData
+            throw IdentityError.malformedStoredData
         }
         return names
     }
@@ -172,12 +172,14 @@ enum IdentityRecord {
         return record
     }
 
-    static func decode(_ record: Data) throws -> Identity {
+    static func decode(_ record: Data) throws(IdentityError) -> Identity {
         let bytes = [UInt8](record)
-        guard bytes.count == byteCount, bytes[0] == version,
+        guard let firstByte = bytes.first else { throw .malformedStoredData }
+        guard firstByte == version else { throw .unsupportedVersion }
+        guard bytes.count == byteCount,
               let signingKey = try? SigningKey(rawRepresentation: bytes[1 ..< 33]),
               let agreementKey = try? PrivateAgreementKey(rawRepresentation: bytes[33 ..< 65]) else {
-            throw IdentityError.unreadableStoredData
+            throw .malformedStoredData
         }
         return Identity(signingKey: signingKey, agreementKey: agreementKey)
     }

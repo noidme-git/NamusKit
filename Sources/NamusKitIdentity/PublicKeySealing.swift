@@ -18,8 +18,10 @@ extension PublicAgreementKey {
     ///     opening needs the same bytes. Empty by default.
     /// - Returns: The sealed data, 49 bytes longer than `message`.
     /// - Throws: ``IdentityError/sealingFailed`` if CryptoKit can't seal, which isn't expected.
-    public func seal(_ message: some DataProtocol, authenticating associatedData: some DataProtocol = Data()) throws
-        -> Data {
+    public func seal(
+        _ message: some DataProtocol,
+        authenticating associatedData: some DataProtocol = Data()
+    ) throws(IdentityError) -> Data {
         try SealedMessageFormat.seal(message, to: key, info: SealedMessageFormat.info, authenticating: associatedData)
     }
 }
@@ -28,16 +30,17 @@ extension PrivateAgreementKey {
     /// Opens data sealed to this key's ``publicKey`` with ``PublicAgreementKey/seal(_:authenticating:)``.
     ///
     /// - Parameters:
-    ///   - sealedMessage: The sealed data.
+    ///   - sealedData: The sealed data.
     ///   - associatedData: The same associated data it was sealed with. Empty by default.
     /// - Returns: The original message.
-    /// - Throws: ``IdentityError/malformedSealedData`` if the data is too short or of an unknown format version, and
-    ///   ``IdentityError/authenticationFailed`` if it was changed, sealed to another key, or bound to other associated
-    ///   data.
-    public func open(_ sealedMessage: some DataProtocol, authenticating associatedData: some DataProtocol = Data())
-        throws -> Data {
-        try SealedMessageFormat.open(sealedMessage, with: key, info: SealedMessageFormat.info,
-                                     authenticating: associatedData)
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the data starts with a format version this kit doesn't read,
+    ///   ``IdentityError/malformedSealedData`` if it's too short, and ``IdentityError/authenticationFailed`` if it was
+    ///   changed, sealed to another key, or bound to other associated data.
+    public func open(
+        _ sealedData: some DataProtocol,
+        authenticating associatedData: some DataProtocol = Data()
+    ) throws(IdentityError) -> Data {
+        try SealedMessageFormat.open(sealedData, with: key, info: SealedMessageFormat.info, authenticating: associatedData)
     }
 }
 
@@ -58,7 +61,7 @@ enum SealedMessageFormat {
         to recipientKey: Curve25519.KeyAgreement.PublicKey,
         info: Data,
         authenticating associatedData: some DataProtocol
-    ) throws -> Data {
+    ) throws(IdentityError) -> Data {
         do {
             var sender = try HPKE.Sender(recipientKey: recipientKey, ciphersuite: ciphersuite, info: info)
             let ciphertext = try sender.seal(message, authenticating: associatedData)
@@ -74,15 +77,15 @@ enum SealedMessageFormat {
 
     /// Opens with the given HPKE `info`; the public API always passes ``info``. Tests pass RFC 9180's.
     static func open(
-        _ sealedMessage: some DataProtocol,
+        _ sealedData: some DataProtocol,
         with privateKey: Curve25519.KeyAgreement.PrivateKey,
         info: Data,
         authenticating associatedData: some DataProtocol
-    ) throws -> Data {
-        let sealed = Data(sealedMessage)
-        guard sealed.count >= minimumByteCount, sealed.first == version else {
-            throw IdentityError.malformedSealedData
-        }
+    ) throws(IdentityError) -> Data {
+        let sealed = Data(sealedData)
+        guard let firstByte = sealed.first else { throw .malformedSealedData }
+        guard firstByte == version else { throw .unsupportedVersion }
+        guard sealed.count >= minimumByteCount else { throw .malformedSealedData }
         let encapsulatedKey = Data(sealed.dropFirst().prefix(encapsulatedKeyByteCount))
         let ciphertext = Data(sealed.dropFirst(1 + encapsulatedKeyByteCount))
         do {

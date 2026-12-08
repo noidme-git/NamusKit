@@ -19,7 +19,7 @@ public struct PublicAgreementKey: Sendable {
     ///
     /// - Throws: ``IdentityError/invalidKey`` if there aren't 32 bytes, if the encoding isn't canonical (the top bit
     ///   is set or the value isn't below the field prime), or if the point has small order.
-    public init(rawRepresentation: some ContiguousBytes) throws {
+    public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Array($0) }
         guard Self.isSafeToAgreeWith(bytes) else { throw IdentityError.invalidKey }
         do {
@@ -32,7 +32,7 @@ public struct PublicAgreementKey: Sendable {
     /// Creates a public agreement key from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
     /// - Throws: ``IdentityError/invalidKey`` if the text isn't canonical unpadded base64url of a valid key.
-    public init(base64URLEncoded text: String) throws {
+    public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }
 
