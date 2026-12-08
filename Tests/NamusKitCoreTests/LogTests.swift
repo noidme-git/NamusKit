@@ -44,8 +44,9 @@ struct LogTests {
     }
 
     @Test func aLevelDecidedAtRunTimeIsWritten() {
-        makeLog().log(level: .warning, "retrying")
+        makeLog().write("retrying", at: .warning)
         #expect(sink.entries.map(\.level) == [.warning])
+        #expect(sink.entries.map(\.message) == ["retrying"])
     }
 
     @Test func entriesBelowTheMinimumLevelAreDropped() {
@@ -93,6 +94,11 @@ struct LogTests {
         #expect(sink.entries.map(\.message) == ["from the copy"])
     }
 
+    @Test func aLevelBelowTheMinimumIsDroppedWhenDecidedAtRunTime() {
+        makeLog(minimumLevel: .warning).write("detail", at: .info)
+        #expect(sink.entries.isEmpty)
+    }
+
     @Test func identifiersAreWrittenAsTheRedactorsTokens() {
         makeLog(redactor: Redactor(salt: testSalt)).info("Synced for \(redacted: "peer-42")")
         #expect(sink.entries.map(\.message) == ["Synced for <id:48ee1f>"])
@@ -112,7 +118,7 @@ struct LogTests {
             return "expensive"
         }
         Log.disabled.error(message())
-        Log.disabled.log(level: .error, message())
+        Log.disabled.write(message(), at: .error)
         #expect(built.value == 0)
     }
 

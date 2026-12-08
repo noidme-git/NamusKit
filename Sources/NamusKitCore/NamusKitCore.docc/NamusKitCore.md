@@ -10,10 +10,10 @@ that needs it, and each store sits behind a protocol with an in-memory twin, so 
 app's defaults or the disk.
 
 - **Logging.** ``Log`` writes entries under a category to a ``LogSink``: the system log, an in-memory buffer, or
-  several at once. A ``LogMessage`` writes as they are only values that can't carry personal data, such as numbers.
-  Errors are written without their descriptions, identifiers interpolated with `redacted:` become short salted hashes,
-  and any other text must be marked `public:`, so nothing reaches a log by accident. ``SystemLogSink`` keeps messages
-  private in the system log unless the app makes it public.
+  several at once. A ``LogMessage`` writes numbers, Booleans, durations and levels as they are, and errors without
+  their descriptions (a ``LoggableError`` adds safe details of its own). Identifiers interpolated with `redacted:`,
+  numeric ones too, become short salted hashes, and any other text must be marked `public:`, so nothing reaches a log
+  by accident. ``SystemLogSink`` keeps messages private in the system log unless the app makes it public.
 - **Secrets, settings and files.** ``KeychainSecretStore``, ``UserDefaultsKeyValueStore`` and ``DiskFileStore``, with
   ``InMemorySecretStore``, ``InMemoryKeyValueStore`` and ``InMemoryFileStore`` for tests.
 - **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
@@ -108,6 +108,7 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 - ``LogLevel``
 - ``LogEntry``
 - ``LogSink``
+- ``LoggableError``
 - ``SystemLogSink``
 - ``InMemoryLogSink``
 - ``FanOutLogSink``
