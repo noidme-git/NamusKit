@@ -18,8 +18,8 @@ app's defaults or the disk.
   ``InMemorySecretStore``, ``InMemoryKeyValueStore`` and ``InMemoryFileStore`` for tests.
 - **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
   back where it needs it, so a kit never needs to know the kits above it.
-- **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, and finishes at the next
-  launch if the app was closed halfway through.
+- **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
+  past its time limit, and finishes at the next launch if the app was closed halfway through.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 
 ## Getting started
