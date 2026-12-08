@@ -3,6 +3,7 @@ import NamusKitAPI
 import NamusKitCore
 @testable import NamusKitRealtime
 import Synchronization
+import Testing
 
 /// The request every test connection opens its sockets with.
 let socketRequest = URLRequest(url: URL(string: "wss://example.com/socket")!)
@@ -129,9 +130,14 @@ extension WebSocketConnection.State {
     }
 }
 
-/// Returns once `condition` holds, letting other tasks run in between.
-func waitUntil(_ condition: () async -> Bool) async {
+/// Returns once `condition` holds, letting other tasks run in between, or records an issue and returns when the test
+/// is cancelled first, as at its time limit, so a condition that never holds fails the test instead of spinning on.
+func waitUntil(_ condition: () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
     while await condition() == false {
+        if Task.isCancelled {
+            Issue.record("Gave up waiting: the test was cancelled", sourceLocation: sourceLocation)
+            return
+        }
         await Task.yield()
     }
 }

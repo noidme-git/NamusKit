@@ -29,6 +29,7 @@ final class ManualClock: Clock {
     }
 
     private struct Watcher {
+        let id: UInt64
         let count: Int
         let continuation: CheckedContinuation<Void, Never>
     }
@@ -109,17 +110,29 @@ final class ManualClock: Clock {
         due.forEach { $0.continuation.resume() }
     }
 
-    /// Returns once at least `count` sleeps are waiting for the clock to move.
+    /// Returns once at least `count` sleeps are waiting for the clock to move, or when the test is cancelled first, as
+    /// at its time limit.
     func waitForSleepers(_ count: Int) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let isReady = state.withLock { state in
-                guard state.sleepers.count < count else { return true }
-                state.watchers.append(Watcher(count: count, continuation: continuation))
-                return false
+        let id = state.withLock { state in
+            state.lastID += 1
+            return state.lastID
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let isReady = state.withLock { state in
+                    guard state.sleepers.count < count, !Task.isCancelled else { return true }
+                    state.watchers.append(Watcher(id: id, count: count, continuation: continuation))
+                    return false
+                }
+                if isReady {
+                    continuation.resume()
+                }
             }
-            if isReady {
-                continuation.resume()
+        } onCancel: {
+            let watcher = state.withLock { state in
+                state.watchers.firstIndex { $0.id == id }.map { state.watchers.remove(at: $0) }
             }
+            watcher?.continuation.resume()
         }
     }
 }

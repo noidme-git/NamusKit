@@ -12,11 +12,14 @@ struct HeartbeatTests {
         return configuration
     }
 
-    /// Moves the clock to the next ping, and waits until the socket has it.
+    /// Moves the clock by one interval, to the next ping, and waits until the socket has it.
+    ///
+    /// Every wait is set for a moment on the clock, so moving it by the interval reaches the next ping even when the
+    /// heartbeat starts waiting a little after the move.
     private func nextPing(_ harness: Harness, on socket: ScriptedSocket) async {
         let pings = socket.pingCount
         await harness.clock.waitForSleepers(1)
-        harness.clock.advance(by: harness.clock.pendingWaits[0])
+        harness.clock.advance(by: .seconds(10))
         await waitUntil { socket.pingCount == pings + 1 }
     }
 

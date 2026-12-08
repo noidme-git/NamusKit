@@ -13,6 +13,8 @@ func withDeadline<Value: Sendable>(
     operation: @escaping @Sendable () async throws(RealtimeError) -> Value
 ) async throws(RealtimeError) -> Value {
     let outcome = CompletionSlot<Value>()
+    // The deadline counts from the call, however late the timer's task starts.
+    let deadline = timeline.now + timeout
     let work = Task {
         let result: Result<Value, RealtimeError>
         do throws(RealtimeError) {
@@ -26,7 +28,7 @@ func withDeadline<Value: Sendable>(
     }
     let timer = Task {
         do {
-            try await timeline.sleep(for: timeout)
+            try await timeline.sleep(until: deadline)
         } catch {
             return
         }
