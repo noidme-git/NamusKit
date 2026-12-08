@@ -251,7 +251,7 @@ public struct SigningMiddleware: Middleware {
     /// Creates a middleware that adds the headers `sign` gives.
     ///
     /// - Parameter sign: Gives the header fields to add for a request; its `httpBody` holds the body's bytes. An error
-    ///   it throws fails the request with ``APIError/signingFailed(_:)`` before it's sent.
+    ///   it throws fails the request with ``APIError/signingFailed(_:)`` instead of sending it.
     public init(sign: @escaping @Sendable (URLRequest) async throws -> [String: String]) {
         self.sign = sign
     }

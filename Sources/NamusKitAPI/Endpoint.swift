@@ -59,8 +59,11 @@ public struct Endpoint<Response: Sendable>: Sendable {
     /// query, so it goes without waiting for the budget.
     public var isWrite: Bool
 
-    /// How long one attempt may take, from the moment it's sent to the end of the answer; `nil` uses the client's
-    /// timeout.
+    /// How long one attempt may take; `nil` uses the client's timeout.
+    ///
+    /// The time starts once the attempt has taken its write from the client's ``WriteBudget``, at once for an endpoint
+    /// that isn't a write, and runs to the end of the answer: it covers the route, the middleware, and every request
+    /// the middleware sends, including a request's wait for the budget when it's sent again.
     public var timeout: Duration?
 
     /// How this endpoint is retried; `nil` uses the client's policy.

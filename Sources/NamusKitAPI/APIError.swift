@@ -23,7 +23,10 @@ public enum APIError: Error, CustomStringConvertible, CustomDebugStringConvertib
     /// sent. A credential closure that gives `nil` doesn't fail: the request goes without a credential.
     case credentialUnavailable(any Error)
 
-    /// The request couldn't be signed: a ``SigningMiddleware``'s signing function threw. Nothing was sent.
+    /// The request couldn't be signed: a ``SigningMiddleware``'s signing function threw.
+    ///
+    /// When it threw for a request sent again after a 401 (Unauthorized), as with a renewed credential, the request
+    /// had been sent once and refused; otherwise nothing was sent.
     case signingFailed(any Error)
 
     /// The network route can't carry requests now, as when a private route is still starting. Nothing was sent.

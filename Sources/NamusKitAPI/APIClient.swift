@@ -44,9 +44,10 @@ public final class APIClient: Sendable {
     ///   - route: The route requests take; by default a ``DirectRoute`` of the client's own.
     ///   - middleware: The steps every attempt passes through, in order, such as an ``AuthorizationMiddleware``.
     ///   - retryPolicy: How failed requests are retried, unless an endpoint has its own policy.
-    ///   - timeout: How long one attempt may take, from asking the route for a session to the end of the answer,
-    ///     unless an endpoint has its own; `nil` leaves only the session's own timeouts. The wait for the write
-    ///     budget comes first, and doesn't count.
+    ///   - timeout: How long one attempt may take, unless an endpoint has its own; `nil` leaves only the session's
+    ///     own timeouts. The time starts once the attempt has taken its write from the budget, at once for an
+    ///     endpoint that isn't a write, and runs to the end of the answer: it covers the route, the middleware, and
+    ///     every request the middleware sends, including a request's wait for the budget when it's sent again.
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
     ///   - log: Where the client logs what happens to requests: methods, statuses, attempts and timings, never paths,
