@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 import Testing
 
@@ -152,6 +153,33 @@ struct IdentityStoreTests {
         expectSameKeys(try #require(try await other.load(named: "main")), otherIdentity)
         #expect(try await other.names() == ["main"])
         #expect(secrets.storedKeys == ["identities.work", "identities.work/main"])
+    }
+
+    // MARK: Data wipe
+
+    @Test("Its wipe step removes every identity, in the phase after the steps that may still need the keys")
+    func wipeStepRemovesEveryIdentity() async throws {
+        for name in ["work", "main"] {
+            _ = try await store.create(named: name)
+        }
+        var registry = Registry()
+        store.register(into: &registry)
+        let steps = registry.entries(of: DataWipe.Step.self)
+        #expect(steps.map(\.id) == ["identities:identities"])
+        #expect(steps.map(\.phase) == [.finish])
+
+        let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
+        #expect(report.isComplete)
+        #expect(secrets.storedKeys.isEmpty)
+    }
+
+    @Test("Stores in two namespaces add two wipe steps")
+    func twoNamespacesAddTwoWipeSteps() {
+        var registry = Registry()
+        store.register(into: &registry)
+        IdentityStore(secrets: secrets, namespace: "work-identities").register(into: &registry)
+        let ids = registry.entries(of: DataWipe.Step.self).map(\.id)
+        #expect(ids == ["identities:identities", "identities:work-identities"])
     }
 
     // MARK: Concurrency

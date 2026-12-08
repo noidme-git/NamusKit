@@ -4,12 +4,14 @@ Give an app an identity, share its public half, and sign, seal and open messages
 
 ## Load the app's identity
 
-Keep identities in an ``IdentityStore`` over the app's secret store. Load the identity at launch, and make it on the
-first launch:
+Keep identities in an ``IdentityStore`` over the app's secret store, such as a keychain service of their own. Load the
+identity at launch, and make it on the first launch:
 
 ```swift
+import NamusKitCore
 import NamusKitIdentity
 
+let keychain = KeychainSecretStore(service: "com.example.app.identities")
 let identities = IdentityStore(secrets: keychain)
 let identity = try await identities.loadOrCreate(named: "main")
 ```
@@ -93,4 +95,10 @@ let rotation = try await identities.rotate(named: "main", keepingPreviousAs: "ma
 try await identities.remove(named: "main-previous")
 ```
 
-``IdentityStore/removeAll()`` removes every identity in the store; it's the step to run in an app's data wipe.
+``IdentityStore/removeAll()`` removes every identity in the store. ``IdentityStore/register(into:)`` adds it to the
+app's data wipe, in the wipe's last phase, so the steps that still need the keys run first:
+
+```swift
+var registry = Registry()
+identities.register(into: &registry) // the app's data wipe removes every identity
+```
