@@ -24,6 +24,38 @@ struct ByteWriterReaderTests {
         #expect(reader.isAtEnd)
     }
 
+    /// Every integer type of one width, the 128-bit ones included, is written in its own width and reads back.
+    /// (`Int` and `UInt` don't compile here, so an untyped literal can't be written as eight bytes by mistake.)
+    @Test func roundTripsEveryExactWidthType() throws {
+        let wide = UInt128(0x0102_0304_0506_0708_090A_0B0C_0D0E_0F10)
+        var writer = ByteWriter()
+        writer.write(Int8.min)
+        writer.write(UInt8.max)
+        writer.write(Int16.min, endianness: .little)
+        writer.write(UInt16.max)
+        writer.write(Int32.min)
+        writer.write(UInt32.max, endianness: .little)
+        writer.write(Int64.min, endianness: .little)
+        writer.write(UInt64.max)
+        writer.write(Int128.min, endianness: .little)
+        writer.write(wide)
+        #expect(writer.data.count == 2 * (1 + 2 + 4 + 8 + 16))
+        #expect(writer.data.suffix(16) == Data((1...16) as ClosedRange<UInt8>))
+
+        var reader = ByteReader(writer.data)
+        #expect(try reader.read(Int8.self) == .min)
+        #expect(try reader.read(UInt8.self) == .max)
+        #expect(try reader.read(Int16.self, endianness: .little) == .min)
+        #expect(try reader.read(UInt16.self) == .max)
+        #expect(try reader.read(Int32.self) == .min)
+        #expect(try reader.read(UInt32.self, endianness: .little) == .max)
+        #expect(try reader.read(Int64.self, endianness: .little) == .min)
+        #expect(try reader.read(UInt64.self) == .max)
+        #expect(try reader.read(Int128.self, endianness: .little) == .min)
+        #expect(try reader.read(UInt128.self) == wide)
+        #expect(reader.isAtEnd)
+    }
+
     @Test func writesLengthPrefixedBytesAndStrings() throws {
         var writer = ByteWriter()
         try writer.write(Data([0xAA, 0xBB]), lengthPrefix: .uint8)
@@ -84,7 +116,7 @@ struct ByteWriterReaderTests {
         _ = try reader.read(UInt8.self)
         #expect(throws: WireError.truncated) { try reader.readBytes(lengthPrefix: .uint8) }
         #expect(throws: WireError.truncated) { try reader.read(UInt32.self) }
-                #expect(reader.offset == 1)
+        #expect(reader.offset == 1)
         #expect(try reader.read(UInt8.self) == 0x05)
     }
 
@@ -100,11 +132,14 @@ struct ByteWriterReaderTests {
         #expect(reader.offset == 0)
     }
 
+    /// A length an `Int` can't hold is out of range, and the reader stays where it was.
     @Test func refusesALengthBeyondInt() {
-        var reader = ByteReader(Data(repeating: 0xFF, count: 9))
-        #expect(throws: WireError.lengthExceedsMaximum(length: .max, maximum: .max)) {
-            try reader.readBytes(lengthPrefix: .uint64)
-        }
+        var fixed = ByteReader(Data(repeating: 0xFF, count: 9))
+        #expect(throws: WireError.valueOutOfRange) { try fixed.readBytes(lengthPrefix: .uint64) }
+        #expect(fixed.offset == 0)
+        var varint = ByteReader(Data(repeating: 0x80, count: 9) + [0x01])  // 2⁶³, one past Int.max
+        #expect(throws: WireError.valueOutOfRange) { try varint.readString(lengthPrefix: .leb128) }
+        #expect(varint.offset == 0)
     }
 
     @Test func reportsTrailingBytes() throws {

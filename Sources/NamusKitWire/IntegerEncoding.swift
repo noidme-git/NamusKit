@@ -5,7 +5,7 @@
 ///
 /// ```swift
 /// try writer.write(payload, lengthPrefix: .uint16)
-/// let format = TLVFormat(tag: .leb128, length: .uint32(.little))
+/// let format = TLVFormat(tagEncoding: .leb128, lengthPrefix: .uint32(.little))
 /// ```
 public struct IntegerEncoding: Sendable, Hashable {
     enum Layout: Sendable, Hashable {

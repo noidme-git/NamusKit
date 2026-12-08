@@ -109,23 +109,52 @@ struct JSONParsingTests {
     }
 
     @Test func parsesNestingUpToTheMaximum() throws {
-        let depth = JSONParser.maximumDepth
+        let depth = JSONValue.maximumDepth
         var expected: JSONValue = []
         for _ in 1..<depth { expected = [expected] }
-        #expect(try parse(String(repeating: "[", count: depth) + String(repeating: "]", count: depth)) == expected)
+        #expect(try parse(nestedArrays(depth)) == expected)
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data(nestedArrays(depth).utf8)) == expected)
     }
 
     /// Deeper nesting is refused rather than parsed, so hostile input can't exhaust the stack.
     @Test func refusesNestingDeeperThanTheMaximum() {
-        let depth = JSONParser.maximumDepth + 1
-        let refusal = WireError.depthExceedsMaximum(maximum: JSONParser.maximumDepth)
-        #expect(throws: refusal) {
-            try parse(String(repeating: "[", count: depth) + String(repeating: "]", count: depth))
-        }
-        #expect(throws: refusal) {
-            try parse(String(repeating: #"{"a":"#, count: depth) + "1" + String(repeating: "}", count: depth))
-        }
+        let depth = JSONValue.maximumDepth + 1
+        let refusal = WireError.depthExceedsMaximum(maximum: JSONValue.maximumDepth)
+        #expect(throws: refusal) { try parse(nestedArrays(depth)) }
+        #expect(throws: refusal) { try parse(nestedObjects(depth)) }
         #expect(throws: refusal) { try parse(String(repeating: "[", count: 100_000)) }
+    }
+
+    /// The `Decodable` path refuses the same nesting, since it decodes members recursively too.
+    @Test func decodingRefusesNestingDeeperThanTheMaximum() {
+        let depth = JSONValue.maximumDepth + 1
+        let refusal = WireError.depthExceedsMaximum(maximum: JSONValue.maximumDepth)
+        #expect(throws: refusal) { try JSONDecoder().decode(JSONValue.self, from: Data(nestedArrays(depth).utf8)) }
+        #expect(throws: refusal) { try JSONDecoder().decode(JSONValue.self, from: Data(nestedObjects(depth).utf8)) }
+    }
+
+    /// Nesting far past the maximum, though within what `JSONDecoder` itself reads, throws on a task's stack rather
+    /// than exhausting it.
+    @Test func decodingDeepNestingInATaskThrows() async {
+        let bytes = Data(nestedArrays(500).utf8)
+        let result = await Task.detached {
+            Result { try JSONDecoder().decode(JSONValue.self, from: bytes) }
+        }.value
+        #expect(throws: WireError.depthExceedsMaximum(maximum: JSONValue.maximumDepth)) { try result.get() }
+    }
+
+    /// Decoding counts nesting from the top of the document, so a value inside another type has that much less room.
+    @Test func decodingCountsNestingFromTheTopOfTheDocument() throws {
+        struct Wrapper: Decodable {
+            var value: JSONValue
+        }
+        let depth = JSONValue.maximumDepth - 1
+        let fits = Data(#"{"value":\#(nestedArrays(depth))}"#.utf8)
+        #expect(try JSONDecoder().decode(Wrapper.self, from: fits).value == parse(nestedArrays(depth)))
+        let tooDeep = Data(#"{"value":\#(nestedArrays(depth + 1))}"#.utf8)
+        #expect(throws: WireError.depthExceedsMaximum(maximum: JSONValue.maximumDepth)) {
+            try JSONDecoder().decode(Wrapper.self, from: tooDeep)
+        }
     }
 
     /// Offsets count from the first of the bytes given, even in a slice of larger data.
@@ -155,7 +184,25 @@ struct JSONParsingTests {
         }
     }
 
+    /// The one kind of number the paths read differently: a fraction above 2⁵³. Parsing rounds it, as it does any
+    /// fraction; `JSONDecoder` hands the lenient path a 64-bit integer for it, which the double would change.
+    @Test(arguments: ["9007199254740993.5", "90071992547409931e-1"])
+    func roundsAFractionAbove2To53OnlyWhenParsing(text: String) throws {
+        #expect(try parse(text) == .number(9_007_199_254_740_994))
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[\(text)]".utf8))
+        }
+    }
+
     private func parse(_ text: String) throws(WireError) -> JSONValue {
         try JSONValue(parsing: Data(text.utf8))
+    }
+
+    private func nestedArrays(_ depth: Int) -> String {
+        String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
+    }
+
+    private func nestedObjects(_ depth: Int) -> String {
+        String(repeating: #"{"a":"#, count: depth) + "1" + String(repeating: "}", count: depth)
     }
 }
