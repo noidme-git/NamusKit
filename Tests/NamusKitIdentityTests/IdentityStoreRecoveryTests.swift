@@ -160,7 +160,7 @@ struct IdentityStoreRecoveryTests {
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
 
         let first = await wipe.run()
-        #expect(first.failures.map(\.step) == ["identities:identities"])
+        #expect(first.failures.map(\.stepID) == ["identities:identities"])
         #expect(first.failures.first?.error as? IdentityError == .malformedStoredData)
         #expect(wipe.isPending)
 
