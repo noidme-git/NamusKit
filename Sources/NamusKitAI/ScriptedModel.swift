@@ -21,8 +21,8 @@ import FoundationModels
 public actor ScriptedModel: GenerativeModel {
     /// What the model does with a request.
     public indirect enum Reply: Sendable, Equatable {
-        /// Responds with the text. A stream gives it a word at a time, and a structured request decodes it as a
-        /// string.
+        /// Responds with the text. A stream gives it a word at a time, though a reader that falls behind skips to the
+        /// newest, and a structured request decodes it as a string.
         case text(String)
         /// Responds with structured content, which a structured request decodes into its type. A text request gets
         /// the content's string, or its JSON when it isn't a string.
@@ -355,20 +355,12 @@ struct ScriptedSession: ModelSession {
     }
 
     func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
-        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
-        let writing = Task {
-            do {
-                let content = try await model.reply(to: prompt, options: options, from: self)
-                for snapshot in ScriptedModel.snapshots(of: ScriptedModel.responseText(from: content)) {
-                    continuation.yield(snapshot)
-                }
-                continuation.finish()
-            } catch {
-                continuation.finish(throwing: error)
+        TextStream { yield in
+            let content = try await model.reply(to: prompt, options: options, from: self)
+            for snapshot in ScriptedModel.snapshots(of: ScriptedModel.responseText(from: content)) {
+                yield(snapshot)
             }
         }
-        continuation.onTermination = { _ in writing.cancel() }
-        return TextStream(stream)
     }
 
     func prewarm() async {

@@ -206,14 +206,17 @@ struct ScriptedStructuredContentTests {
 
 @Suite(.timeLimit(.minutes(1)))
 struct ScriptedStreamTests {
-    /// A stream gives the response a word at a time, each snapshot the whole response so far.
+    /// A stream gives the response a word at a time, each snapshot the whole response so far, in order, ending with
+    /// the whole response. A reader that falls behind skips some.
     @Test func aStreamGrowsAWordAtATime() async throws {
         let session = ScriptedModel(replies: [.text("See you at six.")]).makeSession()
         var snapshots: [String] = []
         for try await snapshot in session.streamResponse(to: "When?") {
             snapshots.append(snapshot)
         }
-        #expect(snapshots == ["See", "See you", "See you at", "See you at six."])
+        let wordByWord = ["See", "See you", "See you at", "See you at six."]
+        #expect(snapshots.last == "See you at six.")
+        #expect(snapshots == wordByWord.filter(snapshots.contains))
     }
 
     /// Snapshots keep the response's spacing, and the last one is the whole response.

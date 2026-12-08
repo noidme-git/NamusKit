@@ -147,3 +147,38 @@ enum OptionSamples {
         ResponseOptions(sampling: .random(probabilityThreshold: .nan))
     ]
 }
+
+/// A count that tasks can add to.
+final class Counter: Sendable {
+    private let count = Mutex(0)
+
+    /// The count so far.
+    var value: Int {
+        count.withLock { $0 }
+    }
+
+    func increment() {
+        count.withLock { $0 += 1 }
+    }
+}
+
+/// A flag one task raises and another checks.
+final class Flag: Sendable {
+    private let raised = Mutex(false)
+
+    /// Whether the flag is up.
+    var isRaised: Bool {
+        raised.withLock { $0 }
+    }
+
+    func raise() {
+        raised.withLock { $0 = true }
+    }
+}
+
+/// Returns once the calling task is cancelled.
+func waitUntilCancelled() async {
+    let (never, continuation) = AsyncStream<Never>.makeStream()
+    for await _ in never {}
+    withExtendedLifetime(continuation) {}
+}

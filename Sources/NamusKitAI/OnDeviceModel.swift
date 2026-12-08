@@ -144,23 +144,16 @@ struct OnDeviceSession: ModelSession {
     }
 
     func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
-        // Each snapshot holds the whole response so far, so a reader that falls behind needs only the newest one.
-        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream(
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        let writing = Task {
+        TextStream { yield in
+            try checkCanRespond(with: options)
             do {
-                try self.checkCanRespond(with: options)
-                for try await snapshot in self.session.streamResponse(to: prompt, options: GenerationOptions(options)) {
-                    continuation.yield(snapshot.content)
+                for try await snapshot in session.streamResponse(to: prompt, options: GenerationOptions(options)) {
+                    yield(snapshot.content)
                 }
-                continuation.finish()
             } catch {
-                continuation.finish(throwing: self.failure(error))
+                throw failure(error)
             }
         }
-        continuation.onTermination = { _ in writing.cancel() }
-        return TextStream(stream)
     }
 
     func prewarm() async {
