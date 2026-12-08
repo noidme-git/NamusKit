@@ -64,6 +64,11 @@ Kits ready on `main`:
   until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
   it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
   in-memory scheduler for tests.
+- **NamusKitContacts** (Domain): contacts keyed by the fingerprint of their public identity, with their profile, a
+  nickname and whether their keys are verified; requests to become contacts, signed by the sender and sealed to the
+  recipient, that the app delivers over any transport and each of which is applied once; blocked identities; signed
+  invites with an expiration date, shared as a link or a QR code; safety numbers both people can compare; names from
+  others cleaned before an app shows them; and everything kept in the app's own file store.
 - **NamusKitGroups** (Domain): groups with members and admins that every member's device agrees on without a server:
   signed membership changes applied in one order on every device, rules for what admins may do, a key per epoch that
   rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
