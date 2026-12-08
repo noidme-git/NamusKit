@@ -14,17 +14,25 @@ public struct Chip: View {
     private let systemImage: String?
     private let isSelected: Bool
 
-    /// Creates a chip with a localized title from the app's main bundle.
+    /// Creates a chip titled by a localized string from the app's main bundle.
     public init(_ titleKey: LocalizedStringKey, systemImage: String? = nil, isSelected: Bool = false) {
-        title = Text(titleKey)
-        self.systemImage = systemImage
-        self.isSelected = isSelected
+        self.init(title: Text(titleKey), systemImage: systemImage, isSelected: isSelected)
     }
 
-    /// Creates a chip with a title that isn't localized.
+    /// Creates a chip titled by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, systemImage: String? = nil, isSelected: Bool = false) {
+        self.init(title: Text(titleResource), systemImage: systemImage, isSelected: isSelected)
+    }
+
+    /// Creates a chip titled by a string shown as it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(_ title: Title, systemImage: String? = nil, isSelected: Bool = false) {
-        self.title = Text(title)
+        self.init(title: Text(title), systemImage: systemImage, isSelected: isSelected)
+    }
+
+    private init(title: Text, systemImage: String?, isSelected: Bool) {
+        self.title = title
         self.systemImage = systemImage
         self.isSelected = isSelected
     }

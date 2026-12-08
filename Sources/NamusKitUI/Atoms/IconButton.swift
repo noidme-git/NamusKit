@@ -77,7 +77,19 @@ public struct IconButton: View {
         self.init(title: Text(titleKey), systemImage: systemImage, style: style, role: role, action: action)
     }
 
-    /// Creates an icon button named by a string that isn't localized.
+    /// Creates an icon button named by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        systemImage: String,
+        style: Style = .borderless,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(title: Text(titleResource), systemImage: systemImage, style: style, role: role, action: action)
+    }
+
+    /// Creates an icon button named by a string shown as it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(
         _ title: Title,

@@ -57,13 +57,15 @@ Button("Continue") { next() }
 
 IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
 
-ListRow(Text(contact.name), subtitle: Text(contact.status)) {
+ListRow(contact.name, subtitle: Text(contact.status)) {
     Avatar(contact.name, colorSeed: contact.id)
 } trailing: {
     Badge(count: contact.unread)
 }
 
 Toggle("Unread", isOn: $showsUnreadOnly).toggleStyle(.chip)
+
+EmptyState("No Messages", systemImage: "tray", description: Text("New messages appear here."))
 ```
 
 Put floating controls on glass, and check your brand's palette in your own tests:
@@ -72,6 +74,22 @@ Put floating controls on glass, and check your brand's palette in your own tests
 controls.glassSurface(.regular.interactive(), in: .capsule)
 
 #expect(Theme(brand: brand).contrastFailures().isEmpty)
+```
+
+### Words
+
+Every component takes its words as SwiftUI's own views do. Its title, or its name for VoiceOver, comes first and
+unlabelled: a `LocalizedStringKey`, looked up in the app's main bundle; a `LocalizedStringResource`, from any bundle,
+such as a package's own `#bundle`; or a string shown as it is, such as a person's name. The molecules, whose titles
+are often formatted or styled, also take a `Text`. Any further words are labelled `Text` values: a row's `subtitle:`,
+an empty state's `description:` (as `ContentUnavailableView` calls it) and a banner's `message:` (as TipKit's tips
+call it).
+
+```swift
+ListRow("Wi-Fi")                                               // the app's own string
+ListRow(LocalizedStringResource("Storage", bundle: #bundle))  // a package's string
+ListRow(contact.name)                                          // shown as it is
+ListRow(Text(lastSeen, style: .relative))                      // formatted
 ```
 
 ### Keeping views still

@@ -56,8 +56,10 @@ private struct Gallery: View {
                 Badge(count: 2)
             }
             ListRow(Text(verbatim: "Wi-Fi"))
+            ListRow(LocalizedStringResource("Version", bundle: #bundle), trailing: { Text(verbatim: "1.0") })
+            ListRow("Storage", subtitle: Text(verbatim: "12 GB")) { Image(systemName: "internaldrive") }
             Banner(
-                title: Text(verbatim: "Offline"),
+                Text(verbatim: "Offline"),
                 message: Text(verbatim: "Messages send later."),
                 systemImage: "wifi.slash",
                 tone: .warning,
@@ -65,8 +67,8 @@ private struct Gallery: View {
             ) {
                 Button { } label: { Text(verbatim: "Settings") }
             }
-            Banner(message: Text(verbatim: "Saved"), tone: .success)
-            Banner(message: Text(verbatim: "Hidden"), isPresented: .constant(false))
+            Banner(Text(verbatim: "Saved"), systemImage: "checkmark.circle", tone: .success)
+            Banner(Text(verbatim: "Hidden"), isPresented: .constant(false))
             TextField(text: .constant("")) { Text(verbatim: "Email") }
                 .fieldSurface(isFocused: true, isInvalid: false)
             Text(verbatim: "Floating")
@@ -77,7 +79,7 @@ private struct Gallery: View {
             EmptyState(
                 Text(verbatim: "No Messages"),
                 systemImage: "tray",
-                message: Text(verbatim: "New messages appear here.")
+                description: Text(verbatim: "New messages appear here.")
             ) {
                 Button { } label: { Text(verbatim: "Start") }.buttonStyle(.primary)
             }
