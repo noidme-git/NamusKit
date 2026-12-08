@@ -33,19 +33,22 @@ public struct OnDeviceModel: GenerativeModel {
     }
 
     private let model: SystemLanguageModel
-    private let logSink: (any LogSink)?
+    /// The log the model was given, writing under the "ai" category.
+    let log: Log
 
     /// The system's model, tuned for `useCase` and checked by `guardrails`.
     ///
     /// - Parameters:
     ///   - useCase: What the model is tuned for.
     ///   - guardrails: How the system checks prompts and responses.
-    ///   - logSink: Where to record why responses fail, as warnings in the "ai" category. An entry names the
+    ///   - log: Where to write why responses fail, as warnings under the "ai" category. An entry names the
     ///     framework's error by its type and case, or its domain and code: never a prompt, a response or a tool's
-    ///     arguments.
-    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, logSink: (any LogSink)? = nil) {
+    ///     arguments. By default, nothing is written.
+    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: Log = .disabled) {
         model = SystemLanguageModel(useCase: useCase.frameworkUseCase, guardrails: guardrails.frameworkGuardrails)
-        self.logSink = logSink
+        var log = log
+        log.category = "ai"
+        self.log = log
     }
 
     /// Whether the model can respond right now. It changes as the model downloads, so read it when you're about to
@@ -76,7 +79,7 @@ public struct OnDeviceModel: GenerativeModel {
     ///   - tools: Functions the model may call while it responds.
     /// - Returns: The new session.
     public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
-        OnDeviceSession(model: model, instructions: instructions, tools: tools, logSink: logSink)
+        OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
     }
 }
 
@@ -124,12 +127,12 @@ enum FrameworkGuardrailsName: Equatable {
 struct OnDeviceSession: ModelSession {
     private let model: SystemLanguageModel
     private let session: LanguageModelSession
-    private let logSink: (any LogSink)?
+    private let log: Log
 
-    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], logSink: (any LogSink)?) {
+    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], log: Log) {
         self.model = model
         session = LanguageModelSession(model: model, tools: tools, instructions: instructions)
-        self.logSink = logSink
+        self.log = log
     }
 
     func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
@@ -188,39 +191,29 @@ struct OnDeviceSession: ModelSession {
         }
     }
 
-    /// `error` in the kit's terms, recorded in the log when the framework threw it.
+    /// `error` in the kit's terms, written to the log when the framework threw it.
     private func failure(_ error: any Error) -> AIError {
-        Self.failure(
-            from: error,
-            availability: { ModelAvailability(model.availability) },
-            logSink: logSink,
-            now: { Date() }
-        )
+        Self.failure(from: error, availability: { ModelAvailability(model.availability) }, log: log, now: { Date() })
     }
 
-    /// `error` in the kit's terms. A failure the framework threw is recorded in `logSink` by what identifies it,
-    /// never by its text; a cancellation, or an error the kit threw itself, isn't.
+    /// `error` in the kit's terms. A failure the framework threw is written to `log` as a warning, naming the error by
+    /// what identifies it and never by its text; a cancellation, or an error the kit threw itself, isn't written.
     ///
     /// - Parameters:
     ///   - error: What a response failed with.
     ///   - availability: The model's availability, read only when the framework says the model's assets are missing.
-    ///   - logSink: Where to record the failure, if anywhere.
-    ///   - now: The time, to date the entry and to say how long a rate limit lasts.
+    ///   - log: Where to write the failure. The log dates the entry by its own clock.
+    ///   - now: The time, read only to say how long a rate limit lasts.
     /// - Returns: The kit's error.
     static func failure(
         from error: any Error,
         availability: () -> ModelAvailability,
-        logSink: (any LogSink)?,
+        log: Log,
         now: () -> Date
     ) -> AIError {
         let failure = AIError(foundationModelsError: error, availability: availability, now: now)
-        if let logSink, !(error is AIError), failure != .cancelled {
-            logSink.record(LogEntry(
-                level: .warning,
-                category: "ai",
-                message: "A response failed with \(failure), from \(ErrorSummary.text(for: error))",
-                date: now()
-            ))
+        if !(error is AIError), failure != .cancelled {
+            log.warning("A response failed with \(failure), from \(error)")
         }
         return failure
     }

@@ -42,22 +42,24 @@ struct OnDeviceModelTests {
 struct OnDeviceFailureTests {
     private let noon = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func failure(_ error: any Error, loggingTo sink: RecordingLogSink?) -> AIError {
-        OnDeviceSession.failure(from: error, availability: { .available }, logSink: sink, now: { noon })
+    /// `error` as a session of a model given a log over `sink` translates it: the app's log has its own category, and
+    /// dates entries by the test's clock.
+    private func failure(_ error: any Error, loggingTo sink: InMemoryLogSink) -> AIError {
+        let model = OnDeviceModel(log: Log(category: "app", sink: sink, now: { noon }))
+        return OnDeviceSession.failure(from: error, availability: { .available }, log: model.log, now: { noon })
     }
 
-    /// A failure the framework threw is logged once: a warning in the "ai" category, dated by the clock, naming the
-    /// error by type and case and never by the text it carries.
+    /// A failure the framework threw is logged once: a warning under the "ai" category, dated by the log's clock,
+    /// naming the error by type and case and never by the text it carries.
     @Test func aFrameworkFailureIsLoggedWithoutItsText() {
-        let sink = RecordingLogSink()
+        let sink = InMemoryLogSink()
         let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))
         #expect(failure(error, loggingTo: sink) == .guardrailViolation)
         #expect(sink.entries == [
             LogEntry(
                 level: .warning,
                 category: "ai",
-                message: "A response failed with guardrailViolation, from "
-                    + "LanguageModelSession.GenerationError.guardrailViolation",
+                message: "A response failed with AIError.guardrailViolation, from GenerationError.guardrailViolation",
                 date: noon
             )
         ])
@@ -65,7 +67,7 @@ struct OnDeviceFailureTests {
 
     /// A failure the framework passes on as an NSError is logged by its domain and code, never its description.
     @Test func aFrameworkNSErrorIsLoggedByDomainAndCode() {
-        let sink = RecordingLogSink()
+        let sink = InMemoryLogSink()
         let error = NSError(
             domain: "FoundationModels.LanguageModelError",
             code: -1,
@@ -73,13 +75,13 @@ struct OnDeviceFailureTests {
         )
         #expect(failure(error, loggingTo: sink) == .generationFailed)
         #expect(sink.entries.map(\.message) == [
-            "A response failed with generationFailed, from FoundationModels.LanguageModelError -1"
+            "A response failed with AIError.generationFailed, from FoundationModels.LanguageModelError -1"
         ])
     }
 
     /// A cancellation, or an error the kit threw itself, isn't logged.
     @Test func cancellationsAndTheKitsOwnErrorsAreNotLogged() {
-        let sink = RecordingLogSink()
+        let sink = InMemoryLogSink()
         let cancelledTool = LanguageModelSession.ToolCallError(
             tool: WeatherTool(),
             underlyingError: CancellationError()
@@ -90,12 +92,14 @@ struct OnDeviceFailureTests {
         #expect(sink.entries.isEmpty)
     }
 
-    /// Without a sink, a failure is only translated.
-    @Test func withoutASinkAFailureIsOnlyTranslated() {
+    /// A model given no log only translates a failure.
+    @Test func withoutALogAFailureIsOnlyTranslated() {
         let error = LanguageModelSession.GenerationError.refusal(
             .init(transcriptEntries: []),
             .init(debugDescription: "test")
         )
-        #expect(failure(error, loggingTo: nil) == .refusal)
+        let model = OnDeviceModel()
+        #expect(OnDeviceSession.failure(from: error, availability: { .available }, log: model.log, now: { noon })
+            == .refusal)
     }
 }

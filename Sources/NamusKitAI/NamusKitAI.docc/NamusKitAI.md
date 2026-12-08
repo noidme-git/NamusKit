@@ -14,6 +14,10 @@ model's context size or a language the model doesn't support. None of them carri
 ``AIError/isRetryable`` says whether asking again might help, and ``AIError/retryAfter`` how long to wait when the
 system said.
 
+To see why responses fail, give ``OnDeviceModel`` the app's NamusKitCore `Log`. It writes each failure the framework
+reports as a warning under the "ai" category, naming the error by its type and case, or its domain and code, and never
+by a prompt, a response or a tool's arguments.
+
 ## Getting started
 
 ### Check that the model can respond
