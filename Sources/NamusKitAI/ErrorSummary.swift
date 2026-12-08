@@ -2,9 +2,10 @@ import Foundation
 
 /// What identifies an error in a log line, without the description or payload that can carry people's words.
 ///
-/// A Swift error is named by its type, without its module, and its case: `LanguageModelSession.GenerationError.refusal`.
-/// An error from Foundation or Objective-C, or one a framework passes on as an `NSError`, is named by its domain and
-/// code, followed by those of the errors beneath it: `NSURLErrorDomain -1001 ← NSPOSIXErrorDomain 60`.
+/// A Swift error is named by its type, without its module, and its case:
+/// `LanguageModelSession.GenerationError.refusal`. An error from Foundation or Objective-C, or one a framework passes
+/// on as an `NSError`, is named by its domain and code, followed by those of the errors beneath it:
+/// `NSURLErrorDomain -1001 ← NSPOSIXErrorDomain 60`.
 enum ErrorSummary {
     /// How many errors deep a summary follows the chain of underlying errors.
     static let maximumDepth = 4
