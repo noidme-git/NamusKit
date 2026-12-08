@@ -66,36 +66,95 @@ struct OKLCH: Hashable {
         return with(chroma: inside).linear.srgb
     }
 
-    /// The colour at the lightness nearest this one's, moving darker or lighter, that reaches `ratio` against every
-    /// one of `backgrounds`. Hue and chroma are kept (chroma only shrinks where the gamut requires it).
+    /// The colour at the lightness nearest this one's, lighter or darker, that reaches `ratio` against every one of
+    /// `backgrounds`; when no lightness does, the one whose lowest contrast against them is highest. Hue and chroma
+    /// are kept (chroma only shrinks where the gamut requires it).
     ///
-    /// Contrast against a set of backgrounds grows steadily as a colour moves away from them, so the boundary is
-    /// found by bisection; 8-bit rounding can leave it a hair short, so the search then steps on until it passes.
-    func adjusted(darker: Bool, toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
-        func reads(_ color: SRGBColor) -> Bool {
-            backgrounds.allSatisfy { color.contrastRatio(with: $0) >= ratio }
-        }
+    /// ``ReadableLuminances`` knows exactly which luminances read: below every background, above every one, or in a
+    /// gap between two. Luminance grows with lightness, so the search takes the nearest such range on each side,
+    /// bisects lightness between a colour inside it and this one for its near edge, and keeps the nearer edge.
+    func adjusted(toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
         let start = srgb
-        if reads(start) {
+        if start.reaches(ratio, against: backgrounds) {
             return start
         }
-        var passing = darker ? 0.0 : 1.0
+        let readable = ReadableLuminances(reaching: ratio, against: backgrounds)
+        let luminance = start.relativeLuminance
+        let edges = [readable.nearest(below: luminance), readable.nearest(above: luminance)]
+            .compactMap { $0 }
+            .compactMap { edge(of: $0, reaching: ratio, against: backgrounds) }
+        guard let nearest = edges.min(by: { abs($0 - lightness) < abs($1 - lightness) }) else {
+            return mostContrasting(against: backgrounds)
+        }
+        return with(lightness: nearest).srgb
+    }
+
+    /// The lightness at the edge of `range` nearest this colour's own: bisection between a lightness inside the range,
+    /// whose colour reads, and this colour's, which doesn't. `nil` when no colour of this hue lands in the range once
+    /// rounded to 8 bits.
+    private func edge(
+        of range: ClosedRange<Double>,
+        reaching ratio: Double,
+        against backgrounds: [SRGBColor]
+    ) -> Double? {
+        guard var reading = lightness(inside: range, reaching: ratio, against: backgrounds) else {
+            return nil
+        }
         var failing = lightness
         for _ in 0..<24 {
-            let middle = (passing + failing) / 2
-            if reads(with(lightness: middle).srgb) {
-                passing = middle
+            let middle = (reading + failing) / 2
+            if with(lightness: middle).srgb.reaches(ratio, against: backgrounds) {
+                reading = middle
             } else {
                 failing = middle
             }
         }
-        var lightness = passing
-        var result = with(lightness: lightness).srgb
-        while !reads(result), darker ? lightness > 0 : lightness < 1 {
-            lightness = darker ? max(0, lightness - 0.002) : min(1, lightness + 0.002)
-            result = with(lightness: lightness).srgb
+        return reading
+    }
+
+    /// A lightness inside `range` whose colour reads: black's or white's when the range reaches that end, otherwise one
+    /// beside the range's middle, the luminance farthest from the backgrounds on either side.
+    private func lightness(
+        inside range: ClosedRange<Double>,
+        reaching ratio: Double,
+        against backgrounds: [SRGBColor]
+    ) -> Double? {
+        let candidates: [Double]
+        if range.lowerBound <= 0 {
+            candidates = [0]
+        } else if range.upperBound >= 1 {
+            candidates = [1]
+        } else {
+            let around = lightnesses(around: ReadableLuminances.middle(of: range))
+            candidates = [around.darker, around.lighter]
         }
-        return result
+        return candidates.first { with(lightness: $0).srgb.reaches(ratio, against: backgrounds) }
+    }
+
+    /// The colour of this hue whose lowest contrast against `backgrounds` is highest, for when none reaches the ratio
+    /// asked for.
+    private func mostContrasting(against backgrounds: [SRGBColor]) -> SRGBColor {
+        let around = lightnesses(around: ReadableLuminances.mostContrasting(against: backgrounds))
+        let candidates = [with(lightness: around.darker).srgb, with(lightness: around.lighter).srgb]
+        return candidates.max {
+            $0.lowestContrast(against: backgrounds) < $1.lowestContrast(against: backgrounds)
+        } ?? srgb
+    }
+
+    /// The two lightnesses of this hue either side of `luminance`, a 24th halving apart: the darker one's colour is
+    /// below it, the lighter one's at or above it.
+    private func lightnesses(around luminance: Double) -> (darker: Double, lighter: Double) {
+        var darker = 0.0
+        var lighter = 1.0
+        for _ in 0..<24 {
+            let middle = (darker + lighter) / 2
+            if with(lightness: middle).srgb.relativeLuminance < luminance {
+                darker = middle
+            } else {
+                lighter = middle
+            }
+        }
+        return (darker, lighter)
     }
 
     /// The colour in linear sRGB, which may be outside the gamut: OKLab from chroma and hue, the cone responses

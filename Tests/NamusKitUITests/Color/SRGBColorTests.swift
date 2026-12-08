@@ -130,6 +130,62 @@ struct SRGBColorTests {
         #expect(readable.contrastRatio(with: .white) >= 7)
     }
 
+    /// Black and white sit on both sides of every colour: only a narrow band between them reads on both at 4.5:1.
+    @Test("Against backgrounds lighter and darker than it, a colour moves between them", arguments: [
+        0xFFD60A, 0x34C759, 0x007AFF, 0x808080, 0x000000, 0xFFFFFF
+    ] as [SRGBColor])
+    func readsBetweenBlackAndWhite(seed: SRGBColor) {
+        let backgrounds: [SRGBColor] = [.black, .white]
+        let readable = seed.ensuringContrast(.text, against: backgrounds)
+        for background in backgrounds {
+            #expect(readable.contrastRatio(with: background) >= 4.5, "\(readable) on \(background)")
+        }
+    }
+
+    @Test("Icons find the gap between a light and a dark surface, in their own hue", arguments: [
+        0xFFD60A, 0x34C759
+    ] as [SRGBColor])
+    func iconsReadOnLightAndDark(seed: SRGBColor) {
+        let backgrounds: [SRGBColor] = [.white, 0x1C1C1E]
+        let readable = seed.ensuringContrast(.nonText, against: backgrounds)
+        for background in backgrounds {
+            #expect(readable.contrastRatio(with: background) >= 3, "\(readable) on \(background)")
+        }
+        #expect(AccentSweep.hueDistance(OKLCH(readable).hue, OKLCH(seed).hue) < 0.05)
+    }
+
+    @Test("Between backgrounds, it stops at the edge nearest where it started")
+    func stopsAtTheNearestEdge() {
+        let readable = SRGBColor(hex: 0xFFD60A).ensuringContrast(.text, against: [.black, .white])
+        // The yellow started lighter: a little lighter than the result no longer reads on white.
+        let nearer = OKLCH(readable).with(lightness: OKLCH(readable).lightness + 0.02).srgb
+        #expect(nearer.contrastRatio(with: .white) < 4.5)
+    }
+
+    /// Against mid-grey, a colour reads either well below it or well above it. The yellow is a step from the light
+    /// side; the violet is nearer the dark one.
+    @Test("With room on both sides, it moves the shorter way", arguments: [
+        (0xFFD60A, true), (0x5B4BEB, false)
+    ] as [(SRGBColor, Bool)])
+    func movesTheShorterWay(seed: SRGBColor, lightens: Bool) {
+        let grey: SRGBColor = 0x808080
+        let readable = seed.ensuringContrast(.nonText, against: [grey])
+        #expect(readable.contrastRatio(with: grey) >= 3)
+        #expect((readable.relativeLuminance > seed.relativeLuminance) == lightens)
+    }
+
+    /// Nothing reads at 7:1 on both black and white (the best is √21, about 4.58:1), and nothing at 4.5:1 on both
+    /// white and a dark grey (the best is about 4.12:1).
+    @Test("When nothing meets the requirement, the result does about as well as any colour can", arguments: [
+        0xFFD60A, 0x34C759, 0x007AFF, 0x808080
+    ] as [SRGBColor])
+    func bestWhenNothingReads(seed: SRGBColor) {
+        let onBlackAndWhite = seed.ensuringContrast(.enhancedText, against: [.black, .white])
+        #expect(onBlackAndWhite.lowestContrast(against: [.black, .white]) > 4.5)
+        let onWhiteAndGrey = seed.ensuringContrast(.text, against: [.white, 0x1C1C1E])
+        #expect(onWhiteAndGrey.lowestContrast(against: [.white, 0x1C1C1E]) > 4.1)
+    }
+
     @Test("With no backgrounds there's nothing to meet")
     func noBackgrounds() {
         #expect(SRGBColor(hex: 0xFFD60A).ensuringContrast(.text, against: []) == SRGBColor(hex: 0xFFD60A))

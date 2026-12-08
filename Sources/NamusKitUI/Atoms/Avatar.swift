@@ -135,7 +135,7 @@ struct AvatarColors: Hashable {
             ? OKLCH(lightness: 0.90, chroma: 0.08, hue: hue)
             : OKLCH(lightness: 0.42, chroma: 0.12, hue: hue)
         background = circle
-        foreground = mark.adjusted(darker: !appearance.isDark, toReach: target, against: [circle])
+        foreground = mark.adjusted(toReach: target, against: [circle])
     }
 
     /// A stable hue for `seed`, in degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device and

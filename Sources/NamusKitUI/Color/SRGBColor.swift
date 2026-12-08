@@ -108,27 +108,33 @@ extension SRGBColor {
     /// `backgrounds`.
     ///
     /// A colour that already meets the requirement is returned unchanged. Otherwise only its perceptual lightness
-    /// moves (in OKLCH), towards black or white, whichever leaves more room against these backgrounds, so the
-    /// result still reads as the same hue. If no lightness meets the requirement, the result is as far as it can go.
+    /// moves (in OKLCH), to the nearest lightness that meets the requirement, lighter or darker, so the result still
+    /// reads as the same hue. When some backgrounds are lighter than that lightness and some darker, it lies between
+    /// them. If no lightness meets the requirement, the result is the one whose lowest contrast is highest.
     ///
     /// ```swift
     /// let name = SRGBColor(hex: 0xFFD60A).ensuringContrast(.text, against: [.white])   // a deep, readable yellow
+    /// let tag = SRGBColor(hex: 0xFFD60A).ensuringContrast(.text, against: [.black, .white])   // a gold for both
     /// ```
     public func ensuringContrast(_ requirement: ContrastRequirement, against backgrounds: [SRGBColor]) -> SRGBColor {
-        guard !backgrounds.isEmpty else { return self }
-        let towardsBlack = backgrounds.map { SRGBColor.black.contrastRatio(with: $0) }.min() ?? 0
-        let towardsWhite = backgrounds.map { SRGBColor.white.contrastRatio(with: $0) }.min() ?? 0
-        return adjusted(darker: towardsBlack >= towardsWhite, toReach: requirement.minimumRatio, against: backgrounds)
+        adjusted(toReach: requirement.minimumRatio, against: backgrounds)
     }
 
     /// This colour itself if it already reaches `ratio` against every background; otherwise the nearest lightness of
-    /// its hue, darker or lighter, that does. Returning `self` keeps a colour that reads exactly as it was given,
-    /// where a trip through OKLCH could round a channel by one.
-    func adjusted(darker: Bool, toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
-        if backgrounds.allSatisfy({ contrastRatio(with: $0) >= ratio }) {
-            return self
-        }
-        return OKLCH(self).adjusted(darker: darker, toReach: ratio, against: backgrounds)
+    /// its hue that does (see `OKLCH.adjusted(toReach:against:)`). Returning `self` keeps a colour that reads
+    /// exactly as it was given, where a trip through OKLCH could round a channel by one.
+    func adjusted(toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
+        reaches(ratio, against: backgrounds) ? self : OKLCH(self).adjusted(toReach: ratio, against: backgrounds)
+    }
+
+    /// Whether this colour reaches `ratio` against every one of `backgrounds`.
+    func reaches(_ ratio: Double, against backgrounds: [SRGBColor]) -> Bool {
+        backgrounds.allSatisfy { contrastRatio(with: $0) >= ratio }
+    }
+
+    /// The lowest of this colour's contrast ratios against `backgrounds`.
+    func lowestContrast(against backgrounds: [SRGBColor]) -> Double {
+        backgrounds.map(contrastRatio(with:)).min() ?? .infinity
     }
 
     /// The components with sRGB's transfer function removed.

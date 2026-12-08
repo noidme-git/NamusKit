@@ -42,7 +42,7 @@ enum PaletteGenerator {
         let textBackgrounds = surfaces.textBackgrounds + [accent, success, warning, danger].map(\.surface)
         func readable(lightness: Double, chroma: Double, reaching ratio: Double) -> SRGBColor {
             wash.color(lightness: lightness, chroma: chroma)
-                .adjusted(darker: !isDark, toReach: ratio, against: textBackgrounds)
+                .adjusted(toReach: ratio, against: textBackgrounds)
         }
 
         return Palette(
@@ -82,19 +82,19 @@ enum PaletteGenerator {
         let onFill: SRGBColor
         if isDark {
             onFill = deepShade
-            fill = seed.adjusted(darker: false, toReach: ratio, against: [deepShade])
+            fill = seed.adjusted(toReach: ratio, against: [deepShade])
         } else if seed.contrastRatio(with: .white) >= lightSeedThreshold || color.chroma < minimumBrightChroma {
             onFill = .white
-            fill = seed.adjusted(darker: true, toReach: ratio, against: [.white])
+            fill = seed.adjusted(toReach: ratio, against: [.white])
         } else {
             onFill = deepShade
             let bright = color.lightness > maximumBrightLightness
                 ? color.with(lightness: maximumBrightLightness).srgb
                 : seed
-            fill = bright.adjusted(darker: false, toReach: ratio, against: [deepShade])
+            fill = bright.adjusted(toReach: ratio, against: [deepShade])
         }
         let surface = toneSurface(seed: seed, isDark: isDark)
-        let text = fill.adjusted(darker: !isDark, toReach: ratio, against: neutralSurfaces + [surface])
+        let text = fill.adjusted(toReach: ratio, against: neutralSurfaces + [surface])
         return ToneColors(fill: fill, onFill: onFill, surface: surface, text: text)
     }
 
