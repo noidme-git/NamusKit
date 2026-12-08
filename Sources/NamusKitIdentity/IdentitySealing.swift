@@ -32,16 +32,18 @@ extension Identity {
     ) throws(IdentityError) -> Data {
         let message = Data(message)
         let associatedData = Data(associatedData)
-        let signature = try signingKey.signature(for: SignedMessageFormat.signedBytes(
+        let signature = try signingKey.signature(for: SignedContent.signedBytes(
             of: message,
             authenticating: associatedData,
             from: fingerprint,
             to: recipient.fingerprint
         ))
-        var content = publicIdentity.rawRepresentation
-        content.append(signature.rawRepresentation)
-        content.append(message)
-        return try SealedMessageFormat.signed.seal(content, to: recipient.agreementKey.key, authenticating: associatedData)
+        let content = SignedContent(sender: publicIdentity, signature: signature, message: message)
+        return try SealedMessageFormat.signed.seal(
+            content.rawRepresentation,
+            to: recipient.agreementKey.key,
+            authenticating: associatedData
+        )
     }
 
     /// Opens data another identity sealed to this one with ``seal(_:to:authenticating:)``, and returns the message with
@@ -64,18 +66,21 @@ extension Identity {
         authenticating associatedData: some DataProtocol = Data()
     ) throws(IdentityError) -> (message: Data, sender: PublicIdentity) {
         let associatedData = Data(associatedData)
-        let content = try SealedMessageFormat.signed.open(sealedData, with: agreementKey.key, authenticating: associatedData)
-        let (sender, signature, message) = try SignedMessageFormat.parts(of: content)
-        let signedBytes = SignedMessageFormat.signedBytes(
-            of: message,
+        let content = try SignedContent(parsing: SealedMessageFormat.signed.open(
+            sealedData,
+            with: agreementKey.key,
+            authenticating: associatedData
+        ))
+        let signedBytes = SignedContent.signedBytes(
+            of: content.message,
             authenticating: associatedData,
-            from: sender.fingerprint,
+            from: content.sender.fingerprint,
             to: fingerprint
         )
-        guard sender.verifyingKey.isValidSignature(signature, for: signedBytes) else {
+        guard content.sender.verifyingKey.isValidSignature(content.signature, for: signedBytes) else {
             throw .authenticationFailed
         }
-        return (message, sender)
+        return (content.message, content.sender)
     }
 }
 
@@ -85,11 +90,47 @@ extension Identity {
 /// The signature covers the ASCII label `signed-message-v1`, the sender's fingerprint, the recipient's fingerprint,
 /// the associated data's length as an 8-byte big-endian integer, the associated data, then the message. Fixed-size
 /// fields and the length keep every split of those bytes unambiguous.
-enum SignedMessageFormat {
+struct SignedContent {
     static let label = Data("signed-message-v1".utf8)
 
     /// The bytes before the message: the sender's public identity and its signature.
     static let headerByteCount = PublicIdentity.byteCount + Signature.byteCount
+
+    let sender: PublicIdentity
+    let signature: Signature
+    let message: Data
+
+    init(sender: PublicIdentity, signature: Signature, message: Data) {
+        self.sender = sender
+        self.signature = signature
+        self.message = message
+    }
+
+    /// Reads opened content.
+    ///
+    /// - Throws: ``IdentityError/malformedSealedData`` if it's too short or its sender or signature doesn't parse.
+    init(parsing content: Data) throws(IdentityError) {
+        guard content.count >= Self.headerByteCount else { throw .malformedSealedData }
+        let sender: PublicIdentity
+        let signature: Signature
+        do {
+            sender = try PublicIdentity(rawRepresentation: content.prefix(PublicIdentity.byteCount))
+            signature = try Signature(
+                rawRepresentation: content.dropFirst(PublicIdentity.byteCount).prefix(Signature.byteCount)
+            )
+        } catch {
+            throw .malformedSealedData
+        }
+        self.init(sender: sender, signature: signature, message: Data(content.dropFirst(Self.headerByteCount)))
+    }
+
+    /// The content's bytes: what the HPKE ciphertext seals.
+    var rawRepresentation: Data {
+        var bytes = sender.rawRepresentation
+        bytes.append(signature.rawRepresentation)
+        bytes.append(message)
+        return bytes
+    }
 
     /// The bytes the sender signs.
     static func signedBytes(
@@ -105,20 +146,5 @@ enum SignedMessageFormat {
         bytes.append(associatedData)
         bytes.append(message)
         return bytes
-    }
-
-    /// The sender, the signature and the message in opened content.
-    static func parts(of content: Data) throws(IdentityError)
-        -> (sender: PublicIdentity, signature: Signature, message: Data) {
-        guard content.count >= headerByteCount else { throw .malformedSealedData }
-        do {
-            let sender = try PublicIdentity(rawRepresentation: content.prefix(PublicIdentity.byteCount))
-            let signature = try Signature(
-                rawRepresentation: content.dropFirst(PublicIdentity.byteCount).prefix(Signature.byteCount)
-            )
-            return (sender, signature, Data(content.dropFirst(headerByteCount)))
-        } catch {
-            throw .malformedSealedData
-        }
     }
 }

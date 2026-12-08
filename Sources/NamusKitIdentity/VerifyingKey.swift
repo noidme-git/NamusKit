@@ -58,14 +58,14 @@ extension VerifyingKey {
     ///
     /// Ed25519 keeps y modulo p = 2^255 - 19 in the low 255 bits and the sign of x in the top bit. A y at or above p
     /// gives a point a second encoding. Under a point of small order one signature verifies many messages: under the
-    /// identity point, the signature whose R is the identity and whose S is zero verifies every message. The small-order
-    /// list is libsodium's, compared with the sign bit cleared, so each point's negation is refused too.
+    /// identity point, the signature whose R is the identity and whose S is zero verifies every message. The
+    /// small-order list is libsodium's, compared with the sign bit cleared, so each point's negation is refused too.
     ///
     /// It doesn't decompress the point: bytes that aren't on the curve pass, and CryptoKit never verifies a signature
     /// with them.
     static func isSafeToVerifyWith(_ bytes: [UInt8]) -> Bool {
-        let y = CurvePointEncoding.clearingTopBit(bytes)
-        return CurvePointEncoding.isCanonical(y) && !smallOrderEncodings.contains(y)
+        let encodedY = CurvePointEncoding.clearingTopBit(bytes)
+        return CurvePointEncoding.isCanonical(encodedY) && !smallOrderEncodings.contains(encodedY)
     }
 
     /// The canonical encodings of y, sign bit cleared, of the points of small order: 0 (order 4), 1 (the identity,

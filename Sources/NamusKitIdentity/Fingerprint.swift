@@ -68,18 +68,13 @@ extension Fingerprint {
     /// It's a Foundation `FormatStyle`, so SwiftUI's `Text(fingerprint, format: .short)` works as well as
     /// `fingerprint.formatted(.short)`. Where the text wraps is the interface's choice; the spaces are where it can.
     public struct FormatStyle: Foundation.FormatStyle, Sendable {
-        /// How much of the fingerprint a style shows.
-        enum Length: Codable, Hashable, Sendable {
-            case full
-            case short
-        }
-
-        let length: Length
+        /// Whether the style shows only the first 16 digits.
+        let isAbbreviated: Bool
 
         /// The fingerprint as people read it in this style.
         public func format(_ value: Fingerprint) -> String {
             let digits = Array(Hex.encode(value.rawRepresentation, uppercase: true))
-            let groupCount = length == .full ? digits.count / 4 : 4
+            let groupCount = isAbbreviated ? 4 : digits.count / 4
             return stride(from: 0, to: groupCount * 4, by: 4)
                 .map { String(digits[$0 ..< $0 + 4]) }
                 .joined(separator: " ")
@@ -90,13 +85,13 @@ extension Fingerprint {
 extension Foundation.FormatStyle where Self == Fingerprint.FormatStyle {
     /// All 64 digits of a fingerprint in 16 groups: the form to compare when checking who someone is.
     public static var full: Self {
-        Fingerprint.FormatStyle(length: .full)
+        Fingerprint.FormatStyle(isAbbreviated: false)
     }
 
     /// The first 16 digits of a fingerprint in 4 groups, for lists and titles. It's too short to check who someone
     /// is.
     public static var short: Self {
-        Fingerprint.FormatStyle(length: .short)
+        Fingerprint.FormatStyle(isAbbreviated: true)
     }
 }
 
