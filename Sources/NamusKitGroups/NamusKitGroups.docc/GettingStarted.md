@@ -1,12 +1,13 @@
 # Getting started
 
-Create a group, deliver its changes, send and read its messages, and handle what can't be done yet.
+Create a group, deliver its changes, answer invitations, send and read its messages, and handle what can't be done
+yet.
 
 ## Create the store
 
 A ``GroupStore`` needs the app's identity, which signs its changes and messages and opens the keys sealed to it, a file
-store for the groups' histories, and a secret store for their keys. Decide whose groups you take: the store asks before
-keeping a group someone added you to.
+store for the groups' histories, and a secret store for their keys. Use one store per namespace, in one process: two
+stores writing the same group, such as an app's and its extension's, can overwrite each other's changes.
 
 ```swift
 import NamusKitCore
@@ -17,8 +18,7 @@ let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "m
 let groups = GroupStore(
     identity: identity,
     files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication),
-    secrets: keychain,
-    acceptsInvitation: { inviter in contactIDs.contains(inviter.fingerprint) }
+    secrets: keychain
 )
 
 var registry = Registry()
@@ -47,26 +47,52 @@ for delivery in report.deliveries {
 
 ## Receive
 
-Pass everything another member's store made for you to ``GroupStore/receive(_:)``. The report says what changed, in the
-order it applies, for the lines a conversation shows. Deliver its deliveries too: when a member leaves, the admin who
-ranks first rotates the key as soon as their store hears of it.
+Pass everything another member's store made for you to ``GroupStore/receive(_:)``. Every delivery is signed by its
+sender, and the store takes it only from a member of the group. The report says what changed, in the order it applies,
+for the lines a conversation shows, and which changes it showed before are no longer in effect. Deliver its deliveries
+too: when a member leaves, the admin who ranks first rotates the key as soon as their store hears of it.
 
 ```swift
 let report = try await groups.receive(data)
+if let invitation = report.invitation {
+    inbox.showInvitation(invitation) // see below
+    return
+}
 for change in report.changes {
     conversation.showLine(for: change, in: report.state)
+}
+for change in report.revokedChanges {
+    conversation.showUndone(change)
 }
 for delivery in report.deliveries {
     try await transport.send(delivery.data, to: delivery.recipient)
 }
-if report.isMissingRecords {
-    try await transport.askForRecords(of: report.state.id)
+if report.isMissingChanges {
+    try await transport.askForHistory(of: report.state.id)
 }
 ```
 
-A record can arrive before one it follows; it waits, and the report says so. Ask any member for the group's records,
-and have their app answer with ``GroupStore/delivery(of:to:)``, which also carries the keys of the recent epochs you may
-read.
+A change can arrive before one it follows; it waits, and the report says so. Ask any member for the group's history,
+and have their app answer with ``GroupStore/makeHistoryDelivery(of:to:)``, which also carries the keys of the recent
+epochs you may read. ``GroupStore/changes(in:)`` rebuilds a conversation's lines from the changes in effect.
+
+## Answer invitations
+
+When someone creates a group with you or adds you to one, including one you'd left, the store keeps nothing until you
+answer. The report's invitation shows the group and who added you; check them against your contacts, or ask the person,
+taking as long as you need.
+
+```swift
+var accepted = await contacts.isTrusted(invitation.inviter.fingerprint)
+if !accepted {
+    accepted = await person.confirms(invitation)
+}
+if accepted {
+    let report = try await groups.accept(invitation)
+    deliver(report.deliveries)
+}
+// To decline, drop the invitation.
+```
 
 ## Change the group
 
@@ -86,7 +112,7 @@ deliver(try await groups.apply(.leave, to: state.id).deliveries)
 ## Send and read messages
 
 Seal a message for the group, and send the data to its members however the app reaches them: one by one, or through a
-relay they all read. Only the group's identifier and the epoch can be read without the key.
+relay they all read. Only the group's identifier, the epoch and an identifier of the key can be read without the key.
 
 ```swift
 do {
@@ -103,7 +129,7 @@ do {
     let message = try await groups.open(data)
     conversation.append(message.content, from: message.sender)
 } catch GroupsError.unknownEpoch {
-    // The rotation that starts its epoch is still on its way: keep the message and try again later.
+    // Its key is still on its way: keep the message and try again later.
     pending.append(data)
 } catch GroupsError.epochTooOld {
     // Its key is gone, or it's from before you joined.
@@ -111,4 +137,21 @@ do {
 }
 ```
 
-A copy of a message opens as often as it's delivered: give your messages identifiers of your own and drop repeats.
+A message can arrive after its sender left or was taken out: it opens like any other, since they held its key. Check
+`state.member(message.sender.fingerprint)` when that matters. A copy of a message opens as often as it's delivered: give
+your messages identifiers of your own and drop repeats.
+
+## Keep old keys from lingering
+
+Each read of a group drops the keys of earlier epochs once ``GroupStore/Limits`` no longer keeps them. A group nobody
+reads keeps them until it's read, so run ``GroupStore/removeExpiredKeys()`` from time to time, for example from a
+background task.
+
+A group whose stored data can't be read, because it's damaged or a newer version of the app wrote it, is left out of
+``GroupStore/groups()``; ``GroupStore/unreadableGroups()`` lists it, so the app can offer to remove it.
+
+## Know the limits
+
+A group's history keeps every change, and a new member receives all of it. A creation names every first member and goes
+to each of them, so a group of 1,000 makes 999 deliveries of about 66 KB. Keep groups that change often small, and see
+<doc:DataFormats> for what each format holds.

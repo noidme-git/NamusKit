@@ -49,7 +49,7 @@ public enum GroupsError: Error, Sendable, Hashable {
     /// The group has ``GroupState/maximumMemberCount`` members.
     case groupFull
 
-    /// The group's key isn't held by exactly its members, or you don't hold it: apply ``Change/Kind/rotateKey`` and
+    /// The group's key isn't held by exactly its members, or you don't hold it: apply ``Change/Edit/rotateKey`` and
     /// deliver what it returns, then seal again.
     case keyRotationNeeded
 

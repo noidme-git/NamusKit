@@ -69,17 +69,10 @@ extension GroupStore {
             group.keyRing.receive(epochKey.key, for: epochKey.rotation, maximumPendingCount: limits.maximumPendingKeys)
         }
         group.settleKeys(for: ownID, retention: limits.keyRetention, at: currentMilliseconds())
-        var changes: [Change]
-        var revokedChanges: [Change] = []
-        if isJoining {
-            changes = Self.changesSinceAdmission(of: ownID, in: group)
-        } else {
-            let applied = group.fold.appliedIDs
-            let wasApplied = Set(appliedBefore)
-            let history = group.history
-            changes = group.fold.applied.filter { !wasApplied.contains($0) }.compactMap { history[$0]?.change }
-            revokedChanges = appliedBefore.filter { !applied.contains($0) }.compactMap { history[$0]?.change }
-        }
+        let effects = isJoining
+            ? (changes: Self.changesSinceAdmission(of: ownID, in: group), revokedChanges: [])
+            : Self.changes(in: group, since: appliedBefore)
+        var changes = effects.changes
         var deliveries: [Delivery] = []
         if let rotation = try rotateKeyIfFirstAdmin(in: &group) {
             changes += [rotation.record].compactMap(\.change)
@@ -89,9 +82,24 @@ extension GroupStore {
         return Report(
             state: group.state,
             changes: changes,
-            revokedChanges: revokedChanges,
+            revokedChanges: effects.revokedChanges,
             deliveries: deliveries,
             isMissingChanges: !group.history.pending.isEmpty
+        )
+    }
+
+    /// The changes that came into effect in `group` since the records `appliedBefore` were, and those of them no
+    /// longer in effect, each in the order they apply.
+    private static func changes(
+        in group: HeldGroup,
+        since appliedBefore: [RecordID]
+    ) -> (changes: [Change], revokedChanges: [Change]) {
+        let applied = group.fold.appliedIDs
+        let wasApplied = Set(appliedBefore)
+        let history = group.history
+        return (
+            group.fold.applied.filter { !wasApplied.contains($0) }.compactMap { history[$0]?.change },
+            appliedBefore.filter { !applied.contains($0) }.compactMap { history[$0]?.change }
         )
     }
 

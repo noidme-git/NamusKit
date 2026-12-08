@@ -27,8 +27,9 @@ enum RecordFormat {
     static let maximumNameByteCount = 1_024
     /// The length of a creation record's random nonce, which keeps two groups made alike apart.
     static let nonceByteCount = 16
-    /// The length of a raw public identity.
-    static let identityByteCount = 64
+    /// The length of a public identity in the Identity kit's raw form: a format-version byte, then its two 32-byte
+    /// keys.
+    static let identityByteCount = 65
     /// The length of a member entry in a creation record: a raw public identity, then a role byte.
     static let memberEntryByteCount = identityByteCount + 1
 

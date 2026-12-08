@@ -265,6 +265,10 @@ struct RulesTests {
         #expect(state.member(member.member.id)?.role == .member)
         #expect(state.member(stranger.fingerprint) == nil)
     }
+}
+
+struct GroupStateTests {
+    let creator = Identity()
 
     @Test("States are equal when everything they show is, whatever records lie behind them")
     func comparesWhatStatesShow() throws {
@@ -274,7 +278,10 @@ struct RulesTests {
         let noOp = try Records.make(.unknown(kind: 9), by: creator, after: [creation], at: 2_000)
         let laterPromotion = try Records.make(.promote(deputy.member.id), by: creator, after: [noOp], at: 3_000)
         let direct = GroupState(id: creation.groupID, roster: try fold(of: [creation, promotion]).roster)
-        let throughNoOp = GroupState(id: creation.groupID, roster: try fold(of: [creation, noOp, laterPromotion]).roster)
+        let throughNoOp = GroupState(
+            id: creation.groupID,
+            roster: try fold(of: [creation, noOp, laterPromotion]).roster
+        )
 
         #expect(direct.roster != throughNoOp.roster)
         #expect(direct == throughNoOp)

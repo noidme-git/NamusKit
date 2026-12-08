@@ -106,10 +106,25 @@ struct History: Sendable {
         waitingLimit: WaitingLimit,
         isTrusted: Bool = false
     ) -> [RecordID] {
-        let incoming = Array(incoming)
-        var waiting = pending
-        var seen = Set(waiting.map(\.id))
-        // Records whose signatures needn't be checked again: trusted ones, and those checked on arrival.
+        let arrived = arrivals(incoming, isTrusted: isTrusted)
+        var waiting = pending + arrived.records
+        let joined = join(&waiting, checkedIDs: arrived.checkedIDs)
+        pending = waitingLimit.prefix(of: waiting)
+        if !joined.isEmpty {
+            reorder()
+        }
+        return joined
+    }
+
+    /// The records of `incoming` that may wait to join, in order: this group's, not creations, not here or waiting
+    /// already, and, when their author's identity is known, signed by them; and those whose signatures needn't be
+    /// checked again, because they're trusted or were checked here.
+    private func arrivals(
+        _ incoming: some Sequence<Record>,
+        isTrusted: Bool
+    ) -> (records: [Record], checkedIDs: Set<RecordID>) {
+        var seen = Set(pending.map(\.id))
+        var arrivals: [Record] = []
         var checkedIDs = Set<RecordID>()
         for record in incoming where record.groupID == groupID && !record.isCreation {
             guard records[record.id] == nil, seen.insert(record.id).inserted else { continue }
@@ -119,19 +134,23 @@ struct History: Sendable {
                 guard record.isSigned(by: author) else { continue }
                 checkedIDs.insert(record.id)
             }
-            waiting.append(record)
+            arrivals.append(record)
         }
+        return (arrivals, checkedIDs)
+    }
+
+    /// Lets join every record of `waiting` whose parents have joined and whose author's signature checks out, until
+    /// none is left that can, dropping those whose signature doesn't; leaves the rest in `waiting`, in order.
+    ///
+    /// - Returns: The identifiers of the records that joined.
+    private mutating func join(_ waiting: inout [Record], checkedIDs: Set<RecordID>) -> [RecordID] {
         var joined: [RecordID] = []
         var progressed = true
         while progressed {
             progressed = false
             var stillWaiting: [Record] = []
             for record in waiting {
-                guard record.parents.allSatisfy({ records[$0] != nil }) else {
-                    stillWaiting.append(record)
-                    continue
-                }
-                guard let author = identities[record.author] else {
+                guard record.parents.allSatisfy({ records[$0] != nil }), let author = identities[record.author] else {
                     stillWaiting.append(record)
                     continue
                 }
@@ -143,10 +162,6 @@ struct History: Sendable {
                 }
             }
             waiting = stillWaiting
-        }
-        pending = waitingLimit.prefix(of: waiting)
-        if !joined.isEmpty {
-            reorder()
         }
         return joined
     }

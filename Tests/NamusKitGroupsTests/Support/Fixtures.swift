@@ -228,3 +228,33 @@ extension WaitingLimit {
         WaitingLimit(count: count, byteCount: 100_000_000)
     }
 }
+
+/// A secret store that can be made unavailable, as the keychain is while the device is locked.
+final class SwitchableSecretStore: SecretStore {
+    /// The error it throws while unavailable.
+    struct Unavailable: Error {}
+
+    private let values = Mutex<[String: Data]>([:])
+    private let available = Mutex(true)
+
+    /// Whether reads and writes work.
+    var isAvailable: Bool {
+        get { available.withLock { $0 } }
+        set { available.withLock { $0 = newValue } }
+    }
+
+    func load(_ key: String) throws -> Data? {
+        guard isAvailable else { throw Unavailable() }
+        return values.withLock { $0[key] }
+    }
+
+    func save(_ data: Data, to key: String) throws {
+        guard isAvailable else { throw Unavailable() }
+        values.withLock { $0[key] = data }
+    }
+
+    func remove(_ key: String) throws {
+        guard isAvailable else { throw Unavailable() }
+        values.withLock { $0[key] = nil }
+    }
+}

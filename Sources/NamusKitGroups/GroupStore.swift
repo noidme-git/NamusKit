@@ -35,9 +35,10 @@ import NamusKitIdentity
 /// written, as when the device is locked, calls rethrow their errors, so the app can try again later. Each method lists
 /// only the other errors it throws.
 ///
-/// Use one store for a namespace, in one process. Stores don't coordinate with each other: two that write the same
-/// group, such as an app's and its extension's, can overwrite each other's changes. ``open(_:)`` only saves keys that
-/// expired, so an extension that only opens messages is safe beside the app.
+/// Use one store for a namespace, in one process. Stores don't coordinate with each other: two that change the same
+/// group, such as an app's and its extension's, can overwrite each other's changes. Reading a group, as ``open(_:)``
+/// does, only ever removes expired keys from what's stored, so an extension that only opens messages is safe beside
+/// the app; it sees the app's changes once it makes a new store.
 public actor GroupStore {
     let identity: Identity
     let files: any FileStore
@@ -148,7 +149,7 @@ public actor GroupStore {
     ///
     /// Deliver the report's deliveries: each carries the group's history and key to one member. Each member's store
     /// holds the creation as an invitation until they accept it. The creation names every member, so it grows with
-    /// them, about 65 bytes each, and goes to each of them: a group of 1,000 makes 999 deliveries of about 65 KB.
+    /// them, 66 bytes each, and goes to each of them: a group of 1,000 makes 999 deliveries of about 66 KB.
     ///
     /// - Parameters:
     ///   - name: The group's name; it's cleaned, and may be empty.

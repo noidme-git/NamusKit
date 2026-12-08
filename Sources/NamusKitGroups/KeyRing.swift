@@ -136,6 +136,19 @@ struct KeyRing: Sendable, Equatable {
         }
     }
 
+    /// Drops the keys of `dropped`, remembering their identifiers, and notes the dates in `learned` this ring has
+    /// none for: what settling another copy of this ring changed, merged into this one without taking anything else
+    /// from it.
+    mutating func merge(dropped: [RecordID: KeyID], learned: [RecordID: Int64]) {
+        for (rotation, keyID) in dropped {
+            keys[rotation] = nil
+            self.dropped[rotation] = keyID
+        }
+        for (rotation, milliseconds) in learned where self.learned[rotation] == nil {
+            self.learned[rotation] = milliseconds
+        }
+    }
+
     /// Whether two rings hold the same keys, waiting keys, dates and dropped identifiers.
     static func == (lhs: KeyRing, rhs: KeyRing) -> Bool {
         lhs.keys.mapValues(\.rawRepresentation) == rhs.keys.mapValues(\.rawRepresentation)

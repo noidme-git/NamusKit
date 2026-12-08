@@ -39,9 +39,9 @@ enum GroupName {
     ///
     /// The name is put in canonical composed form (NFC); any run of whitespace, line breaks included, becomes one
     /// space, and none is left at either end; control characters, format characters other than the two joiners and
-    /// the tags of an emoji tag sequence, and the characters in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks;
-    /// and the name is cut to ``maximumCharacterCount`` characters and ``maximumByteCount`` bytes, never inside a
-    /// character.
+    /// the tags of an emoji tag sequence, and the characters in ``hiddenScalars`` go; a letter keeps at most
+    /// ``maximumMarksPerCharacter`` combining marks; and the name is cut to ``maximumCharacterCount`` characters and
+    /// ``maximumByteCount`` bytes, never inside a character.
     static func clean(_ name: String) -> String {
         cut(String(visibleScalars(of: name.precomposedStringWithCanonicalMapping)))
     }

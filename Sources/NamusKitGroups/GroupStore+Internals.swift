@@ -10,40 +10,52 @@ extension GroupStore {
         try files.contents(of: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }
 
-    /// When reading a group saves the keys that settling it changed.
+    /// What reading a group does when saving the keys settling it dropped fails.
     enum KeySaving {
-        /// Try, and log a failure without throwing: the keys are dropped from memory either way, and the next read
-        /// tries again.
+        /// Logs the failure without throwing: the keys are dropped from memory either way, and the next read tries
+        /// again.
         case bestEffort
-        /// Save, and throw a failure.
+        /// Throws the failure.
         case always
     }
 
     /// The group with `id`, with its keys, read and cached the first time; nil when the store holds none.
     ///
     /// Every read settles the group's keys at the clock's time, so the keys of earlier epochs go once ``Limits`` no
-    /// longer keeps them, and saves the key ring when that changed it.
+    /// longer keeps them. It then removes them from the secret store too: it merges what settling dropped, and the
+    /// dates it learned, into the key ring stored now, and never writes anything else, so a read can't undo what
+    /// another store saved meanwhile.
     func held(_ id: GroupID, savingKeys: KeySaving = .bestEffort) throws -> HeldGroup? {
         guard var group = try history(of: id) else { return nil }
-        let saved: KeyRing
+        let before: KeyRing
         if keyRingsLoaded.contains(id) {
-            saved = group.keyRing
+            before = group.keyRing
         } else {
-            saved = try secrets.load(secretKey(for: id)).map { try StoredGroup.decodeKeyRing($0) } ?? KeyRing()
-            group.keyRing = saved
+            before = try loadKeyRing(of: id)
+            group.keyRing = before
         }
         group.settleKeys(for: identity.fingerprint, retention: limits.keyRetention, at: currentMilliseconds())
-        if group.keyRing != saved {
-            do {
-                try secrets.save(StoredGroup.encode(group.keyRing), to: secretKey(for: id))
-            } catch {
-                guard savingKeys == .bestEffort else { throw error }
-                log.warning("Couldn't save the settled keys of group \(redacted: id): \(error)")
-            }
-        }
         cache[id] = group
         keyRingsLoaded.insert(id)
+        let dropped = group.keyRing.dropped.filter { before.dropped[$0.key] == nil }
+        let learned = group.keyRing.learned.filter { before.learned[$0.key] == nil }
+        guard !dropped.isEmpty || !learned.isEmpty else { return group }
+        do {
+            var stored = try loadKeyRing(of: id)
+            stored.merge(dropped: dropped, learned: learned)
+            try secrets.save(StoredGroup.encode(stored), to: secretKey(for: id))
+        } catch {
+            // The next read loads the stored ring again, settles it and tries again.
+            keyRingsLoaded.remove(id)
+            guard savingKeys == .bestEffort else { throw error }
+            log.warning("Couldn't remove the expired keys of group \(redacted: id): \(error)")
+        }
         return group
+    }
+
+    /// The key ring stored for the group `id`; an empty one when there's none.
+    func loadKeyRing(of id: GroupID) throws -> KeyRing {
+        try secrets.load(secretKey(for: id)).map { try StoredGroup.decodeKeyRing($0) } ?? KeyRing()
     }
 
     /// The group with `id` without reading its keys, cached the first time; nil when the store holds none.
