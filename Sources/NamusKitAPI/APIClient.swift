@@ -35,7 +35,7 @@ public final class APIClient: Sendable {
     private let timeout: Duration?
     private let writeBudget: WriteBudget?
     private let timeline: Timeline
-    private let logSink: (any LogSink)?
+    private let log: Log
 
     /// Creates a client for the API at `baseURL`.
     ///
@@ -50,8 +50,8 @@ public final class APIClient: Sendable {
     ///     every request the middleware sends, including a request's wait for the budget when it's sent again.
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
-    ///   - log: Where the client logs what happens to requests: methods, statuses, attempts and timings, never paths,
-    ///     queries, headers or bodies.
+    ///   - log: Where the client logs what happens to requests, under the category `api`: methods, statuses,
+    ///     attempts and timings, never paths, queries, headers or bodies.
     public init(
         baseURL: URL,
         route: some NetworkRoute = DirectRoute(),
@@ -60,7 +60,7 @@ public final class APIClient: Sendable {
         timeout: Duration? = .seconds(60),
         writeBudget: WriteBudget? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
-        log: (any LogSink)? = nil
+        log: Log = .disabled
     ) {
         self.baseURL = baseURL
         self.route = route
@@ -69,7 +69,9 @@ public final class APIClient: Sendable {
         self.timeout = timeout
         self.writeBudget = writeBudget
         self.timeline = Timeline(clock)
-        logSink = log
+        var log = log
+        log.category = "api"
+        self.log = log
     }
 
     /// Sends `endpoint`'s request, retrying it as its policy allows, and decodes the answer.
@@ -94,8 +96,8 @@ public final class APIClient: Sendable {
             let failure: APIError
             do throws(APIError) {
                 let response = try await attempt(endpoint, request: request, priority: priority, policy: policy)
-                let elapsed = Self.seconds(timeline.now - started)
-                log(.debug, "\(endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
+                let elapsed = timeline.now - started
+                log.debug("\(public: endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
                 return response
             } catch {
                 failure = error
@@ -104,7 +106,7 @@ public final class APIClient: Sendable {
             do {
                 try await timeline.sleep(for: wait)
             } catch {
-                log(.debug, "\(endpoint.method) cancelled after \(attempts) attempt(s)")
+                log.debug("\(public: endpoint.method) cancelled after \(attempts) attempt(s)")
                 throw .cancelled
             }
         }
@@ -115,7 +117,7 @@ public final class APIClient: Sendable {
         do throws(APIError) {
             return try endpoint.request(relativeTo: baseURL)
         } catch {
-            log(.notice, "\(endpoint.method) wasn't sent: \(error)")
+            log.notice("\(public: endpoint.method) wasn't sent: \(public: error)")
             throw error
         }
     }
@@ -157,14 +159,13 @@ public final class APIClient: Sendable {
             now: .now
         ) else {
             if case .cancelled = failure {
-                log(.debug, "\(method) cancelled after \(attempts) attempt(s)")
+                log.debug("\(public: method) cancelled after \(attempts) attempt(s)")
             } else {
-                log(.notice, "\(method) failed after \(attempts) attempt(s): \(failure)")
+                log.notice("\(public: method) failed after \(attempts) attempt(s): \(public: failure)")
             }
             throw failure
         }
-        let wait = Self.seconds(delay)
-        log(.info, "\(method) attempt \(attempts) failed (\(failure)); retrying in \(wait)")
+        log.info("\(public: method) attempt \(attempts) failed (\(public: failure)); retrying in \(delay)")
         return delay
     }
 
@@ -297,14 +298,6 @@ public final class APIClient: Sendable {
         }
     }
 
-    private func log(_ level: LogLevel, _ message: @autoclosure () -> String) {
-        guard let logSink else { return }
-        logSink.record(LogEntry(level: level, category: "api", message: message(), date: .now))
-    }
-
-    private static func seconds(_ duration: Duration) -> String {
-        String(format: "%.2f s", duration.inSeconds)
-    }
 }
 
 /// Counts the requests one attempt hands to the session, across the tasks the attempt runs on.

@@ -16,6 +16,13 @@ By default, requests go on a ``DirectRoute`` of the client's own: an ephemeral s
 credentials. Failed requests are retried under ``RetryPolicy/standard``, and an attempt that takes more than a minute
 fails with ``APIError/timedOut``.
 
+To see what happens to requests, give the client a `Log` from NamusKitCore. The client writes under the category
+`api`: methods, statuses, attempts and timings, never paths, queries, headers or bodies.
+
+```swift
+let client = APIClient(baseURL: URL(string: "https://api.example.com/v1/")!, log: log)
+```
+
 ## Describe each call as an endpoint
 
 An ``Endpoint`` is a value: the method, the path, the query, the headers, the body, and the type of the answer. Make

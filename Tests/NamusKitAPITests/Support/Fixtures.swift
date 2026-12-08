@@ -34,7 +34,7 @@ func makeClient(
     middleware: [any Middleware] = [],
     writeBudget: WriteBudget? = nil,
     clock: some Clock<Duration> = ImmediateClock(),
-    log: (any LogSink)? = nil
+    log: Log = .disabled
 ) -> APIClient {
     APIClient(
         baseURL: server.baseURL,
@@ -92,19 +92,6 @@ func makeResponse(_ status: Int, headers: [String: String] = [:]) -> HTTPURLResp
 /// A duration in whole milliseconds, rounded, for comparing computed waits.
 func milliseconds(_ duration: Duration) -> Int64 {
     Int64((duration.inSeconds * 1_000).rounded())
-}
-
-/// Keeps every log entry it's given.
-final class LogRecorder: LogSink {
-    private let entries = Mutex<[LogEntry]>([])
-
-    func record(_ entry: LogEntry) {
-        entries.withLock { $0.append(entry) }
-    }
-
-    var messages: [String] {
-        entries.withLock { $0.map(\.message) }
-    }
 }
 
 /// Counts events across tasks.
