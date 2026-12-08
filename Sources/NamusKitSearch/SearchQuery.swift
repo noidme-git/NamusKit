@@ -32,8 +32,8 @@ public struct SearchQuery: Sendable, Hashable, ExpressibleByStringLiteral {
     /// How results are ordered.
     public var order: Order
 
-    /// How many characters a result's snippet holds at most, its ellipses included. 0 leaves snippets empty, which
-    /// makes a search that needs only the documents' IDs faster.
+    /// How many characters a result's snippet holds at most, its ellipses included; at least 3. 0 leaves snippets
+    /// empty, which makes a search that needs only the documents' IDs faster.
     public var snippetLength: Int
 
     /// Creates a query.

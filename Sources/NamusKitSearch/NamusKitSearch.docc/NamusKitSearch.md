@@ -5,7 +5,7 @@ An on-device full-text index: save documents, and find them by the words in them
 ## Overview
 
 A ``SearchIndex`` keeps documents in one SQLite file, through the system's SQLite, and searches them with FTS5. Nothing
-leaves the device, and the file has the data protection of the ``NamusKitCore/DiskFileStore`` it's kept in.
+leaves the device, and the file has the data protection of the `DiskFileStore` it's kept in.
 
 A ``SearchDocument`` has an ID, a kind, an optional container (such as the conversation a message is in), a title, a
 body, keywords that are searched but never shown, and a date. A ``SearchQuery`` is text as a person typed it:

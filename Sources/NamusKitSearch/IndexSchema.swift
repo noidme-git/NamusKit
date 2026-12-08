@@ -90,7 +90,7 @@ enum IndexSchema {
                 )
             } catch {
                 // A column is missing: another version laid the table out differently.
-                if case .unexpected(SearchError.sqliteDomain, Int(SQLITE_ERROR)) = error {
+                if case .unexpected(SearchError.sqliteDomain, let code) = error, Int32(code) & 0xFF == SQLITE_ERROR {
                     throw SearchError.unreadableIndex
                 }
                 throw error

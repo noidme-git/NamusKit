@@ -15,12 +15,14 @@ extension HighlightedText {
     ///
     /// It starts a few words before the first match when that's more than a third of `length` into the text, and holds
     /// at most `length` characters, ending at a word's end where it can. Each run of spaces and line breaks is one
-    /// space, and "…" stands where text was left out. It's empty when `length` is 0 or less.
+    /// space, and "…" stands where text was left out. It's empty when `length` is 0 or less; a shorter length than 3,
+    /// which couldn't hold a character between two ellipses, counts as 3.
     init(excerptOf text: String, highlighting terms: SearchTerms, length: Int) {
         guard length > 0 else {
             self.init(text: "")
             return
         }
+        let length = max(3, length)
         var text = text
         text.makeContiguousUTF8()
         let tokens = Tokenizer.tokens(in: text)
