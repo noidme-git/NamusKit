@@ -170,7 +170,7 @@ public actor Outbox {
     /// from where the last run left it, and cancellations, receipts and requests to send again apply to the saved
     /// items too. Calling it while the outbox runs does nothing.
     ///
-    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.locked` while the device is
+    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.deviceLocked` while the device is
     ///   locked. The outbox doesn't start; call this again later.
     public func start() throws {
         guard !isRunning else { return }

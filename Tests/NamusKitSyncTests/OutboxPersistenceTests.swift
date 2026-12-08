@@ -180,7 +180,7 @@ struct OutboxPersistenceTests {
         let outbox = makeOutbox([server], store: store)
         await outbox.add(item("1"))
 
-        await #expect(throws: CoreError.locked) {
+        await #expect(throws: CoreError.deviceLocked) {
             try await outbox.start()
         }
         await outbox.settle()
@@ -248,8 +248,8 @@ struct OutboxPersistenceTests {
         try await outbox.start()
         await outbox.add(item("1"))
 
-        #expect(try store.contents(of: "queues/outgoing").count == 1)
+        #expect(try store.contentsOfDirectory(at: "queues/outgoing").count == 1)
         try await outbox.removeAll()
-        #expect(try store.contents(of: "") == ["settings.json"])
+        #expect(try store.contentsOfDirectory(at: "") == ["settings.json"])
     }
 }

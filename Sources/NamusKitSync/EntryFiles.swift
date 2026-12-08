@@ -64,17 +64,17 @@ struct EntryFiles: Sendable {
 
     /// What's saved for `key`'s item, or nil when nothing is, without reading the other files.
     ///
-    /// - Throws: The store's error when the file can't be read, such as `CoreError.locked` while the device is locked.
+    /// - Throws: The store's error when the file can't be read, such as `CoreError.deviceLocked` while the device is locked.
     func load(_ key: Key) throws -> Content? {
         try content(named: Self.name(for: key))
     }
 
     /// Every file in the directory, in name order. A name that's a directory instead is skipped.
     ///
-    /// - Throws: The store's error when the directory or a file can't be read, such as `CoreError.locked` while the
+    /// - Throws: The store's error when the directory or a file can't be read, such as `CoreError.deviceLocked` while the
     ///   device is locked.
     func loadAll() throws -> [File] {
-        try store.contents(of: directory).compactMap { name in
+        try store.contentsOfDirectory(at: directory).compactMap { name in
             try content(named: name).map { File(name: name, content: $0) }
         }
     }

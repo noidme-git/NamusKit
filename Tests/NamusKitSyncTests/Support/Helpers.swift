@@ -82,7 +82,7 @@ func waitUntil(_ condition: () async -> Bool) async {
 
 /// The names of the files an outbox keeps in `store`.
 func savedNames(in store: some FileStore) throws -> [String] {
-    try store.contents(of: outboxDirectory)
+    try store.contentsOfDirectory(at: outboxDirectory)
 }
 
 /// A file store that can't be read or written while it's locked, as a device's protected files can't before the
@@ -116,9 +116,9 @@ final class LockableFileStore: FileStore {
         try base.remove(path)
     }
 
-    func contents(of path: String) throws -> [String] {
+    func contentsOfDirectory(at path: String) throws -> [String] {
         try checkUnlocked()
-        return try base.contents(of: path)
+        return try base.contentsOfDirectory(at: path)
     }
 
     func removeAll() throws {
@@ -128,7 +128,7 @@ final class LockableFileStore: FileStore {
 
     private func checkUnlocked() throws {
         if isLocked.withLock({ $0 }) {
-            throw CoreError.locked
+            throw CoreError.deviceLocked
         }
     }
 }

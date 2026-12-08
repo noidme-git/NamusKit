@@ -154,7 +154,7 @@ struct OutboxBeforeStartTests {
         let server = FakeTransport()
         let relaunched = makeOutbox([server], store: store)
 
-        await #expect(throws: CoreError.locked) {
+        await #expect(throws: CoreError.deviceLocked) {
             try await relaunched.removeAll()
         }
         store.unlock()
