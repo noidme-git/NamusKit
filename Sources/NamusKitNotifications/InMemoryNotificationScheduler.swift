@@ -19,9 +19,10 @@ import Synchronization
 /// ```
 ///
 /// It behaves as the system does where tests depend on it: scheduling replaces a notification with the same
-/// identifier, one due at once is delivered at once, and the person is asked for permission only once, with a
-/// provisional request answered without asking. It doesn't check the permission before delivering; set ``failure``
-/// to make it refuse.
+/// identifier, one due at once is delivered at once, the person is asked for permission only once, with a
+/// provisional request answered without asking, and what it keeps reads back with the detail the system's does, as
+/// ``NotificationScheduler/pendingRequests()`` describes. It doesn't check the permission before delivering; set
+/// ``failure`` to make it refuse.
 ///
 /// Like the system, it waits for the app to handle each response, so loop over the notifier's events while a test
 /// responds, as the app does; without a loop, a response waits for the notifier's time limit, which a test can make
@@ -143,7 +144,8 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
         state.withLock { $0.categories = categories }
     }
 
-    /// Schedules a notification, replacing any with the same identifier; one due at once is delivered at once.
+    /// Schedules a notification, replacing any with the same identifier; one due at once is delivered at once. It's
+    /// kept as the system reads it back: an interval that doesn't repeat becomes the date it delivers at.
     ///
     /// - Throws: ``NotificationError`` when the trigger or the content is invalid, as the system's would, and
     ///   ``failure``, when it's set.
@@ -154,13 +156,15 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
             throw failure
         }
         let date = now()
+        let content = request.content.readBack
         state.withLock { state in
             state.pending.removeAll { $0.id == request.id }
             if request.trigger.isDue(at: date) {
                 state.delivered.removeAll { $0.id == request.id }
-                state.delivered.append(DeliveredNotification(id: request.id, content: request.content, date: date))
+                state.delivered.append(DeliveredNotification(id: request.id, content: content, date: date))
             } else {
-                state.pending.append(request)
+                let trigger = request.trigger.readBack(scheduledAt: date)
+                state.pending.append(NotificationRequest(id: request.id, content: content, trigger: trigger))
             }
         }
     }
@@ -233,7 +237,7 @@ public final class InMemoryNotificationScheduler: NotificationScheduler {
 
     /// Delivers a push from a server, as the system shows one while the app is in the background.
     public func receivePush(_ content: NotificationContent, id: String) {
-        let push = DeliveredNotification(id: id, content: content, date: now(), isRemote: true)
+        let push = DeliveredNotification(id: id, content: content.readBack, date: now(), isRemote: true)
         state.withLock { state in
             state.delivered.removeAll { $0.id == id }
             state.delivered.append(push)

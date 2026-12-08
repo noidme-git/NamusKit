@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitWire
 
 /// What a notification shows and how it behaves: its text, sound and badge, the thread it's grouped in, the category
 /// whose actions it offers, and the values the app reads back when the person responds.
@@ -7,7 +8,7 @@ import Foundation
 /// var content = NotificationContent(title: "Sam", body: "Lunch?")
 /// content.threadIdentifier = "chat-7"
 /// content.categoryIdentifier = "message"
-/// content.userInfo = ["chat": "7"]
+/// content.userInfo = ["chat": "7", "unread": 3, "mentions": ["ada", "sam"]]
 /// ```
 ///
 /// The system keeps every field with the notification and shows the text on the lock screen, so never put secrets in
@@ -44,8 +45,12 @@ public struct NotificationContent: Sendable, Hashable {
     public var threadIdentifier: String?
     /// The ``NotificationCategory`` whose actions the notification offers, by its identifier, or nil for none.
     public var categoryIdentifier: String?
-    /// Values the app reads back when the person responds, such as the identifier of the conversation to open.
-    public var userInfo: [String: String]
+    /// Values the app reads back when the person responds, such as the identifier of the conversation to open: any
+    /// JSON values, as a push's payload carries.
+    ///
+    /// The system keeps them as a property list, which has no null: a `null` value, in an array or an object too, is
+    /// left out. A push's `aps` dictionary, which belongs to the system, isn't read into it.
+    public var userInfo: [String: JSONValue]
     /// How strongly it asks for attention.
     public var interruptionLevel: InterruptionLevel
     /// How the system ranks it in a notification summary, from 0 (least relevant) to 1 (most).
@@ -72,7 +77,7 @@ public struct NotificationContent: Sendable, Hashable {
         badge: Int? = nil,
         threadIdentifier: String? = nil,
         categoryIdentifier: String? = nil,
-        userInfo: [String: String] = [:],
+        userInfo: [String: JSONValue] = [:],
         interruptionLevel: InterruptionLevel = .active,
         relevanceScore: Double = 0
     ) {

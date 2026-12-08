@@ -38,6 +38,30 @@ struct InMemoryNotificationSchedulerTests {
         #expect(scheduler.delivered.map(\.id) == ["daily"])
     }
 
+    @Test func anIntervalReadsBackAsTheDateItDeliversAtAsTheSystemsDoes() async throws {
+        let scheduler = makeScheduler()
+        let hourly = NotificationTrigger.after(.seconds(3_600), repeats: true)
+
+        try await scheduler.add(NotificationRequest(id: "once", content: .message(), trigger: .after(.seconds(90))))
+        try await scheduler.add(NotificationRequest(id: "hourly", content: .message(), trigger: hourly))
+
+        #expect(scheduler.pending.map(\.trigger) == [.date(date.now + 90), hourly])
+    }
+
+    @Test func contentReadsBackAsTheSystemsDoes() async throws {
+        let scheduler = makeScheduler()
+        var content = NotificationContent.message()
+        content.sound = .named("chime.caf")
+        content.userInfo["gone"] = .null
+        content.userInfo["aps"] = ["badge": 1]
+
+        try await scheduler.add(NotificationRequest(id: "m1", content: content))
+
+        #expect(scheduler.delivered.first?.content == content.readBack)
+        #expect(scheduler.delivered.first?.content.sound == .default)
+        #expect(scheduler.delivered.first?.content.userInfo == ["chat": "7"])
+    }
+
     @Test func aDateThatHasPassedDeliversAtOnceByItsClock() async throws {
         let scheduler = makeScheduler()
 

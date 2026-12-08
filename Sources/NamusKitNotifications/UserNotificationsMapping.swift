@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitWire
 import UserNotifications
 
 // Turns this kit's values into the UserNotifications framework's objects and back. Every function here is pure, so
@@ -120,10 +121,23 @@ extension NotificationContent {
             badge: content.badge?.intValue,
             threadIdentifier: content.threadIdentifier.isEmpty ? nil : content.threadIdentifier,
             categoryIdentifier: content.categoryIdentifier.isEmpty ? nil : content.categoryIdentifier,
-            userInfo: Self.textValues(of: content.userInfo),
+            userInfo: Self.values(of: content.userInfo),
             interruptionLevel: InterruptionLevel(content.interruptionLevel),
             relevanceScore: content.relevanceScore
         )
+    }
+
+    /// The content as the system reads it back once it has it: a sound as the default sound, the user info without
+    /// the push's `aps` dictionary and without nulls, and the badge and relevance score as the system clamps them.
+    var readBack: NotificationContent {
+        var content = self
+        content.sound = sound == nil ? nil : .default
+        content.badge = badge.map { max(0, $0) }
+        content.threadIdentifier = threadIdentifier?.isEmpty == true ? nil : threadIdentifier
+        content.categoryIdentifier = categoryIdentifier?.isEmpty == true ? nil : categoryIdentifier
+        content.userInfo = userInfo.filter { $0.key != Self.systemPayloadKey }.compactMapValues(\.withoutNulls)
+        content.relevanceScore = Self.clampedRelevance(relevanceScore)
+        return content
     }
 
     /// A relevance score the system accepts: from 0 to 1, and 0 for one that isn't a number.
@@ -131,38 +145,94 @@ extension NotificationContent {
         score.isNaN ? 0 : min(max(score, 0), 1)
     }
 
-    /// The values of `userInfo` at its top level that are text, numbers or Booleans, each as text, under keys that
-    /// are text. Nested values, such as a push's `aps` dictionary, are left out.
-    static func textValues(of userInfo: [AnyHashable: Any]) -> [String: String] {
-        var values: [String: String] = [:]
+    /// The key of a push's own dictionary, which belongs to the system.
+    static let systemPayloadKey = "aps"
+
+    /// The values of `userInfo` under keys that are text, as JSON, except the push's own `aps` dictionary. Values
+    /// that aren't JSON, such as dates or data, are left out, as are those inside arrays and objects.
+    static func values(of userInfo: [AnyHashable: Any]) -> [String: JSONValue] {
+        var values: [String: JSONValue] = [:]
         for (key, value) in userInfo {
-            guard let key = key.base as? String else { continue }
-            if let text = value as? String {
-                values[key] = text
-            } else if let number = value as? NSNumber {
-                values[key] = CFGetTypeID(number) == CFBooleanGetTypeID()
-                    ? (number.boolValue ? "true" : "false")
-                    : number.stringValue
-            }
+            guard let key = key.base as? String, key != systemPayloadKey else { continue }
+            values[key] = JSONValue(propertyList: value)
         }
         return values
     }
 
-    /// `current` with the text values changed from `old` to `new`: keys only `old` has are removed, keys whose value
-    /// changed or that only `new` has are set, and everything else, nested values included, stays.
+    /// `current` with the values changed from `old` to `new`: keys only `old` has are removed, keys whose value
+    /// changed or that only `new` has are set, and everything else, the push's `aps` dictionary included, stays.
     static func userInfo(
         _ current: [AnyHashable: Any],
-        changedFrom old: [String: String],
-        to new: [String: String]
+        changedFrom old: [String: JSONValue],
+        to new: [String: JSONValue]
     ) -> [AnyHashable: Any] {
         var result = current
         for key in old.keys where new[key] == nil {
             result[key] = nil
         }
         for (key, value) in new where old[key] != value {
-            result[key] = value
+            result[key] = value.propertyList
         }
         return result
+    }
+}
+
+extension JSONValue {
+    /// The JSON value a property-list value stands for, or nil for one JSON has no form of, such as a date or data.
+    init?(propertyList value: Any) {
+        switch value {
+        case let text as String:
+            self = .string(text)
+        case let number as NSNumber:
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                self = .bool(number.boolValue)
+            } else if number.doubleValue.isFinite {
+                self = .number(number.doubleValue)
+            } else {
+                return nil
+            }
+        case let array as [Any]:
+            self = .array(array.compactMap(JSONValue.init(propertyList:)))
+        case let object as [String: Any]:
+            self = .object(object.compactMapValues(JSONValue.init(propertyList:)))
+        case is NSNull:
+            self = .null
+        default:
+            return nil
+        }
+    }
+
+    /// The value as a property list, which the system keeps a notification's user info as; nil for `null`, which a
+    /// property list has no form of, so it's left out.
+    var propertyList: Any? {
+        switch self {
+        case .null:
+            nil
+        case .bool(let value):
+            value
+        case .number(let value):
+            value
+        case .string(let value):
+            value
+        case .array(let values):
+            values.compactMap(\.propertyList)
+        case .object(let values):
+            values.compactMapValues(\.propertyList)
+        }
+    }
+
+    /// The value as the system keeps it and reads it back: without the nulls a property list can't hold.
+    var withoutNulls: JSONValue? {
+        switch self {
+        case .null:
+            nil
+        case .bool, .number, .string:
+            self
+        case .array(let values):
+            .array(values.compactMap(\.withoutNulls))
+        case .object(let values):
+            .object(values.compactMapValues(\.withoutNulls))
+        }
     }
 }
 
@@ -205,6 +275,15 @@ extension NotificationContent.InterruptionLevel {
 // MARK: Triggers and requests
 
 extension NotificationTrigger {
+    /// The trigger as the system reads it back, scheduled at `now`: an interval that doesn't repeat as the date it
+    /// delivers at.
+    func readBack(scheduledAt now: Date) -> NotificationTrigger {
+        guard case .after(let interval, false) = self else { return self }
+        return .date(now.addingTimeInterval(max(interval.timeInterval, 0)))
+    }
+}
+
+extension NotificationTrigger {
     /// The system's trigger for this one, scheduled at `now`: nil delivers at once.
     ///
     /// A date becomes the time from `now` until it, so it's the same moment wherever the person is.
@@ -229,13 +308,18 @@ extension NotificationTrigger {
 
     /// The trigger the system's `trigger` stands for, or nil for one this kit doesn't describe, such as a location's.
     ///
-    /// A date was scheduled as the time until it, so it reads back as ``after(_:repeats:)``.
+    /// An interval that doesn't repeat, and a date, which was scheduled as the time until it, read back as the
+    /// ``date(_:)`` it delivers at.
     init?(_ trigger: UNNotificationTrigger?) {
         switch trigger {
         case nil:
             self = .immediately
         case let trigger as UNTimeIntervalNotificationTrigger:
-            self = .after(.seconds(trigger.timeInterval), repeats: trigger.repeats)
+            if !trigger.repeats, let date = trigger.nextTriggerDate() {
+                self = .date(date)
+            } else {
+                self = .after(.seconds(trigger.timeInterval), repeats: trigger.repeats)
+            }
         case let trigger as UNCalendarNotificationTrigger:
             self = .calendar(matching: trigger.dateComponents, repeats: trigger.repeats)
         default:

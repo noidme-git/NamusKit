@@ -85,7 +85,7 @@ struct UserNotificationsMappingTests {
             badge: 3,
             threadIdentifier: "chat-7",
             categoryIdentifier: "message",
-            userInfo: ["chat": "7"],
+            userInfo: ["chat": "7", "unread": 3, "urgent": true, "mentions": ["ada", "sam"], "group": ["muted": false]],
             interruptionLevel: .timeSensitive,
             relevanceScore: 0.75
         )
@@ -100,6 +100,9 @@ struct UserNotificationsMappingTests {
         #expect(made.threadIdentifier == "chat-7")
         #expect(made.categoryIdentifier == "message")
         #expect(made.userInfo["chat"] as? String == "7")
+        #expect(made.userInfo["unread"] as? Double == 3)
+        #expect(made.userInfo["urgent"] as? Bool == true)
+        #expect(made.userInfo["mentions"] as? [String] == ["ada", "sam"])
         #expect(made.interruptionLevel == .timeSensitive)
         #expect(made.relevanceScore == 0.75)
         #expect(NotificationContent(made) == content)
@@ -133,39 +136,6 @@ struct UserNotificationsMappingTests {
     @Test(arguments: NotificationContent.InterruptionLevel.allCases)
     func interruptionLevelsMapBothWays(level: NotificationContent.InterruptionLevel) {
         #expect(NotificationContent.InterruptionLevel(UNNotificationInterruptionLevel(level)) == level)
-    }
-
-    @Test func userInfoKeepsTopLevelTextNumbersAndBooleansAsText() {
-        let userInfo: [AnyHashable: Any] = [
-            "chat": "7",
-            "count": 42,
-            "ratio": 0.5,
-            "urgent": true,
-            "muted": false,
-            "aps": ["alert": ["title": "Hi"], "mutable-content": 1],
-            "list": [1, 2, 3],
-            7: "a key that isn't text"
-        ]
-
-        let values = NotificationContent.textValues(of: userInfo)
-
-        #expect(values == ["chat": "7", "count": "42", "ratio": "0.5", "urgent": "true", "muted": "false"])
-    }
-
-    @Test func changingUserInfoKeepsWhatTheKitCantRead() {
-        let current: [AnyHashable: Any] = ["aps": ["badge": 1], "chat": "7", "sealed": "abc", "kind": "message"]
-
-        let changed = NotificationContent.userInfo(
-            current,
-            changedFrom: ["chat": "7", "sealed": "abc", "kind": "message"],
-            to: ["chat": "7", "kind": "reply", "sender": "sam"]
-        )
-
-        #expect(changed["aps"] != nil)
-        #expect(changed["chat"] as? String == "7")
-        #expect(changed["sealed"] == nil)
-        #expect(changed["kind"] as? String == "reply")
-        #expect(changed["sender"] as? String == "sam")
     }
 
     @Test func applyingChangesSetsOnlyWhatChanged() {
@@ -240,12 +210,19 @@ struct UserNotificationsMappingTests {
         }
     }
 
-    @Test func systemTriggersReadBack() {
+    @Test func systemTriggersReadBack() throws {
+        let before = Date()
         let interval = UNTimeIntervalNotificationTrigger(timeInterval: 120, repeats: false)
+        let after = Date()
         let calendar = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 8, weekday: 2), repeats: true)
 
         #expect(NotificationTrigger(nil) == .immediately)
-        #expect(NotificationTrigger(interval) == .after(.seconds(120)))
+        // An interval that doesn't repeat reads back as the date it delivers at.
+        guard case .date(let delivery)? = NotificationTrigger(interval) else {
+            Issue.record("An interval that doesn't repeat should read back as a date")
+            return
+        }
+        #expect(delivery >= before + 119 && delivery <= after + 121)
         let mondaysAtEight = DateComponents(hour: 8, weekday: 2)
         #expect(NotificationTrigger(calendar) == .calendar(matching: mondaysAtEight, repeats: true))
     }

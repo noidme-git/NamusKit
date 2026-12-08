@@ -27,9 +27,16 @@ public protocol NotificationScheduler: Sendable {
     func add(_ request: NotificationRequest) async throws(NotificationError)
 
     /// The notifications scheduled and not yet delivered.
+    ///
+    /// The system reads them back with less detail than they were scheduled with: a
+    /// ``NotificationTrigger/after(_:repeats:)`` that doesn't repeat comes back as the ``NotificationTrigger/date(_:)``
+    /// it delivers at, any sound as
+    /// ``NotificationSound/default``, and the user info without nulls. Notifications with triggers this kit doesn't
+    /// describe, such as a location's, are left out.
     func pendingRequests() async -> [NotificationRequest]
 
-    /// The notifications delivered and still showing in Notification Center, oldest first.
+    /// The notifications delivered and still showing in Notification Center, oldest first, read back with less detail
+    /// as ``pendingRequests()`` describes.
     func deliveredNotifications() async -> [DeliveredNotification]
 
     /// Cancels the scheduled notifications with these identifiers.
