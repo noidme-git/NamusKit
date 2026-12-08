@@ -31,7 +31,7 @@ try reader.expectEnd()
 Send messages over a stream, and take them back out of chunks of any size:
 
 ```swift
-let format = FrameFormat(lengthPrefix: .uint32, maximumPayloadLength: 1 << 20)
+let format = FrameFormat(maximumPayloadLength: 1 << 20)     // a 4-byte big-endian length, then the payload
 try connection.send(format.encode(message))
 
 var decoder = FrameDecoder(format: format)

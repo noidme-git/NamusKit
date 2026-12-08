@@ -20,20 +20,21 @@ public struct TLVRecord: Sendable, Hashable {
 /// app and the app decides what to skip.
 ///
 /// ```swift
-/// let format = TLVFormat(tag: .uint8, length: .uint8)
+/// let format = TLVFormat(tagEncoding: .uint8, lengthPrefix: .uint8)
 /// let bytes = try format.encode([TLVRecord(tag: 0, value: key)])
 /// for record in try format.decode(bytes) where record.tag == 0 { … }
 /// ```
 public struct TLVFormat: Sendable, Hashable {
     /// How each record's tag is written.
-    public var tagEncoding: IntegerEncoding
-    /// How each record's value length is written.
-    public var lengthEncoding: IntegerEncoding
+    public let tagEncoding: IntegerEncoding
+    /// How the length written before each record's value is laid out.
+    public let lengthPrefix: IntegerEncoding
 
-    /// Creates a format whose tags are laid out as `tag` and value lengths as `length`.
-    public init(tag: IntegerEncoding, length: IntegerEncoding) {
-        tagEncoding = tag
-        lengthEncoding = length
+    /// Creates a format that writes each record's tag laid out as `tagEncoding`, then its value after a length laid
+    /// out as `lengthPrefix`.
+    public init(tagEncoding: IntegerEncoding, lengthPrefix: IntegerEncoding) {
+        self.tagEncoding = tagEncoding
+        self.lengthPrefix = lengthPrefix
     }
 
     /// The records, one after another.
@@ -44,7 +45,7 @@ public struct TLVFormat: Sendable, Hashable {
         var writer = ByteWriter()
         for record in records {
             try writer.writeInteger(record.tag, as: tagEncoding)
-            try writer.write(record.value, lengthPrefix: lengthEncoding)
+            try writer.write(record.value, lengthPrefix: lengthPrefix)
         }
         return writer.data
     }
@@ -58,7 +59,7 @@ public struct TLVFormat: Sendable, Hashable {
         var records: [TLVRecord] = []
         while reader.isAtEnd == false {
             let tag = try reader.readInteger(tagEncoding)
-            let value = try reader.readBytes(lengthPrefix: lengthEncoding)
+            let value = try reader.readBytes(lengthPrefix: lengthPrefix)
             records.append(TLVRecord(tag: tag, value: value))
         }
         return records
