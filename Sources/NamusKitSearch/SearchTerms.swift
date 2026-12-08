@@ -72,16 +72,18 @@ struct SearchTerms: Equatable, Sendable {
 
     /// The terms as an FTS5 query: every term must match.
     ///
-    /// A prefix term asks for its keys whole too, `("bus" OR "bus"*)`, and a query of several terms asks for all their
-    /// keys in a row too. Neither finds more documents, but BM25 counts each part that matches, so whole words rank
-    /// above the starts of longer ones, and words together above words apart.
+    /// A prefix term asks for its keys whole too, `("bus" OR "bus"*)`, and a query of several terms asks for the terms
+    /// in a row too, each matched as it is alone: `"nor"* + "gat"*` finds "north gate" while it's still being typed.
+    /// Neither finds more documents, but BM25 counts each part that matches, so whole words rank above the starts of
+    /// longer ones, and words together above words apart.
     var matchExpression: String {
         let required = terms.map { term in
             let phrase = Self.phrase(term.keys)
             return term.isPrefix ? "(\(phrase) OR \(phrase)*)" : phrase
         }
         guard terms.count > 1 else { return required.first ?? "" }
-        let together = Self.phrase(terms.flatMap(\.keys))
+        // FTS5 reads strings joined by "+" as one phrase, and a "*" after any of them as the start of a word.
+        let together = terms.map { Self.phrase($0.keys) + ($0.isPrefix ? "*" : "") }.joined(separator: " + ")
         return "(\(together) OR (\(required.joined(separator: " AND "))))"
     }
 

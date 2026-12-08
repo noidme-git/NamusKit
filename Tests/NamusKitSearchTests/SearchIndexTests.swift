@@ -131,6 +131,15 @@ struct SearchIndexTests {
         #expect(try await index.ids(for: "north gate") == ["together", "apart"])
     }
 
+    @Test(arguments: ["north ga", "nor gat", "north gate"])
+    func wordsTogetherComeFirstWhileTheyreBeingTyped(typed: String) async throws {
+        let index = try await SearchIndex.holding([
+            message("apart", "the gate up north", at: minutes(10)),
+            message("together", "north gate meeting", at: minutes(0))
+        ])
+        #expect(try await index.ids(for: SearchQuery(typed)) == ["together", "apart"])
+    }
+
     @Test func aMatchInTheTitleComesBeforeOneInTheBody() async throws {
         let index = try await SearchIndex.holding([
             message("body", "gate", at: minutes(10)),

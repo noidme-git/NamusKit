@@ -62,7 +62,11 @@ struct SearchTermsTests {
     @Test func severalWordsAskForThemAllAndForThemTogether() {
         #expect(
             SearchTerms(parsing: "north gate").matchExpression
-                == #"("north gate" OR (("north" OR "north"*) AND ("gate" OR "gate"*)))"#
+                == #"("north"* + "gate"* OR (("north" OR "north"*) AND ("gate" OR "gate"*)))"#
+        )
+        #expect(
+            SearchTerms(parsing: "\"good morning\" e-ma").matchExpression
+                == #"("good morning" + "e ma"* OR ("good morning" AND ("e ma" OR "e ma"*)))"#
         )
     }
 
@@ -83,7 +87,7 @@ struct SearchTermsTests {
             }
         }
         #expect(!isInString)
-        #expect(outside.replacing("AND", with: "").replacing("OR", with: "").allSatisfy { " ()*".contains($0) })
+        #expect(outside.replacing("AND", with: "").replacing("OR", with: "").allSatisfy { " ()*+".contains($0) })
     }
 
     @Test func aQuotationMarkInAKeyIsWrittenTwice() {
