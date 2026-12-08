@@ -94,6 +94,7 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
-- **Private by default.** Logs never carry secrets or personal data.
+- **Private by default.** Logs never carry secrets or personal data. Code that logs takes a `Log`
+  (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error summaries.
 - **Accessible and localised (UI).** Dynamic Type, VoiceOver labels, and strings in the kit's own String Catalog.
 - **Platforms.** iOS 26 and macOS 26 or later, one code path, no `#available` checks for older systems.
