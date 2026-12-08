@@ -7,6 +7,10 @@ import Security
 /// also applies the store's `accessibility`, so items saved under an older setting move to the current one. Removing
 /// a key that isn't there succeeds.
 ///
+/// A store with an ``accessGroup`` reaches only that group's items. A store without one saves new items in the app's
+/// default access group, but the keychain looks for the service's items in every group the app belongs to, so the
+/// store also reads, saves over and removes those. Give a store that shares its items a service of its own.
+///
 /// The store uses the data protection keychain on the Mac as well as on iPhone, so it behaves the same on both. On
 /// the Mac that needs a signed app with a keychain entitlement; without one, calls throw
 /// ``CoreError/missingEntitlement``.
@@ -39,8 +43,12 @@ public struct KeychainSecretStore: SecretStore {
 
     /// The service every item is saved under, such as "com.example.app.tokens".
     public let service: String
-    /// The keychain access group the items are shared in, with the app's extensions or other apps from the same
-    /// team, or nil for the app's own.
+    /// The keychain access group the store's items are in, to share them with the app's extensions or other apps from
+    /// the same team, or nil for none.
+    ///
+    /// Without one, new items go to the app's default access group, and reads, saves and removals reach the service's
+    /// items in every group the app belongs to. Give a store that shares its items a service of its own, so a store
+    /// without an access group never reaches them.
     public let accessGroup: String?
     /// When the keychain lets the app read the items this store saves.
     public let accessibility: Accessibility
@@ -51,7 +59,7 @@ public struct KeychainSecretStore: SecretStore {
     ///
     /// - Parameters:
     ///   - service: The service every item is saved under, such as "com.example.app.tokens".
-    ///   - accessGroup: The keychain access group to share the items in, or nil for the app's own.
+    ///   - accessGroup: The keychain access group to share the items in, or nil for none; see ``accessGroup``.
     ///   - accessibility: When the items can be read; `.afterFirstUnlockThisDeviceOnly` by default.
     public init(
         service: String,
@@ -121,7 +129,8 @@ public struct KeychainSecretStore: SecretStore {
         try delete(itemQuery(for: key))
     }
 
-    /// Removes every item this store saved: every key under its service, in its access group.
+    /// Removes every item under the store's service: in its access group or, for a store without one, in every group
+    /// the app belongs to.
     ///
     /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
     public func removeAll() throws {
