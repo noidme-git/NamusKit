@@ -10,10 +10,11 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
             log.warning("The system's call service reset")
-            if let held = heldAnswer {
+            for held in heldAnswers.values {
                 held.deadline.cancel()
-                heldAnswer = nil
             }
+            heldAnswers.removeAll()
+            connectedDates.removeAll()
             outgoingCalls.removeAll()
             requestedHolds.removeAll()
             systemHeldCalls.removeAll()

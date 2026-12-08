@@ -44,8 +44,11 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     /// The calls this device makes, as the app asked to start them, until they end.
     var outgoingCalls: [UUID: Call] = [:]
-    /// The system's Accept, held until the call connects, with the task that lets it go before CallKit's timeout.
-    var heldAnswer: (action: CXAnswerCallAction, deadline: Task<Void, Never>)?
+    /// Each call's Accept, held until the call connects, with the task that lets it go before CallKit's timeout.
+    var heldAnswers: [UUID: (action: CXAnswerCallAction, deadline: Task<Void, Never>)] = [:]
+    /// When calls that came in connected, for an Accept that comes after the call connected: answered in the app,
+    /// the system's Accept can follow late.
+    var connectedDates: [UUID: Date] = [:]
     /// Calls the app asked to hold, so their hold isn't taken for one the system did for another call.
     var requestedHolds: Set<UUID> = []
     /// Calls the system held for another call, until it gives them back.
@@ -126,6 +129,7 @@ public final class CallKitSystem: NSObject, CallSystem {
         if outgoingCalls[id] != nil {
             provider.reportOutgoingCall(with: id, connectedAt: date)
         } else {
+            connectedDates[id] = date
             fulfillHeldAnswer(of: id, connectedAt: date)
         }
     }
@@ -194,6 +198,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// The call is off the system's screen.
     func forget(_ id: UUID) {
         outgoingCalls[id] = nil
+        connectedDates[id] = nil
         requestedHolds.remove(id)
         systemHeldCalls.remove(id)
     }
@@ -210,17 +215,22 @@ public final class CallKitSystem: NSObject, CallSystem {
     }
 
     /// Holds the system's Accept until the call connects, or until shortly before CallKit would end the call for
-    /// it: then the call's timer starts early, and the call goes on.
+    /// it: then the call's timer starts early, and the call goes on. A call that connected already is let go at
+    /// once.
     func holdAnswer(_ action: CXAnswerCallAction) {
-        heldAnswer?.deadline.cancel()
         let id = action.callUUID
+        if let date = connectedDates[id] {
+            action.fulfill(withDateConnected: date)
+            return
+        }
+        takeHeldAnswer(of: id)?.fulfill(withDateConnected: Date())
         let wait = Duration.seconds(max(0, action.timeoutDate.timeIntervalSinceNow)) - Self.answerTimeoutMargin
         let deadline = Task { [weak self] in
             try? await Task.sleep(for: max(.zero, wait))
             guard !Task.isCancelled else { return }
             self?.fulfillHeldAnswer(of: id, connectedAt: Date())
         }
-        heldAnswer = (action, deadline)
+        heldAnswers[id] = (action, deadline)
     }
 
     func fulfillHeldAnswer(of id: UUID, connectedAt date: Date) {
@@ -228,8 +238,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     }
 
     func takeHeldAnswer(of id: UUID) -> CXAnswerCallAction? {
-        guard let held = heldAnswer, held.action.callUUID == id else { return nil }
-        heldAnswer = nil
+        guard let held = heldAnswers.removeValue(forKey: id) else { return nil }
         held.deadline.cancel()
         return held.action
     }
