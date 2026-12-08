@@ -72,7 +72,11 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   a more specific role name instead (`PrimaryButtonStyle`, `Avatar`, `LogSink`).
 - **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "route" picks a network
   path, "policy" decides, "budget" paces. Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`,
-  `seal`/`open`, `encode`/`decode`.
+  `seal`/`open`, `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
+  (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
+- **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
+  Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
+  (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
   (`GlassButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
