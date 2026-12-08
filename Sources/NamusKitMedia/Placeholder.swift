@@ -25,7 +25,7 @@ public struct Placeholder: Sendable, Hashable {
 
     /// A placeholder of `jpegData` for a picture of `pixelSize`, checked before it's accepted.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when `jpegData` isn't a JPEG, is larger than ``maximumByteCount``,
+    /// - Throws: ``MediaError/malformedData`` when `jpegData` isn't a JPEG, is larger than ``maximumByteCount``,
     ///   or claims more than 64 pixels on a side, or when `pixelSize` is empty.
     public init(jpegData: Data, pixelSize: PixelSize) throws(MediaError) {
         guard jpegData.count <= Self.maximumByteCount,
@@ -39,7 +39,7 @@ public struct Placeholder: Sendable, Hashable {
                   )
               ).pixelSize,
               !size.isEmpty
-        else { throw .invalidEncoding }
+        else { throw .malformedData }
         self.jpegData = jpegData
         self.pixelSize = pixelSize
     }
@@ -100,11 +100,17 @@ public struct Placeholder: Sendable, Hashable {
         return jpeg
     }
 
-    /// The tiny picture scaled up and blurred, ready to fill a view of ``pixelSize``'s shape; nil when it can't be
-    /// decoded.
+    /// The tiny picture scaled up and blurred by `context`, ready to fill a view of ``pixelSize``'s shape; nil when
+    /// it can't be decoded.
     ///
-    /// Each call decodes and blurs anew, so keep the result while the view shows it.
-    public func blurredImage() -> CGImage? {
+    /// A Core Image context is costly to make and safe to share, so make one for the app, or for a list, and pass it
+    /// to every call. Each call decodes and blurs anew, so keep the result while the view shows it.
+    ///
+    /// ```swift
+    /// let context = CIContext(options: [.cacheIntermediates: false])
+    /// let image = placeholder.blurredImage(using: context)
+    /// ```
+    public func blurredImage(using context: CIContext) -> CGImage? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(jpegData as CFData, options),
               let small = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
@@ -113,7 +119,7 @@ public struct Placeholder: Sendable, Hashable {
         let extent = scaled.extent.integral
         let sigma = max(extent.width, extent.height) * Self.blurWidth
         let blurred = scaled.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: extent)
-        return CIContext(options: [.cacheIntermediates: false]).createCGImage(blurred, from: extent)
+        return context.createCGImage(blurred, from: extent)
     }
 
     /// How many times larger the blurred picture is than the placeholder.

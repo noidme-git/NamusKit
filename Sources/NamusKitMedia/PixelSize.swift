@@ -16,7 +16,7 @@ public struct PixelSize: Sendable, Hashable, CustomStringConvertible {
         max(width, height)
     }
 
-    /// Whether both sides are larger than zero.
+    /// Whether either side is zero or less, so the size holds no pixels.
     public var isEmpty: Bool {
         width <= 0 || height <= 0
     }
@@ -46,10 +46,12 @@ public struct PixelSize: Sendable, Hashable, CustomStringConvertible {
     }
 }
 
-/// The largest image this kit decodes, checked against the size an image's header claims before any pixel is read.
+/// The largest picture this kit decodes, checked against the size a photo's or video's header claims before any pixel
+/// is read.
 ///
-/// A small file can describe a huge image: a PNG of one colour, 20,000 pixels square, is a few kilobytes but takes
-/// gigabytes to decode. Images from anyone else pass through these limits, so one hostile file can't exhaust memory.
+/// A small file can describe a huge picture: a PNG of one colour, 20,000 pixels square, is a few kilobytes but takes
+/// gigabytes to decode, and a video's header can claim any frame size. Media from anyone else passes through these
+/// limits, so one hostile file can't exhaust memory.
 public struct DecodingLimits: Sendable, Hashable {
     /// The longest side decoded, in pixels.
     public var maximumDimension: Int

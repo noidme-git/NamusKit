@@ -29,13 +29,21 @@ public enum ImageFormat: Sendable, Hashable, CaseIterable {
 public struct ImageEncoding: Sendable, Hashable {
     /// The file format.
     public var format: ImageFormat
-    /// How much detail to keep, from 0 (the smallest file) to 1 (the most detail).
-    public var quality: Double
+    /// How much detail to keep, from 0 (the smallest file) to 1 (the most detail). A value outside 0...1 is clamped
+    /// to it.
+    public var quality: Double {
+        didSet { quality = Self.clamped(quality) }
+    }
 
     /// An encoding as `format` at `quality`, which is clamped to 0...1.
     public init(format: ImageFormat, quality: Double) {
         self.format = format
-        self.quality = min(1, max(0, quality))
+        self.quality = Self.clamped(quality)
+    }
+
+    /// `quality` within 0...1; zero for a value that isn't a number.
+    private static func clamped(_ quality: Double) -> Double {
+        quality.isNaN ? 0 : min(1, max(0, quality))
     }
 
     /// JPEG at `quality`.
@@ -74,7 +82,9 @@ public enum MetadataPolicy: Sendable, Hashable {
     /// Keep none: no place, no camera, no time, no caption. The default, as a shared photo shouldn't say where its
     /// sender lives.
     case removeAll
-    /// Keep all but where it was taken: the GPS position and the place names written beside it.
+    /// Keep the camera, the time and the captions, but nothing that says where it was taken: no GPS position, no
+    /// place names or location codes, no contact address, and no time-zone offset. Of the IPTC fields, only those
+    /// known to name no place are kept.
     case removeLocation
     /// Keep all of it, the place included.
     case keepAll

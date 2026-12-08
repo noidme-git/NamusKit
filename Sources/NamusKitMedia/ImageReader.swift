@@ -12,9 +12,9 @@ struct ImageReader {
 
     /// Opens `media`, refusing it before any pixel is decoded if its header claims a size past `limits`.
     ///
-    /// - Throws: ``MediaError/unreadable`` when it isn't an image ImageIO reads, and ``MediaError/imageTooLarge``
-    ///   when its size is past the limits.
-    init(_ media: MediaSource, limits: DecodingLimits) throws(MediaError) {
+    /// - Throws: ``MediaError/unreadable`` when it isn't an image ImageIO reads, and
+    ///   ``MediaError/exceedsDecodingLimits`` when its size is past the limits.
+    init(_ media: ImageSource, limits: DecodingLimits) throws(MediaError) {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         let created: CGImageSource? = switch media {
         case .data(let data): CGImageSourceCreateWithData(data as CFData, options)
@@ -24,7 +24,7 @@ struct ImageReader {
         source = created
         index = CGImageSourceGetPrimaryImageIndex(created)
         guard let size = Self.uprightSize(of: created, at: index) else { throw .unreadable }
-        guard limits.allows(size) else { throw .imageTooLarge }
+        guard limits.allows(size) else { throw .exceedsDecodingLimits }
         pixelSize = size
     }
 
@@ -108,6 +108,12 @@ enum ImageWriter {
         if var exif = kept[kCGImagePropertyExifDictionary] as? [CFString: Any] {
             exif[kCGImagePropertyExifPixelXDimension] = nil
             exif[kCGImagePropertyExifPixelYDimension] = nil
+            if policy == .removeLocation {
+                // A time-zone offset narrows down where the photo was taken.
+                exif[kCGImagePropertyExifOffsetTime] = nil
+                exif[kCGImagePropertyExifOffsetTimeOriginal] = nil
+                exif[kCGImagePropertyExifOffsetTimeDigitized] = nil
+            }
             kept[kCGImagePropertyExifDictionary] = exif
         }
         if var tiff = kept[kCGImagePropertyTIFFDictionary] as? [CFString: Any] {
@@ -117,16 +123,40 @@ enum ImageWriter {
         kept[kCGImagePropertyOrientation] = 1
         if policy == .removeLocation {
             kept[kCGImagePropertyGPSDictionary] = nil
-            if var iptc = kept[kCGImagePropertyIPTCDictionary] as? [CFString: Any] {
-                for key in [
-                    kCGImagePropertyIPTCCity, kCGImagePropertyIPTCSubLocation, kCGImagePropertyIPTCProvinceState,
-                    kCGImagePropertyIPTCCountryPrimaryLocationName, kCGImagePropertyIPTCCountryPrimaryLocationCode
-                ] {
-                    iptc[key] = nil
-                }
-                kept[kCGImagePropertyIPTCDictionary] = iptc
+            // IPTC has many ways to name a place, so only the fields known to name none are kept.
+            if let iptc = kept[kCGImagePropertyIPTCDictionary] as? [CFString: Any] {
+                kept[kCGImagePropertyIPTCDictionary] = iptc.filter { placeFreeIPTCKeys.contains($0.key as String) }
             }
         }
         return kept
     }
+
+    /// The IPTC fields that say nothing about where a photo was taken or where anyone in it can be found: what it
+    /// shows, who made it, when, and the rights to it. Place names, location codes, contact addresses and IPTC
+    /// Extension structures aren't among them.
+    private static let placeFreeIPTCKeys = Set([
+        kCGImagePropertyIPTCObjectName,
+        kCGImagePropertyIPTCHeadline,
+        kCGImagePropertyIPTCCaptionAbstract,
+        kCGImagePropertyIPTCKeywords,
+        kCGImagePropertyIPTCCategory,
+        kCGImagePropertyIPTCSupplementalCategory,
+        kCGImagePropertyIPTCSpecialInstructions,
+        kCGImagePropertyIPTCUrgency,
+        kCGImagePropertyIPTCStarRating,
+        kCGImagePropertyIPTCDateCreated,
+        kCGImagePropertyIPTCTimeCreated,
+        kCGImagePropertyIPTCDigitalCreationDate,
+        kCGImagePropertyIPTCDigitalCreationTime,
+        kCGImagePropertyIPTCOriginatingProgram,
+        kCGImagePropertyIPTCProgramVersion,
+        kCGImagePropertyIPTCByline,
+        kCGImagePropertyIPTCBylineTitle,
+        kCGImagePropertyIPTCWriterEditor,
+        kCGImagePropertyIPTCCredit,
+        kCGImagePropertyIPTCSource,
+        kCGImagePropertyIPTCCopyrightNotice,
+        kCGImagePropertyIPTCRightsUsageTerms,
+        kCGImagePropertyIPTCLanguageIdentifier
+    ].map { $0 as String })
 }

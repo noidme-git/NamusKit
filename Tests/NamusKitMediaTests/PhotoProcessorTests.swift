@@ -63,7 +63,48 @@ struct PhotoProcessorTests {
         #expect(tiff?[kCGImagePropertyTIFFMake] as? String == "ExampleCamera")
         let iptc = properties[kCGImagePropertyIPTCDictionary] as? [CFString: Any]
         #expect(iptc?[kCGImagePropertyIPTCCity] == nil)
+        #expect(iptc?[kCGImagePropertyIPTCContentLocationName] == nil)
+        #expect(iptc?[kCGImagePropertyIPTCContentLocationCode] == nil)
         #expect(iptc?[kCGImagePropertyIPTCCaptionAbstract] as? String == "A caption")
+        let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        #expect(exif?[kCGImagePropertyExifOffsetTimeOriginal] == nil)
+        #expect(exif?[kCGImagePropertyExifLensModel] as? String == "Example Lens")
+    }
+
+    @Test("Removing the location drops every IPTC field that can name a place, and every time-zone offset")
+    func removesEveryPlaceField() {
+        let place: [CFString: Any] = [kCGImagePropertyIPTCExtLocationLocationName: "Example Square"]
+        let properties: [CFString: Any] = [
+            kCGImagePropertyIPTCDictionary: [
+                kCGImagePropertyIPTCCity: "Example City",
+                kCGImagePropertyIPTCSubLocation: "Example Street",
+                kCGImagePropertyIPTCProvinceState: "Example State",
+                kCGImagePropertyIPTCCountryPrimaryLocationName: "Example Country",
+                kCGImagePropertyIPTCCountryPrimaryLocationCode: "EXC",
+                kCGImagePropertyIPTCContentLocationName: "Example Park",
+                kCGImagePropertyIPTCContentLocationCode: "EXP",
+                kCGImagePropertyIPTCCreatorContactInfo: [kCGImagePropertyIPTCContactInfoCity: "Example City"],
+                kCGImagePropertyIPTCExtLocationCreated: [place],
+                kCGImagePropertyIPTCExtLocationShown: [place],
+                kCGImagePropertyIPTCCaptionAbstract: "A caption",
+                kCGImagePropertyIPTCByline: "A photographer"
+            ] as [CFString: Any],
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifOffsetTime: "+05:30",
+                kCGImagePropertyExifOffsetTimeOriginal: "+05:30",
+                kCGImagePropertyExifOffsetTimeDigitized: "+05:30",
+                kCGImagePropertyExifDateTimeOriginal: "2026:01:02 03:04:05"
+            ] as [CFString: Any],
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 12.97] as [CFString: Any]
+        ]
+        let kept = ImageWriter.metadata(from: properties, keeping: .removeLocation)
+        #expect(kept[kCGImagePropertyGPSDictionary] == nil)
+        let iptc = kept[kCGImagePropertyIPTCDictionary] as? [CFString: Any]
+        #expect(Set((iptc ?? [:]).keys.map { $0 as String }) == [
+            kCGImagePropertyIPTCCaptionAbstract as String, kCGImagePropertyIPTCByline as String
+        ])
+        let exif = kept[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        #expect(Set((exif ?? [:]).keys.map { $0 as String }) == [kCGImagePropertyExifDateTimeOriginal as String])
     }
 
     @Test("Keeping all metadata keeps the place too")
@@ -197,13 +238,13 @@ struct PhotoProcessorTests {
     func refusesImagePastLimits() async throws {
         let strict = PhotoProcessor(limits: DecodingLimits(maximumDimension: 150, maximumPixelCount: 100_000))
         let source = Fixtures.encoded(width: 200, height: 100)
-        await #expect(throws: MediaError.imageTooLarge) {
+        await #expect(throws: MediaError.exceedsDecodingLimits) {
             try await strict.prepare(.data(source))
         }
-        #expect(throws: MediaError.imageTooLarge) {
+        #expect(throws: MediaError.exceedsDecodingLimits) {
             try strict.pixelSize(of: .data(source))
         }
-        await #expect(throws: MediaError.imageTooLarge) {
+        await #expect(throws: MediaError.exceedsDecodingLimits) {
             try await strict.placeholder(of: .data(source))
         }
     }

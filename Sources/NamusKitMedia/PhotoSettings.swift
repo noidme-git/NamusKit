@@ -2,16 +2,28 @@
 /// and which smaller copies to make beside it.
 public struct PhotoSettings: Sendable, Hashable {
     /// The longest side of the prepared photo, in pixels. A smaller photo keeps its size.
-    public var maximumDimension: Int
+    ///
+    /// - Precondition: Larger than zero.
+    public var maximumDimension: Int {
+        didSet { Self.checkDimension(maximumDimension) }
+    }
     /// The format and quality it's written in.
     public var encoding: ImageEncoding
     /// The largest file allowed, in bytes, or nil for no limit. When the photo comes out larger, the quality steps
     /// down to 0.3, then the photo shrinks by a quarter at a time, until it fits.
-    public var maximumByteCount: Int?
+    ///
+    /// - Precondition: Larger than zero when given.
+    public var maximumByteCount: Int? {
+        didSet { Self.checkByteCount(maximumByteCount) }
+    }
     /// Which metadata the prepared photo keeps. None by default.
     public var metadata: MetadataPolicy
     /// The longest side of a thumbnail made beside it, or nil for none.
-    public var thumbnailDimension: Int?
+    ///
+    /// - Precondition: Larger than zero when given.
+    public var thumbnailDimension: Int? {
+        didSet { Self.checkThumbnailDimension(thumbnailDimension) }
+    }
     /// Whether to make a ``Placeholder`` beside it, for the receiver to show while the photo arrives.
     public var includesPlaceholder: Bool
 
@@ -27,15 +39,29 @@ public struct PhotoSettings: Sendable, Hashable {
         thumbnailDimension: Int? = 320,
         includesPlaceholder: Bool = true
     ) {
-        precondition(maximumDimension > 0, "A photo's maximum dimension must be larger than zero")
-        precondition(maximumByteCount.map { $0 > 0 } ?? true, "A maximum byte count must be larger than zero")
-        precondition(thumbnailDimension.map { $0 > 0 } ?? true, "A thumbnail dimension must be larger than zero")
+        Self.checkDimension(maximumDimension)
+        Self.checkByteCount(maximumByteCount)
+        Self.checkThumbnailDimension(thumbnailDimension)
         self.maximumDimension = maximumDimension
         self.encoding = encoding
         self.maximumByteCount = maximumByteCount
         self.metadata = metadata
         self.thumbnailDimension = thumbnailDimension
         self.includesPlaceholder = includesPlaceholder
+    }
+
+    // The settings' rules, checked as they're created and whenever one is changed.
+
+    private static func checkDimension(_ dimension: Int) {
+        precondition(dimension > 0, "A photo's maximum dimension must be larger than zero")
+    }
+
+    private static func checkByteCount(_ byteCount: Int?) {
+        precondition(byteCount.map { $0 > 0 } ?? true, "A maximum byte count must be larger than zero")
+    }
+
+    private static func checkThumbnailDimension(_ dimension: Int?) {
+        precondition(dimension.map { $0 > 0 } ?? true, "A thumbnail dimension must be larger than zero")
     }
 
     /// 2,048 pixels on the longer side as JPEG at 0.8, no metadata, a 320-pixel thumbnail and a placeholder: sharp on

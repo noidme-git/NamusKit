@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import ImageIO
 import Testing
@@ -37,10 +38,10 @@ struct PlaceholderTests {
     @Test("A received placeholder that isn't a JPEG is refused")
     func refusesNonJPEG() throws {
         let png = Fixtures.encoded(width: 16, height: 16, type: .png)
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try Placeholder(jpegData: png, pixelSize: PixelSize(width: 16, height: 16))
         }
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try Placeholder(jpegData: Data([0xFF, 0xD8, 0xFF, 0x00]), pixelSize: PixelSize(width: 16, height: 16))
         }
     }
@@ -49,7 +50,7 @@ struct PlaceholderTests {
     func refusesLargeJPEG() throws {
         let large = try Fixtures.smallJPEG(width: 100, height: 4)
         #expect(large.count <= Placeholder.maximumByteCount, "the fixture must be small in bytes, large in pixels")
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try Placeholder(jpegData: large, pixelSize: PixelSize(width: 100, height: 4))
         }
     }
@@ -58,7 +59,7 @@ struct PlaceholderTests {
     func refusesTooManyBytes() throws {
         var bytes = Fixtures.encoded(width: 8, height: 8)
         bytes.append(Data(count: Placeholder.maximumByteCount))
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try Placeholder(jpegData: bytes, pixelSize: PixelSize(width: 8, height: 8))
         }
     }
@@ -80,7 +81,7 @@ struct PlaceholderTests {
     @Test("A placeholder for an empty picture is refused")
     func refusesEmptySize() throws {
         let bytes = Fixtures.encoded(width: 8, height: 8)
-        #expect(throws: MediaError.invalidEncoding) {
+        #expect(throws: MediaError.malformedData) {
             try Placeholder(jpegData: bytes, pixelSize: PixelSize(width: 0, height: 8))
         }
     }
@@ -88,7 +89,7 @@ struct PlaceholderTests {
     @Test("The blurred image is the placeholder scaled up eight times")
     func blurs() async throws {
         let placeholder = try await processor.placeholder(of: .data(Fixtures.encoded(width: 640, height: 320)))
-        let blurred = try #require(placeholder.blurredImage())
+        let blurred = try #require(placeholder.blurredImage(using: CIContext()))
         #expect(blurred.width == 32 * 8)
         #expect(blurred.height == 16 * 8)
     }
