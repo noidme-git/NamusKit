@@ -19,9 +19,8 @@ import Testing
         at now: Duration = .zero
     ) -> PeerTable.Outcome {
         table.accept(
-            identity: identity,
-            announcement: Data(announcement.utf8),
-            peerID: peerID,
+            AnnounceContent(identity: identity, announcement: Data(announcement.utf8)),
+            from: peerID,
             hopCount: hopCount,
             timestamp: timestamp,
             at: now

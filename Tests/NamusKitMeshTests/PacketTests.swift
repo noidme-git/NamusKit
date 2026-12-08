@@ -6,17 +6,20 @@ import Testing
 @Suite struct PacketTests {
     let identity = Identity()
 
-    func signedPacket(recipient: PeerID? = PeerID(rawValue: 0xBEEF), content: Data = Data("hello".utf8)) throws -> Packet {
-        try Packet.signed(
+    func signedPacket(
+        recipient: PeerID? = PeerID(rawValue: 0xBEEF),
+        content: Data = Data("hello".utf8)
+    ) throws -> Packet {
+        var packet = Packet(
             kind: .message,
             id: 42,
             timestamp: 1_800_000_000_000,
             sender: PeerID(rawValue: 0xCAFE),
             recipient: recipient,
-            hopLimit: 7,
-            content: MessageContent.encoded(content),
-            key: identity.signingKey
+            hopLimit: 7
         )
+        try packet.sign(MessageContent.encoded(content), with: identity.signingKey)
+        return packet
     }
 
     @Test(arguments: [PeerID(rawValue: 0xBEEF), nil])

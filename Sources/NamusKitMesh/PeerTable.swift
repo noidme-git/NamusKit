@@ -63,14 +63,14 @@ struct PeerTable: Sendable {
 
     /// Takes a checked announce.
     mutating func accept(
-        identity: PublicIdentity,
-        announcement: Data,
-        peerID: PeerID,
+        _ content: AnnounceContent,
+        from peerID: PeerID,
         hopCount: Int,
         timestamp: UInt64,
         at now: Duration
     ) -> Outcome {
         removeExpiredRetiredIDs(at: now)
+        let (identity, announcement) = (content.identity, content.announcement)
         let announcer = identity.fingerprint
         if let holder = fingerprint(holding: peerID, at: now), holder != announcer {
             return .conflict

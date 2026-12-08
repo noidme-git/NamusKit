@@ -166,7 +166,10 @@ public actor InMemoryAirspace {
     }
 }
 
-/// A radio that lives in an ``InMemoryAirspace``, for tests: make one with ``InMemoryAirspace/makeRadio(maximumDatagramLength:)``.
+/// A radio that lives in an ``InMemoryAirspace``, for tests.
+///
+/// Make one with ``InMemoryAirspace/makeRadio(maximumDatagramLength:)``, and put it in range of others with
+/// ``InMemoryAirspace/connect(_:_:)``.
 public final class InMemoryRadio: Mesh.Radio {
     /// Identifies the radio in its airspace.
     let id = UUID()

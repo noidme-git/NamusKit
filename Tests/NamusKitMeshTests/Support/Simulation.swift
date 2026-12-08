@@ -70,8 +70,9 @@ struct Simulation {
     mutating func connect(_ first: Int, _ second: Int, maximumDatagramLength: Int = 512) -> Int {
         let connection = Connection(first: first, firstLink: .random(), second: second, secondLink: .random())
         connections.append(connection)
-        devices[first].node.openLink(connection.firstLink, maximumDatagramLength: maximumDatagramLength, at: moment(for: first))
-        devices[second].node.openLink(connection.secondLink, maximumDatagramLength: maximumDatagramLength, at: moment(for: second))
+        let length = maximumDatagramLength
+        devices[first].node.openLink(connection.firstLink, maximumDatagramLength: length, at: moment(for: first))
+        devices[second].node.openLink(connection.secondLink, maximumDatagramLength: length, at: moment(for: second))
         collectOutputs()
         settle()
         return connections.count - 1
@@ -120,20 +121,27 @@ struct Simulation {
                 return
             }
             for connection in connections where connection.isOpen {
-                moved = deliver(from: connection.first, link: connection.firstLink, to: connection.second, link: connection.secondLink) || moved
-                moved = deliver(from: connection.second, link: connection.secondLink, to: connection.first, link: connection.firstLink) || moved
+                let one = (device: connection.first, link: connection.firstLink)
+                let other = (device: connection.second, link: connection.secondLink)
+                let forth = deliver(from: one, to: other)
+                let back = deliver(from: other, to: one)
+                moved = moved || forth || back
             }
         }
     }
 
-    private mutating func deliver(from sender: Int, link: Mesh.LinkID, to receiver: Int, link receiverLink: Mesh.LinkID) -> Bool {
+    /// Writes what one end of a link has queued to the other end; returns whether anything moved.
+    private mutating func deliver(
+        from sender: (device: Int, link: Mesh.LinkID),
+        to receiver: (device: Int, link: Mesh.LinkID)
+    ) -> Bool {
         var moved = false
-        while let datagram = devices[sender].node.nextDatagram(for: link) {
+        while let datagram = devices[sender.device].node.nextDatagram(for: sender.link) {
             moved = true
             datagramCount += 1
-            guard !isLost(sender, receiver, datagram) else { continue }
-            devices[receiver].node.receive(datagram, over: receiverLink, at: moment(for: receiver))
-            collectOutputs(of: receiver)
+            guard !isLost(sender.device, receiver.device, datagram) else { continue }
+            devices[receiver.device].node.receive(datagram, over: receiver.link, at: moment(for: receiver.device))
+            collectOutputs(of: receiver.device)
         }
         return moved
     }

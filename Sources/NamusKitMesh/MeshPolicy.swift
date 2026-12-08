@@ -117,8 +117,8 @@ extension Mesh {
         /// The longest packet the mesh reassembles: the longest payload and its header and signature, or the longest
         /// announce.
         var maximumPacketLength: Int {
-            max(maximumMessageLength, Mesh.maximumAnnouncementLength + Packet.publicIdentityLength) + Packet.maximumOverhead
+            let longestAnnounce = Mesh.maximumAnnouncementLength + Packet.publicIdentityLength
+            return max(maximumMessageLength, longestAnnounce) + Packet.maximumOverhead
         }
     }
 }
-

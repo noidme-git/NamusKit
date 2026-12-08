@@ -65,30 +65,10 @@ struct Packet: Sendable, Hashable {
         return try? Signature(rawRepresentation: body.suffix(Self.signatureLength))
     }
 
-    /// Makes a packet and signs it with `key`.
-    static func signed(
-        kind: Kind,
-        id: UInt64,
-        timestamp: UInt64,
-        sender: PeerID,
-        recipient: PeerID?,
-        hopLimit: UInt8,
-        content: Data,
-        key: SigningKey
-    ) throws(IdentityError) -> Packet {
-        var packet = Packet(
-            kind: kind,
-            hopLimit: hopLimit,
-            hopCount: 0,
-            id: id,
-            timestamp: timestamp,
-            sender: sender,
-            recipient: recipient,
-            body: content
-        )
-        let signature = try key.signature(for: packet.signedBytes(content: content))
-        packet.body = content + signature.rawRepresentation
-        return packet
+    /// Makes `content` the body, followed by `key`'s signature over the packet.
+    mutating func sign(_ content: Data, with key: SigningKey) throws(IdentityError) {
+        let signature = try key.signature(for: signedBytes(content: content))
+        body = content + signature.rawRepresentation
     }
 
     /// Whether the body's signature is `key`'s.
@@ -137,6 +117,20 @@ struct Packet: Sendable, Hashable {
 }
 
 extension Packet {
+    /// Creates an unsigned packet with an empty body: ``sign(_:with:)`` gives it one.
+    init(kind: Kind, id: UInt64, timestamp: UInt64, sender: PeerID, recipient: PeerID?, hopLimit: UInt8) {
+        self.init(
+            kind: kind,
+            hopLimit: hopLimit,
+            hopCount: 0,
+            id: id,
+            timestamp: timestamp,
+            sender: sender,
+            recipient: recipient,
+            body: Data()
+        )
+    }
+
     /// Reads a packet from its bytes; nil when they don't hold one.
     init?(decoding bytes: Data) {
         var reader = ByteReader(bytes)

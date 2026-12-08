@@ -3,226 +3,199 @@ import NamusKitIdentity
 @testable import NamusKitMesh
 import Testing
 
-/// Two nodes joined by hand, so a test can hold back, reorder, forge or replay single datagrams.
-@Suite struct NodeTests {
+/// How a node takes announces: who it believes, and what it refuses.
+@Suite struct NodeAnnounceTests: TwoNodeTesting {
     let alice = Identity()
     let bob = Identity()
     let aliceLink = Mesh.LinkID.random()
     let bobLink = Mesh.LinkID.random()
 
-    func moment(_ elapsed: Duration = .zero) -> Moment {
-        Moment(elapsed: elapsed, date: testStartDate.addingTimeInterval(elapsed / .seconds(1)))
-    }
-
-    func makeNode(_ identity: Identity, announcement: Data = Data(), policy: Mesh.Policy = .immediateRelays, seed: UInt64) -> Node {
-        var node = Node(identity: identity, announcement: announcement, policy: policy, random: .seeded(seed), log: .disabled)
-        node.start(at: moment())
-        return node
-    }
-
-    func drain(_ node: inout Node, _ link: Mesh.LinkID) -> [Data] {
-        var datagrams: [Data] = []
-        while let datagram = node.nextDatagram(for: link) {
-            datagrams.append(datagram)
-        }
-        return datagrams
-    }
-
-    /// Alice and Bob, linked, each knowing the other.
-    func linkedPair(policy: Mesh.Policy = .immediateRelays) -> (Node, Node) {
-        var a = makeNode(alice, announcement: Data("Alice".utf8), policy: policy, seed: 1)
-        var b = makeNode(bob, policy: policy, seed: 2)
-        a.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        b.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment()) }
-        for datagram in drain(&b, bobLink) { a.receive(datagram, over: aliceLink, at: moment()) }
-        return (a, b)
-    }
-
-    // MARK: Announces
-
     @Test func linkedNodesKnowEachOtherAsNeighbours() throws {
-        var (a, b) = linkedPair()
-        let peer = try #require(b.peers.first)
-        #expect(b.peers.count == 1)
+        var (aliceNode, bobNode) = linkedPair()
+        let peer = try #require(bobNode.peers.first)
+        #expect(bobNode.peers.count == 1)
         #expect(peer.identity == alice.publicIdentity)
         #expect(peer.announcement == Data("Alice".utf8))
         #expect(peer.hopCount == 1)
         #expect(peer.isNeighbor)
-        #expect(a.peers.map(\.identity) == [bob.publicIdentity])
-        let outputs1 = a.takeOutputs()
+        #expect(aliceNode.peers.map(\.identity) == [bob.publicIdentity])
+        let outputs1 = aliceNode.takeOutputs()
         #expect(outputs1.peersChanged)
-        let outputs2 = b.takeOutputs()
+        let outputs2 = bobNode.takeOutputs()
         #expect(outputs2.peersChanged)
     }
 
     @Test func anAnnounceWithABadSignatureIsDropped() {
-        var a = makeNode(alice, seed: 1)
-        var b = makeNode(bob, seed: 2)
-        a.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        b.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        var datagram = drain(&a, aliceLink)[0]
+        var aliceNode = makeNode(alice, seed: 1)
+        var bobNode = makeNode(bob, seed: 2)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        var datagram = drain(&aliceNode, aliceLink)[0]
         datagram[datagram.count - 1] ^= 1
-        b.receive(datagram, over: bobLink, at: moment())
-        #expect(b.peers.isEmpty)
+        bobNode.receive(datagram, over: bobLink, at: moment())
+        #expect(bobNode.peers.isEmpty)
     }
 
     @Test func anAnnounceClaimingAnotherPeersIDIsRefused() throws {
-        var (a, b) = linkedPair()
+        var (aliceNode, bobNode) = linkedPair()
         let mallory = Identity()
-        let forged = try Packet.signed(
+        var forged = Packet(
             kind: .announce,
             id: 999,
             timestamp: moment().timestamp + 1,
-            sender: a.peerID,
+            sender: aliceNode.peerID,
             recipient: nil,
-            hopLimit: 7,
-            content: AnnounceContent(identity: mallory.publicIdentity, announcement: Data()).encoded(),
-            key: mallory.signingKey
+            hopLimit: 7
         )
-        b.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
-        #expect(b.peers.map(\.identity) == [alice.publicIdentity])
-        try a.send(Data("still me".utf8), to: nil, at: moment())
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment()) }
-        let outputs = b.takeOutputs()
+        let content = AnnounceContent(identity: mallory.publicIdentity, announcement: Data())
+        try forged.sign(content.encoded(), with: mallory.signingKey)
+        bobNode.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
+        #expect(bobNode.peers.map(\.identity) == [alice.publicIdentity])
+        try aliceNode.send(Data("still me".utf8), to: nil, at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.map(\.sender) == [alice.publicIdentity])
     }
 
     @Test func aNodeIgnoresAnnouncesOfItsOwnIdentity() throws {
-        var (_, b) = linkedPair()
-        let echo = try Packet.signed(
+        var (_, bobNode) = linkedPair()
+        var echo = Packet(
             kind: .announce,
             id: 5,
             timestamp: moment().timestamp,
             sender: PeerID(rawValue: 77),
             recipient: nil,
-            hopLimit: 7,
-            content: AnnounceContent(identity: bob.publicIdentity, announcement: Data()).encoded(),
-            key: bob.signingKey
+            hopLimit: 7
         )
-        b.receive(Datagram.packet(echo.encoded()).encoded(), over: bobLink, at: moment())
-        #expect(b.peers.map(\.identity) == [alice.publicIdentity])
+        let content = AnnounceContent(identity: bob.publicIdentity, announcement: Data())
+        try echo.sign(content.encoded(), with: bob.signingKey)
+        bobNode.receive(Datagram.packet(echo.encoded()).encoded(), over: bobLink, at: moment())
+        #expect(bobNode.peers.map(\.identity) == [alice.publicIdentity])
     }
 
     @Test func aNewAnnouncementReachesPeersAtOnce() throws {
-        var (a, b) = linkedPair()
-        _ = b.takeOutputs()
-        try a.setAnnouncement(Data("Alice B.".utf8), at: moment(.seconds(1)))
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment(.seconds(1))) }
-        #expect(b.peers.first?.announcement == Data("Alice B.".utf8))
-        let outputs = b.takeOutputs()
+        var (aliceNode, bobNode) = linkedPair()
+        _ = bobNode.takeOutputs()
+        try aliceNode.setAnnouncement(Data("Alice B.".utf8), at: moment(.seconds(1)))
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment(.seconds(1)))
+        #expect(bobNode.peers.first?.announcement == Data("Alice B.".utf8))
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.peersChanged)
     }
 
     @Test func anAnnouncementLongerThanTheMaximumIsRefused() {
-        var (a, _) = linkedPair()
+        var (aliceNode, _) = linkedPair()
         #expect(throws: MeshError.payloadTooLarge(length: 513, maximum: 512)) {
-            try a.setAnnouncement(.pattern(count: 513), at: moment())
+            try aliceNode.setAnnouncement(.pattern(count: 513), at: moment())
         }
     }
+}
 
-    // MARK: Messages
+/// How a node delivers messages: signatures, order, freshness, copies and limits.
+@Suite struct NodeMessageTests: TwoNodeTesting {
+    let alice = Identity()
+    let bob = Identity()
+    let aliceLink = Mesh.LinkID.random()
+    let bobLink = Mesh.LinkID.random()
 
     @Test func aMessageThatOvertakesItsSendersAnnounceWaitsForIt() throws {
-        var a = makeNode(alice, seed: 1)
-        var b = makeNode(bob, seed: 2)
-        a.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        b.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        let announce = drain(&a, aliceLink)
-        try a.send(Data("hi".utf8), to: nil, at: moment())
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment()) }
-        let outputs1 = b.takeOutputs()
+        var aliceNode = makeNode(alice, seed: 1)
+        var bobNode = makeNode(bob, seed: 2)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        let announce = drain(&aliceNode, aliceLink)
+        try aliceNode.send(Data("hi".utf8), to: nil, at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
+        let outputs1 = bobNode.takeOutputs()
         #expect(outputs1.messages.isEmpty)
-        #expect(b.heldMessageCount == 1)
-        for datagram in announce { b.receive(datagram, over: bobLink, at: moment()) }
-        let outputs2 = b.takeOutputs()
+        #expect(bobNode.heldMessageCount == 1)
+        deliver(announce, to: &bobNode, over: bobLink, at: moment())
+        let outputs2 = bobNode.takeOutputs()
         #expect(outputs2.messages.map(\.payload) == [Data("hi".utf8)])
-        #expect(b.heldMessageCount == 0)
+        #expect(bobNode.heldMessageCount == 0)
     }
 
     @Test func aHeldMessageWhoseSenderNeverAnnouncesIsDropped() throws {
-        var a = makeNode(alice, seed: 1)
-        var b = makeNode(bob, seed: 2)
-        a.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        b.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        let announce = drain(&a, aliceLink)
-        try a.send(Data("hi".utf8), to: nil, at: moment())
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment()) }
-        #expect(b.heldMessageCount == 1)
-        b.advance(to: moment(Mesh.Policy.standard.announceInterval))
-        #expect(b.heldMessageCount == 0)
-        for datagram in announce { b.receive(datagram, over: bobLink, at: moment(.seconds(16))) }
-        let outputs = b.takeOutputs()
+        var aliceNode = makeNode(alice, seed: 1)
+        var bobNode = makeNode(bob, seed: 2)
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        let announce = drain(&aliceNode, aliceLink)
+        try aliceNode.send(Data("hi".utf8), to: nil, at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
+        #expect(bobNode.heldMessageCount == 1)
+        bobNode.advance(to: moment(Mesh.Policy.standard.announceInterval))
+        #expect(bobNode.heldMessageCount == 0)
+        deliver(announce, to: &bobNode, over: bobLink, at: moment(.seconds(16)))
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.isEmpty)
     }
 
     @Test func aMessageSignedByAnotherKeyIsDroppedAndNotRelayed() throws {
-        var (a, b) = linkedPair()
+        var (aliceNode, bobNode) = linkedPair()
         let mallory = Identity()
-        let forged = try Packet.signed(
+        var forged = Packet(
             kind: .message,
             id: 1_234,
             timestamp: moment().timestamp,
-            sender: a.peerID,
+            sender: aliceNode.peerID,
             recipient: nil,
-            hopLimit: 7,
-            content: MessageContent.encoded(Data("from Alice, honest".utf8)),
-            key: mallory.signingKey
+            hopLimit: 7
         )
+        try forged.sign(MessageContent.encoded(Data("from Alice, honest".utf8)), with: mallory.signingKey)
         let carol = Mesh.LinkID.random()
-        b.openLink(carol, maximumDatagramLength: 512, at: moment())
-        _ = drain(&b, carol)
-        b.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
-        let outputs = b.takeOutputs()
+        bobNode.openLink(carol, maximumDatagramLength: 512, at: moment())
+        _ = drain(&bobNode, carol)
+        bobNode.receive(Datagram.packet(forged.encoded()).encoded(), over: bobLink, at: moment())
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.isEmpty)
-        let datagrams = drain(&b, carol)
+        let datagrams = drain(&bobNode, carol)
         #expect(datagrams.isEmpty)
     }
 
     @Test func aPacketFarFromTheClockIsDroppedAsStale() throws {
-        var (a, b) = linkedPair()
+        var (aliceNode, bobNode) = linkedPair()
         let lifetime = Mesh.Policy.standard.packetLifetime
-        try a.send(Data("late".utf8), to: nil, at: moment())
-        let late = drain(&a, aliceLink)
-        try a.send(Data("in time".utf8), to: nil, at: moment())
-        let inTime = drain(&a, aliceLink)
-        for datagram in late { b.receive(datagram, over: bobLink, at: moment(lifetime + .seconds(1))) }
-        for datagram in inTime { b.receive(datagram, over: bobLink, at: moment(lifetime)) }
-        let outputs = b.takeOutputs()
+        try aliceNode.send(Data("late".utf8), to: nil, at: moment())
+        let late = drain(&aliceNode, aliceLink)
+        try aliceNode.send(Data("in time".utf8), to: nil, at: moment())
+        let inTime = drain(&aliceNode, aliceLink)
+        deliver(late, to: &bobNode, over: bobLink, at: moment(lifetime + .seconds(1)))
+        deliver(inTime, to: &bobNode, over: bobLink, at: moment(lifetime))
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.map(\.payload) == [Data("in time".utf8)])
     }
 
     @Test func aCopyOfAPacketIsDeliveredOnce() throws {
-        var (a, b) = linkedPair()
-        try a.send(Data("once".utf8), to: nil, at: moment())
-        let datagrams = drain(&a, aliceLink)
-        for datagram in datagrams + datagrams { b.receive(datagram, over: bobLink, at: moment()) }
-        let outputs = b.takeOutputs()
+        var (aliceNode, bobNode) = linkedPair()
+        try aliceNode.send(Data("once".utf8), to: nil, at: moment())
+        let datagrams = drain(&aliceNode, aliceLink)
+        for datagram in datagrams + datagrams { bobNode.receive(datagram, over: bobLink, at: moment()) }
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.count == 1)
     }
 
     @Test func aMessageForAnotherDeviceIsNotDeliveredHere() throws {
-        var (a, b) = linkedPair()
-        let packet = try Packet.signed(
+        var (aliceNode, bobNode) = linkedPair()
+        var packet = Packet(
             kind: .message,
             id: 77,
             timestamp: moment().timestamp,
-            sender: a.peerID,
+            sender: aliceNode.peerID,
             recipient: PeerID(rawValue: 0xC0FFEE),
-            hopLimit: 7,
-            content: MessageContent.encoded(Data("for Carol".utf8)),
-            key: alice.signingKey
+            hopLimit: 7
         )
-        b.receive(Datagram.packet(packet.encoded()).encoded(), over: bobLink, at: moment())
-        let outputs = b.takeOutputs()
+        try packet.sign(MessageContent.encoded(Data("for Carol".utf8)), with: alice.signingKey)
+        bobNode.receive(Datagram.packet(packet.encoded()).encoded(), over: bobLink, at: moment())
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.messages.isEmpty)
     }
 
     @Test func aMessageTooLargeForThePolicyIsRefused() {
-        var (a, _) = linkedPair()
+        var (aliceNode, _) = linkedPair()
         let maximum = Mesh.Policy.standard.maximumMessageLength
         #expect(throws: MeshError.payloadTooLarge(length: maximum + 1, maximum: maximum)) {
-            try a.send(.pattern(count: maximum + 1), to: nil, at: moment())
+            try aliceNode.send(.pattern(count: maximum + 1), to: nil, at: moment())
         }
     }
 
@@ -231,43 +204,49 @@ import Testing
         #expect(throws: MeshError.notRunning) { try stopped.send(Data([1]), to: nil, at: moment()) }
         var alone = makeNode(alice, seed: 1)
         #expect(throws: MeshError.notConnected) { try alone.send(Data([1]), to: nil, at: moment()) }
-        var (a, _) = linkedPair()
+        var (aliceNode, _) = linkedPair()
         #expect(throws: MeshError.peerUnreachable) {
-            try a.send(Data([1]), to: Identity().fingerprint, at: moment())
+            try aliceNode.send(Data([1]), to: Identity().fingerprint, at: moment())
         }
     }
 
     @Test func aFullLinkRefusesMoreThanItHolds() throws {
         var policy = Mesh.Policy.immediateRelays
         policy.linkQueueCapacity = 600
-        var (a, _) = linkedPair(policy: policy)
-        try a.send(.pattern(count: 400), to: nil, at: moment())
-        #expect(throws: MeshError.congested) { try a.send(.pattern(count: 400), to: nil, at: moment()) }
-        _ = drain(&a, aliceLink)
-        try a.send(.pattern(count: 400), to: nil, at: moment())
+        var (aliceNode, _) = linkedPair(policy: policy)
+        try aliceNode.send(.pattern(count: 400), to: nil, at: moment())
+        #expect(throws: MeshError.congested) { try aliceNode.send(.pattern(count: 400), to: nil, at: moment()) }
+        _ = drain(&aliceNode, aliceLink)
+        try aliceNode.send(.pattern(count: 400), to: nil, at: moment())
     }
+}
 
-    // MARK: Peer IDs
+/// How a node changes its peer ID, and how peers follow.
+@Suite struct NodePeerIDTests: TwoNodeTesting {
+    let alice = Identity()
+    let bob = Identity()
+    let aliceLink = Mesh.LinkID.random()
+    let bobLink = Mesh.LinkID.random()
 
     @Test func aNodeTakesANewPeerIDEveryLifetimeAndPeersFollow() throws {
         var policy = Mesh.Policy.immediateRelays
         policy.peerIDLifetime = .seconds(600)
-        var (a, b) = linkedPair(policy: policy)
-        let firstID = a.peerID
+        var (aliceNode, bobNode) = linkedPair(policy: policy)
+        let firstID = aliceNode.peerID
         // Bob sends to Alice's first ID; Alice changes it before the message arrives.
-        try b.send(Data("to the old ID".utf8), to: alice.fingerprint, at: moment(.seconds(599)))
-        let inFlight = drain(&b, bobLink)
-        a.advance(to: moment(.seconds(600)))
-        #expect(a.peerID != firstID)
-        for datagram in inFlight { a.receive(datagram, over: aliceLink, at: moment(.seconds(600))) }
-        let outputs1 = a.takeOutputs()
+        try bobNode.send(Data("to the old ID".utf8), to: alice.fingerprint, at: moment(.seconds(599)))
+        let inFlight = drain(&bobNode, bobLink)
+        aliceNode.advance(to: moment(.seconds(600)))
+        #expect(aliceNode.peerID != firstID)
+        deliver(inFlight, to: &aliceNode, over: aliceLink, at: moment(.seconds(600)))
+        let outputs1 = aliceNode.takeOutputs()
         #expect(outputs1.messages.map(\.payload) == [Data("to the old ID".utf8)])
         // Alice's new announce went out at once; Bob follows it.
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment(.seconds(600))) }
-        #expect(b.peers.count == 1)
-        try b.send(Data("to the new ID".utf8), to: alice.fingerprint, at: moment(.seconds(601)))
-        for datagram in drain(&b, bobLink) { a.receive(datagram, over: aliceLink, at: moment(.seconds(601))) }
-        let outputs2 = a.takeOutputs()
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment(.seconds(600)))
+        #expect(bobNode.peers.count == 1)
+        try bobNode.send(Data("to the new ID".utf8), to: alice.fingerprint, at: moment(.seconds(601)))
+        deliver(drain(&bobNode, bobLink), to: &aliceNode, over: aliceLink, at: moment(.seconds(601)))
+        let outputs2 = aliceNode.takeOutputs()
         #expect(outputs2.messages.map(\.payload) == [Data("to the new ID".utf8)])
     }
 
@@ -275,57 +254,63 @@ import Testing
         var policy = Mesh.Policy.immediateRelays
         policy.peerIDLifetime = .seconds(600)
         policy.packetLifetime = .seconds(3_600)
-        var a = makeNode(alice, policy: policy, seed: 1)
-        var b = makeNode(bob, policy: policy, seed: 2)
+        var aliceNode = makeNode(alice, policy: policy, seed: 1)
+        var bobNode = makeNode(bob, policy: policy, seed: 2)
         let aliceSecondLink = Mesh.LinkID.random()
         let bobSecondLink = Mesh.LinkID.random()
-        a.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
-        a.openLink(aliceSecondLink, maximumDatagramLength: 512, at: moment())
-        b.openLink(bobLink, maximumDatagramLength: 512, at: moment())
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment()) }
+        aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
+        aliceNode.openLink(aliceSecondLink, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
         // The announce on the second link is held up, as on a slow path, until after Alice changes her ID.
-        let delayed = drain(&a, aliceSecondLink)
-        a.advance(to: moment(.seconds(600)))
-        for datagram in drain(&a, aliceLink) { b.receive(datagram, over: bobLink, at: moment(.seconds(600))) }
-        b.openLink(bobSecondLink, maximumDatagramLength: 512, at: moment(.seconds(601)))
-        for datagram in delayed { b.receive(datagram, over: bobSecondLink, at: moment(.seconds(601))) }
+        let delayed = drain(&aliceNode, aliceSecondLink)
+        aliceNode.advance(to: moment(.seconds(600)))
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment(.seconds(600)))
+        bobNode.openLink(bobSecondLink, maximumDatagramLength: 512, at: moment(.seconds(601)))
+        deliver(delayed, to: &bobNode, over: bobSecondLink, at: moment(.seconds(601)))
         // Past the time Alice still takes packets for her first ID, Bob's message reaches her only at the new one.
-        try b.send(Data("to the new ID".utf8), to: alice.fingerprint, at: moment(.seconds(700)))
-        for datagram in drain(&b, bobLink) { a.receive(datagram, over: aliceLink, at: moment(.seconds(700))) }
-        let outputs = a.takeOutputs()
+        try bobNode.send(Data("to the new ID".utf8), to: alice.fingerprint, at: moment(.seconds(700)))
+        deliver(drain(&bobNode, bobLink), to: &aliceNode, over: aliceLink, at: moment(.seconds(700)))
+        let outputs = aliceNode.takeOutputs()
         #expect(outputs.messages.map(\.payload) == [Data("to the new ID".utf8)])
     }
+}
 
-    // MARK: Links
+/// What a node does as links open, close and stop.
+@Suite struct NodeLinkTests: TwoNodeTesting {
+    let alice = Identity()
+    let bob = Identity()
+    let aliceLink = Mesh.LinkID.random()
+    let bobLink = Mesh.LinkID.random()
 
     @Test func aPeerWhoseOnlyLinkClosesLeavesAtOnce() {
-        var (a, b) = linkedPair()
-        _ = b.takeOutputs()
-        b.closeLink(bobLink, at: moment(.seconds(1)))
-        #expect(b.peers.isEmpty)
-        let outputs = b.takeOutputs()
+        var (aliceNode, bobNode) = linkedPair()
+        _ = bobNode.takeOutputs()
+        bobNode.closeLink(bobLink, at: moment(.seconds(1)))
+        #expect(bobNode.peers.isEmpty)
+        let outputs = bobNode.takeOutputs()
         #expect(outputs.peersChanged)
-        a.closeAllLinks(at: moment(.seconds(1)))
-        #expect(a.peers.isEmpty)
+        aliceNode.closeAllLinks(at: moment(.seconds(1)))
+        #expect(aliceNode.peers.isEmpty)
     }
 
     @Test func aLinkTooShortForFragmentsIsIgnored() {
-        var a = makeNode(alice, seed: 1)
+        var aliceNode = makeNode(alice, seed: 1)
         let tiny = Mesh.LinkID.random()
-        a.openLink(tiny, maximumDatagramLength: Datagram.fragmentHeaderLength, at: moment())
-        #expect(a.nextDatagram(for: tiny) == nil)
-        #expect(throws: MeshError.notConnected) { try a.send(Data([1]), to: nil, at: moment()) }
+        aliceNode.openLink(tiny, maximumDatagramLength: Datagram.fragmentHeaderLength, at: moment())
+        #expect(aliceNode.nextDatagram(for: tiny) == nil)
+        #expect(throws: MeshError.notConnected) { try aliceNode.send(Data([1]), to: nil, at: moment()) }
     }
 
     @Test func stoppingForgetsEverything() throws {
-        var (a, _) = linkedPair()
-        _ = a.takeOutputs()
-        a.stop()
-        #expect(!a.isRunning)
-        #expect(a.peers.isEmpty)
-        #expect(a.nextDeadline == nil)
-        let outputs = a.takeOutputs()
+        var (aliceNode, _) = linkedPair()
+        _ = aliceNode.takeOutputs()
+        aliceNode.stop()
+        #expect(!aliceNode.isRunning)
+        #expect(aliceNode.peers.isEmpty)
+        #expect(aliceNode.nextDeadline == nil)
+        let outputs = aliceNode.takeOutputs()
         #expect(outputs.peersChanged)
-        #expect(throws: MeshError.notRunning) { try a.send(Data([1]), to: nil, at: moment()) }
+        #expect(throws: MeshError.notRunning) { try aliceNode.send(Data([1]), to: nil, at: moment()) }
     }
 }

@@ -49,12 +49,12 @@ import Testing
         var unknownType = fragment
         unknownType[1] = 9
         #expect(Datagram(decoding: unknownType) == nil)
-        #expect(Datagram(decoding: Datagram.fragment(.init(setID: 1, index: 0, count: 1, piece: Data([1]))).encoded()) == nil,
-                "a set of one")
-        #expect(Datagram(decoding: Datagram.fragment(.init(setID: 1, index: 2, count: 2, piece: Data([1]))).encoded()) == nil,
-                "an index past the count")
-        #expect(Datagram(decoding: Datagram.fragment(.init(setID: 1, index: 0, count: 2, piece: Data())).encoded()) == nil,
-                "an empty piece")
+        func encoded(index: Int, count: Int, piece: Data) -> Data {
+            Datagram.fragment(.init(setID: 1, index: index, count: count, piece: piece)).encoded()
+        }
+        #expect(Datagram(decoding: encoded(index: 0, count: 1, piece: Data([1]))) == nil, "a set of one")
+        #expect(Datagram(decoding: encoded(index: 2, count: 2, piece: Data([1]))) == nil, "an index past the count")
+        #expect(Datagram(decoding: encoded(index: 0, count: 2, piece: Data())) == nil, "an empty piece")
         #expect(Datagram(decoding: fragment.prefix(10)) == nil, "a truncated header")
     }
 }
@@ -63,7 +63,8 @@ import Testing
     let link = Mesh.LinkID.random()
 
     func fragments(of packet: Data, pieceLength: Int, setID: UInt64 = 1) -> [Datagram.Fragment] {
-        let datagrams = Datagram.split(packet, maximumLength: pieceLength + Datagram.fragmentHeaderLength, setID: setID) ?? []
+        let maximumLength = pieceLength + Datagram.fragmentHeaderLength
+        let datagrams = Datagram.split(packet, maximumLength: maximumLength, setID: setID) ?? []
         return datagrams.compactMap {
             guard case .fragment(let fragment) = Datagram(decoding: $0) else { return nil }
             return fragment
@@ -124,7 +125,8 @@ import Testing
     @Test func aPacketGrowingPastTheMaximumIsDropped() {
         var reassembly = Reassembly(maximumPacketLength: 150, timeout: .seconds(30))
         _ = reassembly.add(.init(setID: 1, index: 0, count: 3, piece: .pattern(count: 100)), over: link, at: .zero)
-        let packet1 = reassembly.add(.init(setID: 1, index: 1, count: 3, piece: .pattern(count: 100)), over: link, at: .zero)
+        let secondPiece = Datagram.Fragment(setID: 1, index: 1, count: 3, piece: .pattern(count: 100))
+        let packet1 = reassembly.add(secondPiece, over: link, at: .zero)
         #expect(packet1 == nil)
         #expect(reassembly.count == 0)
         let packet2 = reassembly.add(.init(setID: 2, index: 0, count: 151, piece: Data([1])), over: link, at: .zero)
@@ -150,7 +152,8 @@ import Testing
     @Test func aLinkHoldsAFewPacketsAtOnceDroppingTheStalest() {
         var reassembly = Reassembly(maximumPacketLength: 10_000, timeout: .seconds(30))
         for setID in 0 ..< UInt64(Reassembly.maximumSetsPerLink) {
-            _ = reassembly.add(.init(setID: setID, index: 0, count: 2, piece: Data([1])), over: link, at: .seconds(Int64(setID)))
+            let fragment = Datagram.Fragment(setID: setID, index: 0, count: 2, piece: Data([1]))
+            _ = reassembly.add(fragment, over: link, at: .seconds(Int64(setID)))
         }
         #expect(reassembly.count == Reassembly.maximumSetsPerLink)
         _ = reassembly.add(.init(setID: 99, index: 0, count: 2, piece: Data([1])), over: link, at: .seconds(10))

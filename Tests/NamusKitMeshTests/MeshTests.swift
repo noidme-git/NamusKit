@@ -233,7 +233,9 @@ struct InMemoryAirspaceTests {
 
         let openedA = try #require(await first(in: eventsA) { if case .linkOpened = $0 { true } else { false } })
         let openedB = try #require(await first(in: eventsB) { if case .linkOpened = $0 { true } else { false } })
-        guard case .linkOpened(let linkA, let lengthA) = openedA, case .linkOpened(let linkB, let lengthB) = openedB else {
+        guard case .linkOpened(let linkA, let lengthA) = openedA,
+              case .linkOpened(let linkB, let lengthB) = openedB
+        else {
             Issue.record("No links")
             return
         }
