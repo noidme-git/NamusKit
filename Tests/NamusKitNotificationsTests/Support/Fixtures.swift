@@ -1,0 +1,323 @@
+import Foundation
+import NamusKitCore
+import Synchronization
+@testable import NamusKitNotifications
+
+extension NotificationContent {
+    /// A message from Asha, in a chat's thread, offering the message category's actions.
+    static func message(_ body: String = "Lunch?", thread: String? = "chat-7") -> NotificationContent {
+        NotificationContent(
+            title: "Asha",
+            body: body,
+            threadIdentifier: thread,
+            categoryIdentifier: "message",
+            userInfo: ["chat": "7"]
+        )
+    }
+}
+
+extension NotificationCategory {
+    /// A message's category: Reply with a text field, and Mark as Read.
+    static let message = NotificationCategory(
+        id: "message",
+        actions: [
+            NotificationAction(
+                id: "reply",
+                title: "Reply",
+                textInput: .init(buttonTitle: "Send", placeholder: "Message")
+            ),
+            NotificationAction(id: "mark-read", title: "Mark as Read")
+        ]
+    )
+}
+
+/// An error for test closures to throw.
+struct TestFailure: Error, Equatable {}
+
+/// A value one task sets and another reads.
+final class Locked<Value: Sendable>: Sendable {
+    private let value: Mutex<Value>
+
+    init(_ value: Value) {
+        self.value = Mutex(value)
+    }
+
+    var current: Value {
+        value.withLock { $0 }
+    }
+
+    func set(_ newValue: Value) {
+        value.withLock { $0 = newValue }
+    }
+}
+
+/// A Boolean one task sets and another reads.
+final class Flag: Sendable {
+    private let value = Mutex(false)
+
+    var isSet: Bool {
+        value.withLock { $0 }
+    }
+
+    func set() {
+        value.withLock { $0 = true }
+    }
+}
+
+/// Handles a notifier's events as an app's loop does, keeping each one, so the in-memory scheduler's `open`,
+/// `chooseAction` and `dismiss` return once the event is kept. It keeps the notifier, which a scheduler holds only
+/// weakly, for as long as it records.
+final class EventRecorder: Sendable {
+    private let notifier: Notifier
+    private let recorded = Mutex<[NotificationEvent]>([])
+    private let loop = Mutex<Task<Void, Never>?>(nil)
+
+    private init(_ notifier: Notifier) {
+        self.notifier = notifier
+    }
+
+    /// Starts handling `notifier`'s events.
+    static func recording(_ notifier: Notifier) -> EventRecorder {
+        let recorder = EventRecorder(notifier)
+        let events = notifier.events
+        let loop = Task {
+            for await event in events {
+                recorder.recorded.withLock { $0.append(event) }
+            }
+        }
+        recorder.loop.withLock { $0 = loop }
+        return recorder
+    }
+
+    /// The events handled so far, in order.
+    var events: [NotificationEvent] {
+        recorded.withLock { $0 }
+    }
+
+    /// Ends the loop.
+    func stop() {
+        loop.withLock { $0 }?.cancel()
+    }
+}
+
+/// An in-memory scheduler a test can hold additions at, until it lets them through, and that counts the times the
+/// categories are set.
+final class TestScheduler: NotificationScheduler {
+    let inner: InMemoryNotificationScheduler
+
+    private struct Watcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var isHolding: Bool
+        var held: [CheckedContinuation<Void, Never>] = []
+        var watchers: [Watcher] = []
+        var categoryUpdates = 0
+    }
+
+    private let state: Mutex<State>
+
+    /// Creates a scheduler that holds additions when `isHolding` is true.
+    init(isHolding: Bool = false, inner: InMemoryNotificationScheduler = InMemoryNotificationScheduler()) {
+        self.inner = inner
+        state = Mutex(State(isHolding: isHolding))
+    }
+
+    /// How many times the categories were set.
+    var categoryUpdates: Int {
+        state.withLock { $0.categoryUpdates }
+    }
+
+    /// Lets every held addition through, and the ones after them.
+    func letAdditionsThrough() {
+        let held = state.withLock { state in
+            state.isHolding = false
+            defer { state.held = [] }
+            return state.held
+        }
+        for addition in held {
+            addition.resume()
+        }
+    }
+
+    /// Returns once at least `count` additions are held.
+    func waitForHeldAdditions(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isReady = state.withLock { state in
+                guard state.held.count < count else { return true }
+                state.watchers.append(Watcher(count: count, continuation: continuation))
+                return false
+            }
+            if isReady {
+                continuation.resume()
+            }
+        }
+    }
+
+    private func waitUntilLetThrough() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let (passes, ready) = state.withLock { state -> (Bool, [Watcher]) in
+                guard state.isHolding else { return (true, []) }
+                state.held.append(continuation)
+                let held = state.held.count
+                let ready = state.watchers.filter { $0.count <= held }
+                state.watchers.removeAll { $0.count <= held }
+                return (false, ready)
+            }
+            for watcher in ready {
+                watcher.continuation.resume()
+            }
+            if passes {
+                continuation.resume()
+            }
+        }
+    }
+
+    var authorization: NotificationAuthorization {
+        get async { await inner.authorization }
+    }
+
+    func requestAuthorization(
+        _ options: NotificationAuthorization.Options
+    ) async throws(NotificationError) -> NotificationAuthorization {
+        try await inner.requestAuthorization(options)
+    }
+
+    func setCategories(_ categories: [NotificationCategory]) {
+        state.withLock { $0.categoryUpdates += 1 }
+        inner.setCategories(categories)
+    }
+
+    func add(_ request: NotificationRequest) async throws(NotificationError) {
+        await waitUntilLetThrough()
+        try await inner.add(request)
+    }
+
+    func pendingRequests() async -> [NotificationRequest] {
+        await inner.pendingRequests()
+    }
+
+    func deliveredNotifications() async -> [DeliveredNotification] {
+        await inner.deliveredNotifications()
+    }
+
+    func removePendingRequests(_ ids: [String]) {
+        inner.removePendingRequests(ids)
+    }
+
+    func removeDeliveredNotifications(_ ids: [String]) {
+        inner.removeDeliveredNotifications(ids)
+    }
+
+    func removeAll() {
+        inner.removeAll()
+    }
+
+    func setBadgeCount(_ count: Int) async throws(NotificationError) {
+        try await inner.setBadgeCount(count)
+    }
+
+    func setDelegate(_ delegate: (any NotificationSchedulerDelegate)?) {
+        inner.setDelegate(delegate)
+    }
+}
+
+/// A server that receives device tokens: it records every upload, can fail the next ones, and can hold uploads until
+/// a test lets them through.
+final class TokenServer: Sendable {
+    private struct Watcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var attempts: [String] = []
+        var received: [String] = []
+        var failuresToCome = 0
+        var isHolding = false
+        var held: [CheckedContinuation<Void, Never>] = []
+        var watchers: [Watcher] = []
+    }
+
+    private let state = Mutex(State())
+
+    /// Every token an upload was started with, in order.
+    var attempts: [String] {
+        state.withLock { $0.attempts }
+    }
+
+    /// The tokens that got there, in order.
+    var received: [String] {
+        state.withLock { $0.received }
+    }
+
+    /// Fails the next `count` uploads.
+    func failNext(_ count: Int = 1) {
+        state.withLock { $0.failuresToCome = count }
+    }
+
+    /// Holds uploads until ``letUploadsThrough()``.
+    func holdUploads() {
+        state.withLock { $0.isHolding = true }
+    }
+
+    /// Lets every held upload through, and the ones after them.
+    func letUploadsThrough() {
+        let held = state.withLock { state in
+            state.isHolding = false
+            defer { state.held = [] }
+            return state.held
+        }
+        for upload in held {
+            upload.resume()
+        }
+    }
+
+    /// Returns once at least `count` uploads are held.
+    func waitForHeldUploads(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isReady = state.withLock { state in
+                guard state.held.count < count else { return true }
+                state.watchers.append(Watcher(count: count, continuation: continuation))
+                return false
+            }
+            if isReady {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Receives a token, as a registration's uploader does.
+    func upload(_ token: String) async throws {
+        state.withLock { $0.attempts.append(token) }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let (passes, ready) = state.withLock { state -> (Bool, [Watcher]) in
+                guard state.isHolding else { return (true, []) }
+                state.held.append(continuation)
+                let held = state.held.count
+                let ready = state.watchers.filter { $0.count <= held }
+                state.watchers.removeAll { $0.count <= held }
+                return (false, ready)
+            }
+            for watcher in ready {
+                watcher.continuation.resume()
+            }
+            if passes {
+                continuation.resume()
+            }
+        }
+        let fails = state.withLock { state in
+            guard state.failuresToCome > 0 else {
+                state.received.append(token)
+                return false
+            }
+            state.failuresToCome -= 1
+            return true
+        }
+        if fails {
+            throw TestFailure()
+        }
+    }
+}
