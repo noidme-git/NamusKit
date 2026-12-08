@@ -33,34 +33,47 @@ public final class SystemLogSink: LogSink {
     /// Whether the system log shows the messages or hides them.
     public let privacy: Privacy
 
-    /// One system logger per category, made on first use.
-    private let loggers = Mutex<[String: Logger]>([:])
+    /// Makes the writer for a subsystem and category: the system's logger, or a stand-in in tests.
+    private let makeWriter: @Sendable (_ subsystem: String, _ category: String) -> any SystemLogWriter
+    /// One writer per category, made on first use.
+    private let writers = Mutex<[String: any SystemLogWriter]>([:])
 
     /// Creates a sink that logs under `subsystem`.
     ///
     /// - Parameters:
     ///   - subsystem: The subsystem entries are logged under, usually the app's bundle identifier.
     ///   - privacy: Whether the system log shows the messages; `.private` by default, so it hides them.
-    public init(subsystem: String, privacy: Privacy = .private) {
+    public convenience init(subsystem: String, privacy: Privacy = .private) {
+        self.init(subsystem: subsystem, privacy: privacy) { subsystem, category in
+            Logger(subsystem: subsystem, category: category)
+        }
+    }
+
+    /// Creates a sink that writes through the writers `makeWriter` makes, for tests.
+    init(
+        subsystem: String,
+        privacy: Privacy = .private,
+        makeWriter: @escaping @Sendable (_ subsystem: String, _ category: String) -> any SystemLogWriter
+    ) {
         self.subsystem = subsystem
         self.privacy = privacy
+        self.makeWriter = makeWriter
     }
 
     /// Writes an entry to the system log.
     public func record(_ entry: LogEntry) {
-        let logger = loggers.withLock { loggers in
-            if let logger = loggers[entry.category] { return logger }
-            let logger = Logger(subsystem: subsystem, category: entry.category)
-            loggers[entry.category] = logger
-            return logger
+        let writer = writers.withLock { writers in
+            if let writer = writers[entry.category] { return writer }
+            let writer = makeWriter(subsystem, entry.category)
+            writers[entry.category] = writer
+            return writer
         }
         let type = Self.type(for: entry.level)
-        // The system needs each privacy as a constant in the message, so each has a call of its own.
         switch privacy {
         case .private:
-            logger.log(level: type, "\(entry.message, privacy: .private)")
+            writer.writePrivate(entry.message, type: type)
         case .public:
-            logger.log(level: type, "\(entry.message, privacy: .public)")
+            writer.writePublic(entry.message, type: type)
         }
     }
 
@@ -72,5 +85,25 @@ public final class SystemLogSink: LogSink {
         case .notice: .default
         case .warning, .error: .error
         }
+    }
+}
+
+/// Where a system log sink writes one category's entries: the system's `Logger`, or a stand-in in tests.
+///
+/// The system needs each message's privacy as a constant, so each privacy has a method of its own.
+protocol SystemLogWriter: Sendable {
+    /// Writes `message` at `type`, hidden as `<private>` wherever the system hides private data.
+    func writePrivate(_ message: String, type: OSLogType)
+    /// Writes `message` at `type`, shown in full.
+    func writePublic(_ message: String, type: OSLogType)
+}
+
+extension Logger: SystemLogWriter {
+    func writePrivate(_ message: String, type: OSLogType) {
+        log(level: type, "\(message, privacy: .private)")
+    }
+
+    func writePublic(_ message: String, type: OSLogType) {
+        log(level: type, "\(message, privacy: .public)")
     }
 }
