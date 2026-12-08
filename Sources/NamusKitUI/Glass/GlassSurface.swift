@@ -14,9 +14,9 @@ import SwiftUI
 ///
 /// The surface colours its content for what it actually draws: white on clear glass, the tone's content colour on
 /// tinted regular glass, and the content's own colour on regular glass. Clear glass takes a tint white reads on, so
-/// its content reads however strongly the tint shows. It adapts to accessibility settings: with
-/// Reduce Transparency it becomes a solid surface of the theme, filled with its tint or outlined by the separator,
-/// with the theme's text colours; with Increase Contrast, clear glass becomes regular glass.
+/// its content reads however strongly the tint shows. It adapts to accessibility settings: with Reduce Transparency
+/// it becomes a solid surface of the theme, filled with its tint or outlined by the separator, with the theme's text
+/// colours; with Increase Contrast, clear glass becomes regular glass.
 public struct GlassSurface: Sendable, Hashable {
     /// Whether the glass is clear rather than regular.
     var isClear: Bool
