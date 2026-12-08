@@ -1,7 +1,7 @@
 /// The text of a response, as the model writes it.
 ///
 /// Each element is the whole response so far, so a view can simply show the latest one; the last element is the
-/// complete response.
+/// complete response. A reader that falls behind may skip snapshots, and loses nothing by it.
 ///
 /// ```swift
 /// for try await text in session.streamResponse(to: prompt) {

@@ -64,6 +64,23 @@ private struct CalendarTool: Tool {
     }
 }
 
+/// Answers, but cancels the task of the request it runs in.
+private struct CancellingTool: Tool {
+    let name = "interrupt"
+    let description = "Stops the request it runs in."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "Anything")
+        var note: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return "done"
+    }
+}
+
 // MARK: - Replies
 
 @Suite struct ScriptedRepliesTests {
@@ -314,6 +331,24 @@ private struct CalendarTool: Tool {
             ScriptedModel.ToolCall(name: "calendar", arguments: sunday, output: nil),
             ScriptedModel.ToolCall(name: "contacts", arguments: sunday, output: nil)
         ])
+    }
+}
+
+extension ScriptedToolTests {
+    /// A request cancelled while a tool runs stops once the tool returns, and the call is recorded.
+    @Test func aRequestCancelledDuringAToolCallStopsAfterIt() async {
+        let note = GeneratedContent(properties: ["note": "x"])
+        let model = ScriptedModel(replies: [
+            .callTool(named: "interrupt", arguments: note, then: .text("Not reached"))
+        ])
+        let session = model.makeSession(instructions: nil, tools: [CancellingTool()])
+        let request = Task {
+            try await session.respond(to: "x")
+        }
+        await #expect(throws: AIError.cancelled) {
+            try await request.value
+        }
+        #expect(await model.toolCalls == [ScriptedModel.ToolCall(name: "interrupt", arguments: note, output: "done")])
     }
 }
 

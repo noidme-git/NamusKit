@@ -142,7 +142,10 @@ struct OnDeviceSession: ModelSession {
     }
 
     func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
-        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream()
+        // Each snapshot holds the whole response so far, so a reader that falls behind needs only the newest one.
+        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream(
+            bufferingPolicy: .bufferingNewest(1)
+        )
         let writing = Task {
             do {
                 try self.checkCanRespond()
