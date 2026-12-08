@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "NamusKitWire", targets: ["NamusKitWire"]),
         .library(name: "NamusKitIdentity", targets: ["NamusKitIdentity"]),
         .library(name: "NamusKitAPI", targets: ["NamusKitAPI"]),
+        .library(name: "NamusKitRealtime", targets: ["NamusKitRealtime"]),
         .library(name: "NamusKitSync", targets: ["NamusKitSync"]),
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
@@ -27,6 +28,7 @@ let package = Package(
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Network layer
         .target(name: "NamusKitAPI", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitRealtime", dependencies: ["NamusKitCore", "NamusKitAPI"]),
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
@@ -39,6 +41,7 @@ let package = Package(
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
         .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI"]),
+        .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime"]),
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI"]),
