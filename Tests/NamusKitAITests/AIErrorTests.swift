@@ -23,6 +23,15 @@ private enum LookupProblem: Error {
     case offline
 }
 
+/// An error whose description carries text, as a framework's might.
+private enum ChattyProblem: Error, CustomStringConvertible {
+    case leaked
+
+    var description: String {
+        "secret words"
+    }
+}
+
 @Suite struct FrameworkErrorTests {
     private typealias GenerationError = LanguageModelSession.GenerationError
     private let context = GenerationError.Context(debugDescription: "test")
@@ -147,8 +156,17 @@ private enum LookupProblem: Error {
     @Test func theLogNamesTheErrorWithoutItsText() {
         let error = LanguageModelSession.GenerationError.guardrailViolation(.init(debugDescription: "secret words"))
         let name = OnDeviceSession.name(of: error)
-        #expect(name.hasSuffix("GenerationError.guardrailViolation"))
+        #expect(name.hasPrefix("FoundationModels.LanguageModelSession.GenerationError"))
         #expect(!name.contains("secret"))
-        #expect(OnDeviceSession.name(of: URLError(.timedOut)).hasSuffix("URLError"))
+    }
+
+    /// A case without a payload is named too, unless its type writes its own description, which could carry text;
+    /// anything that isn't an enum is named by its type.
+    @Test func casesWithoutAPayloadAreNamedOnlyWhenThatIsSafe() {
+        #expect(OnDeviceSession.name(of: LookupProblem.offline).hasSuffix("LookupProblem.offline"))
+        let chatty = OnDeviceSession.name(of: ChattyProblem.leaked)
+        #expect(chatty.hasSuffix("ChattyProblem"))
+        #expect(!chatty.contains("secret"))
+        #expect(OnDeviceSession.name(of: URLError(.timedOut)).hasSuffix(".URLError"))
     }
 }
