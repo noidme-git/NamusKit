@@ -84,6 +84,12 @@ Kits ready on `main`:
   device's signed record. Only purchases whose signature verified grant anything; each reaches the app as an event
   (purchased or revoked) before it's finished; and a marketplace seam puts the App Store in the app and an in-memory
   marketplace in tests and previews.
+- **NamusKitMedia** (Domain): photos, videos and voice notes, with no interface: photos decoded within limits,
+  turned upright, stripped of metadata and written as JPEG or HEIC within a byte limit, with a thumbnail and a small
+  placeholder; videos transcoded to MP4 in standard-range colour with poster frames; mono AAC settings and waveforms
+  for voice notes; a compact binary descriptor of each item for the receiver; and large files moved in chunks whose
+  SHA-256 is checked, in any order, resuming after a restart. Long work reports progress and can be cancelled
+  without leaving a partial file.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
