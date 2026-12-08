@@ -91,7 +91,7 @@ struct GroupStoreStorageTests {
     @Test("Two stores with different namespaces share the same file and secret stores safely")
     func namespacesKeepStoresApart() async throws {
         let other = GroupStore(identity: ada.identity, files: ada.files, secrets: ada.secrets, namespace: "work")
-        let personal = try await ada.store.create(named: "Family", members: [])
+        let personal = try await ada.store.create(named: "Book club", members: [])
         let work = try await other.create(named: "Team", members: [])
 
         #expect(try await ada.store.groups() == [personal.state])

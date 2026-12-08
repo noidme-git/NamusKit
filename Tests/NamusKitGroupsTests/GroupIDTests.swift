@@ -59,8 +59,8 @@ struct GroupNameTests {
         #expect(GroupName.clean("Climb\u{202E}ing\u{200B}") == "Climbing")
         #expect(GroupName.clean("\u{2066}Trip\u{2069}") == "Trip")
         #expect(GroupName.clean("a\u{0007}b") == "ab")
-        let family = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}"
-        #expect(GroupName.clean(family) == family)
+        let joinedEmoji = "\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+        #expect(GroupName.clean(joinedEmoji) == joinedEmoji)
         #expect(GroupName.clean("क्\u{200D}ष") == "क्\u{200D}ष")
     }
 
