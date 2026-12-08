@@ -28,11 +28,19 @@ import Synchronization
 /// )
 /// ```
 ///
-/// Given a ``MuteList``, the notifier schedules nothing in a muted thread, and shows nothing for a notification in one
-/// that arrives while the app is in the foreground. A ``PresentationPolicy`` decides how to show the others.
+/// Given a ``MuteList``, the notifier follows the list's ``MutePolicy`` for a notification in a muted thread: by
+/// default it holds back one that would arrive while the mute lasts, and shows nothing for one that arrives while the
+/// app is in the foreground, but lets time-sensitive and critical ones through. A ``PresentationPolicy`` decides how
+/// to show the notifications that arrive in the foreground otherwise.
 ///
-/// A notification removed while it's still being scheduled doesn't appear afterwards: ``remove(_:)``,
-/// ``removeDelivered(inThread:)`` and ``removeAll()`` take down what was on its way when they were called.
+/// A mute can't silence what the system delivers while the app is in the background, which it does without asking the
+/// app: a notification that may arrive after the mute ends, such as a repeating one, is scheduled as given and arrives
+/// as usual in the background, even while the mute lasts.
+///
+/// Notifications with the same identifier reach the scheduler one at a time, in the order they were scheduled, so the
+/// last one scheduled is the one that shows. A notification removed while it's still being scheduled doesn't appear
+/// afterwards: ``remove(_:)``, ``removeDelivered(inThread:)`` and ``removeAll()`` take down what was on its way when
+/// they were called.
 public actor Notifier {
     /// What the person does with the app's notifications, for one place in the app to handle.
     public nonisolated let events: NotificationEvents
@@ -40,27 +48,30 @@ public actor Notifier {
     private let scheduler: any NotificationScheduler
     private let mutes: MuteList?
     private let responder: Responder
-    private let log: Log?
+    private let now: @Sendable () -> Date
+    private let log: Log
 
     /// The categories set last, so setting the same ones again does nothing.
     private var categories: Set<NotificationCategory>?
-    /// The notifications on their way to the scheduler, by the number each was given.
+    /// The notifications on their way to the scheduler, by the number each was given as it began.
     private var additions: [Int: Addition] = [:]
-    /// The additions removed while they were on their way, which are taken down once the scheduler has them.
-    private var removedAdditions: Set<Int> = []
-    /// The latest addition of each identifier on its way: only it may take its notification down.
-    private var latestAddition: [String: Int] = [:]
+    /// The numbers of each identifier's additions on their way, in the order they began. Only the first goes to the
+    /// scheduler; the others wait for it, so the one scheduled last lands last.
+    private var additionOrder: [String: [Int]] = [:]
+    /// The additions waiting for an earlier one with their identifier to finish, by number.
+    private var waitingAdditions: [Int: CheckedContinuation<Void, Never>] = [:]
     private var nextAddition = 0
 
     /// Creates a notifier, which becomes the scheduler's delegate.
     ///
     /// - Parameters:
     ///   - scheduler: Shows the notifications: ``SystemNotificationScheduler`` in the app.
-    ///   - mutes: The threads whose notifications the person has muted, or nil for none.
+    ///   - mutes: The threads whose notifications the person has muted, and what a mute does to them; nil for none.
     ///   - presentation: How to show a notification that arrives while the app is in the foreground.
     ///   - responseTimeLimit: How long the system waits for the app to handle an event before it's told the event
     ///     was handled anyway. The system gives an app about 30 seconds in the background, so keep it under that.
     ///   - clock: The clock that times the time limit.
+    ///   - now: The clock that says when a scheduled notification arrives, to compare with when a mute ends.
     ///   - log: Where the notifier notes what it does, with identifiers redacted and never any text.
     public init(
         scheduler: any NotificationScheduler,
@@ -68,11 +79,14 @@ public actor Notifier {
         presentation: PresentationPolicy = .standard,
         responseTimeLimit: Duration = .seconds(25),
         clock: some Clock<Duration> = ContinuousClock(),
-        log: Log? = nil
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
     ) {
-        let (deliveries, continuation) = AsyncStream<EventDelivery>.makeStream()
+        var log = log
+        log.category = "notifications"
+        let channel = EventChannel()
         let responder = Responder(
-            continuation: continuation,
+            channel: channel,
             mutes: mutes,
             policy: presentation,
             timeLimit: responseTimeLimit,
@@ -80,10 +94,11 @@ public actor Notifier {
             log: log
         )
         scheduler.setDelegate(responder)
-        self.events = NotificationEvents(deliveries)
+        self.events = NotificationEvents(channel)
         self.scheduler = scheduler
         self.mutes = mutes
         self.responder = responder
+        self.now = now
         self.log = log
     }
 
@@ -115,10 +130,10 @@ public actor Notifier {
     ) async throws(NotificationError) -> NotificationAuthorization {
         do {
             let authorization = try await scheduler.requestAuthorization(options)
-            log?.info("Asked to show notifications: \(public: String(describing: authorization))")
+            log.info("Asked to show notifications: \(public: String(describing: authorization))")
             return authorization
         } catch {
-            log?.warning("Couldn't ask to show notifications: \(error)")
+            log.warning("Couldn't ask to show notifications: \(error)")
             throw error
         }
     }
@@ -135,48 +150,74 @@ public actor Notifier {
         guard Set(unique) != self.categories else { return }
         self.categories = Set(unique)
         scheduler.setCategories(unique)
-        log?.debug("Set \(unique.count) notification categories")
+        log.debug("Set \(unique.count) notification categories")
     }
 
     // MARK: Scheduling
 
     /// Schedules a notification, replacing any scheduled or delivered one with the same identifier.
     ///
-    /// Nothing is scheduled when the content's thread is muted.
+    /// In a thread the ``MuteList`` has muted, the list's ``MutePolicy`` decides what becomes of a notification that
+    /// arrives while the mute lasts: one due at once, or after an interval or at a date before the mute ends. It's
+    /// scheduled as given, scheduled quietly, or held back, and the outcome says which. A notification that may arrive
+    /// after the mute ends, such as a repeating one or one matched on the calendar, is scheduled as given.
+    ///
+    /// When notifications with the same identifier are scheduled at once, they reach the system in the order they were
+    /// scheduled, so the last one shows.
     ///
     /// - Parameters:
     ///   - content: What it shows.
     ///   - id: Identifies it, so it can be replaced or removed later.
     ///   - trigger: When it's delivered; at once by default.
+    /// - Returns: Whether it was scheduled as given, scheduled quietly or held back, by a mute on its thread.
     /// - Throws: ``NotificationError/emptyContent`` when it has no title, subtitle or body;
     ///   ``NotificationError/invalidTrigger`` when the trigger can never fire; and what the system reports when it
     ///   refuses it.
+    @discardableResult
     public func schedule(
         _ content: NotificationContent,
         id: String,
         trigger: NotificationTrigger = .immediately
-    ) async throws(NotificationError) {
+    ) async throws(NotificationError) -> SchedulingOutcome {
         try content.validate()
         try trigger.validate()
-        if let thread = content.threadIdentifier, mutes?.isMuted(thread) == true {
-            log?.debug("Held back \(redacted: id): its thread is muted")
-            return
+        let date = now()
+        let outcome = muteOutcome(for: content, trigger: trigger, at: date)
+        guard outcome != .heldBack else {
+            log.debug("Held back \(redacted: id): its thread is muted when it arrives")
+            return .heldBack
         }
-        let number = beginAddition(id: id, content: content, trigger: trigger)
+        let request = NotificationRequest(
+            id: id,
+            content: outcome == .scheduledQuietly ? content.quieted : content,
+            trigger: trigger
+        )
+        let number = beginAddition(request, at: date)
         defer { endAddition(number) }
-        do {
-            try await scheduler.add(NotificationRequest(id: id, content: content, trigger: trigger))
-        } catch {
-            log?.warning("Couldn't schedule \(redacted: id): \(error)")
-            throw error
+        if additionOrder[id]?.first != number {
+            // An earlier addition with this identifier is on its way: this one lands after it, and replaces it.
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                waitingAdditions[number] = continuation
+            }
         }
-        if removedAdditions.contains(number), latestAddition[id] == number {
+        if additions[number]?.isRemoved != true {
+            do {
+                try await scheduler.add(request)
+            } catch {
+                log.warning("Couldn't schedule \(redacted: id): \(error)")
+                throw error
+            }
+        }
+        if additions[number]?.isRemoved == true {
+            // A removal covered it on its way. Take down the identifier, as the removal would have done had this
+            // addition landed first: what it landed as, and what it replaced.
             scheduler.removePendingRequests([id])
             scheduler.removeDeliveredNotifications([id])
-            log?.notice("Took down \(redacted: id): it was removed while it was being scheduled")
+            log.notice("Took down \(redacted: id): it was removed while it was being scheduled")
         } else {
-            log?.debug("Scheduled \(redacted: id)")
+            log.debug("Scheduled \(redacted: id)")
         }
+        return outcome
     }
 
     /// Removes the notifications with these identifiers: cancels those scheduled, and takes those delivered out of
@@ -187,7 +228,7 @@ public actor Notifier {
         markRemoved { removed.contains($0.id) }
         scheduler.removePendingRequests(ids)
         scheduler.removeDeliveredNotifications(ids)
-        log?.debug("Removed \(ids.count) notifications")
+        log.debug("Removed \(ids.count) notifications")
     }
 
     /// Takes the delivered notifications in a thread out of Notification Center, such as when the person opens the
@@ -197,14 +238,14 @@ public actor Notifier {
         let delivered = await scheduler.deliveredNotifications()
         let ids = delivered.filter { $0.content.threadIdentifier == thread }.map(\.id)
         scheduler.removeDeliveredNotifications(ids)
-        log?.debug("Removed \(ids.count) delivered notifications from a thread")
+        log.debug("Removed \(ids.count) delivered notifications from a thread")
     }
 
     /// Cancels every scheduled notification and takes every delivered one out of Notification Center.
     public func removeAll() {
         markRemoved { _ in true }
         scheduler.removeAll()
-        log?.info("Removed every notification")
+        log.info("Removed every notification")
     }
 
     /// The notifications scheduled and not yet delivered.
@@ -247,37 +288,65 @@ public actor Notifier {
         })
     }
 
+    // MARK: Mutes
+
+    /// What the mute on its thread does to a notification scheduled at `date`: ``SchedulingOutcome/scheduled`` when
+    /// the thread isn't muted when it arrives, or when it may arrive after the mute ends.
+    private func muteOutcome(
+        for content: NotificationContent,
+        trigger: NotificationTrigger,
+        at date: Date
+    ) -> SchedulingOutcome {
+        guard let delivery = trigger.deliveryDate(scheduledAt: date),
+              let mute = mutes?.activeMute(on: content),
+              delivery < mute.end else {
+            return .scheduled
+        }
+        switch mute.effect {
+        case .deliver:
+            return .scheduled
+        case .quiet:
+            return .scheduledQuietly
+        case .holdBack:
+            return .heldBack
+        }
+    }
+
     // MARK: Additions on their way
 
     private struct Addition {
         let id: String
         let thread: String?
         let isDueAtOnce: Bool
+        /// Whether a removal was called while it was on its way, so it mustn't stay.
+        var isRemoved = false
     }
 
-    private func beginAddition(id: String, content: NotificationContent, trigger: NotificationTrigger) -> Int {
+    private func beginAddition(_ request: NotificationRequest, at date: Date) -> Int {
         let number = nextAddition
         nextAddition += 1
         additions[number] = Addition(
-            id: id,
-            thread: content.threadIdentifier,
-            isDueAtOnce: trigger.isDue(at: .distantPast)
+            id: request.id,
+            thread: request.content.threadIdentifier,
+            isDueAtOnce: request.trigger.isDue(at: date)
         )
-        latestAddition[id] = number
+        additionOrder[request.id, default: []].append(number)
         return number
     }
 
+    /// Forgets a finished addition, and lets the next one with its identifier go to the scheduler.
     private func endAddition(_ number: Int) {
         guard let addition = additions.removeValue(forKey: number) else { return }
-        removedAdditions.remove(number)
-        if latestAddition[addition.id] == number {
-            latestAddition[addition.id] = nil
-        }
+        var order = additionOrder.removeValue(forKey: addition.id) ?? []
+        order.removeAll { $0 == number }
+        guard let next = order.first else { return }
+        additionOrder[addition.id] = order
+        waitingAdditions.removeValue(forKey: next)?.resume()
     }
 
     private func markRemoved(where isRemoved: (Addition) -> Bool) {
         for (number, addition) in additions where isRemoved(addition) {
-            removedAdditions.insert(number)
+            additions[number]?.isRemoved = true
         }
     }
 }
@@ -285,22 +354,22 @@ public actor Notifier {
 /// The notifier's side of the scheduler: it decides how notifications arriving in the foreground are shown, and
 /// passes the person's responses to the notifier's events, waiting until the app has handled each.
 private final class Responder: NotificationSchedulerDelegate {
-    private let continuation: AsyncStream<EventDelivery>.Continuation
+    private let channel: EventChannel
     private let mutes: MuteList?
     private let policy: Mutex<PresentationPolicy>
     private let timeLimit: Duration
     private let sleep: @Sendable (Duration) async throws -> Void
-    private let log: Log?
+    private let log: Log
 
     init(
-        continuation: AsyncStream<EventDelivery>.Continuation,
+        channel: EventChannel,
         mutes: MuteList?,
         policy: PresentationPolicy,
         timeLimit: Duration,
         sleep: @escaping @Sendable (Duration) async throws -> Void,
-        log: Log?
+        log: Log
     ) {
-        self.continuation = continuation
+        self.channel = channel
         self.mutes = mutes
         self.policy = Mutex(policy)
         self.timeLimit = timeLimit
@@ -312,30 +381,33 @@ private final class Responder: NotificationSchedulerDelegate {
         self.policy.withLock { $0 = policy }
     }
 
-    /// Ends the events: the loop over them finishes once it has had those already waiting.
+    /// Ends the events: a loop over them finishes once it has had those already waiting.
     func finish() {
-        continuation.finish()
+        channel.finish()
     }
 
     func presentation(for notification: DeliveredNotification) async -> ForegroundPresentation {
-        if let thread = notification.content.threadIdentifier, mutes?.isMuted(thread) == true {
-            log?.debug("Showed nothing for \(redacted: notification.id): its thread is muted")
+        let effect = mutes?.effect(on: notification.content) ?? .deliver
+        if effect == .holdBack {
+            log.debug("Showed nothing for \(redacted: notification.id): its thread is muted")
             return []
         }
         let policy = self.policy.withLock { $0 }
-        return await policy.presentation(for: notification)
+        let presentation = await policy.presentation(for: notification)
+        // Quiet: in the notification list, counted in the badge, but without a banner or a sound.
+        return effect == .quiet ? presentation.intersection([.list, .badge]) : presentation
     }
 
     func handle(_ event: NotificationEvent) async {
         guard let event = event.normalized() else {
-            log?.debug("Ignored a text action sent empty")
+            log.debug("Ignored a text action sent empty")
             return
         }
         let handling = EventHandling()
-        guard case .enqueued = continuation.yield(EventDelivery(event: event, handling: handling)) else {
+        guard channel.send(EventDelivery(event: event, handling: handling)) else {
             return
         }
-        log?.debug("Received an event: \(public: event.kind)")
+        log.debug("Received an event: \(public: event.kind)")
         let timer = Task { [sleep, timeLimit, log] in
             do {
                 try await sleep(timeLimit)
@@ -343,7 +415,7 @@ private final class Responder: NotificationSchedulerDelegate {
                 return
             }
             if handling.finish() {
-                log?.warning("Told the system an event was handled: the time limit ran out before the app was done")
+                log.warning("Told the system an event was handled: the time limit ran out before the app was done")
             }
         }
         await handling.wait()

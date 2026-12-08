@@ -51,6 +51,21 @@ extension NotificationTrigger {
         }
     }
 
+    /// When it delivers its notification, scheduled at `date`; nil when it delivers more than once, or when the
+    /// person's calendar decides, as for ``calendar(matching:repeats:)``.
+    func deliveryDate(scheduledAt date: Date) -> Date? {
+        switch self {
+        case .immediately:
+            date
+        case .after(let interval, let repeats):
+            repeats ? nil : date.addingTimeInterval(max(interval.timeInterval, 0))
+        case .date(let deliveryDate):
+            max(deliveryDate, date)
+        case .calendar:
+            nil
+        }
+    }
+
     /// Whether it delivers as soon as it's scheduled at `now`: immediately, after no time at all, or at a date that
     /// has passed.
     func isDue(at now: Date) -> Bool {

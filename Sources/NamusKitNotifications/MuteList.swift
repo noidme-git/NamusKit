@@ -3,11 +3,14 @@ import Foundation
 import NamusKitCore
 import Synchronization
 
-/// Threads whose notifications the person has muted, each until a date or until they unmute it.
+/// Threads whose notifications the person has muted, each until a date or until they unmute it, and what a mute does
+/// to the notifications in them.
 ///
-/// A ``Notifier`` given the list schedules nothing in a muted thread and shows nothing for one that arrives while the
-/// app is in the foreground, and a ``PushContentModifier`` given it delivers a muted thread's pushes quietly. Threads
-/// are the ``NotificationContent/threadIdentifier`` of the notifications.
+/// Threads are the ``NotificationContent/threadIdentifier`` of the notifications. The list's ``MutePolicy`` decides
+/// what a mute does to each notification in a muted thread: by default it holds the notification back, lets a
+/// time-sensitive one through, and never silences a critical one. A ``Notifier`` given the list follows the policy for
+/// what it schedules and for what arrives while the app is in the foreground, and a ``PushContentModifier`` given it
+/// for pushes.
 ///
 /// ```swift
 /// let mutes = MuteList(store: UserDefaultsKeyValueStore(suiteName: "group.com.example.app")!)
@@ -19,12 +22,15 @@ import Synchronization
 /// store reads as empty, as the system's defaults can in a process started before the device's first unlock after a
 /// restart. Keys hold a hash of the thread identifier, not the identifier itself; a hash isn't encryption, so give the
 /// list a store that encrypts when the identifiers are guessable and private. Give the app and its notification
-/// service extension the same store, such as an app group's defaults, to share the list.
+/// service extension the same store, such as an app group's defaults, and the same policy, to share the list.
 public final class MuteList: Sendable {
+    /// Decides what a mute does to a notification in a muted thread.
+    public let policy: MutePolicy
+
     private let store: any KeyValueStore
     private let key: String
     private let now: @Sendable () -> Date
-    private let log: Log?
+    private let log: Log
     /// Serialises changes to the index, which is read, changed and saved whole.
     private let indexLock = Mutex(())
 
@@ -33,14 +39,19 @@ public final class MuteList: Sendable {
     /// - Parameters:
     ///   - store: Where the mutes are saved.
     ///   - key: The prefix of the keys the mutes are saved under.
+    ///   - policy: What a mute does to a notification in a muted thread; ``MutePolicy/standard`` by default.
     ///   - now: The clock that says whether a mute has ended.
-    ///   - log: Where the list notes what it does, without thread identifiers.
+    ///   - log: Where the list notes what it does, with thread identifiers redacted.
     public init(
         store: any KeyValueStore,
         key: String = "notifications.mutes",
+        policy: MutePolicy = .standard,
         now: @escaping @Sendable () -> Date = { Date() },
-        log: Log? = nil
+        log: Log = .disabled
     ) {
+        var log = log
+        log.category = "notification-mutes"
+        self.policy = policy
         self.store = store
         self.key = key
         self.now = now
@@ -59,7 +70,7 @@ public final class MuteList: Sendable {
             store.save(Self.encode(end), to: entryKey(for: digest))
             changeIndex { $0.insert(digest) }
         }
-        log?.debug("Muted \(redacted: thread)")
+        log.debug("Muted \(redacted: thread)")
     }
 
     /// Unmutes `thread`. Does nothing when it isn't muted.
@@ -69,7 +80,7 @@ public final class MuteList: Sendable {
             store.remove(entryKey(for: digest))
             changeIndex { $0.remove(digest) }
         }
-        log?.debug("Unmuted \(redacted: thread)")
+        log.debug("Unmuted \(redacted: thread)")
     }
 
     /// Whether `thread` is muted now.
@@ -95,6 +106,21 @@ public final class MuteList: Sendable {
         return nil
     }
 
+    /// What the mutes do now to a notification with `content`: ``MutePolicy/Effect/deliver`` when its thread isn't
+    /// muted, and otherwise what the ``policy`` decides.
+    ///
+    /// Use it for what the app shows or plays itself, such as an in-app banner, so the app treats a mute as its
+    /// notifications do.
+    public func effect(on content: NotificationContent) -> MutePolicy.Effect {
+        activeMute(on: content)?.effect ?? .deliver
+    }
+
+    /// The mute on `content`'s thread now, if there's one: what it does to the content, and when it ends.
+    func activeMute(on content: NotificationContent) -> (effect: MutePolicy.Effect, end: Date)? {
+        guard let thread = content.threadIdentifier, let end = muteEnd(for: thread) else { return nil }
+        return (policy.effect(on: content), end)
+    }
+
     private func loadEnd(_ entryKey: String) -> Date? {
         store.load(entryKey).flatMap(Self.decode)
     }
@@ -107,7 +133,7 @@ public final class MuteList: Sendable {
             }
             store.remove(indexKey)
         }
-        log?.info("Unmuted every thread")
+        log.info("Unmuted every thread")
     }
 
     /// Adds the list's step to a data wipe: it unmutes every thread and removes what the list saved.

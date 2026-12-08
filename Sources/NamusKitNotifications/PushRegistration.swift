@@ -23,6 +23,10 @@ import NamusKitCore
 /// An upload that fails is tried again the next time the token is handed in, or when you call ``uploadIfNeeded()``,
 /// such as once the network is back. The registration saves a hash of the token it last uploaded, never the token,
 /// and logs tokens only redacted.
+///
+/// The saved hash tells a launch whether an earlier one uploaded the first token handed in. After that, the
+/// registration goes by what it uploaded itself, so a store that doesn't keep what's saved, such as one protected
+/// while the device is locked, costs at most one upload of a token per launch.
 public actor PushRegistration {
     /// The latest device token handed in, as lowercase hex; nil until one is.
     public private(set) var deviceToken: String?
@@ -30,11 +34,21 @@ public actor PushRegistration {
     private let upload: @Sendable (String) async throws -> Void
     private let store: any KeyValueStore
     private let key: String
-    private let log: Log?
+    private let log: Log
     /// The upload under way, which other calls join or wait for.
     private var uploading: (token: String, task: Task<Void, any Error>)?
+    /// Which token the server has, as far as this launch knows.
+    private var uploaded = UploadedToken.unknown
     /// Counts wipes and forgets, so an upload that finishes after one doesn't note its token as uploaded.
     private var resets = 0
+
+    /// Which token the server has, as far as a launch knows.
+    private enum UploadedToken: Equatable {
+        /// Not asked yet: the saved hash says whether an earlier launch uploaded the first token handed in.
+        case unknown
+        /// This token, as uploaded in this launch or an earlier one; nil for none the registration can name.
+        case known(String?)
+    }
 
     /// Creates a registration.
     ///
@@ -47,9 +61,11 @@ public actor PushRegistration {
     public init(
         store: any KeyValueStore,
         key: String = "notifications.device-token",
-        log: Log? = nil,
+        log: Log = .disabled,
         upload: @escaping @Sendable (_ deviceToken: String) async throws -> Void
     ) {
+        var log = log
+        log.category = "push-registration"
         self.store = store
         self.key = key
         self.log = log
@@ -64,13 +80,13 @@ public actor PushRegistration {
     /// - Throws: What the uploader threw, when the upload failed.
     public func update(deviceToken token: Data) async throws {
         guard !token.isEmpty else {
-            log?.warning("Ignored an empty device token")
+            log.warning("Ignored an empty device token")
             return
         }
         let hex = Self.hex(token)
         if hex != deviceToken {
             deviceToken = hex
-            log?.debug("Got the device token \(redacted: hex)")
+            log.debug("Got the device token \(redacted: hex)")
         }
         try await uploadIfNeeded()
     }
@@ -80,9 +96,11 @@ public actor PushRegistration {
     /// When an upload of the same token is under way, this waits for it instead of uploading again. When the token
     /// changed during an upload, the newer one is uploaded after it.
     ///
-    /// - Throws: What the uploader threw, when the upload failed.
+    /// - Throws: What the uploader threw, when the upload failed, and `CancellationError` when the calling task is
+    ///   cancelled before an upload starts.
     public func uploadIfNeeded() async throws {
         while let token = deviceToken, !isUploaded(token) {
+            try Task.checkCancellation()
             if let uploading {
                 if uploading.token == token {
                     try await uploading.task.value
@@ -102,6 +120,7 @@ public actor PushRegistration {
     /// when the server has lost it, or the person signed in to another account.
     public func forgetUploadedToken() {
         resets += 1
+        uploaded = .known(nil)
         store.remove(key)
     }
 
@@ -122,22 +141,29 @@ public actor PushRegistration {
             try await upload(token)
         } catch {
             uploading = nil
-            log?.warning("Couldn't upload the device token \(redacted: token): \(error)")
+            log.warning("Couldn't upload the device token \(redacted: token): \(error)")
             throw error
         }
         uploading = nil
         guard resets == resetsBefore else { return }
+        uploaded = .known(token)
         store.save(Self.digest(of: token), to: key)
-        log?.info("Uploaded the device token \(redacted: token)")
+        log.info("Uploaded the device token \(redacted: token)")
     }
 
+    /// Whether the server has `token`. Only for the first token handed in is the saved hash asked, since a store that
+    /// doesn't keep what's saved would otherwise hide every upload.
     private func isUploaded(_ token: String) -> Bool {
-        store.load(key) == Self.digest(of: token)
+        if uploaded == .unknown {
+            uploaded = .known(store.load(key) == Self.digest(of: token) ? token : nil)
+        }
+        return uploaded == .known(token)
     }
 
     private func removeAll() {
         resets += 1
         deviceToken = nil
+        uploaded = .known(nil)
         store.remove(key)
     }
 

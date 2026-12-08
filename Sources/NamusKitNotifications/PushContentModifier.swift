@@ -32,12 +32,15 @@ import UserNotifications
 /// throws, the push shows as it came. When the system's time runs out first, about 30 seconds after the push arrived,
 /// the push shows as it came, and what your code returns later is ignored.
 ///
-/// Given a ``MuteList``, a push in a muted thread is delivered quietly, without a sound, to the notification list
-/// only: an extension can't stop a push from being shown without an entitlement from Apple.
+/// Given a ``MuteList``, a push in a muted thread is delivered as the list's ``MutePolicy`` decides: as usual, or
+/// quietly, without a sound, to the notification list only. A push the policy holds back arrives quietly too: an
+/// extension can't stop a push from being shown without an entitlement from Apple. The policy never silences a
+/// critical push, and by default lets a time-sensitive one through. Give the extension's list the same store and
+/// policy as the app's.
 public final class PushContentModifier: Sendable {
     private let modification: @Sendable (NotificationRequest) async throws -> NotificationContent?
     private let mutes: MuteList?
-    private let log: Log?
+    private let log: Log
     private let state = Mutex(State())
 
     private struct State {
@@ -48,15 +51,17 @@ public final class PushContentModifier: Sendable {
     /// Creates a modifier.
     ///
     /// - Parameters:
-    ///   - mutes: The threads the person has muted, whose pushes are delivered quietly; nil for none.
+    ///   - mutes: The threads the person has muted, and what a mute does to their pushes; nil for none.
     ///   - log: Where the modifier notes failures and timeouts, never any text from a push.
     ///   - modify: Your change to a push: given the push as it came, it returns the content to show instead, or nil
     ///     to show it as it came.
     public init(
         mutes: MuteList? = nil,
-        log: Log? = nil,
+        log: Log = .disabled,
         modify: @escaping @Sendable (_ push: NotificationRequest) async throws -> NotificationContent?
     ) {
+        var log = log
+        log.category = "push-content"
         self.modification = modify
         self.mutes = mutes
         self.log = log
@@ -79,7 +84,7 @@ public final class PushContentModifier: Sendable {
             session.expire()
         }
         if !expiring.isEmpty {
-            log?.notice("Showed \(expiring.count) pushes as they came: the time to change them ran out")
+            log.notice("Showed \(expiring.count) pushes as they came: the time to change them ran out")
         }
     }
 
@@ -106,7 +111,7 @@ public final class PushContentModifier: Sendable {
             do {
                 changed = try await modification(push)
             } catch {
-                log?.warning("Showed a push as it came: changing it failed with \(error)")
+                log.warning("Showed a push as it came: changing it failed with \(error)")
                 changed = nil
             }
             session.finish(with: changed)
@@ -157,12 +162,13 @@ private final class Session: Sendable {
         handler?.call(content(showing: changed ?? snapshot))
     }
 
-    /// The push's content showing `shown`: quietly when its thread is muted, and as it came when nothing changed.
+    /// The push's content showing `shown`: quietly when a mute on its thread doesn't let it through as usual, and as
+    /// it came when nothing changed.
     private func content(showing shown: NotificationContent) -> UNNotificationContent {
         var shown = shown
-        if let thread = shown.threadIdentifier, mutes?.isMuted(thread) == true {
-            shown.sound = nil
-            shown.interruptionLevel = .passive
+        if let mutes, mutes.effect(on: shown) != .deliver {
+            // Quiet, or held back: an extension can't hold a push back, so it arrives quietly.
+            shown = shown.quieted
         }
         guard shown != snapshot,
               let content = original.object.mutableCopy() as? UNMutableNotificationContent else {
