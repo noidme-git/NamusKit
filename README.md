@@ -53,6 +53,12 @@ Kits ready on `main`:
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
+- **NamusKitNotifications** (Domain): local notifications on `UserNotifications`: content, triggers, categories
+  and actions as values; a notifier that asks permission, schedules, replaces and removes notifications, sets the
+  badge and turns taps, actions and text replies into events or per-category handlers; a mute list kept per thread
+  until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
+  it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
+  in-memory scheduler for tests.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
