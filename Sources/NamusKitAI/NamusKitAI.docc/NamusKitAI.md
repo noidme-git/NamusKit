@@ -11,12 +11,20 @@ operating system, which runs on the device so prompts and responses never leave 
 
 Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a session past the
 model's context size or a language the model doesn't support. None of them carries prompt or response text.
+``AIError/isRetryable`` says whether asking again might help, and ``AIError/retryAfter`` how long to wait when the
+system said.
 
 ## Getting started
 
 ### Check that the model can respond
 
+Import Foundation Models beside the kit. The kit works with Foundation Models' own `@Generable`, `@Guide`, `Tool` and
+`GeneratedContent`, and doesn't import them for you.
+
 ```swift
+import FoundationModels
+import NamusKitAI
+
 let model: any GenerativeModel = OnDeviceModel()
 
 switch await model.availability {
@@ -94,7 +102,8 @@ a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
 ### Fill prompts safely
 
 ``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, puts values in
-without reading them as template text, removes control characters, and can cut long values.
+without reading them as template text, removes the characters that hide text or change how it reads, and can cut long
+values.
 
 ```swift
 let summary = try PromptTemplate("Summarise this message in one sentence:\n\n{{message}}", maximumValueLength: 2_000)
