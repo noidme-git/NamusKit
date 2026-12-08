@@ -113,7 +113,7 @@ extension Filter {
             object["until"] = .number(Double(UnsignedEvent.timestamp(of: until)))
         }
         if let limit {
-            object["limit"] = .number(Double(max(0, min(limit, UnsignedEvent.maximumTimestamp))))
+            object["limit"] = .number(Double(max(0, min(limit, JSONValue.largestExactInteger))))
         }
         return .object(object)
     }

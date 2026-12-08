@@ -164,6 +164,10 @@ struct EventTests {
             == ["p", bob.publicKey.hexEncodedString(), "wss://relay.example.com"])
         #expect(Event.Tag.event(id).fields == ["e", id.hexEncodedString()])
         #expect(Event.Tag.expiration(fixedNow.addingTimeInterval(0.5)).fields == ["expiration", "1700000000"])
+        // Dates out of range, or not finite, are kept within the range event dates have, never a crash.
+        #expect(Event.Tag.expiration(Date(timeIntervalSince1970: -5)).value == "0")
+        #expect(Event.Tag.expiration(Date(timeIntervalSince1970: .infinity)).value == "9007199254740991")
+        #expect(Event.Tag.expiration(Date(timeIntervalSince1970: .nan)).value == "0")
         #expect(Event.Tag("d").value == nil)
         #expect(throws: NostrError.malformedEvent) {
             try Event.Tag(fields: [])

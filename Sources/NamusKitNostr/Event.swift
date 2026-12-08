@@ -157,7 +157,7 @@ extension UnsignedEvent {
     init(fields object: [String: JSONValue]) throws(NostrError) {
         guard case .string(let authorText)? = object["pubkey"],
               case .number(let createdAt)? = object["created_at"],
-              let timestamp = Int(exactly: createdAt), (0...Self.maximumTimestamp).contains(timestamp),
+              let timestamp = Int(exactly: createdAt), (0...JSONValue.largestExactInteger).contains(timestamp),
               case .number(let kindNumber)? = object["kind"],
               let kind = Int(exactly: kindNumber), Event.Kind.validRange.contains(kind),
               case .array(let tagValues)? = object["tags"],
@@ -220,6 +220,10 @@ extension UnsignedEvent: Codable {
 }
 
 extension JSONValue {
+    /// The largest whole number a JSON number carries exactly, 2⁵³ − 1: the bound of every timestamp and count this
+    /// kit writes.
+    static let largestExactInteger = (1 << 53) - 1
+
     /// `value` as compact JSON with sorted keys. Only values this kit builds come here, whose numbers are whole and
     /// within ±2⁵³, so encoding can't fail.
     static func encodedCanonically(_ value: JSONValue) -> Data {

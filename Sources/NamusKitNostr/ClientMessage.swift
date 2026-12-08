@@ -44,7 +44,9 @@ public enum ClientMessage: Sendable, Hashable {
             self = .request(subscriptionID: id, filters: filters)
         case "CLOSE":
             guard fields.count == 1 else { throw .malformedMessage }
-            self = .close(subscriptionID: try MessageFields.string(fields[0]))
+            let id = try MessageFields.string(fields[0])
+            try SubscriptionID.validate(id)
+            self = .close(subscriptionID: id)
         case "AUTH":
             guard fields.count == 1 else { throw .malformedMessage }
             self = .authentication(try Event(json: fields[0]))

@@ -39,9 +39,9 @@ extension Relay {
         let writing = Task { [connection] in
             do throws(RealtimeError) {
                 try await connection.send(.text(text))
-                await self.noteWritten(event)
+                self.noteWritten(event)
             } catch {
-                await self.resolve(event.id, token: token, with: .failed(error))
+                self.resolve(event.id, token: token, with: .failed(error))
             }
         }
         let timer = Task { [sleep, configuration] in
@@ -50,7 +50,7 @@ extension Relay {
             } catch {
                 return
             }
-            await self.resolve(event.id, token: token, with: .timedOut)
+            self.resolve(event.id, token: token, with: .timedOut)
         }
         publications[event.id, default: PendingPublication(event: event)].waiters[token] = PublicationWaiter(
             continuation: continuation,

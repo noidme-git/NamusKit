@@ -127,6 +127,15 @@ struct MessageTests {
         }
     }
 
+    @Test func aCloseNeedsAValidID() {
+        #expect(throws: NostrError.invalidSubscriptionID) {
+            try ClientMessage(parsing: #"["CLOSE",""]"#)
+        }
+        #expect(throws: NostrError.invalidSubscriptionID) {
+            try ClientMessage(parsing: #"["CLOSE","\#(String(repeating: "x", count: 65))"]"#)
+        }
+    }
+
     // MARK: - Reasons
 
     @Test(arguments: [

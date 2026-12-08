@@ -87,14 +87,12 @@ public struct UnsignedEvent: Sendable, Hashable {
         return JSONValue.encodedCanonically(value)
     }
 
-    /// The latest time a timestamp may stand for: the largest whole number a JSON number carries exactly.
-    static let maximumTimestamp = (1 << 53) - 1
-
-    /// `date` in whole seconds since 1970, rounded down, and kept between 1970 and ``maximumTimestamp``.
+    /// `date` in whole seconds since 1970, rounded down, and kept between 1970 and the latest time a JSON number
+    /// carries exactly, ``JSONValue/largestExactInteger``. A date that isn't finite gives one of the two ends.
     static func timestamp(of date: Date) -> Int {
         let seconds = date.timeIntervalSince1970.rounded(.down)
         guard seconds > 0 else { return 0 }
-        guard seconds < Double(maximumTimestamp) else { return maximumTimestamp }
+        guard seconds < Double(JSONValue.largestExactInteger) else { return JSONValue.largestExactInteger }
         return Int(seconds)
     }
 }
