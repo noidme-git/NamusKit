@@ -196,7 +196,7 @@ struct OnDeviceSession: ModelSession {
     ///   - error: What a response failed with.
     ///   - availability: The model's availability, read only when the framework says the model's assets are missing.
     ///   - logSink: Where to record the failure, if anywhere.
-    ///   - now: The time to date the entry with.
+    ///   - now: The time, to date the entry and to say how long a rate limit lasts.
     /// - Returns: The kit's error.
     static func failure(
         from error: any Error,
@@ -204,7 +204,7 @@ struct OnDeviceSession: ModelSession {
         logSink: (any LogSink)?,
         now: () -> Date
     ) -> AIError {
-        let failure = AIError(foundationModelsError: error, availability: availability)
+        let failure = AIError(foundationModelsError: error, availability: availability, now: now)
         if let logSink, !(error is AIError), failure != .cancelled {
             logSink.record(LogEntry(
                 level: .warning,

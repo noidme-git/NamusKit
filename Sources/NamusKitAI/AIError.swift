@@ -15,7 +15,9 @@ public enum AIError: Error, Sendable, Hashable {
     /// context size. Start a new session with less in it.
     case contextSizeExceeded
     /// The system is limiting how often the app may use the model, for example while the app is in the background.
-    case rateLimited
+    ///
+    /// `retryAfter` is how long until the limit resets, when the system says, and nil when it doesn't.
+    case rateLimited(retryAfter: Duration?)
     /// The session is still responding to an earlier prompt. A session takes one prompt at a time.
     case busy
     /// The model didn't finish in time.
@@ -55,6 +57,15 @@ public enum AIError: Error, Sendable, Hashable {
              .toolFailed, .invalidTemplate, .missingValue, .unexpectedValue, .cancelled:
             false
         }
+    }
+
+    /// How long to wait before making the request again, when the system said: the wait of
+    /// ``rateLimited(retryAfter:)``, and nil for every other error.
+    public var retryAfter: Duration? {
+        guard case .rateLimited(let retryAfter) = self else {
+            return nil
+        }
+        return retryAfter
     }
 }
 

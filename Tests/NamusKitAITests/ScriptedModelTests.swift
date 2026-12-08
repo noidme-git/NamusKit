@@ -45,11 +45,25 @@ struct ScriptedRepliesTests {
     }
 
     /// A scripted failure fails the request with that error.
-    @Test(arguments: [AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded, .rateLimited])
+    @Test(arguments: [
+        AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded,
+        .rateLimited(retryAfter: .seconds(30))
+    ])
     func aScriptedFailureFailsTheRequest(_ error: AIError) async {
         let session = ScriptedModel(replies: [.failure(error)]).makeSession()
         await #expect(throws: error) {
             try await session.respond(to: "x")
+        }
+    }
+
+    /// A scripted rate limit says how long to wait, as the real model's does.
+    @Test func aScriptedRateLimitSaysHowLongToWait() async {
+        let session = ScriptedModel(replies: [.failure(.rateLimited(retryAfter: .seconds(30)))]).makeSession()
+        do {
+            _ = try await session.respond(to: "x")
+            Issue.record("The request succeeded.")
+        } catch {
+            #expect(error.retryAfter == .seconds(30))
         }
     }
 
