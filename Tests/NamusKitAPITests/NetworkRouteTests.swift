@@ -61,39 +61,83 @@ struct NetworkRouteTests {
 }
 
 struct RedirectGuardTests {
-    /// Follows a redirect from `source` to `target` with a request carrying credentials and one other header.
+    /// Fields that say who asks, or that only the original server should see.
+    static let identifyingFields = [
+        "Authorization": "Bearer secret",
+        "Proxy-Authorization": "Basic proxy",
+        "Cookie": "session=1",
+        "X-Api-Key": "key-456",
+        "X-Signature": "sig-123",
+        "X-Trace": "1"
+    ]
+
+    /// Fields that describe the content asked for.
+    static let contentFields = [
+        "Accept": "application/json",
+        "Accept-Language": "en",
+        "Content-Type": "application/json",
+        "User-Agent": "Example/1.0",
+        "Range": "bytes=0-99",
+        "If-None-Match": "\"v1\""
+    ]
+
+    /// Follows a redirect from `source` to `target` with a request carrying both kinds of fields.
     func redirect(from source: String, to target: String) throws -> URLRequest? {
         var request = URLRequest(url: try #require(URL(string: target)))
-        request.setValue("Bearer secret", forHTTPHeaderField: "Authorization")
-        request.setValue("Basic proxy", forHTTPHeaderField: "Proxy-Authorization")
-        request.setValue("session=1", forHTTPHeaderField: "Cookie")
-        request.setValue("1", forHTTPHeaderField: "X-Trace")
+        for (field, value) in Self.identifyingFields.merging(Self.contentFields, uniquingKeysWith: { $1 }) {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
         return RedirectGuard.redirect(request, from: URL(string: source))
     }
 
-    @Test func aRedirectWithinTheOriginKeepsItsCredentials() throws {
+    @Test func aRedirectWithinTheOriginKeepsEveryField() throws {
         let target = "https://API.example.com:443/v1/b"
         let followed = try #require(try redirect(from: "https://api.example.com/v1/a", to: target))
-        #expect(followed.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
-        #expect(followed.value(forHTTPHeaderField: "Cookie") == "session=1")
+        for (field, value) in Self.identifyingFields.merging(Self.contentFields, uniquingKeysWith: { $1 }) {
+            #expect(followed.value(forHTTPHeaderField: field) == value)
+        }
     }
 
     @Test(arguments: ["https://cdn.example.com/file", "https://api.example.com:8443/v1/b", "https://other.example/x"])
-    func aRedirectToAnotherOriginDropsItsCredentials(target: String) throws {
+    func aRedirectToAnotherOriginKeepsOnlyTheFieldsThatDescribeTheContent(target: String) throws {
         let followed = try #require(try redirect(from: "https://api.example.com/v1/a", to: target))
         #expect(followed.url?.absoluteString == target)
-        #expect(followed.value(forHTTPHeaderField: "Authorization") == nil)
-        #expect(followed.value(forHTTPHeaderField: "Proxy-Authorization") == nil)
-        #expect(followed.value(forHTTPHeaderField: "Cookie") == nil)
-        #expect(followed.value(forHTTPHeaderField: "X-Trace") == "1")
+        for field in Self.identifyingFields.keys {
+            #expect(followed.value(forHTTPHeaderField: field) == nil, "\(field) went to another origin")
+        }
+        for (field, value) in Self.contentFields {
+            #expect(followed.value(forHTTPHeaderField: field) == value)
+        }
     }
 
     @Test func aRedirectFromHTTPSToHTTPIsntFollowed() throws {
         #expect(try redirect(from: "https://api.example.com/a", to: "http://api.example.com/a") == nil)
     }
 
-    @Test func anUpgradeToHTTPSIsFollowedWithoutCredentials() throws {
+    @Test func anUpgradeToHTTPSIsFollowedAsAnotherOrigin() throws {
         let followed = try #require(try redirect(from: "http://api.example.com/a", to: "https://api.example.com/a"))
         #expect(followed.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(followed.value(forHTTPHeaderField: "Accept") == "application/json")
+    }
+
+    @Test func theSessionsDelegateAsksTheGuard() async throws {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let source = try #require(URL(string: "https://api.example.com/a"))
+        let task = session.dataTask(with: source)
+        let response = try #require(HTTPURLResponse(
+            url: source,
+            statusCode: 302,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Location": "http://api.example.com/a"]
+        ))
+        let downgrade = URLRequest(url: try #require(URL(string: "http://api.example.com/a")))
+        let followed = await RedirectGuard().urlSession(
+            session,
+            task: task,
+            willPerformHTTPRedirection: response,
+            newRequest: downgrade
+        )
+        #expect(followed == nil)
     }
 }

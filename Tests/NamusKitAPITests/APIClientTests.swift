@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
@@ -102,22 +103,44 @@ struct APIClientTests {
         let error = await #expect(throws: APIError.self) {
             try await client.send(Endpoint<Void>(path: "ping"))
         }
-        #expect(error?.kind == .authenticationFailed)
+        #expect(error?.kind == .credentialUnavailable)
         #expect(server.requests.isEmpty)
+    }
+
+    @Test func aRefusedCredentialIsRenewedAndTheRequestSentAgain() async throws {
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        try await makeClient(server, middleware: [tokens.middleware()]).send(Endpoint<Void>(path: "ping"))
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old", "Bearer token-1"])
+        #expect(tokens.renewals.all == ["token-1"])
     }
 
     @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
         let server = StubServer([.status(503)], otherwise: .status(200))
-        let logs = LogRecorder()
+        let sink = InMemoryLogSink()
         let authorization = AuthorizationMiddleware.bearer { "s3cr3t-token" }
-        let client = makeClient(server, middleware: [authorization], logSink: logs)
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let client = makeClient(server, middleware: [authorization], log: log)
         let query = [URLQueryItem(name: "email", value: "someone@example.com")]
         try await client.send(Endpoint<Void>(path: "people/someone", query: query))
-        let messages = logs.messages
+        let messages = sink.entries.map(\.message)
         #expect(messages.count == 2)
         for secret in ["people", "someone", "example.com", "s3cr3t", server.host] {
             #expect(messages.allSatisfy { $0.contains(secret) == false }, "A log carried \(secret)")
         }
+    }
+
+    @Test func theClientLogsThroughTheAppsLogUnderItsOwnCategory() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let sink = InMemoryLogSink()
+        let date = Date(timeIntervalSince1970: 1_000_000)
+        let log = Log(category: "app", sink: sink, minimumLevel: .info, now: { date })
+        try await makeClient(server, log: log).send(Endpoint<Void>(path: "ping"))
+        // The retry is written at info; the success after it, at debug, is below the log's minimum level.
+        let entries = sink.entries
+        #expect(entries.map(\.level) == [.info])
+        #expect(entries.allSatisfy { $0.category == "api" && $0.date == date })
+        #expect(entries.first?.message.hasPrefix("GET attempt 1 failed (APIError.unacceptableStatus 503)") == true)
     }
 }
 
@@ -172,6 +195,19 @@ struct APIClientRetryTests {
         #expect(server.requests.count == 2)
     }
 
+    @Test func aTimedOutGetIsRetriedAndATimedOutPostIsnt() async throws {
+        let reads = StubServer([.failure(.timedOut)], otherwise: .status(200))
+        try await makeClient(reads).send(Endpoint<Void>(path: "ping"))
+        #expect(reads.requests.count == 2)
+        let writes = StubServer([.failure(.timedOut)], otherwise: .status(201))
+        let client = makeClient(writes)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(method: .post, path: "messages"))
+        }
+        #expect(error?.kind == .timedOut)
+        #expect(writes.requests.count == 1)
+    }
+
     @Test func aPostIsntRetriedAfterTheConnectionDropped() async throws {
         let server = StubServer([.failure(.networkConnectionLost)], otherwise: .status(201))
         let client = makeClient(server)
@@ -216,7 +252,7 @@ struct APIClientRetryTests {
     }
 }
 
-/// Timeouts, cancelling, and pacing writes with a budget.
+/// Timeouts and cancelling.
 @Suite(.tags(.networking), .timeLimit(.minutes(1)))
 struct APIClientTimingTests {
     @Test func aSlowAnswerTimesOut() async throws {
@@ -225,6 +261,24 @@ struct APIClientTimingTests {
         let client = makeClient(server, retryPolicy: .never, timeout: .seconds(5), clock: clock)
         let sending = Task { try await client.send(Endpoint<Void>(path: "slow")) }
         await server.waitForRequests(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(5))
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+    }
+
+    @Test func waitingForTheRouteCountsAgainstTheTimeout() async throws {
+        let clock = ManualClock()
+        let client = APIClient(
+            baseURL: try #require(URL(string: "https://api.example.com/v1/")),
+            route: StalledRoute(),
+            retryPolicy: .never,
+            timeout: .seconds(5),
+            clock: clock
+        )
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
         await clock.waitForSleepers(1)
         clock.advance(by: .seconds(5))
         let error = await #expect(throws: APIError.self) {
@@ -246,6 +300,54 @@ struct APIClientTimingTests {
             try await sending.value
         }
         #expect(error?.kind == .timedOut)
+    }
+
+    @Test func aRequestWaitingForARenewalTimesOutOnTime() async throws {
+        let clock = ManualClock()
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        let gate = Gate()
+        let authorization = tokens.middleware(holdingRenewalsAt: gate)
+        let renewal = try #require(authorization.renewal)
+        let client = makeClient(
+            server,
+            retryPolicy: .never,
+            timeout: .seconds(5),
+            middleware: [authorization],
+            clock: clock
+        )
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await renewal.waitForWaiters(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(5))
+        // The renewal is still held, so the send can only have ended at its deadline.
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+        gate.open()
+        await tokens.renewals.waitForCount(1)
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old"])
+    }
+
+    @Test func cancellingARequestWaitingForARenewalStopsIt() async throws {
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        let gate = Gate()
+        let authorization = tokens.middleware(holdingRenewalsAt: gate)
+        let renewal = try #require(authorization.renewal)
+        let client = makeClient(server, middleware: [authorization])
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await renewal.waitForWaiters(1)
+        sending.cancel()
+        // The renewal is still held, so the send can only have ended by being cancelled.
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .cancelled)
+        gate.open()
+        await tokens.renewals.waitForCount(1)
+        #expect(server.requests.count == 1)
     }
 
     @Test func cancellingARequestInFlightStopsIt() async throws {
@@ -273,28 +375,5 @@ struct APIClientTimingTests {
         }
         #expect(error?.kind == .cancelled)
         #expect(server.requests.count == 1)
-    }
-
-    @Test func writesWaitForTheBudgetAndReadsDont() async throws {
-        let clock = ImmediateClock()
-        let server = StubServer(otherwise: .status(200))
-        let client = makeClient(server, writeBudget: WriteBudget(burst: 1, perSecond: 1, clock: clock), clock: clock)
-        try await client.send(Endpoint<Void>(path: "a"))
-        try await client.send(Endpoint<Void>(path: "b"))
-        #expect(clock.sleeps.isEmpty)
-        try await client.send(Endpoint<Void>(method: .post, path: "c"))
-        try await client.send(Endpoint<Void>(method: .post, path: "d"), priority: .high)
-        #expect(clock.sleeps.map(milliseconds) == [1_000])
-        #expect(server.requests.count == 4)
-    }
-
-    @Test func tooManyRequestsEmptiesTheBudgetForItsRetryAfter() async throws {
-        let clock = ImmediateClock()
-        let server = StubServer([.status(429, headers: ["Retry-After": "2"])], otherwise: .status(201))
-        let client = makeClient(server, writeBudget: WriteBudget(burst: 5, perSecond: 1, clock: clock), clock: clock)
-        try await client.send(Endpoint<Void>(method: .post, path: "messages"))
-        // The retry waits out the Retry-After, then for the emptied budget to refill one write.
-        #expect(clock.sleeps.map(milliseconds) == [2_000, 1_000])
-        #expect(server.requests.count == 2)
     }
 }

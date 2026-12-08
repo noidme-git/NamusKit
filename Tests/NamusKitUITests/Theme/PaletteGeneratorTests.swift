@@ -38,9 +38,25 @@ struct PaletteGeneratorTests {
     @Test("The neutral text colours are true greys", arguments: Appearance.allCases)
     func neutralGreys(appearance: Appearance) {
         let palette = Theme.standard.palette(for: appearance)
-        for grey in [palette.primaryText, palette.secondaryText, palette.tertiaryText] {
+        for grey in [palette.primaryText, palette.secondaryText, palette.icon, palette.outline] {
             #expect(grey.red == grey.green && grey.green == grey.blue, "\(grey) in \(appearance)")
         }
+    }
+
+    /// The edge of a control should be seen, but no heavier than it needs to be: a paler grey wouldn't read.
+    @Test("The outline is the palest grey that reads on every neutral surface", arguments: Appearance.allCases)
+    func palestOutline(appearance: Appearance) {
+        let palette = Theme.standard.palette(for: appearance)
+        let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedLargeText : .nonText
+        let surfaces = [
+            palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface, palette.fill
+        ]
+        #expect(requirement.isMet(by: palette.outline.lowestContrast(against: surfaces)))
+        // A step closer to the surfaces: lighter on light ones, darker on dark ones.
+        let outline = OKLCH(palette.outline)
+        let step = appearance.colorScheme == .dark ? -0.02 : 0.02
+        let paler = outline.with(lightness: outline.lightness + step).srgb
+        #expect(requirement.isMet(by: paler.lowestContrast(against: surfaces)) == false, "\(paler) in \(appearance)")
     }
 
     @Test("Every pair of the standard theme reads, in every appearance")
@@ -64,7 +80,7 @@ struct PaletteGeneratorTests {
     }
 
     @Test("An accent that already carries white text is kept exactly", arguments: [
-        0x0050A0, 0x8B0000, 0x1B5E20, 0x5B4BEB
+        0x0050A0, 0x8B0000, 0x1B5E20, 0x6B4FD8
     ] as [SRGBColor])
     func keepsAReadableAccent(accent: SRGBColor) throws {
         try #require(accent.contrastRatio(with: .white) >= 4.5 + PaletteGenerator.margin)
@@ -79,7 +95,7 @@ struct PaletteGeneratorTests {
         let ratio = fill.contrastRatio(with: .white)
         #expect(ratio >= 4.5)
         #expect(ratio < 4.8)
-        #expect(AccentSweep.hueDistance(OKLCH(fill).hue, OKLCH(SRGBColor(hex: 0x007AFF)).hue) < 0.05)
+        #expect(AccentSweep.hueDistance(OKLCH(fill).hue, OKLCH(Brand.standard.accent).hue) < 0.05)
     }
 
     @Test("A bright accent keeps its brightness and carries dark content", arguments: [
@@ -122,7 +138,7 @@ struct PaletteGeneratorTests {
             for surface in surfaces + [palette.fill] {
                 #expect(palette.secondaryText.contrastRatio(with: surface) >= 7)
                 #expect(palette.accent.text.contrastRatio(with: surface) >= 7)
-                #expect(palette.tertiaryText.contrastRatio(with: surface) >= 4.5)
+                #expect(palette.icon.contrastRatio(with: surface) >= 4.5)
             }
             #expect(palette.accent.onFill.contrastRatio(with: palette.accent.fill) >= 7)
         }
@@ -133,7 +149,7 @@ struct PaletteGeneratorTests {
 
     @Test("Tinted surfaces carry the accent's hue; neutral ones don't depend on it")
     func tintedSurfaces() {
-        let violet = SRGBColor(hex: 0x5B4BEB)
+        let violet = SRGBColor(hex: 0x6B4FD8)
         let tinted = Theme(brand: Brand(accent: violet, tintsSurfaces: true))
         let neutral = Theme(brand: Brand(accent: violet))
         for appearance in [Appearance.light, .dark] {
@@ -167,7 +183,7 @@ struct PaletteGeneratorTests {
 
     @Test("The same brand always makes the same palettes")
     func deterministic() {
-        let brand = Brand(accent: 0x2E7D9A, tintsSurfaces: true)
+        let brand = Brand(accent: 0x1D7F8C, tintsSurfaces: true)
         for appearance in Appearance.allCases {
             #expect(Theme(brand: brand).palette(for: appearance) == Theme(brand: brand).palette(for: appearance))
         }

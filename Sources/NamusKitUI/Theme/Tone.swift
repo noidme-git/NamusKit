@@ -60,3 +60,32 @@ public struct ToneColors<Value> {
 extension ToneColors: Sendable where Value: Sendable {}
 extension ToneColors: Equatable where Value: Equatable {}
 extension ToneColors: Hashable where Value: Hashable {}
+
+/// One value for each tone.
+struct ToneValues<Value> {
+    var accent: Value
+    var success: Value
+    var warning: Value
+    var danger: Value
+
+    /// Makes the value for each tone.
+    init(_ make: (Tone) -> Value) {
+        accent = make(.accent)
+        success = make(.success)
+        warning = make(.warning)
+        danger = make(.danger)
+    }
+
+    /// The value for `tone`.
+    subscript(tone: Tone) -> Value {
+        switch tone {
+        case .accent: accent
+        case .success: success
+        case .warning: warning
+        case .danger: danger
+        }
+    }
+}
+
+extension ToneValues: Sendable where Value: Sendable {}
+extension ToneValues: Equatable where Value: Equatable {}

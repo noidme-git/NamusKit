@@ -24,7 +24,7 @@ struct ThemeEnvironmentTests {
     @Test("The nearest theme wins, and only below it")
     func nearestWins() {
         let outer = Theme(brand: Brand(accent: 0x84CC16))
-        let inner = Theme(brand: Brand(accent: 0x5B4BEB))
+        let inner = Theme(brand: Brand(accent: 0x6B4FD8))
         let outside = Probe()
         let inside = Probe()
         render(
@@ -40,7 +40,7 @@ struct ThemeEnvironmentTests {
 
     @Test("The theme reaches overlays and backgrounds")
     func reachesDecorations() {
-        let theme = Theme(brand: Brand(accent: 0x2E7D9A))
+        let theme = Theme(brand: Brand(accent: 0x1D7F8C))
         let overlay = Probe()
         let background = Probe()
         render(

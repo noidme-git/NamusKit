@@ -20,18 +20,19 @@ public protocol NetworkRoute: Sendable {
 /// while for its network to become ready before it gives up.
 public protocol PrivateRoute: NetworkRoute {}
 
-/// The direct route: requests go straight from the device, on an ephemeral session that keeps nothing between them.
+/// The direct route: requests go straight from the device, on an ephemeral session.
 ///
-/// The session stores no cookies, cache or credentials, so a server, or a proxy in front of it, can't tie one request
-/// to another by something the session kept. It doesn't wait for a network to appear: with none, a request fails at
-/// once, and the retry policy decides what happens next.
+/// The session keeps no cookies, cache or credentials between requests. It doesn't wait for a network to appear: with
+/// none, a request fails at once, and the retry policy decides what happens next.
 public final class DirectRoute: NetworkRoute {
     private let session: URLSession
 
     /// Creates a direct route with its own session.
     ///
-    /// - Parameter configure: Adjusts the session's configuration after the route has made it private: for example,
-    ///   to add `httpAdditionalHeaders` or, in tests, `protocolClasses`.
+    /// - Parameter configure: Adjusts the session's configuration after the route has set it to keep nothing: for
+    ///   example, to add `httpAdditionalHeaders` or, in tests, `protocolClasses`. The session sends those headers
+    ///   with every request, redirects to other servers included, so never put a credential in them: give it to a
+    ///   middleware such as ``AuthorizationMiddleware``.
     public init(configure: (URLSessionConfiguration) -> Void = { _ in }) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
@@ -94,12 +95,23 @@ public struct SwitchableRoute: NetworkRoute {
     }
 }
 
-/// Keeps credentials with the server they were meant for when an answer redirects a request.
+/// Keeps what a request carries for its server with that server when an answer redirects the request.
 ///
-/// Redirects within one origin are followed as they are. A redirect to another origin is followed without the
-/// `Authorization`, `Proxy-Authorization` and `Cookie` headers, as browsers do, and one from `https` to anything else
-/// isn't followed at all: its answer becomes the request's answer.
+/// A redirect within one origin is followed as it is. A redirect to another origin is followed with only the header
+/// fields in ``crossOriginFields``, which describe the content asked for, so credentials, cookies, signatures, keys
+/// and every other field the endpoint or a middleware set stay behind. A redirect from `https` to anything else isn't
+/// followed at all: its answer becomes the request's answer.
+///
+/// The session follows a redirect itself, without the middleware, so a credential or a signature can't be made
+/// again for the new origin: it's dropped instead.
 final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
+    /// The header fields a redirect to another origin keeps, in lowercase: they say what content is asked for and in
+    /// what form, never who asks for it.
+    static let crossOriginFields: Set<String> = [
+        "accept", "accept-encoding", "accept-language", "content-encoding", "content-language", "content-type",
+        "if-match", "if-modified-since", "if-none-match", "if-range", "if-unmodified-since", "range", "user-agent"
+    ]
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
@@ -118,11 +130,12 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         if Origin(source) == Origin(target) {
             return request
         }
-        var request = request
-        for field in ["Authorization", "Proxy-Authorization", "Cookie"] {
-            request.setValue(nil, forHTTPHeaderField: field)
+        var redirected = request
+        let fields = request.allHTTPHeaderFields ?? [:]
+        for field in fields.keys where !crossOriginFields.contains(field.lowercased()) {
+            redirected.setValue(nil, forHTTPHeaderField: field)
         }
-        return request
+        return redirected
     }
 
     /// Where a URL's requests go: its scheme, host and port, with the port filled in for `http` and `https`.

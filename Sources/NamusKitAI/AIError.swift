@@ -11,18 +11,21 @@ public enum AIError: Error, Sendable, Hashable {
     case refusal
     /// The prompt is in a language or locale the model doesn't support.
     case unsupportedLanguage
-    /// The session's instructions, prompts, tool output and responses no longer fit in the model's context window.
-    /// Start a new session with less in it.
-    case contextWindowExceeded
+    /// The session's instructions, prompts, tool output and responses together have more tokens than the model's
+    /// context size. Start a new session with less in it.
+    case contextSizeExceeded
     /// The system is limiting how often the app may use the model, for example while the app is in the background.
-    case rateLimited
+    ///
+    /// `retryAfter` is how long until the limit resets, when the system says, and nil when it doesn't.
+    case rateLimited(retryAfter: Duration?)
     /// The session is still responding to an earlier prompt. A session takes one prompt at a time.
     case busy
     /// The model didn't finish in time.
     case timedOut
     /// The response couldn't be decoded into the requested type.
     case decodingFailed
-    /// The request asked for something the model can't do, such as a generation guide it doesn't support.
+    /// The request asked for something the model can't do, such as a generation guide it doesn't support, or a
+    /// ``ResponseOptions`` value outside its range.
     case unsupportedRequest
     /// A tool the model called threw an error.
     ///
@@ -47,13 +50,22 @@ public enum AIError: Error, Sendable, Hashable {
     public var isRetryable: Bool {
         switch self {
         case .unavailable(let reason):
-            reason == .modelNotReady
+            reason == .notReady
         case .rateLimited, .busy, .timedOut, .decodingFailed, .generationFailed:
             true
-        case .guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .unsupportedRequest,
+        case .guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded, .unsupportedRequest,
              .toolFailed, .invalidTemplate, .missingValue, .unexpectedValue, .cancelled:
             false
         }
+    }
+
+    /// How long to wait before making the request again, when the system said: the wait of
+    /// ``rateLimited(retryAfter:)``, and nil for every other error.
+    public var retryAfter: Duration? {
+        guard case .rateLimited(let retryAfter) = self else {
+            return nil
+        }
+        return retryAfter
     }
 }
 

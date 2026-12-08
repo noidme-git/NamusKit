@@ -33,17 +33,21 @@ public struct OnDeviceModel: GenerativeModel {
     }
 
     private let model: SystemLanguageModel
-    private let log: (any LogSink)?
+    /// The log the model was given, writing under the "ai" category.
+    let log: Log
 
     /// The system's model, tuned for `useCase` and checked by `guardrails`.
     ///
     /// - Parameters:
     ///   - useCase: What the model is tuned for.
     ///   - guardrails: How the system checks prompts and responses.
-    ///   - log: Where to record why responses fail, by the framework's error type and case only: never a prompt, a
-    ///     response or a tool's arguments.
-    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: (any LogSink)? = nil) {
+    ///   - log: Where to write why responses fail, as warnings under the "ai" category. An entry names the
+    ///     framework's error by its type and case, or its domain and code: never a prompt, a response or a tool's
+    ///     arguments. By default, nothing is written.
+    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: Log = .disabled) {
         model = SystemLanguageModel(useCase: useCase.frameworkUseCase, guardrails: guardrails.frameworkGuardrails)
+        var log = log
+        log.category = "ai"
         self.log = log
     }
 
@@ -58,11 +62,12 @@ public struct OnDeviceModel: GenerativeModel {
         model.contextSize
     }
 
-    /// Whether the model supports the language of `locale`.
+    /// Whether the model can read and write the language of `locale`.
     ///
-    /// - Parameter locale: The locale to check, such as the language of a message you'd ask the model about.
-    /// - Returns: True when the model can read and write that language.
-    public func supportsLocale(_ locale: Locale = .current) -> Bool {
+    /// - Parameter locale: The locale whose language to check, such as that of a message you'd ask the model about.
+    ///   By default, the person's current locale.
+    /// - Returns: True when the model supports that language.
+    public func supportsLanguage(of locale: Locale = .current) -> Bool {
         model.supportsLocale(locale)
     }
 
@@ -93,6 +98,16 @@ extension OnDeviceModel.UseCase {
 extension OnDeviceModel.Guardrails {
     /// The framework's guardrails for these.
     var frameworkGuardrails: SystemLanguageModel.Guardrails {
+        switch frameworkName {
+        case .default:
+            .default
+        case .permissiveContentTransformations:
+            .permissiveContentTransformations
+        }
+    }
+
+    /// The framework's name for these guardrails. Its values can't be compared, so tests check the name instead.
+    var frameworkName: FrameworkGuardrailsName {
         switch self {
         case .standard:
             .default
@@ -102,20 +117,26 @@ extension OnDeviceModel.Guardrails {
     }
 }
 
+/// The framework's guardrails, by the names it gives them.
+enum FrameworkGuardrailsName: Equatable {
+    case `default`
+    case permissiveContentTransformations
+}
+
 /// A session on the system's model: a Foundation Models session, with the kit's options, errors and stream.
 struct OnDeviceSession: ModelSession {
     private let model: SystemLanguageModel
     private let session: LanguageModelSession
-    private let log: (any LogSink)?
+    private let log: Log
 
-    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], log: (any LogSink)?) {
+    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], log: Log) {
         self.model = model
         session = LanguageModelSession(model: model, tools: tools, instructions: instructions)
         self.log = log
     }
 
     func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
-        try checkCanRespond()
+        try checkCanRespond(with: options)
         do {
             return try await session.respond(to: prompt, options: GenerationOptions(options)).content
         } catch {
@@ -128,7 +149,7 @@ struct OnDeviceSession: ModelSession {
         generating type: Content.Type,
         options: ResponseOptions
     ) async throws(AIError) -> Content {
-        try checkCanRespond()
+        try checkCanRespond(with: options)
         do {
             return try await session.respond(
                 to: prompt,
@@ -142,72 +163,58 @@ struct OnDeviceSession: ModelSession {
     }
 
     func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
-        // Each snapshot holds the whole response so far, so a reader that falls behind needs only the newest one.
-        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream(
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        let writing = Task {
+        TextStream { yield in
+            try checkCanRespond(with: options)
             do {
-                try self.checkCanRespond()
-                for try await snapshot in self.session.streamResponse(to: prompt, options: GenerationOptions(options)) {
-                    continuation.yield(snapshot.content)
+                for try await snapshot in session.streamResponse(to: prompt, options: GenerationOptions(options)) {
+                    yield(snapshot.content)
                 }
-                continuation.finish()
             } catch {
-                continuation.finish(throwing: self.failure(error))
+                throw failure(error)
             }
         }
-        continuation.onTermination = { _ in writing.cancel() }
-        return TextStream(stream)
     }
 
     func prewarm() async {
         session.prewarm()
     }
 
-    /// Throws when the task is cancelled or the model can't respond, before the framework is asked.
-    private func checkCanRespond() throws(AIError) {
+    /// Throws before the framework is asked when the task is cancelled, an option is out of its range, or the model
+    /// can't respond.
+    private func checkCanRespond(with options: ResponseOptions) throws(AIError) {
         if Task.isCancelled {
             throw .cancelled
         }
+        try options.validate()
         if case .unavailable(let reason) = ModelAvailability(model.availability) {
             throw .unavailable(reason)
         }
     }
 
-    /// `error` in the kit's terms, recorded in the log when the framework threw it.
+    /// `error` in the kit's terms, written to the log when the framework threw it.
     private func failure(_ error: any Error) -> AIError {
-        let failure = AIError(foundationModelsError: error) { ModelAvailability(model.availability) }
-        if !(error is AIError), failure != .cancelled, let log {
-            log.record(LogEntry(
-                level: .warning,
-                category: "ai",
-                message: "A response failed with \(failure), from \(Self.name(of: error))",
-                date: Date()
-            ))
-        }
-        return failure
+        Self.failure(from: error, availability: { ModelAvailability(model.availability) }, log: log, now: { Date() })
     }
 
-    /// The type and case of `error`, such as `GenerationError.guardrailViolation`, without the text it carries.
+    /// `error` in the kit's terms. A failure the framework threw is written to `log` as a warning, naming the error by
+    /// what identifies it and never by its text; a cancellation, or an error the kit threw itself, isn't written.
     ///
-    /// A case with a payload is named by its label. A case without one is named by its description only when the
-    /// type doesn't write its own, which could carry text; otherwise, and for anything that isn't an enum, it's the
-    /// type alone.
-    static func name(of error: any Error) -> String {
-        let typeName = String(reflecting: type(of: error))
-        let mirror = Mirror(reflecting: error)
-        guard mirror.displayStyle == .enum else {
-            return typeName
+    /// - Parameters:
+    ///   - error: What a response failed with.
+    ///   - availability: The model's availability, read only when the framework says the model's assets are missing.
+    ///   - log: Where to write the failure. The log dates the entry by its own clock.
+    ///   - now: The time, read only to say how long a rate limit lasts.
+    /// - Returns: The kit's error.
+    static func failure(
+        from error: any Error,
+        availability: () -> ModelAvailability,
+        log: Log,
+        now: () -> Date
+    ) -> AIError {
+        let failure = AIError(foundationModelsError: error, availability: availability, now: now)
+        if !(error is AIError), failure != .cancelled {
+            log.warning("A response failed with \(failure), from \(error)")
         }
-        if let caseName = mirror.children.first?.label {
-            return "\(typeName).\(caseName)"
-        }
-        // The type itself, not the value: any error value converts to NSError, which describes itself.
-        let errorType = type(of: error)
-        if errorType is any CustomStringConvertible.Type || errorType is any CustomDebugStringConvertible.Type {
-            return typeName
-        }
-        return "\(typeName).\(String(describing: error))"
+        return failure
     }
 }

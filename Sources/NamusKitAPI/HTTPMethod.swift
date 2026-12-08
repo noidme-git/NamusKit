@@ -35,7 +35,8 @@ public struct HTTPMethod: RawRepresentable, Hashable, Sendable, CustomStringConv
 
     /// Whether the method only reads, never changing anything on the server (RFC 9110, section 9.2.1).
     ///
-    /// A request whose method isn't safe is a write, and a ``WriteBudget`` paces it.
+    /// An endpoint whose method isn't safe starts as a write (see ``Endpoint/isWrite``), which a ``WriteBudget``
+    /// paces.
     public var isSafe: Bool {
         Self.safeNames.contains(rawValue)
     }

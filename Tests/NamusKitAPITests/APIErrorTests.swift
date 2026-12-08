@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
@@ -29,12 +30,62 @@ struct APIErrorTests {
         #expect(APIError(transferError: example.error).kind == example.kind)
     }
 
-    @Test func logDescriptionsCarryNothingFromTheRequestOrTheAnswer() {
-        let body = Data("someone@example.com".utf8)
-        let failure = APIError.unacceptableStatus(makeResponse(500, headers: ["X-User": "someone"]), body: body)
-        #expect(failure.logDescription == "status 500")
-        #expect(APIError.decodingFailed(TestFailure()).logDescription == "decoding failed")
-        let unreachable = APIError.connectionFailed(URLError(.cannotFindHost))
-        #expect(unreachable.logDescription == "connection failed (URLError -1003)")
+    static let descriptions: [(error: APIError, description: String)] = [
+        (.unacceptableStatus(makeResponse(500), body: Data()), "APIError.unacceptableStatus 500"),
+        (.connectionFailed(URLError(.cannotFindHost)), "APIError.connectionFailed NSURLErrorDomain -1003"),
+        (.credentialUnavailable(TestFailure()), "APIError.credentialUnavailable"),
+        (.signingFailed(TestFailure()), "APIError.signingFailed"),
+        (.decodingFailed(TestFailure()), "APIError.decodingFailed"),
+        (.routeUnavailable, "APIError.routeUnavailable"),
+        (.timedOut, "APIError.timedOut")
+    ]
+
+    @Test(arguments: descriptions)
+    func anErrorDescribesItselfByItsCaseAndCode(example: (error: APIError, description: String)) {
+        #expect(example.error.logDescription == example.description)
+        #expect(String(describing: example.error) == example.description)
+        #expect(String(reflecting: example.error) == example.description)
+    }
+
+    @Test(arguments: descriptions)
+    func aLogWritesAnErrorAsItsCaseAndCode(example: (error: APIError, description: String)) {
+        let sink = InMemoryLogSink()
+        Log(category: "test", sink: sink).error("\(example.error)")
+        #expect(sink.entries.map(\.message) == [example.description])
+    }
+
+    /// An error whose own description carries personal data.
+    struct RevealingFailure: Error, CustomStringConvertible {
+        var description: String {
+            "someone@example.com"
+        }
+    }
+
+    @Test func describingAnErrorWritesNothingFromTheRequestOrTheAnswer() throws {
+        let url = try #require(URL(string: "https://api.example.com/v1/people/someone?email=someone%40example.com"))
+        let response = try #require(HTTPURLResponse(
+            url: url,
+            statusCode: 404,
+            httpVersion: "HTTP/1.1",
+            headerFields: ["Set-Cookie": "session=abc123"]
+        ))
+        let failures: [APIError] = [
+            .unacceptableStatus(response, body: Data("someone@example.com".utf8)),
+            .connectionFailed(URLError(.cannotFindHost, userInfo: [NSURLErrorFailingURLErrorKey: url])),
+            .decodingFailed(RevealingFailure()),
+            .credentialUnavailable(RevealingFailure()),
+            .signingFailed(RevealingFailure())
+        ]
+        let sink = InMemoryLogSink()
+        let log = Log(category: "test", sink: sink)
+        for failure in failures {
+            log.error("\(failure)")
+            let logged = sink.entries.last?.message ?? ""
+            for text in [String(describing: failure), String(reflecting: failure), "\(failure)", logged] {
+                for secret in ["someone", "example.com", "people", "session", "abc123"] {
+                    #expect(text.contains(secret) == false, "\(text) carries \(secret)")
+                }
+            }
+        }
     }
 }

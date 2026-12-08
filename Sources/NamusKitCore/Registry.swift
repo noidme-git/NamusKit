@@ -4,6 +4,11 @@
 /// reads them back. Entries are kept per type, in the order they were added, and identified within their type by
 /// their `id`.
 ///
+/// Entries are kept by their concrete type, so a protocol can't be a kind of entry: values of two types that conform
+/// to it would be kept apart. Each kind of entry is one concrete `Identifiable` and `Sendable` struct, owned by
+/// whoever reads the entries, and holding closures for what an entry does, as ``DataWipe/Step`` does. A kit that adds
+/// settings sections, for example, adds values of the settings screen's section struct, not a type of its own.
+///
 /// ```swift
 /// extension MessageStore {
 ///     func register(into registry: inout Registry) {

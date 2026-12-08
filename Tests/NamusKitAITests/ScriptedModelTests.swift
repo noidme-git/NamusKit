@@ -45,11 +45,25 @@ struct ScriptedRepliesTests {
     }
 
     /// A scripted failure fails the request with that error.
-    @Test(arguments: [AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextWindowExceeded, .rateLimited])
+    @Test(arguments: [
+        AIError.guardrailViolation, .refusal, .unsupportedLanguage, .contextSizeExceeded,
+        .rateLimited(retryAfter: .seconds(30))
+    ])
     func aScriptedFailureFailsTheRequest(_ error: AIError) async {
         let session = ScriptedModel(replies: [.failure(error)]).makeSession()
         await #expect(throws: error) {
             try await session.respond(to: "x")
+        }
+    }
+
+    /// A scripted rate limit says how long to wait, as the real model's does.
+    @Test func aScriptedRateLimitSaysHowLongToWait() async {
+        let session = ScriptedModel(replies: [.failure(.rateLimited(retryAfter: .seconds(30)))]).makeSession()
+        do {
+            _ = try await session.respond(to: "x")
+            Issue.record("The request succeeded.")
+        } catch {
+            #expect(error.retryAfter == .seconds(30))
         }
     }
 
@@ -71,7 +85,7 @@ struct ScriptedRequestsTests {
         let model = ScriptedModel(replies: [.text("ok")])
         let first = model.makeSession(instructions: "Summarise.", tools: [WeatherTool()])
         let second = model.makeSession()
-        let greedy = ResponseOptions(sampling: .greedy, maximumResponseTokens: 600)
+        let greedy = ResponseOptions(sampling: .greedy, maximumTokens: 600)
         _ = try await first.respond(to: "Pick up the cake at five.", options: greedy)
         _ = try await second.respond(to: "Hello")
         _ = try await first.respond(to: "And the candles.")
@@ -111,22 +125,52 @@ struct ScriptedRequestsTests {
     }
 }
 
+// MARK: - Options
+
+struct ScriptedOptionsTests {
+    /// Options at the ends of their ranges are accepted, and recorded with the request.
+    @Test(arguments: OptionSamples.inRange)
+    func optionsInTheirRangesAreAccepted(_ options: ResponseOptions) async throws {
+        let model = ScriptedModel(replies: [.text("ok")])
+        #expect(try await model.makeSession().respond(to: "x", options: options) == "ok")
+        #expect(await model.requests.map(\.options) == [options])
+    }
+
+    /// A request with an option outside its range fails as unsupported, whatever kind of request it is, before the
+    /// model is asked, so it isn't recorded.
+    @Test(arguments: OptionSamples.outOfRange + OptionSamples.notANumber)
+    func optionsOutsideTheirRangesAreTurnedAway(_ options: ResponseOptions) async {
+        let model = ScriptedModel(replies: [.text("Unused")])
+        let session = model.makeSession()
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.respond(to: "x", generating: String.self, options: options)
+        }
+        await #expect(throws: AIError.unsupportedRequest) {
+            try await session.streamResponse(to: "x", options: options).collect()
+        }
+        #expect(await model.requests.isEmpty)
+    }
+}
+
 // MARK: - Availability
 
 struct ScriptedAvailabilityTests {
     /// While the model is unavailable every kind of request fails saying why, and none is recorded; once it's
     /// available, it responds.
     @Test func anUnavailableModelSaysWhy() async throws {
-        let model = ScriptedModel(availability: .unavailable(.modelNotReady), replies: [.text("Ready now")])
+        let model = ScriptedModel(availability: .unavailable(.notReady), replies: [.text("Ready now")])
         let session = model.makeSession()
-        #expect(await model.availability == .unavailable(.modelNotReady))
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        #expect(await model.availability == .unavailable(.notReady))
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.respond(to: "x")
         }
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.respond(to: "x", generating: String.self)
         }
-        await #expect(throws: AIError.unavailable(.modelNotReady)) {
+        await #expect(throws: AIError.unavailable(.notReady)) {
             try await session.streamResponse(to: "x").collect()
         }
         #expect(await model.requests.isEmpty)
@@ -162,14 +206,17 @@ struct ScriptedStructuredContentTests {
 
 @Suite(.timeLimit(.minutes(1)))
 struct ScriptedStreamTests {
-    /// A stream gives the response a word at a time, each snapshot the whole response so far.
+    /// A stream gives the response a word at a time, each snapshot the whole response so far, in order, ending with
+    /// the whole response. A reader that falls behind skips some.
     @Test func aStreamGrowsAWordAtATime() async throws {
         let session = ScriptedModel(replies: [.text("See you at six.")]).makeSession()
         var snapshots: [String] = []
         for try await snapshot in session.streamResponse(to: "When?") {
             snapshots.append(snapshot)
         }
-        #expect(snapshots == ["See", "See you", "See you at", "See you at six."])
+        let wordByWord = ["See", "See you", "See you at", "See you at six."]
+        #expect(snapshots.last == "See you at six.")
+        #expect(snapshots == wordByWord.filter(snapshots.contains))
     }
 
     /// Snapshots keep the response's spacing, and the last one is the whole response.

@@ -26,6 +26,17 @@ struct StringCatalogTests {
         #expect(Set(catalog.strings.keys) == Self.kitWords)
     }
 
+    /// "Close" was in four languages and the badge's words in English only, so VoiceOver switched language
+    /// mid-screen.
+    @Test("Every word ships in the same languages")
+    func sameLanguages() {
+        let languages = Set(catalog.strings.values.flatMap(\.localizations.keys))
+        #expect(languages.contains("en"))
+        for (key, entry) in catalog.strings {
+            #expect(Set(entry.localizations.keys) == languages, "\(key)")
+        }
+    }
+
     @Test("Every word tells translators where it appears")
     func comments() {
         for (key, entry) in catalog.strings {
@@ -63,6 +74,8 @@ struct StringCatalogTests {
         let path = try #require(Bundle.module.path(forResource: "hi", ofType: "lproj"))
         let hindi = try #require(Bundle(path: path))
         #expect(hindi.localizedString(forKey: "Close", value: nil, table: nil) == "बंद करें")
+        // Words still awaiting a native speaker's review ship too.
+        #expect(hindi.localizedString(forKey: "More than %lld", value: nil, table: nil) == "%lld से अधिक")
     }
 
     /// Whether the kit's bundle holds compiled strings rather than the raw catalog.

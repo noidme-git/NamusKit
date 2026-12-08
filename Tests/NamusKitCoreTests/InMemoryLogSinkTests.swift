@@ -1,4 +1,6 @@
 import Foundation
+import os
+import Synchronization
 import Testing
 @testable import NamusKitCore
 
@@ -92,6 +94,19 @@ struct FanOutLogSinkTests {
 }
 
 struct SystemLogSinkTests {
+    let systemLog = RecordingSystemLog()
+
+    func makeSink(privacy: SystemLogSink.Privacy) -> SystemLogSink {
+        let systemLog = systemLog
+        return SystemLogSink(subsystem: "com.example.tests", privacy: privacy) { subsystem, category in
+            systemLog.writer(subsystem: subsystem, category: category)
+        }
+    }
+
+    func entry(_ message: String, level: LogLevel, category: String) -> LogEntry {
+        LogEntry(level: level, category: category, message: message, date: fixedDate)
+    }
+
     @Test func levelsAreWrittenAtTheMatchingSystemLogTypes() {
         #expect(SystemLogSink.type(for: .debug) == .debug)
         #expect(SystemLogSink.type(for: .info) == .info)
@@ -106,16 +121,96 @@ struct SystemLogSinkTests {
     }
 
     @Test(arguments: [SystemLogSink.Privacy.private, .public])
-    func recordsEntriesInSeveralCategoriesFromManyTasks(privacy: SystemLogSink.Privacy) async {
-        let sink = SystemLogSink(subsystem: "com.example.tests", privacy: privacy)
+    func eachEntryIsWrittenUnderItsCategoryAtItsTypeWithTheSinksPrivacy(privacy: SystemLogSink.Privacy) {
+        let sink = makeSink(privacy: privacy)
+        sink.record(entry("synced", level: .info, category: "sync"))
+        sink.record(entry("retrying", level: .warning, category: "uploads"))
+        let isPrivate = privacy == .private
+        #expect(systemLog.lines == [
+            RecordingSystemLog.Line(
+                subsystem: "com.example.tests", category: "sync", type: .info, message: "synced", isPrivate: isPrivate
+            ),
+            RecordingSystemLog.Line(
+                subsystem: "com.example.tests", category: "uploads", type: .error, message: "retrying",
+                isPrivate: isPrivate
+            )
+        ])
+    }
+
+    @Test func aSinkMadeWithoutAPrivacyHidesItsMessages() {
+        let systemLog = systemLog
+        let sink = SystemLogSink(subsystem: "com.example.tests") { subsystem, category in
+            systemLog.writer(subsystem: subsystem, category: category)
+        }
+        sink.record(entry("synced", level: .info, category: "sync"))
+        #expect(systemLog.lines.map(\.isPrivate) == [true])
+    }
+
+    @Test func eachCategoryGetsOneWriterFromManyTasks() async {
+        let sink = makeSink(privacy: .private)
         await withTaskGroup(of: Void.self) { group in
-            for index in 0..<20 {
+            for index in 0..<30 {
                 group.addTask {
-                    let category = "category\(index % 3)"
-                    sink.record(LogEntry(level: .debug, category: category, message: "entry \(index)", date: .now))
+                    sink.record(entry("entry \(index)", level: .debug, category: "category\(index % 3)"))
                 }
             }
         }
+        #expect(systemLog.lines.count == 30)
+        #expect(systemLog.writersMade.sorted() == ["category0", "category1", "category2"])
+    }
+
+    @Test func theSystemsOwnLogTakesEntries() {
+        // Writes to the real system log, which a test can't read back: this checks only that recording works.
+        let sink = SystemLogSink(subsystem: "com.example.tests")
+        sink.record(entry("entry", level: .debug, category: "tests"))
         #expect(sink.subsystem == "com.example.tests")
+    }
+}
+
+/// Stands in for the system log: records what each category's writer was asked to write, and how.
+final class RecordingSystemLog: Sendable {
+    /// One message as the system log would have received it.
+    struct Line: Equatable, Sendable {
+        var subsystem: String
+        var category: String
+        var type: OSLogType
+        var message: String
+        var isPrivate: Bool
+    }
+
+    private let recorded = Mutex<[Line]>([])
+    private let categories = Mutex<[String]>([])
+
+    /// Every message written, oldest first.
+    var lines: [Line] {
+        recorded.withLock { $0 }
+    }
+
+    /// The categories writers were made for, in the order they were made.
+    var writersMade: [String] {
+        categories.withLock { $0 }
+    }
+
+    func writer(subsystem: String, category: String) -> any SystemLogWriter {
+        categories.withLock { $0.append(category) }
+        return Writer(log: self, subsystem: subsystem, category: category)
+    }
+
+    private func append(_ line: Line) {
+        recorded.withLock { $0.append(line) }
+    }
+
+    private struct Writer: SystemLogWriter {
+        let log: RecordingSystemLog
+        let subsystem: String
+        let category: String
+
+        func writePrivate(_ message: String, type: OSLogType) {
+            log.append(Line(subsystem: subsystem, category: category, type: type, message: message, isPrivate: true))
+        }
+
+        func writePublic(_ message: String, type: OSLogType) {
+            log.append(Line(subsystem: subsystem, category: category, type: type, message: message, isPrivate: false))
+        }
     }
 }

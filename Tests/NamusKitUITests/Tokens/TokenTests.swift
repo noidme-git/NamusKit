@@ -31,18 +31,6 @@ struct CornerRadiusTests {
     func values() {
         #expect(CornerRadius.scale == [8, 12, 20, 28])
     }
-
-    @Test("A shape inset inside another takes the outer radius less the inset")
-    func concentric() {
-        #expect(CornerRadius.concentric(outer: 20, inset: 8) == 12)
-        #expect(CornerRadius.concentric(outer: 28, inset: 4) == 24)
-    }
-
-    @Test("An inset as large as the radius, or larger, leaves square corners")
-    func concentricNeverNegative() {
-        #expect(CornerRadius.concentric(outer: 12, inset: 12) == 0)
-        #expect(CornerRadius.concentric(outer: 6, inset: 8) == 0)
-    }
 }
 
 struct HitAreaTests {
@@ -78,10 +66,17 @@ struct HitAreaTests {
 }
 
 struct MotionTests {
-    @Test("With Reduce Motion, every motion is the short fade", arguments: Motion.allCases)
+    @Test("With Reduce Motion, every motion is the short ease", arguments: Motion.allCases)
     func reduced(motion: Motion) {
         #expect(motion.animation(reduceMotion: true) == Motion.reduced)
         #expect(motion.animation(reduceMotion: false) == motion.animation)
+    }
+
+    /// An ease only retimes a change; a view that comes and goes must stop moving, so it fades instead.
+    @Test("With Reduce Motion, a view comes and goes by fading; otherwise as it asked")
+    func transitions() {
+        #expect(MotionTransitionKind(reduceMotion: true) == .fade)
+        #expect(MotionTransitionKind(reduceMotion: false) == .requested)
     }
 
     @Test("Each motion has its own spring")

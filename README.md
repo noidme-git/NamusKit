@@ -28,6 +28,52 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
 The full map of 32 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
+Kits ready on `main`:
+
+- **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
+  redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
+  (on disk and in memory), a registry other kits add entries to, and a resumable data wipe.
+- **NamusKitWire** (Base): byte formats: a byte writer and reader for fixed-width integers, LEB128 varints and
+  length-prefixed fields, length-prefixed framing with an incremental frame decoder, TLV records, versioned
+  envelopes, a strict JSON parser and canonical JSON encoder, and base64url and hex. Every decoder throws a typed
+  `WireError` on bad input and never traps.
+- **NamusKitIdentity** (Identity): keys and identities on CryptoKit: an identity is an Ed25519 signing key and an
+  X25519 agreement key kept together; its public identity carries the verifying key, the agreement key and a
+  fingerprint. Seal to an identity with the sender's signature, seal anonymously with HPKE, agree a shared key for
+  each direction, and seal with ChaCha20-Poly1305. Public values have raw, base64url text and `Codable` forms, and an
+  identity store keeps identities in a Core secret store, rotates them without losing the old keys and joins Core's
+  data wipe.
+- **NamusKitAPI** (Network): an HTTP client built on `URLSession`: typed endpoints with safe request paths and
+  JSON, form or custom bodies, middleware for authorization and request signing, retry policies with backoff,
+  jitter and `Retry-After`, a per-client write budget (a token bucket with reserves by priority), network routes
+  that can switch to a private path between attempts, and typed `APIError`s that log through Core.
+- **NamusKitRealtime** (Network): WebSocket connections that stay up: they reconnect under the API kit's retry
+  policies, wait for a network instead of spending attempts, check the socket with pings, authenticate every new
+  socket, and move to a new network by opening the new socket before closing the old one, writing again any message
+  whose write failed. Its state is a value and a stream, and a scripted server and network monitor drive it in tests
+  with an injected clock.
+- **NamusKitSync** (Network): an outbox that sends each item once over transports tried in order, retries with
+  backoff until one accepts it, follows delivery and read receipts through typed delivery states, sends urgent items
+  first, picks up after a relaunch from a Core file store, and a filter that drops items received twice.
+- **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
+  sessions with streamed and structured responses, tools, prompt templates that keep values apart from
+  instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
+- **NamusKitNotifications** (Domain): local notifications on `UserNotifications`: content, triggers, categories
+  and actions as values; a notifier that asks permission, schedules, replaces and removes notifications, sets the
+  badge and turns taps, actions and text replies into events or per-category handlers; a mute list kept per thread
+  until a date, with a policy for what a mute holds back; push registration that uploads the device token only when
+  it changes and joins Core's data wipe; a push content rewriter for notification service extensions; and an
+  in-memory scheduler for tests.
+- **NamusKitGroups** (Domain): groups with members and admins that every member's device agrees on without a server:
+  signed membership changes applied in one order on every device, rules for what admins may do, a key per epoch that
+  rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
+  deliveries the app sends over any transport, invitations held until accepted, and history and keys kept in the
+  app's own file and secret stores.
+- **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
+  whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
+  corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
+  Transparency; and accessible components (avatar, badge, chip, buttons, banner, empty state, list row, field).
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).

@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
-/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: AvatarSize.large)
+/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: .large)
 /// Avatar("Design team", systemImage: "person.3.fill")
 /// ```
 public struct Avatar: View {
@@ -17,7 +17,7 @@ public struct Avatar: View {
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    private let size: CGFloat
+    private let size: AvatarSize
 
     /// Creates an avatar showing `image`, or the initials of `name` until there is one.
     ///
@@ -25,8 +25,8 @@ public struct Avatar: View {
     ///   - name: The person's or group's name: the initials, and what VoiceOver reads.
     ///   - image: A photo, drawn over the initials and filling the circle.
     ///   - colorSeed: What picks the colour; pass a stable identifier when names can change. The name by default.
-    ///   - size: The circle's diameter, in points.
-    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+    ///   - size: How large the circle is.
+    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: AvatarSize = .medium) {
         self.name = name
         self.image = image
         systemImage = nil
@@ -40,8 +40,8 @@ public struct Avatar: View {
     ///   - name: What VoiceOver reads.
     ///   - systemImage: The SF Symbol to show.
     ///   - colorSeed: What picks the colour. The name by default.
-    ///   - size: The circle's diameter, in points.
-    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+    ///   - size: How large the circle is.
+    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: AvatarSize = .medium) {
         self.name = name
         image = nil
         self.systemImage = systemImage
@@ -57,20 +57,21 @@ public struct Avatar: View {
         let appearance = Appearance(colorScheme: colorScheme, contrast: contrast)
         let colors = AvatarColors(seed: colorSeed ?? name, appearance: appearance)
         let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
+        let diameter = size.diameter
         ZStack {
             Circle()
                 .fill(Color(colors.background))
-            AvatarMark(initials: initials, systemImage: systemImage, size: size)
+            AvatarMark(initials: initials, systemImage: systemImage, diameter: diameter)
                 .foregroundStyle(Color(colors.foreground))
             if let image {
                 image
                     .resizable()
                     .scaledToFill()
-                    .frame(width: size, height: size)
+                    .frame(width: diameter, height: diameter)
                     .clipShape(Circle())
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: name))
         .accessibilityAddTraits(.isImage)
@@ -82,32 +83,45 @@ public struct Avatar: View {
 private struct AvatarMark: View {
     let initials: String
     let systemImage: String?
-    let size: CGFloat
+    let diameter: CGFloat
 
     var body: some View {
         if initials.isEmpty {
             Image(systemName: systemImage ?? "person.fill")
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .font(.system(size: diameter * 0.42, weight: .semibold))
         } else {
             Text(verbatim: initials)
-                .font(.system(size: size * 0.4, weight: .semibold))
+                .font(.system(size: diameter * 0.4, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .padding(.horizontal, size * 0.1)
+                .padding(.horizontal, diameter * 0.1)
         }
     }
 }
 
-/// Avatar diameters, by where an avatar sits.
-public enum AvatarSize {
+/// How large an avatar is: one of the sizes for where avatars usually sit, or any diameter.
+///
+/// ```swift
+/// Avatar(contact.name, size: .large)
+/// Avatar(contact.name, size: AvatarSize(diameter: 72))
+/// ```
+public struct AvatarSize: Sendable, Hashable {
+    /// The circle's diameter, in points.
+    public var diameter: CGFloat
+
+    /// A size `diameter` points across.
+    public init(diameter: CGFloat) {
+        self.diameter = diameter
+    }
+
     /// 28 points: beside a line of text.
-    public static let small: CGFloat = 28
+    public static let small = AvatarSize(diameter: 28)
     /// 40 points: in a list row.
-    public static let medium: CGFloat = 40
+    public static let medium = AvatarSize(diameter: 40)
     /// 56 points: in a prominent row or a card.
-    public static let large: CGFloat = 56
+    public static let large = AvatarSize(diameter: 56)
     /// 88 points: at the top of a profile.
-    public static let xLarge: CGFloat = 88
+    public static let xLarge = AvatarSize(diameter: 88)
 }
 
 /// An avatar's colours and initials, worked out from its seed and name.
@@ -117,9 +131,9 @@ struct AvatarColors: Hashable {
     /// The initials or symbol on it.
     let foreground: SRGBColor
 
-    /// The colours for `seed` in `appearance`.
+    /// The colours for `seed` in `appearance`, from the appearance's table.
     init(seed: String, appearance: Appearance) {
-        self.init(hue: Self.hue(for: seed), appearance: appearance)
+        self = AvatarColorTable.colors(hue: Self.hue(for: seed), in: appearance)
     }
 
     /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
@@ -135,17 +149,17 @@ struct AvatarColors: Hashable {
             ? OKLCH(lightness: 0.90, chroma: 0.08, hue: hue)
             : OKLCH(lightness: 0.42, chroma: 0.12, hue: hue)
         background = circle
-        foreground = mark.adjusted(darker: !appearance.isDark, toReach: target, against: [circle])
+        foreground = mark.adjusted(toReach: target, against: [circle])
     }
 
-    /// A stable hue for `seed`, in degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device and
-    /// every launch (Swift's own hashing changes between launches).
-    static func hue(for seed: String) -> Double {
+    /// A stable hue for `seed`, in whole degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device
+    /// and every launch (Swift's own hashing changes between launches).
+    static func hue(for seed: String) -> Int {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
         for byte in seed.utf8 {
             hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
         }
-        return Double(hash % 360)
+        return Int(hash % 360)
     }
 
     /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are
@@ -156,6 +170,34 @@ struct AvatarColors: Hashable {
             word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
         }
         return letters.prefix(2).map { String($0).uppercased() }.joined()
+    }
+}
+
+/// The avatar colours of every hue, one table for each appearance.
+///
+/// Finding initials that read on a circle is a search, and an avatar's `body` runs whenever its parent updates, so
+/// each table is worked out once, the first time an avatar is drawn in its appearance, and kept. The tables are
+/// constants: they depend on nothing but the hue and the appearance.
+enum AvatarColorTable {
+    private static let light = colors(in: .light)
+    private static let dark = colors(in: .dark)
+    private static let lightIncreasedContrast = colors(in: Appearance(colorScheme: .light, contrast: .increased))
+    private static let darkIncreasedContrast = colors(in: Appearance(colorScheme: .dark, contrast: .increased))
+
+    /// The colours of `hue`, in whole degrees from 0 to 359, in `appearance`.
+    static func colors(hue: Int, in appearance: Appearance) -> AvatarColors {
+        let table = switch (appearance.isDark, appearance.isIncreasedContrast) {
+        case (false, false): light
+        case (true, false): dark
+        case (false, true): lightIncreasedContrast
+        case (true, true): darkIncreasedContrast
+        }
+        return table[hue]
+    }
+
+    /// Every hue's colours in `appearance`.
+    private static func colors(in appearance: Appearance) -> [AvatarColors] {
+        (0..<360).map { AvatarColors(hue: Double($0), appearance: appearance) }
     }
 }
 

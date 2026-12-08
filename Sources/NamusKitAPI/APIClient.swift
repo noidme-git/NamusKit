@@ -1,15 +1,19 @@
 import Foundation
 import NamusKitCore
+import Synchronization
 
 /// Sends requests to one HTTP API and reads the answers.
 ///
-/// For every request the client builds the ``Endpoint``'s request under ``baseURL``, then for each attempt it takes a
-/// write from the ``WriteBudget`` (for methods that aren't safe), asks the ``NetworkRoute`` for a session, passes the
-/// request through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send
-/// it again and how long to wait first. A 2xx answer is decoded as the endpoint's response.
+/// For every request the client builds the ``Endpoint``'s request under ``baseURL``. For each attempt it takes a write
+/// from the ``WriteBudget`` when the endpoint is a write, asks the ``NetworkRoute`` for a session, passes the request
+/// through the ``Middleware``, and sends it. When an attempt fails, the ``RetryPolicy`` decides whether to send it
+/// again and how long to wait first. A 2xx answer is decoded as the endpoint's response.
 ///
-/// Credentials never follow a redirect to another origin: the `Authorization`, `Proxy-Authorization` and `Cookie`
-/// headers are dropped from it, and a redirect from `https` to plain `http` isn't followed at all.
+/// When an answer redirects a request to another origin, only the header fields that describe the content asked for
+/// go with it: `Accept`, `Accept-Encoding`, `Accept-Language`, `Content-Encoding`, `Content-Language`,
+/// `Content-Type`, `Range`, `User-Agent` and the conditional `If-` fields. Credentials, cookies, signatures, keys and
+/// every other field stay with the origin they were meant for, and a redirect from `https` to plain `http` isn't
+/// followed at all.
 ///
 /// ```swift
 /// let client = APIClient(
@@ -31,7 +35,7 @@ public final class APIClient: Sendable {
     private let timeout: Duration?
     private let writeBudget: WriteBudget?
     private let timeline: Timeline
-    private let logSink: (any LogSink)?
+    private let log: Log
 
     /// Creates a client for the API at `baseURL`.
     ///
@@ -40,12 +44,14 @@ public final class APIClient: Sendable {
     ///   - route: The route requests take; by default a ``DirectRoute`` of the client's own.
     ///   - middleware: The steps every attempt passes through, in order, such as an ``AuthorizationMiddleware``.
     ///   - retryPolicy: How failed requests are retried, unless an endpoint has its own policy.
-    ///   - timeout: How long one attempt may take, from the moment it's sent to the end of the answer, unless an
-    ///     endpoint has its own; `nil` leaves only the session's own timeouts.
-    ///   - writeBudget: Paces requests whose method isn't safe; `nil` sends them as they come.
+    ///   - timeout: How long one attempt may take, unless an endpoint has its own; `nil` leaves only the session's
+    ///     own timeouts. The time starts once the attempt has taken its write from the budget, at once for an
+    ///     endpoint that isn't a write, and runs to the end of the answer: it covers the route, the middleware, and
+    ///     every request the middleware sends, including a request's wait for the budget when it's sent again.
+    ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
-    ///   - logSink: Where the client logs what happens to requests: methods, statuses, attempts and timings, never
-    ///     paths, queries, headers or bodies.
+    ///   - log: Where the client logs what happens to requests, under the category `api`: methods, statuses,
+    ///     attempts and timings, never paths, queries, headers or bodies.
     public init(
         baseURL: URL,
         route: some NetworkRoute = DirectRoute(),
@@ -54,7 +60,7 @@ public final class APIClient: Sendable {
         timeout: Duration? = .seconds(60),
         writeBudget: WriteBudget? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
-        logSink: (any LogSink)? = nil
+        log: Log = .disabled
     ) {
         self.baseURL = baseURL
         self.route = route
@@ -63,15 +69,17 @@ public final class APIClient: Sendable {
         self.timeout = timeout
         self.writeBudget = writeBudget
         self.timeline = Timeline(clock)
-        self.logSink = logSink
+        var log = log
+        log.category = "api"
+        self.log = log
     }
 
     /// Sends `endpoint`'s request, retrying it as its policy allows, and decodes the answer.
     ///
     /// - Parameters:
     ///   - endpoint: What to send, and how to read the answer.
-    ///   - priority: Where the request waits among writes when the client has a write budget. Requests whose method
-    ///     is safe don't wait for the budget, and ignore it.
+    ///   - priority: Where the request waits among writes when the client has a write budget. An endpoint that isn't
+    ///     a write doesn't wait for the budget, and ignores it.
     /// - Returns: The response decoded from the 2xx answer.
     /// - Throws: An ``APIError`` saying what went wrong; after retries, how the last attempt failed.
     @concurrent
@@ -88,8 +96,8 @@ public final class APIClient: Sendable {
             let failure: APIError
             do throws(APIError) {
                 let response = try await attempt(endpoint, request: request, priority: priority, policy: policy)
-                let elapsed = Self.seconds(timeline.now - started)
-                log(.debug, "\(endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
+                let elapsed = timeline.now - started
+                log.debug("\(public: endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
                 return response
             } catch {
                 failure = error
@@ -98,7 +106,7 @@ public final class APIClient: Sendable {
             do {
                 try await timeline.sleep(for: wait)
             } catch {
-                log(.debug, "\(endpoint.method) cancelled after \(attempts) attempt(s)")
+                log.debug("\(public: endpoint.method) cancelled after \(attempts) attempt(s)")
                 throw .cancelled
             }
         }
@@ -109,7 +117,7 @@ public final class APIClient: Sendable {
         do throws(APIError) {
             return try endpoint.request(relativeTo: baseURL)
         } catch {
-            log(.notice, "\(endpoint.method) wasn't sent: \(error.logDescription)")
+            log.notice("\(public: endpoint.method) wasn't sent: \(error)")
             throw error
         }
     }
@@ -122,7 +130,7 @@ public final class APIClient: Sendable {
         priority: WriteBudget.Priority,
         policy: RetryPolicy
     ) async throws(APIError) -> Response {
-        let budget = endpoint.method.isSafe ? nil : writeBudget
+        let budget = endpoint.isWrite ? writeBudget : nil
         let timeout = endpoint.timeout ?? self.timeout
         let (body, response) = try await exchange(request, budget: budget, priority: priority, timeout: timeout)
         guard (200...299).contains(response.statusCode) else {
@@ -151,19 +159,22 @@ public final class APIClient: Sendable {
             now: .now
         ) else {
             if case .cancelled = failure {
-                log(.debug, "\(method) cancelled after \(attempts) attempt(s)")
+                log.debug("\(public: method) cancelled after \(attempts) attempt(s)")
             } else {
-                log(.notice, "\(method) failed after \(attempts) attempt(s): \(failure.logDescription)")
+                log.notice("\(public: method) failed after \(attempts) attempt(s): \(failure)")
             }
             throw failure
         }
-        let wait = Self.seconds(delay)
-        log(.info, "\(method) attempt \(attempts) failed (\(failure.logDescription)); retrying in \(wait)")
+        log.info("\(public: method) attempt \(attempts) failed (\(failure)); retrying in \(delay)")
         return delay
     }
 
-    /// Sends one attempt's request: a write from the budget, a session from the route, then the middleware and the
-    /// transfer, cut off at `timeout`. Any status comes back as an answer.
+    /// Sends one attempt's request and gives back its answer, whatever its status.
+    ///
+    /// The attempt takes a write from the budget first, so the route is asked only once the request can go. Then,
+    /// within `timeout`, the route gives a session and the middleware passes the request on to the session. Every
+    /// request the middleware sends after the first, such as one sent again with a renewed credential, takes a write
+    /// of its own, and a write whose request never left the device is given back.
     private func exchange(
         _ request: URLRequest,
         budget: WriteBudget?,
@@ -171,21 +182,45 @@ public final class APIClient: Sendable {
         timeout: Duration?
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         guard !Task.isCancelled else { throw .cancelled }
-        if let budget {
-            do {
-                try await budget.acquire(priority)
-            } catch {
-                throw .cancelled
+        try await Self.takeWrite(from: budget, priority: priority)
+        let transfers = TransferCount()
+        @Sendable func sendOnRoute() async throws(APIError) -> (Data, HTTPURLResponse) {
+            let session = try await route.session(for: request)
+            let transfer: Send = { (request: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) in
+                if transfers.increment() > 1 {
+                    try await Self.takeWrite(from: budget, priority: priority)
+                }
+                do throws(APIError) {
+                    return try await Self.transfer(request, on: session)
+                } catch {
+                    if error.requestWasNeverSent {
+                        await budget?.refund()
+                    }
+                    throw error
+                }
             }
+            return try await Self.chain(middleware, endingWith: transfer)(request)
         }
-        let session = try await route.session(for: request)
-        let transfer: Send = { request in try await Self.transfer(request, on: session) }
-        let send = Self.chain(middleware, endingWith: transfer)
-        guard let timeout else {
-            return try await send(request)
+        do throws(APIError) {
+            guard let timeout else {
+                return try await sendOnRoute()
+            }
+            return try await Self.withDeadline(timeout, on: timeline, operation: sendOnRoute)
+        } catch {
+            if transfers.value == 0 {
+                await budget?.refund()
+            }
+            throw error
         }
-        return try await Self.withDeadline(timeout, on: timeline) { () async throws(APIError) in
-            try await send(request)
+    }
+
+    /// Takes a write from `budget`, if there is one, waiting as long as it takes.
+    private static func takeWrite(from budget: WriteBudget?, priority: WriteBudget.Priority) async throws(APIError) {
+        guard let budget else { return }
+        do {
+            try await budget.acquire(priority)
+        } catch {
+            throw .cancelled
         }
     }
 
@@ -263,12 +298,22 @@ public final class APIClient: Sendable {
         }
     }
 
-    private func log(_ level: LogLevel, _ message: @autoclosure () -> String) {
-        guard let logSink else { return }
-        logSink.record(LogEntry(level: level, category: "api", message: message(), date: .now))
+}
+
+/// Counts the requests one attempt hands to the session, across the tasks the attempt runs on.
+private final class TransferCount: Sendable {
+    private let count = Mutex(0)
+
+    /// The count so far.
+    var value: Int {
+        count.withLock { $0 }
     }
 
-    private static func seconds(_ duration: Duration) -> String {
-        String(format: "%.2f s", duration.inSeconds)
+    /// Adds one, and gives the new count.
+    func increment() -> Int {
+        count.withLock { count in
+            count += 1
+            return count
+        }
     }
 }

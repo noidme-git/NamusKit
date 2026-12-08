@@ -4,26 +4,29 @@ import FoundationModels
 ///
 /// The defaults leave every choice to the model. For corrections and extraction, where the same prompt should give
 /// the same response, use ``Sampling/greedy``.
+///
+/// Each option has a range, given with it. A request with an option outside its range fails with
+/// ``AIError/unsupportedRequest`` before the model is asked, since asking again can't help.
 public struct ResponseOptions: Sendable, Hashable {
     /// How the model picks each token of the response.
     public var sampling: Sampling
-    /// How adventurous the response is: lower values keep it focused and predictable, higher values make it more
-    /// varied. Nil leaves it to the model.
+    /// How adventurous the response is, from 0 up: lower values keep it focused and predictable, higher values make
+    /// it more varied. Nil leaves it to the model.
     public var temperature: Double?
-    /// The most tokens the response may have, or nil to leave it to the model. A response that reaches the limit
-    /// stops early, so leave room.
-    public var maximumResponseTokens: Int?
+    /// The most tokens the response may have, 1 or more, or nil to leave it to the model. A response that reaches the
+    /// limit stops early, so leave room.
+    public var maximumTokens: Int?
 
     /// Options for one response.
     ///
     /// - Parameters:
     ///   - sampling: How the model picks each token.
-    ///   - temperature: How adventurous the response is, or nil to leave it to the model.
-    ///   - maximumResponseTokens: The most tokens the response may have, or nil to leave it to the model.
-    public init(sampling: Sampling = .automatic, temperature: Double? = nil, maximumResponseTokens: Int? = nil) {
+    ///   - temperature: How adventurous the response is, from 0 up, or nil to leave it to the model.
+    ///   - maximumTokens: The most tokens the response may have, 1 or more, or nil to leave it to the model.
+    public init(sampling: Sampling = .automatic, temperature: Double? = nil, maximumTokens: Int? = nil) {
         self.sampling = sampling
         self.temperature = temperature
-        self.maximumResponseTokens = maximumResponseTokens
+        self.maximumTokens = maximumTokens
     }
 
     /// How a model picks each token of a response.
@@ -39,7 +42,7 @@ public struct ResponseOptions: Sendable, Hashable {
         /// A random pick from the `top` most likely tokens.
         ///
         /// - Parameters:
-        ///   - top: How many of the most likely tokens to pick from.
+        ///   - top: How many of the most likely tokens to pick from, 1 or more.
         ///   - seed: A seed for the random picks, so the same seed repeats them, or nil for new picks each time.
         /// - Returns: The sampling.
         public static func random(top: Int, seed: UInt64? = nil) -> Sampling {
@@ -58,6 +61,34 @@ public struct ResponseOptions: Sendable, Hashable {
     }
 }
 
+extension ResponseOptions {
+    /// Throws ``AIError/unsupportedRequest`` when an option is outside its range.
+    ///
+    /// Every session calls it before asking its model. The framework would otherwise fail such a request in a way
+    /// that looks worth retrying, quietly read a limit below 1 as no limit at all, or, for a value that isn't a number,
+    /// stop the process.
+    func validate() throws(AIError) {
+        if let temperature, !(temperature.isFinite && temperature >= 0) {
+            throw .unsupportedRequest
+        }
+        if let maximumTokens, maximumTokens < 1 {
+            throw .unsupportedRequest
+        }
+        switch sampling.kind {
+        case .automatic, .greedy:
+            break
+        case .top(let top, _):
+            if top < 1 {
+                throw .unsupportedRequest
+            }
+        case .probabilityThreshold(let threshold, _):
+            if !(0...1).contains(threshold) {
+                throw .unsupportedRequest
+            }
+        }
+    }
+}
+
 /// The ways a ``ResponseOptions/Sampling`` can pick tokens.
 private enum SamplingKind: Hashable {
     case automatic
@@ -72,7 +103,7 @@ extension GenerationOptions {
         self.init(
             samplingMode: SamplingMode(options.sampling),
             temperature: options.temperature,
-            maximumResponseTokens: options.maximumResponseTokens
+            maximumResponseTokens: options.maximumTokens
         )
     }
 }

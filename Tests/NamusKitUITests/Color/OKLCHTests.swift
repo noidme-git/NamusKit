@@ -24,7 +24,7 @@ struct OKLCHTests {
     @Test("Searching a grey's lightness finds a grey", arguments: [0x808080, 0xFFFFFF, 0xDDDDDD] as [SRGBColor])
     func greysStayGrey(grey: SRGBColor) {
         for ratio in stride(from: 3.0, through: 12, by: 0.25) {
-            let found = OKLCH(grey).adjusted(darker: true, toReach: ratio, against: [.white])
+            let found = OKLCH(grey).adjusted(toReach: ratio, against: [.white])
             #expect(found.red == found.green && found.green == found.blue, "\(found) for \(ratio):1")
         }
     }
@@ -59,33 +59,33 @@ struct OKLCHTests {
     func searchKeepsReadable(color: SRGBColor) {
         let backgrounds: [SRGBColor] = [.white, 0xF2F2F7]
         let ratio = backgrounds.map(color.contrastRatio(with:)).min() ?? 1
-        #expect(color.adjusted(darker: true, toReach: ratio, against: backgrounds) == color)
+        #expect(color.adjusted(toReach: ratio, against: backgrounds) == color)
         // Every colour reaches 1:1, so the OKLCH search returns where it started.
-        #expect(OKLCH(color).adjusted(darker: true, toReach: 1, against: backgrounds) == OKLCH(color).srgb)
+        #expect(OKLCH(color).adjusted(toReach: 1, against: backgrounds) == OKLCH(color).srgb)
     }
 
     @Test("The lightness search stops at the first lightness that reads", arguments: [4.5, 7, 3] as [Double])
     func searchFindsTheBoundary(ratio: Double) {
         let yellow = OKLCH(SRGBColor(hex: 0xFFD60A))
-        let found = yellow.adjusted(darker: true, toReach: ratio, against: [.white])
+        let found = yellow.adjusted(toReach: ratio, against: [.white])
         #expect(found.contrastRatio(with: .white) >= ratio)
         // A little lighter no longer reads: the search went no further than it needed.
         let lighter = yellow.with(lightness: OKLCH(found).lightness + 0.02).srgb
         #expect(lighter.contrastRatio(with: .white) < ratio)
     }
 
-    @Test("An impossible ratio ends at black or white instead of searching forever")
+    @Test("Against one background, an impossible ratio ends at black or white, the most contrast there is")
     func impossibleRatio() {
-        let darkened = OKLCH(SRGBColor(hex: 0x808080)).adjusted(darker: true, toReach: 30, against: [.white])
+        let darkened = OKLCH(SRGBColor(hex: 0x808080)).adjusted(toReach: 30, against: [.white])
         #expect(darkened == .black)
-        let lightened = OKLCH(SRGBColor(hex: 0x808080)).adjusted(darker: false, toReach: 30, against: [.black])
+        let lightened = OKLCH(SRGBColor(hex: 0x808080)).adjusted(toReach: 30, against: [.black])
         #expect(lightened == .white)
     }
 
     @Test("A hue wash is as strong as its seed is colourful")
     func washStrength() {
         #expect(HueWash(OKLCH(SRGBColor(hex: 0x808080))).strength < 0.01)
-        #expect(HueWash(OKLCH(SRGBColor(hex: 0x5B4BEB))).strength == 1)
+        #expect(HueWash(OKLCH(SRGBColor(hex: 0x6B4FD8))).strength == 1)
         #expect(HueWash.neutral.color(lightness: 0.5, chroma: 0.2).chroma == 0)
     }
 }

@@ -79,7 +79,7 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
-  (`GlassButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
+  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).
 - **Small and composable.** Prefer a few general types that combine over many special-purpose ones. Public only what
   an app needs.

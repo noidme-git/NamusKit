@@ -40,7 +40,7 @@ let diagnostics = InMemoryLogSink(capacity: 5_000)
 let log = Log(
     category: "app",
     sink: FanOutLogSink([SystemLogSink(subsystem: "com.example.app"), diagnostics]),
-    redactor: Redactor(keepingSaltIn: settings, key: "log.salt")
+    redactor: Redactor(keepingSaltIn: secrets, key: "log.salt")
 )
 log.info("Started on \(redacted: deviceID)")
 ```

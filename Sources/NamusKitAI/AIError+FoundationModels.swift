@@ -1,3 +1,4 @@
+import Foundation
 import FoundationModels
 
 extension AIError {
@@ -7,7 +8,8 @@ extension AIError {
     ///   - error: What the framework threw.
     ///   - availability: The model's availability, read only when the framework says the model's assets are
     ///     missing, to say why.
-    init(foundationModelsError error: any Error, availability: () -> ModelAvailability) {
+    ///   - now: The time, read only when the framework says when a rate limit resets, to say how long that is.
+    init(foundationModelsError error: any Error, availability: () -> ModelAvailability, now: () -> Date) {
         switch error {
         case let error as AIError:
             self = error
@@ -23,7 +25,7 @@ extension AIError {
             // From iOS 27 and macOS 27 the framework throws newer error types in place of `GenerationError`. This is
             // a check for the newer system, not an older one: the kit still has one code path from 26 up.
             if #available(iOS 27.0, macOS 27.0, *),
-               let newer = AIError(newerFrameworkError: error, availability: availability) {
+               let newer = AIError(newerFrameworkError: error, availability: availability, now: now) {
                 self = newer
             } else {
                 self = .generationFailed
@@ -32,18 +34,23 @@ extension AIError {
     }
 
     /// The reason a model is unavailable when the framework reports that its assets are missing: the reason its
-    /// availability gives, or ``ModelAvailability/Reason/modelNotReady`` while it still says it's available.
+    /// availability gives, or ``ModelAvailability/Reason/notReady`` while it still says it's available.
     static func reasonAssetsAreMissing(_ availability: ModelAvailability) -> ModelAvailability.Reason {
         if case .unavailable(let reason) = availability {
             return reason
         }
-        return .modelNotReady
+        return .notReady
+    }
+
+    /// How long from `now` until `date`, or zero once it has passed.
+    static func delay(until date: Date, from now: Date) -> Duration {
+        .seconds(max(0, date.timeIntervalSince(now)))
     }
 
     private init(_ error: LanguageModelSession.GenerationError, availability: () -> ModelAvailability) {
         switch error {
         case .exceededContextWindowSize:
-            self = .contextWindowExceeded
+            self = .contextSizeExceeded
         case .assetsUnavailable:
             self = .unavailable(Self.reasonAssetsAreMissing(availability()))
         case .guardrailViolation:
@@ -55,7 +62,7 @@ extension AIError {
         case .decodingFailure:
             self = .decodingFailed
         case .rateLimited:
-            self = .rateLimited
+            self = .rateLimited(retryAfter: nil)
         case .concurrentRequests:
             self = .busy
         case .refusal:
@@ -67,10 +74,10 @@ extension AIError {
 
     /// The errors the framework throws from iOS 27 and macOS 27, or nil for an error that isn't one of them.
     @available(iOS 27.0, macOS 27.0, *)
-    private init?(newerFrameworkError error: any Error, availability: () -> ModelAvailability) {
+    private init?(newerFrameworkError error: any Error, availability: () -> ModelAvailability, now: () -> Date) {
         switch error {
         case let error as LanguageModelError:
-            self = AIError(error)
+            self = AIError(error, now: now)
         case let error as SystemLanguageModel.Error:
             self = AIError(error, availability: availability)
         case let error as LanguageModelSession.Error:
@@ -83,12 +90,12 @@ extension AIError {
     }
 
     @available(iOS 27.0, macOS 27.0, *)
-    private init(_ error: LanguageModelError) {
+    private init(_ error: LanguageModelError, now: () -> Date) {
         switch error {
         case .contextSizeExceeded:
-            self = .contextWindowExceeded
-        case .rateLimited:
-            self = .rateLimited
+            self = .contextSizeExceeded
+        case .rateLimited(let limit):
+            self = .rateLimited(retryAfter: limit.resetDate.map { Self.delay(until: $0, from: now()) })
         case .guardrailViolation:
             self = .guardrailViolation
         case .refusal:

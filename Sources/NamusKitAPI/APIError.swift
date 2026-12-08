@@ -1,20 +1,34 @@
 import Foundation
+import NamusKitCore
 
 /// What went wrong with a request.
 ///
-/// The cases that say nothing was sent (``invalidURL``, ``encodingFailed(_:)``, ``authenticationFailed(_:)`` and
-/// ``routeUnavailable``) are safe to try again later even for a request that isn't idempotent.
-public enum APIError: Error {
+/// The cases that come before the server acts on a request (``invalidURL``, ``encodingFailed(_:)``,
+/// ``credentialUnavailable(_:)``, ``signingFailed(_:)`` and ``routeUnavailable``) are safe to try again later, even
+/// for a request that isn't idempotent.
+///
+/// An error describes itself only by its case and a status or error code, such as `APIError.unacceptableStatus 404`:
+/// in a `Log` message, printed, or interpolated into a string, it writes nothing from the request or the answer.
+/// Match the cases to reach the response, the body or the underlying error.
+public enum APIError: Error, LoggableError, CustomStringConvertible, CustomDebugStringConvertible {
     /// The endpoint doesn't make a URL under the client's base URL: the base URL isn't an absolute `http` or `https`
-    /// URL, or the path has a `.` or `..` segment. Nothing was sent.
+    /// URL, or the path has a `.` or `..` segment or an empty interpolated value. Nothing was sent.
     case invalidURL
 
     /// The request body couldn't be encoded. Nothing was sent.
     case encodingFailed(any Error)
 
-    /// The request couldn't be authenticated: a middleware had no credential, or couldn't sign the request. Nothing
-    /// was sent.
-    case authenticationFailed(any Error)
+    /// The credential couldn't be had: the closure that gives it, or the one that renews it, threw.
+    ///
+    /// When renewing threw, the request had been sent once and refused with 401 (Unauthorized); otherwise nothing was
+    /// sent. A credential closure that gives `nil` doesn't fail: the request goes without a credential.
+    case credentialUnavailable(any Error)
+
+    /// The request couldn't be signed: a ``SigningMiddleware``'s signing function threw.
+    ///
+    /// When it threw for a request sent again after a 401 (Unauthorized), as with a renewed credential, the request
+    /// had been sent once and refused; otherwise nothing was sent.
+    case signingFailed(any Error)
 
     /// The network route can't carry requests now, as when a private route is still starting. Nothing was sent.
     case routeUnavailable
@@ -37,6 +51,36 @@ public enum APIError: Error {
 
     /// The request was cancelled.
     case cancelled
+
+    /// What went wrong, without anything from the request or the answer: the type and case, then the status code or
+    /// the `URLError` domain and code where the case has one, such as `APIError.unacceptableStatus 404` or
+    /// `APIError.connectionFailed NSURLErrorDomain -1004`.
+    ///
+    /// A `Log` message from NamusKitCore writes it for `\(error)`.
+    public var logDescription: String {
+        switch self {
+        case .invalidURL: "APIError.invalidURL"
+        case .encodingFailed: "APIError.encodingFailed"
+        case .credentialUnavailable: "APIError.credentialUnavailable"
+        case .signingFailed: "APIError.signingFailed"
+        case .routeUnavailable: "APIError.routeUnavailable"
+        case .connectionFailed(let error): "APIError.connectionFailed \(URLError.errorDomain) \(error.code.rawValue)"
+        case .timedOut: "APIError.timedOut"
+        case .unacceptableStatus(let response, _): "APIError.unacceptableStatus \(response.statusCode)"
+        case .decodingFailed: "APIError.decodingFailed"
+        case .cancelled: "APIError.cancelled"
+        }
+    }
+
+    /// The same as ``logDescription``: what went wrong, without anything from the request or the answer.
+    public var description: String {
+        logDescription
+    }
+
+    /// The same as ``logDescription``: what went wrong, without anything from the request or the answer.
+    public var debugDescription: String {
+        logDescription
+    }
 
     /// The status code the server answered with, when it was outside 200–299.
     public var statusCode: Int? {
@@ -86,7 +130,7 @@ extension APIError {
     func retryability(retryableStatusCodes: Set<Int>) -> Retryability {
         switch self {
         case .connectionFailed(let error):
-            if Self.codesBeforeSending.contains(error.code) {
+            if requestWasNeverSent {
                 return .always
             }
             return Self.transientCodes.contains(error.code) ? .whenIdempotent : .never
@@ -95,9 +139,17 @@ extension APIError {
         case .unacceptableStatus(let response, _):
             guard retryableStatusCodes.contains(response.statusCode) else { return .never }
             return Self.refusedUnprocessedStatusCodes.contains(response.statusCode) ? .always : .whenIdempotent
-        case .invalidURL, .encodingFailed, .authenticationFailed, .routeUnavailable, .decodingFailed, .cancelled:
+        case .invalidURL, .encodingFailed, .credentialUnavailable, .signingFailed, .routeUnavailable, .decodingFailed,
+             .cancelled:
             return .never
         }
+    }
+
+    /// Whether the transfer failed before the request left the device: no connection came up, so the server never
+    /// saw it.
+    var requestWasNeverSent: Bool {
+        guard case .connectionFailed(let error) = self else { return false }
+        return Self.codesBeforeSending.contains(error.code)
     }
 
     /// Failures that prove no connection came up, so the server never saw the request.
@@ -111,21 +163,6 @@ extension APIError {
     /// Statuses with which a server refuses a request without acting on it: 408 (Request Timeout) and 429 (Too Many
     /// Requests).
     private static let refusedUnprocessedStatusCodes: Set<Int> = [408, 429]
-
-    /// A short description for logs, without anything from the request or the answer's body.
-    var logDescription: String {
-        switch self {
-        case .invalidURL: "invalid URL"
-        case .encodingFailed: "body encoding failed"
-        case .authenticationFailed: "authentication failed"
-        case .routeUnavailable: "route unavailable"
-        case .connectionFailed(let error): "connection failed (URLError \(error.code.rawValue))"
-        case .timedOut: "timed out"
-        case .unacceptableStatus(let response, _): "status \(response.statusCode)"
-        case .decodingFailed: "decoding failed"
-        case .cancelled: "cancelled"
-        }
-    }
 }
 
 /// Reads the `Retry-After` header (RFC 9110, section 10.2.3): a number of seconds, or an HTTP date.

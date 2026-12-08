@@ -37,7 +37,14 @@ public struct Badge: View {
         self.tone = tone
     }
 
-    /// Creates a badge with a short label that isn't localized.
+    /// Creates a badge with a short label from a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, tone: Tone = .accent) {
+        content = .label(Text(titleResource))
+        self.tone = tone
+    }
+
+    /// Creates a badge with a short label shown as it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(_ title: Title, tone: Tone = .accent) {
         content = .label(Text(title))

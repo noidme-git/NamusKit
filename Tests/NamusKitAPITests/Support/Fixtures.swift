@@ -34,7 +34,7 @@ func makeClient(
     middleware: [any Middleware] = [],
     writeBudget: WriteBudget? = nil,
     clock: some Clock<Duration> = ImmediateClock(),
-    logSink: (any LogSink)? = nil
+    log: Log = .disabled
 ) -> APIClient {
     APIClient(
         baseURL: server.baseURL,
@@ -44,7 +44,7 @@ func makeClient(
         timeout: timeout,
         writeBudget: writeBudget,
         clock: clock,
-        logSink: logSink
+        log: log
     )
 }
 
@@ -55,7 +55,8 @@ struct TestFailure: Error {}
 enum ErrorKind: Equatable, Sendable {
     case invalidURL
     case encodingFailed
-    case authenticationFailed
+    case credentialUnavailable
+    case signingFailed
     case routeUnavailable
     case connectionFailed(URLError.Code)
     case timedOut
@@ -69,7 +70,8 @@ extension APIError {
         switch self {
         case .invalidURL: .invalidURL
         case .encodingFailed: .encodingFailed
-        case .authenticationFailed: .authenticationFailed
+        case .credentialUnavailable: .credentialUnavailable
+        case .signingFailed: .signingFailed
         case .routeUnavailable: .routeUnavailable
         case .connectionFailed(let error): .connectionFailed(error.code)
         case .timedOut: .timedOut
@@ -92,26 +94,6 @@ func milliseconds(_ duration: Duration) -> Int64 {
     Int64((duration.inSeconds * 1_000).rounded())
 }
 
-/// Waits, yielding to other tasks, until `condition` holds.
-func waitUntil(_ condition: () async -> Bool) async {
-    while await condition() == false {
-        await Task.yield()
-    }
-}
-
-/// Keeps every log entry it's given.
-final class LogRecorder: LogSink {
-    private let entries = Mutex<[LogEntry]>([])
-
-    func record(_ entry: LogEntry) {
-        entries.withLock { $0.append(entry) }
-    }
-
-    var messages: [String] {
-        entries.withLock { $0.map(\.message) }
-    }
-}
-
 /// Counts events across tasks.
 final class Counter: Sendable {
     private let count = Mutex(0)
@@ -130,16 +112,141 @@ final class Counter: Sendable {
     }
 }
 
-/// Keeps values in the order they come, across tasks.
+/// Keeps values in the order they come, across tasks, and tells a test when enough have come.
 final class Recorder<Value: Sendable>: Sendable {
-    private let values = Mutex<[Value]>([])
+    private struct Watcher {
+        let count: Int
+        let continuation: CheckedContinuation<Void, Never>
+    }
+
+    private struct State {
+        var values: [Value] = []
+        var watchers: [Watcher] = []
+    }
+
+    private let state = Mutex(State())
 
     func append(_ value: Value) {
-        values.withLock { $0.append(value) }
+        let ready = state.withLock { state in
+            state.values.append(value)
+            let count = state.values.count
+            let ready = state.watchers.filter { $0.count <= count }.map(\.continuation)
+            state.watchers.removeAll { $0.count <= count }
+            return ready
+        }
+        ready.forEach { $0.resume() }
     }
 
     var all: [Value] {
-        values.withLock { $0 }
+        state.withLock { $0.values }
+    }
+
+    /// Returns once at least `count` values have come.
+    func waitForCount(_ count: Int) async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let arrived = state.withLock { state in
+                guard state.values.count < count else { return true }
+                state.watchers.append(Watcher(count: count, continuation: continuation))
+                return false
+            }
+            if arrived {
+                continuation.resume()
+            }
+        }
+    }
+}
+
+/// A token store as an app keeps one: it gives the token in use, and renewing replaces it.
+final class TokenStore: Sendable {
+    private let token: Mutex<String>
+    private let renewalCount = Counter()
+
+    /// The tokens renewals gave, in order: `token-1`, `token-2` and so on.
+    let renewals = Recorder<String>()
+
+    init(_ token: String) {
+        self.token = Mutex(token)
+    }
+
+    /// The token in use.
+    var current: String {
+        token.withLock { $0 }
+    }
+
+    /// Puts `token` in use, as another part of the app might.
+    func replace(with token: String) {
+        self.token.withLock { $0 = token }
+    }
+
+    /// Renews the token: puts `token-<number of renewals>` in use, then records it.
+    func renew() -> String {
+        let renewed = "token-\(renewalCount.increment())"
+        replace(with: renewed)
+        renewals.append(renewed)
+        return renewed
+    }
+
+    /// A middleware that sends this store's token and renews it. With a gate, each renewal first waits for the gate
+    /// to open, as a slow token endpoint would.
+    func middleware(holdingRenewalsAt gate: Gate? = nil) -> AuthorizationMiddleware {
+        AuthorizationMiddleware.bearer { self.current } renew: {
+            try await gate?.wait()
+            return self.renew()
+        }
+    }
+}
+
+/// Holds the code under test at a point until the test opens it, as a slow server or token endpoint would.
+final class Gate: Sendable {
+    private struct State {
+        var isOpen = false
+        var lastID: UInt64 = 0
+        var waiting: [UInt64: CheckedContinuation<Void, any Error>] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    /// Returns once the gate is open, at once when it already is.
+    ///
+    /// - Throws: `CancellationError` when the waiting task is cancelled before the gate opens.
+    func wait() async throws {
+        let id = state.withLock { state in
+            state.lastID += 1
+            return state.lastID
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let outcome = state.withLock { state -> Result<Void, any Error>? in
+                    if state.isOpen {
+                        return .success(())
+                    }
+                    if Task.isCancelled {
+                        return .failure(CancellationError())
+                    }
+                    state.waiting[id] = continuation
+                    return nil
+                }
+                if let outcome {
+                    continuation.resume(with: outcome)
+                }
+            }
+        } onCancel: {
+            let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
+            waiter?.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Opens the gate: every wait, now and later, goes on.
+    func open() {
+        let waiting = state.withLock { state in
+            state.isOpen = true
+            let waiting = Array(state.waiting.values)
+            state.waiting = [:]
+            return waiting
+        }
+        for waiter in waiting {
+            waiter.resume()
+        }
     }
 }
 
@@ -173,6 +280,16 @@ struct FakeRoute: NetworkRoute {
         asked.increment()
         guard let givenSession else { throw .routeUnavailable }
         return givenSession
+    }
+}
+
+/// A route that never hands out a session: asking it waits until the waiting task is cancelled.
+struct StalledRoute: NetworkRoute {
+    func session(for request: URLRequest) async throws(APIError) -> URLSession {
+        let (stream, continuation) = AsyncStream<Never>.makeStream()
+        for await _ in stream {}
+        withExtendedLifetime(continuation) {}
+        throw .cancelled
     }
 }
 
