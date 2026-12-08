@@ -53,7 +53,7 @@ struct KeychainSecretStoreTests {
     }
 
     @Test(arguments: [
-        (errSecInteractionNotAllowed, CoreError.locked),
+        (errSecInteractionNotAllowed, CoreError.deviceLocked),
         (errSecMissingEntitlement, CoreError.missingEntitlement),
         (errSecParam, CoreError.unexpected(domain: NSOSStatusErrorDomain, code: Int(errSecParam)))
     ])
@@ -113,7 +113,7 @@ struct KeychainSecretStoreTests {
 
     @Test func aFailedAddSaysWhatWentWrong() {
         keychain.fail(.add, with: errSecInteractionNotAllowed)
-        #expect(throws: CoreError.locked) {
+        #expect(throws: CoreError.deviceLocked) {
             try makeStore().save(Data("secret".utf8), to: "session")
         }
         #expect(keychain.item(service: service, account: "session") == nil)
@@ -135,7 +135,7 @@ struct KeychainSecretStoreTests {
 
     @Test func aFailedRemoveSaysWhatWentWrong() {
         keychain.fail(.delete, with: errSecInteractionNotAllowed)
-        #expect(throws: CoreError.locked) {
+        #expect(throws: CoreError.deviceLocked) {
             try makeStore().remove("session")
         }
     }

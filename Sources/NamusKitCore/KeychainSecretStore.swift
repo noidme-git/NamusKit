@@ -79,7 +79,7 @@ public struct KeychainSecretStore: SecretStore {
 
     /// The secret saved under `key`, or nil when there's none.
     ///
-    /// - Throws: ``CoreError/locked`` while the device is locked and the item isn't readable yet;
+    /// - Throws: ``CoreError/deviceLocked`` while the device is locked and the item isn't readable yet;
     ///   ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
     public func load(_ key: String) throws -> Data? {
         var query = itemQuery(for: key)
@@ -101,7 +101,7 @@ public struct KeychainSecretStore: SecretStore {
 
     /// Saves `data` under `key`, replacing what was there.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
     ///   ``CoreError/unexpected(domain:code:)``. A failed save leaves the previous secret in place.
     public func save(_ data: Data, to key: String) throws {
         let query = itemQuery(for: key)
@@ -124,7 +124,8 @@ public struct KeychainSecretStore: SecretStore {
 
     /// Removes the secret saved under `key`. Does nothing when there's none.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
+    ///   ``CoreError/unexpected(domain:code:)``.
     public func remove(_ key: String) throws {
         try delete(itemQuery(for: key))
     }
@@ -132,7 +133,8 @@ public struct KeychainSecretStore: SecretStore {
     /// Removes every item under the store's service: in its access group or, for a store without one, in every group
     /// the app belongs to.
     ///
-    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
+    ///   ``CoreError/unexpected(domain:code:)``.
     public func removeAll() throws {
         try delete(serviceQuery())
     }
@@ -167,7 +169,7 @@ public struct KeychainSecretStore: SecretStore {
     /// What a keychain status means for the caller.
     static func error(for status: OSStatus) -> CoreError {
         switch status {
-        case errSecInteractionNotAllowed: .locked
+        case errSecInteractionNotAllowed: .deviceLocked
         case errSecMissingEntitlement: .missingEntitlement
         case errSecDiskFull: .outOfSpace
         default: .unexpected(domain: NSOSStatusErrorDomain, code: Int(status))
