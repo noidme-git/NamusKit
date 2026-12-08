@@ -10,8 +10,9 @@ text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A co
 exactly; any other keeps its hue and moves only its lightness.
 
 The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
-themselves to VoiceOver, take taps over Apple's minimum area, and calm their motion with Reduce Motion. Glass surfaces
-are Apple's Liquid Glass, solid with Reduce Transparency.
+themselves to VoiceOver, and take taps over Apple's minimum area. With Reduce Motion they stop settling when pressed
+and change with a short ease instead of a spring; views that come and go with `motionTransition(_:)` fade instead
+of moving. Glass surfaces are Apple's Liquid Glass, solid with Reduce Transparency.
 
 The kit depends on nothing but Apple's frameworks, on iOS 26 and macOS 26.
 

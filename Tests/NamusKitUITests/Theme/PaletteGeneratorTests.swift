@@ -38,9 +38,25 @@ struct PaletteGeneratorTests {
     @Test("The neutral text colours are true greys", arguments: Appearance.allCases)
     func neutralGreys(appearance: Appearance) {
         let palette = Theme.standard.palette(for: appearance)
-        for grey in [palette.primaryText, palette.secondaryText, palette.icon] {
+        for grey in [palette.primaryText, palette.secondaryText, palette.icon, palette.outline] {
             #expect(grey.red == grey.green && grey.green == grey.blue, "\(grey) in \(appearance)")
         }
+    }
+
+    /// The edge of a control should be seen, but no heavier than it needs to be: a paler grey wouldn't read.
+    @Test("The outline is the palest grey that reads on every neutral surface", arguments: Appearance.allCases)
+    func palestOutline(appearance: Appearance) {
+        let palette = Theme.standard.palette(for: appearance)
+        let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedLargeText : .nonText
+        let surfaces = [
+            palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface, palette.fill
+        ]
+        #expect(requirement.isMet(by: palette.outline.lowestContrast(against: surfaces)))
+        // A step closer to the surfaces: lighter on light ones, darker on dark ones.
+        let outline = OKLCH(palette.outline)
+        let step = appearance.colorScheme == .dark ? -0.02 : 0.02
+        let paler = outline.with(lightness: outline.lightness + step).srgb
+        #expect(requirement.isMet(by: paler.lowestContrast(against: surfaces)) == false, "\(paler) in \(appearance)")
     }
 
     @Test("Every pair of the standard theme reads, in every appearance")

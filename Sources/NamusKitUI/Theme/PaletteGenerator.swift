@@ -5,7 +5,9 @@ import Foundation
 /// The surfaces are the system's neutral greys, or a faint wash of the accent's hue. Each tone takes its seed colour
 /// as its fill, moved only as far as its content colour needs, and derives a quiet surface and a text colour from the
 /// same hue. Text and icon colours start from a grey and move darker (light) or lighter (dark) until they read on every
-/// surface, fill and tone surface. Targets carry a small margin over WCAG's minimums, so other tools' rounding agrees.
+/// surface, fill and tone surface; the outline starts from a pale grey and moves only until it reads on the neutral
+/// surfaces, so a control's edge is as light as it may be. Targets carry a small margin over WCAG's minimums, so other
+/// tools' rounding agrees.
 enum PaletteGenerator {
     /// The margin each target carries over its WCAG minimum.
     static let margin = 0.05
@@ -52,6 +54,8 @@ enum PaletteGenerator {
             secondarySurface: surfaces.secondarySurface,
             fill: surfaces.fill,
             separator: surfaces.separator,
+            outline: wash.color(lightness: isDark ? 0.40 : 0.80, chroma: isDark ? 0.016 : 0.018)
+                .adjusted(toReach: nonText, against: surfaces.textBackgrounds),
             primaryText: brand.tintsSurfaces
                 ? readable(lightness: isDark ? 0.96 : 0.17, chroma: isDark ? 0.006 : 0.012, reaching: text)
                 : (isDark ? .white : .black),

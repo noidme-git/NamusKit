@@ -66,10 +66,17 @@ struct HitAreaTests {
 }
 
 struct MotionTests {
-    @Test("With Reduce Motion, every motion is the short fade", arguments: Motion.allCases)
+    @Test("With Reduce Motion, every motion is the short ease", arguments: Motion.allCases)
     func reduced(motion: Motion) {
         #expect(motion.animation(reduceMotion: true) == Motion.reduced)
         #expect(motion.animation(reduceMotion: false) == motion.animation)
+    }
+
+    /// An ease only retimes a change; a view that comes and goes must stop moving, so it fades instead.
+    @Test("With Reduce Motion, a view comes and goes by fading; otherwise as it asked")
+    func transitions() {
+        #expect(MotionTransitionKind(reduceMotion: true) == .fade)
+        #expect(MotionTransitionKind(reduceMotion: false) == .requested)
     }
 
     @Test("Each motion has its own spring")

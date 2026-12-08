@@ -52,6 +52,16 @@ struct ContrastFailureTests {
         #expect(palette.contrastFailures(in: .light).isEmpty)
     }
 
+    @Test("A control's outline needs the non-text minimum on every background, surface and fill")
+    func checksTheOutline() {
+        var palette = readable
+        palette.outline = palette.separator
+        let failures = palette.contrastFailures(in: .light).filter { $0.foregroundRole == "outline" }
+        #expect(failures.isEmpty == false)
+        #expect(failures.allSatisfy { $0.requirement == .nonText })
+        #expect(failures.contains { $0.backgroundRole == "fill" })
+    }
+
     @Test("Increased contrast checks text at 7:1")
     func increasedContrastNeedsMore() {
         var palette = readable
