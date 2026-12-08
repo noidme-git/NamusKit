@@ -64,10 +64,13 @@ public struct DiskFileStore: FileStore {
         let names = try StorePath.names(in: path)
         let url = self.url(for: names)
         try createDirectories(for: names, path: path)
+        // Checked first: an atomic write must never put a file in a directory's place.
+        if Self.kind(of: url) == .directory {
+            throw CoreError.pathConflict(path)
+        }
         do {
             try data.write(to: url, options: writingOptions)
         } catch {
-            if Self.kind(of: url) == .directory { throw CoreError.pathConflict(path) }
             throw Self.coreError(for: error)
         }
         if let protection, Self.writingOption(for: protection) == nil {

@@ -101,12 +101,18 @@ public actor DataWipe {
     ///
     /// When a wipe is already running, this waits for it and returns its report instead of starting another.
     public func run() async -> Report {
+        await start().value
+    }
+
+    /// The wipe under way, or a new one when none is. It runs in a task of its own, so cancelling a caller doesn't
+    /// cancel it.
+    func start() -> Task<Report, Never> {
         if let running {
-            return await running.value
+            return running
         }
         let wipe = Task { await self.runSteps() }
         running = wipe
-        return await wipe.value
+        return wipe
     }
 
     private func runSteps() async -> Report {
