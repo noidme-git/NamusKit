@@ -33,7 +33,6 @@ public struct MediaOperation<Output: Sendable>: Sendable {
             do throws(MediaError) {
                 try MediaError.checkCancellation()
                 let output = try await work(reporter)
-                try MediaError.checkCancellation()
                 reporter.report(1)
                 return .success(output)
             } catch {
@@ -61,7 +60,8 @@ public struct MediaOperation<Output: Sendable>: Sendable {
         }
     }
 
-    /// Stops the work. Awaiting ``output`` then throws ``MediaError/cancelled``, unless the work had already ended.
+    /// Stops the work. Awaiting ``output`` then throws ``MediaError/cancelled``, unless the work had already finished,
+    /// in which case its result stands.
     public func cancel() {
         task.cancel()
     }

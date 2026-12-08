@@ -60,12 +60,44 @@ public struct Placeholder: Sendable, Hashable {
         guard let flat = context.makeImage() else { throw .encodingFailed }
 
         var quality = 0.6
-        var encoded = try ImageWriter.encode(flat, as: .jpeg(quality: quality))
-        while encoded.data.count > Self.maximumByteCount, quality > 0.15 {
+        var jpeg = try Self.encode(flat, quality: quality)
+        while jpeg.count > Self.maximumByteCount, quality > 0.15 {
             quality -= 0.1
-            encoded = try ImageWriter.encode(flat, as: .jpeg(quality: quality))
+            jpeg = try Self.encode(flat, quality: quality)
         }
-        try self.init(jpegData: encoded.data, pixelSize: pixelSize)
+        guard jpeg.count <= Self.maximumByteCount else { throw .encodingFailed }
+        try self.init(jpegData: jpeg, pixelSize: pixelSize)
+    }
+
+    /// `image` as a JPEG at `quality`, without the colour profile an encoder may embed: a few kilobytes that would
+    /// outweigh the picture, where a JPEG without one is read as sRGB anyway.
+    static func encode(_ image: CGImage, quality: Double) throws(MediaError) -> Data {
+        removingColorProfile(from: try ImageWriter.encode(image, as: .jpeg(quality: quality)).data)
+    }
+
+    /// `jpeg` without its ICC profile segments; `jpeg` unchanged when its segments can't be followed.
+    static func removingColorProfile(from jpeg: Data) -> Data {
+        let bytes = [UInt8](jpeg)
+        guard bytes.starts(with: [0xFF, 0xD8]) else { return jpeg }
+        let profileSignature = Array("ICC_PROFILE\0".utf8)
+        var kept = [UInt8](bytes[0..<2])
+        var index = 2
+        while index + 4 <= bytes.count {
+            guard bytes[index] == 0xFF else { return jpeg }
+            let marker = bytes[index + 1]
+            // From the start of the scan on, the bytes are the picture itself.
+            if marker == 0xDA || marker == 0xD9 {
+                kept += bytes[index...]
+                return Data(kept)
+            }
+            let length = Int(bytes[index + 2]) << 8 | Int(bytes[index + 3])
+            let end = index + 2 + length
+            guard length >= 2, end <= bytes.count else { return jpeg }
+            let isProfile = marker == 0xE2 && bytes[(index + 4)..<end].starts(with: profileSignature)
+            if !isProfile { kept += bytes[index..<end] }
+            index = end
+        }
+        return jpeg
     }
 
     /// The tiny picture scaled up and blurred, ready to fill a view of ``pixelSize``'s shape; nil when it can't be

@@ -113,6 +113,11 @@ enum Fixtures {
         )
     }
 
+    /// A JPEG of `width` by `height` without a colour profile, as small in bytes as a placeholder's.
+    static func smallJPEG(width: Int, height: Int) throws -> Data {
+        try Placeholder.encode(image(width: width, height: height), quality: 0.5)
+    }
+
     // MARK: Audio
 
     /// A mono 16-bit PCM WAV file at `url`, `frameCount` frames long at `sampleRate`, each frame's sample given by

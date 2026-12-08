@@ -47,7 +47,7 @@ struct PlaceholderTests {
 
     @Test("A received placeholder that claims a large picture is refused before it's decoded")
     func refusesLargeJPEG() throws {
-        let large = Fixtures.encoded(width: 100, height: 4)
+        let large = try Fixtures.smallJPEG(width: 100, height: 4)
         #expect(large.count <= Placeholder.maximumByteCount, "the fixture must be small in bytes, large in pixels")
         #expect(throws: MediaError.invalidEncoding) {
             try Placeholder(jpegData: large, pixelSize: PixelSize(width: 100, height: 4))
@@ -61,6 +61,20 @@ struct PlaceholderTests {
         #expect(throws: MediaError.invalidEncoding) {
             try Placeholder(jpegData: bytes, pixelSize: PixelSize(width: 8, height: 8))
         }
+    }
+
+    @Test("A JPEG's colour profile is removed, and the rest kept byte for byte")
+    func removesColorProfile() throws {
+        let profile: [UInt8] = [0xFF, 0xE2, 0x00, 0x10] + Array("ICC_PROFILE\0".utf8) + [0x01, 0x01]
+        let comment: [UInt8] = [0xFF, 0xFE, 0x00, 0x04, 0x61, 0x62]
+        let scan: [UInt8] = [0xFF, 0xDA, 0x00, 0x02, 0x11, 0x22, 0xFF, 0xD9]
+        let jpeg = Data([0xFF, 0xD8] + profile + comment + scan)
+        #expect(Placeholder.removingColorProfile(from: jpeg) == Data([0xFF, 0xD8] + comment + scan))
+
+        let notJPEG = Data([0x89, 0x50, 0x4E, 0x47])
+        #expect(Placeholder.removingColorProfile(from: notJPEG) == notJPEG)
+        let cutShort = Data([0xFF, 0xD8, 0xFF, 0xE2, 0x00, 0x40, 0x00])
+        #expect(Placeholder.removingColorProfile(from: cutShort) == cutShort)
     }
 
     @Test("A placeholder for an empty picture is refused")

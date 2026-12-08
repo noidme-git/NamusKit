@@ -54,7 +54,7 @@ public struct Waveform: Sendable, Hashable {
 }
 
 extension Waveform {
-    /// The waveform of the audio file at `url`, in `barCount` bars of each stretch's root-mean-square level, scaled
+    /// The waveform of `file`, in `barCount` bars of each stretch's root-mean-square level, scaled
     /// so the loudest bar is 1. Read a block at a time, so a long recording never sits in memory whole.
     static func analyzing(_ file: AVAudioFile, barCount: Int) throws(MediaError) -> Waveform {
         let frameCount = Int(file.length)
