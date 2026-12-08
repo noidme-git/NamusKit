@@ -93,7 +93,7 @@ struct SignedRecords {
 /// Tags no reader asks for are skipped. Each tag and length is an unsigned LEB128 varint.
 struct RecordFields {
     /// How the records are laid out.
-    static let format = TLVFormat(tag: .leb128, length: .leb128)
+    static let format = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
 
     private let values: [UInt64: Data]
     private let malformed: ContactsError

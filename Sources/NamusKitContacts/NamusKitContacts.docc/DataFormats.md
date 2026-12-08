@@ -61,6 +61,14 @@ message once: the same sender, kind and request identifier is the same message, 
 later than the newest message already applied from them changes nothing. An acceptance counts only if it names a
 request the reader sent its sender.
 
+### Planned changes
+
+The signed layout of invites, its field reader and name cleaning are not yet owned by one kit: the Groups kit signs its
+records with its own copy of the same layout and cleans group names the same way. Each is due to move to one owner, the
+signed layout to the Identity kit, the field reader to the Wire kit and name cleaning to the Core or Wire kit, and both
+copies go. When the signed layout moves, its label gets a length prefix, so one format's label and fields can never
+read as another's; that changes the signed bytes, so it takes a new format version.
+
 ### Safety number
 
 For each of the two identities, SHA-512 over the ASCII label `safety-number-v1` and the identity's 32-byte fingerprint,
