@@ -48,6 +48,14 @@ struct Event: Sendable, Equatable {
     /// What it says.
     var content: Content
 
+    /// The message an edit, a deletion or a reaction changes; nil for other events.
+    var target: Message.ID? {
+        switch content {
+        case .edit(let id, _), .deletion(let id), .reaction(let id, _): id
+        case .message, .receipt, .unknown: nil
+        }
+    }
+
     /// Whether the recipient sends a delivery receipt for it: for everything but receipts.
     var isAcknowledged: Bool {
         if case .receipt = content { return false }
@@ -105,6 +113,19 @@ extension Event {
             writer.append(Tag.group, group)
         }
         writer.append(Tag.date, date)
+        Self.write(content, to: &writer)
+        let bytes: Data
+        do {
+            bytes = try Self.envelope.encode(writer.encoded(), version: .first)
+        } catch {
+            throw .malformedPayload
+        }
+        guard bytes.count <= Self.maximumByteCount else { throw .tooLarge }
+        return bytes
+    }
+
+    /// Writes what `content` says.
+    private static func write(_ content: Content, to writer: inout RecordWriter) {
         switch content {
         case .message(let body, let replyTo):
             writer.append(Tag.kind, Kind.message)
@@ -137,14 +158,6 @@ extension Event {
         case .unknown(let kind):
             writer.append(Tag.kind, kind)
         }
-        let bytes: Data
-        do {
-            bytes = try Self.envelope.encode(writer.encoded(), version: .first)
-        } catch {
-            throw .malformedPayload
-        }
-        guard bytes.count <= Self.maximumByteCount else { throw .tooLarge }
-        return bytes
     }
 
     /// Reads an event.
@@ -172,68 +185,77 @@ extension Event {
         let group = try reader.string(Tag.group)
         if let group, !Conversation.ID.isValidGroupID(group) { throw .malformedPayload }
 
-        let content: Content
-        switch kind {
-        case Kind.message:
-            let encodedAttachments = reader.all(Tag.attachment)
-            guard encodedAttachments.count <= Self.maximumAttachmentCount else { throw .malformedPayload }
-            var attachments: [Attachment] = []
-            for encoded in encodedAttachments {
-                attachments.append(try Attachment(encoded: encoded))
-            }
-            let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
-            guard !body.isEmpty else { throw .malformedPayload }
-            content = .message(body, replyTo: try Self.messageID(reader, Tag.target, isRequired: false))
-        case Kind.edit:
-            guard let text = try reader.string(Tag.text), !text.allSatisfy(\.isWhitespace),
-                  let target = try Self.messageID(reader, Tag.target, isRequired: true)
-            else { throw .malformedPayload }
-            content = .edit(target, text: text)
-        case Kind.deletion:
-            guard let target = try Self.messageID(reader, Tag.target, isRequired: true) else { throw .malformedPayload }
-            content = .deletion(target)
-        case Kind.reaction:
-            guard let target = try Self.messageID(reader, Tag.target, isRequired: true) else { throw .malformedPayload }
-            let emoji = try reader.string(Tag.emoji)
-            if let emoji, emoji.isEmpty || emoji.utf8.count > Self.maximumEmojiByteCount { throw .malformedPayload }
-            content = .reaction(target, emoji: emoji)
-        case Kind.receipt:
-            let receipt: Outbox.Receipt
-            switch try reader.number(Tag.receipt) {
-            case 1: receipt = .delivered
-            case 2: receipt = .read
-            default: throw .malformedPayload
-            }
-            let encodedIDs = reader.all(Tag.acknowledged)
-            guard !encodedIDs.isEmpty, encodedIDs.count <= Self.maximumAcknowledgedCount else {
-                throw .malformedPayload
-            }
-            var ids: [String] = []
-            for encoded in encodedIDs {
-                let acknowledged = try RecordReader.string(encoded)
-                guard Message.ID.isValid(acknowledged) else { throw .malformedPayload }
-                ids.append(acknowledged)
-            }
-            content = .receipt(receipt, ids: ids)
-        default:
-            content = .unknown(kind: kind)
-        }
-        self.init(id: id, group: group, date: date, content: content)
+        self.init(id: id, group: group, date: date, content: try Self.content(of: kind, in: reader))
     }
 
-    /// The message ID under `tag`; nil when there's none and none is required.
+    /// What an event of `kind` says, read from its records.
     ///
-    /// - Throws: ``MessagingError/malformedPayload`` when it's required and missing, or isn't a valid ID.
-    private static func messageID(
-        _ reader: RecordReader,
-        _ tag: UInt64,
-        isRequired: Bool
-    ) throws(MessagingError) -> Message.ID? {
-        guard let text = try reader.string(tag) else {
-            if isRequired { throw .malformedPayload }
-            return nil
+    /// - Throws: ``MessagingError/malformedPayload`` when a field the kind needs is missing or breaks a limit.
+    private static func content(of kind: UInt64, in reader: RecordReader) throws(MessagingError) -> Content {
+        switch kind {
+        case Kind.message:
+            return try message(in: reader)
+        case Kind.edit:
+            guard let text = try reader.string(Tag.text), !text.allSatisfy(\.isWhitespace) else {
+                throw .malformedPayload
+            }
+            return .edit(try target(in: reader), text: text)
+        case Kind.deletion:
+            return .deletion(try target(in: reader))
+        case Kind.reaction:
+            let emoji = try reader.string(Tag.emoji)
+            if let emoji, emoji.isEmpty || emoji.utf8.count > maximumEmojiByteCount { throw .malformedPayload }
+            return .reaction(try target(in: reader), emoji: emoji)
+        case Kind.receipt:
+            return try receipt(in: reader)
+        default:
+            return .unknown(kind: kind)
         }
-        guard let id = Message.ID(validating: text) else { throw .malformedPayload }
+    }
+
+    /// A message's content.
+    private static func message(in reader: RecordReader) throws(MessagingError) -> Content {
+        let encodedAttachments = reader.all(Tag.attachment)
+        guard encodedAttachments.count <= maximumAttachmentCount else { throw .malformedPayload }
+        var attachments: [Attachment] = []
+        for encoded in encodedAttachments {
+            attachments.append(try Attachment(encoded: encoded))
+        }
+        let body = Message.Body(text: try reader.string(Tag.text) ?? "", attachments: attachments)
+        guard !body.isEmpty else { throw .malformedPayload }
+        let replyTo = try reader.string(Tag.target).map { text throws(MessagingError) in
+            guard let id = Message.ID(validating: text) else { throw .malformedPayload }
+            return id
+        }
+        return .message(body, replyTo: replyTo)
+    }
+
+    /// A receipt's content.
+    private static func receipt(in reader: RecordReader) throws(MessagingError) -> Content {
+        let receipt: Outbox.Receipt
+        switch try reader.number(Tag.receipt) {
+        case 1: receipt = .delivered
+        case 2: receipt = .read
+        default: throw .malformedPayload
+        }
+        let encodedIDs = reader.all(Tag.acknowledged)
+        guard !encodedIDs.isEmpty, encodedIDs.count <= maximumAcknowledgedCount else { throw .malformedPayload }
+        var ids: [String] = []
+        for encoded in encodedIDs {
+            let acknowledged = try RecordReader.string(encoded)
+            guard Message.ID.isValid(acknowledged) else { throw .malformedPayload }
+            ids.append(acknowledged)
+        }
+        return .receipt(receipt, ids: ids)
+    }
+
+    /// The message an edit, deletion or reaction changes.
+    ///
+    /// - Throws: ``MessagingError/malformedPayload`` when it's missing or isn't a valid ID.
+    private static func target(in reader: RecordReader) throws(MessagingError) -> Message.ID {
+        guard let text = try reader.string(Tag.target), let id = Message.ID(validating: text) else {
+            throw .malformedPayload
+        }
         return id
     }
 }

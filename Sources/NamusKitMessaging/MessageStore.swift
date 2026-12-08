@@ -35,40 +35,14 @@ public actor MessageStore {
         case inMemory
     }
 
-    /// A change to what the store holds, for screens that follow it and for a search index that feeds from it.
-    public enum Change: Sendable, Hashable {
-        /// A conversation was added, or changed, such as its title, members or flags.
-        case conversationSaved(Conversation)
-        /// A conversation was removed, after its messages (reported first by ``messagesRemoved(_:from:)``).
-        case conversationRemoved(Conversation.ID)
-        /// Messages of one conversation were added, or changed: edited, deleted for everyone, reacted to, read, or
-        /// moved on by a receipt. Each carries all it holds now; one deleted for everyone has an empty body.
-        case messagesSaved([Message], in: Conversation.ID)
-        /// Messages of one conversation were removed from the store, as by retention or by the person.
-        case messagesRemoved([Message.ID], from: Conversation.ID)
-        /// Everything was removed, as by a data wipe.
-        case allRemoved
-
-        /// The conversation the change is in; nil for ``allRemoved``.
-        public var conversationID: Conversation.ID? {
-            switch self {
-            case .conversationSaved(let conversation): conversation.id
-            case .conversationRemoved(let id): id
-            case .messagesSaved(_, let id): id
-            case .messagesRemoved(_, let id): id
-            case .allRemoved: nil
-            }
-        }
-    }
-
     let database: Database
-    private let log: Log
+    let log: Log
     /// A name for the store's step in a data wipe.
-    private let wipeID: String
+    let wipeID: String
 
-    private var lastSubscriberID = 0
-    private var changeSubscribers: [Int: (conversationID: Conversation.ID?, continuation: AsyncStream<Change>.Continuation)] = [:]
-    private var summarySubscribers: [Int: (includingArchived: Bool, continuation: AsyncStream<[ConversationSummary]>.Continuation)] = [:]
+    var lastSubscriberID = 0
+    var changeSubscribers: [Int: ChangeSubscriber] = [:]
+    var summarySubscribers: [Int: SummarySubscriber] = [:]
 
     /// Opens a store, creating its database if needed.
     ///
@@ -139,7 +113,8 @@ public actor MessageStore {
             SELECT \(Rows.conversationColumns),
                 (SELECT count(*) FROM messages m WHERE m.conversation_id = c.id
                     AND m.is_outgoing = 0 AND m.is_read = 0 AND m.is_deleted = 0),
-                (SELECT m.seq FROM messages m WHERE m.conversation_id = c.id ORDER BY m.sent_ms DESC, m.seq DESC LIMIT 1)
+                (SELECT m.seq FROM messages m WHERE m.conversation_id = c.id
+                    ORDER BY m.sent_ms DESC, m.seq DESC LIMIT 1)
             FROM conversations c
             WHERE ? OR c.is_archived = 0
             ORDER BY c.rowid DESC
@@ -204,7 +179,10 @@ public actor MessageStore {
     public func add(_ message: Message) throws -> Bool {
         try requireConversation(message.conversationID)
         try database.run(
-            "INSERT INTO messages (\(Rows.messageColumns)) VALUES (\(Rows.messagePlaceholders)) ON CONFLICT(id) DO NOTHING",
+            """
+            INSERT INTO messages (\(Rows.messageColumns)) VALUES (\(Rows.messagePlaceholders))
+            ON CONFLICT(id) DO NOTHING
+            """,
             Rows.values(of: message)
         )
         guard database.changeCount > 0 else { return false }
@@ -248,84 +226,6 @@ public actor MessageStore {
         }.map(\.message)
     }
 
-    /// A page of a conversation's history, oldest first: the latest messages, or those just before one already
-    /// shown.
-    ///
-    /// ```swift
-    /// var page = try await store.loadMessages(in: id, limit: 50)
-    /// // Scrolled to the top:
-    /// page = try await store.loadMessages(in: id, before: page.first?.id, limit: 50) + page
-    /// ```
-    ///
-    /// - Parameters:
-    ///   - conversationID: The conversation.
-    ///   - message: The message the page ends just before, or nil, the default, for the latest messages.
-    ///   - limit: The most messages to return.
-    /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
-    public func loadMessages(in conversationID: Conversation.ID, before message: Message.ID? = nil, limit: Int) throws -> [Message] {
-        guard limit > 0 else { return [] }
-        guard let message else {
-            return try database.query(
-                "SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? ORDER BY sent_ms DESC, seq DESC LIMIT ?",
-                [.text(conversationID.description), .integer(Int64(limit))],
-                Rows.message
-            ).reversed()
-        }
-        let position = try position(of: message, in: conversationID)
-        return try database.query(
-            """
-            SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ?
-                AND (sent_ms < ? OR (sent_ms = ? AND seq < ?))
-            ORDER BY sent_ms DESC, seq DESC LIMIT ?
-            """,
-            [
-                .text(conversationID.description), .integer(position.sentMilliseconds),
-                .integer(position.sentMilliseconds), .integer(position.sequence), .integer(Int64(limit)),
-            ],
-            Rows.message
-        ).reversed()
-    }
-
-    /// A page of a conversation's history, oldest first: the messages just after one already shown.
-    ///
-    /// - Parameters:
-    ///   - conversationID: The conversation.
-    ///   - message: The message the page starts just after.
-    ///   - limit: The most messages to return.
-    /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
-    public func loadMessages(in conversationID: Conversation.ID, after message: Message.ID, limit: Int) throws -> [Message] {
-        guard limit > 0 else { return [] }
-        let position = try position(of: message, in: conversationID)
-        return try database.query(
-            """
-            SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ?
-                AND (sent_ms > ? OR (sent_ms = ? AND seq > ?))
-            ORDER BY sent_ms, seq LIMIT ?
-            """,
-            [
-                .text(conversationID.description), .integer(position.sentMilliseconds),
-                .integer(position.sentMilliseconds), .integer(position.sequence), .integer(Int64(limit)),
-            ],
-            Rows.message
-        )
-    }
-
-    /// A page of a conversation's history, oldest first, from the first message sent at or after `date`: to jump to
-    /// a day, or, from the distant past, to read a whole conversation page by page.
-    ///
-    /// - Parameters:
-    ///   - conversationID: The conversation.
-    ///   - date: The earliest sent date to return.
-    ///   - limit: The most messages to return.
-    public func loadMessages(in conversationID: Conversation.ID, sentSince date: Date, limit: Int) throws -> [Message] {
-        guard limit > 0 else { return [] }
-        return try database.query(
-            "SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? AND sent_ms >= ? ORDER BY sent_ms, seq LIMIT ?",
-            [.text(conversationID.description), .integer(date.millisecondsSince1970), .integer(Int64(limit))],
-            Rows.message
-        )
-    }
-
     /// Removes a message from this device. Does nothing when the store holds none with `id`.
     ///
     /// To delete a message for everyone, use ``Messenger/delete(_:)``.
@@ -333,177 +233,6 @@ public actor MessageStore {
         guard let message = try loadMessage(id) else { return }
         try database.run("DELETE FROM messages WHERE id = ?", [.text(id.rawValue)])
         publish([.messagesRemoved([id], from: message.conversationID)])
-    }
-
-    // MARK: Unread
-
-    /// How many incoming messages haven't been read, not counting deleted ones: in one conversation, or in all of
-    /// them.
-    ///
-    /// - Parameters:
-    ///   - conversationID: The conversation, or nil, the default, for every conversation.
-    ///   - includingMuted: Whether to count muted conversations when counting all of them, as an app badge may not;
-    ///     true by default.
-    public func unreadCount(in conversationID: Conversation.ID? = nil, includingMuted: Bool = true) throws -> Int {
-        let count: Int64? = if let conversationID {
-            try database.integer(
-                "SELECT count(*) FROM messages WHERE conversation_id = ? AND is_outgoing = 0 AND is_read = 0 AND is_deleted = 0",
-                [.text(conversationID.description)]
-            )
-        } else {
-            try database.integer(
-                """
-                SELECT count(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.is_outgoing = 0 AND m.is_read = 0 AND m.is_deleted = 0 AND (? OR c.is_muted = 0)
-                """,
-                [.integer(includingMuted ? 1 : 0)]
-            )
-        }
-        return Int(count ?? 0)
-    }
-
-    /// Marks every incoming message in a conversation as read, up to and including `message` in history order.
-    ///
-    /// - Parameters:
-    ///   - conversationID: The conversation.
-    ///   - message: The last message read, such as the latest one on screen.
-    /// - Returns: The messages this marked read, oldest first: those that weren't already, for read receipts.
-    /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
-    @discardableResult
-    public func markRead(in conversationID: Conversation.ID, through message: Message.ID) throws -> [Message] {
-        let position = try position(of: message, in: conversationID)
-        let unreadCondition = """
-            conversation_id = ? AND is_outgoing = 0 AND is_read = 0
-                AND (sent_ms < ? OR (sent_ms = ? AND seq <= ?))
-            """
-        let values: [Database.Value] = [
-            .text(conversationID.description), .integer(position.sentMilliseconds),
-            .integer(position.sentMilliseconds), .integer(position.sequence),
-        ]
-        let marked = try database.transaction {
-            let unread = try database.query(
-                "SELECT \(Rows.messageColumns) FROM messages WHERE \(unreadCondition) ORDER BY sent_ms, seq",
-                values,
-                Rows.message
-            )
-            try database.run("UPDATE messages SET is_read = 1 WHERE \(unreadCondition)", values)
-            return unread.map { message in
-                var read = message
-                read.isRead = true
-                return read
-            }
-        }
-        if !marked.isEmpty {
-            publish([.messagesSaved(marked, in: conversationID)])
-        }
-        return marked
-    }
-
-    // MARK: Retention
-
-    /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
-    /// messages for some days.
-    ///
-    /// ```swift
-    /// let cutoff = Calendar.current.date(byAdding: .day, value: -30, to: .now)!
-    /// try await store.removeMessages(sentBefore: cutoff)
-    /// ```
-    ///
-    /// - Parameters:
-    ///   - date: Messages sent before it are removed.
-    ///   - conversationID: The conversation, or nil, the default, for every conversation.
-    /// - Returns: How many messages were removed.
-    @discardableResult
-    public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) throws -> Int {
-        let cutoff = date.millisecondsSince1970
-        let filter = conversationID.map { Database.Value.text($0.description) } ?? .null
-        let removed = try database.transaction {
-            let rows = try database.query(
-                "SELECT id, conversation_id FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2) ORDER BY sent_ms, seq",
-                [.integer(cutoff), filter]
-            ) { cursor in (cursor.text(0) ?? "", cursor.text(1) ?? "") }
-            try database.run(
-                "DELETE FROM messages WHERE sent_ms < ? AND (?2 IS NULL OR conversation_id = ?2)",
-                [.integer(cutoff), filter]
-            )
-            return rows
-        }
-        var byConversation: [Conversation.ID: [Message.ID]] = [:]
-        var order: [Conversation.ID] = []
-        for (id, conversation) in removed {
-            guard let messageID = Message.ID(validating: id), let conversationID = Conversation.ID(conversation) else {
-                continue
-            }
-            if byConversation[conversationID] == nil {
-                order.append(conversationID)
-            }
-            byConversation[conversationID, default: []].append(messageID)
-        }
-        publish(order.map { .messagesRemoved(byConversation[$0] ?? [], from: $0) })
-        if !removed.isEmpty {
-            log.info("Removed \(removed.count) messages by retention")
-        }
-        return removed.count
-    }
-
-    /// Removes every conversation and message, as for a data wipe.
-    public func removeAll() throws {
-        try database.transaction {
-            try database.run("DELETE FROM messages")
-            try database.run("DELETE FROM conversations")
-        }
-        // Gives the freed pages back, so nothing deleted lingers in the file.
-        try database.execute("VACUUM")
-        publish([.allRemoved])
-        log.notice("Removed every message")
-    }
-
-    /// Adds the store's step to a data wipe, in its ``DataWipe/Phase/erase`` phase.
-    ///
-    /// - Parameter registry: The registry the app builds its data wipe from.
-    public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step(wipeID) { try await self.removeAll() })
-    }
-
-    // MARK: Streams
-
-    /// A stream of every change from now on, in the order they happen: for a search index to feed from, or anything
-    /// else that mirrors the store.
-    ///
-    /// An index that starts late reads what's there first: each conversation from ``loadSummaries(includingArchived:)``,
-    /// page by page with ``loadMessages(in:sentSince:limit:)``. A stream ends when the task iterating it is cancelled,
-    /// or when the store is released.
-    public func updates() -> AsyncStream<Change> {
-        subscribe(to: nil)
-    }
-
-    /// A stream of the changes to one conversation from now on: its messages saved and removed, the conversation
-    /// saved, and its removal. ``Change/allRemoved`` comes too.
-    public func updates(in conversationID: Conversation.ID) -> AsyncStream<Change> {
-        subscribe(to: conversationID)
-    }
-
-    /// A stream of the list of conversations, as ``loadSummaries(includingArchived:)`` returns it: now, and again
-    /// after every change.
-    ///
-    /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
-    public func summaryUpdates(includingArchived: Bool = true) -> AsyncStream<[ConversationSummary]> {
-        let (stream, continuation) = AsyncStream.makeStream(
-            of: [ConversationSummary].self,
-            bufferingPolicy: .bufferingNewest(1)
-        )
-        let id = nextSubscriberID()
-        summarySubscribers[id] = (includingArchived, continuation)
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
-        }
-        do {
-            continuation.yield(try loadSummaries(includingArchived: includingArchived))
-        } catch {
-            log.error("Couldn't list conversations: \(error)")
-        }
-        return stream
     }
 
     // MARK: For the messenger
@@ -535,7 +264,7 @@ public actor MessageStore {
 
     // MARK: Internals
 
-    private func requireConversation(_ id: Conversation.ID) throws {
+    func requireConversation(_ id: Conversation.ID) throws {
         let exists = try database.integer("SELECT 1 FROM conversations WHERE id = ?", [.text(id.description)])
         guard exists != nil else { throw MessagingError.conversationNotFound }
     }
@@ -559,7 +288,7 @@ public actor MessageStore {
     }
 
     /// Where `message` is in its conversation's history.
-    private func position(
+    func position(
         of message: Message.ID,
         in conversationID: Conversation.ID
     ) throws -> (sentMilliseconds: Int64, sequence: Int64) {
@@ -569,54 +298,5 @@ public actor MessageStore {
         ) { ($0.integer(0), $0.integer(1)) }
         guard let position = rows.first else { throw MessagingError.messageNotFound }
         return position
-    }
-
-    private func nextSubscriberID() -> Int {
-        lastSubscriberID &+= 1
-        return lastSubscriberID
-    }
-
-    private func subscribe(to conversationID: Conversation.ID?) -> AsyncStream<Change> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Change.self)
-        let id = nextSubscriberID()
-        changeSubscribers[id] = (conversationID, continuation)
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
-        }
-        return stream
-    }
-
-    private func unsubscribe(_ id: Int) {
-        changeSubscribers[id] = nil
-        summarySubscribers[id] = nil
-    }
-
-    /// Tells the subscribers about `changes`.
-    private func publish(_ changes: [Change]) {
-        guard !changes.isEmpty else { return }
-        for subscriber in changeSubscribers.values {
-            for change in changes {
-                guard let wanted = subscriber.conversationID else {
-                    subscriber.continuation.yield(change)
-                    continue
-                }
-                if change.conversationID == nil || change.conversationID == wanted {
-                    subscriber.continuation.yield(change)
-                }
-            }
-        }
-        guard !summarySubscribers.isEmpty else { return }
-        var lists: [Bool: [ConversationSummary]] = [:]
-        for subscriber in summarySubscribers.values {
-            do {
-                let list = try lists[subscriber.includingArchived]
-                    ?? loadSummaries(includingArchived: subscriber.includingArchived)
-                lists[subscriber.includingArchived] = list
-                subscriber.continuation.yield(list)
-            } catch {
-                log.error("Couldn't list conversations: \(error)")
-            }
-        }
     }
 }

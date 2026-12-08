@@ -108,7 +108,7 @@ final class Database {
         func text(_ index: Int32) -> String? {
             guard let bytes = sqlite3_column_text(statement, index) else { return nil }
             let count = Int(sqlite3_column_bytes(statement, index))
-            return String(decoding: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
+            return String(validating: UnsafeBufferPointer(start: bytes, count: count), as: UTF8.self)
         }
 
         /// The column at `index` as bytes, or nil when it's null.
@@ -160,8 +160,8 @@ final class Database {
         throw Self.error(result)
     }
 
-    /// The error for SQLite's `result`: ``CoreError/outOfSpace`` for a full disk, ``MessagingError/storageFailed(code:)``
-    /// for the rest.
+    /// The error for SQLite's `result`: ``CoreError/outOfSpace`` for a full disk, and
+    /// ``MessagingError/storageFailed(code:)`` for the rest.
     private static func error(_ result: Int32) -> any Error {
         if result & 0xFF == SQLITE_FULL { return CoreError.outOfSpace }
         return MessagingError.storageFailed(code: result)

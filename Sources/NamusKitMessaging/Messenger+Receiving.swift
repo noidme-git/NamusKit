@@ -19,10 +19,10 @@ extension Messenger {
     /// - Parameter sealedData: What a transport delivered.
     /// - Returns: What arrived, and what it changed.
     /// - Throws: NamusKitIdentity's `IdentityError` when the data doesn't open; ``MessagingError/unsupportedVersion``
-    ///   or ``MessagingError/malformedPayload`` when what it holds can't be read; ``MessagingError/conversationNotFound``
-    ///   for a group the store doesn't hold, so create a group's conversation before its messages can come;
-    ///   ``MessagingError/notParticipant`` when the sender isn't in the group; and ``MessagingError/notEditable`` for a
-    ///   change to a message someone else wrote.
+    ///   or ``MessagingError/malformedPayload`` when what it holds can't be read;
+    ///   ``MessagingError/conversationNotFound`` for a group the store doesn't hold, so create a group's conversation
+    ///   before its messages can come; ``MessagingError/notParticipant`` when the sender isn't in the group; and
+    ///   ``MessagingError/notEditable`` for a change to a message someone else wrote.
     @discardableResult
     public func receive(_ sealedData: Data) async throws -> Received {
         let (bytes, sender) = try identity.open(sealedData)
@@ -90,11 +90,7 @@ extension Messenger {
     // MARK: Changes
 
     private func receiveChange(_ event: Event, from sender: PublicIdentity) async throws -> Received {
-        let target: Message.ID
-        switch event.content {
-        case .edit(let id, _), .deletion(let id), .reaction(let id, _): target = id
-        default: return .unknown
-        }
+        guard let target = event.target else { return .unknown }
         guard try await store.loadMessage(target) != nil else {
             // Checked now, so a change from someone who isn't in the group isn't kept either.
             _ = try await conversationID(for: event, from: sender, creating: false)
@@ -107,41 +103,20 @@ extension Messenger {
     /// Applies an edit, a deletion or a reaction to the message the store holds.
     private func apply(_ event: Event, from sender: PublicIdentity) async throws -> Received {
         let conversationID = try await conversationID(for: event, from: sender, creating: false)
+        guard let target = event.target else { return .unknown }
         let author = sender.fingerprint
         let date = min(event.date, now())
-        let change: @Sendable (inout Message) throws -> Bool
-        let target: Message.ID
-        switch event.content {
-        case .edit(let id, let text):
-            target = id
-            change = { message in
-                guard message.conversationID == conversationID, message.author == author, message.direction == .incoming
-                else { throw MessagingError.notEditable }
-                guard !message.isDeleted, message.editDate.map({ $0 < date }) ?? true else { return false }
-                message.body.text = text
-                message.editDate = date
-                return true
+        let content = event.content
+        let changed = try await store.update(target) { message in
+            guard message.conversationID == conversationID else { throw MessagingError.notParticipant }
+            switch content {
+            case .edit(_, let text): return try message.applyEdit(text, by: author, at: date)
+            case .deletion: return try message.applyDeletion(by: author)
+            case .reaction(_, let emoji): return !message.isDeleted && message.setReaction(emoji, by: author, at: date)
+            case .message, .receipt, .unknown: return false
             }
-        case .deletion(let id):
-            target = id
-            change = { message in
-                guard message.conversationID == conversationID, message.author == author, message.direction == .incoming
-                else { throw MessagingError.notEditable }
-                guard !message.isDeleted else { return false }
-                message.markDeleted()
-                return true
-            }
-        case .reaction(let id, let emoji):
-            target = id
-            change = { message in
-                guard message.conversationID == conversationID else { throw MessagingError.notParticipant }
-                guard !message.isDeleted else { return false }
-                return message.setReaction(emoji, by: author, at: date)
-            }
-        default:
-            return .unknown
         }
-        guard let changed = try await store.update(target, change) else { return .duplicate }
+        guard let changed else { return .duplicate }
         return .change(changed)
     }
 
@@ -165,7 +140,11 @@ extension Messenger {
 
     // MARK: Receipts
 
-    private func receiveReceipt(_ receipt: Outbox.Receipt, for ids: [String], from sender: PublicIdentity) async throws -> Received {
+    private func receiveReceipt(
+        _ receipt: Outbox.Receipt,
+        for ids: [String],
+        from sender: PublicIdentity
+    ) async throws -> Received {
         let counted: Outbox.Receipt = receipt == .read && !receiptPolicy.countsReadReceipts ? .delivered : receipt
         let state: DeliveryState = counted == .read ? .read : .delivered
         let participant = sender.fingerprint
@@ -195,7 +174,11 @@ extension Messenger {
     /// participant they must be.
     ///
     /// - Parameter creating: Whether to add the conversation with the sender to the store when it isn't there.
-    private func conversationID(for event: Event, from sender: PublicIdentity, creating: Bool) async throws -> Conversation.ID {
+    private func conversationID(
+        for event: Event,
+        from sender: PublicIdentity,
+        creating: Bool
+    ) async throws -> Conversation.ID {
         guard let group = event.group else {
             let id = Conversation.ID.direct(sender.fingerprint)
             if creating {

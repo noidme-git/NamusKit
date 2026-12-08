@@ -154,7 +154,8 @@ extension Attachment {
         guard let reference = try reader.string(Tag.reference), let contentType = try reader.string(Tag.contentType)
         else { throw .malformedPayload }
         let byteCount = try reader.number(Tag.byteCount).flatMap { Int(exactly: $0) }
-        self.init(reference: reference, contentType: contentType, byteCount: byteCount, name: try reader.string(Tag.name))
+        let name = try reader.string(Tag.name)
+        self.init(reference: reference, contentType: contentType, byteCount: byteCount, name: name)
     }
 }
 

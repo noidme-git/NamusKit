@@ -74,7 +74,7 @@ enum Rows {
             .blob(participants),
             conversation.title.map { .text($0) } ?? .null,
             .integer(conversation.isMuted ? 1 : 0),
-            .integer(conversation.isArchived ? 1 : 0),
+            .integer(conversation.isArchived ? 1 : 0)
         ]
     }
 
@@ -143,7 +143,7 @@ enum Rows {
             .integer(message.isRead ? 1 : 0),
             .blob(RecordList.encode(message.reactions.map(\.encoded))),
             .blob(RecordList.encode(delivery)),
-            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null,
+            message.deliveryState.map { .integer(Int64($0.storageCode)) } ?? .null
         ]
     }
 
