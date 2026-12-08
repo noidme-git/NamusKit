@@ -61,6 +61,17 @@ struct PublicIdentityTests {
         #expect(context.underlyingError as? IdentityError == .unsupportedVersion)
     }
 
+    @Test("A verifying key's text where a public identity belongs is reported as an unsupported version too")
+    func verifyingKeyTextIsUnsupported() throws {
+        // RFC 8032 test 1's key starts with 0xD7, which isn't a format version, so the error alone doesn't mean the
+        // text came from a newer version.
+        let keyText = try Data(hex: Vectors.rfc8032Test1.publicKey).unpaddedBase64URL
+        #expect(keyText.count == 43)
+        #expect(throws: IdentityError.unsupportedVersion) {
+            try PublicIdentity(base64URLEncoded: keyText)
+        }
+    }
+
     @Test("Raw bytes of the wrong length are refused", arguments: [0, 1, 33, 64, 66])
     func wrongLengthIsRefused(length: Int) throws {
         let bytes = try (expectedRawForm + Data([0])).prefix(length)

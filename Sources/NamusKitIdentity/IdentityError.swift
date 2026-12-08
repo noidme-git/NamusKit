@@ -16,10 +16,13 @@ public enum IdentityError: Error, Equatable, Sendable {
     /// The bytes or text don't hold a fingerprint: 32 bytes, or 64 hexadecimal digits.
     case invalidFingerprint
 
-    /// The data starts with a format version this kit doesn't read, most likely one a newer version of it wrote.
+    /// The data doesn't start with a format version this kit reads.
     ///
-    /// Sealed data, public identities and stored identities start with a version byte, so an app can tell this
-    /// apart from damaged data and ask the person to update.
+    /// Sealed data, public identities and stored identities start with a version byte, and any other first byte gives
+    /// this error. So it doesn't prove the data is newer: a newer version of this kit may have written it, or it isn't
+    /// this kind of data at all, such as a verifying key pasted where a public identity belongs, another app's QR code,
+    /// or a damaged first byte. Ask the person to update only when something else agrees, such as a version the other
+    /// side announced.
     case unsupportedVersion
 
     /// The data isn't sealed data this kit reads: it's too short, or what it holds doesn't parse.

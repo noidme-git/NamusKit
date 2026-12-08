@@ -32,8 +32,8 @@ public struct PublicIdentity: Sendable, Hashable {
 
     /// Creates a public identity from its 65 raw bytes: the format version, the verifying key, then the agreement key.
     ///
-    /// - Throws: ``IdentityError/unsupportedVersion`` if the bytes start with a format version this kit doesn't read,
-    ///   and ``IdentityError/invalidKey`` if there aren't 65 bytes or either key is refused, as ``VerifyingKey`` and
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the first byte isn't a format version this kit reads, and
+    ///   ``IdentityError/invalidKey`` if there aren't 65 bytes or either key is refused, as ``VerifyingKey`` and
     ///   ``PublicAgreementKey`` refuse encodings that aren't canonical or have small order.
     public init(rawRepresentation: some ContiguousBytes) throws(IdentityError) {
         let bytes = rawRepresentation.withUnsafeBytes { Array($0) }
@@ -48,8 +48,8 @@ public struct PublicIdentity: Sendable, Hashable {
 
     /// Creates a public identity from its unpadded base64url text, the form ``base64URLEncodedString()`` gives.
     ///
-    /// - Throws: ``IdentityError/unsupportedVersion`` if the text holds a format version this kit doesn't read, and
-    ///   ``IdentityError/invalidKey`` if it isn't canonical unpadded base64url of a valid public identity.
+    /// - Throws: ``IdentityError/unsupportedVersion`` if the first byte it holds isn't a format version this kit reads,
+    ///   and ``IdentityError/invalidKey`` if it isn't canonical unpadded base64url of a valid public identity.
     public init(base64URLEncoded text: String) throws(IdentityError) {
         try self.init(base64URLText: text)
     }

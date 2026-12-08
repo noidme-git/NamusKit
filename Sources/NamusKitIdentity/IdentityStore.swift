@@ -11,8 +11,8 @@ import NamusKitCore
 /// The store never makes an identity over one it couldn't read. When the secret store can't be read, for example a
 /// keychain before the device's first unlock, every call rethrows the secret store's error, so the app can wait and
 /// try again instead of replacing someone's identity. A stored identity the store can't read throws
-/// ``IdentityError/malformedStoredData``, or ``IdentityError/unsupportedVersion`` if a newer version of this kit wrote
-/// it, and stays where it is.
+/// ``IdentityError/malformedStoredData``, or ``IdentityError/unsupportedVersion`` if it starts with a version this kit
+/// doesn't read, such as one a newer version of the kit wrote, and stays where it is.
 ///
 /// The store keeps its list of names under the secret key `<namespace>` and each identity under `<namespace>/<name>`.
 /// A namespace is never empty and has no slash, so stores with different namespaces never share a key. Leave these
