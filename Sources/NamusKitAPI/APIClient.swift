@@ -49,8 +49,8 @@ public final class APIClient: Sendable {
     ///     budget comes first, and doesn't count.
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
-    ///   - logSink: Where the client logs what happens to requests: methods, statuses, attempts and timings, never
-    ///     paths, queries, headers or bodies.
+    ///   - log: Where the client logs what happens to requests: methods, statuses, attempts and timings, never paths,
+    ///     queries, headers or bodies.
     public init(
         baseURL: URL,
         route: some NetworkRoute = DirectRoute(),
@@ -59,7 +59,7 @@ public final class APIClient: Sendable {
         timeout: Duration? = .seconds(60),
         writeBudget: WriteBudget? = nil,
         clock: some Clock<Duration> = ContinuousClock(),
-        logSink: (any LogSink)? = nil
+        log: (any LogSink)? = nil
     ) {
         self.baseURL = baseURL
         self.route = route
@@ -68,7 +68,7 @@ public final class APIClient: Sendable {
         self.timeout = timeout
         self.writeBudget = writeBudget
         self.timeline = Timeline(clock)
-        self.logSink = logSink
+        logSink = log
     }
 
     /// Sends `endpoint`'s request, retrying it as its policy allows, and decodes the answer.

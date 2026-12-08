@@ -118,7 +118,7 @@ struct APIClientTests {
         let server = StubServer([.status(503)], otherwise: .status(200))
         let logs = LogRecorder()
         let authorization = AuthorizationMiddleware.bearer { "s3cr3t-token" }
-        let client = makeClient(server, middleware: [authorization], logSink: logs)
+        let client = makeClient(server, middleware: [authorization], log: logs)
         let query = [URLQueryItem(name: "email", value: "someone@example.com")]
         try await client.send(Endpoint<Void>(path: "people/someone", query: query))
         let messages = logs.messages

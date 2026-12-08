@@ -34,7 +34,7 @@ func makeClient(
     middleware: [any Middleware] = [],
     writeBudget: WriteBudget? = nil,
     clock: some Clock<Duration> = ImmediateClock(),
-    logSink: (any LogSink)? = nil
+    log: (any LogSink)? = nil
 ) -> APIClient {
     APIClient(
         baseURL: server.baseURL,
@@ -44,7 +44,7 @@ func makeClient(
         timeout: timeout,
         writeBudget: writeBudget,
         clock: clock,
-        logSink: logSink
+        log: log
     )
 }
 
