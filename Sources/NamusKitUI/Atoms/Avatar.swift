@@ -113,10 +113,15 @@ struct AvatarColors: Hashable {
     /// The initials or symbol on it.
     let foreground: SRGBColor
 
-    /// The colours for `seed` in `appearance`: a soft circle in the seed's hue, and initials in a deep (light) or
-    /// bright (dark) shade of the same hue that reads on it.
+    /// The colours for `seed` in `appearance`.
     init(seed: String, appearance: Appearance) {
-        let hue = Self.hue(for: seed) * .pi / 180
+        self.init(hue: Self.hue(for: seed), appearance: appearance)
+    }
+
+    /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
+    /// or bright (dark) shade of the same hue that reads on it.
+    init(hue degrees: Double, appearance: Appearance) {
+        let hue = degrees * .pi / 180
         let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
         let target = requirement.minimumRatio + PaletteGenerator.margin
         let circle = appearance.isDark

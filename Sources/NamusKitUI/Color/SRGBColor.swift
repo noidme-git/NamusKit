@@ -113,11 +113,17 @@ extension SRGBColor {
         guard !backgrounds.isEmpty else { return self }
         let towardsBlack = backgrounds.map { SRGBColor.black.contrastRatio(with: $0) }.min() ?? 0
         let towardsWhite = backgrounds.map { SRGBColor.white.contrastRatio(with: $0) }.min() ?? 0
-        return OKLCH(self).adjusted(
-            darker: towardsBlack >= towardsWhite,
-            toReach: requirement.minimumRatio,
-            against: backgrounds
-        )
+        return adjusted(darker: towardsBlack >= towardsWhite, toReach: requirement.minimumRatio, against: backgrounds)
+    }
+
+    /// This colour itself if it already reaches `ratio` against every background; otherwise the nearest lightness of
+    /// its hue, darker or lighter, that does. Returning `self` keeps a colour that reads exactly as it was given, where
+    /// a trip through OKLCH could round a channel by one.
+    func adjusted(darker: Bool, toReach ratio: Double, against backgrounds: [SRGBColor]) -> SRGBColor {
+        if backgrounds.allSatisfy({ contrastRatio(with: $0) >= ratio }) {
+            return self
+        }
+        return OKLCH(self).adjusted(darker: darker, toReach: ratio, against: backgrounds)
     }
 
     /// The components with sRGB's transfer function removed, from 0 to 1.

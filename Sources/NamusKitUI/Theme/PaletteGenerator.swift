@@ -18,6 +18,9 @@ enum PaletteGenerator {
     /// accent becomes a visible grey instead of a white fill on a white screen.
     static let minimumBrightChroma = 0.05
 
+    /// A bright seed paler than this (in OKLCH lightness) is deepened to it, so a pastel fill still shows on white.
+    static let maximumBrightLightness = 0.9
+
     static func palette(for brand: Brand, in appearance: Appearance) -> Palette<SRGBColor> {
         let isDark = appearance.isDark
         let text = (appearance.isIncreasedContrast ? ContrastRequirement.enhancedText : .text).minimumRatio + margin
@@ -71,15 +74,16 @@ enum PaletteGenerator {
         let onFill: SRGBColor
         if isDark {
             onFill = deepShade
-            fill = color.adjusted(darker: false, toReach: ratio, against: [deepShade])
+            fill = seed.adjusted(darker: false, toReach: ratio, against: [deepShade])
         } else if seed.contrastRatio(with: .white) >= lightSeedThreshold || color.chroma < minimumBrightChroma {
             onFill = .white
-            fill = color.adjusted(darker: true, toReach: ratio, against: [.white])
+            fill = seed.adjusted(darker: true, toReach: ratio, against: [.white])
         } else {
             onFill = deepShade
-            fill = color.with(lightness: min(color.lightness, 0.9)).adjusted(darker: false, toReach: ratio, against: [deepShade])
+            let bright = color.lightness > maximumBrightLightness ? color.with(lightness: maximumBrightLightness).srgb : seed
+            fill = bright.adjusted(darker: false, toReach: ratio, against: [deepShade])
         }
-        let text = OKLCH(fill).adjusted(darker: !isDark, toReach: ratio, against: neutralSurfaces + [surface])
+        let text = fill.adjusted(darker: !isDark, toReach: ratio, against: neutralSurfaces + [surface])
         return ToneColors(fill: fill, onFill: onFill, surface: surface, text: text)
     }
 
