@@ -186,32 +186,7 @@ public actor RelayPool {
         }
         let timeout = configuration.storedEventsTimeout
         let task = Task { [weak self, sleep] in
-            await withTaskGroup(of: Bool.self) { group in
-                for (url, source) in sources {
-                    group.addTask {
-                        for await update in source {
-                            merge.receive(update, from: url)
-                        }
-                        return true
-                    }
-                }
-                group.addTask {
-                    do {
-                        try await sleep(timeout)
-                        merge.endStoredEvents()
-                    } catch {}
-                    return false
-                }
-                var endedSources = 0
-                while let sourceEnded = await group.next() {
-                    if sourceEnded {
-                        endedSources += 1
-                        if endedSources == sources.count {
-                            group.cancelAll()
-                        }
-                    }
-                }
-            }
+            await merge.run(sources, storedEventsTimeout: timeout, sleep: sleep)
             continuation.finish()
             await self?.forgetMerge(id, token: token)
         }
@@ -248,6 +223,40 @@ final class SubscriptionMerge: Sendable {
         self.relayCount = relayCount
         self.continuation = continuation
         state = Mutex(State(seen: RecentEventIDs(capacity: capacity)))
+    }
+
+    /// Forwards the sources' updates until every source has ended, or the task is cancelled, and sends the end of
+    /// stored events when `storedEventsTimeout` passes first.
+    func run(
+        _ sources: [(URL, Subscription)],
+        storedEventsTimeout: Duration,
+        sleep: @escaping @Sendable (Duration) async throws -> Void
+    ) async {
+        await withTaskGroup(of: Bool.self) { group in
+            for (url, source) in sources {
+                group.addTask {
+                    for await update in source {
+                        self.receive(update, from: url)
+                    }
+                    return true
+                }
+            }
+            group.addTask {
+                do {
+                    try await sleep(storedEventsTimeout)
+                    self.endStoredEvents()
+                } catch {}
+                return false
+            }
+            var endedSources = 0
+            while let sourceEnded = await group.next() {
+                guard sourceEnded else { continue }
+                endedSources += 1
+                if endedSources == sources.count {
+                    group.cancelAll()
+                }
+            }
+        }
     }
 
     /// Takes an update from the relay at `url`.

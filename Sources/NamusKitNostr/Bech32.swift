@@ -9,10 +9,10 @@ enum Bech32 {
 
     /// `data` under `prefix`, in lowercase.
     static func encode(_ data: some DataProtocol, prefix: String) -> String {
-        let values = regroup(Array(data), from: 8, to: 5, padding: true) ?? []
+        let values = regroup(Array(data), fromBits: 8, toBits: 5, padding: true) ?? []
         let checksum = checksum(prefix: prefix, values: values)
-        let characters = (values + checksum).map { alphabet[Int($0)] }
-        return prefix + "1" + String(decoding: characters, as: UTF8.self)
+        let characters = (values + checksum).map { Character(Unicode.Scalar(alphabet[Int($0)])) }
+        return prefix + "1" + String(characters)
     }
 
     /// The data in `text`, which must carry `prefix`.
@@ -39,7 +39,7 @@ enum Bech32 {
         guard prefix == expectedPrefix else {
             throw .bech32PrefixMismatch(expected: expectedPrefix, found: prefix)
         }
-        guard let bytes = regroup(Array(values.dropLast(checksumLength)), from: 5, to: 8, padding: false) else {
+        guard let bytes = regroup(Array(values.dropLast(checksumLength)), fromBits: 5, toBits: 8, padding: false) else {
             throw .invalidBech32
         }
         return Data(bytes)
@@ -68,27 +68,27 @@ enum Bech32 {
         return checksum
     }
 
-    /// `values` of `from` bits each, regrouped into values of `to` bits. Without padding, leftover bits must be
-    /// fewer than `from` and all zero, as BIP-173 requires; otherwise it returns `nil`.
-    private static func regroup(_ values: [UInt8], from: Int, to: Int, padding: Bool) -> [UInt8]? {
+    /// `values` of `fromBits` bits each, regrouped into values of `toBits` bits. Without padding, leftover bits must
+    /// be fewer than `fromBits` and all zero, as BIP-173 requires; otherwise it returns `nil`.
+    private static func regroup(_ values: [UInt8], fromBits: Int, toBits: Int, padding: Bool) -> [UInt8]? {
         var accumulator = 0
         var bits = 0
         var result: [UInt8] = []
-        let mask = (1 << to) - 1
+        let mask = (1 << toBits) - 1
         for value in values {
-            accumulator = (accumulator << from) | Int(value)
-            bits += from
-            while bits >= to {
-                bits -= to
+            accumulator = (accumulator << fromBits) | Int(value)
+            bits += fromBits
+            while bits >= toBits {
+                bits -= toBits
                 result.append(UInt8((accumulator >> bits) & mask))
             }
             accumulator &= (1 << bits) - 1
         }
         if padding {
             if bits > 0 {
-                result.append(UInt8((accumulator << (to - bits)) & mask))
+                result.append(UInt8((accumulator << (toBits - bits)) & mask))
             }
-        } else if bits >= from || accumulator != 0 {
+        } else if bits >= fromBits || accumulator != 0 {
             return nil
         }
         return result

@@ -32,15 +32,30 @@ final class RelaySession: Sendable {
         state.withLock { body(&$0) }
     }
 
-    /// Forgets what belonged to the last socket, and returns what the new one must be told: the subscriptions in
-    /// the order they were opened, the events still unanswered, and the keys to authenticate with.
-    func beginSocket() -> (requests: [(String, [Filter])], unanswered: [Event], credentials: [PrivateKey]) {
+    /// What a new socket must be told.
+    struct SocketSetup {
+        /// The subscriptions, in the order they were opened.
+        let requests: [ClientMessage]
+        /// The events still unanswered.
+        let unanswered: [Event]
+        /// The keys to authenticate with.
+        let credentials: [PrivateKey]
+    }
+
+    /// Forgets what belonged to the last socket, and returns what the new one must be told.
+    func beginSocket() -> SocketSetup {
         state.withLock { state in
             state.challenge = nil
             state.pendingAuthentications = [:]
             state.authenticatedKeys = []
-            let requests = state.requestOrder.compactMap { id in state.requests[id].map { (id, $0) } }
-            return (requests, Array(state.unanswered.values), state.credentials)
+            let requests = state.requestOrder.compactMap { id in
+                state.requests[id].map { ClientMessage.request(subscriptionID: id, filters: $0) }
+            }
+            return SocketSetup(
+                requests: requests,
+                unanswered: Array(state.unanswered.values),
+                credentials: state.credentials
+            )
         }
     }
 
@@ -88,19 +103,19 @@ struct RelaySessionAuthenticator: SocketAuthenticator {
     let now: @Sendable () -> Date
 
     func authenticate(_ socket: PendingSocket) async throws {
-        let (requests, unanswered, credentials) = session.beginSocket()
-        if !credentials.isEmpty, challengeWait > .zero,
+        let setup = session.beginSocket()
+        if !setup.credentials.isEmpty, challengeWait > .zero,
            let first = try await receive(on: socket, within: challengeWait) {
             if case .authenticationChallenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
-                try await answer(challenge, with: credentials, on: socket)
+                try await answer(challenge, with: setup.credentials, on: socket)
             } else {
                 socket.forward(first)
             }
         }
-        for (id, filters) in requests {
-            try await socket.send(.text(ClientMessage.request(subscriptionID: id, filters: filters).encoded()))
+        for request in setup.requests {
+            try await socket.send(.text(request.encoded()))
         }
-        for event in unanswered {
+        for event in setup.unanswered {
             try await socket.send(.text(ClientMessage.event(event).encoded()))
         }
     }
@@ -120,7 +135,7 @@ struct RelaySessionAuthenticator: SocketAuthenticator {
         }
         var accepted: Set<PublicKey> = []
         while !pending.isEmpty, let message = try await receive(on: socket, within: answerWait) {
-            if case .ok(let id, let isAccepted, _)? = try? RelayMessage(parsing: message.text ?? ""),
+            if case .eventResult(let id, let isAccepted, _)? = try? RelayMessage(parsing: message.text ?? ""),
                let key = pending.removeValue(forKey: id) {
                 if isAccepted {
                     accepted.insert(key)
@@ -137,7 +152,10 @@ struct RelaySessionAuthenticator: SocketAuthenticator {
 
     /// The next message on `socket`, or `nil` when none comes within `limit`. A message that comes just as the time
     /// runs out is still returned, never lost.
-    private func receive(on socket: PendingSocket, within limit: Duration) async throws(RealtimeError) -> SocketMessage? {
+    private func receive(
+        on socket: PendingSocket,
+        within limit: Duration
+    ) async throws(RealtimeError) -> SocketMessage? {
         enum Outcome: Sendable {
             case message(SocketMessage)
             case failure(RealtimeError)

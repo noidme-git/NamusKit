@@ -104,10 +104,24 @@ public struct ConversationKey: Sendable {
 
     /// The keys for one message: HKDF-SHA256 expanded from the conversation key with the message's nonce as its
     /// info, to 76 bytes, cut into the ChaCha20 key and nonce and the HMAC key.
-    func messageKeys(nonce: Data) -> (cipherKey: Data, cipherNonce: Data, macKey: Data) {
+    func messageKeys(nonce: Data) -> MessageKeys {
         let keys = HKDF<SHA256>.expand(pseudoRandomKey: bytes, info: nonce, outputByteCount: 76)
             .withUnsafeBytes { Data($0) }
-        return (keys.subdata(in: 0..<32), keys.subdata(in: 32..<44), keys.subdata(in: 44..<76))
+        return MessageKeys(
+            cipherKey: keys.subdata(in: 0..<32),
+            cipherNonce: keys.subdata(in: 32..<44),
+            macKey: keys.subdata(in: 44..<76)
+        )
+    }
+
+    /// The keys one message is sealed with.
+    struct MessageKeys {
+        /// The ChaCha20 key, 32 bytes.
+        let cipherKey: Data
+        /// The ChaCha20 nonce, 12 bytes.
+        let cipherNonce: Data
+        /// The HMAC-SHA256 key, 32 bytes.
+        let macKey: Data
     }
 
     /// The padded length of `length` bytes of text: at least 32, then in steps that grow with the length, an eighth

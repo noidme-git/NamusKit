@@ -112,9 +112,9 @@ extension Event {
         return .object(object)
     }
 
-    /// The event as compact JSON, its keys sorted.
-    var jsonData: Data {
-        JSONValue.encodedCanonically(json)
+    /// The event as compact JSON text, its keys sorted.
+    var jsonText: String {
+        JSONValue.canonicalText(json)
     }
 }
 
@@ -190,7 +190,7 @@ extension UnsignedEvent {
             "created_at": .number(Double(timestamp)),
             "kind": .number(Double(kind.rawValue)),
             "tags": .array(tags.map { .array($0.fields.map(JSONValue.string)) }),
-            "content": .string(content),
+            "content": .string(content)
         ]
     }
 
@@ -201,9 +201,9 @@ extension UnsignedEvent {
         return .object(object)
     }
 
-    /// The unsigned event as compact JSON with its ID, its keys sorted.
-    var jsonData: Data {
-        JSONValue.encodedCanonically(json)
+    /// The unsigned event as compact JSON text with its ID, its keys sorted.
+    var jsonText: String {
+        JSONValue.canonicalText(json)
     }
 }
 
@@ -228,5 +228,13 @@ extension JSONValue {
         } catch {
             preconditionFailure("A protocol value failed to encode")
         }
+    }
+
+    /// `value` as compact JSON text with sorted keys.
+    static func canonicalText(_ value: JSONValue) -> String {
+        guard let text = String(bytes: encodedCanonically(value), encoding: .utf8) else {
+            preconditionFailure("Canonical JSON is always UTF-8")
+        }
+        return text
     }
 }

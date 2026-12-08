@@ -54,15 +54,22 @@ struct ChaCha20 {
         return state
     }
 
-    private static func quarterRound(_ state: inout [UInt32], _ a: Int, _ b: Int, _ c: Int, _ d: Int) {
-        state[a] &+= state[b]
-        state[d] = (state[d] ^ state[a]).rotatedLeft(by: 16)
-        state[c] &+= state[d]
-        state[b] = (state[b] ^ state[c]).rotatedLeft(by: 12)
-        state[a] &+= state[b]
-        state[d] = (state[d] ^ state[a]).rotatedLeft(by: 8)
-        state[c] &+= state[d]
-        state[b] = (state[b] ^ state[c]).rotatedLeft(by: 7)
+    /// RFC 8439's quarter round on four words of the state, named as the RFC names them: a, b, c and d.
+    private static func quarterRound(
+        _ state: inout [UInt32],
+        _ first: Int,
+        _ second: Int,
+        _ third: Int,
+        _ fourth: Int
+    ) {
+        state[first] &+= state[second]
+        state[fourth] = (state[fourth] ^ state[first]).rotatedLeft(by: 16)
+        state[third] &+= state[fourth]
+        state[second] = (state[second] ^ state[third]).rotatedLeft(by: 12)
+        state[first] &+= state[second]
+        state[fourth] = (state[fourth] ^ state[first]).rotatedLeft(by: 8)
+        state[third] &+= state[fourth]
+        state[second] = (state[second] ^ state[third]).rotatedLeft(by: 7)
     }
 
     /// `bytes`, whose count is a multiple of four, as little-endian words.

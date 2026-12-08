@@ -11,7 +11,7 @@ public enum RelayMessage: Sendable, Hashable {
     case event(subscriptionID: String, Event)
 
     /// `["OK", event ID, accepted, message]`: the relay's answer to a published event or an authentication.
-    case ok(eventID: Event.ID, isAccepted: Bool, reason: RelayReason)
+    case eventResult(eventID: Event.ID, isAccepted: Bool, reason: RelayReason)
 
     /// `["EOSE", id]`: the relay has sent every stored event the subscription asked for; what comes next is new.
     case endOfStoredEvents(subscriptionID: String)
@@ -35,31 +35,17 @@ public enum RelayMessage: Sendable, Hashable {
         switch type {
         case "EVENT":
             guard fields.count == 2 else { throw .malformedMessage }
-            let id = try MessageFields.subscriptionID(fields[0])
-            self = .event(subscriptionID: id, try Event(json: fields[1]))
+            self = .event(subscriptionID: try MessageFields.string(fields[0]), try Event(json: fields[1]))
         case "OK":
-            // The message is required, but some relays leave it out.
-            guard (2...3).contains(fields.count),
-                  let eventID = try? Event.ID(hexEncoded: MessageFields.string(fields[0])),
-                  case .bool(let isAccepted) = fields[1] else {
-                throw .malformedMessage
-            }
-            let message = fields.count == 3 ? try MessageFields.string(fields[2]) : ""
-            self = .ok(eventID: eventID, isAccepted: isAccepted, reason: RelayReason(message))
+            self = try Self.eventResult(fields)
         case "EOSE":
-            guard fields.count == 1 else { throw .malformedMessage }
-            self = .endOfStoredEvents(subscriptionID: try MessageFields.subscriptionID(fields[0]))
+            self = .endOfStoredEvents(subscriptionID: try MessageFields.onlyString(fields))
         case "CLOSED":
-            guard (1...2).contains(fields.count) else { throw .malformedMessage }
-            let id = try MessageFields.subscriptionID(fields[0])
-            let message = fields.count == 2 ? try MessageFields.string(fields[1]) : ""
-            self = .closed(subscriptionID: id, reason: RelayReason(message))
+            self = try Self.closed(fields)
         case "NOTICE":
-            guard fields.count == 1 else { throw .malformedMessage }
-            self = .notice(try MessageFields.string(fields[0]))
+            self = .notice(try MessageFields.onlyString(fields))
         case "AUTH":
-            guard fields.count == 1 else { throw .malformedMessage }
-            let challenge = try MessageFields.string(fields[0])
+            let challenge = try MessageFields.onlyString(fields)
             guard !challenge.isEmpty else { throw .malformedMessage }
             self = .authenticationChallenge(challenge)
         default:
@@ -67,12 +53,31 @@ public enum RelayMessage: Sendable, Hashable {
         }
     }
 
+    /// A `CLOSED` message's fields: the subscription ID, and the message, which some relays leave out.
+    private static func closed(_ fields: [JSONValue]) throws(NostrError) -> RelayMessage {
+        guard (1...2).contains(fields.count) else { throw .malformedMessage }
+        let message = fields.count == 2 ? try MessageFields.string(fields[1]) : ""
+        return .closed(subscriptionID: try MessageFields.string(fields[0]), reason: RelayReason(message))
+    }
+
+    /// An `OK` message's fields: the event ID, whether it was accepted, and the message, which is required but some
+    /// relays leave out.
+    private static func eventResult(_ fields: [JSONValue]) throws(NostrError) -> RelayMessage {
+        guard (2...3).contains(fields.count),
+              let eventID = try? Event.ID(hexEncoded: MessageFields.string(fields[0])),
+              case .bool(let isAccepted) = fields[1] else {
+            throw .malformedMessage
+        }
+        let message = fields.count == 3 ? try MessageFields.string(fields[2]) : ""
+        return .eventResult(eventID: eventID, isAccepted: isAccepted, reason: RelayReason(message))
+    }
+
     /// The message as the JSON text a relay sends.
     public func encoded() -> String {
         let value: JSONValue = switch self {
         case .event(let id, let event):
             ["EVENT", .string(id), event.json]
-        case .ok(let eventID, let isAccepted, let reason):
+        case .eventResult(let eventID, let isAccepted, let reason):
             ["OK", .string(eventID.hexEncodedString()), .bool(isAccepted), .string(reason.message)]
         case .endOfStoredEvents(let id):
             ["EOSE", .string(id)]
@@ -83,6 +88,6 @@ public enum RelayMessage: Sendable, Hashable {
         case .authenticationChallenge(let challenge):
             ["AUTH", .string(challenge)]
         }
-        return String(decoding: JSONValue.encodedCanonically(value), as: UTF8.self)
+        return JSONValue.canonicalText(value)
     }
 }

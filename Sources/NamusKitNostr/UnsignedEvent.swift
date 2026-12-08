@@ -82,7 +82,7 @@ public struct UnsignedEvent: Sendable, Hashable {
             .number(Double(timestamp)),
             .number(Double(kind.rawValue)),
             .array(tags.map { .array($0.fields.map(JSONValue.string)) }),
-            .string(content),
+            .string(content)
         ])
         return JSONValue.encodedCanonically(value)
     }

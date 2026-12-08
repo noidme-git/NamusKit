@@ -1,6 +1,8 @@
 import Foundation
 import NamusKitWire
 
+// "ID" names an identifier type in Swift, as Identifiable.ID does.
+// swiftlint:disable type_name
 extension Event {
     /// An event's ID: the SHA-256 of its serialization (NIP-01), 32 bytes.
     ///
@@ -38,6 +40,7 @@ extension Event {
         }
     }
 }
+// swiftlint:enable type_name
 
 extension Event.ID: CustomStringConvertible {
     /// The ID as lowercase hex.

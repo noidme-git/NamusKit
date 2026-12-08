@@ -6,7 +6,8 @@ import NamusKitWire
 /// ``Relay`` sends these for you. Use them directly to talk to a relay some other way, or to play a relay in tests:
 /// ``init(parsing:)`` reads what a client sent, and ``encoded()`` writes the text to send.
 public enum ClientMessage: Sendable, Hashable {
-    /// `["EVENT", event]`: publish an event. The relay answers with ``RelayMessage/ok(eventID:isAccepted:reason:)``.
+    /// `["EVENT", event]`: publish an event. The relay answers with
+    /// ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
     case event(Event)
 
     /// `["REQ", id, filters…]`: subscribe to the events matching any of the filters, stored and new. Sending it again
@@ -17,7 +18,7 @@ public enum ClientMessage: Sendable, Hashable {
     case close(subscriptionID: String)
 
     /// `["AUTH", event]`: answer a relay's challenge with a signed kind 22242 event (NIP-42). The relay answers with
-    /// ``RelayMessage/ok(eventID:isAccepted:reason:)``.
+    /// ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
     case authentication(Event)
 
     /// Reads a message a client sent.
@@ -34,7 +35,7 @@ public enum ClientMessage: Sendable, Hashable {
             self = .event(try Event(json: fields[0]))
         case "REQ":
             guard fields.count >= 2 else { throw .malformedMessage }
-            let id = try MessageFields.subscriptionID(fields[0])
+            let id = try MessageFields.string(fields[0])
             try SubscriptionID.validate(id)
             var filters: [Filter] = []
             for field in fields.dropFirst() {
@@ -43,7 +44,7 @@ public enum ClientMessage: Sendable, Hashable {
             self = .request(subscriptionID: id, filters: filters)
         case "CLOSE":
             guard fields.count == 1 else { throw .malformedMessage }
-            self = .close(subscriptionID: try MessageFields.subscriptionID(fields[0]))
+            self = .close(subscriptionID: try MessageFields.string(fields[0]))
         case "AUTH":
             guard fields.count == 1 else { throw .malformedMessage }
             self = .authentication(try Event(json: fields[0]))
@@ -64,7 +65,7 @@ public enum ClientMessage: Sendable, Hashable {
         case .authentication(let event):
             ["AUTH", event.json]
         }
-        return String(decoding: JSONValue.encodedCanonically(value), as: UTF8.self)
+        return JSONValue.canonicalText(value)
     }
 }
 
@@ -82,10 +83,10 @@ enum MessageFields {
         return (type, Array(elements.dropFirst()))
     }
 
-    /// A field that should hold a subscription ID.
-    static func subscriptionID(_ field: JSONValue) throws(NostrError) -> String {
-        guard case .string(let id) = field else { throw .malformedMessage }
-        return id
+    /// The one field of a message that has only a string.
+    static func onlyString(_ fields: [JSONValue]) throws(NostrError) -> String {
+        guard fields.count == 1 else { throw .malformedMessage }
+        return try string(fields[0])
     }
 
     /// A field that should hold a string.

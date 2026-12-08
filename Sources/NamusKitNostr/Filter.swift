@@ -8,7 +8,8 @@ import NamusKitWire
 ///
 /// ```swift
 /// // Private messages for `me` from the last week.
-/// let filter = Filter(kinds: [.giftWrap], tags: ["p": [me.hexEncodedString()]], since: .now.addingTimeInterval(-604_800))
+/// let lastWeek = Date.now.addingTimeInterval(-604_800)
+/// let filter = Filter(kinds: [.giftWrap], tags: ["p": [me.hexEncodedString()]], since: lastWeek)
 /// ```
 ///
 /// Relays aren't trusted to apply filters: a ``Relay`` passes on only the events that match.
@@ -123,52 +124,61 @@ extension Filter {
         guard case .object(let object) = json else { throw .malformedFilter }
         self.init()
         for (key, value) in object {
-            switch key {
-            case "ids":
-                ids = Set(try Self.strings(value).map { text throws(NostrError) in
-                    guard let id = try? Event.ID(hexEncoded: text) else { throw .malformedFilter }
-                    return id
-                })
-            case "authors":
-                authors = Set(try Self.strings(value).map { text throws(NostrError) in
-                    guard let key = try? PublicKey(hexEncoded: text) else { throw .malformedFilter }
-                    return key
-                })
-            case "kinds":
-                guard case .array(let numbers) = value else { throw .malformedFilter }
-                kinds = Set(try numbers.map { number throws(NostrError) in
-                    guard case .number(let raw) = number, let kind = Int(exactly: raw) else { throw .malformedFilter }
-                    return Event.Kind(rawValue: kind)
-                })
-            case "since":
-                since = try Self.date(value)
-            case "until":
-                until = try Self.date(value)
-            case "limit":
-                guard case .number(let raw) = value, let limit = Int(exactly: raw), limit >= 0 else {
-                    throw .malformedFilter
-                }
-                self.limit = limit
-            default:
-                guard key.count == 2, key.first == "#", let letter = key.last, Self.isFilterable(letter) else { continue }
-                tags[letter] = Set(try Self.strings(value))
-            }
+            try read(value, forKey: key)
         }
     }
 
+    /// Sets the condition `key` names from its JSON value.
+    private mutating func read(_ value: JSONValue, forKey key: String) throws(NostrError) {
+        switch key {
+        case "ids":
+            ids = try Self.set(value) { text throws(NostrError) in try Event.ID(hexEncoded: text) }
+        case "authors":
+            authors = try Self.set(value) { text throws(NostrError) in try PublicKey(hexEncoded: text) }
+        case "kinds":
+            guard case .array(let numbers) = value else { throw .malformedFilter }
+            kinds = Set(try numbers.map { number throws(NostrError) in
+                Event.Kind(rawValue: try Self.wholeNumber(number))
+            })
+        case "since":
+            since = Date(timeIntervalSince1970: TimeInterval(try Self.wholeNumber(value)))
+        case "until":
+            until = Date(timeIntervalSince1970: TimeInterval(try Self.wholeNumber(value)))
+        case "limit":
+            limit = try Self.wholeNumber(value)
+        default:
+            guard key.count == 2, key.first == "#", let letter = key.last, Self.isFilterable(letter) else { return }
+            tags[letter] = try Self.set(value) { $0 }
+        }
+    }
+
+    /// The strings of a JSON array, each read with `read`.
+    private static func set<Element: Hashable>(
+        _ value: JSONValue,
+        _ read: (String) throws(NostrError) -> Element
+    ) throws(NostrError) -> Set<Element> {
+        do throws(NostrError) {
+            return Set(try strings(value).map(read))
+        } catch {
+            throw .malformedFilter
+        }
+    }
+
+    /// A JSON number that's a whole number, zero or more.
+    private static func wholeNumber(_ value: JSONValue) throws(NostrError) -> Int {
+        guard case .number(let raw) = value, let number = Int(exactly: raw), number >= 0 else {
+            throw .malformedFilter
+        }
+        return number
+    }
+
+    /// The strings of a JSON array.
     private static func strings(_ value: JSONValue) throws(NostrError) -> [String] {
         guard case .array(let elements) = value else { throw .malformedFilter }
         return try elements.map { element throws(NostrError) in
             guard case .string(let text) = element else { throw .malformedFilter }
             return text
         }
-    }
-
-    private static func date(_ value: JSONValue) throws(NostrError) -> Date {
-        guard case .number(let raw) = value, let seconds = Int(exactly: raw), seconds >= 0 else {
-            throw .malformedFilter
-        }
-        return Date(timeIntervalSince1970: TimeInterval(seconds))
     }
 }
 

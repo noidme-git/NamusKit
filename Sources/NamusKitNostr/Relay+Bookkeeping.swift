@@ -1,0 +1,33 @@
+import Foundation
+
+/// A relay's open subscription.
+struct SubscriptionChannel {
+    /// The token of the subscribe call that opened it, so a stale ending can't close a newer one with the same ID.
+    let token: UInt64
+    let filters: [Filter]
+    let continuation: AsyncStream<SubscriptionUpdate>.Continuation
+    var seen: RecentEventIDs
+    var hasReachedEnd = false
+    /// The relay's refusal, while the subscription waits to be sent again once authenticated.
+    var authenticationRefusal: RelayReason?
+}
+
+/// An event waiting for a relay's answer, and every publish waiting for it.
+struct PendingPublication {
+    let event: Event
+    var waiters: [UInt64: PublicationWaiter] = [:]
+    /// The relay's refusal, while the event waits to be sent again once authenticated.
+    var authenticationRefusal: RelayReason?
+}
+
+/// One call to ``Relay/publish(_:)`` waiting for its outcome.
+struct PublicationWaiter {
+    let continuation: CheckedContinuation<PublishOutcome, Never>
+    /// The write and the timer, cancelled once the outcome is known.
+    let tasks: [Task<Void, Never>]
+
+    func finish(with outcome: PublishOutcome) {
+        tasks.forEach { $0.cancel() }
+        continuation.resume(returning: outcome)
+    }
+}

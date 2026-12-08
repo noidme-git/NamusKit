@@ -62,7 +62,7 @@ public struct GiftWrapping: Sendable {
         at now: Date
     ) throws(NostrError) -> Event {
         guard rumor.author == sender.publicKey else { throw .authorMismatch }
-        let rumorJSON = String(decoding: rumor.jsonData, as: UTF8.self)
+        let rumorJSON = rumor.jsonText
         let seal = try UnsignedEvent(
             author: sender.publicKey,
             kind: .seal,
@@ -71,7 +71,7 @@ public struct GiftWrapping: Sendable {
         ).signed(with: sender)
 
         let wrapKey = PrivateKey()
-        let sealJSON = String(decoding: seal.jsonData, as: UTF8.self)
+        let sealJSON = seal.jsonText
         return try UnsignedEvent(
             author: wrapKey.publicKey,
             kind: wrapKind,
