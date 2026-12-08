@@ -70,6 +70,7 @@ guard key.isValidSignature(signature, for: try CanonicalJSONEncoder().encode(val
 
 - ``ByteWriter``
 - ``ByteReader``
+- ``ExactWidthInteger``
 - ``Endianness``
 - ``IntegerEncoding``
 

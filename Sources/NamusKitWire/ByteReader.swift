@@ -31,10 +31,11 @@ public struct ByteReader: Sendable {
     /// Whether every byte has been read.
     public var isAtEnd: Bool { index == data.endIndex }
 
-    /// Reads an integer of `type`'s width, big-endian unless `endianness` says otherwise.
+    /// Reads an integer of `type`'s width, big-endian unless `endianness` says otherwise. Only types of one width
+    /// compile here (see ``ExactWidthInteger``).
     ///
     /// - Throws: `WireError.truncated` when fewer bytes are left than the type needs.
-    public mutating func read<Integer: FixedWidthInteger>(
+    public mutating func read<Integer: ExactWidthInteger>(
         _ type: Integer.Type,
         endianness: Endianness = .big
     ) throws(WireError) -> Integer {
@@ -167,5 +168,20 @@ public struct ByteReader: Sendable {
         let value = try body(&copy)
         self = copy
         return value
+    }
+}
+
+// `Int` and `UInt` fail the generic `read(_:endianness:)`'s constraint. These overloads give that error a reason.
+extension ByteReader {
+    /// Unavailable: an `Int` is as wide as the platform's word. Read a type of one width, such as `Int64.self`.
+    @available(*, unavailable, message: "Int's width depends on the platform; read a type of one width, like Int64")
+    public mutating func read(_ type: Int.Type, endianness: Endianness = .big) throws(WireError) -> Int {
+        fatalError("unavailable")
+    }
+
+    /// Unavailable: a `UInt` is as wide as the platform's word. Read a type of one width, such as `UInt64.self`.
+    @available(*, unavailable, message: "UInt's width depends on the platform; read a type of one width, like UInt64")
+    public mutating func read(_ type: UInt.Type, endianness: Endianness = .big) throws(WireError) -> UInt {
+        fatalError("unavailable")
     }
 }
