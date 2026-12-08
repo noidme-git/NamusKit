@@ -52,9 +52,9 @@ extension JSONValue: Codable {
     /// Decodes any JSON value. This is the lenient path: `JSONDecoder` quietly keeps the first of a repeated key,
     /// so read JSON that will be signed, hashed or compared with ``init(parsing:)``.
     ///
-    /// - Throws: `WireError.unrepresentableNumber` for a number a double can't carry: one too large or too close to
-    ///   zero, or a 64-bit integer the double would change (see ``JSONValue``). A value that can't be read throws
-    ///   the decoder's own error for it, such as a string with a lone surrogate.
+    /// - Throws: `WireError.unrepresentableNumber` for a number JSON can't carry: NaN or an infinity, one too large
+    ///   or too close to zero for a double, or a 64-bit integer the double would change (see ``JSONValue``). A value
+    ///   that can't be read throws the decoder's own error for it, such as a string with a lone surrogate.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.singleValueContainer()
         if container.decodeNil() {
@@ -111,6 +111,8 @@ extension JSONValue: Codable {
             // A number, but one no double comes near, such as 1e400.
             throw WireError.unrepresentableNumber
         }
+        // JSON has no NaN or infinities, though decoders of other formats, or of JSON5, may produce them.
+        guard number.isFinite else { throw WireError.unrepresentableNumber }
         // From 2⁵³ up every double is a whole number, and the text may be a 64-bit integer it only approximates.
         if number.magnitude >= 0x1p53 {
             if let integer = try? container.decode(Int64.self) {

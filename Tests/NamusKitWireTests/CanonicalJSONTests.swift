@@ -195,6 +195,15 @@ struct CanonicalJSONTests {
         #expect(try JSONDecoder().decode(JSONValue.self, from: json) == expected)
     }
 
+    /// A decoder whose format has non-finite numbers, such as a property list's, can't put one in a JSON value.
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func refusesNonFiniteNumbersFromAnyDecoder(number: Double) throws {
+        let propertyList = try PropertyListEncoder().encode([number])
+        #expect(throws: WireError.unrepresentableNumber) {
+            try PropertyListDecoder().decode(JSONValue.self, from: propertyList)
+        }
+    }
+
     private func isTypeMismatch(_ error: (any Error)?) -> Bool {
         guard let decodingError = error as? DecodingError, case .typeMismatch = decodingError else { return false }
         return true
