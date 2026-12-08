@@ -14,6 +14,16 @@ enum HeldCallRecovery {
         let isOnHold: Bool
     }
 
+    /// Whether a hold of call `id` is one for a call that isn't the app's, such as a phone call: another call is going
+    /// on the device that isn't one of `appCalls`.
+    ///
+    /// Only such a hold is taken back once the other call is over. A hold for the app's own second call is the same
+    /// whoever asked for it, the app as the person answers in its screens or the system as they pick "Hold & Accept"
+    /// on its screen: the held call stays held.
+    static func isHeldForOtherCall(_ id: UUID, appCalls: Set<UUID>, observed: [ObservedCall]) -> Bool {
+        observed.contains { $0.id != id && !appCalls.contains($0.id) && !$0.hasEnded }
+    }
+
     /// Of the calls the system held for another call, those to take off hold now: still on hold, with no other
     /// call going on the device.
     static func callsToResume(systemHeld: Set<UUID>, observed: [ObservedCall]) -> [UUID] {

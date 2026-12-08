@@ -21,12 +21,26 @@ private let cases: [TransitionCase] = [
     TransitionCase(
         name: "outgoingRinging",
         path: [.dialed],
-        allowed: toEnded.merging([.remoteAnswered: .connecting]) { $1 }
+        allowed: toEnded.merging([.remoteAnswered: .connecting, .connected: .outgoingRinging]) { $1 }
     ),
     TransitionCase(
         name: "incomingRinging",
         path: [.received],
-        allowed: toEnded.merging([.answered: .connecting]) { $1 }
+        allowed: toEnded.merging([.answered: .connecting, .connected: .incomingRinging]) { $1 }
+    ),
+    TransitionCase(
+        name: "outgoingRinging, media through",
+        path: [.dialed, .connected],
+        allowed: toEnded.merging([
+            .remoteAnswered: .connected, .connected: .outgoingRinging, .connectionLost: .outgoingRinging
+        ]) { $1 }
+    ),
+    TransitionCase(
+        name: "incomingRinging, media through",
+        path: [.received, .connected],
+        allowed: toEnded.merging([
+            .answered: .connected, .connected: .incomingRinging, .connectionLost: .incomingRinging
+        ]) { $1 }
     ),
     TransitionCase(
         name: "connecting",
@@ -104,6 +118,30 @@ struct CallStateMachineTests {
             #expect(machine.state == .ended(reason))
             #expect(throws: CallError.self) { try machine.apply(.ended(.hungUp)) }
         }
+    }
+
+    @Test("A call whose media came through while it rang is connected as it's answered, either way")
+    func connectedWhileRinging() throws {
+        var incoming = CallStateMachine()
+        for event: CallEvent in [.received, .connected, .connected, .answered] {
+            try incoming.apply(event)
+        }
+        #expect(incoming.state == .connected)
+
+        var outgoing = CallStateMachine()
+        for event: CallEvent in [.dialed, .connected, .remoteAnswered] {
+            try outgoing.apply(event)
+        }
+        #expect(outgoing.state == .connected)
+    }
+
+    @Test("Media that came through while the call rang, then dropped, leaves the answer to connect as usual")
+    func lostWhileRinging() throws {
+        var machine = CallStateMachine()
+        for event: CallEvent in [.received, .connected, .connectionLost, .answered] {
+            try machine.apply(event)
+        }
+        #expect(machine.state == .connecting)
     }
 
     @Test("A call held while connecting comes back connected when its media came through meanwhile")

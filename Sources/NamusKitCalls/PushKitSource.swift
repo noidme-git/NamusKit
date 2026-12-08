@@ -6,20 +6,26 @@ import Foundation
 ///
 /// The app needs the Voice over IP background mode and the push notification entitlement. Every push it delivers
 /// reports a call to CallKit before the delegate returns, through the ``VoIPPushReceiver``, as iOS requires.
+///
+/// The source keeps its receiver while pushes are on, as a push with no receiver would report no call, and lets it go
+/// once they're stopped and PushKit has said the token stopped working, so a call stack the app builds again isn't
+/// kept alive.
 @MainActor
-public final class PushKitRegistry: NSObject, VoIPPushRegistry {
+public final class PushKitSource: NSObject, VoIPPushSource {
     private var registry: PKPushRegistry?
-    /// Kept while registered: a push that comes with no receiver would report no call.
     private var receiver: VoIPPushReceiver?
+    /// Whether pushes were stopped, so the receiver is let go once PushKit invalidates the token.
+    private var isStopping = false
 
-    /// Creates a registry. It asks PushKit for nothing until ``register(_:)``.
+    /// Creates a source. It asks PushKit for nothing until ``start(_:)``.
     public override init() {
         super.init()
     }
 
     /// Asks PushKit for VoIP pushes, and hands `receiver` the token it has already, if any.
-    public func register(_ receiver: VoIPPushReceiver) {
+    public func start(_ receiver: VoIPPushReceiver) {
         self.receiver = receiver
+        isStopping = false
         let registry = registry ?? PKPushRegistry(queue: .main)
         registry.delegate = self
         registry.desiredPushTypes = [.voIP]
@@ -29,13 +35,21 @@ public final class PushKitRegistry: NSObject, VoIPPushRegistry {
         }
     }
 
-    /// Stops VoIP pushes; PushKit then invalidates the token.
-    public func unregister() {
-        registry?.desiredPushTypes = []
+    /// Stops VoIP pushes; PushKit then invalidates the token. The receiver is let go once it has heard, or at once
+    /// when there's no token to invalidate.
+    public func stop() {
+        guard let registry else { return }
+        let hasToken = registry.pushToken(for: .voIP) != nil
+        registry.desiredPushTypes = []
+        if hasToken {
+            isStopping = true
+        } else {
+            receiver = nil
+        }
     }
 }
 
-extension PushKitRegistry: PKPushRegistryDelegate {
+extension PushKitSource: PKPushRegistryDelegate {
     /// PushKit gave the device's VoIP push token, new or again.
     public nonisolated func pushRegistry(
         _ registry: PKPushRegistry,
@@ -48,10 +62,14 @@ extension PushKitRegistry: PKPushRegistryDelegate {
         }
     }
 
-    /// The device's VoIP push token stopped working.
+    /// The device's VoIP push token stopped working. After ``stop()``, the receiver is let go once it has heard.
     public nonisolated func pushRegistry(_ registry: PKPushRegistry, didInvalidatePushTokenFor type: PKPushType) {
         MainActor.assumeIsolated {
             receiver?.pushTokenDidChange(nil)
+            if isStopping {
+                receiver = nil
+                isStopping = false
+            }
         }
     }
 

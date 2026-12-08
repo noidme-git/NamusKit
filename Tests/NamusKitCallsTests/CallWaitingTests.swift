@@ -22,6 +22,35 @@ struct CallWaitingTests {
         #expect(!harness.system.records.contains(.reportedIncoming(second.id)))
     }
 
+    @Test("A call the signalling brings while busy comes through once, ended as busy, and so is turned away again")
+    func busySignalPublishesOnce() async throws {
+        let harness = Harness(policy: Self.policy(.off))
+        _ = try await harness.connectedOutgoingCall()
+        let second = Harness.incoming()
+        let updates = harness.center.updates()
+
+        await #expect(throws: CallError.busy) { try await harness.center.reportIncomingCall(second) }
+        let turnedAway = await collect(1, from: updates).first
+        #expect(turnedAway?.id == second.id)
+        #expect(turnedAway?.state == .ended(.busy))
+        #expect(turnedAway?.endedDate == testStartDate)
+
+        await #expect(throws: CallError.busy) { try await harness.center.reportIncomingCall(second) }
+        await harness.center.waitUntilIdle()
+        #expect(!harness.system.records.contains(.reportedEnded(second.id, .busy)), "the system never had it")
+    }
+
+    @Test("A policy changed while a call is under way applies to the next call")
+    func policyChangeAppliesToNextCall() async throws {
+        let harness = Harness(policy: Self.policy(.off))
+        let first = try await harness.connectedOutgoingCall()
+        harness.center.policy.callWaiting = .holdActiveCall
+
+        let second = try await harness.ring()
+        #expect(second.state == .incomingRinging)
+        #expect(harness.state(of: first.id) == .connected)
+    }
+
     @Test("Without call waiting, a call that comes in while one rings here is turned away too")
     func offTurnsAwayWhileRinging() async throws {
         let harness = Harness(policy: Self.policy(.off))
@@ -72,7 +101,8 @@ struct CallWaitingTests {
         #expect(harness.state(of: first.id) == .held)
         #expect(harness.state(of: second.id) == .connecting)
         #expect(harness.center.activeCall?.id == second.id)
-        #expect(harness.system.records.suffix(2) == [.requestedHold(first.id, true), .requestedAnswer(second.id)])
+        // The answer goes to the system first, so it keeps the audio on between the calls.
+        #expect(harness.system.records.suffix(2) == [.requestedAnswer(second.id), .requestedHold(first.id, true)])
         #expect(harness.media.commands.suffix(2) == [.setHeld(first.id, true), .start(second.id, isMuted: false)])
     }
 

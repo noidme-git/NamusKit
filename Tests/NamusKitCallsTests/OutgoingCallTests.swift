@@ -20,6 +20,33 @@ struct OutgoingCallTests {
         #expect(harness.media.commands == [.start(call.id, isMuted: false)])
     }
 
+    @Test("A call started with the app's own identifier keeps it, on the system's screen too")
+    func startsWithGivenID() async throws {
+        let harness = Harness()
+        let id = UUID()
+        let call = try await harness.center.startCall(id: id, to: CallHandle("sam"))
+
+        #expect(call.id == id)
+        #expect(harness.center.call(id)?.state == .outgoingRinging)
+        #expect(harness.system.records == [.requestedStart(id)])
+    }
+
+    @Test("Starting a call with the identifier of one that's live, or ended lately, throws and changes nothing")
+    func refusesTakenID() async throws {
+        let harness = Harness(policy: CallCenter.Policy(callWaiting: .holdActiveCall))
+        let live = try await harness.startCall()
+        await #expect(throws: CallError.callAlreadyExists) {
+            try await harness.center.startCall(id: live.id, to: CallHandle("other"))
+        }
+        #expect(harness.center.calls.map(\.id) == [live.id])
+
+        try harness.center.end(live.id)
+        await #expect(throws: CallError.callAlreadyExists) {
+            try await harness.center.startCall(id: live.id, to: CallHandle("other"))
+        }
+        #expect(harness.center.calls.isEmpty)
+    }
+
     @Test("The other side answering moves the call to connecting and tells the system")
     func remoteAnswer() async throws {
         let harness = Harness()

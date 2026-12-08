@@ -4,15 +4,12 @@ import NamusKitCore
 extension CallCenter {
     // MARK: Moving calls on
 
-    /// Moves a call on by `event`, after `change` updates it, and arms the time limit of the state it reaches.
+    /// Moves a call on by `event`, arms the time limit of the state it reaches, and tells the system the call is
+    /// connecting or, the first time it's through, connected.
     ///
     /// - Returns: The call as it is now.
     @discardableResult
-    func transition(
-        _ id: UUID,
-        _ event: CallEvent,
-        updating change: (inout Call) -> Void = { _ in }
-    ) throws(CallError) -> Call {
+    func transition(_ id: UUID, _ event: CallEvent) throws(CallError) -> Call {
         guard var record = records[id] else {
             log.debug("Call \(redacted: id) isn't live: \(public: event.logName) ignored")
             throw missingCallError(id)
@@ -26,7 +23,15 @@ extension CallCenter {
         }
         let after = record.machine.state
         record.call.state = after
-        change(&record.call)
+        let system = system
+        if event == .remoteAnswered {
+            systemRequests.enqueue { @MainActor in system.reportConnecting(id) }
+        }
+        if record.call.connectedDate == nil, Self.isFirstConnection(event, reaching: after) {
+            let date = now()
+            record.call.connectedDate = date
+            systemRequests.enqueue { @MainActor in system.reportConnected(id, at: date) }
+        }
         if after != before {
             record.timeout?.task.cancel()
             record.timeout = armTimeout(for: after, of: id)
@@ -43,6 +48,13 @@ extension CallCenter {
         return record.call
     }
 
+    /// Whether `event`, reaching `state`, puts the call's media through for the first time it could be: as it
+    /// connects, as it's answered with its media through already, or as its media comes through while it's held.
+    /// Media that comes through while the call still rings waits for the answer.
+    static func isFirstConnection(_ event: CallEvent, reaching state: CallState) -> Bool {
+        state == .connected || (state == .held && event == .connected)
+    }
+
     /// Ends a call for `reason`, telling the system as `notice` says, and stops its media.
     func end(_ id: UUID, reason: CallEndReason, system notice: SystemNotice) {
         let wasMediaStarted = records[id]?.isMediaStarted ?? false
@@ -50,7 +62,7 @@ extension CallCenter {
         let system = system
         switch notice {
         case .request:
-            request("end") { system throws(CallError) in try await system.requestEnd(id) }
+            request(.end(id))
         case .report:
             systemRequests.enqueue { @MainActor in system.reportEnded(id, reason: reason, at: date) }
         case .none:
@@ -62,12 +74,14 @@ extension CallCenter {
         }
     }
 
+    /// Answers a call ringing here. The answer goes to the system before the other calls make way, so the system
+    /// keeps the audio on between them, as it does for its own "End & Accept".
     func answerCall(_ id: UUID, requestingSystem: Bool) throws(CallError) {
         try transition(id, .answered)
-        makeWay(for: id)
         if requestingSystem {
-            request("answer") { system throws(CallError) in try await system.requestAnswer(id) }
+            request(.answer(id))
         }
+        makeWay(for: id)
         startMedia(id)
     }
 
@@ -75,7 +89,7 @@ extension CallCenter {
         let call = try transition(id, .held)
         setMediaHeld(true, call)
         if requestingSystem {
-            request("hold") { system throws(CallError) in try await system.requestHold(true, for: id) }
+            request(.setHeld(id, isOnHold: true))
         }
     }
 
@@ -84,7 +98,7 @@ extension CallCenter {
         makeWay(for: id)
         setMediaHeld(false, call)
         if requestingSystem {
-            request("resume") { system throws(CallError) in try await system.requestHold(false, for: id) }
+            request(.setHeld(id, isOnHold: false))
         }
     }
 
@@ -155,15 +169,17 @@ extension CallCenter {
         return (try? transition(incoming.id, .received)) ?? Call(incoming, state: .incomingRinging)
     }
 
-    /// Turns away a call that came in during another, as busy: it's reported ended, and comes through
-    /// ``updates()`` once so the app can tell the caller.
-    func turnAway(_ incoming: IncomingCall) {
+    /// Turns away a call that came in during another, as busy: it's remembered, so a later copy of it is turned
+    /// away too, and comes through ``updates()`` once so the app can tell the caller. A call a push brought is
+    /// reported ended to the system, which has it; one the app's signalling brought never reached the system.
+    func turnAway(_ incoming: IncomingCall, reportingToSystem: Bool) {
         let date = now()
         var call = Call(incoming, state: .ended(.busy))
         call.endedDate = date
         remember(call)
         publish(call)
         log.notice("Call \(redacted: incoming.id) turned away: busy in another")
+        guard reportingToSystem else { return }
         let system = system
         systemRequests.enqueue { @MainActor in system.reportEnded(incoming.id, reason: .busy, at: date) }
     }
@@ -254,18 +270,20 @@ extension CallCenter {
 
     // MARK: Bookkeeping
 
-    /// Asks the system for `what`, after what's asked already; a refusal is logged.
+    /// Asks the system for `request` after what's asked and reported already, without waiting for it to be done:
+    /// a refusal is logged, and `completion` hears how it went.
     func request(
-        _ what: String,
-        _ job: @escaping @MainActor @Sendable (any CallSystem) async throws(CallError) -> Void
+        _ request: CallSystemRequest,
+        completion: (@MainActor @Sendable (Result<Void, CallError>) -> Void)? = nil
     ) {
         let system = system
         let log = log
         systemRequests.enqueue { @MainActor in
-            do throws(CallError) {
-                try await job(system)
-            } catch {
-                log.warning("The system refused to \(public: what): \(error)")
+            system.request(request) { result in
+                if case .failure(let error) = result {
+                    log.warning("The system refused to \(public: request.logName): \(error)")
+                }
+                completion?(result)
             }
         }
     }

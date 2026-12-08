@@ -19,9 +19,10 @@ to connecting, connected, reconnecting, on hold, and ended with a ``CallEndReaso
 One call is active at a time. With ``CallCenter/CallWaiting``, a call that comes in during another rings, and answering
 it puts the other on hold or ends it; without it, the new call is turned away as busy.
 
-A ``VoIPPushReceiver`` takes VoIP pushes, from ``PushKitRegistry`` on iOS. iOS requires every VoIP push to report a call
+A ``VoIPPushReceiver`` takes VoIP pushes, from ``PushKitSource`` on iOS. iOS requires every VoIP push to report a call
 to the system at once, and stops waking an app that doesn't, so the receiver reports one for every push, a payload it
-can't read included. It also hands the device's push token to a ``PushTokenUploader`` the app supplies.
+can't read included. It hands the device's VoIP push token to a `PushRegistration` from NamusKitNotifications, which
+uploads it to the app's server when it changes.
 
 ## Getting started
 
@@ -78,11 +79,12 @@ try center.end(offer.callID)
 ```
 
 Watch the calls to show them, and to send the signals the app's other side needs, such as telling a caller this
-device was busy or nobody answered:
+device was busy or nobody answered. Send an end only for a reason that's local: the others came from the other side
+or the person's other devices, which know already.
 
 ```swift
 for await call in center.updates() {
-    if case .ended(let reason) = call.state {
+    if case .ended(let reason) = call.state, reason.isLocal {
         signalling.sendEnd(of: call.id, reason: reason)
     }
 }
@@ -91,12 +93,19 @@ for await call in center.updates() {
 Take VoIP pushes, starting the receiver early at every launch:
 
 ```swift
+import NamusKitNotifications
+
+let registration = PushRegistration(store: settings, key: "voip-push-token") { token in
+    try await api.send(.saveVoIPToken(token))
+}
 let receiver = VoIPPushReceiver(
     center: center,
-    registry: PushKitRegistry(),
-    uploader: ServerTokenUploader(api: api),
-    store: settings,
-    decodeCall: { payload in try RingPayload.decode(payload).incomingCall }
+    source: PushKitSource(),
+    registration: registration,
+    decodePush: { payload in
+        let push = try CallPushPayload.decode(payload)
+        return push.isCancel ? .end(push.callID, reason: .remoteHungUp) : .ring(push.incomingCall)
+    }
 )
 receiver.start()
 ```
@@ -129,6 +138,7 @@ follows it.
 ### The system's call screen
 
 - ``CallSystem``
+- ``CallSystemRequest``
 - ``CallSystemAction``
 - ``CallKitSystem``
 - ``InAppCallSystem``
@@ -140,6 +150,6 @@ follows it.
 ### VoIP pushes
 
 - ``VoIPPushReceiver``
-- ``VoIPPushRegistry``
-- ``PushKitRegistry``
-- ``PushTokenUploader``
+- ``VoIPPush``
+- ``VoIPPushSource``
+- ``PushKitSource``

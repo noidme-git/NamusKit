@@ -10,13 +10,9 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
             log.warning("The system's call service reset")
-            for held in heldAnswers.values {
-                held.deadline.cancel()
-            }
-            heldAnswers.removeAll()
-            connectedDates.removeAll()
+            heldAnswers.removeAll().forEach { $0.drop() }
             outgoingCalls.removeAll()
-            requestedHolds.removeAll()
+            appCalls.removeAll()
             systemHeldCalls.removeAll()
             discardedCalls.removeAll()
             applyRecents()
@@ -54,7 +50,6 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         MainActor.assumeIsolated {
             let id = action.callUUID
-            takeHeldAnswer(of: id)?.fail()
             forget(id)
             _ = perform(.end(id))
             action.fulfill()
@@ -62,16 +57,19 @@ extension CallKitSystem: CXProviderDelegate {
     }
 
     /// The call goes on hold or comes off it: the person's choice, the app's request, or the system's for another
-    /// call.
+    /// call. A hold for a call that isn't the app's, such as a phone call, is taken back once that call is over.
     public nonisolated func provider(_ provider: CXProvider, perform action: CXSetHeldCallAction) {
         MainActor.assumeIsolated {
             let id = action.callUUID
             let isDone = perform(.setHeld(id, isOnHold: action.isOnHold))
-            let isRequested = requestedHolds.remove(id) != nil
-            if isDone, action.isOnHold, !isRequested {
-                systemHeldCalls.insert(id)
-            } else if !action.isOnHold {
+            if !action.isOnHold {
                 systemHeldCalls.remove(id)
+            } else if isDone, HeldCallRecovery.isHeldForOtherCall(
+                id,
+                appCalls: appCalls.union(discardedCalls),
+                observed: observedCalls
+            ) {
+                systemHeldCalls.insert(id)
             }
             if isDone {
                 action.fulfill()
@@ -107,7 +105,7 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func provider(_ provider: CXProvider, timedOutPerforming action: CXAction) {
         MainActor.assumeIsolated {
             if let answer = action as? CXAnswerCallAction {
-                _ = takeHeldAnswer(of: answer.callUUID)
+                heldAnswers.release(answer.callUUID)?.drop()
             }
             log.warning("A system call action timed out")
         }
@@ -138,7 +136,11 @@ extension CallKitSystem: CXCallObserverDelegate {
         MainActor.assumeIsolated {
             guard !systemHeldCalls.isEmpty, hasEnded, !systemHeldCalls.contains(id) else { return }
             Task { [weak self] in
-                try? await Task.sleep(for: Self.resumeDelay)
+                do {
+                    try await Task.sleep(for: Self.resumeDelay)
+                } catch {
+                    return
+                }
                 self?.resumeSystemHeldCalls()
             }
         }

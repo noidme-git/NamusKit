@@ -29,7 +29,7 @@ extension CallCenter {
                 reported.open()
                 completion()
             }
-            turnAway(incoming)
+            turnAway(incoming, reportingToSystem: true)
             return
         }
         let ringing = admit(incoming)
@@ -40,6 +40,22 @@ extension CallCenter {
             }
             completion()
         }
+    }
+
+    /// Ends a call a VoIP push says to end, such as one whose caller hung up before it was answered, reporting a
+    /// call to the system before this returns, as iOS requires.
+    ///
+    /// The call is reported again, which the system takes as shown already, then ended for `reason`. A push for a
+    /// call that isn't here, because it ended or never rang, is reported as a call that ends at once.
+    func receivePushedEnd(of id: UUID, reason: CallEndReason, completion: @escaping @MainActor () -> Void) {
+        guard let call = records[id]?.call else {
+            log.info("A push ends call \(redacted: id), which isn't here: reported and ended")
+            system.reportDiscardedCall(completion: completion)
+            return
+        }
+        log.info("A push ends call \(redacted: id)")
+        system.reportIncomingCall(call) { _ in completion() }
+        reportEnded(id, reason: reason)
     }
 
     // MARK: What the system does

@@ -44,20 +44,16 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     /// The calls this device makes, as the app asked to start them, until they end.
     var outgoingCalls: [UUID: Call] = [:]
-    /// Each call's Accept, held until the call connects, with the task that lets it go before CallKit's timeout.
-    var heldAnswers: [UUID: (action: CXAnswerCallAction, deadline: Task<Void, Never>)] = [:]
-    /// When calls that came in connected, for an Accept that comes after the call connected: answered in the app,
-    /// the system's Accept can follow late.
-    var connectedDates: [UUID: Date] = [:]
-    /// Calls the app asked to hold, so their hold isn't taken for one the system did for another call.
-    var requestedHolds: Set<UUID> = []
-    /// Calls the system held for another call, until it gives them back.
+    /// The app's calls on the system's screen, either way, until they end: a hold for any other call on the device
+    /// is one for a call that isn't the app's.
+    var appCalls: Set<UUID> = []
+    /// Each call's Accept, held until the call connects.
+    var heldAnswers = HeldAnswers<HeldAnswer>()
+    /// Calls held for a call that isn't the app's, such as a phone call, until they're given back.
     var systemHeldCalls: Set<UUID> = []
     /// Calls reported only to be ended: the system's recent calls are off while one is up.
     var discardedCalls: Set<UUID> = []
 
-    /// A held Accept is let go this long before CallKit would end the call for it.
-    static let answerTimeoutMargin: Duration = .seconds(5)
     /// After the last other call ends, the system's own "off hold" has this long to come.
     static let resumeDelay: Duration = .milliseconds(500)
 
@@ -87,10 +83,14 @@ public final class CallKitSystem: NSObject, CallSystem {
     public func reportIncomingCall(_ call: Call, completion: @escaping @MainActor (Result<Void, CallError>) -> Void) {
         let update = Self.update(for: call)
         update.remoteHandle = Self.handle(for: call.handle)
+        let isNew = appCalls.insert(call.id).inserted
         provider.reportNewIncomingCall(with: call.id, update: update) { error in
-            let code = error.map { ($0 as NSError).code }
+            let error = error.map { $0 as NSError }
             Task { @MainActor in
-                if let error = CallError.reportingIncomingCall(failedWith: code) {
+                if let error = CallError.reportingIncomingCall(failedWith: error, domain: CXErrorDomainIncomingCall) {
+                    if isNew {
+                        self.forget(call.id)
+                    }
                     completion(.failure(error))
                 } else {
                     completion(.success(()))
@@ -129,14 +129,12 @@ public final class CallKitSystem: NSObject, CallSystem {
         if outgoingCalls[id] != nil {
             provider.reportOutgoingCall(with: id, connectedAt: date)
         } else {
-            connectedDates[id] = date
-            fulfillHeldAnswer(of: id, connectedAt: date)
+            heldAnswers.connect(id, at: date)?.letGo(connectedAt: date)
         }
     }
 
     /// The call ended other than by the person here.
     public func reportEnded(_ id: UUID, reason: CallEndReason, at date: Date) {
-        takeHeldAnswer(of: id)?.fail()
         provider.reportCall(with: id, endedAt: date, reason: Self.endedReason(for: reason))
         forget(id)
     }
@@ -149,57 +147,58 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     // MARK: Requests
 
-    /// Asks the system to start this device's call; it performs ``CallSystemAction/start(_:)`` once it has.
-    public func requestStart(_ call: Call) async throws(CallError) {
-        outgoingCalls[call.id] = call
-        let action = CXStartCallAction(call: call.id, handle: Self.handle(for: call.handle))
-        action.isVideo = call.hasVideo
-        do {
-            try await request(action)
-        } catch {
-            forget(call.id)
-            throw error
+    /// Hands the request to CallKit as a transaction. A start is done once the system performs
+    /// ``CallSystemAction/start(_:)``.
+    public func request(
+        _ request: CallSystemRequest,
+        completion: @escaping @MainActor @Sendable (Result<Void, CallError>) -> Void
+    ) {
+        let action: CXCallAction
+        switch request {
+        case .start(let call):
+            outgoingCalls[call.id] = call
+            appCalls.insert(call.id)
+            let start = CXStartCallAction(call: call.id, handle: Self.handle(for: call.handle))
+            start.isVideo = call.hasVideo
+            action = start
+        case .answer(let id):
+            action = CXAnswerCallAction(call: id)
+        case .end(let id):
+            action = CXEndCallAction(call: id)
+        case .setHeld(let id, let isOnHold):
+            action = CXSetHeldCallAction(call: id, onHold: isOnHold)
+        case .setMuted(let id, let isMuted):
+            action = CXSetMutedCallAction(call: id, muted: isMuted)
+        }
+        submit(action) { result in
+            if case .failure = result, case .start(let call) = request {
+                self.forget(call.id)
+            }
+            completion(result)
         }
     }
 
-    /// Asks the system to answer the call.
-    public func requestAnswer(_ id: UUID) async throws(CallError) {
-        try await request(CXAnswerCallAction(call: id))
-    }
-
-    /// Asks the system to end the call.
-    public func requestEnd(_ id: UUID) async throws(CallError) {
-        try await request(CXEndCallAction(call: id))
-    }
-
-    /// Asks the system to hold or resume the call.
-    public func requestHold(_ isOnHold: Bool, for id: UUID) async throws(CallError) {
-        if isOnHold {
-            requestedHolds.insert(id)
-        }
-        try await request(CXSetHeldCallAction(call: id, onHold: isOnHold))
-    }
-
-    /// Asks the system to mute or unmute the call.
-    public func requestMute(_ isMuted: Bool, for id: UUID) async throws(CallError) {
-        try await request(CXSetMutedCallAction(call: id, muted: isMuted))
-    }
-
-    func request(_ action: CXCallAction) async throws(CallError) {
-        do {
-            try await controller.request(CXTransaction(action: action))
-        } catch {
-            throw CallError.request(failedWith: (error as NSError).code)
+    /// Hands `action` to CallKit before it returns, and calls `completion` once CallKit has done it or refused.
+    func submit(_ action: CXCallAction, completion: @escaping @MainActor @Sendable (Result<Void, CallError>) -> Void) {
+        controller.request(CXTransaction(action: action)) { error in
+            let error = error.map { $0 as NSError }
+            Task { @MainActor in
+                if let error {
+                    completion(.failure(CallError.request(failedWith: error, domain: CXErrorDomainRequestTransaction)))
+                } else {
+                    completion(.success(()))
+                }
+            }
         }
     }
 
     // MARK: Bookkeeping
 
-    /// The call is off the system's screen.
+    /// The call is off the system's screen: a held Accept of it fails.
     func forget(_ id: UUID) {
+        heldAnswers.end(id)?.fail()
         outgoingCalls[id] = nil
-        connectedDates[id] = nil
-        requestedHolds.remove(id)
+        appCalls.remove(id)
         systemHeldCalls.remove(id)
     }
 
@@ -219,41 +218,31 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// once.
     func holdAnswer(_ action: CXAnswerCallAction) {
         let id = action.callUUID
-        if let date = connectedDates[id] {
+        if let date = heldAnswers.connectedDate(of: id) {
             action.fulfill(withDateConnected: date)
             return
         }
-        takeHeldAnswer(of: id)?.fulfill(withDateConnected: Date())
-        let wait = Duration.seconds(max(0, action.timeoutDate.timeIntervalSinceNow)) - Self.answerTimeoutMargin
+        let wait = HeldAnswers<HeldAnswer>.wait(until: action.timeoutDate, now: Date())
         let deadline = Task { [weak self] in
-            try? await Task.sleep(for: max(.zero, wait))
+            do {
+                try await Task.sleep(for: wait)
+            } catch {
+                return
+            }
+            // Let go meanwhile, on the main actor, after the sleep ended.
             guard !Task.isCancelled else { return }
-            self?.fulfillHeldAnswer(of: id, connectedAt: Date())
+            self?.heldAnswers.release(id)?.letGo(connectedAt: Date())
         }
-        heldAnswers[id] = (action, deadline)
-    }
-
-    func fulfillHeldAnswer(of id: UUID, connectedAt date: Date) {
-        takeHeldAnswer(of: id)?.fulfill(withDateConnected: date)
-    }
-
-    func takeHeldAnswer(of id: UUID) -> CXAnswerCallAction? {
-        guard let held = heldAnswers.removeValue(forKey: id) else { return nil }
-        held.deadline.cancel()
-        return held.action
+        heldAnswers.hold(HeldAnswer(action: action, deadline: deadline), for: id)?.letGo(connectedAt: Date())
     }
 
     /// Takes off hold the calls the system held for another call, once no other call is going.
     func resumeSystemHeldCalls() {
-        let observed = controller.callObserver.calls.map {
-            HeldCallRecovery.ObservedCall(id: $0.uuid, hasEnded: $0.hasEnded, isOnHold: $0.isOnHold)
-        }
-        for id in HeldCallRecovery.callsToResume(systemHeld: systemHeldCalls, observed: observed) {
+        for id in HeldCallRecovery.callsToResume(systemHeld: systemHeldCalls, observed: observedCalls) {
             log.info("Call \(redacted: id) held for another call, which ended: taken off hold")
-            Task {
-                do throws(CallError) {
-                    try await request(CXSetHeldCallAction(call: id, onHold: false))
-                } catch {
+            let log = log
+            submit(CXSetHeldCallAction(call: id, onHold: false)) { result in
+                if case .failure(let error) = result {
                     log.warning("The system kept call \(redacted: id) on hold: \(error)")
                 }
             }
@@ -262,6 +251,13 @@ public final class CallKitSystem: NSObject, CallSystem {
 
     func perform(_ action: CallSystemAction) -> Bool {
         actionHandler?(action) ?? false
+    }
+
+    /// The device's calls as the system's call observer sees them.
+    var observedCalls: [HeldCallRecovery.ObservedCall] {
+        controller.callObserver.calls.map {
+            HeldCallRecovery.ObservedCall(id: $0.uuid, hasEnded: $0.hasEnded, isOnHold: $0.isOnHold)
+        }
     }
 
     // MARK: Mapping
@@ -299,6 +295,29 @@ public final class CallKitSystem: NSObject, CallSystem {
         case .answeredElsewhere: .answeredElsewhere
         case .declinedElsewhere: .declinedElsewhere
         }
+    }
+}
+/// The system's Accept of a call, held until the call connects, with the task that lets it go before CallKit's
+/// timeout.
+struct HeldAnswer {
+    let action: CXAnswerCallAction
+    let deadline: Task<Void, Never>
+
+    /// Lets the Accept go: the call's timer counts from `date`.
+    func letGo(connectedAt date: Date) {
+        deadline.cancel()
+        action.fulfill(withDateConnected: date)
+    }
+
+    /// Fails the Accept: the call ended before it connected.
+    func fail() {
+        deadline.cancel()
+        action.fail()
+    }
+
+    /// Drops the Accept without an answer: CallKit gave up on it.
+    func drop() {
+        deadline.cancel()
     }
 }
 #endif

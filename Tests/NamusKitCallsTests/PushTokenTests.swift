@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitNotifications
 import Testing
 @testable import NamusKitCalls
 
@@ -8,139 +9,75 @@ import Testing
 struct PushTokenTests {
     let tokenA = Data([0xA1, 0xA2, 0xA3])
     let tokenB = Data([0xB1, 0xB2, 0xB3])
+    let server = FakeTokenServer()
+    let source = FakeVoIPPushSource()
+    let registration: PushRegistration
+    let receiver: VoIPPushReceiver
 
-    func makeReceiver(uploader: FakeTokenUploader, store: InMemoryKeyValueStore) -> VoIPPushReceiver {
-        VoIPPushReceiver(
+    init() {
+        let server = server
+        registration = PushRegistration(store: InMemoryKeyValueStore(), key: "voip-push-token") { token in
+            try server.upload(token)
+        }
+        receiver = VoIPPushReceiver(
             center: Harness().center,
-            registry: FakeVoIPPushRegistry(),
-            uploader: uploader,
-            store: store,
-            decodeCall: { _ in throw CallError.callNotFound }
+            source: source,
+            registration: registration,
+            decodePush: { _ in throw CallError.callNotFound }
         )
+        receiver.start()
     }
 
-    @Test("A new token is sent to the server and saved as sent")
-    func uploadsNewToken() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore()
-        let receiver = makeReceiver(uploader: uploader, store: store)
+    @Test("A token from the source goes to the registration, which uploads it as hex")
+    func forwardsToken() async {
+        source.receiver?.pushTokenDidChange(tokenA)
+        await receiver.waitForTokenUpdates()
 
+        #expect(server.uploads == ["a1a2a3"])
+        #expect(await registration.deviceToken == "a1a2a3")
+    }
+
+    @Test("The same token handed in again isn't uploaded again")
+    func sameTokenOnce() async {
         receiver.pushTokenDidChange(tokenA)
-        await receiver.uploadTokenIfNeeded()
-
-        #expect(await uploader.uploads == [.token(tokenA)])
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenA)
-    }
-
-    @Test("The token the server has already isn't sent again, after a relaunch too")
-    func skipsKnownToken() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore([VoIPPushReceiver.uploadedTokenKey: tokenA])
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
         receiver.pushTokenDidChange(tokenA)
-        await receiver.uploadTokenIfNeeded()
-        await receiver.uploadTokenIfNeeded()
+        await receiver.waitForTokenUpdates()
 
-        #expect(await uploader.uploads.isEmpty)
+        #expect(server.uploads == ["a1a2a3"])
     }
 
-    @Test("A changed token replaces the one sent")
-    func uploadsChangedToken() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore([VoIPPushReceiver.uploadedTokenKey: tokenA])
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
-        receiver.pushTokenDidChange(tokenB)
-        await receiver.uploadTokenIfNeeded()
-
-        #expect(await uploader.uploads == [.token(tokenB)])
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenB)
-    }
-
-    @Test("A token that changes while one is being sent is sent next, once")
-    func changeDuringUpload() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore()
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
+    @Test("Tokens reach the registration in the order the source handed them in")
+    func tokensInOrder() async {
         receiver.pushTokenDidChange(tokenA)
         receiver.pushTokenDidChange(tokenB)
-        await receiver.uploadTokenIfNeeded()
-        await receiver.uploadTokenIfNeeded()
+        await receiver.waitForTokenUpdates()
 
-        let uploads = await uploader.uploads
-        #expect(uploads.last == .token(tokenB))
-        #expect(uploads.filter { $0 == .token(tokenB) }.count == 1)
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenB)
+        #expect(server.uploads == ["a1a2a3", "b1b2b3"])
+        #expect(await registration.deviceToken == "b1b2b3")
     }
 
-    @Test("A token that stopped working is withdrawn from the server")
-    func withdrawsInvalidatedToken() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore([VoIPPushReceiver.uploadedTokenKey: tokenA])
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
+    @Test("A token that stopped working uploads nothing and leaves the registration's token, until a new one comes")
+    func invalidatedToken() async throws {
+        receiver.pushTokenDidChange(tokenA)
         receiver.pushTokenDidChange(nil)
-        await receiver.uploadTokenIfNeeded()
+        await receiver.waitForTokenUpdates()
+        try await registration.uploadIfNeeded()
+        #expect(server.uploads == ["a1a2a3"])
 
-        #expect(await uploader.uploads == [.removal])
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == nil)
+        receiver.pushTokenDidChange(tokenB)
+        await receiver.waitForTokenUpdates()
+        #expect(server.uploads == ["a1a2a3", "b1b2b3"])
     }
 
-    @Test("A token that stopped working, when none was ever sent, needs nothing from the server")
-    func invalidatedWithNoneSent() async {
-        let uploader = FakeTokenUploader()
-        let receiver = makeReceiver(uploader: uploader, store: InMemoryKeyValueStore())
-
-        receiver.pushTokenDidChange(nil)
-        await receiver.uploadTokenIfNeeded()
-
-        #expect(await uploader.uploads.isEmpty)
-    }
-
-    @Test("Before the registry says anything, the server keeps what it was last sent")
-    func unknownTokenSendsNothing() async {
-        let uploader = FakeTokenUploader()
-        let store = InMemoryKeyValueStore([VoIPPushReceiver.uploadedTokenKey: tokenA])
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
-        await receiver.uploadTokenIfNeeded()
-
-        #expect(await uploader.uploads.isEmpty)
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenA)
-    }
-
-    @Test("A send that fails isn't saved as sent, and the next call tries again")
+    @Test("An upload that fails is tried again with the next hand-in of the token")
     func retriesAfterFailure() async {
-        let uploader = FakeTokenUploader()
-        await uploader.fail(next: 1)
-        let store = InMemoryKeyValueStore()
-        let receiver = makeReceiver(uploader: uploader, store: store)
+        server.fail(next: 1)
+        receiver.pushTokenDidChange(tokenA)
+        await receiver.waitForTokenUpdates()
+        #expect(server.uploads.isEmpty)
 
         receiver.pushTokenDidChange(tokenA)
-        await receiver.uploadTokenIfNeeded()
-        #expect(await uploader.uploads.isEmpty)
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == nil)
-
-        await receiver.uploadTokenIfNeeded()
-        #expect(await uploader.uploads == [.token(tokenA)])
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenA)
-    }
-
-    @Test("A withdrawal that fails keeps the token saved as sent, so it's withdrawn on the next try")
-    func retriesWithdrawal() async {
-        let uploader = FakeTokenUploader()
-        await uploader.fail(next: 1)
-        let store = InMemoryKeyValueStore([VoIPPushReceiver.uploadedTokenKey: tokenA])
-        let receiver = makeReceiver(uploader: uploader, store: store)
-
-        receiver.pushTokenDidChange(nil)
-        await receiver.uploadTokenIfNeeded()
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == tokenA)
-
-        await receiver.uploadTokenIfNeeded()
-        #expect(await uploader.uploads == [.removal])
-        #expect(store.load(VoIPPushReceiver.uploadedTokenKey) == nil)
+        await receiver.waitForTokenUpdates()
+        #expect(server.uploads == ["a1a2a3"])
     }
 }

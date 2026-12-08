@@ -9,7 +9,8 @@
 /// ```
 ///
 /// A call that's connecting, connected or reconnecting can be put on hold and resumed, and any call that isn't idle
-/// can end. ``CallStateMachine`` holds the rules.
+/// can end. A call whose media comes through while it rings goes straight to connected as it's answered.
+/// ``CallStateMachine`` holds the rules.
 public enum CallState: Sendable, Hashable {
     /// Not started yet.
     case idle
@@ -85,9 +86,16 @@ public enum CallEndReason: Sendable, Hashable, CaseIterable {
     /// The person declined the call on another of their devices.
     case declinedElsewhere
 
-    /// Whether the person on this device ended the call, rather than the other side, a time limit or a failure.
-    var isLocal: Bool {
-        self == .hungUp || self == .declined
+    /// Whether the call ended on this device: by the person, a time limit, a failure or the policy, rather than by
+    /// word from the other side or from the person's other devices.
+    ///
+    /// The other side hasn't heard of an end that's local: send it the matching signal. An end that isn't local came
+    /// from a signal already, and sending one back would echo it.
+    public var isLocal: Bool {
+        switch self {
+        case .hungUp, .declined, .busy, .unanswered, .silenced, .couldNotConnect, .connectionLost, .failed: true
+        case .remoteHungUp, .remoteDeclined, .remoteBusy, .answeredElsewhere, .declinedElsewhere: false
+        }
     }
 
     /// The reason's name, for logs.
@@ -116,15 +124,17 @@ public enum CallEvent: Sendable, Hashable {
     case dialed
     /// A call came in: idle to incoming ringing.
     case received
-    /// The person on this device answered a call ringing here: incoming ringing to connecting.
+    /// The person on this device answered a call ringing here: incoming ringing to connecting, or straight to
+    /// connected when its media came through while it rang.
     case answered
-    /// The other side answered this device's call: outgoing ringing to connecting.
+    /// The other side answered this device's call: outgoing ringing to connecting, or straight to connected when its
+    /// media came through while it rang.
     case remoteAnswered
-    /// The media is through: connecting or reconnecting to connected. A call on hold stays on hold, and is
-    /// connected when it's resumed.
+    /// The media is through: connecting or reconnecting to connected. A call that's ringing stays ringing, and
+    /// connects as it's answered; a call on hold stays on hold, and is connected when it's resumed.
     case connected
-    /// A connected call lost its media: connected to reconnecting. A call on hold stays on hold, and is
-    /// reconnecting when it's resumed.
+    /// The media dropped: connected to reconnecting. A call on hold stays on hold, and is reconnecting when it's
+    /// resumed; a call that's ringing stays ringing, and connects as it's answered only once its media is back.
     case connectionLost
     /// The call was put on hold: connecting, connected or reconnecting to held.
     case held
@@ -163,13 +173,17 @@ public enum CallEvent: Sendable, Hashable {
 /// try machine.apply(.resumed)        // connected
 /// ```
 ///
-/// A call on hold remembers where it stood, and the media can come and go while it waits: resuming it takes it to
-/// connected or reconnecting, as the media last was.
+/// The machine keeps what the media last did while the call can't show it yet. A call on hold remembers where it
+/// stood: resuming it takes it to connected or reconnecting, as the media last was. A call whose media came through
+/// while it rang, as it does when an app connects before the call is answered, stays ringing and is connected as
+/// it's answered, without connecting first.
 public struct CallStateMachine: Sendable, Hashable {
     /// Where the call stands now.
     public private(set) var state: CallState
     /// Where a call on hold goes back to when it's resumed; nil while it isn't held.
     private var stateAfterHold: CallState?
+    /// Whether the media came through while the call rang, so answering it connects it.
+    private var isConnectedWhileRinging = false
 
     /// Creates a machine for a call that hasn't started.
     public init() {
@@ -178,7 +192,7 @@ public struct CallStateMachine: Sendable, Hashable {
 
     /// Whether the call's state allows `event` now.
     public func canApply(_ event: CallEvent) -> Bool {
-        Self.next(from: state, stateAfterHold: stateAfterHold, on: event) != nil
+        applying(event) != nil
     }
 
     /// Moves the call on by `event`.
@@ -186,32 +200,67 @@ public struct CallStateMachine: Sendable, Hashable {
     /// - Throws: ``CallError/invalidTransition(from:event:)`` when the call's state doesn't allow `event`; the
     ///   state stays as it was.
     public mutating func apply(_ event: CallEvent) throws(CallError) {
-        guard let next = Self.next(from: state, stateAfterHold: stateAfterHold, on: event) else {
+        guard let next = applying(event) else {
             throw .invalidTransition(from: state, event: event)
         }
-        (state, stateAfterHold) = next
+        self = next
     }
 
-    /// The state after `event`, with where a held call goes back to; nil when `state` doesn't allow `event`.
-    private static func next(
-        from state: CallState,
-        stateAfterHold: CallState?,
-        on event: CallEvent
-    ) -> (CallState, CallState?)? {
-        switch (state, event) {
-        case (.idle, .dialed): (.outgoingRinging, nil)
-        case (.idle, .received): (.incomingRinging, nil)
-        case (.incomingRinging, .answered): (.connecting, nil)
-        case (.outgoingRinging, .remoteAnswered): (.connecting, nil)
-        case (.connecting, .connected), (.reconnecting, .connected): (.connected, nil)
-        case (.connected, .connectionLost): (.reconnecting, nil)
-        case (.connecting, .held), (.connected, .held), (.reconnecting, .held): (.held, state)
-        case (.held, .connected): (.held, .connected)
-        // A call that was still connecting when it was held has no connection to lose yet.
-        case (.held, .connectionLost): stateAfterHold == .connecting ? nil : (.held, .reconnecting)
-        case (.held, .resumed): (stateAfterHold ?? .connected, nil)
-        case (_, .ended(let reason)) where state.isLive: (.ended(reason), nil)
-        default: nil
+    /// The machine after `event`; nil when the call's state doesn't allow it.
+    private func applying(_ event: CallEvent) -> CallStateMachine? {
+        if case .ended(let reason) = event {
+            return state.isLive ? CallStateMachine(state: .ended(reason)) : nil
         }
+        switch state {
+        case .incomingRinging, .outgoingRinging: return applyingWhileRinging(event)
+        case .held: return applyingWhileHeld(event)
+        default: break
+        }
+        switch (state, event) {
+        case (.idle, .dialed): return CallStateMachine(state: .outgoingRinging)
+        case (.idle, .received): return CallStateMachine(state: .incomingRinging)
+        case (.connecting, .connected), (.reconnecting, .connected): return CallStateMachine(state: .connected)
+        case (.connected, .connectionLost): return CallStateMachine(state: .reconnecting)
+        case (.connecting, .held), (.connected, .held), (.reconnecting, .held):
+            return CallStateMachine(state: .held, stateAfterHold: state)
+        default: return nil
+        }
+    }
+
+    /// The rules for a call that rings, either way: media that comes through waits for the answer.
+    private func applyingWhileRinging(_ event: CallEvent) -> CallStateMachine? {
+        switch (state, event) {
+        case (.incomingRinging, .answered), (.outgoingRinging, .remoteAnswered):
+            return CallStateMachine(state: isConnectedWhileRinging ? .connected : .connecting)
+        case (_, .connected):
+            return CallStateMachine(state: state, isConnectedWhileRinging: true)
+        case (_, .connectionLost) where isConnectedWhileRinging:
+            // The media dropped again: answering the call connects it only once it's back.
+            return CallStateMachine(state: state)
+        default:
+            return nil
+        }
+    }
+
+    /// The rules for a call on hold: it follows the media, and resumes where the media last was.
+    private func applyingWhileHeld(_ event: CallEvent) -> CallStateMachine? {
+        switch event {
+        case .connected:
+            return CallStateMachine(state: .held, stateAfterHold: .connected)
+        case .connectionLost:
+            // A call that was still connecting when it was held has no connection to lose yet.
+            guard stateAfterHold != .connecting else { return nil }
+            return CallStateMachine(state: .held, stateAfterHold: .reconnecting)
+        case .resumed:
+            return CallStateMachine(state: stateAfterHold ?? .connected)
+        default:
+            return nil
+        }
+    }
+
+    private init(state: CallState, stateAfterHold: CallState? = nil, isConnectedWhileRinging: Bool = false) {
+        self.state = state
+        self.stateAfterHold = stateAfterHold
+        self.isConnectedWhileRinging = isConnectedWhileRinging
     }
 }

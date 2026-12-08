@@ -1,24 +1,35 @@
 import Foundation
+import NamusKitCore
+import NamusKitNotifications
 import Testing
 @testable import NamusKitCalls
 
-/// A push payload as these tests write it: the call's identifier and caller, as JSON.
-private struct RingPayload: Codable {
+/// A push payload as these tests write it: the call's identifier and caller, as JSON, or a cancel for the call.
+private struct CallPayload: Codable {
     var id: UUID
-    var caller: String
+    var caller = "caller"
     var video = false
+    var isCancel = false
 }
 
 private struct NotACall: Error {}
 
-/// Reads a ``RingPayload``, as an app's decoder would.
-private let decodeRing: @Sendable (Data) throws -> IncomingCall = { data in
-    guard let ring = try? JSONDecoder().decode(RingPayload.self, from: data) else { throw NotACall() }
-    return IncomingCall(id: ring.id, handle: CallHandle(ring.caller), displayName: ring.caller, hasVideo: ring.video)
+/// Reads a ``CallPayload``, as an app's decoder would.
+private let decodeCallPayload: @Sendable (Data) throws -> VoIPPush = { data in
+    guard let push = try? JSONDecoder().decode(CallPayload.self, from: data) else { throw NotACall() }
+    if push.isCancel {
+        return .end(push.id, reason: .remoteHungUp)
+    }
+    let handle = CallHandle(push.caller)
+    return .ring(IncomingCall(id: push.id, handle: handle, displayName: push.caller, hasVideo: push.video))
 }
 
 private func payload(_ id: UUID, caller: String = "caller", video: Bool = false) throws -> Data {
-    try JSONEncoder().encode(RingPayload(id: id, caller: caller, video: video))
+    try JSONEncoder().encode(CallPayload(id: id, caller: caller, video: video))
+}
+
+private func cancelPayload(_ id: UUID) throws -> Data {
+    try JSONEncoder().encode(CallPayload(id: id, isCancel: true))
 }
 
 /// Counts the completions a push handed back.
@@ -34,7 +45,7 @@ final class Completions {
 @Suite("VoIP pushes", .timeLimit(.minutes(1)))
 struct VoIPPushTests {
     let harness: Harness
-    let registry = FakeVoIPPushRegistry()
+    let source = FakeVoIPPushSource()
     let receiver: VoIPPushReceiver
     let completions = Completions()
 
@@ -42,19 +53,19 @@ struct VoIPPushTests {
         harness = Harness(policy: CallCenter.Policy(callWaiting: .off))
         receiver = VoIPPushReceiver(
             center: harness.center,
-            registry: registry,
-            uploader: FakeTokenUploader(),
-            decodeCall: decodeRing
+            source: source,
+            registration: PushRegistration(store: InMemoryKeyValueStore()) { _ in },
+            decodePush: decodeCallPayload
         )
         receiver.start()
     }
 
-    @Test("Starting registers with the registry; stopping unregisters")
-    func registers() {
-        #expect(registry.receiver === receiver)
-        #expect(registry.isRegistered)
+    @Test("Starting starts the source, with the receiver; stopping stops it")
+    func startsSource() {
+        #expect(source.receiver === receiver)
+        #expect(source.isStarted)
         receiver.stop()
-        #expect(!registry.isRegistered)
+        #expect(!source.isStarted)
     }
 
     @Test("A ring push reports the call to the system before it returns, and the call rings")
@@ -72,6 +83,30 @@ struct VoIPPushTests {
         #expect(completions.count == 0, "the push is done once the system has the call")
 
         harness.system.finishReports()
+        #expect(completions.count == 1)
+    }
+
+    @Test("A cancel push reports the ringing call again, then ends it for the push's reason")
+    func cancelEndsRingingCall() async throws {
+        let id = UUID()
+        receiver.didReceivePush(try payload(id), completion: completions.next())
+        let updates = harness.center.updates()
+        receiver.didReceivePush(try cancelPayload(id), completion: completions.next())
+        await harness.center.waitUntilIdle()
+
+        #expect(
+            harness.system.records == [.reportedIncoming(id), .reportedIncoming(id), .reportedEnded(id, .remoteHungUp)]
+        )
+        #expect(await collect(1, from: updates).first?.state == .ended(.remoteHungUp))
+        #expect(harness.center.calls.isEmpty)
+        #expect(completions.count == 2)
+    }
+
+    @Test("A cancel push for a call that isn't here is reported as a call that ends at once")
+    func cancelForUnknownCall() throws {
+        receiver.didReceivePush(try cancelPayload(UUID()), completion: completions.next())
+
+        #expect(harness.system.records == [.reportedDiscarded])
         #expect(completions.count == 1)
     }
 
@@ -102,7 +137,7 @@ struct VoIPPushTests {
         #expect(completions.count == 2)
     }
 
-    @Test("A push for a call whose signal rang it first is reported under its own identifier and changes nothing")
+    @Test("A push for a call its signal rang first is reported again under the same identifier, and changes nothing")
     func pushAfterSignal() async throws {
         let incoming = Harness.incoming()
         _ = try await harness.ring(incoming)
@@ -140,12 +175,22 @@ struct VoIPPushTests {
         #expect(turnedAway?.state == .ended(.busy))
 
         // The end waits until the system has the call.
-        await Task.yield()
-        #expect(!harness.system.records.contains(.reportedEnded(id, .busy)))
         harness.system.finishReports()
         await harness.center.waitUntilIdle()
-        #expect(harness.system.records.last == .reportedEnded(id, .busy))
+        #expect(
+            harness.system.records.suffix(3) == [.reportedIncoming(id), .reportCompleted(id), .reportedEnded(id, .busy)]
+        )
         #expect(completions.count == 1)
+    }
+
+    @Test("A call a push brought while busy is turned away as busy again when its signal comes")
+    func signalAfterBusyPush() async throws {
+        _ = try await harness.connectedOutgoingCall()
+        let incoming = Harness.incoming()
+        receiver.didReceivePush(try payload(incoming.id), completion: completions.next())
+        await harness.center.waitUntilIdle()
+
+        await #expect(throws: CallError.busy) { try await harness.center.reportIncomingCall(incoming) }
     }
 
     @Test("A pushed call the system won't ring ends as silenced, and the push is done")
@@ -165,13 +210,13 @@ struct VoIPPushTests {
         harness.system.holdsReportCompletions = true
         let id = UUID()
         receiver.didReceivePush(try payload(id), completion: completions.next())
+        let updates = harness.center.updates()
         try harness.center.answer(id)
-        await Task.yield()
-        #expect(!harness.system.records.contains(.requestedAnswer(id)))
+        #expect(await collect(1, from: updates).first?.state == .connecting)
 
         harness.system.finishReports()
         await harness.center.waitUntilIdle()
-        #expect(harness.system.records == [.reportedIncoming(id), .requestedAnswer(id)])
+        #expect(harness.system.records == [.reportedIncoming(id), .reportCompleted(id), .requestedAnswer(id)])
     }
 
     @Test("A pushed call that nobody answers ends after the ring time")

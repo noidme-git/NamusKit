@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitTesting
 import Synchronization
 import Testing
 @testable import NamusKitCalls
@@ -21,6 +22,9 @@ final class FakeCallSystem: CallSystem {
         case requestedEnd(UUID)
         case requestedHold(UUID, Bool)
         case requestedMute(UUID, Bool)
+        /// The system finished reporting a call, which a test held back: the call's identifier, nil for a discarded
+        /// one.
+        case reportCompleted(UUID?)
     }
 
     var actionHandler: (@MainActor (CallSystemAction) -> Bool)?
@@ -32,17 +36,20 @@ final class FakeCallSystem: CallSystem {
     var startError: CallError?
     /// Whether report completions wait for ``finishReports()``, as the system's come later.
     var holdsReportCompletions = false
-    private var heldCompletions: [@MainActor () -> Void] = []
+    /// Whether request completions wait for ``finishRequests()``, as CallKit's transactions finish later.
+    var holdsRequestCompletions = false
+    private var heldCompletions: [(id: UUID?, completion: @MainActor () -> Void)] = []
+    private var heldRequestCompletions: [@MainActor () -> Void] = []
 
     func reportIncomingCall(_ call: Call, completion: @escaping @MainActor (Result<Void, CallError>) -> Void) {
         records.append(.reportedIncoming(call.id))
         let result = incomingResult
-        complete { completion(result) }
+        complete(call.id) { completion(result) }
     }
 
     func reportDiscardedCall(completion: @escaping @MainActor () -> Void) {
         records.append(.reportedDiscarded)
-        complete(completion)
+        complete(nil, completion)
     }
 
     func reportConnecting(_ id: UUID) {
@@ -61,27 +68,27 @@ final class FakeCallSystem: CallSystem {
         records.append(.reportedUpdated(call))
     }
 
-    func requestStart(_ call: Call) async throws(CallError) {
-        records.append(.requestedStart(call.id))
-        if let startError {
-            throw startError
+    func request(
+        _ request: CallSystemRequest,
+        completion: @escaping @MainActor @Sendable (Result<Void, CallError>) -> Void
+    ) {
+        var result: Result<Void, CallError> = .success(())
+        switch request {
+        case .start(let call):
+            records.append(.requestedStart(call.id))
+            if let startError {
+                result = .failure(startError)
+            }
+        case .answer(let id): records.append(.requestedAnswer(id))
+        case .end(let id): records.append(.requestedEnd(id))
+        case .setHeld(let id, let isOnHold): records.append(.requestedHold(id, isOnHold))
+        case .setMuted(let id, let isMuted): records.append(.requestedMute(id, isMuted))
         }
-    }
-
-    func requestAnswer(_ id: UUID) async throws(CallError) {
-        records.append(.requestedAnswer(id))
-    }
-
-    func requestEnd(_ id: UUID) async throws(CallError) {
-        records.append(.requestedEnd(id))
-    }
-
-    func requestHold(_ isOnHold: Bool, for id: UUID) async throws(CallError) {
-        records.append(.requestedHold(id, isOnHold))
-    }
-
-    func requestMute(_ isMuted: Bool, for id: UUID) async throws(CallError) {
-        records.append(.requestedMute(id, isMuted))
+        if holdsRequestCompletions {
+            heldRequestCompletions.append { completion(result) }
+        } else {
+            completion(result)
+        }
     }
 
     /// Performs an action as the system's screen would.
@@ -89,16 +96,26 @@ final class FakeCallSystem: CallSystem {
         actionHandler?(action) ?? false
     }
 
-    /// Calls the report completions held back, in order.
+    /// Calls the report completions held back, in order, recording each.
     func finishReports() {
         let completions = heldCompletions
         heldCompletions = []
+        for held in completions {
+            records.append(.reportCompleted(held.id))
+            held.completion()
+        }
+    }
+
+    /// Calls the request completions held back, in order.
+    func finishRequests() {
+        let completions = heldRequestCompletions
+        heldRequestCompletions = []
         completions.forEach { $0() }
     }
 
-    private func complete(_ completion: @escaping @MainActor () -> Void) {
+    private func complete(_ id: UUID?, _ completion: @escaping @MainActor () -> Void) {
         if holdsReportCompletions {
-            heldCompletions.append(completion)
+            heldCompletions.append((id, completion))
         } else {
             completion()
         }
@@ -173,23 +190,14 @@ final class FakeMediaEngine: CallMediaEngine {
 /// A center with a fake system and media engine, on a test clock.
 @MainActor
 final class Harness {
-    let clock = TestClock()
+    let clock = ManualClock(startDate: testStartDate)
     let system = FakeCallSystem()
     let media = FakeMediaEngine()
     let center: CallCenter
 
     init(policy: CallCenter.Policy = .standard) {
         let clock = clock
-        center = CallCenter(
-            system: system,
-            media: media,
-            policy: policy,
-            clock: clock,
-            now: {
-                let offset = clock.now.offset.components
-                return testStartDate.addingTimeInterval(Double(offset.seconds) + Double(offset.attoseconds) / 1e18)
-            }
-        )
+        center = CallCenter(system: system, media: media, policy: policy, clock: clock, now: { clock.date })
     }
 
     /// The date `offset` after the clock's start.
@@ -249,53 +257,50 @@ final class Harness {
     }
 }
 
-/// A registry that hands a test's tokens and pushes to the receiver.
+/// A source that hands a test's tokens and pushes to the receiver.
 @MainActor
-final class FakeVoIPPushRegistry: VoIPPushRegistry {
+final class FakeVoIPPushSource: VoIPPushSource {
     private(set) var receiver: VoIPPushReceiver?
-    private(set) var isRegistered = false
+    private(set) var isStarted = false
 
-    func register(_ receiver: VoIPPushReceiver) {
+    func start(_ receiver: VoIPPushReceiver) {
         self.receiver = receiver
-        isRegistered = true
+        isStarted = true
     }
 
-    func unregister() {
-        isRegistered = false
+    func stop() {
+        isStarted = false
     }
 }
 
-/// An uploader that records what it sends, and fails when told to.
-actor FakeTokenUploader: PushTokenUploader {
-    enum Upload: Equatable {
-        case token(Data)
-        case removal
-    }
-
+/// A server that records the tokens uploaded to it, and fails when told to.
+final class FakeTokenServer: Sendable {
     struct UploadFailure: Error {}
 
-    private(set) var uploads: [Upload] = []
-    private var failures = 0
+    private struct State {
+        var uploads: [String] = []
+        var failures = 0
+    }
+
+    private let state = Mutex(State())
+
+    /// The tokens uploaded, as lowercase hex, in order.
+    var uploads: [String] {
+        state.withLock { $0.uploads }
+    }
 
     /// Makes the next `count` uploads fail.
     func fail(next count: Int) {
-        failures = count
+        state.withLock { $0.failures = count }
     }
 
-    func upload(_ token: Data) async throws {
-        try check()
-        uploads.append(.token(token))
-    }
-
-    func removeToken() async throws {
-        try check()
-        uploads.append(.removal)
-    }
-
-    private func check() throws {
-        if failures > 0 {
-            failures -= 1
-            throw UploadFailure()
+    func upload(_ token: String) throws {
+        try state.withLock { state in
+            if state.failures > 0 {
+                state.failures -= 1
+                throw UploadFailure()
+            }
+            state.uploads.append(token)
         }
     }
 }

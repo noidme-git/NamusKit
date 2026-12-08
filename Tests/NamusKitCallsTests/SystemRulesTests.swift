@@ -4,6 +4,9 @@ import Testing
 
 @Suite("The system's rules")
 struct SystemRulesTests {
+    private static let incomingDomain = "test.incoming-call"
+    private static let requestDomain = "test.request-transaction"
+
     @Test("Reporting an incoming call: shown, or shown already, succeeds; filters and refusals say why", arguments: [
         (nil, nil),
         (2, nil),
@@ -13,7 +16,17 @@ struct SystemRulesTests {
         (1, CallError.systemRefused(code: 1))
     ] as [(Int?, CallError?)])
     func reportingErrors(_ code: Int?, _ expected: CallError?) {
-        #expect(CallError.reportingIncomingCall(failedWith: code) == expected)
+        let error = code.map { NSError(domain: Self.incomingDomain, code: $0) }
+        #expect(CallError.reportingIncomingCall(failedWith: error, domain: Self.incomingDomain) == expected)
+    }
+
+    @Test("A report's error from another domain is a refusal, whatever its code", arguments: [2, 3, 4])
+    func reportingErrorsFromElsewhere(_ code: Int) {
+        let error = NSError(domain: NSCocoaErrorDomain, code: code)
+        #expect(
+            CallError.reportingIncomingCall(failedWith: error, domain: Self.incomingDomain)
+                == .systemRefused(code: code)
+        )
     }
 
     @Test("A refused request says why: an unknown call, too many calls, or the system's code", arguments: [
@@ -22,7 +35,14 @@ struct SystemRulesTests {
         (6, CallError.systemRefused(code: 6))
     ])
     func requestErrors(_ code: Int, _ expected: CallError) {
-        #expect(CallError.request(failedWith: code) == expected)
+        let error = NSError(domain: Self.requestDomain, code: code)
+        #expect(CallError.request(failedWith: error, domain: Self.requestDomain) == expected)
+    }
+
+    @Test("A request's error from another domain is a refusal, whatever its code", arguments: [4, 7])
+    func requestErrorsFromElsewhere(_ code: Int) {
+        let error = NSError(domain: NSCocoaErrorDomain, code: code)
+        #expect(CallError.request(failedWith: error, domain: Self.requestDomain) == .systemRefused(code: code))
     }
 
     @Test("A call the system won't ring for a Focus or a block ends silenced; for anything else, failed")
@@ -55,10 +75,10 @@ struct SystemRulesTests {
         }
     }
 
-    @Test("Only the person here ending a call counts as local")
+    @Test("An end decided on this device is local; one the other side or the person's other devices sent isn't")
     func localReasons() {
-        let local = CallEndReason.allCases.filter(\.isLocal)
-        #expect(local == [.hungUp, .declined])
+        let fromElsewhere = CallEndReason.allCases.filter { !$0.isLocal }
+        #expect(fromElsewhere == [.remoteHungUp, .remoteDeclined, .remoteBusy, .answeredElsewhere, .declinedElsewhere])
     }
 
     @Test("An error's log line has its case and safe details only")
@@ -108,6 +128,80 @@ struct SystemRulesTests {
     func leavesAppHolds() {
         let calls = [observed(ours, onHold: true)]
         #expect(HeldCallRecovery.callsToResume(systemHeld: [], observed: calls).isEmpty)
+    }
+
+    @Test("A hold while a call that isn't the app's goes on is one for that call")
+    func holdForPhoneCall() {
+        let calls = [observed(ours), observed(phoneCall)]
+        #expect(HeldCallRecovery.isHeldForOtherCall(ours, appCalls: [ours], observed: calls))
+    }
+
+    @Test("A hold for the app's own second call is the same whoever asked: not one for another call")
+    func holdForAppsOwnCall() {
+        let second = UUID()
+        let calls = [observed(ours), observed(second)]
+        #expect(!HeldCallRecovery.isHeldForOtherCall(ours, appCalls: [ours, second], observed: calls))
+    }
+
+    @Test("A hold with no other call going, or only ended ones, isn't one for another call")
+    func holdWithNoOtherCall() {
+        #expect(!HeldCallRecovery.isHeldForOtherCall(ours, appCalls: [ours], observed: [observed(ours)]))
+        let calls = [observed(ours), observed(phoneCall, ended: true)]
+        #expect(!HeldCallRecovery.isHeldForOtherCall(ours, appCalls: [ours], observed: calls))
+    }
+
+    // MARK: The system's held Accepts
+
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test("An Accept is held until a margin before the system gives up, and not at all once that's passed")
+    func answerWait() {
+        #expect(HeldAnswers<Int>.wait(until: start.addingTimeInterval(30), now: start) == .seconds(25))
+        #expect(HeldAnswers<Int>.wait(until: start.addingTimeInterval(3), now: start) == .zero)
+        #expect(HeldAnswers<Int>.wait(until: start.addingTimeInterval(-10), now: start) == .zero)
+    }
+
+    @Test("A held Accept is let go as its call connects, with the connection's date")
+    func answerLetGoOnConnect() {
+        var answers = HeldAnswers<Int>()
+        #expect(answers.hold(1, for: ours) == nil)
+        #expect(answers.connect(ours, at: start) == 1)
+        #expect(answers.release(ours) == nil, "let go once")
+    }
+
+    @Test("An Accept that comes after its call connected is let go at once, with the date it connected")
+    func answerAfterConnect() {
+        var answers = HeldAnswers<Int>()
+        #expect(answers.connect(ours, at: start) == nil)
+        #expect(answers.connectedDate(of: ours) == start)
+    }
+
+    @Test("A second Accept for a call replaces the first, which is let go")
+    func answerTwice() {
+        var answers = HeldAnswers<Int>()
+        #expect(answers.hold(1, for: ours) == nil)
+        #expect(answers.hold(2, for: ours) == 1)
+        #expect(answers.connect(ours, at: start) == 2)
+    }
+
+    @Test("A call that ends fails its held Accept and forgets when it connected")
+    func answerEnded() {
+        var answers = HeldAnswers<Int>()
+        _ = answers.connect(phoneCall, at: start)
+        _ = answers.hold(1, for: ours)
+        #expect(answers.end(ours) == 1)
+        #expect(answers.end(phoneCall) == nil)
+        #expect(answers.connectedDate(of: phoneCall) == nil)
+    }
+
+    @Test("A reset hands back every held Accept and forgets every call")
+    func answersReset() {
+        var answers = HeldAnswers<Int>()
+        _ = answers.hold(1, for: ours)
+        _ = answers.connect(phoneCall, at: start)
+        #expect(answers.removeAll() == [1])
+        #expect(answers.connectedDate(of: phoneCall) == nil)
+        #expect(answers.release(ours) == nil)
     }
 
     // MARK: Ordering
@@ -178,6 +272,25 @@ struct InAppCallSystemTests {
         center.reportEnded(first.id, reason: .remoteHungUp)
         await center.waitUntilIdle()
         #expect(media.commands.last == .stopAudio)
+    }
+
+    @Test("With end, answering a second call keeps audio on between the two")
+    func noAudioBounceOnEndAndAnswer() async throws {
+        let media = FakeMediaEngine()
+        let center = CallCenter(
+            system: InAppCallSystem(),
+            media: media,
+            policy: CallCenter.Policy(callWaiting: .endActiveCall)
+        )
+        let first = try await center.startCall(to: CallHandle("a"))
+        center.reportAnswered(first.id)
+        center.reportConnected(first.id)
+        let second = try await center.reportIncomingCall(Harness.incoming())
+        try center.answer(second.id)
+        await center.waitUntilIdle()
+
+        #expect(center.calls.map(\.id) == [second.id])
+        #expect(media.commands.filter { $0 == .startAudio || $0 == .stopAudio } == [.startAudio])
     }
 
     @Test("Every incoming call rings, and every push with no call is done at once")

@@ -47,23 +47,49 @@ public protocol CallSystem: AnyObject, Sendable {
     /// The call's name or video changed; the system's screen shows the call as it is now.
     func reportUpdated(_ call: Call)
 
-    /// Asks the system to start the call this device is making, which then performs ``CallSystemAction/start(_:)``.
+    /// Asks the system for what the person did in the app's own screens, so its screen shows the same.
     ///
-    /// - Throws: ``CallError/busy`` when the system holds as many calls as it allows, and
-    ///   ``CallError/systemRefused(code:)`` when it refuses otherwise, such as during an emergency call.
-    func requestStart(_ call: Call) async throws(CallError)
+    /// The request must reach the system before this returns, so requests reach it in the order they're made; the
+    /// system may do it later. Nothing waits for `completion` but the caller who needs the answer: a report or a
+    /// request made meanwhile goes to the system at once, such as the connection that lets the system's held Accept
+    /// go.
+    ///
+    /// - Parameters:
+    ///   - request: What to ask for. A ``CallSystemRequest/start(_:)`` is done once the system performs
+    ///     ``CallSystemAction/start(_:)``.
+    ///   - completion: Called on the main actor with success once the system has done it, and otherwise with why it
+    ///     refused: ``CallError/busy`` when it holds as many calls as it allows, ``CallError/callNotFound`` when it
+    ///     has no such call, and ``CallError/systemRefused(code:)`` for anything else, such as during an emergency
+    ///     call.
+    func request(
+        _ request: CallSystemRequest,
+        completion: @escaping @MainActor @Sendable (Result<Void, CallError>) -> Void
+    )
+}
 
-    /// Asks the system to answer a call the person answered in the app's own screens.
-    func requestAnswer(_ id: UUID) async throws(CallError)
+/// What a ``CallCenter`` asks of the system's call screen, for what the person did in the app's own screens.
+public enum CallSystemRequest: Sendable, Hashable {
+    /// Start the call this device is making.
+    case start(Call)
+    /// Answer the call that rings here.
+    case answer(UUID)
+    /// End the call, or decline it.
+    case end(UUID)
+    /// Put the call on hold, or take it off.
+    case setHeld(UUID, isOnHold: Bool)
+    /// Mute or unmute the call.
+    case setMuted(UUID, isMuted: Bool)
 
-    /// Asks the system to end a call the person ended in the app's own screens.
-    func requestEnd(_ id: UUID) async throws(CallError)
-
-    /// Asks the system to put a call on hold, or take it off.
-    func requestHold(_ isOnHold: Bool, for id: UUID) async throws(CallError)
-
-    /// Asks the system to mute or unmute a call.
-    func requestMute(_ isMuted: Bool, for id: UUID) async throws(CallError)
+    /// The request's name, for logs.
+    var logName: String {
+        switch self {
+        case .start: "start"
+        case .answer: "answer"
+        case .end: "end"
+        case .setHeld(_, let isOnHold): isOnHold ? "hold" : "resume"
+        case .setMuted(_, let isMuted): isMuted ? "mute" : "unmute"
+        }
+    }
 }
 
 /// What the system's call screen performs, from the person's taps there or its own decisions.

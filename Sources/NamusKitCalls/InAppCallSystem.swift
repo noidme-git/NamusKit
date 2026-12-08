@@ -41,26 +41,20 @@ public final class InAppCallSystem: CallSystem {
     /// Does nothing: the app's screens show the call as it is.
     public func reportUpdated(_ call: Call) {}
 
-    /// Starts the call, and audio with it when it's the first call under way.
-    public func requestStart(_ call: Call) async throws(CallError) {
-        startAudio(for: call.id)
+    /// Does what's asked at once: a call started or answered starts audio when it's the first call under way, and
+    /// one ended stops it when it was the last. The center holds and mutes the call's media itself.
+    public func request(
+        _ request: CallSystemRequest,
+        completion: @escaping @MainActor @Sendable (Result<Void, CallError>) -> Void
+    ) {
+        switch request {
+        case .start(let call): startAudio(for: call.id)
+        case .answer(let id): startAudio(for: id)
+        case .end(let id): stopAudio(for: id)
+        case .setHeld, .setMuted: break
+        }
+        completion(.success(()))
     }
-
-    /// Answers the call, and starts audio when it's the first call under way.
-    public func requestAnswer(_ id: UUID) async throws(CallError) {
-        startAudio(for: id)
-    }
-
-    /// Ends the call, and stops audio when it was the last call under way.
-    public func requestEnd(_ id: UUID) async throws(CallError) {
-        stopAudio(for: id)
-    }
-
-    /// Does nothing: the call center holds the call's media.
-    public func requestHold(_ isOnHold: Bool, for id: UUID) async throws(CallError) {}
-
-    /// Does nothing: the call center mutes the call's media.
-    public func requestMute(_ isMuted: Bool, for id: UUID) async throws(CallError) {}
 
     private func startAudio(for id: UUID) {
         let wasSilent = audioCalls.isEmpty

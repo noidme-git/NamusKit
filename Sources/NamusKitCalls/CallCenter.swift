@@ -7,16 +7,18 @@ import Observation
 ///
 /// The app's signalling and media stay the app's. The center is told what happens through two kinds of method:
 ///
-/// - What the person does in the app's own screens: ``startCall(to:displayName:hasVideo:)``, ``answer(_:)``,
+/// - What the person does in the app's own screens: ``startCall(id:to:displayName:hasVideo:)``, ``answer(_:)``,
 ///   ``end(_:)``, ``setMuted(_:for:)``, ``setHeld(_:for:)``. These throw when the call can't do it now.
 /// - What happens elsewhere: a call coming in (``reportIncomingCall(_:)``), the other side answering
 ///   (``reportAnswered(_:)``) or hanging up (``reportEnded(_:reason:)``), the media connecting
 ///   (``reportConnected(_:)``) or dropping (``reportConnectionLost(_:)``). These never throw: a report that comes
-///   late, twice or out of order, as network events do, changes nothing.
+///   late or twice, as network events do, changes nothing, and one that comes early is kept. Media that connects
+///   while the call still rings, as it does when the app connects before the call is answered, connects the call
+///   as it's answered.
 ///
 /// What the person does on the system's call screen comes in from the ``CallSystem`` the same way. Every change to a
 /// call, the app's own included, comes out through ``calls`` and ``updates()``: watch them to send the matching
-/// signal, such as telling the other side a call ended because nobody answered.
+/// signal, such as telling the other side a call ended because nobody answered (see ``CallEndReason/isLocal``).
 ///
 /// ```swift
 /// let center = CallCenter(system: CallKitSystem(configuration: configuration), media: engine)
@@ -34,7 +36,10 @@ public final class CallCenter {
     public internal(set) var calls: [Call] = []
 
     /// The center's time limits, and what it does with a second call.
-    public let policy: Policy
+    ///
+    /// A change applies from then on: to the next call that comes in or starts, and to each time limit armed as a
+    /// call next changes state. Time limits armed already run as they were armed.
+    public var policy: Policy
 
     /// The system's call screen.
     let system: any CallSystem
@@ -42,7 +47,9 @@ public final class CallCenter {
     let timeline: Timeline
     let now: @Sendable () -> Date
     let log: Log
-    /// What the center asks of the system, in order.
+    /// What the center tells and asks the system, in order. A job waits only while the system is told of a call
+    /// that came in, so nothing reaches the system about a call before the call itself; requests are handed over
+    /// without waiting for the system to do them.
     let systemRequests = SerialQueue()
     /// What the center asks of the media engine, in order.
     let mediaCommands = SerialQueue()
@@ -143,9 +150,10 @@ public final class CallCenter {
 
     /// A stream of every change to a call from now on, in the order they happen: its state, mute, video or name.
     ///
-    /// Each update carries the whole call as it is now. A call turned away as busy comes through once, ended,
-    /// though it never rang. Each call of this method makes a stream of its own; a stream ends when the task
-    /// iterating it is cancelled, or when the center is released.
+    /// Each update carries the whole call as it is now. A call turned away as busy, whether a push or the app's
+    /// signalling brought it, comes through once, ended as ``CallEndReason/busy``, though it never rang. Each call of
+    /// this method makes a stream of its own; a stream ends when the task iterating it is cancelled, or when the
+    /// center is released.
     public func updates() -> AsyncStream<Call> {
         let (stream, continuation) = AsyncStream.makeStream(of: Call.self)
         lastSubscriberID &+= 1
@@ -164,37 +172,39 @@ public final class CallCenter {
     /// Starts a call from this device, which rings until the other side answers, declines or the ring times out.
     ///
     /// The call goes to the system's call screen, and its media starts, so its offer can go. With call waiting, the
-    /// call under way is put on hold or ended first, as the policy says.
+    /// call under way is put on hold or ended, as the policy says.
     ///
     /// - Parameters:
+    ///   - id: The call's identifier, the same on the system's call screen and in the app's signalling: pass one the
+    ///     app's server or signalling gave the call, or leave the default for a new one.
     ///   - handle: Who to call, as the system's recent calls keep them.
     ///   - displayName: The name the call screen shows, or nil to show the handle.
     ///   - hasVideo: Whether it's a video call.
     /// - Returns: The call as it is once the system has started it: ringing, or ended when it ended meanwhile.
-    /// - Throws: ``CallError/busy`` when the policy doesn't allow another call now, and the system's refusal, such
-    ///   as ``CallError/systemRefused(code:)``; the call then ends as ``CallEndReason/failed``.
+    /// - Throws: ``CallError/callAlreadyExists`` when a call with `id` is live or ended lately, ``CallError/busy``
+    ///   when the policy doesn't allow another call now, and the system's refusal, such as
+    ///   ``CallError/systemRefused(code:)``; the call then ends as ``CallEndReason/failed``.
     public func startCall(
+        id: UUID = UUID(),
         to handle: CallHandle,
         displayName: String? = nil,
         hasVideo: Bool = false
     ) async throws(CallError) -> Call {
+        guard records[id] == nil, !hasEnded(id) else {
+            log.notice("A call wasn't started: call \(redacted: id) exists already")
+            throw .callAlreadyExists
+        }
         guard !isBusy else {
             log.notice("A call wasn't started: busy in another")
             throw .busy
         }
-        let id = UUID()
         let call = Call(id: id, direction: .outgoing, handle: handle, displayName: displayName, hasVideo: hasVideo)
         records[id] = Record(call: call)
         let ringing = try transition(id, .dialed)
-        makeWay(for: id)
-        let system = system
-        let started: Result<Void, CallError> = await systemRequests.run { @MainActor in
-            do throws(CallError) {
-                try await system.requestStart(ringing)
-                return .success(())
-            } catch {
-                return .failure(error)
-            }
+        let started: Result<Void, CallError> = await withCheckedContinuation { continuation in
+            // The new call goes to the system before the others make way, so audio never stops between them.
+            request(.start(ringing)) { continuation.resume(returning: $0) }
+            makeWay(for: id)
         }
         if case .failure(let error) = started {
             log.warning("The system didn't start call \(redacted: id): \(error)")
@@ -231,7 +241,7 @@ public final class CallCenter {
     public func setMuted(_ isMuted: Bool, for id: UUID) throws(CallError) {
         guard records[id] != nil else { throw missingCallError(id) }
         guard mute(id, isMuted) else { return }
-        request("mute") { system throws(CallError) in try await system.requestMute(isMuted, for: id) }
+        request(.setMuted(id, isMuted: isMuted))
     }
 
     /// Puts a call on hold, silent both ways, or resumes it. Doing what's done already does nothing.
@@ -273,17 +283,21 @@ public final class CallCenter {
     /// during another rings only when the policy's call waiting allows.
     ///
     /// - Returns: The call as it is once the system has it: ringing, or ended when it ended meanwhile.
-    /// - Throws: ``CallError/busy`` when the policy turns the call away: tell the caller. ``CallError/callEnded``
-    ///   for a late copy of a call that ended. When the system won't ring it, why, such as
-    ///   ``CallError/filteredByFocus``; the call then ends as ``CallEndReason/silenced`` or
+    /// - Throws: ``CallError/busy`` when the policy turns the call away, now or when a push brought it first: tell
+    ///   the caller. The call comes through ``updates()`` once, ended as ``CallEndReason/busy``.
+    ///   ``CallError/callEnded`` for a late copy of a call that ended otherwise. When the system won't ring it, why,
+    ///   such as ``CallError/filteredByFocus``; the call then ends as ``CallEndReason/silenced`` or
     ///   ``CallEndReason/failed``.
     public func reportIncomingCall(_ incoming: IncomingCall) async throws(CallError) -> Call {
         if let call = records[incoming.id]?.call {
             return call
         }
-        guard !hasEnded(incoming.id) else { throw .callEnded }
+        if let ended = latest(incoming.id) {
+            throw ended.state == .ended(.busy) ? .busy : .callEnded
+        }
         guard !isBusy else {
-            log.notice("Call \(redacted: incoming.id) turned away: busy in another")
+            // The system never had the call, so it isn't told.
+            turnAway(incoming, reportingToSystem: false)
             throw .busy
         }
         let ringing = admit(incoming)
@@ -300,32 +314,22 @@ public final class CallCenter {
         return latest(incoming.id) ?? ringing
     }
 
-    /// The other side answered this device's call, which now connects.
+    /// The other side answered this device's call, which now connects, or is connected when its media came through
+    /// while it rang.
     public func reportAnswered(_ id: UUID) {
-        guard (try? transition(id, .remoteAnswered)) != nil else { return }
-        let system = system
-        systemRequests.enqueue { @MainActor in system.reportConnecting(id) }
+        _ = try? transition(id, .remoteAnswered)
     }
 
-    /// The call's media is through: the call is connected, or, on hold, will be when it's resumed.
+    /// The call's media is through: the call is connected. A call on hold is connected when it's resumed, and one
+    /// that still rings is connected as it's answered.
     ///
-    /// The first time, the call's ``Call/connectedDate`` is set and the system's call timer starts.
+    /// As the call is first connected, its ``Call/connectedDate`` is set and the system's call timer starts.
     public func reportConnected(_ id: UUID) {
-        let date = now()
-        var isFirst = false
-        let changed = try? transition(id, .connected) { call in
-            if call.connectedDate == nil {
-                call.connectedDate = date
-                isFirst = true
-            }
-        }
-        guard changed != nil, isFirst else { return }
-        let system = system
-        systemRequests.enqueue { @MainActor in system.reportConnected(id, at: date) }
+        _ = try? transition(id, .connected)
     }
 
     /// The call's media dropped: the call reconnects, with the policy's reconnect time to get its connection
-    /// back.
+    /// back. A call that still rings waits for its media to come through again.
     public func reportConnectionLost(_ id: UUID) {
         _ = try? transition(id, .connectionLost)
     }
