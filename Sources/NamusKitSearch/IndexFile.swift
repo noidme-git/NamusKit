@@ -59,11 +59,41 @@ struct IndexFile {
     func open() throws(SearchError) -> Database {
         switch storage {
         case .inMemory:
-            return try Database(path: ":memory:", flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE)
+            return try Database(
+                path: ":memory:",
+                flags: SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,
+                isProtectedWhileLocked: false
+            )
         case .file(let path, let store):
             let flags = SQLITE_OPEN_READWRITE | Self.protectionFlag(for: store.protection)
-            return try Database(path: url(of: path, in: store).path(percentEncoded: false), flags: flags)
+            let location = try url(of: path, in: store)
+            return try Database(
+                path: location.path(percentEncoded: false),
+                flags: flags,
+                isProtectedWhileLocked: Self.isProtectedWhileLocked(location)
+            )
         }
+    }
+
+    /// Whether data protection can explain the system refusing the file at `url`, or the directory it goes in when it
+    /// isn't there: it has a protection class that locks with the device, and isn't locked against changes, which
+    /// refuses whatever the device does. The file store reports its own refusals the same way.
+    ///
+    /// Never on the Mac: an app there runs once the person has logged in, and a refusal comes from a permission, such
+    /// as a sandbox or privacy setting, or from a file locked against changes.
+    static func isProtectedWhileLocked(_ url: URL) -> Bool {
+        #if os(macOS)
+        return false
+        #else
+        let fileManager = FileManager.default
+        let attributes = (try? fileManager.attributesOfItem(atPath: url.path(percentEncoded: false)))
+            ?? (try? fileManager.attributesOfItem(atPath: url.deletingLastPathComponent().path(percentEncoded: false)))
+        guard let attributes,
+              attributes[.immutable] as? Bool != true,
+              let protection = attributes[.protectionKey] as? FileProtectionType
+        else { return false }
+        return protection != .none
+        #endif
     }
 
     /// Deletes the file and the files SQLite keeps beside it, without opening them, so it works while the device is

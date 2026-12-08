@@ -51,21 +51,33 @@ final class Database {
 
     private let handle: OpaquePointer
 
+    /// Whether data protection can explain the system refusing the database's file: whether a refusal means the device
+    /// is locked, or a permission no unlock changes.
+    private let isProtectedWhileLocked: Bool
+
     /// Statements prepared once and kept for reuse, by their SQL.
     private var statements: [String: OpaquePointer] = [:]
 
     /// Opens the database at `path`, or a new one in memory for ":memory:".
     ///
-    /// - Parameter flags: `sqlite3_open_v2`'s flags.
-    init(path: String, flags: Int32) throws(SearchError) {
+    /// - Parameters:
+    ///   - flags: `sqlite3_open_v2`'s flags.
+    ///   - isProtectedWhileLocked: Whether data protection can explain the system refusing the file, so that a refusal
+    ///     is reported as ``SearchError/deviceLocked`` rather than ``SearchError/permissionDenied``.
+    init(path: String, flags: Int32, isProtectedWhileLocked: Bool) throws(SearchError) {
         var handle: OpaquePointer?
         let code = sqlite3_open_v2(path, &handle, flags | SQLITE_OPEN_EXRESCODE, nil)
         guard code == SQLITE_OK, let handle else {
-            let error = SearchError(sqliteCode: code, systemErrorNumber: handle.map { sqlite3_system_errno($0) } ?? 0)
+            let error = SearchError(
+                sqliteCode: code,
+                systemErrorNumber: handle.map { sqlite3_system_errno($0) } ?? 0,
+                isProtectedWhileLocked: isProtectedWhileLocked
+            )
             sqlite3_close_v2(handle)
             throw error
         }
         self.handle = handle
+        self.isProtectedWhileLocked = isProtectedWhileLocked
         sqlite3_busy_timeout(handle, Self.busyTimeout)
     }
 
@@ -179,6 +191,10 @@ final class Database {
     }
 
     private func error(_ code: Int32) -> SearchError {
-        SearchError(sqliteCode: code, systemErrorNumber: sqlite3_system_errno(handle))
+        SearchError(
+            sqliteCode: code,
+            systemErrorNumber: sqlite3_system_errno(handle),
+            isProtectedWhileLocked: isProtectedWhileLocked
+        )
     }
 }

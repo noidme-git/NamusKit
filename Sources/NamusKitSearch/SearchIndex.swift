@@ -38,9 +38,9 @@ public actor SearchIndex {
         ///
         /// The file and the directories on its way get the store's data protection class and backup setting, and so do
         /// the files SQLite keeps beside it. On iOS, `.completeUntilFirstUserAuthentication` lets an app index while it
-        /// runs in the background with the device locked, and `.complete` makes calls throw ``SearchError/locked``
-        /// whenever the device is locked. The index owns the file, and the files beside it named after it with
-        /// "-journal", "-wal" or "-shm": keep nothing else there.
+        /// runs in the background with the device locked, and `.complete` makes calls throw
+        /// ``SearchError/deviceLocked`` whenever the device is locked. The index owns the file, and the files beside it
+        /// named after it with "-journal", "-wal" or "-shm": keep nothing else there.
         case file(path: String, files: DiskFileStore)
     }
 
@@ -147,7 +147,7 @@ public actor SearchIndex {
             }
         } catch {
             switch error {
-            case .locked:
+            case .deviceLocked:
                 // Emptied through SQLite, the file stays usable by other processes that have it open. Locked, none can
                 // read or write it, and the system still lets it be deleted.
                 connection = nil

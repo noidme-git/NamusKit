@@ -5,7 +5,11 @@ import SQLite3
 /// What went wrong in a search index.
 public enum SearchError: Error, Equatable, Sendable {
     /// The index file is protected and the device is locked. Try again after the person unlocks it.
-    case locked
+    case deviceLocked
+
+    /// The system refused access to the index file, and unlocking the device won't change that: a file locked against
+    /// changes, a directory the app may not write to, or, on the Mac, a sandbox or privacy setting.
+    case permissionDenied
 
     /// The device has no room left to save.
     case outOfSpace
@@ -52,7 +56,11 @@ extension SearchError {
 
     /// The error for a SQLite result code, and for the failures that come from the file system, the system's error
     /// number.
-    init(sqliteCode code: Int32, systemErrorNumber: Int32) {
+    ///
+    /// - Parameter isProtectedWhileLocked: Whether data protection can explain the system refusing the file (see
+    ///   ``IndexFile/isProtectedWhileLocked``). Only then is a refusal ``deviceLocked``; otherwise it's
+    ///   ``permissionDenied``, which no unlock changes.
+    init(sqliteCode code: Int32, systemErrorNumber: Int32, isProtectedWhileLocked: Bool) {
         if Self.movedFileCodes.contains(code) {
             // Said before the system's error number is read: it may be left over from another call.
             self = .unexpected(domain: Self.sqliteDomain, code: Int(code))
@@ -68,15 +76,29 @@ extension SearchError {
         case SQLITE_CORRUPT, SQLITE_NOTADB:
             self = .unreadableIndex
         case SQLITE_IOERR, SQLITE_CANTOPEN, SQLITE_PERM, SQLITE_AUTH:
-            // A file under data protection can't be opened or read while the device is locked: the system says so with
-            // EPERM.
-            switch systemErrorNumber {
-            case EPERM: self = .locked
-            case ENOSPC: self = .outOfSpace
-            default: self = .unexpected(domain: Self.sqliteDomain, code: Int(code))
-            }
+            self = Self.fileSystemError(
+                sqliteCode: code,
+                systemErrorNumber: systemErrorNumber,
+                isProtectedWhileLocked: isProtectedWhileLocked
+            )
         default:
             self = .unexpected(domain: Self.sqliteDomain, code: Int(code))
+        }
+    }
+
+    /// The error for a SQLite failure that came from the file system, by the system's error number.
+    private static func fileSystemError(
+        sqliteCode code: Int32,
+        systemErrorNumber: Int32,
+        isProtectedWhileLocked: Bool
+    ) -> SearchError {
+        // A file under data protection can't be opened or read while the device is locked: the system says so with
+        // EPERM, as it does for a file locked against changes, a sandbox or a privacy setting, which no unlock changes.
+        switch systemErrorNumber {
+        case EPERM where isProtectedWhileLocked: .deviceLocked
+        case EPERM, EACCES: .permissionDenied
+        case ENOSPC: .outOfSpace
+        default: .unexpected(domain: sqliteDomain, code: Int(code))
         }
     }
 
@@ -88,8 +110,10 @@ extension SearchError {
             return
         }
         switch error {
-        case .locked:
-            self = .locked
+        case .deviceLocked:
+            self = .deviceLocked
+        case .permissionDenied:
+            self = .permissionDenied
         case .outOfSpace:
             self = .outOfSpace
         case .invalidPath(let path), .pathConflict(let path):

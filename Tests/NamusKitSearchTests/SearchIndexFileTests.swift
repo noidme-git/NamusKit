@@ -46,6 +46,23 @@ struct SearchIndexFileTests {
         }
     }
 
+    @Test func aFileLockedAgainstChangesIsNeverExplainedByALockedDevice() async throws {
+        try await withStore(protection: .complete) { store in
+            try await SearchIndex(storage: .file(path: "index.sqlite", files: store)).save(message("a", "the gate"))
+            let url = try store.url(for: "index.sqlite")
+            let path = url.path(percentEncoded: false)
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: path)
+            defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: path) }
+            // No unlock lets it be written, so a refusal is a permission, not a locked device.
+            #expect(!IndexFile.isProtectedWhileLocked(url))
+        }
+    }
+
+    @Test func aFileThatIsntThereInADirectoryThatIsntThereIsntProtected() {
+        let url = temporaryDirectory().appending(path: "missing/index.sqlite")
+        #expect(!IndexFile.isProtectedWhileLocked(url))
+    }
+
     @Test func removingEverythingEmptiesTheFileAndKeepsItForTheNextSave() async throws {
         try await withStore { store in
             let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))

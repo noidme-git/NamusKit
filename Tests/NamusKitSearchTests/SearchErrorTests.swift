@@ -25,9 +25,11 @@ struct SearchErrorTests {
 
     @Test(arguments: [
         // Locked: a protected file can't be opened or read while the device is locked; the index keeps it.
-        (Code.ioErrorRead, EPERM, SearchError.locked),
-        (Code.cantOpen, EPERM, .locked),
-        (Code.ioError, EPERM, .locked),
+        (Code.ioErrorRead, EPERM, SearchError.deviceLocked),
+        (Code.cantOpen, EPERM, .deviceLocked),
+        (Code.ioError, EPERM, .deviceLocked),
+        // Refused for a reason no unlock changes.
+        (Code.cantOpen, EACCES, .permissionDenied),
         // Full.
         (Code.full, 0, .outOfSpace),
         (Code.ioErrorWrite, ENOSPC, .outOfSpace),
@@ -45,13 +47,21 @@ struct SearchErrorTests {
         (Code.error, 0, .unexpected(domain: "SQLite", code: 1))
     ])
     func sqliteCodesSayWhatWentWrong(code: Int32, systemErrorNumber: Int32, expected: SearchError) {
-        #expect(SearchError(sqliteCode: code, systemErrorNumber: systemErrorNumber) == expected)
+        let error = SearchError(sqliteCode: code, systemErrorNumber: systemErrorNumber, isProtectedWhileLocked: true)
+        #expect(error == expected)
+    }
+
+    @Test(arguments: [Code.ioErrorRead, Code.cantOpen, Code.ioError])
+    func aRefusalDataProtectionCantExplainIsntALockedDevice(code: Int32) {
+        // Such as a file locked against changes, a sandbox, or any refusal on the Mac: no unlock helps.
+        let error = SearchError(sqliteCode: code, systemErrorNumber: EPERM, isProtectedWhileLocked: false)
+        #expect(error == .permissionDenied)
     }
 
     @Test(arguments: [Code.ioErrorVnode, Code.readOnlyDatabaseMoved])
     func aMovedFileIsReportedAsMovedWhateverTheSystemSaid(code: Int32) {
         // A system error number left over from another call must not turn it into "locked".
-        let error = SearchError(sqliteCode: code, systemErrorNumber: EPERM)
+        let error = SearchError(sqliteCode: code, systemErrorNumber: EPERM, isProtectedWhileLocked: true)
         #expect(error == .unexpected(domain: "SQLite", code: Int(code)))
         #expect(error.isMovedFile)
     }
@@ -59,11 +69,12 @@ struct SearchErrorTests {
     @Test func otherErrorsArentAMovedFile() {
         #expect(!SearchError.unexpected(domain: "SQLite", code: 266).isMovedFile)
         #expect(!SearchError.unexpected(domain: NSPOSIXErrorDomain, code: 6922).isMovedFile)
-        #expect(!SearchError.locked.isMovedFile)
+        #expect(!SearchError.deviceLocked.isMovedFile)
     }
 
     @Test(arguments: [
-        (CoreError.locked, SearchError.locked),
+        (CoreError.deviceLocked, SearchError.deviceLocked),
+        (.permissionDenied, .permissionDenied),
         (.outOfSpace, .outOfSpace),
         (.invalidPath("a/../b"), .invalidPath("a/../b")),
         (.pathConflict("index.sqlite"), .invalidPath("index.sqlite")),
