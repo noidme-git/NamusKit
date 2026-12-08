@@ -169,10 +169,15 @@ extension ContactStoreState {
         limits: ContactStore.Limits
     ) -> Received {
         noteHandled(message, lifetime: limits.lifetime)
-        if let older = pendingRequest(with: message.sender.fingerprint, direction: .incoming) {
+        var invite = invite
+        if let waiting = pendingRequest(with: message.sender.fingerprint, direction: .incoming) {
             // A request older than the one waiting, arriving late, changes nothing but being noted.
-            guard older.sentDate <= message.date else { return .ignored(.duplicate) }
-            end(older, as: .replaced)
+            guard waiting.sentDate <= message.date else { return .ignored(.duplicate) }
+            end(waiting, as: .replaced)
+            // Whoever came with one of your invites has still seen it.
+            if invite == nil, let earlier = waiting.invite, !earlier.isExpired(at: now) {
+                invite = earlier
+            }
         }
         let request = ContactRequest(
             direction: .incoming,
