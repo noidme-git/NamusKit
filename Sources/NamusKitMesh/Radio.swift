@@ -39,7 +39,7 @@ extension Mesh {
         /// A link to a nearby device opened. Every datagram sent on it must be at most `maximumDatagramLength` bytes.
         case linkOpened(LinkID, maximumDatagramLength: Int)
 
-        /// A link closed. Its ID isn't used again unless it opens again.
+        /// A link closed. A radio doesn't use its ID for another link.
         case linkClosed(LinkID)
 
         /// A datagram arrived over a link.
@@ -62,8 +62,8 @@ extension Mesh {
 
     /// One link between this device and a nearby one, as its radio names it.
     ///
-    /// Two devices can be joined by more than one link, such as one in each direction over Bluetooth; the mesh sends
-    /// over one of them.
+    /// Two devices can be joined by more than one link, such as one in each direction over Bluetooth. Each has its own
+    /// ID and opens and closes on its own; the mesh sends over one of them.
     public struct LinkID: Sendable, Hashable, CustomStringConvertible {
         /// The radio's identifier for the link.
         public let rawValue: UUID

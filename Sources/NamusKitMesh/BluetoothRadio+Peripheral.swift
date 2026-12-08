@@ -31,29 +31,29 @@ extension BluetoothRadio {
 
     func subscribed(_ central: CBCentral) {
         let id = central.identifier
-        guard continuation != nil, centralLinks[id] == nil else { return }
+        guard continuation != nil, let link = links.open(.peripheral, to: id) else { return }
         centralLinks[id] = central
         let length = min(512, central.maximumUpdateValueLength)
-        continuation?.yield(.linkOpened(Mesh.LinkID(id), maximumDatagramLength: length))
+        continuation?.yield(.linkOpened(link, maximumDatagramLength: length))
         log.debug("Linked to a device as a peripheral")
     }
 
     func unsubscribed(_ central: CBCentral) {
-        let id = central.identifier
-        guard centralLinks[id] != nil else { return }
-        closeLink(id)
+        closeLink(.peripheral, to: central.identifier)
     }
 
     func received(_ writes: [Write]) {
         for write in writes where write.characteristicID == characteristicUUID.uuidString {
-            guard centralLinks[write.centralID] != nil else { continue }
-            continuation?.yield(.received(write.value, over: Mesh.LinkID(write.centralID)))
+            guard let link = links.link(.peripheral, to: write.centralID) else { continue }
+            continuation?.yield(.received(write.value, over: link))
         }
     }
 
     func readyToUpdateSubscribers() {
-        for id in Array(centralLinks.keys) {
-            resumeWaitingSends(on: id)
+        for id in centralLinks.keys {
+            if let link = links.link(.peripheral, to: id) {
+                resumeWaitingSends(on: link)
+            }
         }
     }
 

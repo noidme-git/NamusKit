@@ -14,7 +14,7 @@ extension BluetoothRadio {
     func discovered(_ peripheral: CBPeripheral) {
         let id = peripheral.identifier
         guard continuation != nil, pending[id] == nil, peripheralLinks[id] == nil,
-              pending.count + peripheralLinks.count < maximumConnections
+              pending.count + links.count(in: .central) < maximumConnections
         else { return }
         pending[id] = peripheral
         peripheral.delegate = delegate
@@ -53,25 +53,23 @@ extension BluetoothRadio {
             }
             return
         }
+        guard let link = links.open(.central, to: id) else { return }
         peripheralLinks[id] = (peripheral, characteristic)
         // ATT values are at most 512 bytes, whatever the connection's MTU.
         let length = min(512, peripheral.maximumWriteValueLength(for: .withoutResponse))
-        continuation?.yield(.linkOpened(Mesh.LinkID(id), maximumDatagramLength: length))
+        continuation?.yield(.linkOpened(link, maximumDatagramLength: length))
         log.debug("Linked to a device as a central")
     }
 
     func received(_ value: Data, from peripheral: CBPeripheral) {
-        let id = peripheral.identifier
-        guard peripheralLinks[id] != nil else { return }
-        continuation?.yield(.received(value, over: Mesh.LinkID(id)))
+        guard let link = links.link(.central, to: peripheral.identifier) else { return }
+        continuation?.yield(.received(value, over: link))
     }
 
     func disconnected(_ peripheral: CBPeripheral) {
         let id = peripheral.identifier
         pending[id] = nil
-        if peripheralLinks[id] != nil {
-            closeLink(id)
-        }
+        closeLink(.central, to: id)
         // Scanning without duplicates reports a device once; scanning again finds it when it comes back.
         centralManager?.stopScan()
         if continuation != nil {
@@ -84,7 +82,9 @@ extension BluetoothRadio {
     }
 
     func readyToWrite(to peripheral: CBPeripheral) {
-        resumeWaitingSends(on: peripheral.identifier)
+        if let link = links.link(.central, to: peripheral.identifier) {
+            resumeWaitingSends(on: link)
+        }
     }
 
     func restorePeripherals(_ ids: [UUID]) {
