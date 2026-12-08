@@ -60,6 +60,21 @@ struct SearchIndexTests {
         #expect(try await index.ids(for: "చెప్") == ["telugu"])
     }
 
+    @Test(arguments: ["हि", "हिन", "हिन्", "हिन्द", "हिन्दी", "हिं", "हिंदी"])
+    func aHindiWordIsFoundAtEveryKeystroke(typed: String) async throws {
+        let index = try await SearchIndex.holding([message("hindi", "कल हिन्दी में मिलते हैं")])
+        #expect(try await index.ids(for: SearchQuery(typed)) == ["hindi"])
+    }
+
+    @Test func formattingInsideAWordKeepsItWhole() async throws {
+        let index = try await SearchIndex.holding([
+            message("hyphen", "Read the infor\u{AD}mation sheet"),
+            message("joiner", "a book\u{2060}case for the hall")
+        ])
+        #expect(try await index.ids(for: "information") == ["hyphen"])
+        #expect(try await index.ids(for: "bookcase") == ["joiner"])
+    }
+
     @Test func emojiAreFoundHoweverTheyWereTyped() async throws {
         let index = try await SearchIndex.holding([
             message("party", "Party tonight🎉"),
@@ -224,6 +239,16 @@ struct SearchIndexTests {
         #expect(highlighted(result.title) == ["Gate"])
         #expect(result.snippet.text == "The north gate code is 1234")
         #expect(highlighted(result.snippet) == ["gate"])
+    }
+
+    @Test func aDateComesBackExactlyAsItWasSaved() async throws {
+        let date = Date(timeIntervalSinceReferenceDate: 786_000_000.123_456_8)
+        let index = try await SearchIndex.holding([message("a", "the gate", at: date)])
+        #expect(try await index.results(for: "gate").first?.date == date)
+        let from = SearchQuery("gate", filter: SearchFilter(dates: date..<date.addingTimeInterval(1)))
+        #expect(try await index.ids(for: from) == ["a"])
+        let before = SearchQuery("gate", filter: SearchFilter(dates: date.addingTimeInterval(-1)..<date))
+        #expect(try await index.ids(for: before).isEmpty)
     }
 
     @Test func aDocumentWithoutAContainerSaysSo() async throws {

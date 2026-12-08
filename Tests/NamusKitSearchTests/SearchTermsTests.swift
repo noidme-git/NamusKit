@@ -126,4 +126,18 @@ struct SearchTermsTests {
         #expect(SearchTerms(parsing: "मि").matches(in: tokens) == [3..<4])
         #expect(SearchTerms(parsing: "हिंदी").matches(in: tokens) == [1..<2])
     }
+
+    @Test func aHindiPrefixEndingInANasalAlsoAsksForItsAnusvara() {
+        #expect(SearchTerms(parsing: "हिन").matchExpression == "(\"हिन\" OR \"हिन\"* OR \"हिं\"*)")
+        #expect(SearchTerms(parsing: "हिन्").matchExpression == "(\"हिन्\" OR \"हिन्\"* OR \"हिं\"*)")
+        #expect(SearchTerms(parsing: "\"हिन\"").matchExpression == "\"हिन\"")
+        #expect(SearchTerms(parsing: "न").matchExpression == "(\"न\" OR \"न\"*)")
+    }
+
+    @Test func aHindiPrefixEndingInANasalIsHighlightedInTheWordItStarts() {
+        let tokens = Tokenizer.tokens(in: "कल हिन्दी में")
+        #expect(SearchTerms(parsing: "हिन").matches(in: tokens) == [1..<2])
+        #expect(SearchTerms(parsing: "हिन्").matches(in: tokens) == [1..<2])
+        #expect(SearchTerms(parsing: "कन").matches(in: tokens).isEmpty)
+    }
 }

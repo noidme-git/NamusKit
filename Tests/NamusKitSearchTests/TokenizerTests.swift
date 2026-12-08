@@ -31,6 +31,17 @@ struct TokenizerTests {
         #expect(keys(typed).count == 1)
     }
 
+    @Test func invisibleFormattingInsideAWordIsPartOfIt() {
+        #expect(keys("infor\u{AD}mation") == ["information"])
+        #expect(keys("book\u{2060}case \u{FEFF}hall") == ["bookcase", "hall"])
+        #expect(keys("\u{AD} gate \u{2060}") == ["gate"])
+    }
+
+    @Test func zeroWidthSpacesAndInvisibleOperatorsSeparateWords() {
+        #expect(keys("north\u{200B}gate") == ["north", "gate"])
+        #expect(keys("f\u{2061}x a\u{2062}b") == ["f", "x", "a", "b"])
+    }
+
     @Test func emojiAreTokensOfTheirOwn() {
         #expect(keys("party🎉 time") == ["party", "🎉", "time"])
         #expect(keys("🎉🎉") == ["🎉", "🎉"])

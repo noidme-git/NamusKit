@@ -61,23 +61,62 @@ struct SearchIndexFileTests {
         }
     }
 
-    @Test func removingEverythingDeletesTheFile() async throws {
+    @Test func removingEverythingEmptiesTheFileAndKeepsItForTheNextSave() async throws {
         try await withStore { store in
             let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
-            try await index.save(message("a", "the gate"))
+            try await index.save(message("a", "zebrafinch nesting season"))
             try await index.removeAll()
-            #expect(try store.contents(of: "").isEmpty)
+            let file = try Data(contentsOf: try store.url(for: "index.sqlite"))
+            #expect(file.range(of: Data("zebrafinch".utf8)) == nil)
+            #expect(try await index.count() == 0)
             try await index.save(message("b", "the lake"))
             #expect(try await index.ids(for: "the") == ["b"])
         }
     }
 
-    @Test func removingEverythingNeverDeletesADirectory() async throws {
+    @Test func aDirectoryAtThePathIsRefusedByEveryCall() async throws {
         try await withStore { store in
             try store.save(Data("keep".utf8), to: "index.sqlite/note.txt")
             let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
-            await #expect(throws: SearchError.invalidPath("index.sqlite")) { try await index.removeAll() }
+            let refusal = SearchError.invalidPath("index.sqlite")
+            await #expect(throws: refusal) { try await index.removeAll() }
+            await #expect(throws: refusal) { try await index.save(message("a", "the gate")) }
+            await #expect(throws: refusal) { try await index.results(for: "gate") }
+            await #expect(throws: refusal) { try await index.count() }
+            await #expect(throws: refusal) { try await index.remove("a") }
             #expect(try store.load("index.sqlite/note.txt") == Data("keep".utf8))
+        }
+    }
+
+    @Test func anIndexWhoseFileWasDeletedStartsANewOne() async throws {
+        try await withStore { store in
+            let sink = InMemoryLogSink()
+            let index = SearchIndex(
+                storage: .file(path: "search/index.sqlite", store: store),
+                log: Log(category: "search", sink: sink, now: { start })
+            )
+            try await index.save(message("a", "the north gate"))
+            // As an app's wipe deletes the store's directory without asking the index.
+            try FileManager.default.removeItem(at: store.directory)
+            #expect(try await index.ids(for: "gate").isEmpty)
+            #expect(try await index.count() == 0)
+            try await index.save(message("b", "the south gate"))
+            #expect(try await index.ids(for: "gate") == ["b"])
+            #expect(sink.entries.map(\.level) == [.notice])
+        }
+    }
+
+    @Test func anIndexUsesTheFileAnotherIndexPutInItsPlace() async throws {
+        try await withStore { store in
+            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
+            let first = SearchIndex(storage: storage)
+            try await first.save(message("a", "the north gate"))
+            try FileManager.default.removeItem(at: store.directory)
+            // Another process makes a new file at the path.
+            try await SearchIndex(storage: storage).save(message("b", "the south gate"))
+            #expect(try await first.ids(for: "gate") == ["b"])
+            try await first.save(message("c", "the east gate"))
+            #expect(try await SearchIndex(storage: storage).count() == 2)
         }
     }
 
@@ -92,6 +131,32 @@ struct SearchIndexFileTests {
             #expect(file.range(of: Data("zebrafinch".utf8)) == nil)
             #expect(file.range(of: Data("nesting".utf8)) == nil)
             #expect(try await index.ids(for: "apple") == ["kept"])
+        }
+    }
+
+    @Test func anEditedDocumentsOldWordsLeaveTheFile() async throws {
+        try await withStore { store in
+            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            try await index.save(message("a", "the code is quokkaseven"))
+            try await index.save(message("a", "the code is eight"))
+            let file = try Data(contentsOf: try store.url(for: "index.sqlite"))
+            #expect(file.range(of: Data("quokkaseven".utf8)) == nil)
+            #expect(try await index.ids(for: "eight") == ["a"])
+            #expect(try await index.ids(for: "quokkaseven").isEmpty)
+        }
+    }
+
+    @Test func documentsRemovedByAFilterLeaveTheFile() async throws {
+        try await withStore { store in
+            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            try await index.save([
+                message("a", "an apple a day", in: "kept"),
+                message("b", "zebrafinch nesting season", in: "cleared")
+            ])
+            try await index.removeAll(matching: .container("cleared"))
+            let file = try Data(contentsOf: try store.url(for: "index.sqlite"))
+            #expect(file.range(of: Data("zebrafinch".utf8)) == nil)
+            #expect(try await index.ids(for: "apple") == ["a"])
         }
     }
 
