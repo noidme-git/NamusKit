@@ -11,7 +11,7 @@ Every format starts with a version byte where it can change, and each is built f
 
 | Value | Raw form | Text form |
 |---|---|---|
-| ``VerifyingKey`` | 32 bytes | unpadded base64url |
+| ``VerifyingKey`` | 32 bytes, canonical, not of small order | unpadded base64url |
 | ``PublicAgreementKey`` | 32 bytes, canonical, not of small order | unpadded base64url |
 | ``Signature`` | 64 bytes | unpadded base64url |
 | ``PublicIdentity`` | verifying key, then agreement key: 64 bytes | unpadded base64url, 86 characters |

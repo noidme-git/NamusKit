@@ -39,6 +39,54 @@ struct VerifyingKeyTests {
         #expect(SigningKey().verifyingKey.isValidSignature(signature, for: message) == false)
     }
 
+    // MARK: Which keys it takes
+
+    @Test("Curve points at the edges of the canonical range are taken as they are",
+          arguments: Vectors.edgeVerifyingKeys)
+    func edgeKeysAreTaken(hex: String) throws {
+        let bytes = try Data(hex: hex)
+        let verifyingKey = try VerifyingKey(rawRepresentation: bytes)
+        #expect(verifyingKey.rawRepresentation == bytes)
+        #expect(try VerifyingKey(base64URLEncoded: bytes.unpaddedBase64URL) == verifyingKey)
+    }
+
+    @Test("Small-order, non-canonical or wrongly sized encodings are refused as bytes, text and JSON",
+          arguments: Vectors.unsafeVerifyingKeys)
+    func unsafeKeysAreRefused(key: UnsafeKey) throws {
+        let bytes = try Data(hex: key.hex)
+        #expect(throws: IdentityError.invalidKey) {
+            try VerifyingKey(rawRepresentation: bytes)
+        }
+        #expect(throws: IdentityError.invalidKey) {
+            try VerifyingKey(base64URLEncoded: bytes.unpaddedBase64URL)
+        }
+        let json = Data(#"["\#(bytes.unpaddedBase64URL)"]"#.utf8)
+        let error = try #require(throws: DecodingError.self) {
+            try JSONDecoder().decode([VerifyingKey].self, from: json)
+        }
+        guard case .dataCorrupted(let context) = error else {
+            Issue.record("Expected dataCorrupted, got \(error)")
+            return
+        }
+        #expect(context.underlyingError as? IdentityError == .invalidKey)
+    }
+
+    @Test("A signature with R the identity point and S zero verifies under no key it takes")
+    func universalSignatureNeverVerifies() throws {
+        let signature = try Signature(rawRepresentation: Data(hex: Vectors.universalSignature))
+        var keys = try Vectors.ed25519.map { try VerifyingKey(rawRepresentation: Data(hex: $0.publicKey)) }
+        keys += try Vectors.edgeVerifyingKeys.map { try VerifyingKey(rawRepresentation: Data(hex: $0)) }
+        keys.append(SigningKey().verifyingKey)
+        for key in keys {
+            for index in 0 ..< 16 {
+                #expect(key.isValidSignature(signature, for: Data("message \(index)".utf8)) == false,
+                        "Verified under \(key)")
+            }
+        }
+    }
+
+    // MARK: Forms
+
     @Test("Its text form is the key in unpadded base64url, both ways", .tags(.knownAnswer))
     func textForm() throws {
         let verifyingKey = try VerifyingKey(rawRepresentation: Data(hex: Vectors.rfc8032Test1.publicKey))
