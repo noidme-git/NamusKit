@@ -18,8 +18,13 @@ import NamusKitCore
 /// and removing never create one. A file written by another version of this kit is rebuilt from the documents it holds.
 /// A damaged one is replaced with an empty one, and the call that found it throws ``SearchError/unreadableIndex``.
 ///
-/// What a removal takes out is wiped from the file, not left in its free space. Use one index per file in a process;
-/// the index runs one call at a time.
+/// What a removal takes out, and what a save replaces, is wiped from the file, not left in its free space.
+///
+/// An app and its extensions may each keep an index on the same file, such as one in an app group's container:
+/// SQLite's locks keep their writes apart, and a call waits a while for another process's write before it throws
+/// ``SearchError/busy``. When the file is deleted or replaced under an index, by another process or by an app deleting
+/// its directory, the index's next call uses the file that's there, or finds none. In one process, use one index per
+/// file; the index runs one call at a time.
 public actor SearchIndex {
     /// Where an index keeps its documents.
     public enum Storage: Sendable {
@@ -36,20 +41,29 @@ public actor SearchIndex {
         case file(path: String, store: DiskFileStore)
     }
 
+    /// An open database, and the file it was opened from.
+    private struct Connection {
+        let database: Database
+        /// The file it was opened from, or nil when that was gone by the time it was open.
+        let file: FileIdentity?
+    }
+
     private let file: IndexFile
-    private let log: Log?
+    private let log: Log
 
     /// The open database, once a call needed it.
-    private var database: Database?
+    private var connection: Connection?
 
     /// Creates an index. Nothing is opened or created until a call needs it.
     ///
     /// - Parameters:
     ///   - storage: Where the index keeps its documents.
-    ///   - log: Where the index notes rebuilding or replacing its file; nothing is logged without one. It never logs
-    ///     what documents say.
-    public init(storage: Storage, log: Log? = nil) {
+    ///   - log: Where the index notes rebuilding or replacing its file, or finding it deleted, under the category
+    ///     "search"; nothing by default. It never logs what documents say.
+    public init(storage: Storage, log: Log = .disabled) {
         file = IndexFile(storage: storage)
+        var log = log
+        log.category = "search"
         self.log = log
     }
 
@@ -96,23 +110,42 @@ public actor SearchIndex {
 
     /// Removes the documents a filter covers, such as every document of a kind or in a container, in one transaction.
     ///
-    /// Removing every document, the default, deletes the index's file and the files beside it without opening them,
-    /// so it works while the device is locked; the next save creates a new file.
+    /// Removing every document, the default, empties the index. While the device is locked and the file can't be
+    /// opened, it deletes the file and the files beside it instead, which the system allows, and the next save creates
+    /// a new one.
     ///
     /// ```swift
     /// try await index.removeAll(matching: .kind(.message))
     /// try await index.removeAll(matching: SearchFilter(dates: .distantPast..<cutoff))
     /// ```
     public func removeAll(matching filter: SearchFilter = .all) throws(SearchError) {
-        if filter == .all {
-            database = nil
-            try file.remove()
+        guard !filter.coversNothing else { return }
+        guard filter == .all else {
+            try withDatabase(creatingFile: false) { database throws(SearchError) in
+                try database.transaction { () throws(SearchError) in
+                    try DocumentTable.removeAll(matching: filter, from: database)
+                }
+            }
             return
         }
-        guard !filter.coversNothing else { return }
-        try withDatabase(creatingFile: false) { database throws(SearchError) in
-            try database.transaction { () throws(SearchError) in
-                try DocumentTable.removeAll(matching: filter, from: database)
+        do throws(SearchError) {
+            try withDatabase(creatingFile: false) { database throws(SearchError) in
+                try database.transaction { () throws(SearchError) in
+                    try DocumentTable.removeAll(from: database)
+                }
+            }
+        } catch {
+            switch error {
+            case .locked:
+                // Emptied through SQLite, the file stays usable by other processes that have it open. Locked, none can
+                // read or write it, and the system still lets it be deleted.
+                connection = nil
+                try file.remove()
+            case .unreadableIndex:
+                // It's been replaced with an empty index already.
+                return
+            default:
+                throw error
             }
         }
     }
@@ -152,19 +185,24 @@ public actor SearchIndex {
 
     // MARK: - Opening
 
-    /// Runs `work` with the open database, opened first if it isn't. Nil when the index has no file yet and
+    /// Runs `work` with the database in the index's file, opened first if it isn't. Nil when the index has no file and
     /// `creatingFile` is false.
     ///
-    /// When the file turns out to be damaged, it's replaced with an empty index and ``SearchError/unreadableIndex``
-    /// thrown.
+    /// When SQLite finds the file deleted or replaced while `work` runs, `work` runs once more, with the file that's
+    /// there then. When the file turns out to be damaged, it's replaced with an empty index and
+    /// ``SearchError/unreadableIndex`` thrown.
     @discardableResult
     private func withDatabase<Value>(
         creatingFile: Bool,
         _ work: (Database) throws(SearchError) -> Value
     ) throws(SearchError) -> Value? {
         do throws(SearchError) {
-            guard let database = try openDatabase(creatingFile: creatingFile) else { return nil }
-            return try work(database)
+            do throws(SearchError) {
+                return try run(work, creatingFile: creatingFile)
+            } catch let error where error.isMovedFile {
+                closeMovedFile()
+                return try run(work, creatingFile: creatingFile)
+            }
         } catch {
             if error == .unreadableIndex {
                 try replaceUnreadableFile()
@@ -173,31 +211,52 @@ public actor SearchIndex {
         }
     }
 
-    /// The open database, opened first if it isn't. Nil when the index has no file yet and `creatingFile` is false.
+    /// Runs `work` with the database in the index's file. Nil when the index has no file and `creatingFile` is false.
+    private func run<Value>(
+        _ work: (Database) throws(SearchError) -> Value,
+        creatingFile: Bool
+    ) throws(SearchError) -> Value? {
+        guard let database = try openDatabase(creatingFile: creatingFile) else { return nil }
+        return try work(database)
+    }
+
+    /// The database in the index's file, opened first if it isn't, or if the file it was opened from was deleted or
+    /// replaced since. Nil when the index has no file and `creatingFile` is false.
     private func openDatabase(creatingFile: Bool) throws(SearchError) -> Database? {
-        if let database {
-            return database
+        let current = try file.identity()
+        if let connection {
+            if let current, connection.file == current {
+                return connection.database
+            }
+            closeMovedFile()
         }
-        if try !file.exists() {
+        if current == nil {
             guard creatingFile else { return nil }
             try file.create()
         }
         let opened = try file.open()
         if let rebuild = try IndexSchema.prepare(opened) {
-            log?.notice("Rebuilt a search index of version \(rebuild.version): \(rebuild.documentCount) documents")
+            log.notice("Rebuilt a search index of version \(rebuild.version): \(rebuild.documentCount) documents")
         }
-        database = opened
+        connection = Connection(database: opened, file: try file.identity())
         return opened
+    }
+
+    /// Closes the open database, whose file was deleted or replaced: it isn't the index's any more, and reading it
+    /// would find what was deleted with it.
+    private func closeMovedFile() {
+        connection = nil
+        log.notice("Closed a search index whose file was deleted or replaced")
     }
 
     /// Replaces an unreadable file with a new, empty index.
     private func replaceUnreadableFile() throws(SearchError) {
-        database = nil
+        connection = nil
         try file.remove()
         try file.create()
         let replacement = try file.open()
         try IndexSchema.prepare(replacement)
-        database = replacement
-        log?.warning("Replaced an unreadable search index with an empty one")
+        connection = Connection(database: replacement, file: try file.identity())
+        log.warning("Replaced an unreadable search index with an empty one")
     }
 }

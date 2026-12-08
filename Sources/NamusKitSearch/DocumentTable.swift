@@ -1,7 +1,7 @@
 import Foundation
 
-/// The index's documents, row by row: saving, removing, counting and searching them in `documents` and `terms` (see
-/// ``IndexSchema``).
+/// The index's documents, row by row: saving, removing, counting and searching them in `documents`, and their keys
+/// through ``TermIndex`` (see ``IndexSchema``).
 enum DocumentTable {
     /// A document as `documents` holds it.
     private struct Row {
@@ -19,7 +19,7 @@ enum DocumentTable {
     static func save(_ document: SearchDocument, in database: Database) throws(SearchError) {
         // Keywords are only searched, never shown: one text, a line each, reads as the list does.
         let keywords = document.keywords.joined(separator: "\n")
-        let date = document.date.timeIntervalSince1970
+        let date = document.date.timeIntervalSinceReferenceDate
         let values: [SQLiteValue] = [
             .text(document.kind.rawValue),
             document.container.map(SQLiteValue.text) ?? .null,
@@ -33,12 +33,12 @@ enum DocumentTable {
                 "INSERT INTO documents (kind, container, date, title, body, keywords, id) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 values + [.text(document.id)]
             )
-            try IndexSchema.insertTerms(
+            try TermIndex.save(
                 number: database.lastInsertedRowID,
                 title: document.title,
                 body: document.body,
                 keywords: keywords,
-                into: database
+                in: database
             )
             return
         }
@@ -48,13 +48,13 @@ enum DocumentTable {
             || stored.container != document.container || stored.date != date
         guard isChanged else { return }
         if isTextChanged {
-            try database.run("DELETE FROM terms WHERE rowid = ?", [.integer(stored.number)])
-            try IndexSchema.insertTerms(
+            try TermIndex.remove(number: stored.number, from: database)
+            try TermIndex.save(
                 number: stored.number,
                 title: document.title,
                 body: document.body,
                 keywords: keywords,
-                into: database
+                in: database
             )
         }
         try database.run(
@@ -81,6 +81,12 @@ enum DocumentTable {
         for number in numbers {
             try delete(number, from: database)
         }
+    }
+
+    /// Removes every document.
+    static func removeAll(from database: Database) throws(SearchError) {
+        try TermIndex.removeAll(from: database)
+        try database.execute("DELETE FROM documents")
     }
 
     /// How many documents a filter covers.
@@ -129,7 +135,7 @@ enum DocumentTable {
                 id: row.text(0),
                 kind: SearchDocument.Kind(rawValue: row.text(1)),
                 container: row.optionalText(2),
-                date: Date(timeIntervalSince1970: row.real(3)),
+                date: Date(timeIntervalSinceReferenceDate: row.real(3)),
                 title: HighlightedText(row.text(4), highlighting: terms),
                 snippet: HighlightedText(excerptOf: row.text(5), highlighting: terms, length: snippetLength)
             ))
@@ -155,7 +161,7 @@ enum DocumentTable {
     }
 
     private static func delete(_ number: Int64, from database: Database) throws(SearchError) {
-        try database.run("DELETE FROM terms WHERE rowid = ?", [.integer(number)])
+        try TermIndex.remove(number: number, from: database)
         try database.run("DELETE FROM documents WHERE number = ?", [.integer(number)])
     }
 }

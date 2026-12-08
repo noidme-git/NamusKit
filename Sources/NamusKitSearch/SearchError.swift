@@ -37,9 +37,24 @@ extension SearchError {
     /// The domain of the errors SQLite reports itself.
     static let sqliteDomain = "SQLite"
 
+    /// The extended result codes with which SQLite says an open database's file was deleted, moved or replaced:
+    /// `SQLITE_IOERR_VNODE`, from the system's SQLite, and `SQLITE_READONLY_DBMOVED`, which refuses to write to it.
+    private static let movedFileCodes: Set<Int32> = [SQLITE_IOERR | (27 << 8), SQLITE_READONLY | (4 << 8)]
+
+    /// Whether SQLite found the file of the database it was using deleted, moved or replaced since it opened it.
+    var isMovedFile: Bool {
+        guard case .unexpected(Self.sqliteDomain, let code) = self else { return false }
+        return Self.movedFileCodes.contains(Int32(truncatingIfNeeded: code))
+    }
+
     /// The error for a SQLite result code, and for the failures that come from the file system, the system's error
     /// number.
     init(sqliteCode code: Int32, systemErrorNumber: Int32) {
+        if Self.movedFileCodes.contains(code) {
+            // Said before the system's error number is read: it may be left over from another call.
+            self = .unexpected(domain: Self.sqliteDomain, code: Int(code))
+            return
+        }
         switch code & 0xFF {
         case SQLITE_BUSY:
             self = .busy
@@ -76,7 +91,8 @@ extension SearchError {
             self = .invalidPath(path)
         case .unexpected(let domain, let code):
             self = .unexpected(domain: domain, code: code)
-        case .missingEntitlement:
+        case .missingEntitlement, .timedOut:
+            // Failures of other stores and of data wipes, which a file store doesn't report.
             let nsError = error as NSError
             self = .unexpected(domain: nsError.domain, code: nsError.code)
         }

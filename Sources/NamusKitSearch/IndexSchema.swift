@@ -3,8 +3,9 @@ import SQLite3
 /// How a search index lays out its file, and how it builds the file's tables.
 ///
 /// `documents` keeps each document as it was saved, under a number. `terms` is an FTS5 index of the keys of each
-/// document's fields (see ``Tokenizer``), under the same number. It keeps no text of its own (it's contentless), and
-/// both tables wipe what a delete removes rather than leave it in the file's free space.
+/// document's fields (see ``Tokenizer``), under the same number. It keeps no text of its own (it's contentless), so
+/// `indexed_keys` keeps the keys it was given, for taking them out again (see ``TermIndex``). A removal is wiped from
+/// every table at once, not left in the file's free space.
 enum IndexSchema {
     /// The version of the layout and of how text becomes keys, kept in the file's `user_version`.
     ///
@@ -74,8 +75,8 @@ enum IndexSchema {
         return found
     }
 
-    /// Creates the tables in a new database, or rebuilds `terms` from the `documents` an index of another version
-    /// left, and marks the file as an index of this version, all in one transaction.
+    /// Creates the tables in a new database, or rebuilds `terms` and `indexed_keys` from the `documents` an index of
+    /// another version left, and marks the file as an index of this version, all in one transaction.
     ///
     /// - Returns: How many documents were indexed again.
     /// - Throws: ``SearchError/unreadableIndex`` when `documents` doesn't have the columns this version reads.
@@ -99,12 +100,12 @@ enum IndexSchema {
             var count = 0
             let documents = "SELECT number, title, body, keywords FROM documents"
             try database.run(documents, isCached: false) { row throws(SearchError) in
-                try insertTerms(
+                try TermIndex.save(
                     number: row.integer(0),
                     title: row.text(1),
                     body: row.text(2),
                     keywords: row.text(3),
-                    into: database
+                    in: database
                 )
                 count += 1
             }
@@ -113,29 +114,8 @@ enum IndexSchema {
         }
     }
 
-    /// Indexes a document's fields under its number.
-    static func insertTerms(
-        number: Int64,
-        title: String,
-        body: String,
-        keywords: String,
-        into database: Database
-    ) throws(SearchError) {
-        let values: [SQLiteValue] = [
-            .integer(number),
-            .text(indexedForm(of: title)),
-            .text(indexedForm(of: body)),
-            .text(indexedForm(of: keywords))
-        ]
-        try database.run("INSERT INTO terms (rowid, title, body, keywords) VALUES (?, ?, ?, ?)", values)
-    }
-
-    /// A field as `terms` indexes it: its keys, a space apart.
-    static func indexedForm(of text: String) -> String {
-        Tokenizer.keys(in: text).joined(separator: " ")
-    }
-
     /// The documents as they were saved. `number` is the document's row in `terms` too; declared, so it never changes.
+    /// `date` is in seconds since 2001, as `Date` keeps time, so a date comes back exactly as it was saved.
     private static let createDocuments = """
         CREATE TABLE IF NOT EXISTS documents (
             number INTEGER PRIMARY KEY,
@@ -152,15 +132,20 @@ enum IndexSchema {
         CREATE INDEX IF NOT EXISTS documents_by_date ON documents (date);
         """
 
-    /// The keys of the documents' fields. Keys hold no spaces or ASCII punctuation, so the `ascii` tokenizer splits
-    /// them exactly where ``Tokenizer`` did, and folds nothing more. `secure-delete` takes a deleted document's keys
-    /// out of the index at once.
+    /// The keys of the documents' fields, and what they were. Keys hold no spaces or ASCII punctuation, so the `ascii`
+    /// tokenizer splits them exactly where ``Tokenizer`` did, and folds nothing more. `terms` is contentless, without
+    /// `contentless_delete`, whose deletes leave the keys in the index until FTS5 merges it: it's told what to take out
+    /// (see ``TermIndex``), and `secure-delete` takes it out at once.
     private static let createTerms = """
         DROP TABLE IF EXISTS terms;
-        CREATE VIRTUAL TABLE terms USING fts5 (
-            title, body, keywords,
-            content = '', contentless_delete = 1, tokenize = 'ascii'
-        );
+        DROP TABLE IF EXISTS indexed_keys;
+        CREATE VIRTUAL TABLE terms USING fts5 (title, body, keywords, content = '', tokenize = 'ascii');
         INSERT INTO terms (terms, rank) VALUES ('secure-delete', 1);
+        CREATE TABLE indexed_keys (
+            number INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            keywords TEXT NOT NULL
+        );
         """
 }

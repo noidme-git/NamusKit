@@ -13,10 +13,12 @@ struct Token: Equatable, Sendable {
 /// How the index reads text: as tokens, each folded to a key, so that a word matches however it was typed.
 ///
 /// A word is a run of letters and digits, with the marks and joiners on them, so a word in an Indian script keeps its
-/// vowel signs and viramas: "नमस्ते" is one word, not "नमस" and "त". Punctuation and spaces separate words. Emoji are
-/// tokens of their own, so "party🎉" is found by "party" and by "🎉". Scripts written without spaces between words
-/// (Chinese, Japanese, Thai, Lao, Khmer and Myanmar) are read a character at a time, so a query finds a run of
-/// characters anywhere in a sentence.
+/// vowel signs and viramas: "नमस्ते" is one word, not "नमस" and "त". Invisible formatting inside a word, such as a soft
+/// hyphen or a word joiner, is part of it, so text pasted from a web page or a PDF reads as it shows. Punctuation,
+/// spaces, zero-width spaces and the invisible operators of mathematics separate words. Emoji are tokens of their own,
+/// so "party🎉" is found by "party" and by "🎉". Scripts written without spaces between words (Chinese, Japanese,
+/// Thai, Lao, Khmer and Myanmar) are read a character at a time, so a query finds a run of characters anywhere in a
+/// sentence.
 ///
 /// A key ignores case, accents and width ("Café" is "cafe", "ＨＥＬＬＯ" is "hello", "Straße" is "strasse"), and what
 /// keyboards type differently for one word:
@@ -44,22 +46,27 @@ enum Tokenizer {
             }
         }
 
-        for character in text {
-            let next = text.utf8.index(index, offsetBy: character.utf8.count)
-            let role = role(of: character)
-            if role != .wordPart, let start = wordStart {
+        func endWord() {
+            if let start = wordStart {
                 add(start..<index)
                 wordStart = nil
             }
-            switch role {
+        }
+
+        for character in text {
+            let next = text.utf8.index(index, offsetBy: character.utf8.count)
+            switch role(of: character) {
             case .wordPart:
                 if wordStart == nil {
                     wordStart = index
                 }
+            case .formatting:
+                break
             case .standalone:
+                endWord()
                 add(index..<next)
             case .separator:
-                break
+                endWord()
             }
             index = next
         }
@@ -101,14 +108,27 @@ enum Tokenizer {
     private enum Role {
         /// Part of a word, which runs on through the parts of words after it.
         case wordPart
+        /// Invisible formatting, such as a soft hyphen or a word joiner: part of a word it's inside, and nothing
+        /// outside one.
+        case formatting
         /// A token on its own: an emoji, or a character of a script written without spaces between words.
         case standalone
         /// Between tokens: spaces, punctuation, and symbols other than emoji.
         case separator
     }
 
+    /// The invisible formatting characters that separate words: the zero-width space, and the invisible operators of
+    /// mathematics (function application, times, separator and plus).
+    private static let separatingFormats: Set<UInt32> = [0x200B, 0x2061, 0x2062, 0x2063, 0x2064]
+
     private static func role(of character: Character) -> Role {
-        guard let first = character.unicodeScalars.first else { return .separator }
+        // A character can start with formatting written before what it formats, such as the Arabic number sign before
+        // a digit: it's read as what follows.
+        let scalars = character.unicodeScalars
+        guard let first = scalars.first(where: { $0.properties.generalCategory != .format }) else {
+            let isSeparating = scalars.contains { separatingFormats.contains($0.value) }
+            return isSeparating ? .separator : .formatting
+        }
         let properties = first.properties
         // Unicode counts digits, "#" and "*" as emoji too, as keycaps start with them; they're read as what they are.
         if !first.isASCII, properties.isEmoji {
@@ -184,6 +204,24 @@ enum Tokenizer {
             return anusvara
         }
         return scalar
+    }
+
+    /// The start of a word's key as it is when the word goes on with another consonant: a final Devanagari nasal,
+    /// with or without a virama after it, written as an anusvara, as ``key(for:)`` writes it before a consonant. Nil
+    /// when `prefix` doesn't end in a nasal after another letter.
+    ///
+    /// While "हिन्दी" is typed, it starts "हिन" and "हिन्", but its key is "हिंदी": a search for the start of a word looks
+    /// for "हिं" too.
+    static func anusvaraForm(ofPrefix prefix: String) -> String? {
+        var scalars = Array(prefix.unicodeScalars)
+        if scalars.last == virama {
+            scalars.removeLast()
+        }
+        guard scalars.count > 1, let last = scalars.last, devanagariNasals.contains(last.value) else { return nil }
+        scalars[scalars.count - 1] = anusvara
+        var form = String.UnicodeScalarView()
+        form.append(contentsOf: scalars)
+        return String(form)
     }
 
     /// The scalars with each Devanagari nasal that has a virama before another consonant written as an anusvara, as

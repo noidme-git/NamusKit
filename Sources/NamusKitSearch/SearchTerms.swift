@@ -6,14 +6,27 @@
 /// Text in quotation marks is one term of whole words. A quotation mark that isn't closed reads as though it were, but
 /// with its last key as the start of a word, as the person may still be typing it.
 ///
+/// A start of a word that ends in a Devanagari nasal is also looked for with the nasal as an anusvara, as keys write
+/// it once a consonant follows, so a word is found at every keystroke: "हिन" finds "हिन्दी", whose key is "हिंदी".
+///
 /// Every key goes to FTS5 inside a string, so nothing a person types is read as FTS5's syntax.
 struct SearchTerms: Equatable, Sendable {
     /// Keys that must appear in a row: the last one whole, or as the start of a word for a prefix term.
     struct Term: Equatable, Sendable {
         /// The keys, in order. Never empty.
-        var keys: [String]
+        let keys: [String]
         /// Whether the last key may be the start of a word.
-        var isPrefix: Bool
+        let isPrefix: Bool
+        /// For a prefix term, the other start of a word its last key stands for: the last key with its final
+        /// Devanagari nasal as an anusvara (see ``Tokenizer/anusvaraForm(ofPrefix:)``). Nil when there's none.
+        let otherLastKey: String?
+
+        /// Creates a term of `keys`, whose last may be the start of a word when `isPrefix` is true.
+        init(keys: [String], isPrefix: Bool) {
+            self.keys = keys
+            self.isPrefix = isPrefix
+            otherLastKey = isPrefix ? keys.last.flatMap(Tokenizer.anusvaraForm(ofPrefix:)) : nil
+        }
     }
 
     /// The terms, in the order they were typed.
@@ -75,11 +88,17 @@ struct SearchTerms: Equatable, Sendable {
     /// A prefix term asks for its keys whole too, `("bus" OR "bus"*)`, and a query of several terms asks for the terms
     /// in a row too, each matched as it is alone: `"nor"* + "gat"*` finds "north gate" while it's still being typed.
     /// Neither finds more documents, but BM25 counts each part that matches, so whole words rank above the starts of
-    /// longer ones, and words together above words apart.
+    /// longer ones, and words together above words apart. A prefix term with another last key asks for that start
+    /// too: `("हिन" OR "हिन"* OR "हिं"*)`.
     var matchExpression: String {
         let required = terms.map { term in
             let phrase = Self.phrase(term.keys)
-            return term.isPrefix ? "(\(phrase) OR \(phrase)*)" : phrase
+            guard term.isPrefix else { return phrase }
+            var alternatives = [phrase, phrase + "*"]
+            if let otherLastKey = term.otherLastKey {
+                alternatives.append(Self.phrase(term.keys.dropLast() + [otherLastKey]) + "*")
+            }
+            return "(" + alternatives.joined(separator: " OR ") + ")"
         }
         guard terms.count > 1 else { return required.first ?? "" }
         // FTS5 reads strings joined by "+" as one phrase, and a "*" after any of them as the start of a word.
@@ -95,7 +114,8 @@ struct SearchTerms: Equatable, Sendable {
     /// Where the terms match among `tokens`: the positions of the tokens each match covers, sorted, with overlapping
     /// matches joined.
     ///
-    /// It matches as FTS5 does: whole keys byte for byte, and a prefix key as the start of a key's bytes.
+    /// It matches as FTS5 does: whole keys byte for byte, and a prefix key, or the other last key it stands for, as
+    /// the start of a key's bytes.
     func matches(in tokens: [Token]) -> [Range<Int>] {
         var found: [Range<Int>] = []
         for term in terms where term.keys.count <= tokens.count {
@@ -121,8 +141,11 @@ extension SearchTerms.Term {
     func matches(_ tokens: [Token], at start: Int) -> Bool {
         for (offset, key) in keys.enumerated() {
             let tokenKey = tokens[start + offset].key.utf8
-            let isWhole = offset < keys.count - 1 || !isPrefix
-            let isMatch = isWhole ? tokenKey.elementsEqual(key.utf8) : tokenKey.starts(with: key.utf8)
+            let isMatch = if offset < keys.count - 1 || !isPrefix {
+                tokenKey.elementsEqual(key.utf8)
+            } else {
+                tokenKey.starts(with: key.utf8) || otherLastKey.map { tokenKey.starts(with: $0.utf8) } == true
+            }
             if !isMatch {
                 return false
             }

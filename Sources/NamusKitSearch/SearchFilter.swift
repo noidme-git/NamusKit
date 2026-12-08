@@ -68,8 +68,12 @@ struct FilterCondition {
             addMembership(of: "d.container", in: Array(containers))
         }
         if let dates = filter.dates {
+            // As `documents` keeps dates: in seconds since 2001, exactly as `Date` keeps them.
             sql += " AND d.date >= ? AND d.date < ?"
-            values += [.real(dates.lowerBound.timeIntervalSince1970), .real(dates.upperBound.timeIntervalSince1970)]
+            values += [
+                .real(dates.lowerBound.timeIntervalSinceReferenceDate),
+                .real(dates.upperBound.timeIntervalSinceReferenceDate)
+            ]
         }
     }
 
