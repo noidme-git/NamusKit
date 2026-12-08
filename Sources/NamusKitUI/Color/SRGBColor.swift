@@ -29,11 +29,20 @@ public struct SRGBColor: Sendable, Hashable, CustomStringConvertible, Expressibl
 
     /// Creates a colour from a number written as `0xRRGGBB`.
     ///
-    /// - Precondition: `hex` is at most `0xFFFFFF`. A value with an alpha byte is a programming error; parse text
-    ///   with ``init(hexString:)`` instead.
+    /// - Precondition: `hex` is at most `0xFFFFFF`. A number with an alpha byte is a programming error: check numbers
+    ///   that arrive at run time with ``init(validatingHex:)``, and parse text with ``init(hexString:)``.
     public init(hex: UInt32) {
         precondition(hex <= 0xFFFFFF, "SRGBColor(hex:) takes 0xRRGGBB, without alpha")
         self.init(red: UInt8(hex >> 16 & 0xFF), green: UInt8(hex >> 8 & 0xFF), blue: UInt8(hex & 0xFF))
+    }
+
+    /// Creates a colour from a number written as `0xRRGGBB`, or returns `nil` if the number is larger, such as an
+    /// `0xAARRGGBB` value with an alpha byte from a design tool. Use it for numbers that arrive at run time.
+    public init?(validatingHex hex: UInt32) {
+        guard hex <= 0xFFFFFF else {
+            return nil
+        }
+        self.init(hex: hex)
     }
 
     /// Creates a colour from a hexadecimal literal written as `0xRRGGBB`.

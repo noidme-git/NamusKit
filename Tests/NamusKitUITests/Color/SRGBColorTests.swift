@@ -44,6 +44,22 @@ struct SRGBColorTests {
         #expect(SRGBColor(hexString: text) == nil)
     }
 
+    @Test("A number from run time is a colour only if it fits 0xRRGGBB", arguments: [
+        (0x007AFF, SRGBColor(hex: 0x007AFF)), (0xFFFFFF, .white), (0x000000, .black),
+        (0xFF00_7AFF, nil), (0x0100_0000, nil), (UInt32.max, nil)
+    ] as [(UInt32, SRGBColor?)])
+    func validatesHexNumbers(hex: UInt32, color: SRGBColor?) {
+        #expect(SRGBColor(validatingHex: hex) == color)
+    }
+
+    #if os(macOS)
+    /// Only the Mac runs exit tests.
+    @Test("A literal with an alpha byte is a programming error")
+    func refusesAlphaInALiteral() async {
+        await #expect(processExitsWith: .failure) { _ = SRGBColor(hex: 0xFF00_7AFF) }
+    }
+    #endif
+
     @Test("White's luminance is 1 and black's 0")
     func luminanceExtremes() {
         #expect(abs(SRGBColor.white.relativeLuminance - 1) < 1e-12)
