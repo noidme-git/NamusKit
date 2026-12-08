@@ -23,7 +23,7 @@ Make a theme from your brand once, and install it at the root of each scene:
 ```swift
 @main
 struct ExampleApp: App {
-    private let theme = Theme(brand: Brand(accent: 0x5B4BEB, typography: Typography(design: .rounded)))
+    private let theme = Theme(brand: Brand(accent: 0x6B4FD8, typography: Typography(design: .rounded)))
 
     var body: some Scene {
         WindowGroup {

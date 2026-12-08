@@ -85,7 +85,7 @@ struct OKLCHTests {
     @Test("A hue wash is as strong as its seed is colourful")
     func washStrength() {
         #expect(HueWash(OKLCH(SRGBColor(hex: 0x808080))).strength < 0.01)
-        #expect(HueWash(OKLCH(SRGBColor(hex: 0x5B4BEB))).strength == 1)
+        #expect(HueWash(OKLCH(SRGBColor(hex: 0x6B4FD8))).strength == 1)
         #expect(HueWash.neutral.color(lightness: 0.5, chroma: 0.2).chroma == 0)
     }
 }

@@ -80,7 +80,7 @@ struct PaletteGeneratorTests {
     }
 
     @Test("An accent that already carries white text is kept exactly", arguments: [
-        0x0050A0, 0x8B0000, 0x1B5E20, 0x5B4BEB
+        0x0050A0, 0x8B0000, 0x1B5E20, 0x6B4FD8
     ] as [SRGBColor])
     func keepsAReadableAccent(accent: SRGBColor) throws {
         try #require(accent.contrastRatio(with: .white) >= 4.5 + PaletteGenerator.margin)
@@ -149,7 +149,7 @@ struct PaletteGeneratorTests {
 
     @Test("Tinted surfaces carry the accent's hue; neutral ones don't depend on it")
     func tintedSurfaces() {
-        let violet = SRGBColor(hex: 0x5B4BEB)
+        let violet = SRGBColor(hex: 0x6B4FD8)
         let tinted = Theme(brand: Brand(accent: violet, tintsSurfaces: true))
         let neutral = Theme(brand: Brand(accent: violet))
         for appearance in [Appearance.light, .dark] {
@@ -183,7 +183,7 @@ struct PaletteGeneratorTests {
 
     @Test("The same brand always makes the same palettes")
     func deterministic() {
-        let brand = Brand(accent: 0x2E7D9A, tintsSurfaces: true)
+        let brand = Brand(accent: 0x1D7F8C, tintsSurfaces: true)
         for appearance in Appearance.allCases {
             #expect(Theme(brand: brand).palette(for: appearance) == Theme(brand: brand).palette(for: appearance))
         }

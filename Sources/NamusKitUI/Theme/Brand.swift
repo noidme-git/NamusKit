@@ -5,7 +5,7 @@
 /// still keeps its hue.
 ///
 /// ```swift
-/// let brand = Brand(accent: 0x5B4BEB, tintsSurfaces: true, typography: Typography(design: .rounded))
+/// let brand = Brand(accent: 0x6B4FD8, tintsSurfaces: true, typography: Typography(design: .rounded))
 /// let theme = Theme(brand: brand)
 /// ```
 public struct Brand: Sendable, Hashable {

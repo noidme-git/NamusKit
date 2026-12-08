@@ -181,7 +181,7 @@ struct SRGBColorTests {
     /// Against mid-grey, a colour reads either well below it or well above it. The yellow is a step from the light
     /// side; the violet is nearer the dark one.
     @Test("With room on both sides, it moves the shorter way", arguments: [
-        (0xFFD60A, true), (0x5B4BEB, false)
+        (0xFFD60A, true), (0x6B4FD8, false)
     ] as [(SRGBColor, Bool)])
     func movesTheShorterWay(seed: SRGBColor, lightens: Bool) {
         let grey: SRGBColor = 0x808080

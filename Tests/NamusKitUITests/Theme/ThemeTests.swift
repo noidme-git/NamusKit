@@ -5,9 +5,9 @@ import Testing
 struct ThemeTests {
     @Test("Themes made from equal brands are equal; from different brands they aren't")
     func equality() {
-        let brand = Brand(accent: 0x5B4BEB, tintsSurfaces: true)
+        let brand = Brand(accent: 0x6B4FD8, tintsSurfaces: true)
         #expect(Theme(brand: brand) == Theme(brand: brand))
-        #expect(Theme(brand: brand) != Theme(brand: Brand(accent: 0x5B4BEB)))
+        #expect(Theme(brand: brand) != Theme(brand: Brand(accent: 0x6B4FD8)))
         #expect(Theme() == Theme.standard)
     }
 
@@ -95,7 +95,7 @@ struct ThemeTests {
 
     @Test("The theme's colours resolve to each colour scheme's palette", arguments: [ColorScheme.light, .dark])
     func adaptiveColours(colorScheme: ColorScheme) {
-        let theme = Theme(brand: Brand(accent: 0x5B4BEB, tintsSurfaces: true))
+        let theme = Theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         var environment = EnvironmentValues()
         environment.colorScheme = colorScheme
         let expected = theme.palette(for: Appearance(colorScheme: colorScheme))

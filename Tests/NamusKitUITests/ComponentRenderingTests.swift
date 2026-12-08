@@ -8,7 +8,7 @@ import Testing
 struct ComponentRenderingTests {
     @Test("Every component renders", arguments: [ColorScheme.light, .dark])
     func rendersEveryComponent(colorScheme: ColorScheme) {
-        let theme = Theme(brand: Brand(accent: 0x5B4BEB, tintsSurfaces: true, typography: Typography(design: .rounded)))
+        let theme = Theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true, typography: Typography(design: .rounded)))
         let renderer = ImageRenderer(content: Gallery().theme(theme).environment(\.colorScheme, colorScheme))
         renderer.proposedSize = ProposedViewSize(width: 390, height: nil)
         #expect(renderer.cgImage != nil)

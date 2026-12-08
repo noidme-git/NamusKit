@@ -7,7 +7,7 @@ enum AccentSweep {
     static let seeds: [SRGBColor] = {
         var seeds: [SRGBColor] = [
             0x000000, 0xFFFFFF, 0x808080, 0xF2F2F2, 0x1C1C1E,
-            0x007AFF, 0x25D366, 0xFFEB3B, 0xFFD60A, 0x84CC16, 0x5B4BEB,
+            0x007AFF, 0x25D366, 0xFFEB3B, 0xFFD60A, 0x84CC16, 0x6B4FD8,
             0x00FF00, 0xFF0000, 0x0000FF, 0xFF00FF, 0x00FFFF
         ]
         for hue in stride(from: 0.0, to: 360.0, by: 15.0) {
