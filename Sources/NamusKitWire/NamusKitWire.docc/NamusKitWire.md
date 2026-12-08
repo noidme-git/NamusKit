@@ -62,7 +62,7 @@ let bytes = try CanonicalJSONEncoder().encode(request)
 
 - ``ByteWriter``
 - ``ByteReader``
-- ``ByteOrder``
+- ``Endianness``
 - ``IntegerEncoding``
 
 ### Streams and records

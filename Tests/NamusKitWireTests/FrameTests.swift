@@ -3,7 +3,7 @@ import Testing
 @testable import NamusKitWire
 
 struct FrameTests {
-    private static let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.littleEndian), .uint64, .leb128]
+    private static let prefixes: [IntegerEncoding] = [.uint8, .uint16, .uint32(.little), .uint64, .leb128]
 
     @Test func encodesTheLengthThenThePayload() throws {
         let format = FrameFormat(lengthPrefix: .uint16, maximumPayloadLength: 100)
