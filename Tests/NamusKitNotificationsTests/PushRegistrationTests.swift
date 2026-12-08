@@ -8,9 +8,11 @@ struct PushRegistrationTests {
     let store = InMemoryKeyValueStore()
     let server = TokenServer()
 
-    func makeRegistration(log: Log? = nil) -> PushRegistration {
-        PushRegistration(store: store, log: log) { [server] token in
+    func makeRegistration(store: (any KeyValueStore)? = nil, log: Log = .disabled) -> PushRegistration {
+        PushRegistration(store: store ?? self.store, log: log) { [server] token in
             try await server.upload(token)
+        } unregister: { [server] token in
+            try await server.unregister(token)
         }
     }
 
@@ -81,6 +83,7 @@ struct PushRegistrationTests {
         await server.waitForHeldUploads(1)
         let second = Task { try await registration.update(deviceToken: token) }
         let third = Task { try await registration.uploadIfNeeded() }
+        await registration.waitForJoins(2)
 
         server.letUploadsThrough()
         try await first.value
@@ -96,6 +99,7 @@ struct PushRegistrationTests {
         let first = Task { try await registration.update(deviceToken: token) }
         await server.waitForHeldUploads(1)
         let second = Task { try await registration.update(deviceToken: newToken) }
+        await registration.waitForJoins(1)
 
         server.letUploadsThrough()
         try await first.value
@@ -164,18 +168,34 @@ struct PushRegistrationTests {
         #expect(sink.entries.allSatisfy { !$0.message.contains(tokenHex) })
     }
 
-    @Test func theWipeStepForgetsTheTokenUntilTheSystemHandsItInAgain() async throws {
+    /// A store that doesn't keep what's saved, such as one protected while the device is locked, mustn't make the
+    /// registration upload the same token again and again.
+    @Test func aStoreThatDropsWritesCostsOneUploadPerToken() async throws {
+        let registration = makeRegistration(store: DropsWritesStore())
+
+        try await registration.update(deviceToken: token)
+        try await registration.update(deviceToken: token)
+        try await registration.uploadIfNeeded()
+
+        #expect(server.attempts == [tokenHex])
+    }
+
+    @Test func theWipeStepAsksTheServerToForgetTheTokenThenForgetsItUntilHandedInAgain() async throws {
         let registration = makeRegistration()
         try await registration.update(deviceToken: token)
         var registry = Registry()
-        registration.register(into: &registry)
+        registration.register(into: &registry, timeLimit: .seconds(5))
 
         let steps = registry.entries(of: DataWipe.Step.self)
         let report = await DataWipe(steps: steps, journal: InMemoryKeyValueStore()).run()
         try await registration.uploadIfNeeded()
 
         #expect(steps.map(\.id) == ["push-registration"])
+        #expect(steps.map(\.phase) == [.erase])
+        #expect(steps.map(\.timeLimit) == [.seconds(5)])
         #expect(report.isComplete)
+        #expect(server.unregistered == [tokenHex])
+        #expect(server.tokens.isEmpty)
         #expect(await registration.deviceToken == nil)
         #expect(store.load("notifications.device-token") == nil)
         #expect(server.attempts == [tokenHex])
@@ -184,9 +204,81 @@ struct PushRegistrationTests {
         #expect(server.attempts == [tokenHex, tokenHex])
     }
 
-    @Test func hexHasTwoLowercaseDigitsAByte() {
-        #expect(PushRegistration.hex(Data()) == "")
-        #expect(PushRegistration.hex(Data([0x0F, 0xF0, 0x9A])) == "0ff09a")
-        #expect(PushRegistration.hex(Data(0 ... 255)).count == 512)
+    @Test func theWipeStepAsksTheServerToForgetTheOldTokenAndTheNewOne() async throws {
+        let registration = makeRegistration()
+        try await registration.update(deviceToken: token)
+        server.failNext()
+        try? await registration.update(deviceToken: newToken)
+        var registry = Registry()
+        registration.register(into: &registry)
+
+        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+
+        #expect(server.unregistered == [tokenHex, newTokenHex])
     }
+
+    @Test func anUploadUnderWayCantReachTheServerAfterTheWipeStep() async throws {
+        let registration = makeRegistration()
+        server.holdUploads()
+        let uploading = Task { try await registration.update(deviceToken: token) }
+        await server.waitForHeldUploads(1)
+        var registry = Registry()
+        registration.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+
+        let report = Task { await wipe.run() }
+        await registration.waitForJoins(1)
+        server.letUploadsThrough()
+
+        #expect(await report.value.isComplete)
+        _ = try? await uploading.value
+        #expect(server.tokens.isEmpty)
+        #expect(server.attempts == [tokenHex])
+        #expect(await registration.deviceToken == nil)
+    }
+
+    @Test func whenTheServerCantBeAskedTheWipeStaysPendingAndKeepsTheToken() async throws {
+        let registration = makeRegistration()
+        try await registration.update(deviceToken: token)
+        server.failNextUnregister()
+        var registry = Registry()
+        registration.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+
+        let failed = await wipe.run()
+        #expect(failed.failures.map(\.step) == ["push-registration"])
+        #expect(wipe.isPending)
+        #expect(await registration.deviceToken == tokenHex)
+
+        let retried = await wipe.run()
+        #expect(retried.isComplete)
+        #expect(server.unregistered == [tokenHex])
+    }
+
+    @Test func withoutAnUnregisterCallTheWipeStepOnlyForgets() async throws {
+        let registration = PushRegistration(store: store) { [server] token in
+            try await server.upload(token)
+        }
+        try await registration.update(deviceToken: token)
+        var registry = Registry()
+        registration.register(into: &registry)
+
+        let report = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+            .run()
+
+        #expect(report.isComplete)
+        #expect(server.unregistered.isEmpty)
+        #expect(await registration.deviceToken == nil)
+    }
+}
+
+/// A store that keeps nothing it's given, as a store protected while the device is locked can't.
+private struct DropsWritesStore: KeyValueStore {
+    func load(_ key: String) -> Data? {
+        nil
+    }
+
+    func save(_ data: Data, to key: String) {}
+
+    func remove(_ key: String) {}
 }

@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import NamusKitCore
+import NamusKitWire
 
 /// Keeps the app's server up to date with the device token it sends push notifications to, uploading the token only
 /// when it changes.
@@ -12,6 +13,8 @@ import NamusKitCore
 /// ```swift
 /// let push = PushRegistration(store: settings) { deviceToken in
 ///     try await api.send(.registerDevice(token: deviceToken))
+/// } unregister: { deviceToken in
+///     try await api.send(.unregisterDevice(token: deviceToken))
 /// }
 ///
 /// // In the app delegate:
@@ -32,6 +35,7 @@ public actor PushRegistration {
     public private(set) var deviceToken: String?
 
     private let upload: @Sendable (String) async throws -> Void
+    private let unregister: (@Sendable (String) async throws -> Void)?
     private let store: any KeyValueStore
     private let key: String
     private let log: Log
@@ -41,6 +45,11 @@ public actor PushRegistration {
     private var uploaded = UploadedToken.unknown
     /// Counts wipes and forgets, so an upload that finishes after one doesn't note its token as uploaded.
     private var resets = 0
+    /// Whether the wipe step is under way: no upload starts meanwhile.
+    private var isRemoving = false
+    /// How many times a call has waited for an upload under way, and the tests waiting for that count.
+    private var joins = 0
+    private var joinWatchers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     /// Which token the server has, as far as a launch knows.
     private enum UploadedToken: Equatable {
@@ -58,11 +67,15 @@ public actor PushRegistration {
     ///   - log: Where the registration notes uploads and failures, with tokens redacted.
     ///   - upload: Sends the device token, as lowercase hex, to your server. Throw when it didn't get there, so it's
     ///     sent again later.
+    ///   - unregister: Asks your server to forget a device token, so it stops sending pushes to it, when the app's
+    ///     data is wiped; nil when the server has no such call, in which case the app should unregister for remote
+    ///     notifications itself. Throw when it didn't get there, so the wipe stays pending.
     public init(
         store: any KeyValueStore,
         key: String = "notifications.device-token",
         log: Log = .disabled,
-        upload: @escaping @Sendable (_ deviceToken: String) async throws -> Void
+        upload: @escaping @Sendable (_ deviceToken: String) async throws -> Void,
+        unregister: (@Sendable (_ deviceToken: String) async throws -> Void)? = nil
     ) {
         var log = log
         log.category = "push-registration"
@@ -70,6 +83,7 @@ public actor PushRegistration {
         self.key = key
         self.log = log
         self.upload = upload
+        self.unregister = unregister
     }
 
     /// Takes the device token the system handed the app, and uploads it unless it's the token last uploaded.
@@ -83,7 +97,7 @@ public actor PushRegistration {
             log.warning("Ignored an empty device token")
             return
         }
-        let hex = Self.hex(token)
+        let hex = Hex.encode(token)
         if hex != deviceToken {
             deviceToken = hex
             log.debug("Got the device token \(redacted: hex)")
@@ -96,12 +110,15 @@ public actor PushRegistration {
     /// When an upload of the same token is under way, this waits for it instead of uploading again. When the token
     /// changed during an upload, the newer one is uploaded after it.
     ///
+    /// While the registration's data-wipe step runs, this does nothing.
+    ///
     /// - Throws: What the uploader threw, when the upload failed, and `CancellationError` when the calling task is
     ///   cancelled before an upload starts.
     public func uploadIfNeeded() async throws {
-        while let token = deviceToken, !isUploaded(token) {
+        while !isRemoving, let token = deviceToken, !isUploaded(token) {
             try Task.checkCancellation()
             if let uploading {
+                noteJoin()
                 if uploading.token == token {
                     try await uploading.task.value
                 } else {
@@ -124,11 +141,18 @@ public actor PushRegistration {
         store.remove(key)
     }
 
-    /// Adds the registration's step to a data wipe: it forgets the device token and which one was uploaded, so nothing
-    /// is uploaded until the system hands the token in again.
-    public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step("push-registration") { [self] in
-            await removeAll()
+    /// Adds the registration's step to a data wipe, with the copies kept on servers.
+    ///
+    /// The step stops the upload under way and waits for it, then asks the server to forget the tokens the
+    /// registration knows of, through `unregister`, and forgets them itself, so nothing is uploaded until the system
+    /// hands the token in again. When the server can't be reached, it throws, so the wipe stays pending.
+    ///
+    /// - Parameters:
+    ///   - registry: The registry to add the step to.
+    ///   - timeLimit: How long the step may wait for the server, or nil for the wipe's limit for every step.
+    public nonisolated func register(into registry: inout Registry, timeLimit: Duration? = nil) {
+        registry.add(DataWipe.Step("push-registration", timeLimit: timeLimit) { [self] in
+            try await removeAll()
         })
     }
 
@@ -160,11 +184,35 @@ public actor PushRegistration {
         return uploaded == .known(token)
     }
 
-    private func removeAll() {
+    /// Stops the upload under way, asks the server to forget the tokens this registration knows of, then forgets
+    /// them. Throws, leaving them known, when the server couldn't be asked.
+    private func removeAll() async throws {
+        isRemoving = true
+        defer { isRemoving = false }
         resets += 1
+        if let uploading {
+            noteJoin()
+            uploading.task.cancel()
+            // Waited for, so an upload can't reach the server after it was asked to forget the token.
+            _ = try? await uploading.task.value
+        }
+        if let unregister {
+            var tokens: [String] = []
+            if case .known(let token?) = uploaded { tokens.append(token) }
+            if let deviceToken, !tokens.contains(deviceToken) { tokens.append(deviceToken) }
+            for token in tokens {
+                do {
+                    try await unregister(token)
+                } catch {
+                    log.warning("Couldn't ask the server to forget the device token \(redacted: token): \(error)")
+                    throw error
+                }
+            }
+        }
         deviceToken = nil
         uploaded = .known(nil)
         store.remove(key)
+        log.info("Forgot the device token")
     }
 
     /// What the registration saves in place of a token: its SHA-256 hash.
@@ -172,15 +220,22 @@ public actor PushRegistration {
         Data(SHA256.hash(data: Data(token.utf8)))
     }
 
-    /// `bytes` as lowercase hex, two digits a byte.
-    static func hex(_ bytes: Data) -> String {
-        let digits = Array("0123456789abcdef")
-        var text = ""
-        text.reserveCapacity(bytes.count * 2)
-        for byte in bytes {
-            text.append(digits[Int(byte >> 4)])
-            text.append(digits[Int(byte & 0x0F)])
+    // MARK: Watching, for tests
+
+    private func noteJoin() {
+        joins += 1
+        let ready = joinWatchers.filter { $0.count <= joins }
+        joinWatchers.removeAll { $0.count <= joins }
+        for watcher in ready {
+            watcher.continuation.resume()
         }
-        return text
+    }
+
+    /// Returns once calls have waited for an upload under way `count` times in all.
+    func waitForJoins(_ count: Int) async {
+        guard joins < count else { return }
+        await withCheckedContinuation { continuation in
+            joinWatchers.append((count, continuation))
+        }
     }
 }
