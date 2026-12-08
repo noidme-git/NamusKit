@@ -243,6 +243,6 @@ extension WebSocketConnection {
     }
 
     func note(_ level: LogLevel, _ message: @autoclosure () -> LogMessage) {
-        log.log(level: level, message())
+        log.write(message(), at: level)
     }
 }
