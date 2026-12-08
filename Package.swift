@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "NamusKitWire", targets: ["NamusKitWire"]),
         .library(name: "NamusKitIdentity", targets: ["NamusKitIdentity"]),
         .library(name: "NamusKitAPI", targets: ["NamusKitAPI"]),
+        .library(name: "NamusKitRealtime", targets: ["NamusKitRealtime"]),
         .library(name: "NamusKitSync", targets: ["NamusKitSync"]),
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
@@ -22,6 +23,10 @@ let package = Package(
         .library(name: "NamusKitMedia", targets: ["NamusKitMedia"]),
         .library(name: "NamusKitCalls", targets: ["NamusKitCalls"]),
         .library(name: "NamusKitPurchases", targets: ["NamusKitPurchases"]),
+        .library(name: "NamusKitNotifications", targets: ["NamusKitNotifications"]),
+        .library(name: "NamusKitContacts", targets: ["NamusKitContacts"]),
+        .library(name: "NamusKitSearch", targets: ["NamusKitSearch"]),
+        .library(name: "NamusKitGroups", targets: ["NamusKitGroups"]),
     ],
     targets: [
         // Base layer
@@ -31,11 +36,16 @@ let package = Package(
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Network layer
         .target(name: "NamusKitAPI", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitRealtime", dependencies: ["NamusKitCore", "NamusKitAPI"]),
         .target(name: "NamusKitSync", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitNotifications", dependencies: ["NamusKitCore", "NamusKitWire"]),
+        .target(name: "NamusKitContacts", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
+        .target(name: "NamusKitSearch", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         // Design layer: depends on nothing but Apple's frameworks
-        .target(name: "NamusKitUI"),
+        .target(name: "NamusKitUI", resources: [.process("Resources")]),
 
         // Wave 3
         .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI"]),
@@ -48,15 +58,23 @@ let package = Package(
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
         .testTarget(name: "NamusKitAPITests", dependencies: ["NamusKitAPI"]),
+        .testTarget(name: "NamusKitRealtimeTests", dependencies: ["NamusKitRealtime"]),
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI"]),
-        .testTarget(name: "NamusKitTestingTests", dependencies: ["NamusKitTesting"]),
+        .testTarget(
+            name: "NamusKitTestingTests",
+            dependencies: ["NamusKitTesting", "NamusKitCore", "NamusKitIdentity", "NamusKitAPI"]
+        ),
         .testTarget(name: "NamusKitMessagingTests", dependencies: ["NamusKitMessaging"]),
         .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh"]),
         .testTarget(name: "NamusKitMediaTests", dependencies: ["NamusKitMedia"]),
         .testTarget(name: "NamusKitCallsTests", dependencies: ["NamusKitCalls", "NamusKitCore"]),
         .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases"]),
+        .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications"]),
+        .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
+        .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch"]),
+        .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
     ],
     swiftLanguageModes: [.v6]
 )
