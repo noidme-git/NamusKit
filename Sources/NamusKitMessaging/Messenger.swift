@@ -138,25 +138,15 @@ public actor Messenger {
 
     /// The conversation with `person`, added to the store if it isn't there yet.
     public func conversation(with person: PublicIdentity) async throws -> Conversation {
-        if let existing = try await store.loadConversation(.direct(person.fingerprint)) {
-            return existing
-        }
-        let conversation = Conversation(with: person)
-        try await store.save(conversation)
-        return conversation
+        try await store.loadOrAdd(Conversation(with: person))
     }
 
-    /// Removes a conversation and its messages from this device, and takes what waits to be sent in it out of the
-    /// outbox. Others keep their copies.
+    /// Removes a conversation and its messages from this device, and takes the messages that haven't reached
+    /// everyone out of the outbox. Others keep their copies.
     public func removeConversation(_ id: Conversation.ID) async throws {
-        switch id {
-        case .direct(let person):
-            await outbox.cancelAll(to: person.destination)
-        case .group:
-            for message in try await store.loadUndeliveredMessages(in: id) {
-                for participant in message.deliveryStates.keys {
-                    await outbox.cancel(message.id.rawValue, to: participant.destination)
-                }
+        for message in try await store.loadUndeliveredMessages(in: id) {
+            for participant in message.deliveryStates.keys {
+                await outbox.cancel(message.id.rawValue, to: participant.destination)
             }
         }
         try await store.removeConversation(id)

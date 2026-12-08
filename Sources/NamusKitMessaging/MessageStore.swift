@@ -248,6 +248,15 @@ public actor MessageStore {
         return message
     }
 
+    /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now.
+    func loadOrAdd(_ conversation: Conversation) throws -> Conversation {
+        if let existing = try loadConversation(conversation.id) {
+            return existing
+        }
+        try save(conversation)
+        return conversation
+    }
+
     /// The outgoing messages that haven't reached every participant, oldest first.
     func loadUndeliveredMessages(in conversationID: Conversation.ID? = nil) throws -> [Message] {
         let filter = conversationID.map { Database.Value.text($0.description) } ?? .null

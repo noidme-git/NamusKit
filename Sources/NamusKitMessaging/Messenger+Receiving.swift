@@ -95,7 +95,13 @@ extension Messenger {
             // Checked now, so a change from someone who isn't in the group isn't kept either.
             _ = try await conversationID(for: event, from: sender, creating: false)
             keepPendingChange(event, from: sender, for: target)
-            return .pending
+            // The message may have come while this waited: then whichever takes the kept changes applies them.
+            guard try await store.loadMessage(target) != nil else { return .pending }
+            var received = Received.pending
+            for pending in takePendingChanges(for: target) {
+                received = try await apply(pending.event, from: pending.sender)
+            }
+            return received
         }
         return try await apply(event, from: sender)
     }

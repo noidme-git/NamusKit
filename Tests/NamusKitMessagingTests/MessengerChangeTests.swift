@@ -160,4 +160,16 @@ struct MessengerChangeTests {
 
         #expect(await alice.outbox.state(of: message.id.rawValue, to: ana.fingerprint.hexEncodedString()) == nil)
     }
+
+    @Test func removingTheChatWithAPersonLeavesTheirGroupMessagesQueued() async throws {
+        let alice = try await Person.make(followsOutbox: false)
+        let ana = Identity().publicIdentity
+        let chat = try await alice.messenger.conversation(with: ana)
+        try await alice.store.save(Conversation(group: "team", participants: [ana]))
+        let groupMessage = try await alice.messenger.send(Message.Body(text: "Hi team"), in: .group("team"))
+
+        try await alice.messenger.removeConversation(chat.id)
+
+        #expect(await alice.outbox.state(of: groupMessage.id.rawValue, to: ana.destination) == .queued)
+    }
 }
