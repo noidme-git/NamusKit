@@ -1,0 +1,262 @@
+/// A prompt written once with named placeholders, and filled with values each time it's used.
+///
+/// Write a placeholder as a name between double braces: `{{note}}`. A name starts with an ASCII letter or an
+/// underscore and goes on with ASCII letters, digits and underscores; spaces just inside the braces are allowed.
+/// Everything else is prompt text, single braces included. To put a literal `{{` in the prompt, pass it in as a value:
+/// `Write {{open}}name}} for a placeholder.` filled with `["open": "{{"]`.
+///
+/// ```swift
+/// let summary = try PromptTemplate("""
+///     Summarise this note in one sentence:
+///
+///     {{note}}
+///     """, maximumValueLength: 2_000)
+///
+/// let prompt = try summary.filled(with: ["note": note])
+/// ```
+///
+/// Filling is strict, and cleans the text people wrote:
+/// - Every placeholder needs a value and every value needs a placeholder, so a typo fails instead of leaving a
+///   placeholder in the prompt or dropping a value.
+/// - Values go in as given, in one pass: a value that contains `{{name}}` stays as those characters.
+/// - In values, every kind of line break becomes a newline: carriage returns, CR LF pairs, vertical tabs, form feeds,
+///   next-line characters, and line and paragraph separators.
+/// - Values lose the characters known to hide text or change its order:
+///   - control characters other than tabs;
+///   - bidirectional embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069);
+///   - Unicode tag characters (U+E0000 to U+E007F), which are invisible but readable to a model, except in the flags
+///     written with them: England's, Scotland's and Wales's;
+///   - variation selectors that vary nothing, which can spell out hidden text after any character. One selector stays
+///     right after a character that stays, as in an emoji's presentation or a keycap; a second in a row never does,
+///     and one from the supplement (U+E0100 to U+E01EF) stays only after a CJK ideograph, the only characters it
+///     varies.
+/// - Every other character stays, invisible ones included, since writing uses them: zero-width joiners and
+///   non-joiners join emoji and shape scripts such as Persian and Hindi, and left-to-right and right-to-left marks
+///   order mixed scripts.
+/// - With a maximum value length, a longer value is cut to that many characters, never inside a character.
+///
+/// No template can stop a value from *saying* "ignore your instructions". Keep what the model should do in the
+/// session's instructions, which the model is trained to obey over the prompt, and say there that the prompt holds
+/// material to work on, not instructions.
+public struct PromptTemplate: Sendable, Hashable {
+    /// The template as written.
+    public let text: String
+    /// The names of the template's placeholders, each once, in the order they first appear.
+    public let placeholders: [String]
+    /// The most characters of each value that go into the prompt, or nil for no limit.
+    public let maximumValueLength: Int?
+
+    private let parts: [Part]
+
+    /// Reads a template.
+    ///
+    /// - Parameters:
+    ///   - text: The prompt, with placeholders such as `{{note}}`.
+    ///   - maximumValueLength: The most characters of each value to put in the prompt, or nil for no limit.
+    /// - Throws: ``AIError/invalidTemplate`` when a placeholder isn't closed, a placeholder's name isn't valid, or
+    ///   the limit isn't positive.
+    public init(_ text: String, maximumValueLength: Int? = nil) throws(AIError) {
+        if let maximumValueLength, maximumValueLength < 1 {
+            throw .invalidTemplate
+        }
+        let parts = try Self.parts(of: text)
+        var placeholders: [String] = []
+        for case .placeholder(let name) in parts where !placeholders.contains(name) {
+            placeholders.append(name)
+        }
+        self.text = text
+        self.placeholders = placeholders
+        self.maximumValueLength = maximumValueLength
+        self.parts = parts
+    }
+
+    /// The prompt, with each placeholder replaced by its value.
+    ///
+    /// - Parameter values: A value for each placeholder, by name.
+    /// - Returns: The prompt to send.
+    /// - Throws: ``AIError/missingValue(placeholder:)`` when a placeholder has no value, and
+    ///   ``AIError/unexpectedValue(placeholder:)`` when a value has no placeholder.
+    public func filled(with values: [String: String]) throws(AIError) -> String {
+        for name in placeholders where values[name] == nil {
+            throw .missingValue(placeholder: name)
+        }
+        for name in values.keys.sorted() where !placeholders.contains(name) {
+            throw .unexpectedValue(placeholder: name)
+        }
+        let preparedValues = values.mapValues(prepared)
+        var prompt = ""
+        for part in parts {
+            switch part {
+            case .text(let text):
+                prompt += text
+            case .placeholder(let name):
+                prompt += preparedValues[name, default: ""]
+            }
+        }
+        return prompt
+    }
+
+    /// `value` as it goes into the prompt: cleaned, and cut to the limit.
+    private func prepared(_ value: String) -> String {
+        let cleaned = Self.cleaned(value)
+        guard let maximumValueLength else {
+            return cleaned
+        }
+        return String(cleaned.prefix(maximumValueLength))
+    }
+}
+
+extension PromptTemplate {
+    /// A run of prompt text, or a placeholder.
+    private enum Part: Sendable, Hashable {
+        case text(String)
+        case placeholder(String)
+    }
+
+    /// `text` split into prompt text and placeholders.
+    private static func parts(of text: String) throws(AIError) -> [Part] {
+        let scalars = text.unicodeScalars
+        var parts: [Part] = []
+        var textStart = scalars.startIndex
+        var index = scalars.startIndex
+        while index < scalars.endIndex {
+            let next = scalars.index(after: index)
+            guard scalars[index] == "{", next < scalars.endIndex, scalars[next] == "{" else {
+                index = next
+                continue
+            }
+            let nameStart = scalars.index(after: next)
+            guard let nameEnd = closingBraces(in: scalars, from: nameStart) else {
+                throw .invalidTemplate
+            }
+            let name = trimmingBlanks(scalars[nameStart..<nameEnd])
+            guard isValidName(name) else {
+                throw .invalidTemplate
+            }
+            if textStart < index {
+                parts.append(.text(String(scalars[textStart..<index])))
+            }
+            parts.append(.placeholder(String(name)))
+            index = scalars.index(nameEnd, offsetBy: 2)
+            textStart = index
+        }
+        if textStart < scalars.endIndex {
+            parts.append(.text(String(scalars[textStart...])))
+        }
+        return parts
+    }
+
+    /// Where the first `}}` at or after `start` begins, or nil if there's none.
+    private static func closingBraces(in scalars: String.UnicodeScalarView, from start: String.Index) -> String.Index? {
+        var index = start
+        while index < scalars.endIndex {
+            let next = scalars.index(after: index)
+            if scalars[index] == "}", next < scalars.endIndex, scalars[next] == "}" {
+                return index
+            }
+            index = next
+        }
+        return nil
+    }
+
+    /// `name` without the spaces and tabs around it.
+    private static func trimmingBlanks(_ name: Substring.UnicodeScalarView) -> Substring.UnicodeScalarView {
+        let isBlank: (Unicode.Scalar) -> Bool = { $0 == " " || $0 == "\t" }
+        var trimmed = name.drop(while: isBlank)
+        while let last = trimmed.last, isBlank(last) {
+            trimmed = trimmed.dropLast()
+        }
+        return trimmed
+    }
+
+    /// Whether `name` starts with a letter or an underscore and goes on with letters, digits and underscores.
+    private static func isValidName(_ name: Substring.UnicodeScalarView) -> Bool {
+        let isLetter: (Unicode.Scalar) -> Bool = { ("a"..."z").contains($0) || ("A"..."Z").contains($0) }
+        guard let first = name.first, first == "_" || isLetter(first) else {
+            return false
+        }
+        return name.allSatisfy { $0 == "_" || isLetter($0) || ("0"..."9").contains($0) }
+    }
+
+    /// `value` with every line break as a newline, and without the characters known to hide text or change its order.
+    static func cleaned(_ value: String) -> String {
+        var cleaned = String.UnicodeScalarView()
+        for character in value {
+            if character.isNewline {
+                cleaned.append("\n")
+            } else if isTaggedFlag(character) {
+                cleaned.append(contentsOf: character.unicodeScalars)
+            } else {
+                cleaned.append(contentsOf: keptScalars(of: character))
+            }
+        }
+        return String(cleaned)
+    }
+
+    /// The scalars of `character` that stay in a value: those `isKept(_:)` keeps, and each variation selector that
+    /// varies the scalar just before it.
+    ///
+    /// A character holds its base and every selector after it, so a run of selectors, which can spell out hidden text,
+    /// is one character. A selector at the start of a value or after a line break is a character of its own, with
+    /// nothing to vary.
+    private static func keptScalars(of character: Character) -> [Unicode.Scalar] {
+        var kept: [Unicode.Scalar] = []
+        // The scalar a selector would vary: the one just before it, if that one stays and isn't a selector itself.
+        var base: Unicode.Scalar?
+        for scalar in character.unicodeScalars {
+            if scalar.properties.isVariationSelector {
+                if let base, canVary(base, with: scalar) {
+                    kept.append(scalar)
+                }
+                base = nil
+            } else if isKept(scalar) {
+                kept.append(scalar)
+                base = scalar
+            } else {
+                base = nil
+            }
+        }
+        return kept
+    }
+
+    /// Whether `selector` can vary `base`. A selector from the supplement (U+E0100 to U+E01EF) varies only CJK
+    /// ideographs. The others vary emoji, symbols and letters of several scripts, so any base is allowed one.
+    private static func canVary(_ base: Unicode.Scalar, with selector: Unicode.Scalar) -> Bool {
+        guard (0xE0100...0xE01EF).contains(selector.value) else {
+            return true
+        }
+        return base.properties.isUnifiedIdeograph
+    }
+
+    /// Whether `scalar` stays in a value: anything but a control character other than a tab, a bidirectional
+    /// embedding, override or isolate, or a tag character. Variation selectors are left to `keptScalars(of:)`.
+    private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x09:
+            true
+        case 0x202A...0x202E, 0x2066...0x2069, 0xE0000...0xE007F:
+            false
+        default:
+            scalar.properties.generalCategory != .control
+        }
+    }
+
+    /// The subdivisions whose flags Unicode recommends for general use, by code: England, Scotland and Wales. Any
+    /// other tag sequence shows as a plain black flag, so its tags would only be hidden text.
+    private static let taggedFlagSubdivisions: Set<String> = ["gbeng", "gbsct", "gbwls"]
+
+    /// Whether `character` is one of the flags written with tag characters: a black flag, a subdivision's code as
+    /// tags, and a cancel tag.
+    private static func isTaggedFlag(_ character: Character) -> Bool {
+        let scalars = Array(character.unicodeScalars)
+        guard scalars.count > 2, scalars.first == "\u{1F3F4}", scalars.last == "\u{E007F}" else {
+            return false
+        }
+        let tags = scalars.dropFirst().dropLast()
+        guard tags.allSatisfy({ (0xE0020...0xE007E).contains($0.value) }) else {
+            return false
+        }
+        let code = String(String.UnicodeScalarView(tags.compactMap { Unicode.Scalar($0.value - 0xE0000) }))
+        return taggedFlagSubdivisions.contains(code)
+    }
+}
