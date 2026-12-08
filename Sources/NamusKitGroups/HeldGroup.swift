@@ -63,8 +63,8 @@ struct HeldGroup: Sendable {
         return recipients(of: current.id) != fold.roster.memberIDs
     }
 
-    /// The current epoch's rotation and key, when `member` may seal with it: it's held by exactly the members, and
-    /// this store holds it.
+    /// The current epoch's rotation and key, when messages may be sealed with it: it's held by exactly the members,
+    /// and this store holds it.
     mutating func sealingKey() -> (rotation: Rotation, key: SecretKey)? {
         guard let current = fold.roster.currentRotation, !needsKeyRotation(),
               let key = keyRing.key(for: current.id) else { return nil }
