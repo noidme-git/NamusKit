@@ -54,10 +54,17 @@ private struct Gallery: View {
                 Badge(count: 2)
             }
             ListRow(Text(verbatim: "Wi-Fi"))
-            Banner(title: Text(verbatim: "Offline"), message: Text(verbatim: "Messages send later."), systemImage: "wifi.slash", tone: .warning, onDismiss: {}) {
+            Banner(
+                title: Text(verbatim: "Offline"),
+                message: Text(verbatim: "Messages send later."),
+                systemImage: "wifi.slash",
+                tone: .warning,
+                isPresented: .constant(true)
+            ) {
                 Button { } label: { Text(verbatim: "Settings") }
             }
             Banner(message: Text(verbatim: "Saved"), tone: .success)
+            Banner(message: Text(verbatim: "Hidden"), isPresented: .constant(false))
             TextField(text: .constant("")) { Text(verbatim: "Email") }
                 .fieldSurface(isFocused: true, isInvalid: false)
             Text(verbatim: "Floating")
@@ -65,7 +72,11 @@ private struct Gallery: View {
                 .glassSurface(.regular.tinted().interactive(), in: RoundedRectangle(cornerRadius: CornerRadius.large))
                 .motion(.standard, value: 1)
                 .minimumHitArea()
-            EmptyState(Text(verbatim: "No Messages"), systemImage: "tray", message: Text(verbatim: "New messages appear here.")) {
+            EmptyState(
+                Text(verbatim: "No Messages"),
+                systemImage: "tray",
+                message: Text(verbatim: "New messages appear here.")
+            ) {
                 Button { } label: { Text(verbatim: "Start") }.buttonStyle(.primary)
             }
         }

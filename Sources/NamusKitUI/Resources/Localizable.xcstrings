@@ -2,7 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "%lld+" : {
-      "comment" : "A badge's count when it is larger than the badge shows, such as 99+. The number is the largest count the badge shows.",
+      "comment" : "A badge's count above its maximum, such as 99+.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13,7 +13,7 @@
       }
     },
     "Close" : {
-      "comment" : "The spoken name of the X button that closes or hides a banner.",
+      "comment" : "The spoken name of the X button that closes a banner.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -42,7 +42,7 @@
       }
     },
     "More than %lld" : {
-      "comment" : "What VoiceOver says for a badge whose count is larger than it shows, such as More than 99. The number is the largest count the badge shows.",
+      "comment" : "VoiceOver's reading of a badge's count above its maximum.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

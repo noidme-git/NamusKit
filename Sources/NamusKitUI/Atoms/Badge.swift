@@ -56,11 +56,25 @@ public struct Badge: View {
         case .count(.exact(let count)):
             capsule(Text(count, format: .number))
         case .count(.overflow(let maximum)):
-            capsule(Text("\(maximum)+", bundle: #bundle, comment: "A badge's count when it is larger than the badge shows, such as 99+. The number is the largest count the badge shows."))
-                .accessibilityLabel(Text("More than \(maximum)", bundle: #bundle, comment: "What VoiceOver says for a badge whose count is larger than it shows, such as More than 99. The number is the largest count the badge shows."))
+            capsule(Self.overflow(maximum))
+                .accessibilityLabel(Self.spokenOverflow(maximum))
         case .label(let label):
             capsule(label)
         }
+    }
+
+    /// "99+": the largest count the badge shows, with a plus sign.
+    private static func overflow(_ maximum: Int) -> Text {
+        Text("\(maximum)+", bundle: #bundle, comment: "A badge's count above its maximum, such as 99+.")
+    }
+
+    /// "More than 99": the same for VoiceOver.
+    private static func spokenOverflow(_ maximum: Int) -> Text {
+        Text(
+            "More than \(maximum)",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of a badge's count above its maximum."
+        )
     }
 
     private func capsule(_ text: Text) -> some View {
