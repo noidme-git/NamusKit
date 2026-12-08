@@ -9,7 +9,7 @@ extension Relay {
     }
 
     /// Answers the relay's challenge with one authentication event for each key.
-    func answer(_ challenge: String) {
+    func answerChallenge(_ challenge: String) {
         let credentials = session.withState { $0.credentials }
         guard !credentials.isEmpty else { return }
         var pending: [Event.ID: PublicKey] = [:]

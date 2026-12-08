@@ -83,7 +83,7 @@ extension Relay {
         case .notice(let text):
             noticeContinuation.yield(text)
         case .authenticationChallenge(let challenge):
-            answer(challenge)
+            answerChallenge(challenge)
         }
     }
 
