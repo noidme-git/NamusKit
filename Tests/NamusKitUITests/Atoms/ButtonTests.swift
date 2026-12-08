@@ -23,7 +23,7 @@ struct ButtonColorsTests {
         #expect(byRole.label == byTone.label)
     }
 
-    @Test("A prominent button is the tone's fill and content; a tinted one its surface and text; a plain one its text")
+    @Test("A prominent button is the tone's fill and content, a tinted one its surface and text, a borderless one text")
     func emphasis() {
         let palette = Theme.standard.palette(for: .light)
         let prominent = ButtonColors.colors(.prominent, tone: .success, isEnabled: true, in: palette)
@@ -32,9 +32,9 @@ struct ButtonColorsTests {
         let tinted = ButtonColors.colors(.tinted, tone: .success, isEnabled: true, in: palette)
         #expect(tinted.fill == palette.success.surface)
         #expect(tinted.label == palette.success.text)
-        let plain = ButtonColors.colors(.plain, tone: .success, isEnabled: true, in: palette)
-        #expect(plain.fill == nil)
-        #expect(plain.label == palette.success.text)
+        let borderless = ButtonColors.colors(.borderless, tone: .success, isEnabled: true, in: palette)
+        #expect(borderless.fill == nil)
+        #expect(borderless.label == palette.success.text)
     }
 
     @Test("A disabled button is neutral, whatever its tone", arguments: Tone.allCases)
@@ -42,12 +42,12 @@ struct ButtonColorsTests {
         let palette = Theme.standard.palette(for: .dark)
         for emphasis in ButtonEmphasis.allCases {
             let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: false, in: palette)
-            #expect(colors.fill == (emphasis == .plain ? nil : palette.fill))
+            #expect(colors.fill == (emphasis == .borderless ? nil : palette.fill))
             #expect(colors.label == palette.secondaryText)
         }
     }
 
-    /// A plain button has no fill of its own, so its label must read on whatever surface it sits on.
+    /// A borderless button has no fill of its own, so its label must read on whatever surface it sits on.
     @Test("Every button's label reads on its fill, or on every surface without one", arguments: Appearance.allCases)
     func labelsRead(appearance: Appearance) {
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
@@ -121,19 +121,19 @@ struct IconButtonTests {
 
     @Test("Styles take the button styles' words: in the accent, or on regular glass, unless told otherwise")
     func styles() {
-        #expect(IconButton.Style.plain == .plain(.accent))
+        #expect(IconButton.Style.borderless == .borderless(.accent))
         #expect(IconButton.Style.primary == .primary(.accent))
         #expect(IconButton.Style.secondary == .secondary(.accent))
         #expect(IconButton.Style.glassSurface == .glassSurface(.regular))
         #expect(IconButton.Style.glassSurface != .glassSurface(.clear))
         #expect(IconButton.Style.primary != .primary(.danger))
-        #expect(IconButton.Style.plain != .primary)
+        #expect(IconButton.Style.borderless != .primary)
         #expect(IconButton.Style.primary != .secondary)
     }
 
     @Test("Each style carries the tone it's drawn in, so no tone is set and then ignored")
     func stylesCarryTheirTone() {
-        #expect(IconButton.Style.plain(.warning).kind == .solid(.plain, .warning))
+        #expect(IconButton.Style.borderless(.warning).kind == .solid(.borderless, .warning))
         #expect(IconButton.Style.primary(.success).kind == .solid(.prominent, .success))
         #expect(IconButton.Style.secondary(.danger).kind == .solid(.tinted, .danger))
         #expect(IconButton.Style.glassSurface(.clear.tinted(.danger)).kind == .glassSurface(.clear.tinted(.danger)))

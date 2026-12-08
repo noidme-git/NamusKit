@@ -109,7 +109,7 @@ updates often hands down equal values and nothing below it is drawn again. Build
 
 ### Glass
 
-- ``GlassSurfaceStyle``
+- ``GlassSurface``
 - ``GlassSurfaceButtonStyle``
 
 ### Buttons

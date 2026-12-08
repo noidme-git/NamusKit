@@ -4,12 +4,12 @@ import Testing
 
 struct GlassSurfaceColorsTests {
     /// Regular and clear glass, untinted and tinted with each tone.
-    static let styles: [GlassSurfaceStyle] = [.regular, .clear] + Tone.allCases.flatMap { tone in
-        [GlassSurfaceStyle.regular.tinted(tone), .clear.tinted(tone)]
+    static let styles: [GlassSurface] = [.regular, .clear] + Tone.allCases.flatMap { tone in
+        [GlassSurface.regular.tinted(tone), .clear.tinted(tone)]
     }
 
     /// A mid-grey photo under the black layer of `rendering`.
-    static func photo(under rendering: GlassSurfaceStyle.Rendering) -> SRGBColor {
+    static func photo(under rendering: GlassSurface.Rendering) -> SRGBColor {
         SRGBColor.black.composited(over: 0x808080, opacity: rendering.dimming)
     }
 
@@ -18,7 +18,7 @@ struct GlassSurfaceColorsTests {
     /// photo under clear glass's dimming. `nil` for content that keeps its own colour.
     static func contrast(
         of colors: GlassSurfaceColors<SRGBColor>,
-        on rendering: GlassSurfaceStyle.Rendering,
+        on rendering: GlassSurface.Rendering,
         in palette: Palette<SRGBColor>
     ) -> Double? {
         switch colors.foreground {
@@ -43,7 +43,7 @@ struct GlassSurfaceColorsTests {
                         reduceTransparency: reduceTransparency, contrast: appearance.contrast
                     )
                     let colors = GlassSurfaceColors(
-                        style: style, carrying: kind, rendering: rendering, palette: palette
+                        glass: style, carrying: kind, rendering: rendering, palette: palette
                     )
                     let ratio = Self.contrast(of: colors, on: rendering, in: palette)
                     let drawn = "\(style) carrying \(kind) as \(rendering) in \(appearance): \(colors.foreground)"
@@ -72,8 +72,8 @@ struct GlassSurfaceColorsTests {
     ])
     func destructiveOnClearGlass(appearance: Appearance) {
         let palette = Theme.standard.palette(for: appearance)
-        let rendering = GlassSurfaceStyle.clear.rendering(reduceTransparency: false, contrast: .standard)
-        let colors = GlassSurfaceColors(style: .clear, carrying: .destructive, rendering: rendering, palette: palette)
+        let rendering = GlassSurface.clear.rendering(reduceTransparency: false, contrast: .standard)
+        let colors = GlassSurfaceColors(glass: .clear, carrying: .destructive, rendering: rendering, palette: palette)
         #expect(colors.foreground == .white(opacity: 1))
         #expect(colors.tint == palette.danger.fill)
         let photo = Self.photo(under: rendering)
@@ -85,12 +85,12 @@ struct GlassSurfaceColorsTests {
     func followsTheRendering() {
         let palette = Theme.standard.palette(for: .light)
         func colors(
-            _ style: GlassSurfaceStyle,
+            _ style: GlassSurface,
             reduceTransparency: Bool = false,
             contrast: ColorSchemeContrast = .standard
         ) -> GlassSurfaceColors<SRGBColor> {
             let rendering = style.rendering(reduceTransparency: reduceTransparency, contrast: contrast)
-            return GlassSurfaceColors(style: style, carrying: .destructive, rendering: rendering, palette: palette)
+            return GlassSurfaceColors(glass: style, carrying: .destructive, rendering: rendering, palette: palette)
         }
         // Increase Contrast makes clear glass regular: the danger tint stays, with its content colour.
         #expect(colors(.clear, contrast: .increased).foreground == .palette(palette.danger.onFill))
@@ -112,35 +112,35 @@ struct GlassSurfaceColorsTests {
     func standardContent() {
         let palette = Theme.standard.palette(for: .dark)
         let clear = GlassSurfaceColors(
-            style: .clear.tinted(.warning), carrying: .standard, rendering: .glass(isClear: true, dimming: 0.35),
+            glass: .clear.tinted(.warning), carrying: .standard, rendering: .glass(isClear: true, dimming: 0.35),
             palette: palette
         )
         #expect(clear.foreground == .white(opacity: 1))
         #expect(clear.tint == palette.warning.fill)
         let regular = GlassSurfaceColors(
-            style: .regular, carrying: .standard, rendering: .glass(isClear: false, dimming: 0), palette: palette
+            glass: .regular, carrying: .standard, rendering: .glass(isClear: false, dimming: 0), palette: palette
         )
         #expect(regular.foreground == .own(opacity: 1))
         let tinted = GlassSurfaceColors(
-            style: .regular.tinted(), carrying: .standard, rendering: .glass(isClear: false, dimming: 0),
+            glass: .regular.tinted(), carrying: .standard, rendering: .glass(isClear: false, dimming: 0),
             palette: palette
         )
         #expect(tinted.foreground == .palette(palette.accent.onFill))
-        let solid = GlassSurfaceColors(style: .regular, carrying: .standard, rendering: .solid, palette: palette)
+        let solid = GlassSurfaceColors(glass: .regular, carrying: .standard, rendering: .solid, palette: palette)
         #expect(solid.foreground == .palette(palette.primaryText))
     }
 
     @Test("A disabled control's glass is neutral and still, and its label faded")
     func disabledContent() {
-        let style = GlassSurfaceStyle.regular.tinted(.success).interactive()
+        let style = GlassSurface.regular.tinted(.success).interactive()
         #expect(style.carrying(.disabled).tint == nil)
         #expect(style.carrying(.disabled).isInteractive == false)
         let palette = Theme.standard.palette(for: .light)
-        let solid = GlassSurfaceColors(style: style, carrying: .disabled, rendering: .solid, palette: palette)
+        let solid = GlassSurfaceColors(glass: style, carrying: .disabled, rendering: .solid, palette: palette)
         #expect(solid.solidFill == palette.surface)
         #expect(solid.foreground == .palette(palette.secondaryText))
         let regular = GlassSurfaceColors(
-            style: style, carrying: .disabled, rendering: .glass(isClear: false, dimming: 0), palette: palette
+            glass: style, carrying: .disabled, rendering: .glass(isClear: false, dimming: 0), palette: palette
         )
         #expect(regular.tint == nil)
         #expect(regular.foreground == .own(opacity: GlassSurfaceColors<SRGBColor>.disabledOpacity))
@@ -148,12 +148,12 @@ struct GlassSurfaceColorsTests {
 
     @Test("Destructive content turns tinted and clear glass to danger; untinted regular glass keeps its look")
     func destructiveTint() {
-        #expect(GlassSurfaceStyle.regular.tinted().carrying(.destructive).tint == .danger)
-        #expect(GlassSurfaceStyle.clear.tinted(.success).carrying(.destructive).tint == .danger)
-        #expect(GlassSurfaceStyle.clear.carrying(.destructive).tint == .danger)
-        #expect(GlassSurfaceStyle.regular.carrying(.destructive).tint == nil)
-        #expect(GlassSurfaceStyle.regular.tinted(.success).carrying(.standard).tint == .success)
-        #expect(GlassSurfaceStyle.clear.interactive().carrying(.standard) == .clear.interactive())
+        #expect(GlassSurface.regular.tinted().carrying(.destructive).tint == .danger)
+        #expect(GlassSurface.clear.tinted(.success).carrying(.destructive).tint == .danger)
+        #expect(GlassSurface.clear.carrying(.destructive).tint == .danger)
+        #expect(GlassSurface.regular.carrying(.destructive).tint == nil)
+        #expect(GlassSurface.regular.tinted(.success).carrying(.standard).tint == .success)
+        #expect(GlassSurface.clear.interactive().carrying(.standard) == .clear.interactive())
     }
 
     /// A button's role and state, and what its label is to the glass it sits on.

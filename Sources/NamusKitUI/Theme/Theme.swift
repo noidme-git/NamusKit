@@ -85,7 +85,7 @@ public struct Theme: Sendable, Equatable {
     /// A theme generated from a brand has none; the check is here so an app's own tests can prove it.
     public func contrastFailures() -> [ContrastFailure] {
         Appearance.allCases.flatMap { appearance in
-            palette(for: appearance).contrastFailures(at: appearance.contrast, appearance: appearance)
+            palette(for: appearance).contrastFailures(in: appearance)
         }
     }
 

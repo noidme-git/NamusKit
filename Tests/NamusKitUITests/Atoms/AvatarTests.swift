@@ -71,8 +71,11 @@ struct AvatarTests {
         #expect(colors == AvatarColors(hue: 166, appearance: .light))
     }
 
-    @Test("The sizes run from beside text to the top of a profile")
+    @Test("The sizes run from beside text to the top of a profile, and any diameter is a size")
     func sizes() {
-        #expect([AvatarSize.small, AvatarSize.medium, AvatarSize.large, AvatarSize.xLarge] == [28, 40, 56, 88])
+        let sizes: [AvatarSize] = [.small, .medium, .large, .xLarge]
+        #expect(sizes.map(\.diameter) == [28, 40, 56, 88])
+        #expect(AvatarSize(diameter: 72).diameter == 72)
+        #expect(AvatarSize(diameter: 40) == .medium)
     }
 }

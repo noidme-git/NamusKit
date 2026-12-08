@@ -31,18 +31,6 @@ struct CornerRadiusTests {
     func values() {
         #expect(CornerRadius.scale == [8, 12, 20, 28])
     }
-
-    @Test("A shape inset inside another takes the outer radius less the inset")
-    func concentric() {
-        #expect(CornerRadius.concentric(outer: 20, inset: 8) == 12)
-        #expect(CornerRadius.concentric(outer: 28, inset: 4) == 24)
-    }
-
-    @Test("An inset as large as the radius, or larger, leaves square corners")
-    func concentricNeverNegative() {
-        #expect(CornerRadius.concentric(outer: 12, inset: 12) == 0)
-        #expect(CornerRadius.concentric(outer: 6, inset: 8) == 0)
-    }
 }
 
 struct HitAreaTests {

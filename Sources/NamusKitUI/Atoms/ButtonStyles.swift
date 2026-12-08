@@ -75,11 +75,11 @@ public struct SecondaryButtonStyle: ButtonStyle {
 ///     .buttonStyle(.glassSurface(.regular.tinted()))
 /// ```
 public struct GlassSurfaceButtonStyle: ButtonStyle {
-    private let glass: GlassSurfaceStyle
+    private let glass: GlassSurface
     private let shape: ButtonBorderShape
 
     /// Creates the style on `glass`, in `shape`. The glass reacts to touch while the button is enabled.
-    public init(_ glass: GlassSurfaceStyle = .regular, shape: ButtonBorderShape = .capsule) {
+    public init(_ glass: GlassSurface = .regular, shape: ButtonBorderShape = .capsule) {
         self.glass = glass
         self.shape = shape
     }
@@ -110,8 +110,8 @@ extension ButtonStyle where Self == GlassSurfaceButtonStyle {
         GlassSurfaceButtonStyle()
     }
 
-    /// A button on glass of `style`, such as `.clear` over a photo.
-    public static func glassSurface(_ style: GlassSurfaceStyle) -> GlassSurfaceButtonStyle {
-        GlassSurfaceButtonStyle(style)
+    /// A button on `glass`, such as `.clear` over a photo.
+    public static func glassSurface(_ glass: GlassSurface) -> GlassSurfaceButtonStyle {
+        GlassSurfaceButtonStyle(glass)
     }
 }

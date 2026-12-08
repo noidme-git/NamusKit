@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A foreground colour drawn on a background with less contrast than it needs.
 ///
-/// ``Palette/contrastFailures(at:)`` and ``Theme/contrastFailures()`` return these. Each names the two roles, so a
-/// failing check reads like `secondaryText #8A8A8E on fill #E5E5EA is 2.93:1, needs 4.5:1 (light)`.
+/// ``Palette/contrastFailures(in:)`` and ``Theme/contrastFailures()`` return these. Each names the two roles and the
+/// appearance, so a failing check reads like `secondaryText #8A8A8E on fill #E5E5EA is 2.93:1, needs 4.5:1 (light)`.
 public struct ContrastFailure: Sendable, Hashable, CustomStringConvertible {
     /// The foreground's role, such as `secondaryText` or `accent.onFill`.
     public let foregroundRole: String
@@ -17,18 +17,14 @@ public struct ContrastFailure: Sendable, Hashable, CustomStringConvertible {
     public let ratio: Double
     /// The requirement the pair falls short of.
     public let requirement: ContrastRequirement
-    /// The appearance of the palette, when the failure comes from a theme's check.
-    public let appearance: Appearance?
+    /// The appearance the palette is drawn in.
+    public let appearance: Appearance
 
     /// The failure in words.
     public var description: String {
         let measured = (ratio * 100).rounded(.down) / 100
         let pair = "\(foregroundRole) \(foreground) on \(backgroundRole) \(background)"
-        var text = "\(pair) is \(measured):1, needs \(requirement)"
-        if let appearance {
-            text += " (\(appearance))"
-        }
-        return text
+        return "\(pair) is \(measured):1, needs \(requirement) (\(appearance))"
     }
 }
 
@@ -37,17 +33,14 @@ extension Palette where Value == SRGBColor {
     ///
     /// Every text colour and ``icon`` are checked on every background, surface, fill and tone surface; each tone's
     /// text on the neutral surfaces and its own surface; and each tone's content on its fill. Text needs 4.5:1 and
-    /// ``icon`` 3:1, or 7:1 and 4.5:1 for a palette made for increased contrast.
+    /// ``icon`` 3:1, or 7:1 and 4.5:1 in an appearance with increased contrast.
     ///
-    /// - Parameter contrast: The contrast the palette is meant for.
+    /// - Parameter appearance: The appearance the palette is drawn in: its contrast sets the requirements, and each
+    ///   failure names it.
     /// - Returns: The failing pairs, or an empty array when every pair reads.
-    public func contrastFailures(at contrast: ColorSchemeContrast = .standard) -> [ContrastFailure] {
-        contrastFailures(at: contrast, appearance: nil)
-    }
-
-    func contrastFailures(at contrast: ColorSchemeContrast, appearance: Appearance?) -> [ContrastFailure] {
-        let text: ContrastRequirement = contrast == .increased ? .enhancedText : .text
-        let nonText: ContrastRequirement = contrast == .increased ? .enhancedLargeText : .nonText
+    public func contrastFailures(in appearance: Appearance) -> [ContrastFailure] {
+        let text: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
+        let nonText: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedLargeText : .nonText
         let neutralSurfaces = [
             RoleColor("background", background),
             RoleColor("groupedBackground", groupedBackground),
@@ -99,7 +92,7 @@ private struct ContrastPair {
     }
 
     /// The failure, if the pair reads with less contrast than it needs.
-    func failure(in appearance: Appearance?) -> ContrastFailure? {
+    func failure(in appearance: Appearance) -> ContrastFailure? {
         let ratio = foreground.color.contrastRatio(with: background.color)
         guard !requirement.isMet(by: ratio) else { return nil }
         return ContrastFailure(

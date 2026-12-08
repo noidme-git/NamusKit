@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
-/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: AvatarSize.large)
+/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: .large)
 /// Avatar("Design team", systemImage: "person.3.fill")
 /// ```
 public struct Avatar: View {
@@ -17,7 +17,7 @@ public struct Avatar: View {
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    private let size: CGFloat
+    private let size: AvatarSize
 
     /// Creates an avatar showing `image`, or the initials of `name` until there is one.
     ///
@@ -25,8 +25,8 @@ public struct Avatar: View {
     ///   - name: The person's or group's name: the initials, and what VoiceOver reads.
     ///   - image: A photo, drawn over the initials and filling the circle.
     ///   - colorSeed: What picks the colour; pass a stable identifier when names can change. The name by default.
-    ///   - size: The circle's diameter, in points.
-    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+    ///   - size: How large the circle is.
+    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: AvatarSize = .medium) {
         self.name = name
         self.image = image
         systemImage = nil
@@ -40,8 +40,8 @@ public struct Avatar: View {
     ///   - name: What VoiceOver reads.
     ///   - systemImage: The SF Symbol to show.
     ///   - colorSeed: What picks the colour. The name by default.
-    ///   - size: The circle's diameter, in points.
-    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+    ///   - size: How large the circle is.
+    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: AvatarSize = .medium) {
         self.name = name
         image = nil
         self.systemImage = systemImage
@@ -57,20 +57,21 @@ public struct Avatar: View {
         let appearance = Appearance(colorScheme: colorScheme, contrast: contrast)
         let colors = AvatarColors(seed: colorSeed ?? name, appearance: appearance)
         let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
+        let diameter = size.diameter
         ZStack {
             Circle()
                 .fill(Color(colors.background))
-            AvatarMark(initials: initials, systemImage: systemImage, size: size)
+            AvatarMark(initials: initials, systemImage: systemImage, diameter: diameter)
                 .foregroundStyle(Color(colors.foreground))
             if let image {
                 image
                     .resizable()
                     .scaledToFill()
-                    .frame(width: size, height: size)
+                    .frame(width: diameter, height: diameter)
                     .clipShape(Circle())
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: name))
         .accessibilityAddTraits(.isImage)
@@ -82,32 +83,45 @@ public struct Avatar: View {
 private struct AvatarMark: View {
     let initials: String
     let systemImage: String?
-    let size: CGFloat
+    let diameter: CGFloat
 
     var body: some View {
         if initials.isEmpty {
             Image(systemName: systemImage ?? "person.fill")
-                .font(.system(size: size * 0.42, weight: .semibold))
+                .font(.system(size: diameter * 0.42, weight: .semibold))
         } else {
             Text(verbatim: initials)
-                .font(.system(size: size * 0.4, weight: .semibold))
+                .font(.system(size: diameter * 0.4, weight: .semibold))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .padding(.horizontal, size * 0.1)
+                .padding(.horizontal, diameter * 0.1)
         }
     }
 }
 
-/// Avatar diameters, by where an avatar sits.
-public enum AvatarSize {
+/// How large an avatar is: one of the sizes for where avatars usually sit, or any diameter.
+///
+/// ```swift
+/// Avatar(contact.name, size: .large)
+/// Avatar(contact.name, size: AvatarSize(diameter: 72))
+/// ```
+public struct AvatarSize: Sendable, Hashable {
+    /// The circle's diameter, in points.
+    public var diameter: CGFloat
+
+    /// A size `diameter` points across.
+    public init(diameter: CGFloat) {
+        self.diameter = diameter
+    }
+
     /// 28 points: beside a line of text.
-    public static let small: CGFloat = 28
+    public static let small = AvatarSize(diameter: 28)
     /// 40 points: in a list row.
-    public static let medium: CGFloat = 40
+    public static let medium = AvatarSize(diameter: 40)
     /// 56 points: in a prominent row or a card.
-    public static let large: CGFloat = 56
+    public static let large = AvatarSize(diameter: 56)
     /// 88 points: at the top of a profile.
-    public static let xLarge: CGFloat = 88
+    public static let xLarge = AvatarSize(diameter: 88)
 }
 
 /// An avatar's colours and initials, worked out from its seed and name.

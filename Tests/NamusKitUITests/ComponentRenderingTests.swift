@@ -30,15 +30,15 @@ private struct Gallery: View {
                 IconButton("Share", systemImage: "square.and.arrow.up") { }
                 IconButton("Add", systemImage: "plus", style: .primary) { }
                 IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { }
-                IconButton("Favourite", systemImage: "star.fill", style: .plain(.warning)) { }
+                IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { }
                 IconButton("Close", systemImage: "xmark", style: .glassSurface(.regular.tinted())) { }
                     .disabled(true)
                 IconButton("Remove", systemImage: "trash", style: .glassSurface(.clear), role: .destructive) { }
             }
             HStack {
                 Avatar("Ada Lovelace")
-                Avatar("", size: AvatarSize.small)
-                Avatar("Design team", systemImage: "person.3.fill", size: AvatarSize.large)
+                Avatar("", size: .small)
+                Avatar("Design team", systemImage: "person.3.fill", size: .large)
                 Badge(count: 0)
                 Badge(count: 7)
                 Badge(count: 1_000)

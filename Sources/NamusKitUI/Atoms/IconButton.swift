@@ -4,27 +4,28 @@ import SwiftUI
 ///
 /// The name is required, so the button is never silent to VoiceOver. The circle's size follows `controlSize` and
 /// grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the
-/// words of the kit's button styles, and a destructive role draws any of them in danger, as those styles do.
+/// words of SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those
+/// styles do.
 ///
 /// ```swift
 /// IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
 /// IconButton("Close", systemImage: "xmark", style: .glassSurface(.clear)) { close() }
 /// IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { delete() }
-/// IconButton("Favourite", systemImage: "star.fill", style: .plain(.warning)) { favourite() }
+/// IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { favourite() }
 /// ```
 public struct IconButton: View {
-    /// How an icon button is drawn: ``plain``, ``primary``, ``secondary`` or ``glassSurface``, as the kit's button
-    /// styles are, in the accent or in another tone.
+    /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
+    /// ``secondary`` or ``glassSurface``, as the kit's button styles are; in the accent or in another tone.
     public struct Style: Sendable, Hashable {
         /// What draws the button.
         let kind: IconButtonKind
 
-        /// The symbol alone, in the accent's text colour.
-        public static let plain = Style(kind: .solid(.plain, .accent))
+        /// The symbol alone, in the accent's text colour, as a borderless button draws its label.
+        public static let borderless = Style(kind: .solid(.borderless, .accent))
 
         /// The symbol alone, in `tone`'s text colour.
-        public static func plain(_ tone: Tone) -> Style {
-            Style(kind: .solid(.plain, tone))
+        public static func borderless(_ tone: Tone) -> Style {
+            Style(kind: .solid(.borderless, tone))
         }
 
         /// The symbol on a circle of the accent's fill, as ``PrimaryButtonStyle`` draws a button.
@@ -46,9 +47,9 @@ public struct IconButton: View {
         /// The symbol on a circle of regular glass, as ``GlassSurfaceButtonStyle`` draws a button.
         public static let glassSurface = Style(kind: .glassSurface(.regular))
 
-        /// The symbol on a circle of glass of `style`, such as `.clear` over a photo, or `.regular.tinted()`.
-        public static func glassSurface(_ style: GlassSurfaceStyle) -> Style {
-            Style(kind: .glassSurface(style))
+        /// The symbol on a circle of `glass`, such as `.clear` over a photo, or `.regular.tinted()`.
+        public static func glassSurface(_ glass: GlassSurface) -> Style {
+            Style(kind: .glassSurface(glass))
         }
     }
 
@@ -69,7 +70,7 @@ public struct IconButton: View {
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String,
-        style: Style = .plain,
+        style: Style = .borderless,
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
@@ -81,7 +82,7 @@ public struct IconButton: View {
     public init<Title: StringProtocol>(
         _ title: Title,
         systemImage: String,
-        style: Style = .plain,
+        style: Style = .borderless,
         role: ButtonRole? = nil,
         action: @escaping () -> Void
     ) {
@@ -119,10 +120,10 @@ public struct IconButton: View {
 
 /// What draws an icon button.
 enum IconButtonKind: Sendable, Hashable {
-    /// The symbol in a tone, on its fill or quiet surface, or alone for plain emphasis.
+    /// The symbol in a tone, on its fill or quiet surface, or alone for borderless emphasis.
     case solid(ButtonEmphasis, Tone)
     /// The symbol on a circle of glass.
-    case glassSurface(GlassSurfaceStyle)
+    case glassSurface(GlassSurface)
 }
 
 /// The circle's diameter at each control size, before Dynamic Type.
@@ -189,7 +190,7 @@ private struct IconButtonChrome: View {
                 isEnabled: isEnabled,
                 in: theme.palette
             )
-            let isSettling = configuration.isPressed && emphasis != .plain
+            let isSettling = configuration.isPressed && emphasis != .borderless
             symbol
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: Circle())

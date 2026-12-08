@@ -9,7 +9,7 @@ import SwiftUI
 /// Every colour whose name ends in `Text`, and each tone's ``ToneColors/text``, reads as text on every surface and
 /// fill of its palette, and each tone's ``ToneColors/onFill`` reads on its ``ToneColors/fill``: at WCAG AA (4.5:1),
 /// or AAA (7:1) when Increase Contrast is on. ``icon`` is for marks that aren't words, and meets WCAG's minimum for
-/// them: 3:1, or 4.5:1 with Increase Contrast. ``contrastFailures(at:)`` lists the pairs that don't, for palettes
+/// them: 3:1, or 4.5:1 with Increase Contrast. ``contrastFailures(in:)`` lists the pairs that don't, for palettes
 /// built by hand.
 public struct Palette<Value> {
     /// The background of a plain screen.

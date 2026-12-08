@@ -6,8 +6,8 @@ enum ButtonEmphasis: Hashable, Sendable, CaseIterable {
     case prominent
     /// On the tone's quiet surface: a secondary button.
     case tinted
-    /// No fill: the label alone, in the tone's text colour.
-    case plain
+    /// No fill: the label alone, in the tone's text colour, as a borderless button draws it.
+    case borderless
 }
 
 /// The fill and label colours of a kit button, by its emphasis, tone and state, from any palette: the views read
@@ -18,8 +18,8 @@ enum ButtonColors {
         role == .destructive ? .danger : tone
     }
 
-    /// A button's fill (`nil` for a plain one) and label. Every label reads on its fill, and a plain one on every
-    /// surface. Disabled buttons are neutral.
+    /// A button's fill (`nil` for a borderless one) and label. Every label reads on its fill, and a borderless one on
+    /// every surface. Disabled buttons are neutral.
     static func colors<Value>(
         _ emphasis: ButtonEmphasis,
         tone: Tone,
@@ -27,13 +27,13 @@ enum ButtonColors {
         in palette: Palette<Value>
     ) -> (fill: Value?, label: Value) {
         guard isEnabled else {
-            return (emphasis == .plain ? nil : palette.fill, palette.secondaryText)
+            return (emphasis == .borderless ? nil : palette.fill, palette.secondaryText)
         }
         let colors = palette[tone]
         switch emphasis {
         case .prominent: return (colors.fill, colors.onFill)
         case .tinted: return (colors.surface, colors.text)
-        case .plain: return (nil, colors.text)
+        case .borderless: return (nil, colors.text)
         }
     }
 }
@@ -116,7 +116,7 @@ struct SolidButtonChrome: View {
 /// A button on a glass surface. The surface colours the label for what it draws, from the button's role and state.
 struct GlassButtonChrome: View {
     let configuration: ButtonStyleConfiguration
-    let glass: GlassSurfaceStyle
+    let glass: GlassSurface
     let shape: ButtonBorderShape
 
     @Environment(\.theme) private var theme
