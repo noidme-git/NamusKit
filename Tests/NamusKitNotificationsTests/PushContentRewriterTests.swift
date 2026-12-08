@@ -5,21 +5,27 @@ import Testing
 import UserNotifications
 @testable import NamusKitNotifications
 
-@Suite("Changing pushes in a notification service extension")
-struct PushContentModifierTests {
+@Suite("Rewriting pushes in a notification service extension")
+struct PushContentRewriterTests {
     /// A push as a server sends one: words that name no one, its own sound, and a sealed message in its user info.
-    func makePush(thread: String = "chat-7") -> UNNotificationRequest {
+    func makePush(id: String = "push-1", thread: String = "chat-7") -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = "New message"
         content.threadIdentifier = thread
         content.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: "chime.caf"))
-        content.userInfo = ["aps": ["mutable-content": 1], "sealed": "c2VhbGVk", "chat": "7"]
-        return UNNotificationRequest(identifier: "push-1", content: content, trigger: nil)
+        content.userInfo = [
+            "aps": ["mutable-content": 1],
+            "sealed": "c2VhbGVk",
+            "chat": "7",
+            "mentions": ["ada", "sam"],
+            "unread": 3
+        ]
+        return UNNotificationRequest(identifier: id, content: content, trigger: nil)
     }
 
     @Test func theChangeIsShownAndWhatItLeftAloneStaysAsThePushHadIt() async throws {
         let push = makePush()
-        let modifier = PushContentModifier { push in
+        let rewriter = PushContentRewriter { push in
             var content = push.content
             content.title = "Sam"
             content.body = "Lunch?"
@@ -29,7 +35,7 @@ struct PushContentModifierTests {
         }
         let handed = HandedContent()
 
-        await modifier.begin(push, contentHandler: handed.handler).value
+        await rewriter.begin(push, contentHandler: handed.handler).value
 
         let shown = try #require(handed.only)
         #expect(shown.title == "Sam")
@@ -41,51 +47,71 @@ struct PushContentModifierTests {
         #expect(shown.userInfo["sealed"] == nil)
         #expect(shown.userInfo["sender"] as? String == "sam")
         #expect(shown.userInfo["chat"] as? String == "7")
+        #expect(shown.userInfo["mentions"] as? [String] == ["ada", "sam"])
+    }
+
+    @Test func nestedValuesCanBeChanged() async throws {
+        let rewriter = PushContentRewriter { push in
+            var content = push.content
+            content.userInfo["mentions"] = ["ada"]
+            content.userInfo["thread"] = ["id": "chat-7", "muted": false]
+            return content
+        }
+        let handed = HandedContent()
+
+        await rewriter.begin(makePush(), contentHandler: handed.handler).value
+
+        let shown = try #require(handed.only)
+        #expect(shown.userInfo["mentions"] as? [String] == ["ada"])
+        let thread = try #require(shown.userInfo["thread"] as? [String: Any])
+        #expect(thread["id"] as? String == "chat-7")
+        #expect(thread["muted"] as? Bool == false)
+        #expect(shown.userInfo["aps"] != nil)
     }
 
     @Test func theChangeSeesThePushAsItCame() async throws {
         let seen = Locked<NotificationRequest?>(nil)
-        let modifier = PushContentModifier { push in
+        let rewriter = PushContentRewriter { push in
             seen.set(push)
             return nil
         }
 
-        await modifier.begin(makePush(), contentHandler: HandedContent().handler).value
+        await rewriter.begin(makePush(), contentHandler: HandedContent().handler).value
 
         let push = try #require(seen.current)
         #expect(push.id == "push-1")
         #expect(push.content.title == "New message")
         #expect(push.content.threadIdentifier == "chat-7")
-        #expect(push.content.userInfo == ["sealed": "c2VhbGVk", "chat": "7"])
+        #expect(push.content.userInfo == ["sealed": "c2VhbGVk", "chat": "7", "mentions": ["ada", "sam"], "unread": 3])
     }
 
     @Test func noChangeShowsThePushAsItCame() async throws {
         let push = makePush()
-        let modifier = PushContentModifier { _ in nil }
+        let rewriter = PushContentRewriter { _ in nil }
         let handed = HandedContent()
 
-        await modifier.begin(push, contentHandler: handed.handler).value
+        await rewriter.begin(push, contentHandler: handed.handler).value
 
         #expect(handed.only === push.content)
     }
 
     @Test func aChangeThatFailsShowsThePushAsItCame() async throws {
         let push = makePush()
-        let modifier = PushContentModifier { _ in throw TestFailure() }
+        let rewriter = PushContentRewriter { _ in throw TestFailure() }
         let handed = HandedContent()
 
-        await modifier.begin(push, contentHandler: handed.handler).value
+        await rewriter.begin(push, contentHandler: handed.handler).value
 
         #expect(handed.only === push.content)
     }
 
     @Test func aPushInAMutedThreadIsDeliveredQuietly() async throws {
-        let mutes = MuteList(store: InMemoryKeyValueStore())
-        mutes.mute("chat-7")
-        let modifier = PushContentModifier(mutes: mutes) { _ in nil }
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute("chat-7")
+        let rewriter = PushContentRewriter(mutes: mutes) { _ in nil }
         let handed = HandedContent()
 
-        await modifier.begin(makePush(), contentHandler: handed.handler).value
+        await rewriter.begin(makePush(), contentHandler: handed.handler).value
 
         let shown = try #require(handed.only)
         #expect(shown.sound == nil)
@@ -93,17 +119,57 @@ struct PushContentModifierTests {
         #expect(shown.title == "New message")
     }
 
+    @Test(arguments: [UNNotificationInterruptionLevel.critical, .timeSensitive])
+    func aCriticalOrTimeSensitivePushInAMutedThreadGetsThroughWithItsSound(level: UNNotificationInterruptionLevel)
+        async throws {
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute("chat-7")
+        let rewriter = PushContentRewriter(mutes: mutes) { _ in nil }
+        let push = makePush()
+        let content = try #require(push.content.mutableCopy() as? UNMutableNotificationContent)
+        content.interruptionLevel = level
+        content.sound = .defaultCritical
+        let urgent = UNNotificationRequest(identifier: push.identifier, content: content, trigger: nil)
+        let handed = HandedContent()
+
+        await rewriter.begin(urgent, contentHandler: handed.handler).value
+
+        let shown = try #require(handed.only)
+        #expect(shown.interruptionLevel == level)
+        #expect(shown.sound == UNNotificationSound.defaultCritical)
+    }
+
+    @Test func aMutePolicyCanHoldBackEvenATimeSensitivePushButNeverACriticalOne() async throws {
+        let mutes = MuteList(store: InMemoryFileStore(), policy: MutePolicy { _ in .holdBack })
+        try mutes.mute("chat-7")
+        let rewriter = PushContentRewriter(mutes: mutes) { push in
+            var content = push.content
+            content.interruptionLevel = push.id == "critical" ? .critical : .timeSensitive
+            return content
+        }
+        let critical = HandedContent()
+        let timeSensitive = HandedContent()
+
+        await rewriter.begin(makePush(id: "critical"), contentHandler: critical.handler).value
+        await rewriter.begin(makePush(id: "time-sensitive"), contentHandler: timeSensitive.handler).value
+
+        #expect(critical.only?.interruptionLevel == .critical)
+        #expect(critical.only?.sound != nil)
+        #expect(timeSensitive.only?.interruptionLevel == .passive)
+        #expect(timeSensitive.only?.sound == nil)
+    }
+
     @Test func aChangeIntoAMutedThreadIsDeliveredQuietly() async throws {
-        let mutes = MuteList(store: InMemoryKeyValueStore())
-        mutes.mute("chat-9")
-        let modifier = PushContentModifier(mutes: mutes) { push in
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute("chat-9")
+        let rewriter = PushContentRewriter(mutes: mutes) { push in
             var content = push.content
             content.threadIdentifier = "chat-9"
             return content
         }
         let handed = HandedContent()
 
-        await modifier.begin(makePush(), contentHandler: handed.handler).value
+        await rewriter.begin(makePush(), contentHandler: handed.handler).value
 
         let shown = try #require(handed.only)
         #expect(shown.threadIdentifier == "chat-9")
@@ -114,7 +180,7 @@ struct PushContentModifierTests {
         let push = makePush()
         let (started, start) = AsyncStream<Void>.makeStream()
         let (never, keepWaiting) = AsyncStream<Void>.makeStream()
-        let modifier = PushContentModifier { _ in
+        let rewriter = PushContentRewriter { _ in
             start.yield()
             for await _ in never {}
             _ = keepWaiting
@@ -122,10 +188,10 @@ struct PushContentModifierTests {
         }
         let handed = HandedContent()
 
-        let changing = modifier.begin(push, contentHandler: handed.handler)
+        let changing = rewriter.begin(push, contentHandler: handed.handler)
         var starts = started.makeAsyncIterator()
         _ = await starts.next()
-        modifier.timeWillExpire()
+        rewriter.deliverUnchanged()
         await changing.value
 
         #expect(handed.count == 1)
@@ -133,11 +199,11 @@ struct PushContentModifierTests {
     }
 
     @Test func whenTimeRunsOutAMutedThreadsPushIsStillQuiet() async throws {
-        let mutes = MuteList(store: InMemoryKeyValueStore())
-        mutes.mute("chat-7")
+        let mutes = MuteList(store: InMemoryFileStore())
+        try mutes.mute("chat-7")
         let (started, start) = AsyncStream<Void>.makeStream()
         let (never, keepWaiting) = AsyncStream<Void>.makeStream()
-        let modifier = PushContentModifier(mutes: mutes) { _ in
+        let rewriter = PushContentRewriter(mutes: mutes) { _ in
             start.yield()
             for await _ in never {}
             _ = keepWaiting
@@ -145,10 +211,10 @@ struct PushContentModifierTests {
         }
         let handed = HandedContent()
 
-        let changing = modifier.begin(makePush(), contentHandler: handed.handler)
+        let changing = rewriter.begin(makePush(), contentHandler: handed.handler)
         var starts = started.makeAsyncIterator()
         _ = await starts.next()
-        modifier.timeWillExpire()
+        rewriter.deliverUnchanged()
         await changing.value
 
         #expect(handed.count == 1)
@@ -157,21 +223,21 @@ struct PushContentModifierTests {
     }
 
     @Test func timeRunningOutWithNothingUnderWayDoesNothing() async throws {
-        let modifier = PushContentModifier { _ in nil }
+        let rewriter = PushContentRewriter { _ in nil }
         let handed = HandedContent()
-        await modifier.begin(makePush(), contentHandler: handed.handler).value
+        await rewriter.begin(makePush(), contentHandler: handed.handler).value
 
-        modifier.timeWillExpire()
+        rewriter.deliverUnchanged()
 
         #expect(handed.count == 1)
     }
 }
 
-/// What a modifier handed the system, as the system's content handler receives it.
+/// What a rewriter handed the system, as the system's content handler receives it.
 private final class HandedContent: Sendable {
     private let contents = Mutex<[SystemObject<UNNotificationContent>]>([])
 
-    /// The content handler to give the modifier.
+    /// The content handler to give the rewriter.
     var handler: (UNNotificationContent) -> Void {
         { [self] content in
             contents.withLock { $0.append(SystemObject(content)) }

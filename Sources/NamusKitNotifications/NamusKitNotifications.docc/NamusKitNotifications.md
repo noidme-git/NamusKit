@@ -17,13 +17,16 @@ for it in tests, where it also acts as the person tapping and replying.
   buttons, destructive ones, ones that open the app, and text fields for replies. Actions need the device unlocked
   unless you say otherwise.
 - **Events.** ``Notifier/events`` gives what the person does, in order, and tells the system each one was handled
-  only when the app's loop moves on, so work done from the lock screen finishes before the app may be suspended.
+  only when the app's loop moves on, so work done from the lock screen finishes before the app may be suspended. A
+  ``NotificationHandler`` takes the events of one category instead, so each part of the app handles its own.
 - **Foreground.** A ``PresentationPolicy`` decides how a notification arriving while the app is open is shown, such
   as not at all for the conversation on screen.
-- **Mutes.** A ``MuteList`` mutes threads until a date. The notifier schedules nothing in a muted thread and shows
-  nothing for one in the foreground; a ``PushContentModifier`` delivers its pushes quietly.
-- **Push.** ``PushRegistration`` turns the device token into hex and gives it to your uploader only when it changed.
-- **Notification service extensions.** ``PushContentModifier`` changes a push before it's shown and hands the system
+- **Mutes.** A ``MuteList`` mutes threads until a date, and its ``MutePolicy`` says what a mute does: hold a
+  notification back, deliver it quietly, or let it through. Critical notifications always get through. The notifier
+  and a ``PushContentRewriter`` both follow the policy.
+- **Push.** ``PushRegistration`` turns the device token into hex and gives it to your uploader only when it changed,
+  and asks your server to forget it when the app's data is wiped.
+- **Notification service extensions.** ``PushContentRewriter`` rewrites a push before it's shown and hands the system
   the result exactly once, even when time runs out.
 
 Nothing in the kit is global: make each part once, where the app starts, and pass it on.
@@ -41,7 +44,8 @@ import NamusKitCore
 import NamusKitNotifications
 
 let settings = UserDefaultsKeyValueStore(suiteName: "group.com.example.app")!
-let mutes = MuteList(store: settings)
+let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
+let mutes = MuteList(store: files)
 let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
 ```
 
@@ -70,18 +74,32 @@ for the next one:
 ```swift
 Task {
     for await event in notifier.events {
+        guard case .string(let chat)? = event.notification?.content.userInfo["chat"] else { continue }
         switch event {
-        case .opened(let notification):
-            router.openChat(notification.content.userInfo["chat"])
-        case .action("reply", let notification, let text?):
-            await chats.send(text, toChat: notification.content.userInfo["chat"])
-        case .action("mark-read", let notification, _):
-            await chats.markRead(notification.content.userInfo["chat"])
+        case .opened:
+            router.openChat(chat)
+        case .action("reply", _, let text?):
+            await chats.send(text, toChat: chat)
+        case .action("mark-read", _, _):
+            await chats.markRead(chat)
         default:
             break
         }
     }
 }
+```
+
+One loop listens at a time: a new loop, such as a view's task starting again, replaces the one before, and events
+that arrive while no loop listens wait for the next. A text reply comes exactly as typed, so trim it if your app
+wants to.
+
+To let each part of the app handle its own category, add a handler next to the category instead:
+
+```swift
+registry.add(NotificationHandler(category: "message") { event in
+    await chats.handle(event)
+})
+notifier.setHandlers(registry.entries(of: NotificationHandler.self))
 ```
 
 A push's identifier and user info are whatever its sender wrote: check ``DeliveredNotification/isRemote`` and what it
@@ -118,16 +136,22 @@ notifier.setPresentationPolicy(PresentationPolicy { notification in
 ### Mute a thread
 
 ```swift
-mutes.mute("chat-7", until: .now.addingTimeInterval(8 * 60 * 60))
-mutes.mute("chat-9")              // until it's unmuted
-mutes.unmute("chat-9")
+try mutes.mute("chat-7", until: .now.addingTimeInterval(8 * 60 * 60))
+try mutes.mute("chat-9")              // until it's unmuted
+try mutes.unmute("chat-9")
 ```
+
+``Notifier/schedule(_:id:trigger:)`` returns a ``SchedulingOutcome`` that says whether a mute held a notification
+back. A mute can't silence what the system delivers in the background: a notification that may arrive after the mute
+ends, such as a repeating one, is scheduled as given.
 
 ### Keep the server's push token up to date
 
 ```swift
 let push = PushRegistration(store: settings, log: log) { deviceToken in
     try await api.send(.registerDevice(token: deviceToken))
+} unregister: { deviceToken in
+    try await api.send(.unregisterDevice(token: deviceToken))
 }
 
 func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
@@ -138,21 +162,31 @@ func application(_ application: UIApplication, didRegisterForRemoteNotifications
 ### Erase notifications in a data wipe
 
 ```swift
-notifier.register(into: &registry)   // first: takes everything off the lock screen
+notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
 mutes.register(into: &registry)
-push.register(into: &registry)
+push.register(into: &registry, timeLimit: .seconds(5))   // asks the server to forget the token
 ```
 
 ### Test without the system
 
+Like the system, the in-memory scheduler waits for the app to handle each response, so start a loop over the events
+first, as the app does:
+
 ```swift
 let scheduler = InMemoryNotificationScheduler(answer: .authorized)
 let notifier = Notifier(scheduler: scheduler)
+let replies = Task {
+    for await event in notifier.events {
+        if case .action("reply", _, let text?) = event { return text }
+    }
+    return nil
+}
 
 try await notifier.schedule(message, id: "message-42")
 #expect(scheduler.delivered.map(\.id) == ["message-42"])
 
 await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
+#expect(await replies.value == "On my way")
 ```
 
 ## Topics
@@ -179,6 +213,7 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 
 - ``NotificationEvent``
 - ``NotificationEvents``
+- ``NotificationHandler``
 
 ### The foreground
 
@@ -188,11 +223,13 @@ await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
 ### Mutes
 
 - ``MuteList``
+- ``MutePolicy``
+- ``SchedulingOutcome``
 
 ### Push
 
 - ``PushRegistration``
-- ``PushContentModifier``
+- ``PushContentRewriter``
 
 ### Schedulers
 

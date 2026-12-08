@@ -3,14 +3,15 @@ import NamusKitCore
 import Synchronization
 import UserNotifications
 
-/// Lets a notification service extension change a push before it's shown, and hands the system the result exactly
+/// Lets a notification service extension rewrite a push before it's shown, and hands the system the result exactly
 /// once.
 ///
 /// ```swift
 /// final class NotificationService: UNNotificationServiceExtension {
-///     private let modifier = PushContentModifier(mutes: MuteList(store: sharedSettings)) { push in
+///     private let rewriter = PushContentRewriter(mutes: MuteList(store: sharedFiles)) { push in
+///         guard case .string(let sealed)? = push.content.userInfo["sealed"] else { return nil }
 ///         var content = push.content
-///         content.body = try await inbox.openMessage(sealedAs: push.content.userInfo["sealed"])
+///         content.body = try await inbox.openMessage(sealedAs: sealed)
 ///         return content
 ///     }
 ///
@@ -18,17 +19,17 @@ import UserNotifications
 ///         _ request: UNNotificationRequest,
 ///         withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
 ///     ) {
-///         modifier.modify(request, contentHandler: contentHandler)
+///         rewriter.rewrite(request, contentHandler: contentHandler)
 ///     }
 ///
 ///     override func serviceExtensionTimeWillExpire() {
-///         modifier.timeWillExpire()
+///         rewriter.deliverUnchanged()
 ///     }
 /// }
 /// ```
 ///
 /// Only what your code changes is changed: what it leaves alone, including what this kit can't read, such as the
-/// push's own sound or the nested values in its user info, stays as the push had it. When your code returns nil or
+/// push's own sound or its `aps` dictionary, stays as the push had it. When your code returns nil or
 /// throws, the push shows as it came. When the system's time runs out first, about 30 seconds after the push arrived,
 /// the push shows as it came, and what your code returns later is ignored.
 ///
@@ -37,8 +38,8 @@ import UserNotifications
 /// extension can't stop a push from being shown without an entitlement from Apple. The policy never silences a
 /// critical push, and by default lets a time-sensitive one through. Give the extension's list the same store and
 /// policy as the app's.
-public final class PushContentModifier: Sendable {
-    private let modification: @Sendable (NotificationRequest) async throws -> NotificationContent?
+public final class PushContentRewriter: Sendable {
+    private let rewriting: @Sendable (NotificationRequest) async throws -> NotificationContent?
     private let mutes: MuteList?
     private let log: Log
     private let state = Mutex(State())
@@ -48,34 +49,34 @@ public final class PushContentModifier: Sendable {
         var nextSession = 0
     }
 
-    /// Creates a modifier.
+    /// Creates a rewriter.
     ///
     /// - Parameters:
     ///   - mutes: The threads the person has muted, and what a mute does to their pushes; nil for none.
-    ///   - log: Where the modifier notes failures and timeouts, never any text from a push.
-    ///   - modify: Your change to a push: given the push as it came, it returns the content to show instead, or nil
+    ///   - log: Where the rewriter notes failures and timeouts, never any text from a push.
+    ///   - rewrite: Your change to a push: given the push as it came, it returns the content to show instead, or nil
     ///     to show it as it came.
     public init(
         mutes: MuteList? = nil,
         log: Log = .disabled,
-        modify: @escaping @Sendable (_ push: NotificationRequest) async throws -> NotificationContent?
+        rewrite: @escaping @Sendable (_ push: NotificationRequest) async throws -> NotificationContent?
     ) {
         var log = log
         log.category = "push-content"
-        self.modification = modify
+        self.rewriting = rewrite
         self.mutes = mutes
         self.log = log
     }
 
-    /// Changes a push and gives the result to `contentHandler`, once. Call it from the extension's
+    /// Rewrites a push and gives the result to `contentHandler`, once. Call it from the extension's
     /// `didReceive(_:withContentHandler:)`.
-    public func modify(_ request: UNNotificationRequest, contentHandler: @escaping (UNNotificationContent) -> Void) {
+    public func rewrite(_ request: UNNotificationRequest, contentHandler: @escaping (UNNotificationContent) -> Void) {
         begin(request, contentHandler: contentHandler)
     }
 
-    /// Shows every push still being changed as it came. Call it from the extension's
-    /// `serviceExtensionTimeWillExpire()`.
-    public func timeWillExpire() {
+    /// Delivers every push still being rewritten as it came, quietly when its thread is muted. Call it from the
+    /// extension's `serviceExtensionTimeWillExpire()`.
+    public func deliverUnchanged() {
         let expiring = state.withLock { state in
             defer { state.sessions = [:] }
             return Array(state.sessions.values)
@@ -88,7 +89,7 @@ public final class PushContentModifier: Sendable {
         }
     }
 
-    /// Starts changing a push, and returns the task doing it.
+    /// Starts rewriting a push, and returns the task doing it.
     @discardableResult
     func begin(
         _ request: UNNotificationRequest,
@@ -106,10 +107,10 @@ public final class PushContentModifier: Sendable {
             state.sessions[state.nextSession] = session
             return state.nextSession
         }
-        let task = Task { [modification, log] in
+        let task = Task { [rewriting, log] in
             let changed: NotificationContent?
             do {
-                changed = try await modification(push)
+                changed = try await rewriting(push)
             } catch {
                 log.warning("Showed a push as it came: changing it failed with \(error)")
                 changed = nil
