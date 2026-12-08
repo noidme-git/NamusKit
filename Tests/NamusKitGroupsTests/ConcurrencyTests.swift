@@ -41,6 +41,23 @@ struct ConcurrencyTests {
         #expect(result.rotations.isEmpty)
     }
 
+    @Test("A leave stays in effect when the removal that cancelled it is cancelled in turn")
+    func leaveSurvivesCascadingCancellations() throws {
+        let start = try openingRecords()
+        let juniorRemovesMember = try Records.make(
+            .remove(member.member.id), by: junior.identity, after: [start[2]], at: 10_000
+        )
+        let memberLeaves = try Records.make(.leave, by: member.identity, after: [start[2]], at: 11_000)
+        let seniorRemovesJunior = try Records.make(
+            .remove(junior.member.id), by: senior.identity, after: [start[2]], at: 12_000
+        )
+        let result = try fold(of: start + [juniorRemovesMember, memberLeaves, seniorRemovesJunior])
+
+        #expect(!result.appliedIDs.contains(juniorRemovesMember.id))
+        #expect(result.appliedIDs.isSuperset(of: [memberLeaves.id, seniorRemovesJunior.id]))
+        #expect(result.roster.memberIDs == [creator.fingerprint, senior.member.id])
+    }
+
     @Test("A removed member's records that the removal followed stay in effect")
     func removalKeepsWhatItFollowed() throws {
         let start = try openingRecords()

@@ -3,13 +3,14 @@ import NamusKitIdentity
 import NamusKitWire
 
 /// The layout of a delivery: the records of one group's changes, and keys for the epochs its recipient may read,
-/// sealed to the recipient.
+/// signed by its sender and sealed to its recipient.
 ///
 /// Before sealing: a format-version byte (1), the group's 32-byte identifier, the number of records as an unsigned
 /// LEB128 varint, each record as its length in an unsigned LEB128 varint followed by its bytes, then the number of
 /// keys as an unsigned LEB128 varint, each key as its rotation record's 32-byte identifier followed by the key's 32
-/// bytes. The whole is sealed to the recipient's public agreement key (``PublicAgreementKey/seal(_:authenticating:)``)
-/// with the associated data `group-delivery-v1`.
+/// bytes. The whole is sealed from the sender's identity to the recipient's with the Identity kit's
+/// ``Identity/seal(_:to:authenticating:)``, with the associated data `group-delivery-v1`, so the recipient learns who
+/// sent it and nobody else does.
 enum DeliveryFormat {
     /// The format version this kit writes and reads.
     static let version: UInt8 = 1
@@ -28,29 +29,34 @@ enum DeliveryFormat {
         let keys: [EpochKey]
     }
 
-    /// `contents` sealed to `recipient`.
+    /// `contents` signed by `sender` and sealed to `recipient`.
     ///
-    /// - Throws: The Identity kit's error if CryptoKit can't seal, which isn't expected.
-    static func seal(_ contents: Contents, to recipient: PublicIdentity) throws -> Delivery {
-        let sealed = try recipient.agreementKey.seal(encode(contents), authenticating: associatedData)
+    /// - Throws: The Identity kit's error if CryptoKit can't sign or seal, which isn't expected.
+    static func seal(_ contents: Contents, from sender: Identity, to recipient: PublicIdentity) throws -> Delivery {
+        let sealed = try sender.seal(encode(contents), to: recipient, authenticating: associatedData)
         return Delivery(recipient: recipient, data: sealed)
     }
 
-    /// What `data`, sealed to `identity`, carries.
+    /// What `data`, sealed to `identity`, carries, and who sealed it.
     ///
-    /// - Throws: ``GroupsError/authenticationFailed`` if it wasn't sealed to `identity` or was changed,
-    ///   ``GroupsError/unsupportedVersion`` for another format version, and ``GroupsError/malformedData`` if it doesn't
-    ///   parse.
-    static func open(_ data: Data, with identity: Identity) throws(GroupsError) -> Contents {
-        let bytes: Data
+    /// - Throws: ``GroupsError/authenticationFailed`` if it wasn't sealed to `identity`, was changed, or its sender's
+    ///   signature doesn't check out; ``GroupsError/unsupportedVersion`` for another format version; and
+    ///   ``GroupsError/malformedData`` if it doesn't parse.
+    static func open(
+        _ data: Data,
+        with identity: Identity
+    ) throws(GroupsError) -> (contents: Contents, sender: PublicIdentity) {
+        let opened: (message: Data, sender: PublicIdentity)
         do {
-            bytes = try identity.agreementKey.open(data, authenticating: associatedData)
-        } catch IdentityError.malformedSealedData {
+            opened = try identity.open(data, authenticating: associatedData)
+        } catch .malformedSealedData {
             throw .malformedData
+        } catch .unsupportedVersion {
+            throw .unsupportedVersion
         } catch {
             throw .authenticationFailed
         }
-        return try decode(bytes)
+        return (try decode(opened.message), opened.sender)
     }
 
     /// The bytes of `contents`, before sealing.
@@ -60,8 +66,7 @@ enum DeliveryFormat {
         writer.write(contents.groupID.rawRepresentation)
         writer.writeLEB128(UInt64(contents.records.count))
         for record in contents.records {
-            writer.writeLEB128(UInt64(record.count))
-            writer.write(record)
+            writeLengthPrefixed(record, to: &writer)
         }
         writer.writeLEB128(UInt64(contents.keys.count))
         for epochKey in contents.keys {
@@ -85,9 +90,9 @@ enum DeliveryFormat {
             guard recordCount <= UInt64(reader.remainingByteCount) else { throw GroupsError.malformedData }
             var records: [Data] = []
             for _ in 0 ..< recordCount {
-                let length = try reader.readLEB128(UInt64.self)
-                guard length <= UInt64(RecordFormat.maximumByteCount) else { throw GroupsError.malformedData }
-                records.append(try reader.readBytes(count: Int(length)))
+                let record = try reader.readBytes(lengthPrefix: .leb128)
+                guard record.count <= RecordFormat.maximumByteCount else { throw GroupsError.malformedData }
+                records.append(record)
             }
             let keyCount = try reader.readLEB128(UInt64.self)
             guard keyCount <= UInt64(maximumKeyCount) else { throw GroupsError.malformedData }
@@ -105,6 +110,15 @@ enum DeliveryFormat {
             throw error
         } catch {
             throw .malformedData
+        }
+    }
+
+    /// Writes `bytes` after their length as an unsigned LEB128 varint.
+    static func writeLengthPrefixed(_ bytes: Data, to writer: inout ByteWriter) {
+        do {
+            try writer.write(bytes, lengthPrefix: .leb128)
+        } catch {
+            preconditionFailure("A LEB128 varint holds any length a Data can have")
         }
     }
 }

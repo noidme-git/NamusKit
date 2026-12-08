@@ -33,6 +33,19 @@ struct KeyRetentionTests {
         #expect(all.retainedRotations(in: fold, at: 10_000) == Set(rotations.map(\.id)))
     }
 
+    @Test("Lifetimes run from when the store learned of the next epoch, not from the dates records carry")
+    func earlierKeysExpireByLearningDates() throws {
+        let (fold, rotations) = try rotations(2)
+        let retention = KeyRetention(maximumPreviousEpochs: 5, previousEpochLifetimeMilliseconds: 10_000)
+        // Epoch 2's record says 3 seconds; the store learned of it at 50 seconds.
+        let learned = [rotations[0].id: 50_000, rotations[1].id: 50_000] as [RecordID: Int64]
+
+        #expect(retention.retainedRotations(in: fold, learned: learned, at: 59_999) == Set(rotations.map(\.id)))
+        #expect(retention.retainedRotations(in: fold, learned: learned, at: 60_000) == [rotations[1].id])
+        // A rotation the store hasn't noted counts as learned now.
+        #expect(retention.retainedRotations(in: fold, learned: [:], at: 1_000_000) == Set(rotations.map(\.id)))
+    }
+
     @Test("An earlier epoch's key goes a lifetime after the next epoch began; the current one stays")
     func earlierKeysExpire() throws {
         let (fold, rotations) = try rotations(3)
@@ -75,6 +88,7 @@ struct KeyRetentionTests {
 
         #expect(KeyRetention(maximumPreviousEpochs: 3, previousEpochLifetimeMilliseconds: 1).retainedRotations(
             in: result,
+            learned: [:],
             at: 0
         ).isEmpty)
     }
@@ -86,5 +100,13 @@ struct KeyRetentionTests {
         #expect(GroupStore.Limits.milliseconds(in: .microseconds(999)) == 0)
         #expect(GroupStore.Limits.milliseconds(in: .seconds(Int64.max)) == .max)
         #expect(GroupStore.Limits().keyRetention.previousEpochLifetimeMilliseconds == 7 * 24 * 60 * 60 * 1_000)
+    }
+}
+
+extension KeyRetention {
+    /// The rotations kept at `milliseconds` by a store that learned of each rotation as it was made: at its record's
+    /// date.
+    func retainedRotations(in fold: Fold, at milliseconds: Int64) -> Set<RecordID> {
+        retainedRotations(in: fold, learned: fold.rotations.mapValues(\.milliseconds), at: milliseconds)
     }
 }

@@ -38,14 +38,14 @@ struct Device {
     let secrets: InMemorySecretStore
     let clock: TestClock
     let limits: GroupStore.Limits
-    let acceptsInvitation: @Sendable (PublicIdentity) -> Bool
+    let log: Log
     let store: GroupStore
 
     /// A new device with a new identity.
     init(
         clock: TestClock,
         limits: GroupStore.Limits = GroupStore.Limits(),
-        acceptsInvitation: @escaping @Sendable (PublicIdentity) -> Bool = { _ in true }
+        log: Log = .disabled
     ) {
         self.init(
             identity: Identity(),
@@ -53,7 +53,7 @@ struct Device {
             secrets: InMemorySecretStore(),
             clock: clock,
             limits: limits,
-            acceptsInvitation: acceptsInvitation
+            log: log
         )
     }
 
@@ -63,20 +63,20 @@ struct Device {
         secrets: InMemorySecretStore,
         clock: TestClock,
         limits: GroupStore.Limits,
-        acceptsInvitation: @escaping @Sendable (PublicIdentity) -> Bool
+        log: Log
     ) {
         self.identity = identity
         self.files = files
         self.secrets = secrets
         self.clock = clock
         self.limits = limits
-        self.acceptsInvitation = acceptsInvitation
+        self.log = log
         store = GroupStore(
             identity: identity,
             files: files,
             secrets: secrets,
             limits: limits,
-            acceptsInvitation: acceptsInvitation,
+            log: log,
             now: clock.reading
         )
     }
@@ -89,7 +89,7 @@ struct Device {
             secrets: secrets,
             clock: clock,
             limits: limits,
-            acceptsInvitation: acceptsInvitation
+            log: log
         )
     }
 
@@ -104,15 +104,26 @@ struct Device {
     }
 }
 
-/// Delivers each of `report`'s deliveries to the device it's for, and returns what each device's store reported.
+/// Delivers each of `report`'s deliveries to the device it's for, accepting any invitation, and returns what each
+/// device's store reported.
 @discardableResult
 func deliver(_ report: GroupStore.Report, to devices: [Device]) async throws -> [Fingerprint: GroupStore.Report] {
     var reports: [Fingerprint: GroupStore.Report] = [:]
     for delivery in report.deliveries {
         guard let device = devices.first(where: { $0.id == delivery.recipient.fingerprint }) else { continue }
-        reports[device.id] = try await device.store.receive(delivery.data)
+        reports[device.id] = try await device.receiveAccepting(delivery.data)
     }
     return reports
+}
+
+extension Device {
+    /// Receives `data`, and accepts it when it's an invitation.
+    @discardableResult
+    func receiveAccepting(_ data: Data) async throws -> GroupStore.Report {
+        let report = try await store.receive(data)
+        guard let invitation = report.invitation else { return report }
+        return try await store.accept(invitation)
+    }
 }
 
 /// Delivers `report`'s deliveries, then those of every report they lead to, until nothing is left to deliver.
@@ -193,7 +204,7 @@ enum Records {
 /// The history that starts with `records[0]` and holds the rest.
 func history(of records: [Record]) throws -> History {
     var history = try History(genesis: try #require(records.first))
-    history.insert(records.dropFirst(), maximumPendingCount: 1_000)
+    history.insert(records.dropFirst(), waitingLimit: .generous)
     return history
 }
 
@@ -206,4 +217,14 @@ func fold(of records: [Record]) throws -> Fold {
 func newMember(_ role: Role = .member) -> (identity: Identity, member: Member) {
     let identity = Identity()
     return (identity, Member(identity: identity.publicIdentity, role: role))
+}
+
+extension WaitingLimit {
+    /// Room for every record a test makes.
+    static let generous = WaitingLimit(count: 1_000, byteCount: 100_000_000)
+
+    /// Room for `count` records of any size.
+    static func records(_ count: Int) -> WaitingLimit {
+        WaitingLimit(count: count, byteCount: 100_000_000)
+    }
 }

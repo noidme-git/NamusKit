@@ -4,7 +4,9 @@ import NamusKitIdentity
 /// A group as its members' records add up to: its name, who's in it, and the current epoch.
 ///
 /// Every member's device computes the same state from the same records, whatever order they arrived in. A state is a
-/// value: ask the ``GroupStore`` again, or follow ``GroupStore/updates()``, to see changes.
+/// value: ask the ``GroupStore`` again, or follow ``GroupStore/updates()``, to see changes. Two states are equal when
+/// everything they show is: their identifier, name, members, admins in rank order, creator, creation date and epoch, so
+/// equal states always allow the same changes.
 public struct GroupState: Sendable, Hashable, Identifiable {
     /// The most members a group may have.
     public static let maximumMemberCount = 1_000
@@ -21,6 +23,9 @@ public struct GroupState: Sendable, Hashable, Identifiable {
 
     /// The members, in the order they joined; the creator first while they're in it.
     public let members: [Member]
+
+    /// The admins in rank order: each became an admin before those after them, and removes or demotes only those.
+    public let admins: [Member]
 
     /// The fingerprint of the member who created the group, who may have left it since.
     public let creator: Fingerprint
@@ -57,6 +62,10 @@ public struct GroupState: Sendable, Hashable, Identifiable {
         members = roster.seats
             .sorted { $0.value.joined < $1.value.joined }
             .map { Member(identity: $0.value.identity, role: $0.value.role) }
+        admins = roster.seats
+            .compactMap { _, seat in seat.adminSince.map { (seat, $0) } }
+            .sorted { $0.1 < $1.1 }
+            .map { Member(identity: $0.0.identity, role: .admin) }
         creator = roster.creator ?? Self.unknownCreator
         creationDate = Date(timeIntervalSince1970: TimeInterval(roster.creationMilliseconds) / 1_000)
         self.epoch = epoch ?? roster.currentRotation?.epoch ?? 0
@@ -67,14 +76,30 @@ public struct GroupState: Sendable, Hashable, Identifiable {
         roster.seats[id].map { Member(identity: $0.identity, role: $0.role) }
     }
 
-    /// Whether the group's rules let `author` make `change` now: for example, whether to show a button that removes a
+    /// Whether the group's rules let `author` make `edit` now: for example, whether to show a button that removes a
     /// member.
     ///
-    /// The rules are the ones every member's device applies to the change's record. Creating a group is never allowed
-    /// here: it's not a change to an existing group.
-    public func allows(_ change: Change.Kind, by author: Fingerprint) -> Bool {
-        guard let body = Record.Body(change) else { return false }
-        return (try? roster.check(body, by: author)) != nil
+    /// The rules are the ones every member's device applies to the change's record.
+    public func allows(_ edit: Change.Edit, by author: Fingerprint) -> Bool {
+        (try? roster.check(Record.Body(edit), by: author)) != nil
+    }
+
+    /// Whether two states show the same group: the same identifier, name, members, admins in rank order, creator,
+    /// creation date and epoch.
+    public static func == (lhs: GroupState, rhs: GroupState) -> Bool {
+        lhs.id == rhs.id && lhs.name == rhs.name && lhs.members == rhs.members && lhs.admins == rhs.admins
+            && lhs.creator == rhs.creator && lhs.creationDate == rhs.creationDate && lhs.epoch == rhs.epoch
+    }
+
+    /// Hashes what ``==(_:_:)`` compares.
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(name)
+        hasher.combine(members)
+        hasher.combine(admins)
+        hasher.combine(creator)
+        hasher.combine(creationDate)
+        hasher.combine(epoch)
     }
 
     /// Stands in for a creator before a creation is applied, which a state never shows.
@@ -87,10 +112,10 @@ public struct GroupState: Sendable, Hashable, Identifiable {
 }
 
 extension Record.Body {
-    /// The body of a record that makes `change`, with its name cleaned; nil for a creation, which only the store makes.
-    init?(_ change: Change.Kind) {
-        switch change {
-        case .create: return nil
+    /// The body of a record that makes `edit`, with its name cleaned. A rotation's epoch and commitment are
+    /// placeholders: the rules don't look at them, and the store fills them in when it rotates.
+    init(_ edit: Change.Edit) {
+        switch edit {
         case .add(let identity, let role): self = .add(identity, role)
         case .remove(let target): self = .remove(target)
         case .promote(let target): self = .promote(target)

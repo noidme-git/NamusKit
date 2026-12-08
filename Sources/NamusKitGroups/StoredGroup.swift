@@ -4,11 +4,13 @@ import NamusKitWire
 
 /// How a ``GroupStore`` keeps a group: its history in a file, and its keys in the secret store.
 ///
-/// The file is a format version as an unsigned LEB128 varint (1), then the group's 32-byte identifier, the records that
-/// joined in the history's order and then the records still waiting, each list as a count followed by each record's
-/// length and bytes, counts and lengths unsigned LEB128 varints. The keys are a format-version byte (1), then the held
-/// keys and the keys still waiting, each list as a count followed by each key's rotation identifier and the key, 32
-/// bytes each.
+/// Both start with Wire's versioned envelope: the format version as an unsigned LEB128 varint (1). Counts and lengths
+/// are unsigned LEB128 varints. The file then holds the group's 32-byte identifier, the records that joined in the
+/// history's order and then the records still waiting, each list a count followed by each record's length and bytes.
+/// The keys then hold four lists, each a count followed by its entries: the held keys (a rotation identifier and the
+/// key, 32 bytes each), the keys still waiting (the same), when the store learned of each rotation in effect (a
+/// rotation identifier and milliseconds since 1970 as eight big-endian bytes), and the keys it dropped (a rotation
+/// identifier and the key's 16-byte ``KeyID``).
 enum StoredGroup {
     /// The versions of the stored formats.
     enum Version: UInt8, Sendable {
@@ -16,7 +18,7 @@ enum StoredGroup {
         case first = 1
     }
 
-    /// The envelope that labels the file with its version.
+    /// The envelope that labels both stored formats with their version.
     static let envelope = EnvelopeFormat<Version>()
 
     // MARK: History
@@ -27,11 +29,7 @@ enum StoredGroup {
         writer.write(history.groupID.rawRepresentation)
         write(history.orderedRecords.map(\.bytes), to: &writer)
         write(history.pending.map(\.bytes), to: &writer)
-        do {
-            return try envelope.encode(writer.data, version: .first)
-        } catch {
-            preconditionFailure("Version 1 fits a LEB128 varint")
-        }
+        return seal(writer.data)
     }
 
     /// The history in a file's bytes.
@@ -39,18 +37,12 @@ enum StoredGroup {
     /// - Parameters:
     ///   - data: The file's bytes.
     ///   - groupID: The group the file is named after.
-    ///   - maximumPendingCount: The most records that may wait.
+    ///   - waitingLimit: How many records may wait.
     /// - Throws: ``GroupsError/unsupportedVersion`` if a newer version of this kit wrote it, and
     ///   ``GroupsError/malformedStoredData`` if it doesn't parse or holds another group.
-    static func decodeHistory(_ data: Data, groupID: GroupID, maximumPendingCount: Int) throws(GroupsError) -> History {
-        let contents: VersionedEnvelope<Version>
-        do {
-            contents = try envelope.decode(data)
-        } catch {
-            throw .malformedStoredData
-        }
-        guard case .known(.first, let payload) = contents else { throw .unsupportedVersion }
-        var reader = ByteReader(payload)
+    static func decodeHistory(_ data: Data, groupID: GroupID, waitingLimit: WaitingLimit) throws(GroupsError)
+        -> History {
+        var reader = try open(data)
         let joined: [Record]
         let waiting: [Record]
         do {
@@ -67,8 +59,8 @@ enum StoredGroup {
               var history = try? History(genesis: genesis) else {
             throw .malformedStoredData
         }
-        history.insert(joined.dropFirst(), maximumPendingCount: maximumPendingCount, isTrusted: true)
-        history.insert(waiting, maximumPendingCount: maximumPendingCount)
+        history.insert(joined.dropFirst(), waitingLimit: waitingLimit, isTrusted: true)
+        history.insert(waiting, waitingLimit: waitingLimit)
         return history
     }
 
@@ -77,13 +69,22 @@ enum StoredGroup {
     /// The secret's bytes for `keyRing`.
     static func encode(_ keyRing: KeyRing) -> Data {
         var writer = ByteWriter()
-        writer.write(Version.first.rawValue)
         let held = keyRing.keys
             .map { EpochKey(rotation: $0.key, key: $0.value) }
             .sorted { $0.rotation < $1.rotation }
         write(held, to: &writer)
         write(keyRing.pending, to: &writer)
-        return writer.data
+        writer.writeLEB128(UInt64(keyRing.learned.count))
+        for (rotation, milliseconds) in keyRing.learned.sorted(by: { $0.key < $1.key }) {
+            writer.write(rotation.rawRepresentation)
+            writer.write(milliseconds)
+        }
+        writer.writeLEB128(UInt64(keyRing.dropped.count))
+        for (rotation, keyID) in keyRing.dropped.sorted(by: { $0.key < $1.key }) {
+            writer.write(rotation.rawRepresentation)
+            writer.write(keyID.rawRepresentation)
+        }
+        return seal(writer.data)
     }
 
     /// The key ring in a secret's bytes.
@@ -91,21 +92,59 @@ enum StoredGroup {
     /// - Throws: ``GroupsError/unsupportedVersion`` if a newer version of this kit wrote it, and
     ///   ``GroupsError/malformedStoredData`` if it doesn't parse.
     static func decodeKeyRing(_ data: Data) throws(GroupsError) -> KeyRing {
-        var reader = ByteReader(data)
+        var reader = try open(data)
         do {
-            guard try reader.read(UInt8.self) == Version.first.rawValue else { throw GroupsError.unsupportedVersion }
             let held = try readKeys(from: &reader)
             let pending = try readKeys(from: &reader)
+            var learned: [RecordID: Int64] = [:]
+            for _ in 0 ..< (try readCount(from: &reader, entryByteCount: RecordID.byteCount + 8)) {
+                let rotation = try readRotation(from: &reader)
+                learned[rotation] = try reader.read(Int64.self)
+            }
+            var dropped: [RecordID: KeyID] = [:]
+            for _ in 0 ..< (try readCount(from: &reader, entryByteCount: RecordID.byteCount + KeyID.byteCount)) {
+                let rotation = try readRotation(from: &reader)
+                guard let keyID = KeyID(rawRepresentation: try reader.readBytes(count: KeyID.byteCount)) else {
+                    throw GroupsError.malformedStoredData
+                }
+                dropped[rotation] = keyID
+            }
             try reader.expectEnd()
             return KeyRing(
                 keys: Dictionary(held.map { ($0.rotation, $0.key) }, uniquingKeysWith: { first, _ in first }),
-                pending: pending
+                pending: pending,
+                learned: learned,
+                dropped: dropped
             )
-        } catch GroupsError.unsupportedVersion {
-            throw .unsupportedVersion
         } catch {
             throw .malformedStoredData
         }
+    }
+
+    // MARK: Envelope
+
+    /// `payload` in the envelope of the current version.
+    private static func seal(_ payload: Data) -> Data {
+        do {
+            return try envelope.encode(payload, version: .first)
+        } catch {
+            preconditionFailure("Version 1 fits a LEB128 varint")
+        }
+    }
+
+    /// A reader of the payload in `data`'s envelope.
+    ///
+    /// - Throws: ``GroupsError/unsupportedVersion`` for a version this kit doesn't read, and
+    ///   ``GroupsError/malformedStoredData`` when there's no envelope.
+    private static func open(_ data: Data) throws(GroupsError) -> ByteReader {
+        let contents: VersionedEnvelope<Version>
+        do {
+            contents = try envelope.decode(data)
+        } catch {
+            throw .malformedStoredData
+        }
+        guard case .known(.first, let payload) = contents else { throw .unsupportedVersion }
+        return ByteReader(payload)
     }
 
     // MARK: Lists
@@ -114,20 +153,16 @@ enum StoredGroup {
     private static func write(_ records: [Data], to writer: inout ByteWriter) {
         writer.writeLEB128(UInt64(records.count))
         for record in records {
-            writer.writeLEB128(UInt64(record.count))
-            writer.write(record)
+            DeliveryFormat.writeLengthPrefixed(record, to: &writer)
         }
     }
 
     /// Reads a list `write(_:to:)` wrote.
     private static func readRecords(from reader: inout ByteReader) throws -> [Data] {
-        let count = try reader.readLEB128(UInt64.self)
-        guard count <= UInt64(reader.remainingByteCount) else { throw GroupsError.malformedStoredData }
+        let count = try readCount(from: &reader, entryByteCount: 1)
         var records: [Data] = []
         for _ in 0 ..< count {
-            let length = try reader.readLEB128(UInt64.self)
-            guard length <= UInt64(reader.remainingByteCount) else { throw GroupsError.malformedStoredData }
-            records.append(try reader.readBytes(count: Int(length)))
+            records.append(try reader.readBytes(lengthPrefix: .leb128))
         }
         return records
     }
@@ -143,16 +178,27 @@ enum StoredGroup {
 
     /// Reads a list `write(_:to:)` wrote.
     private static func readKeys(from reader: inout ByteReader) throws -> [EpochKey] {
-        let count = try reader.readLEB128(UInt64.self)
-        guard count <= UInt64(reader.remainingByteCount / 64) else { throw GroupsError.malformedStoredData }
         var keys: [EpochKey] = []
-        for _ in 0 ..< count {
-            guard let rotation = RecordID(rawRepresentation: try reader.readBytes(count: RecordID.byteCount)) else {
-                throw GroupsError.malformedStoredData
-            }
+        for _ in 0 ..< (try readCount(from: &reader, entryByteCount: RecordID.byteCount + 32)) {
+            let rotation = try readRotation(from: &reader)
             let key = try SecretKey(rawRepresentation: reader.readBytes(count: 32))
             keys.append(EpochKey(rotation: rotation, key: key))
         }
         return keys
+    }
+
+    /// A list's count, which can't promise more entries of `entryByteCount` bytes than are left.
+    private static func readCount(from reader: inout ByteReader, entryByteCount: Int) throws -> Int {
+        let count = try reader.readLEB128(UInt64.self)
+        guard count <= UInt64(reader.remainingByteCount / entryByteCount) else { throw GroupsError.malformedStoredData }
+        return Int(count)
+    }
+
+    /// A rotation's 32-byte record identifier.
+    private static func readRotation(from reader: inout ByteReader) throws -> RecordID {
+        guard let rotation = RecordID(rawRepresentation: try reader.readBytes(count: RecordID.byteCount)) else {
+            throw GroupsError.malformedStoredData
+        }
+        return rotation
     }
 }

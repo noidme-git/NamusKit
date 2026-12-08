@@ -38,8 +38,8 @@ enum GroupName {
     /// `name` made safe to show; empty when nothing is left.
     ///
     /// The name is put in canonical composed form (NFC); any run of whitespace, line breaks included, becomes one
-    /// space, and none is left at either end; control characters, format characters other than the two joiners, and
-    /// the characters in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks;
+    /// space, and none is left at either end; control characters, format characters other than the two joiners and
+    /// the tags of an emoji tag sequence, and the characters in ``hiddenScalars`` go; a letter keeps at most ``maximumMarksPerCharacter`` combining marks;
     /// and the name is cut to ``maximumCharacterCount`` characters and ``maximumByteCount`` bytes, never inside a
     /// character.
     static func clean(_ name: String) -> String {
@@ -55,6 +55,13 @@ enum GroupName {
             if scalar.properties.isWhitespace {
                 spacePending = !kept.isEmpty
                 marks = 0
+                continue
+            }
+            if isTag(scalar) {
+                // Tags spell out an emoji tag sequence, such as a subdivision's flag, after an emoji.
+                if !spacePending, let last = kept.last, last.properties.isEmoji || isTag(last) {
+                    kept.append(scalar)
+                }
                 continue
             }
             if isHidden(scalar) { continue }
@@ -94,6 +101,12 @@ enum GroupName {
         case .nonspacingMark, .spacingMark, .enclosingMark: true
         default: false
         }
+    }
+
+    /// Whether `scalar` is a tag character, U+E0020 to U+E007F: invisible on its own, it spells out an emoji tag
+    /// sequence after an emoji.
+    private static func isTag(_ scalar: Unicode.Scalar) -> Bool {
+        (0xE0020 ... 0xE007F).contains(scalar.value)
     }
 
     /// Whether `scalar` goes from a name. Whitespace is handled before this: it becomes a space.

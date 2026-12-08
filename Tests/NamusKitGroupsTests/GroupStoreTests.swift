@@ -44,7 +44,7 @@ struct GroupStoreTests {
             .rotateKey
         ])
         #expect(Set(report.deliveries.map(\.recipient)) == [bob.publicIdentity, cat.publicIdentity])
-        #expect(!report.isMissingRecords)
+        #expect(!report.isMissingChanges)
 
         let received = try await deliver(report, to: [bob, cat])
         for device in [bob, cat] {
@@ -117,11 +117,11 @@ struct GroupStoreTests {
         #expect(report.state.member(bob.id) == nil)
         await #expect(throws: GroupsError.notAMember) { try await bob.store.seal(Data("hi".utf8), in: id) }
 
-        let catReport = try await cat.store.receive(try delivery(in: report, for: cat).data)
+        let catReport = try await cat.receiveAccepting(try delivery(in: report, for: cat).data)
         #expect(catReport.deliveries.isEmpty)
         await #expect(throws: GroupsError.keyRotationNeeded) { try await cat.store.seal(Data("hi".utf8), in: id) }
 
-        let adaReport = try await ada.store.receive(try delivery(in: report, for: ada).data)
+        let adaReport = try await ada.receiveAccepting(try delivery(in: report, for: ada).data)
         #expect(adaReport.changes.map(\.kind) == [.leave, .rotateKey])
         #expect(adaReport.deliveries.map(\.recipient) == [cat.publicIdentity])
         try await deliver(adaReport, to: [cat])
@@ -174,9 +174,6 @@ struct GroupStoreTests {
         await #expect(throws: GroupsError.notAllowed) { try await bob.store.apply(.add(dan.publicIdentity), to: id) }
         await #expect(throws: GroupsError.notAllowed) { try await bob.store.apply(.remove(cat.id), to: id) }
         await #expect(throws: GroupsError.notAllowed) { try await ada.store.apply(.remove(ada.id), to: id) }
-        await #expect(throws: GroupsError.notAllowed) {
-            try await ada.store.apply(.create(name: "Again", members: []), to: id)
-        }
         await #expect(throws: GroupsError.alreadyAMember) {
             try await ada.store.apply(.add(bob.publicIdentity), to: id)
         }
@@ -187,7 +184,7 @@ struct GroupStoreTests {
 
         try await deliver(try await ada.store.apply(.leave, to: id), to: [bob, cat])
         await #expect(throws: GroupsError.notAMember) { try await ada.store.apply(.rotateKey, to: id) }
-        await #expect(throws: GroupsError.notAMember) { try await ada.store.delivery(of: id, to: bob.id) }
+        await #expect(throws: GroupsError.notAMember) { try await ada.store.makeHistoryDelivery(of: id, to: bob.id) }
     }
 
     @Test("A group starts with at most its most members, and never with two sharing a signing key")

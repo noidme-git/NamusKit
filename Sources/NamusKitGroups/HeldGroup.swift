@@ -34,8 +34,8 @@ struct HeldGroup: Sendable {
     ///
     /// - Returns: The identifiers of the records that joined.
     @discardableResult
-    mutating func insert(_ records: [Record], maximumPendingCount: Int, isTrusted: Bool = false) -> [RecordID] {
-        let joined = history.insert(records, maximumPendingCount: maximumPendingCount, isTrusted: isTrusted)
+    mutating func insert(_ records: [Record], waitingLimit: WaitingLimit, isTrusted: Bool = false) -> [RecordID] {
+        let joined = history.insert(records, waitingLimit: waitingLimit, isTrusted: isTrusted)
         if !joined.isEmpty {
             fold = Fold(history)
         }
@@ -71,12 +71,18 @@ struct HeldGroup: Sendable {
         return (current, key)
     }
 
-    /// The rotations in effect that started `epoch`, with the key of each this store holds.
-    func keys(at epoch: UInt64) -> [(rotation: Rotation, key: SecretKey)] {
-        fold.rotations.values
-            .filter { $0.epoch == epoch }
-            .sorted { $0.position < $1.position }
-            .compactMap { rotation in keyRing.key(for: rotation.id).map { (rotation, $0) } }
+    /// The rotation in effect that started `epoch` whose key this store holds and has the identifier `keyID`, with
+    /// the key.
+    func key(withID keyID: KeyID, at epoch: UInt64) -> (rotation: Rotation, key: SecretKey)? {
+        let rotations = fold.rotations.values.filter { $0.epoch == epoch }
+        guard let found = keyRing.key(withID: keyID, among: rotations.map(\.id)),
+              let rotation = fold.rotations[found.rotation] else { return nil }
+        return (rotation, found.key)
+    }
+
+    /// The rotations whose keys the store keeps now, at `milliseconds` since 1970.
+    func retainedRotations(_ retention: KeyRetention, at milliseconds: Int64) -> Set<RecordID> {
+        retention.retainedRotations(in: fold, learned: keyRing.learned, at: milliseconds)
     }
 
     /// Whether `member` may yet get the key of `epoch`: a rotation in effect started it, it's sealed to them, and its
@@ -86,14 +92,16 @@ struct HeldGroup: Sendable {
         return rotations.contains { recipients(of: $0.id).contains(member) }
     }
 
-    /// Takes the keys that came for rotations now in effect, when they match their rotation's commitment and the
-    /// rotation sealed them to `member`; drops the keys of rotations not in effect or no longer kept; and keeps waiting
-    /// the keys whose rotation hasn't joined the history.
+    /// Notes when the store learned of each rotation in effect; takes the keys that came for rotations now in effect,
+    /// when they match their rotation's commitment and the rotation sealed them to `member`; drops the keys of
+    /// rotations not in effect or no longer kept; and keeps waiting the keys whose rotation hasn't joined the history.
     mutating func settleKeys(for member: Fingerprint, retention: KeyRetention, at milliseconds: Int64) {
+        keyRing.learn(fold.rotations.keys, at: milliseconds)
         var stillPending: [EpochKey] = []
         for candidate in keyRing.pending {
             if fold.appliedIDs.contains(candidate.rotation) {
-                if isKey(candidate.key, of: candidate.rotation), recipients(of: candidate.rotation).contains(member) {
+                if keyRing.key(for: candidate.rotation) == nil, isKey(candidate.key, of: candidate.rotation),
+                   recipients(of: candidate.rotation).contains(member) {
                     keyRing.insert(candidate.key, for: candidate.rotation)
                 }
             } else if history[candidate.rotation] == nil {
@@ -101,7 +109,7 @@ struct HeldGroup: Sendable {
             }
         }
         keyRing.replacePending(with: stillPending)
-        keyRing.retain(retention.retainedRotations(in: fold, at: milliseconds))
+        keyRing.retain(retainedRotations(retention, at: milliseconds))
     }
 
     /// Whether `key` is the key the rotation record `rotation` commits to.

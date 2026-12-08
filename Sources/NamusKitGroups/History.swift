@@ -14,7 +14,7 @@ struct History: Sendable {
     /// The records that joined, by identifier.
     private(set) var records: [RecordID: Record] = [:]
 
-    /// Records waiting for parents or for their author's identity, oldest first.
+    /// Records waiting for parents or for their author's identity, oldest first, within the store's waiting limit.
     private(set) var pending: [Record] = []
 
     /// The identities the records that joined name, by fingerprint. A fingerprint covers both keys of its identity, so
@@ -89,30 +89,39 @@ struct History: Sendable {
     /// Adds `incoming` records, and every waiting record they let join.
     ///
     /// A record joins once its parents have and its author's identity is known: then its signature must check out, or
-    /// it's dropped. Records of other groups, creations other than this group's, and records already here are skipped.
-    /// At most `maximumPendingCount` records wait; past it, the oldest go.
+    /// it's dropped. A record whose author's identity is known already is checked on arrival, so a forged one never
+    /// waits. Records of other groups, creations other than this group's, and records already here are skipped. The
+    /// records that wait stay within `waitingLimit`: those that waited first stay, and new ones past it go, so a
+    /// delivery never pushes out what was waiting.
     ///
     /// - Parameters:
     ///   - incoming: The records to add.
-    ///   - maximumPendingCount: The most records that may wait.
+    ///   - waitingLimit: How many records, and how many bytes of them, may wait.
     ///   - isTrusted: Whether the records come from this store's own storage, where they were checked when they joined,
     ///     so their signatures aren't checked again.
     /// - Returns: The identifiers of the records that joined.
     @discardableResult
     mutating func insert(
         _ incoming: some Sequence<Record>,
-        maximumPendingCount: Int,
+        waitingLimit: WaitingLimit,
         isTrusted: Bool = false
     ) -> [RecordID] {
         let incoming = Array(incoming)
         var waiting = pending
         var seen = Set(waiting.map(\.id))
+        // Records whose signatures needn't be checked again: trusted ones, and those checked on arrival.
+        var checkedIDs = Set<RecordID>()
         for record in incoming where record.groupID == groupID && !record.isCreation {
             guard records[record.id] == nil, seen.insert(record.id).inserted else { continue }
+            if isTrusted {
+                checkedIDs.insert(record.id)
+            } else if let author = identities[record.author] {
+                guard record.isSigned(by: author) else { continue }
+                checkedIDs.insert(record.id)
+            }
             waiting.append(record)
         }
         var joined: [RecordID] = []
-        var trustedIDs = isTrusted ? Set(incoming.map(\.id)) : []
         var progressed = true
         while progressed {
             progressed = false
@@ -126,7 +135,7 @@ struct History: Sendable {
                     stillWaiting.append(record)
                     continue
                 }
-                if trustedIDs.remove(record.id) != nil || record.isSigned(by: author) {
+                if checkedIDs.contains(record.id) || record.isSigned(by: author) {
                     records[record.id] = record
                     learnIdentities(in: record)
                     joined.append(record.id)
@@ -135,7 +144,7 @@ struct History: Sendable {
             }
             waiting = stillWaiting
         }
-        pending = Array(waiting.suffix(max(0, maximumPendingCount)))
+        pending = waitingLimit.prefix(of: waiting)
         if !joined.isEmpty {
             reorder()
         }
@@ -232,5 +241,25 @@ private extension Array {
             }
         }
         return low
+    }
+}
+
+/// How many records, and how many bytes of them, may wait in a group's history for the records they follow.
+struct WaitingLimit: Sendable, Hashable {
+    /// The most records.
+    let count: Int
+    /// The most bytes, all records together.
+    let byteCount: Int
+
+    /// The longest start of `records` within the limit.
+    func prefix(of records: [Record]) -> [Record] {
+        var kept: [Record] = []
+        var bytes = 0
+        for record in records {
+            guard kept.count < count, record.bytes.count <= byteCount - bytes else { break }
+            kept.append(record)
+            bytes += record.bytes.count
+        }
+        return kept
     }
 }

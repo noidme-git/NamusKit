@@ -5,9 +5,9 @@ import NamusKitIdentity
 ///
 /// Every member can send messages, rotate the group's key and leave. Admins also add and remove members, promote and
 /// demote admins, and rename the group. Admins rank by when they became admins: an admin removes or demotes only the
-/// admins who became admins after them, so the creator can't be removed or demoted by anyone, and two admins can never
-/// remove each other.
-public enum Role: Sendable, Hashable, CaseIterable, Codable {
+/// admins who became admins after them, so two admins can never remove each other, and while the creator stays an
+/// admin, nobody can remove or demote them. Its `Codable` form is its raw value, `"member"` or `"admin"`.
+public enum Role: String, Sendable, Hashable, CaseIterable, Codable {
     /// A member who sends and reads messages.
     case member
 

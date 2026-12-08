@@ -6,13 +6,36 @@ import NamusKitIdentity
 /// Every change is a record its author signed. Members apply them in one order that every device computes the same way,
 /// so all of them agree on the group. Show changes as the lines a conversation prints, such as "Ada added Grace".
 public struct Change: Sendable, Hashable {
-    /// What a change does.
+    /// What a change does, as a report shows it: every kind of change, the group's creation included.
     public enum Kind: Sendable, Hashable {
-        /// Starts the group with its name and first members, the creator first as an admin.
-        ///
-        /// Only ``GroupStore/create(named:members:)`` makes it; ``GroupStore/apply(_:to:)`` refuses it.
+        /// Started the group with its name and first members, the creator first as an admin.
         case create(name: String, members: [Member])
 
+        /// Added someone to the group, as a member or an admin.
+        case add(PublicIdentity, role: Role)
+
+        /// Took a member out of the group.
+        case remove(Fingerprint)
+
+        /// Made a member an admin, ranked below every admin there was.
+        case promote(Fingerprint)
+
+        /// Made an admin a member again.
+        case demote(Fingerprint)
+
+        /// Took its author out of the group.
+        case leave
+
+        /// Gave the group a new name.
+        case rename(String)
+
+        /// Started a new epoch: a new key for the group's messages, sealed to each member.
+        case rotateKey
+    }
+
+    /// A change you make to a group you're in, with ``GroupStore/apply(_:to:)``: every kind of change but the group's
+    /// creation, which ``GroupStore/create(named:members:)`` makes.
+    public enum Edit: Sendable, Hashable {
         /// Adds someone to the group, as a member or an admin. Admins only.
         case add(PublicIdentity, role: Role = .member)
 
@@ -26,7 +49,7 @@ public struct Change: Sendable, Hashable {
         /// while another admin remains.
         case demote(Fingerprint)
 
-        /// Takes its author out of the group. When the last admin leaves, the member who joined first becomes one.
+        /// Takes you out of the group. When the last admin leaves, the member who joined first becomes one.
         case leave
 
         /// Gives the group a new name. Admins only.

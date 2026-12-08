@@ -10,37 +10,62 @@ extension GroupStore {
         try files.contents(of: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }
 
-    /// The group with `id`, read and cached the first time; nil when the store holds none.
-    func held(_ id: GroupID) throws -> HeldGroup? {
+    /// When reading a group saves the keys that settling it changed.
+    enum KeySaving {
+        /// Try, and log a failure without throwing: the keys are dropped from memory either way, and the next read
+        /// tries again.
+        case bestEffort
+        /// Save, and throw a failure.
+        case always
+    }
+
+    /// The group with `id`, with its keys, read and cached the first time; nil when the store holds none.
+    ///
+    /// Every read settles the group's keys at the clock's time, so the keys of earlier epochs go once ``Limits`` no
+    /// longer keeps them, and saves the key ring when that changed it.
+    func held(_ id: GroupID, savingKeys: KeySaving = .bestEffort) throws -> HeldGroup? {
+        guard var group = try history(of: id) else { return nil }
+        let saved: KeyRing
+        if keyRingsLoaded.contains(id) {
+            saved = group.keyRing
+        } else {
+            saved = try secrets.load(secretKey(for: id)).map { try StoredGroup.decodeKeyRing($0) } ?? KeyRing()
+            group.keyRing = saved
+        }
+        group.settleKeys(for: identity.fingerprint, retention: limits.keyRetention, at: currentMilliseconds())
+        if group.keyRing != saved {
+            do {
+                try secrets.save(StoredGroup.encode(group.keyRing), to: secretKey(for: id))
+            } catch {
+                guard savingKeys == .bestEffort else { throw error }
+                log.warning("Couldn't save the settled keys of group \(redacted: id): \(error)")
+            }
+        }
+        cache[id] = group
+        keyRingsLoaded.insert(id)
+        return group
+    }
+
+    /// The group with `id` without reading its keys, cached the first time; nil when the store holds none.
+    func history(of id: GroupID) throws -> HeldGroup? {
         if let group = cache[id] {
             return group
         }
         guard let data = try files.load(path(for: id)) else { return nil }
-        let history = try StoredGroup.decodeHistory(
-            data,
-            groupID: id,
-            maximumPendingCount: limits.maximumPendingRecords
-        )
-        let keyRing = try secrets.load(secretKey(for: id)).map { try StoredGroup.decodeKeyRing($0) } ?? KeyRing()
-        var group = HeldGroup(history: history, keyRing: keyRing)
-        group.settleKeys(for: identity.fingerprint, retention: limits.keyRetention, at: currentMilliseconds())
+        let history = try StoredGroup.decodeHistory(data, groupID: id, waitingLimit: limits.waitingLimit)
+        let group = HeldGroup(history: history)
         cache[id] = group
         return group
     }
 
-    /// A group the store doesn't hold yet, from records that start with its creation, when they make you a member and
-    /// you accept who added you.
-    func admit(_ records: [Record], to id: GroupID) throws -> HeldGroup {
-        guard let genesis = records.first(where: { $0.id == RecordID(id) }) else { throw GroupsError.groupNotFound }
-        var group = HeldGroup(history: try History(genesis: genesis))
-        group.insert(records, maximumPendingCount: limits.maximumPendingRecords)
-        guard let admission = Self.admission(of: identity.fingerprint, in: group),
-              let inviter = group.history.identity(of: admission.author) else {
-            throw GroupsError.notAMember
+    /// The group with `id` without its keys, or nil when its stored data can't be read, which is logged.
+    func readableHistory(of id: GroupID) throws -> HeldGroup? {
+        do {
+            return try history(of: id)
+        } catch GroupsError.malformedStoredData, GroupsError.unsupportedVersion {
+            log.warning("Skipped group \(redacted: id): its stored data can't be read")
+            return nil
         }
-        guard acceptsInvitation(inviter) else { throw GroupsError.invitationDeclined }
-        log?.info("Joined group \(redacted: id)")
-        return group
     }
 
     /// The record in effect that last made `member` a member: the creation or an addition; nil when they aren't one.
@@ -72,18 +97,16 @@ extension GroupStore {
 
     /// Signs a record of `body` that follows every record the group has, and applies it.
     func append(_ body: Record.Body, to group: inout HeldGroup) throws -> Record {
-        let parents = group.history.heads
-        let latestParent = parents.compactMap { group.history[$0]?.milliseconds }.max() ?? .min
-        // Never earlier than what it follows, so the order of the history keeps what this store saw first, first.
-        let milliseconds = max(currentMilliseconds(), latestParent == .max ? .max : latestParent + 1)
+        // Dated by this store's clock alone: the record follows every record it has, so it comes after them in the
+        // history's order whatever their dates, and one record's wrong date never spreads to later ones.
         let record = try RecordFormat.make(
             body,
             in: group.id,
-            parents: parents,
-            milliseconds: milliseconds,
+            parents: group.history.heads,
+            milliseconds: currentMilliseconds(),
             signedBy: identity
         )
-        group.insert([record], maximumPendingCount: limits.maximumPendingRecords, isTrusted: true)
+        group.insert([record], waitingLimit: limits.waitingLimit, isTrusted: true)
         return record
     }
 
@@ -95,7 +118,7 @@ extension GroupStore {
         let record = try append(.rotateKey(epoch: epoch, commitment: commitment), to: &group)
         group.keyRing.insert(key, for: record.id)
         group.settleKeys(for: identity.fingerprint, retention: limits.keyRetention, at: currentMilliseconds())
-        log?.info("Rotated the key of group \(redacted: group.id) to epoch \(epoch)")
+        log.info("Rotated the key of group \(redacted: group.id) to epoch \(epoch)")
         return record
     }
 
@@ -124,19 +147,36 @@ extension GroupStore {
                 records: isNew ? group.history.orderedRecords.map(\.bytes) : records.map(\.bytes),
                 keys: keys
             )
-            deliveries.append(try DeliveryFormat.seal(contents, to: recipientIdentity))
+            deliveries.append(try DeliveryFormat.seal(contents, from: identity, to: recipientIdentity))
         }
         return deliveries
     }
 
     // MARK: Storage
 
-    /// Saves the group's keys, then its history, then keeps it. Keys saved without their history are dropped when the
-    /// group is next read, so a failure between the two leaves nothing that matters.
-    func save(_ group: HeldGroup) throws {
-        try secrets.save(StoredGroup.encode(group.keyRing), to: secretKey(for: group.id))
-        try files.save(StoredGroup.encode(group.history), to: path(for: group.id))
+    /// Saves the group's keys and history, then keeps it.
+    ///
+    /// For a group already on file, the keys go first: keys saved without their history are dropped when the group is
+    /// next read, so a failure between the two leaves nothing that matters. For a new group, `isNew`, the history goes
+    /// first, and is removed again if the keys fail, so no key is ever kept for a group whose file the store's
+    /// ``removeAll()`` can't find.
+    func save(_ group: HeldGroup, isNew: Bool = false) throws {
+        let keys = StoredGroup.encode(group.keyRing)
+        let history = StoredGroup.encode(group.history)
+        if isNew {
+            try files.save(history, to: path(for: group.id))
+            do {
+                try secrets.save(keys, to: secretKey(for: group.id))
+            } catch {
+                try? files.remove(path(for: group.id))
+                throw error
+            }
+        } else {
+            try secrets.save(keys, to: secretKey(for: group.id))
+            try files.save(history, to: path(for: group.id))
+        }
         cache[group.id] = group
+        keyRingsLoaded.insert(group.id)
         publish()
     }
 
@@ -148,6 +188,15 @@ extension GroupStore {
     /// The secret store's key for a group's keys.
     func secretKey(for id: GroupID) -> String {
         "\(namespace).\(id.hexEncodedString())"
+    }
+
+    /// Whether `namespace` is one name of ASCII letters, digits, `-` or `_`: a directory of the file store and a prefix
+    /// of the secret store's keys.
+    static func isValidNamespace(_ namespace: String) -> Bool {
+        !namespace.isEmpty && namespace.unicodeScalars.allSatisfy { scalar in
+            scalar.isASCII && (scalar.properties.isAlphabetic || scalar.properties.numericType != nil
+                || scalar == "-" || scalar == "_")
+        }
     }
 
     /// The clock's time in whole milliseconds since 1970.
@@ -165,9 +214,17 @@ extension GroupStore {
 
     // MARK: Observers
 
-    /// Sends the store's groups to every stream ``updates()`` made.
+    /// Sends the store's groups to every stream ``updates()`` made. A group that can't be read is left out; when the
+    /// stores can't be read at all, nothing is sent this time, and the streams carry on.
     func publish() {
-        guard !observers.isEmpty, let groups = try? groups() else { return }
+        guard !observers.isEmpty else { return }
+        let groups: [GroupState]
+        do {
+            groups = try self.groups()
+        } catch {
+            log.warning("Couldn't list the groups for their observers: \(error)")
+            return
+        }
         for observer in observers.values {
             observer.yield(groups)
         }

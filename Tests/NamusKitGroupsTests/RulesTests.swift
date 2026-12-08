@@ -262,8 +262,32 @@ struct RulesTests {
         #expect(state.allows(.leave, by: member.member.id))
         #expect(state.allows(.rotateKey, by: member.member.id))
         #expect(!state.allows(.rotateKey, by: stranger.fingerprint))
-        #expect(!state.allows(.create(name: "X", members: []), by: creator.fingerprint))
         #expect(state.member(member.member.id)?.role == .member)
         #expect(state.member(stranger.fingerprint) == nil)
+    }
+
+    @Test("States are equal when everything they show is, whatever records lie behind them")
+    func comparesWhatStatesShow() throws {
+        let deputy = newMember()
+        let creation = try Records.creation(by: creator, others: [deputy.member])
+        let promotion = try Records.make(.promote(deputy.member.id), by: creator, after: [creation], at: 3_000)
+        let noOp = try Records.make(.unknown(kind: 9), by: creator, after: [creation], at: 2_000)
+        let laterPromotion = try Records.make(.promote(deputy.member.id), by: creator, after: [noOp], at: 3_000)
+        let direct = GroupState(id: creation.groupID, roster: try fold(of: [creation, promotion]).roster)
+        let throughNoOp = GroupState(id: creation.groupID, roster: try fold(of: [creation, noOp, laterPromotion]).roster)
+
+        #expect(direct.roster != throughNoOp.roster)
+        #expect(direct == throughNoOp)
+        #expect(direct.hashValue == throughNoOp.hashValue)
+        #expect(direct.admins.map(\.id) == [creator.fingerprint, deputy.member.id])
+    }
+
+    @Test("A role's Codable form is its name")
+    func encodesRolesByName() throws {
+        let admin = Member(identity: creator.publicIdentity, role: .admin)
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(admin)) as? [String: Any]
+
+        #expect(json?["role"] as? String == "admin")
+        #expect(try JSONDecoder().decode(Member.self, from: JSONEncoder().encode(admin)) == admin)
     }
 }

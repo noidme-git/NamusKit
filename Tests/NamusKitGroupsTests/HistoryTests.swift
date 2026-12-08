@@ -28,12 +28,12 @@ struct HistoryTests {
         let second = try Records.make(.rename("B"), by: creator, after: [first], at: 3_000)
         var history = try History(genesis: creation)
 
-        let joinedEarly = history.insert([second], maximumPendingCount: 10)
+        let joinedEarly = history.insert([second], waitingLimit: .records(10))
         #expect(joinedEarly.isEmpty)
         #expect(history.pending.map(\.id) == [second.id])
         #expect(history.contains(second.id))
 
-        let joined = history.insert([first], maximumPendingCount: 10)
+        let joined = history.insert([first], waitingLimit: .records(10))
         #expect(Set(joined) == [first.id, second.id])
         #expect(history.pending.isEmpty)
         #expect(history.order == [creation.id, first.id, second.id])
@@ -52,10 +52,10 @@ struct HistoryTests {
         let leave = try Records.make(.leave, by: newcomer, after: [addition], at: 3_000)
         var history = try History(genesis: creation)
 
-        history.insert([leave], maximumPendingCount: 10)
+        history.insert([leave], waitingLimit: .records(10))
         #expect(history[leave.id] == nil)
 
-        history.insert([addition], maximumPendingCount: 10)
+        history.insert([addition], waitingLimit: .records(10))
         #expect(history[leave.id] != nil)
         #expect(history.identity(of: newcomer.fingerprint) == newcomer.publicIdentity)
     }
@@ -71,10 +71,10 @@ struct HistoryTests {
         var history = try History(genesis: creation)
 
         let forgedRecord = try RecordFormat.decode(forged)
-        let joinedForged = history.insert([forgedRecord], maximumPendingCount: 10)
+        let joinedForged = history.insert([forgedRecord], waitingLimit: .records(10))
         #expect(joinedForged.isEmpty)
         #expect(history.pending.isEmpty)
-        let joinedGenuine = history.insert([genuine], maximumPendingCount: 10)
+        let joinedGenuine = history.insert([genuine], waitingLimit: .records(10))
         #expect(joinedGenuine == [genuine.id])
     }
 
@@ -85,7 +85,7 @@ struct HistoryTests {
         let otherRecord = try Records.make(.rename("X"), by: creator, after: [otherCreation], at: 2_000)
         var history = try History(genesis: creation)
 
-        let joined = history.insert([otherCreation, otherRecord, creation], maximumPendingCount: 10)
+        let joined = history.insert([otherCreation, otherRecord, creation], waitingLimit: .records(10))
         #expect(joined.isEmpty)
         #expect(history.pending.isEmpty)
         #expect(history.order == [creation.id])
@@ -134,7 +134,7 @@ struct HistoryTests {
         }
     }
 
-    @Test("At most the given number of records wait, the oldest going first")
+    @Test("At most the given number of records wait: those that waited first stay, and newcomers past it go")
     func boundsWaitingRecords() throws {
         let creation = try Records.creation(by: creator)
         let missing = try Records.make(.rename("Missing"), by: creator, after: [creation], at: 2_000)
@@ -143,9 +143,40 @@ struct HistoryTests {
         }
         var history = try History(genesis: creation)
 
-        history.insert(orphans, maximumPendingCount: 3)
+        history.insert(orphans.prefix(3), waitingLimit: .records(3))
+        history.insert(orphans.suffix(2), waitingLimit: .records(3))
 
-        #expect(history.pending.map(\.id) == orphans.suffix(3).map(\.id))
+        #expect(history.pending.map(\.id) == orphans.prefix(3).map(\.id))
+    }
+
+    @Test("Waiting records stay within a byte budget too")
+    func boundsWaitingBytes() throws {
+        let creation = try Records.creation(by: creator)
+        let missing = try Records.make(.rename("Missing"), by: creator, after: [creation], at: 2_000)
+        let orphans = try (0 ..< 3).map { index in
+            try Records.make(.rename("\(index)"), by: creator, after: [missing], at: 3_000 + Int64(index))
+        }
+        let budget = orphans[0].bytes.count + orphans[1].bytes.count
+        var history = try History(genesis: creation)
+
+        history.insert(orphans, waitingLimit: WaitingLimit(count: 100, byteCount: budget))
+
+        #expect(history.pending.map(\.id) == orphans.prefix(2).map(\.id))
+    }
+
+    @Test("A waiting record whose author is known is checked on arrival, so a forged one never waits")
+    func checksWaitingRecordsOnArrival() throws {
+        let creation = try Records.creation(by: creator)
+        let missing = try Records.make(.rename("Missing"), by: creator, after: [creation], at: 2_000)
+        let genuine = try Records.make(.rename("Genuine"), by: creator, after: [missing], at: 3_000)
+        var forgedBytes = genuine.bytes
+        forgedBytes[forgedBytes.startIndex + 1] ^= 0x01
+        let forged = try RecordFormat.decode(forgedBytes)
+        var history = try History(genesis: creation)
+
+        history.insert([forged, genuine], waitingLimit: .records(10))
+
+        #expect(history.pending.map(\.id) == [genuine.id])
     }
 
     @Test("A record's rotation depth counts the rotations on the longest path to it")
@@ -167,7 +198,7 @@ struct HistoryTests {
         #expect(graph.nextEpoch == 3)
 
         let lone = try Records.make(.rename("L"), by: admin.identity, after: [concurrent], at: 4_100)
-        graph.insert([lone], maximumPendingCount: 10)
+        graph.insert([lone], waitingLimit: .records(10))
         #expect(Set(graph.heads) == [merge.id, lone.id])
         #expect(graph.ancestors(of: merge.id) == [creation.id, first.id, second.id, concurrent.id])
         #expect(graph.descendants(of: concurrent.id) == [merge.id, lone.id])

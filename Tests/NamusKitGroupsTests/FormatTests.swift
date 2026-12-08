@@ -21,6 +21,8 @@ struct MessageFormatTests {
 
         #expect(header.groupID == groupID)
         #expect(header.epoch == 7)
+        #expect(header.keyID == KeyID(of: key))
+        #expect(header.keyID != KeyID(of: SecretKey()))
         #expect(opened.content == content)
         #expect(opened.sender == sender.fingerprint)
         #expect(sender.publicIdentity.verifyingKey.isValidSignature(opened.signature, for: opened.signedBytes))
@@ -34,15 +36,18 @@ struct MessageFormatTests {
         #expect(try MessageFormat.open(message, header: header, key: key).content.isEmpty)
     }
 
-    @Test("Moving a message to another group or epoch, or opening it with another key, fails")
-    func bindsGroupAndEpoch() throws {
+    @Test("Moving a message to another group, epoch or key identifier, or opening it with another key, fails")
+    func bindsGroupEpochAndKey() throws {
         let message = try MessageFormat.seal(Data("hi".utf8), groupID: groupID, epoch: 7, key: key, signedBy: sender)
         var otherEpoch = message
-        otherEpoch[otherEpoch.startIndex + MessageFormat.headerByteCount - 1] ^= 0x01
+        otherEpoch[otherEpoch.startIndex + 1 + GroupID.byteCount + 7] ^= 0x01
         var otherGroup = message
         otherGroup[otherGroup.startIndex + 1] ^= 0x01
+        var otherKeyID = message
+        otherKeyID[otherKeyID.startIndex + MessageFormat.headerByteCount - 1] ^= 0x01
 
-        for changed in [otherEpoch, otherGroup] {
+        #expect(try MessageFormat.header(of: otherEpoch).epoch == 6)
+        for changed in [otherEpoch, otherGroup, otherKeyID] {
             #expect(throws: GroupsError.authenticationFailed) {
                 try MessageFormat.open(changed, header: try MessageFormat.header(of: changed), key: key)
             }
@@ -76,17 +81,19 @@ struct DeliveryFormatTests {
         )
     }
 
-    @Test("A delivery opens only for its recipient, with everything it carries")
+    @Test("A delivery opens only for its recipient, with everything it carries and who sent it")
     func roundTrips() throws {
         let contents = try sampleContents()
-        let delivery = try DeliveryFormat.seal(contents, to: recipient.publicIdentity)
+        let sender = Identity()
+        let delivery = try DeliveryFormat.seal(contents, from: sender, to: recipient.publicIdentity)
         let opened = try DeliveryFormat.open(delivery.data, with: recipient)
 
         #expect(delivery.recipient == recipient.publicIdentity)
-        #expect(opened.groupID == contents.groupID)
-        #expect(opened.records == contents.records)
-        #expect(opened.keys.map(\.rotation) == contents.keys.map(\.rotation))
-        #expect(opened.keys.map(\.key.rawRepresentation) == contents.keys.map(\.key.rawRepresentation))
+        #expect(opened.sender == sender.publicIdentity)
+        #expect(opened.contents.groupID == contents.groupID)
+        #expect(opened.contents.records == contents.records)
+        #expect(opened.contents.keys.map(\.rotation) == contents.keys.map(\.rotation))
+        #expect(opened.contents.keys.map(\.key.rawRepresentation) == contents.keys.map(\.key.rawRepresentation))
         #expect(throws: GroupsError.authenticationFailed) { try DeliveryFormat.open(delivery.data, with: Identity()) }
         #expect(throws: GroupsError.malformedData) { try DeliveryFormat.open(Data([1, 2]), with: recipient) }
     }
@@ -126,40 +133,49 @@ struct StoredGroupTests {
         let missing = try Records.make(.rename("B"), by: creator, after: [rename], at: 3_000)
         let waiting = try Records.make(.rename("C"), by: creator, after: [missing], at: 4_000)
         var original = try history(of: [creation, rename])
-        original.insert([waiting], maximumPendingCount: 10)
+        original.insert([waiting], waitingLimit: .records(10))
 
         let read = try StoredGroup.decodeHistory(
             StoredGroup.encode(original),
             groupID: creation.groupID,
-            maximumPendingCount: 10
+            waitingLimit: .records(10)
         )
 
         #expect(read.order == original.order)
         #expect(read.pending.map(\.id) == [waiting.id])
         let otherGroup = try GroupID(rawRepresentation: Data(count: 32))
         #expect(throws: GroupsError.malformedStoredData) {
-            try StoredGroup.decodeHistory(StoredGroup.encode(original), groupID: otherGroup, maximumPendingCount: 10)
+            try StoredGroup.decodeHistory(StoredGroup.encode(original), groupID: otherGroup, waitingLimit: .records(10))
         }
         #expect(throws: GroupsError.malformedStoredData) {
-            try StoredGroup.decodeHistory(Data([1, 2, 3]), groupID: creation.groupID, maximumPendingCount: 10)
+            try StoredGroup.decodeHistory(Data([1, 2, 3]), groupID: creation.groupID, waitingLimit: .records(10))
         }
         #expect(throws: GroupsError.unsupportedVersion) {
-            try StoredGroup.decodeHistory(Data([9]), groupID: creation.groupID, maximumPendingCount: 10)
+            try StoredGroup.decodeHistory(Data([9]), groupID: creation.groupID, waitingLimit: .records(10))
         }
     }
 
-    @Test("A key ring reads back from its secret")
+    @Test("A key ring reads back from its secret: held and waiting keys, learning dates and dropped keys")
     func keyRingRoundTrips() throws {
         let first = try #require(RecordID(rawRepresentation: Data(repeating: 1, count: 32)))
         let second = try #require(RecordID(rawRepresentation: Data(repeating: 2, count: 32)))
+        let third = try #require(RecordID(rawRepresentation: Data(repeating: 3, count: 32)))
         var ring = KeyRing()
         let key = SecretKey()
+        let droppedKey = SecretKey()
         ring.insert(key, for: first)
+        ring.insert(droppedKey, for: third)
+        ring.learn([first, third], at: 5_000)
+        ring.retain([first])
         ring.receive(SecretKey(), for: second, maximumPendingCount: 5)
 
         let read = try StoredGroup.decodeKeyRing(StoredGroup.encode(ring))
 
+        #expect(read == ring)
         #expect(read.key(for: first)?.rawRepresentation == key.rawRepresentation)
+        #expect(read.key(for: third) == nil)
+        #expect(read.hasDropped(KeyID(of: droppedKey)))
+        #expect(read.learned == [first: 5_000, third: 5_000])
         #expect(read.pending.map(\.rotation) == [second])
         #expect(throws: GroupsError.unsupportedVersion) { try StoredGroup.decodeKeyRing(Data([2, 0, 0])) }
         #expect(throws: GroupsError.malformedStoredData) { try StoredGroup.decodeKeyRing(Data([1, 5])) }

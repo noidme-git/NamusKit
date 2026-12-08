@@ -25,8 +25,16 @@ struct Record: Sendable {
         case rename(String)
         /// Starts an epoch whose key matches `commitment`.
         case rotateKey(epoch: UInt64, commitment: Data)
-        /// A kind a newer version of this kit makes. It's part of the history, and changes nothing here.
+        /// A kind a newer version of this kit makes. It's part of the history, and changes nothing here; a critical
+        /// kind (see ``isCritical(kind:)``) also stops this version sealing or rotating the group's key.
         case unknown(kind: UInt8)
+
+        /// Whether a kind byte this version doesn't know marks a critical kind: one that may change who's in the group
+        /// or who holds its key, such as a ban. Kinds from 128 up are critical; those below change nothing a store
+        /// that doesn't know them relies on.
+        static func isCritical(kind: UInt8) -> Bool {
+            kind >= 0x80
+        }
     }
 
     /// The record's identifier.

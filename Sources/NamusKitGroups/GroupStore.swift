@@ -29,22 +29,30 @@ import NamusKitIdentity
 ///
 /// Every call is atomic: none suspends while it works, and each saves a group's history and keys before keeping them,
 /// so a failed save changes nothing. A group's history lives in one file of the file store, and its keys in one entry
-/// of the secret store. Every call can throw ``GroupsError/malformedStoredData`` or ``GroupsError/unsupportedVersion``
-/// when what's kept for a group can't be read; while the stores can't be read or written, as when the device is
-/// locked, calls rethrow their errors, so the app can try again later. Each method lists only the other errors it
-/// throws.
+/// of the secret store. A group whose stored data can't be read, because it's damaged or a newer version wrote it,
+/// throws ``GroupsError/malformedStoredData`` or ``GroupsError/unsupportedVersion`` from the calls that name it, and is
+/// left out of ``groups()`` and ``updates()``; ``unreadableGroups()`` lists it. While the stores can't be read or
+/// written, as when the device is locked, calls rethrow their errors, so the app can try again later. Each method lists
+/// only the other errors it throws.
+///
+/// Use one store for a namespace, in one process. Stores don't coordinate with each other: two that write the same
+/// group, such as an app's and its extension's, can overwrite each other's changes. ``open(_:)`` only saves keys that
+/// expired, so an extension that only opens messages is safe beside the app.
 public actor GroupStore {
     let identity: Identity
     let files: any FileStore
     let secrets: any SecretStore
     let namespace: String
     let limits: Limits
-    let acceptsInvitation: @Sendable (PublicIdentity) -> Bool
-    let log: Log?
+    let log: Log
     let now: @Sendable () -> Date
 
-    /// The groups read so far, by identifier, as last loaded or saved.
+    /// The groups read so far, by identifier, as last loaded or saved. Their key rings are loaded only for the groups
+    /// in ``keyRingsLoaded``.
     var cache: [GroupID: HeldGroup] = [:]
+
+    /// The groups whose key rings ``cache`` holds.
+    var keyRingsLoaded: Set<GroupID> = []
 
     /// The continuations of the streams ``updates()`` made.
     var observers: [UUID: AsyncStream<[GroupState]>.Continuation] = [:]
@@ -52,17 +60,14 @@ public actor GroupStore {
     /// Creates a store.
     ///
     /// - Parameters:
-    ///   - identity: Your identity. It signs your changes and messages, and opens the keys sealed to you.
+    ///   - identity: Your identity. It signs your changes, messages and deliveries, and opens what's sealed to you.
     ///   - files: Where groups' histories are kept, such as a `DiskFileStore` with data protection: they name each
     ///     group's members.
     ///   - secrets: Where groups' keys are kept, such as the keychain.
     ///   - namespace: The directory of the file store the histories are kept in, and the prefix of the secret store's
-    ///     keys, so the store shares both safely with other code. `"groups"` by default.
-    ///   - limits: How many old keys and waiting records the store keeps.
-    ///   - acceptsInvitation: Whether to keep a group the store doesn't hold yet that someone added you to, given the
-    ///     member who added you or created it with you; a group you don't keep throws
-    ///     ``GroupsError/invitationDeclined``. A group the store holds, even one you've left, takes you back without
-    ///     asking. Every group by default.
+    ///     keys, so the store shares both safely with other code: one name of letters, digits, `-` or `_`. `"groups"`
+    ///     by default.
+    ///   - limits: How many old keys, and waiting changes and keys, the store keeps.
     ///   - log: Where the store notes what it did, without personal data; nothing by default.
     ///   - now: The clock that dates your changes and decides when old keys go.
     public init(
@@ -71,19 +76,15 @@ public actor GroupStore {
         secrets: any SecretStore,
         namespace: String = "groups",
         limits: Limits = Limits(),
-        acceptsInvitation: @escaping @Sendable (_ inviter: PublicIdentity) -> Bool = { _ in true },
-        log: Log? = nil,
+        log: Log = .disabled,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
-        precondition(limits.maximumPreviousEpochs >= 0, "A store can't keep a negative number of previous epochs")
-        precondition(limits.previousEpochLifetime >= .zero, "An epoch's key can't be kept for a negative time")
-        precondition(limits.maximumPendingRecords >= 0, "A store can't keep a negative number of waiting records")
+        precondition(Self.isValidNamespace(namespace), "A namespace is one name of letters, digits, - or _")
         self.identity = identity
         self.files = files
         self.secrets = secrets
         self.namespace = namespace
         self.limits = limits
-        self.acceptsInvitation = acceptsInvitation
         self.log = log
         self.now = now
     }
@@ -95,20 +96,39 @@ public actor GroupStore {
     // MARK: Reading
 
     /// Every group the store holds, oldest first, including those you've left or were taken out of.
+    ///
+    /// It reads no keys, so it works while the secret store is locked. A group whose stored data can't be read is
+    /// left out: ``unreadableGroups()`` lists those.
     public func groups() throws -> [GroupState] {
         try groupIDs()
-            .compactMap { try held($0)?.state }
+            .compactMap { try readableHistory(of: $0)?.state }
             .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
     }
 
-    /// The group with `id`, or nil when the store holds none.
+    /// The groups the store keeps whose stored data can't be read: damaged, or written by a newer version of this kit.
+    ///
+    /// ``groups()`` leaves them out. Remove one with ``remove(_:)``, or keep it until the app is updated.
+    public func unreadableGroups() throws -> [GroupID] {
+        try groupIDs().filter { try readableHistory(of: $0) == nil }
+    }
+
+    /// Every change in effect in a group, in the order they apply: the lines a conversation shows, rebuilt.
+    ///
+    /// - Throws: ``GroupsError/groupNotFound`` if the store holds no such group.
+    public func changes(in id: GroupID) throws -> [Change] {
+        guard let group = try history(of: id) else { throw GroupsError.groupNotFound }
+        return group.fold.applied.compactMap { group.history[$0]?.change }
+    }
+
+    /// The group with `id`, or nil when the store holds none. It reads no keys.
     public func load(_ id: GroupID) throws -> GroupState? {
-        try held(id)?.state
+        try history(of: id)?.state
     }
 
     /// The store's groups now, and again after every change, for as long as the stream is iterated.
     ///
-    /// The stream holds only the newest list a slow reader hasn't taken yet. It finishes when the store goes.
+    /// The stream holds only the newest list a slow reader hasn't taken yet. A group whose stored data can't be read is
+    /// left out, as from ``groups()``. It finishes when the store goes.
     public func updates() throws -> AsyncStream<[GroupState]> {
         let groups = try groups()
         let (stream, continuation) = AsyncStream.makeStream(of: [GroupState].self, bufferingPolicy: .bufferingNewest(1))
@@ -126,7 +146,9 @@ public actor GroupStore {
 
     /// Creates a group with you as its admin, and seals its first key to every member.
     ///
-    /// Deliver the report's deliveries: each carries the group's records and key to one member.
+    /// Deliver the report's deliveries: each carries the group's history and key to one member. Each member's store
+    /// holds the creation as an invitation until they accept it. The creation names every member, so it grows with
+    /// them, about 65 bytes each, and goes to each of them: a group of 1,000 makes 999 deliveries of about 65 KB.
     ///
     /// - Parameters:
     ///   - name: The group's name; it's cleaned, and may be empty.
@@ -151,13 +173,13 @@ public actor GroupStore {
         var group = HeldGroup(history: try History(genesis: creation))
         let rotation = try rotateKey(in: &group)
         let deliveries = try deliveries(of: [creation, rotation], in: &group, before: [])
-        try save(group)
-        log?.info("Created group \(redacted: group.id) with \(initial.count) members")
+        try save(group, isNew: true)
+        log.info("Created group \(redacted: group.id) with \(initial.count) members")
         return Report(
             state: group.state,
             changes: [creation, rotation].compactMap(\.change),
             deliveries: deliveries,
-            isMissingRecords: false
+            isMissingChanges: false
         )
     }
 
@@ -168,19 +190,22 @@ public actor GroupStore {
     /// the group's whole history; someone taken out gets the change, so their store knows, and never the new key.
     ///
     /// - Parameters:
-    ///   - change: The change. ``Change/Kind/create(name:members:)`` isn't one: use ``create(named:members:)``.
+    ///   - edit: The change.
     ///   - id: The group.
     /// - Throws: ``GroupsError/groupNotFound`` if the store holds no such group; ``GroupsError/notAMember`` if you're
-    ///   not in it; ``GroupsError/notAllowed`` if your role doesn't allow the change; and for the member it names,
+    ///   not in it; ``GroupsError/notAllowed`` if your role doesn't allow the change; for the member it names,
     ///   ``GroupsError/alreadyAMember``, ``GroupsError/memberNotFound``, ``GroupsError/roleUnchanged``,
-    ///   ``GroupsError/lastAdmin`` or ``GroupsError/groupFull``. ``GroupState/allows(_:by:)`` tells beforehand.
-    public func apply(_ change: Change.Kind, to id: GroupID) throws -> Report {
+    ///   ``GroupsError/lastAdmin`` or ``GroupsError/groupFull``, which ``GroupState/allows(_:by:)`` tells beforehand;
+    ///   and ``GroupsError/unsupportedVersion`` while the group's history holds a critical change a newer version
+    ///   made.
+    public func apply(_ edit: Change.Edit, to id: GroupID) throws -> Report {
         guard var group = try held(id) else { throw GroupsError.groupNotFound }
-        guard let body = Record.Body(change) else { throw GroupsError.notAllowed }
+        let body = Record.Body(edit)
         try group.fold.roster.check(body, by: identity.fingerprint)
+        guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
         let membersBefore = group.fold.roster.memberIDs
         var made: [Record] = []
-        if case .rotateKey = change {
+        if case .rotateKey = edit {
             made.append(try rotateKey(in: &group))
         } else {
             let record = try append(body, to: &group)
@@ -194,12 +219,12 @@ public actor GroupStore {
         }
         let deliveries = try deliveries(of: made, in: &group, before: membersBefore)
         try save(group)
-        log?.info("Changed group \(redacted: id): \(public: body.name)")
+        log.info("Changed group \(redacted: id): \(public: body.name)")
         return Report(
             state: group.state,
             changes: made.compactMap(\.change),
             deliveries: deliveries,
-            isMissingRecords: !group.history.pending.isEmpty
+            isMissingChanges: !group.history.pending.isEmpty
         )
     }
 
@@ -207,13 +232,29 @@ public actor GroupStore {
 
     /// Forgets a group on this device: its history and its keys.
     ///
-    /// It tells nobody. To leave the group, apply ``Change/Kind/leave`` and deliver what it returns first. If a member
-    /// sends the group's records again, ``receive(_:)`` treats it as a group you're added to.
+    /// It tells nobody. To leave the group, apply ``Change/Edit/leave`` and deliver what it returns first. If a member
+    /// sends the group's history again, ``receive(_:)`` reports it as an invitation.
     public func remove(_ id: GroupID) throws {
         try secrets.remove(secretKey(for: id))
         try files.remove(path(for: id))
         cache[id] = nil
+        keyRingsLoaded.remove(id)
         publish()
+    }
+
+    /// Drops the keys of every group's earlier epochs that ``Limits`` no longer keeps, from memory and from the
+    /// secret store.
+    ///
+    /// Every call that reads a group drops its expired keys, but a group nobody reads keeps them until it's read. Run
+    /// this from time to time, for example from a background task, so old keys don't outlive their lifetime.
+    public func removeExpiredKeys() throws {
+        for id in try groupIDs() {
+            do {
+                _ = try held(id, savingKeys: .always)
+            } catch GroupsError.malformedStoredData, GroupsError.unsupportedVersion {
+                continue
+            }
+        }
     }
 
     /// Forgets every group on this device: every history and every key.
@@ -225,6 +266,7 @@ public actor GroupStore {
         }
         try files.remove(namespace)
         cache.removeAll()
+        keyRingsLoaded.removeAll()
         publish()
     }
 

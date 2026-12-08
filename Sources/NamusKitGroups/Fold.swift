@@ -10,8 +10,9 @@ import NamusKitIdentity
 /// So taking someone out also cancels their records that the removal didn't follow and that didn't follow the removal:
 /// those made at the same time as it, whatever date they claim. A removed member can't undo their removal, or act
 /// after it, by dating a record back. A demotion cancels its target's concurrent records that take an admin, and a
-/// leave the leaver's own concurrent records. When a cancelled record had already applied, the fold starts again
-/// without it; a cancelled record stays cancelled.
+/// leave the leaver's own concurrent records. A leave itself is never cancelled: it harms nobody, and someone who
+/// signed one stays out even when the record that would have cancelled it is cancelled in turn. When a cancelled
+/// record had already applied, the fold starts again without it; a cancelled record stays cancelled.
 struct Fold: Sendable {
     /// Who's in the group after every record in effect.
     let roster: Roster
@@ -21,6 +22,9 @@ struct Fold: Sendable {
     let appliedIDs: Set<RecordID>
     /// The rotations in effect, by record.
     let rotations: [RecordID: Rotation]
+    /// Whether a record in effect is of a kind this version doesn't know and marks as changing who holds the group's
+    /// key: then this version mustn't seal or rotate the key, since its members may not be the group's.
+    let requiresNewerVersion: Bool
 
     /// Applies `records`, a part of `history` in its order that holds every record's parents, such as all of it.
     init(_ records: [Record], in history: History) {
@@ -34,11 +38,12 @@ struct Fold: Sendable {
     }
 
     /// Creates a fold from what a pass found.
-    private init(roster: Roster, applied: [RecordID], rotations: [RecordID: Rotation]) {
+    private init(roster: Roster, applied: [RecordID], rotations: [RecordID: Rotation], requiresNewerVersion: Bool) {
         self.roster = roster
         self.applied = applied
         appliedIDs = Set(applied)
         self.rotations = rotations
+        self.requiresNewerVersion = requiresNewerVersion
     }
 
     /// Applies `records` once, skipping those cancelled so far; nil when a record cancelled one that had already
@@ -48,6 +53,7 @@ struct Fold: Sendable {
         var applied: [RecordID] = []
         var appliedIDs = Set<RecordID>()
         var rotations: [RecordID: Rotation] = [:]
+        var requiresNewerVersion = false
         for (position, record) in records.enumerated() where !search.cancelled.contains(record.id) {
             guard isValid(record, in: roster, history: history) else { continue }
             let cancelled = search.cancel(recordsConcurrentWith: record)
@@ -65,8 +71,11 @@ struct Fold: Sendable {
                     milliseconds: record.milliseconds
                 )
             }
+            if case .unknown(let kind) = record.body, Record.Body.isCritical(kind: kind) {
+                requiresNewerVersion = true
+            }
         }
-        return Fold(roster: roster, applied: applied, rotations: rotations)
+        return Fold(roster: roster, applied: applied, rotations: rotations, requiresNewerVersion: requiresNewerVersion)
     }
 
     /// Applies every record of `history`.
@@ -106,7 +115,7 @@ private struct CancellationSearch {
     }
 
     /// Cancels the records `record` cancels, if it takes someone out or takes their admin role: their records, of
-    /// the kinds it cancels, that it didn't follow and that didn't follow it.
+    /// the kinds it cancels, that it didn't follow and that didn't follow it. Leaves are never cancelled.
     ///
     /// - Returns: The records it newly cancelled.
     mutating func cancel(recordsConcurrentWith record: Record) -> [RecordID] {
@@ -117,6 +126,7 @@ private struct CancellationSearch {
             .filter { candidate in
                 candidate.id != record.id
                     && !cancelled.contains(candidate.id)
+                    && candidate.body != .leave
                     && (!removal.adminRecordsOnly || candidate.body.requiresAdmin)
                     && !related.ancestors.contains(candidate.id)
                     && !related.descendants.contains(candidate.id)

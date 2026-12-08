@@ -4,10 +4,11 @@ import NamusKitWire
 
 /// The layout of a group message.
 ///
-/// A header anyone can read says which group's key opens it: a format-version byte (1), the group's 32-byte
-/// identifier, then the epoch as eight big-endian bytes. The rest is sealed with a key derived from the epoch's key
+/// A header anyone can read says which key opens it: a format-version byte (1), the group's 32-byte identifier, the
+/// epoch as eight big-endian bytes, then the 16-byte ``KeyID`` of the epoch's key, which tells apart two rotations
+/// members made at once for one epoch. The rest is sealed with a key derived from the epoch's key
 /// (HKDF-SHA256 with the info `group-message-key-v1`), by ``SecretKey/seal(_:authenticating:)`` with the header as
-/// associated data, so a message can't be moved to another group or epoch. Sealed inside: the sender's 32-byte
+/// associated data, so a message can't be moved to another group, epoch or key. Sealed inside: the sender's 32-byte
 /// fingerprint, their 64-byte Ed25519 signature, then the content. The signature covers the label
 /// `group-message-v1`, the header and the content, so a member can't pass off their own message as another's.
 enum MessageFormat {
@@ -18,7 +19,7 @@ enum MessageFormat {
     /// The HKDF info that derives the message key from an epoch's key.
     static let keyInfo = Data("group-message-key-v1".utf8)
     /// The length of the header.
-    static let headerByteCount = 1 + GroupID.byteCount + 8
+    static let headerByteCount = 1 + GroupID.byteCount + 8 + KeyID.byteCount
     /// The length of the sender's fingerprint and signature at the start of the sealed part.
     static let senderByteCount = 32 + 64
 
@@ -28,6 +29,8 @@ enum MessageFormat {
         let groupID: GroupID
         /// The epoch whose key sealed it.
         let epoch: UInt64
+        /// The identifier of the key that sealed it.
+        let keyID: KeyID
         /// The header's bytes, the associated data of the seal.
         let bytes: Data
     }
@@ -45,12 +48,13 @@ enum MessageFormat {
     }
 
     /// The header of a message.
-    static func header(groupID: GroupID, epoch: UInt64) -> Header {
+    static func header(groupID: GroupID, epoch: UInt64, keyID: KeyID) -> Header {
         var writer = ByteWriter(capacity: headerByteCount)
         writer.write(version)
         writer.write(groupID.rawRepresentation)
         writer.write(epoch)
-        return Header(groupID: groupID, epoch: epoch, bytes: writer.data)
+        writer.write(keyID.rawRepresentation)
+        return Header(groupID: groupID, epoch: epoch, keyID: keyID, bytes: writer.data)
     }
 
     /// The header at the start of `message`.
@@ -66,7 +70,10 @@ enum MessageFormat {
             _ = try reader.read(UInt8.self)
             let groupID = try GroupID(rawRepresentation: reader.readBytes(count: GroupID.byteCount))
             let epoch = try reader.read(UInt64.self)
-            return Header(groupID: groupID, epoch: epoch, bytes: Data(message.prefix(headerByteCount)))
+            guard let keyID = KeyID(rawRepresentation: try reader.readBytes(count: KeyID.byteCount)) else {
+                throw GroupsError.malformedData
+            }
+            return Header(groupID: groupID, epoch: epoch, keyID: keyID, bytes: Data(message.prefix(headerByteCount)))
         } catch {
             throw .malformedData
         }
@@ -82,7 +89,7 @@ enum MessageFormat {
         key: SecretKey,
         signedBy sender: Identity
     ) throws -> Data {
-        let header = header(groupID: groupID, epoch: epoch)
+        let header = header(groupID: groupID, epoch: epoch, keyID: KeyID(of: key))
         let signature = try sender.signingKey.signature(for: signedBytes(header: header.bytes, content: content))
         var inner = Data(capacity: senderByteCount + content.count)
         inner.append(sender.fingerprint.rawRepresentation)

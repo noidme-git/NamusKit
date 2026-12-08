@@ -40,7 +40,20 @@ struct GroupIDTests {
 
         let first = try await ada.store.create(named: "Climbing", members: [])
         let second = try await ada.store.create(named: "Climbing", members: [])
+        let firstCreation = try #require(try await ada.store.held(first.state.id)?.history.orderedRecords.first)
+        let secondCreation = try #require(try await ada.store.held(second.state.id)?.history.orderedRecords.first)
 
+        // Everything but the nonce is alike, so the signed bytes differ only because the nonces do.
+        guard case .create(let firstNonce, let firstName, let firstMembers) = firstCreation.body,
+              case .create(let secondNonce, let secondName, let secondMembers) = secondCreation.body else {
+            Issue.record("Expected two creations")
+            return
+        }
+        #expect(firstName == secondName)
+        #expect(firstMembers == secondMembers)
+        #expect(firstCreation.milliseconds == secondCreation.milliseconds)
+        #expect(firstNonce != secondNonce)
+        #expect(firstCreation.signedBytes != secondCreation.signedBytes)
         #expect(first.state.id != second.state.id)
         #expect(try await ada.store.groups().count == 2)
     }
@@ -52,6 +65,15 @@ struct GroupNameTests {
         #expect(GroupName.clean("  Saturday \n\t climbing  ") == "Saturday climbing")
         #expect(GroupName.clean(" \n ") == "")
         #expect(GroupName.clean("") == "")
+    }
+
+    @Test("A subdivision flag keeps its tags; tags anywhere else go")
+    func keepsEmojiTagSequences() {
+        let england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}"
+
+        #expect(GroupName.clean("\(england) fans") == "\(england) fans")
+        #expect(GroupName.clean("Climb\u{E0067}ing") == "Climbing")
+        #expect(GroupName.clean("\u{1F3F4} \u{E0067}\u{E007F}") == "\u{1F3F4}")
     }
 
     @Test("Characters that hide or reorder text go; the joiners scripts and emoji need stay")

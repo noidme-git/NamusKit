@@ -51,11 +51,16 @@ struct RecordFormatTests {
     @Test("A record's identifier covers its signature: the same change signed twice is two records")
     func identifierCoversSignature() throws {
         let creation = try Records.creation(by: creator)
-        let first = try Records.make(.rename("A"), by: creator, after: [creation], at: 2_000)
-        let second = try Records.make(.rename("A"), by: creator, after: [creation], at: 2_000)
+        let record = try Records.make(.rename("A"), by: creator, after: [creation], at: 2_000)
+        var resigned = record.bytes
+        resigned.replaceSubrange(
+            1 ..< 1 + RecordFormat.signatureByteCount,
+            with: Data(repeating: 0xAB, count: RecordFormat.signatureByteCount)
+        )
 
-        #expect(first.signedBytes == second.signedBytes)
-        #expect(first.id != second.id)
+        #expect(RecordFormat.identifier(of: record.bytes) == record.id)
+        #expect(RecordFormat.identifier(of: resigned) != record.id)
+        #expect(try RecordFormat.decode(resigned).signedBytes == record.signedBytes)
     }
 
     @Test("A changed byte breaks the signature or the record")
@@ -155,7 +160,8 @@ struct RecordFormatTests {
             ], by: creator)
         }
 
-        #expect(try RecordFormat.decode(rename(byteCount: RecordFormat.maximumNameByteCount)).body != .leave)
+        let longest = String(repeating: "a", count: RecordFormat.maximumNameByteCount)
+        #expect(try RecordFormat.decode(rename(byteCount: RecordFormat.maximumNameByteCount)).body == .rename(longest))
         #expect(throws: GroupsError.malformedData) {
             try RecordFormat.decode(rename(byteCount: RecordFormat.maximumNameByteCount + 1))
         }
@@ -168,6 +174,18 @@ struct RecordFormatTests {
 
         #expect(try RecordFormat.decode(record.bytes).body == .unknown(kind: 77))
         #expect(record.change == nil)
+    }
+
+    @Test("An unknown kind from 128 up stops this version sealing and rotating; one below changes nothing")
+    func marksCriticalUnknownKinds() async throws {
+        let creation = try Records.creation(by: creator)
+        let harmless = try Records.make(.unknown(kind: 0x7F), by: creator, after: [creation], at: 2_000)
+        let critical = try Records.make(.unknown(kind: 0x80), by: creator, after: [harmless], at: 3_000)
+
+        #expect(!(try fold(of: [creation, harmless])).requiresNewerVersion)
+        #expect(try fold(of: [creation, harmless, critical]).requiresNewerVersion)
+        #expect(!Record.Body.isCritical(kind: 0x7F))
+        #expect(Record.Body.isCritical(kind: 0xFF))
     }
 
     @Test("A record shows the app the change it makes, with its name cleaned")
