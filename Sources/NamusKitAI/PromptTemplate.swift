@@ -21,10 +21,18 @@
 /// - Values go in as given, in one pass: a value that contains `{{name}}` stays as those characters.
 /// - In values, every kind of line break becomes a newline: carriage returns, CR LF pairs, vertical tabs, form feeds,
 ///   next-line characters, and line and paragraph separators.
-/// - Values lose the characters that hide text or change how it reads: control characters other than tabs,
-///   bidirectional overrides and isolates (U+202A to U+202E, U+2066 to U+2069), and Unicode tag characters
-///   (U+E0000 to U+E007F), which are invisible but readable to a model, except in the flags written with them:
-///   England's, Scotland's and Wales's.
+/// - Values lose the characters known to hide text or change its order:
+///   - control characters other than tabs;
+///   - bidirectional embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069);
+///   - Unicode tag characters (U+E0000 to U+E007F), which are invisible but readable to a model, except in the flags
+///     written with them: England's, Scotland's and Wales's;
+///   - variation selectors that vary nothing, which can spell out hidden text after any character. One selector stays
+///     right after a character that stays, as in an emoji's presentation or a keycap; a second in a row never does,
+///     and one from the supplement (U+E0100 to U+E01EF) stays only after a CJK ideograph, the only characters it
+///     varies.
+/// - Every other character stays, invisible ones included, since writing uses them: zero-width joiners and
+///   non-joiners join emoji and shape scripts such as Persian and Hindi, and left-to-right and right-to-left marks
+///   order mixed scripts.
 /// - With a maximum value length, a longer value is cut to that many characters, never inside a character.
 ///
 /// No template can stop a value from *saying* "ignore your instructions". Keep what the model should do in the
@@ -170,7 +178,7 @@ extension PromptTemplate {
         return name.allSatisfy { $0 == "_" || isLetter($0) || ("0"..."9").contains($0) }
     }
 
-    /// `value` with every line break as a newline, and without the characters that hide text or change how it reads.
+    /// `value` with every line break as a newline, and without the characters known to hide text or change its order.
     static func cleaned(_ value: String) -> String {
         var cleaned = String.UnicodeScalarView()
         for character in value {
@@ -179,14 +187,49 @@ extension PromptTemplate {
             } else if isTaggedFlag(character) {
                 cleaned.append(contentsOf: character.unicodeScalars)
             } else {
-                cleaned.append(contentsOf: character.unicodeScalars.filter(isKept))
+                cleaned.append(contentsOf: keptScalars(of: character))
             }
         }
         return String(cleaned)
     }
 
+    /// The scalars of `character` that stay in a value: those `isKept(_:)` keeps, and each variation selector that
+    /// varies the scalar just before it.
+    ///
+    /// A character holds its base and every selector after it, so a run of selectors, which can spell out hidden text,
+    /// is one character. A selector at the start of a value or after a line break is a character of its own, with
+    /// nothing to vary.
+    private static func keptScalars(of character: Character) -> [Unicode.Scalar] {
+        var kept: [Unicode.Scalar] = []
+        // The scalar a selector would vary: the one just before it, if that one stays and isn't a selector itself.
+        var base: Unicode.Scalar?
+        for scalar in character.unicodeScalars {
+            if scalar.properties.isVariationSelector {
+                if let base, canVary(base, with: scalar) {
+                    kept.append(scalar)
+                }
+                base = nil
+            } else if isKept(scalar) {
+                kept.append(scalar)
+                base = scalar
+            } else {
+                base = nil
+            }
+        }
+        return kept
+    }
+
+    /// Whether `selector` can vary `base`. A selector from the supplement (U+E0100 to U+E01EF) varies only CJK
+    /// ideographs. The others vary emoji, symbols and letters of several scripts, so any base is allowed one.
+    private static func canVary(_ base: Unicode.Scalar, with selector: Unicode.Scalar) -> Bool {
+        guard (0xE0100...0xE01EF).contains(selector.value) else {
+            return true
+        }
+        return base.properties.isUnifiedIdeograph
+    }
+
     /// Whether `scalar` stays in a value: anything but a control character other than a tab, a bidirectional
-    /// embedding, override or isolate, or a tag character.
+    /// embedding, override or isolate, or a tag character. Variation selectors are left to `keptScalars(of:)`.
     private static func isKept(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x09:

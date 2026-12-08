@@ -105,9 +105,11 @@ a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
 
 ### Fill prompts safely
 
-``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, puts values in
-without reading them as template text, removes the characters that hide text or change how it reads, and can cut long
-values.
+``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, and puts values in
+without reading them as template text. It removes from values the characters known to hide text or change its order:
+control characters other than tabs, bidirectional embeddings, overrides and isolates, tag characters outside the flags
+written with them, and variation selectors that vary nothing, such as a run of them after an emoji. It can also cut
+long values.
 
 ```swift
 let summary = try PromptTemplate("Summarise this message in one sentence:\n\n{{message}}", maximumValueLength: 2_000)
