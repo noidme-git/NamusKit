@@ -1,4 +1,4 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 
 /// How a voice note is recorded: mono AAC in an M4A file, at a sample rate and bit rate.
 ///

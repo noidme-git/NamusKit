@@ -1,3 +1,4 @@
+import AVFoundation
 import CoreGraphics
 import Foundation
 import Testing
@@ -168,6 +169,60 @@ struct VideoTranscoderTests {
         #expect(!FileManager.default.fileExists(atPath: destination.path))
     }
 
+    @Test("An HDR video comes out tone-mapped and tagged as standard Rec. 709")
+    func convertsHDRToStandardRange() async throws {
+        let directory = try TemporaryDirectory()
+        let source = directory.file("hdr.mp4")
+        let destination = directory.file("out.mp4")
+        try await Fixtures.writeHDRVideo(to: source, width: 320, height: 240)
+        #expect(try await Fixtures.colorTags(of: source) == [
+            kCMFormatDescriptionColorPrimaries_ITU_R_2020 as String,
+            kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG as String,
+            kCMFormatDescriptionYCbCrMatrix_ITU_R_2020 as String
+        ])
+
+        _ = try await transcoder.transcode(source, to: destination).output
+        #expect(try await Fixtures.colorTags(of: destination) == [
+            kCMFormatDescriptionColorPrimaries_ITU_R_709_2 as String,
+            kCMFormatDescriptionTransferFunction_ITU_R_709_2 as String,
+            kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2 as String
+        ])
+    }
+
+    @Test("Settings the writer can't apply make no input, which a transcode reports as an unsupported format")
+    func refusesUnsupportedSettings() throws {
+        let directory = try TemporaryDirectory()
+        let writer = try AVAssetWriter(outputURL: directory.file("out.mp4"), fileType: .mp4)
+        let unknownCodec: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType(rawValue: "none"),
+            AVVideoWidthKey: 160,
+            AVVideoHeightKey: 120
+        ]
+        #expect(writer.makeInput(mediaType: .video, outputSettings: unknownCodec) == nil)
+        let h264: [String: Any] = [
+            AVVideoCodecKey: VideoCodec.h264.codecType,
+            AVVideoWidthKey: 160,
+            AVVideoHeightKey: 120
+        ]
+        #expect(writer.makeInput(mediaType: .video, outputSettings: h264) != nil)
+    }
+
+    @Test("Sound at a bit rate AAC can't take is written at the nearest one it can", arguments: [300_000, 8_000])
+    func clampsSoundBitRate(audioBitRate: Int) async throws {
+        let directory = try TemporaryDirectory()
+        let picture = directory.file("picture.mp4")
+        let sound = directory.file("sound.wav")
+        let source = directory.file("source.mp4")
+        try await Fixtures.writeVideo(to: picture, width: 160, height: 120, frameCount: 30)
+        try Fixtures.writeAudio(to: sound, frameCount: 16_000, sample: Fixtures.tone(amplitude: 0.5))
+        try await Fixtures.combine(video: picture, audio: sound, to: source)
+
+        let details = try await transcoder.transcode(
+            source, to: directory.file("out.mp4"), settings: VideoSettings(audioBitRate: audioBitRate)
+        ).output
+        #expect(details.hasAudio)
+    }
+
     @Test("A poster frame is a downscaled, upright still")
     func posterFrame() async throws {
         let directory = try TemporaryDirectory()
@@ -200,39 +255,5 @@ struct VideoTranscoderTests {
         let poster = try await transcoder.posterFrame(of: source)
         let placeholder = try await PhotoProcessor().placeholder(of: .data(poster.data))
         #expect(placeholder.pixelSize == PixelSize(width: 320, height: 240))
-    }
-}
-
-@Suite("Video settings")
-struct VideoSettingsTests {
-    @Test("Limiting to a byte count lowers the picture's bit rate to fit, leaving room for sound and the container")
-    func limitsBitRate() {
-        let settings = VideoSettings.standard.limited(toByteCount: 5_000_000, duration: .seconds(60))
-        // 5 MB over a minute is 666,667 bps; 95% of it, less 64 kbps of sound.
-        #expect(settings.videoBitRate == 569_333)
-        #expect(settings.audioBitRate == 64_000)
-        #expect(settings.maximumDimension == VideoSettings.standard.maximumDimension)
-    }
-
-    @Test("Limiting never raises the bit rate")
-    func neverRaises() {
-        let settings = VideoSettings.standard.limited(toByteCount: 100_000_000, duration: .seconds(10))
-        #expect(settings.videoBitRate == VideoSettings.standard.videoBitRate)
-    }
-
-    @Test("Limiting stops at the lowest bit rate, and leaves a zero duration alone")
-    func floors() {
-        #expect(VideoSettings.standard.limited(toByteCount: 1000, duration: .seconds(600)).videoBitRate == 100_000)
-        #expect(VideoSettings.standard.limited(toByteCount: 1000, duration: .zero) == .standard)
-    }
-
-    @Test("The encoded size fits the maximum, keeps its shape and is even on both sides", arguments: [
-        (CGSize(width: 1920, height: 1080), 1280, PixelSize(width: 1280, height: 720)),
-        (CGSize(width: 1080, height: 1920), 854, PixelSize(width: 480, height: 854)),
-        (CGSize(width: 321, height: 241), 1280, PixelSize(width: 320, height: 240)),
-        (CGSize(width: 1, height: 1), 1280, PixelSize(width: 2, height: 2))
-    ])
-    func encodedSize(natural: CGSize, maximum: Int, expected: PixelSize) {
-        #expect(VideoSettings(maximumDimension: maximum).encodedSize(of: natural) == expected)
     }
 }

@@ -1,4 +1,4 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import Foundation
 
 /// How loud a recording is along its length, as a row of bars: what a voice note's bubble draws before it plays.

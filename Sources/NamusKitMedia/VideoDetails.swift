@@ -1,4 +1,4 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import Foundation
 
 /// What a video file holds: how long it runs, its picture's size, whether it has sound, and how large it is.
@@ -67,6 +67,13 @@ struct VideoTracks {
         } catch {
             throw Task.isCancelled ? .cancelled : .unreadable
         }
+    }
+
+    /// Checks the picture's size against `limits` before any frame is decoded.
+    ///
+    /// - Throws: ``MediaError/exceedsDecodingLimits`` when it's past them.
+    func check(_ limits: DecodingLimits) throws(MediaError) {
+        guard limits.allows(uprightSize) else { throw .exceedsDecodingLimits }
     }
 
     /// The picture's size as it plays.

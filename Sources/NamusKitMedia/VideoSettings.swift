@@ -11,15 +11,31 @@ public enum VideoCodec: Sendable, Hashable, CaseIterable {
 /// How ``VideoTranscoder`` makes a video smaller: its size, its bit rates and its codec.
 public struct VideoSettings: Sendable, Hashable {
     /// The longest side of the picture, in pixels. A smaller video keeps its size.
-    public var maximumDimension: Int
+    ///
+    /// - Precondition: Larger than zero.
+    public var maximumDimension: Int {
+        didSet { Self.checkDimension(maximumDimension) }
+    }
     /// The picture's average bit rate, in bits per second.
-    public var videoBitRate: Int
-    /// The sound's bit rate, in bits per second. Sound is written as mono AAC.
-    public var audioBitRate: Int
+    ///
+    /// - Precondition: Larger than zero.
+    public var videoBitRate: Int {
+        didSet { Self.checkBitRate(videoBitRate) }
+    }
+    /// The sound's bit rate, in bits per second. Sound is written as mono AAC, at the nearest rate the encoder takes.
+    ///
+    /// - Precondition: Larger than zero.
+    public var audioBitRate: Int {
+        didSet { Self.checkBitRate(audioBitRate) }
+    }
     /// The picture's codec.
     public var codec: VideoCodec
     /// The longest the video may run; a longer one is cut there. Nil keeps it whole.
-    public var maximumDuration: Duration?
+    ///
+    /// - Precondition: Longer than zero when given.
+    public var maximumDuration: Duration? {
+        didSet { Self.checkDuration(maximumDuration) }
+    }
 
     /// Creates settings. The defaults are those of ``standard``.
     ///
@@ -32,9 +48,10 @@ public struct VideoSettings: Sendable, Hashable {
         codec: VideoCodec = .h264,
         maximumDuration: Duration? = nil
     ) {
-        precondition(maximumDimension > 0, "A video's maximum dimension must be larger than zero")
-        precondition(videoBitRate > 0 && audioBitRate > 0, "Bit rates must be larger than zero")
-        precondition(maximumDuration.map { $0 > .zero } ?? true, "A maximum duration must be longer than zero")
+        Self.checkDimension(maximumDimension)
+        Self.checkBitRate(videoBitRate)
+        Self.checkBitRate(audioBitRate)
+        Self.checkDuration(maximumDuration)
         self.maximumDimension = maximumDimension
         self.videoBitRate = videoBitRate
         self.audioBitRate = audioBitRate
@@ -54,10 +71,13 @@ public struct VideoSettings: Sendable, Hashable {
     /// `byteCount` bytes at most, with room for the container. The bit rate never drops below 100 kbps, so a long
     /// video under a small limit can still come out larger.
     ///
+    /// `duration` is the source's length; a ``maximumDuration`` shorter than it is the length that's written, and
+    /// the one the bit rate is worked out for.
+    ///
     /// - Precondition: `byteCount` is larger than zero.
     public func limited(toByteCount byteCount: Int, duration: Duration) -> VideoSettings {
         precondition(byteCount > 0, "A byte count must be larger than zero")
-        let seconds = Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        let seconds = writtenDuration(of: duration).seconds
         guard seconds > 0 else { return self }
         // A few percent of an MP4 goes to its container rather than its tracks.
         let totalBitRate = Double(byteCount) * 8 * 0.95 / seconds
@@ -65,6 +85,11 @@ public struct VideoSettings: Sendable, Hashable {
         var settings = self
         settings.videoBitRate = max(Self.lowestVideoBitRate, min(videoBitRate, videoBudget))
         return settings
+    }
+
+    /// How long a video of `duration` runs once written: cut at ``maximumDuration`` when it's longer.
+    func writtenDuration(of duration: Duration) -> Duration {
+        maximumDuration.map { min(duration, $0) } ?? duration
     }
 
     /// The size to write a picture stored at `natural` at: no larger than ``maximumDimension`` on its longer side,
@@ -77,4 +102,18 @@ public struct VideoSettings: Sendable, Hashable {
 
     /// The lowest picture bit rate ``limited(toByteCount:duration:)`` lowers to.
     static let lowestVideoBitRate = 100_000
+
+    // The settings' rules, checked as they're created and whenever one is changed.
+
+    private static func checkDimension(_ dimension: Int) {
+        precondition(dimension > 0, "A video's maximum dimension must be larger than zero")
+    }
+
+    private static func checkBitRate(_ bitRate: Int) {
+        precondition(bitRate > 0, "Bit rates must be larger than zero")
+    }
+
+    private static func checkDuration(_ duration: Duration?) {
+        precondition(duration.map { $0 > .zero } ?? true, "A maximum duration must be longer than zero")
+    }
 }

@@ -24,25 +24,25 @@ enum RecordLayout {
 
     /// The fields in `bytes`, by tag.
     ///
-    /// - Throws: ``MediaError/unsupportedVersion(_:)`` for a version this kit doesn't know, and
-    ///   ``MediaError/invalidEncoding`` when the bytes can't be read or a known tag repeats.
+    /// - Throws: ``MediaError/unsupportedVersion`` for a version this kit doesn't know, and
+    ///   ``MediaError/malformedData`` when the bytes can't be read or a known tag repeats.
     static func decode(_ bytes: some DataProtocol, knownTags: Range<UInt64>) throws(MediaError) -> Fields {
         let payload: Data
         do {
             switch try envelope.decode(bytes) {
             case .known(.first, let body): payload = body
-            case .unknown(let version, _): throw MediaError.unsupportedVersion(version)
+            case .unknown: throw MediaError.unsupportedVersion
             }
         } catch let error as MediaError {
             throw error
         } catch {
-            throw .invalidEncoding
+            throw .malformedData
         }
         let records: [TLVRecord]
-        do { records = try Self.records.decode(payload) } catch { throw .invalidEncoding }
+        do { records = try Self.records.decode(payload) } catch { throw .malformedData }
         var values: [UInt64: Data] = [:]
         for record in records where knownTags.contains(record.tag) {
-            guard values.updateValue(record.value, forKey: record.tag) == nil else { throw .invalidEncoding }
+            guard values.updateValue(record.value, forKey: record.tag) == nil else { throw .malformedData }
         }
         return Fields(values: values)
     }
@@ -74,15 +74,15 @@ struct Fields {
 
     /// The bytes under `tag`.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when it's absent.
+    /// - Throws: ``MediaError/malformedData`` when it's absent.
     func required(_ tag: UInt64) throws(MediaError) -> Data {
-        guard let value = values[tag] else { throw .invalidEncoding }
+        guard let value = values[tag] else { throw .malformedData }
         return value
     }
 
     /// The LEB128 integers under `tag`, exactly `count` of them filling the value; nil when it's absent.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when they can't be read or bytes are left over.
+    /// - Throws: ``MediaError/malformedData`` when they can't be read or bytes are left over.
     func integers(_ tag: UInt64, count: Int) throws(MediaError) -> [UInt64]? {
         guard let value = values[tag] else { return nil }
         var reader = ByteReader(value)
@@ -92,29 +92,19 @@ struct Fields {
             try reader.expectEnd()
             return integers
         } catch {
-            throw .invalidEncoding
+            throw .malformedData
         }
     }
 
     /// The one LEB128 integer under `tag`, as an `Int` no larger than `maximum`.
     ///
-    /// - Throws: ``MediaError/invalidEncoding`` when it's absent, can't be read, or is too large.
+    /// - Throws: ``MediaError/malformedData`` when it's absent, can't be read, or is too large.
     func requiredInt(_ tag: UInt64, maximum: Int = .max) throws(MediaError) -> Int {
         guard let value = try integers(tag, count: 1)?.first,
               let integer = Int(exactly: value),
               integer <= maximum else {
-            throw .invalidEncoding
+            throw .malformedData
         }
         return integer
-    }
-}
-
-extension Duration {
-    /// The duration in whole milliseconds, rounded to the nearest; zero for a negative one.
-    var wholeMilliseconds: UInt64 {
-        let (seconds, attoseconds) = components
-        guard seconds >= 0 else { return 0 }
-        let milliseconds = (Double(attoseconds) / 1e15).rounded()
-        return UInt64(seconds) * 1000 + UInt64(max(0, milliseconds))
     }
 }

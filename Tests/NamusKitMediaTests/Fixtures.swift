@@ -1,8 +1,10 @@
-@preconcurrency import AVFoundation
+import AVFoundation
 import CoreGraphics
 import Foundation
 import ImageIO
+import Testing
 import UniformTypeIdentifiers
+import VideoToolbox
 @testable import NamusKitMedia
 
 /// A directory of its own under the system's temporary directory, removed when the value goes.
@@ -72,10 +74,13 @@ enum Fixtures {
         ] as [CFString: Any],
         kCGImagePropertyExifDictionary: [
             kCGImagePropertyExifDateTimeOriginal: "2026:01:02 03:04:05",
+            kCGImagePropertyExifOffsetTimeOriginal: "+05:30",
             kCGImagePropertyExifLensModel: "Example Lens"
         ] as [CFString: Any],
         kCGImagePropertyIPTCDictionary: [
             kCGImagePropertyIPTCCity: "Example City",
+            kCGImagePropertyIPTCContentLocationName: "Example Park",
+            kCGImagePropertyIPTCContentLocationCode: "EXP",
             kCGImagePropertyIPTCCaptionAbstract: "A caption"
         ] as [CFString: Any]
     ]
@@ -183,8 +188,43 @@ enum Fixtures {
         transform: CGAffineTransform = .identity
     ) async throws {
         try await SampleVideoWriter(
-            url: url, width: width, height: height, frameCount: frameCount, transform: transform
+            url: url, width: width, height: height, frameCount: frameCount, transform: transform,
+            settings: [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height]
         ).write()
+    }
+
+    /// An HDR MP4 at `url` of `width` by `height` pixels, as an iPhone films one: 10-bit HEVC in BT.2020 colour with
+    /// the HLG transfer function.
+    static func writeHDRVideo(to url: URL, width: Int, height: Int, frameCount: Int = 15) async throws {
+        try await SampleVideoWriter(
+            url: url, width: width, height: height, frameCount: frameCount, transform: .identity,
+            settings: [
+                AVVideoCodecKey: AVVideoCodecType.hevc,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height,
+                AVVideoColorPropertiesKey: [
+                    AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_2020,
+                    AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_2100_HLG,
+                    AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_2020
+                ],
+                AVVideoCompressionPropertiesKey: [
+                    AVVideoProfileLevelKey: kVTProfileLevel_HEVC_Main10_AutoLevel as String
+                ]
+            ],
+            pixelFormat: kCVPixelFormatType_64RGBALE
+        ).write()
+    }
+
+    /// The colour tags of the first video track of the file at `url`: its primaries, transfer function and YCbCr
+    /// matrix, as Core Media names them.
+    static func colorTags(of url: URL) async throws -> [String?] {
+        let track = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
+        let description = try #require(try await track.load(.formatDescriptions).first)
+        return [
+            kCMFormatDescriptionExtension_ColorPrimaries,
+            kCMFormatDescriptionExtension_TransferFunction,
+            kCMFormatDescriptionExtension_YCbCrMatrix
+        ].map { key in CMFormatDescriptionGetExtension(description, extensionKey: key) as? String }
     }
 
     /// An MP4 at `url` with the picture of the video at `video` and the sound of the audio file at `audio`.
@@ -216,19 +256,24 @@ private final class SampleVideoWriter: @unchecked Sendable {
     private let width: Int
     private let height: Int
     private let frameCount: Int
+    private let pixelFormat: OSType
     private var frame = 0
 
-    init(url: URL, width: Int, height: Int, frameCount: Int, transform: CGAffineTransform) throws {
+    init(
+        url: URL,
+        width: Int,
+        height: Int,
+        frameCount: Int,
+        transform: CGAffineTransform,
+        settings: [String: Any],
+        pixelFormat: OSType = kCVPixelFormatType_32BGRA
+    ) throws {
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-        input = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: width,
-            AVVideoHeightKey: height
-        ])
+        input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         input.expectsMediaDataInRealTime = false
         input.transform = transform
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferPixelFormatTypeKey as String: pixelFormat,
             kCVPixelBufferWidthKey as String: width,
             kCVPixelBufferHeightKey as String: height
         ])
@@ -236,6 +281,7 @@ private final class SampleVideoWriter: @unchecked Sendable {
         self.width = width
         self.height = height
         self.frameCount = frameCount
+        self.pixelFormat = pixelFormat
     }
 
     func write() async throws {
@@ -268,13 +314,26 @@ private final class SampleVideoWriter: @unchecked Sendable {
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
         let base = CVPixelBufferGetBaseAddress(buffer)!.bindMemory(to: UInt8.self, capacity: rowBytes * height)
+        // 32BGRA takes a byte a channel; 64RGBALE a little-endian 16-bit value a channel, red first.
+        let isWide = pixelFormat == kCVPixelFormatType_64RGBALE
         for row in 0..<height {
             for column in 0..<width {
-                let offset = row * rowBytes + column * 4
-                base[offset] = shade
-                base[offset + 1] = UInt8(column * 255 / max(1, width - 1))
-                base[offset + 2] = UInt8(row * 255 / max(1, height - 1))
-                base[offset + 3] = 255
+                let blue = shade
+                let green = UInt8(column * 255 / max(1, width - 1))
+                let red = UInt8(row * 255 / max(1, height - 1))
+                if isWide {
+                    let offset = row * rowBytes + column * 8
+                    for (channel, value) in [red, green, blue, 255].enumerated() {
+                        base[offset + channel * 2] = value
+                        base[offset + channel * 2 + 1] = value
+                    }
+                } else {
+                    let offset = row * rowBytes + column * 4
+                    base[offset] = blue
+                    base[offset + 1] = green
+                    base[offset + 2] = red
+                    base[offset + 3] = 255
+                }
             }
         }
         return buffer
