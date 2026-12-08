@@ -146,11 +146,11 @@ public actor IdentityStore {
 
     /// Removes every identity in this store's namespace and the list of their names.
     ///
-    /// It's the step an app's data wipe runs for this store. It removes every identity the list names, then the list,
-    /// and if it fails part way, calling it again finishes the job. It finishes even when the list can't be read: it
-    /// removes the list, then throws ``IdentityError/malformedStoredData``, because identities under names it couldn't
-    /// read may remain. A complete wipe also clears the secret store itself, such as every keychain item of the app's
-    /// service.
+    /// It's what an app's data wipe runs for this store; ``register(into:)`` adds it as a step. It removes every
+    /// identity the list names, then the list, and if it fails part way, calling it again finishes the job. It finishes
+    /// even when the list can't be read: it removes the list, then throws ``IdentityError/malformedStoredData``,
+    /// because identities under names it couldn't read may remain. A complete wipe also clears the secret store
+    /// itself, as `KeychainSecretStore.removeAll()` does for every keychain item of the app's service.
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` after removing a list of names it couldn't read, or the secret
     ///   store's error.
@@ -161,6 +161,15 @@ public actor IdentityStore {
         }
         try secrets.remove(namesKey)
         guard names != nil else { throw IdentityError.malformedStoredData }
+    }
+
+    /// Adds a step to `registry` that runs ``removeAll()`` when the app wipes its data.
+    ///
+    /// The step's ID is `identities:` followed by the store's namespace, so two stores add two steps. It runs in the
+    /// wipe's `finish` phase, after the steps that may still need the identities' keys, such as one that signs a
+    /// request asking a server to delete its copies.
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step("identities:\(namespace)", phase: .finish) { try await self.removeAll() })
     }
 
     // MARK: - Layout

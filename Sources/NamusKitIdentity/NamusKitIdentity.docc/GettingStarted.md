@@ -93,4 +93,10 @@ let rotation = try await identities.rotate(named: "main", keepingPreviousAs: "ma
 try await identities.remove(named: "main-previous")
 ```
 
-``IdentityStore/removeAll()`` removes every identity in the store; it's the step to run in an app's data wipe.
+``IdentityStore/removeAll()`` removes every identity in the store. ``IdentityStore/register(into:)`` adds it to the
+app's data wipe, in the wipe's last phase, so the steps that still need the keys run first:
+
+```swift
+var registry = Registry()
+identities.register(into: &registry) // the app's data wipe removes every identity
+```
