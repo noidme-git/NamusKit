@@ -14,13 +14,31 @@ import Foundation
 /// errors, which are written without their descriptions. Identifiers go through `redacted:`, which writes a short
 /// salted hash, and other text through `public:` once it's checked to be safe; anything else doesn't compile (see
 /// ``LogMessage``).
+///
+/// Code that logs, a kit's types included, takes a log in its initialiser, with ``disabled`` as the default, and
+/// writes under a category of its own on a copy. It never takes a ``LogSink``: the log is what redacts identifiers,
+/// summarises errors, skips levels below the minimum and dates entries by the app's clock.
+///
+/// ```swift
+/// public init(session: URLSession, log: Log = .disabled) {
+///     var log = log
+///     log.category = "api"
+///     self.log = log
+/// }
+/// ```
 public struct Log: Sendable {
+    /// A log that writes nothing and never builds its messages: the default for code that's given no log.
+    ///
+    /// A copy with another category or minimum level writes nothing either.
+    public static let disabled = Log()
+
     /// The category every entry from this log carries, such as "sync" or "storage".
     public var category: String
     /// The lowest level this log writes. Entries below it are dropped before their message is built.
     public var minimumLevel: LogLevel
 
-    private let sink: any LogSink
+    /// Where entries go; nil for a log that writes nothing.
+    private let sink: (any LogSink)?
     private let redactor: Redactor?
     private let now: @Sendable () -> Date
 
@@ -47,11 +65,20 @@ public struct Log: Sendable {
         self.now = now
     }
 
+    /// The log behind ``disabled``: no sink, so nothing is written or built.
+    private init() {
+        category = ""
+        minimumLevel = .info
+        sink = nil
+        redactor = nil
+        now = { Date() }
+    }
+
     /// Writes a message at `level`, if the level reaches ``minimumLevel``.
     ///
     /// Use it when the level is decided at run time; otherwise call the method named after the level.
     public func log(level: LogLevel, _ message: @autoclosure () -> LogMessage) {
-        guard level >= minimumLevel else { return }
+        guard let sink, level >= minimumLevel else { return }
         sink.record(LogEntry(
             level: level,
             category: category,
