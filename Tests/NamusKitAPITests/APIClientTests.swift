@@ -106,6 +106,14 @@ struct APIClientTests {
         #expect(server.requests.isEmpty)
     }
 
+    @Test func aRefusedCredentialIsRenewedAndTheRequestSentAgain() async throws {
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        try await makeClient(server, middleware: [tokens.middleware()]).send(Endpoint<Void>(path: "ping"))
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old", "Bearer token-1"])
+        #expect(tokens.renewals.value == 1)
+    }
+
     @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
         let server = StubServer([.status(503)], otherwise: .status(200))
         let logs = LogRecorder()

@@ -145,6 +145,38 @@ final class Recorder<Value: Sendable>: Sendable {
     }
 }
 
+/// A token store as an app keeps one: it gives the token in use, and renewing replaces it.
+final class TokenStore: Sendable {
+    private let token: Mutex<String>
+    let renewals = Counter()
+
+    init(_ token: String) {
+        self.token = Mutex(token)
+    }
+
+    /// The token in use.
+    var current: String {
+        token.withLock { $0 }
+    }
+
+    /// Puts `token` in use, as another part of the app might.
+    func replace(with token: String) {
+        self.token.withLock { $0 = token }
+    }
+
+    /// Renews the token: the next one is `token-<number of renewals>`.
+    func renew() -> String {
+        let renewed = "token-\(renewals.increment())"
+        replace(with: renewed)
+        return renewed
+    }
+
+    /// A middleware that sends this store's token and renews it.
+    func middleware() -> AuthorizationMiddleware {
+        AuthorizationMiddleware.bearer { self.current } renew: { self.renew() }
+    }
+}
+
 /// A switch a test can flip while code under test reads it.
 final class Flag: Sendable {
     private let state: Mutex<Bool>

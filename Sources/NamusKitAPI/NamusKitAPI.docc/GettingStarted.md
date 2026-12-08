@@ -92,7 +92,8 @@ endpoint.isIdempotent = true
 
 ## Add credentials
 
-Middleware runs for every attempt, so credentials and signatures are fresh on retries too:
+Middleware runs for every attempt, so credentials and signatures are fresh on retries too. When the server answers
+401, the request is sent once more with a newer credential, and requests refused together share one renewal:
 
 ```swift
 let client = APIClient(
