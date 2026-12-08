@@ -4,7 +4,9 @@ import Synchronization
 /// A file store that keeps its files in memory, for tests and previews.
 ///
 /// It follows the same path rules as ``DiskFileStore`` and fails in the same ways, a file where a directory is needed
-/// included, so code tested against it behaves the same on disk. It forgets everything when it's released.
+/// included, so code tested against it behaves the same on disk. Names compare exactly, as on iPhone: on the Mac's
+/// usual disks, which ignore letter case, "Note.txt" and "note.txt" are one file, so use lowercase names. It forgets
+/// everything when it's released.
 public final class InMemoryFileStore: FileStore {
     /// The files, by path. Directories exist while a file path runs through them.
     private let files = Mutex<[String: Data]>([:])
@@ -44,7 +46,7 @@ public final class InMemoryFileStore: FileStore {
     }
 
     /// The names of the files and directories directly inside the directory at `path`, sorted.
-    public func contents(of path: String) throws -> [String] {
+    public func contentsOfDirectory(at path: String) throws -> [String] {
         if !path.isEmpty {
             _ = try StorePath.names(in: path)
         }

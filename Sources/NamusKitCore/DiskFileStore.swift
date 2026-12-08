@@ -96,8 +96,9 @@ public struct DiskFileStore: FileStore {
         }
     }
 
-    /// The names of the files and directories directly inside the directory at `path`, sorted.
-    public func contents(of path: String) throws -> [String] {
+    /// The names of the files and directories directly inside the directory at `path`, sorted; hidden files are left
+    /// out.
+    public func contentsOfDirectory(at path: String) throws -> [String] {
         let url = try path.isEmpty ? directory : self.url(for: path)
         do {
             return try FileManager.default

@@ -20,7 +20,7 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         _ = try store.url(for: "a.txt")
         #expect(try store.load("a.txt") == nil)
-        #expect(try store.contents(of: "").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "").isEmpty)
         try store.remove("a.txt")
         try store.removeAll()
         #expect(DiskFileStore.kind(of: directory) == .missing)
@@ -34,6 +34,16 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         try store.save(Data("hello".utf8), to: "dir/a.txt")
         #expect(try Data(contentsOf: store.url(for: "dir/a.txt")) == Data("hello".utf8))
+    }
+
+    @Test func namesCompareAsTheVolumeDoes() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = DiskFileStore(directory: directory)
+        try store.save(Data("upper".utf8), to: "Note.txt")
+        let volume = try directory.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        let isCaseSensitive = try #require(volume.volumeSupportsCaseSensitiveNames as Bool?)
+        #expect(try store.load("note.txt") == (isCaseSensitive ? nil : Data("upper".utf8)))
     }
 
     @Test(arguments: [true, false])
@@ -52,7 +62,7 @@ struct DiskFileStoreTests {
         let store = DiskFileStore(directory: directory)
         try store.save(Data("hello".utf8), to: "visible")
         try Data("left over".utf8).write(to: directory.appending(path: ".DS_Store"))
-        #expect(try store.contents(of: "") == ["visible"])
+        #expect(try store.contentsOfDirectory(at: "") == ["visible"])
         try store.removeAll()
         #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path(percentEncoded: false)).isEmpty)
         #expect(DiskFileStore.kind(of: directory) == .directory)

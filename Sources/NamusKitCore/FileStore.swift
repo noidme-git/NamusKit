@@ -6,12 +6,21 @@ import Foundation
 /// starts with a dot, so no path can leave the store or name a hidden file; any other path throws
 /// ``CoreError/invalidPath(_:)``. Directories come into being as paths need them, and go with ``remove(_:)``.
 ///
+/// Letter case is up to where the files are kept: in memory and on iPhone, "Note.txt" and "note.txt" are two files,
+/// but the Mac's usual disks ignore case, so there they're one. Use lowercase names, so a path means the same file
+/// everywhere.
+///
 /// Files are read and written whole, which suits documents, caches and small media; stream larger files from
 /// ``DiskFileStore/url(for:)``. ``DiskFileStore`` keeps files on disk, and ``InMemoryFileStore`` in memory for tests.
+///
+/// Besides the errors each method names, a store can fail in ways of its own: ``CoreError/deviceLocked`` while its
+/// files are protected and the device is locked, ``CoreError/permissionDenied``, ``CoreError/outOfSpace``, or
+/// ``CoreError/unexpected(domain:code:)``.
 public protocol FileStore: Sendable {
     /// The contents of the file at `path`, or nil when there's no file there.
     ///
-    /// - Throws: ``CoreError/invalidPath(_:)``, or ``CoreError/pathConflict(_:)`` when `path` is a directory.
+    /// - Throws: ``CoreError/invalidPath(_:)``; ``CoreError/pathConflict(_:)`` when `path` is a directory; or a failure
+    ///   of the store's own, such as ``CoreError/deviceLocked``.
     func load(_ path: String) throws -> Data?
 
     /// Saves `data` to the file at `path` in one step, creating the directories on the way.
@@ -19,25 +28,30 @@ public protocol FileStore: Sendable {
     /// A reader sees the old contents or the new, never part of them.
     ///
     /// - Throws: ``CoreError/invalidPath(_:)``; ``CoreError/pathConflict(_:)`` when `path` is a directory or runs
-    ///   through a file; ``CoreError/outOfSpace``.
+    ///   through a file; ``CoreError/outOfSpace``; or a failure of the store's own, such as ``CoreError/deviceLocked``.
     func save(_ data: Data, to path: String) throws
 
     /// Removes the file or directory at `path`, with everything in it. Does nothing when there's nothing there.
     ///
-    /// - Throws: ``CoreError/invalidPath(_:)``.
+    /// - Throws: ``CoreError/invalidPath(_:)``, or a failure of the store's own, such as
+    ///   ``CoreError/permissionDenied``.
     func remove(_ path: String) throws
 
     /// The names of the files and directories directly inside the directory at `path`, sorted; an empty path lists
     /// the top of the store. Empty when there's no directory there.
     ///
-    /// - Throws: ``CoreError/invalidPath(_:)``, or ``CoreError/pathConflict(_:)`` when `path` is a file.
-    func contents(of path: String) throws -> [String]
+    /// - Throws: ``CoreError/invalidPath(_:)``; ``CoreError/pathConflict(_:)`` when `path` is a file; or a failure of
+    ///   the store's own, such as ``CoreError/deviceLocked``.
+    func contentsOfDirectory(at path: String) throws -> [String]
 
-    /// Removes every file and directory in the store.
+    /// Removes every file and directory in the store, all it can before throwing.
+    ///
+    /// - Throws: A failure of the store's own, such as ``CoreError/permissionDenied``.
     func removeAll() throws
 }
 
-/// The rules every file store applies to paths, so a path that works in memory works on disk.
+/// The rules every file store applies to paths, so a path one store accepts, every store accepts. Whether letter
+/// case tells names apart is up to where the files are kept (see ``FileStore``).
 enum StorePath {
     /// The names `path` is made of.
     ///

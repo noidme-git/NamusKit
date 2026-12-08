@@ -50,9 +50,9 @@ struct FileStoreTests {
     func savingCreatesTheDirectoriesOnTheWay(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in
             try store.save(hello, to: "a/b/c.txt")
-            #expect(try store.contents(of: "") == ["a"])
-            #expect(try store.contents(of: "a") == ["b"])
-            #expect(try store.contents(of: "a/b") == ["c.txt"])
+            #expect(try store.contentsOfDirectory(at: "") == ["a"])
+            #expect(try store.contentsOfDirectory(at: "a") == ["b"])
+            #expect(try store.contentsOfDirectory(at: "a/b") == ["c.txt"])
             #expect(try store.load("a/b/c.txt") == hello)
         }
     }
@@ -63,16 +63,16 @@ struct FileStoreTests {
             for path in ["b.txt", "a.txt", "dir/x.txt", "dir/sub/y.txt"] {
                 try store.save(hello, to: path)
             }
-            #expect(try store.contents(of: "") == ["a.txt", "b.txt", "dir"])
-            #expect(try store.contents(of: "dir") == ["sub", "x.txt"])
+            #expect(try store.contentsOfDirectory(at: "") == ["a.txt", "b.txt", "dir"])
+            #expect(try store.contentsOfDirectory(at: "dir") == ["sub", "x.txt"])
         }
     }
 
     @Test(arguments: FileStoreKind.allCases)
     func contentsOfAMissingDirectoryAreEmpty(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in
-            #expect(try store.contents(of: "").isEmpty)
-            #expect(try store.contents(of: "missing").isEmpty)
+            #expect(try store.contentsOfDirectory(at: "").isEmpty)
+            #expect(try store.contentsOfDirectory(at: "missing").isEmpty)
         }
     }
 
@@ -83,7 +83,7 @@ struct FileStoreTests {
             try store.save(hello, to: "dir/two")
             try store.remove("dir/one")
             #expect(try store.load("dir/one") == nil)
-            #expect(try store.contents(of: "dir") == ["two"])
+            #expect(try store.contentsOfDirectory(at: "dir") == ["two"])
         }
     }
 
@@ -96,7 +96,7 @@ struct FileStoreTests {
             try store.remove("dir")
             #expect(try store.load("dir/one") == nil)
             #expect(try store.load("dir/sub/two") == nil)
-            #expect(try store.contents(of: "") == ["dirt", "other"])
+            #expect(try store.contentsOfDirectory(at: "") == ["dirt", "other"])
         }
     }
 
@@ -116,7 +116,7 @@ struct FileStoreTests {
             try store.save(hello, to: "a/b")
             try store.save(hello, to: "c")
             try store.removeAll()
-            #expect(try store.contents(of: "").isEmpty)
+            #expect(try store.contentsOfDirectory(at: "").isEmpty)
             #expect(try store.load("c") == nil)
             try store.save(hello, to: "a/b")
             #expect(try store.load("a/b") == hello)
@@ -127,7 +127,7 @@ struct FileStoreTests {
     func removeAllOnAnEmptyStoreSucceeds(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in
             try store.removeAll()
-            #expect(try store.contents(of: "").isEmpty)
+            #expect(try store.contentsOfDirectory(at: "").isEmpty)
         }
     }
 
@@ -135,8 +135,8 @@ struct FileStoreTests {
     func namesKeepTheirUnicode(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in
             try store.save(hello, to: "café/naïve ✓.txt")
-            #expect(try store.contents(of: "") == ["café"])
-            #expect(try store.contents(of: "café") == ["naïve ✓.txt"])
+            #expect(try store.contentsOfDirectory(at: "") == ["café"])
+            #expect(try store.contentsOfDirectory(at: "café") == ["naïve ✓.txt"])
             #expect(try store.load("café/naïve ✓.txt") == hello)
         }
     }
@@ -150,7 +150,7 @@ struct FileStoreTests {
             #expect(throws: CoreError.invalidPath(path)) { try store.save(hello, to: path) }
             #expect(throws: CoreError.invalidPath(path)) { try store.remove(path) }
             if !path.isEmpty {
-                #expect(throws: CoreError.invalidPath(path)) { try store.contents(of: path) }
+                #expect(throws: CoreError.invalidPath(path)) { try store.contentsOfDirectory(at: path) }
             }
         }
     }
@@ -187,7 +187,18 @@ struct FileStoreTests {
     func listingAFileIsAConflict(kind: FileStoreKind) throws {
         try withFileStore(kind) { store throws in
             try store.save(hello, to: "a")
-            #expect(throws: CoreError.pathConflict("a")) { try store.contents(of: "a") }
+            #expect(throws: CoreError.pathConflict("a")) { try store.contentsOfDirectory(at: "a") }
         }
+    }
+}
+
+/// What only the in-memory store does; what both stores do is in `FileStoreTests`.
+struct InMemoryFileStoreTests {
+    @Test func namesCompareExactlyLetterCaseIncluded() throws {
+        let store = InMemoryFileStore()
+        try store.save(Data("upper".utf8), to: "Note.txt")
+        try store.save(Data("lower".utf8), to: "note.txt")
+        #expect(try store.contentsOfDirectory(at: "") == ["Note.txt", "note.txt"])
+        #expect(try store.load("Note.txt") == Data("upper".utf8))
     }
 }
