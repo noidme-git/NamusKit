@@ -56,6 +56,6 @@ HKDF-SHA256 over the key's 32 bytes with the caller's salt and info, 32 bytes lo
 
 ### Stored identity
 
-An ``IdentityStore`` keeps each identity under the secret key `<namespace>.<name>`: a version byte (1), the signing
+An ``IdentityStore`` keeps each identity under the secret key `<namespace>/<name>`: a version byte (1), the signing
 key's 32-byte seed, then the private agreement key's 32 bytes. The names live under `<namespace>` as a JSON array of
-strings.
+strings in ascending order. A namespace is never empty and has no slash, so two stores never share a key.

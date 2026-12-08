@@ -19,6 +19,13 @@ struct IdentityStoreTests {
         store = IdentityStore(secrets: secrets)
     }
 
+    /// The record the store writes for ``knownIdentity()``: the version, the seed, then the agreement key.
+    var knownRecord: Data {
+        get throws {
+            try Data([1]) + Data(hex: Vectors.rfc8032Test1.seed) + Data(hex: Vectors.alicePrivateKey)
+        }
+    }
+
     // MARK: Loading and creating
 
     @Test("Loading a name that holds no identity gives nil")
@@ -39,7 +46,7 @@ struct IdentityStoreTests {
         let first = try await store.loadOrCreate(named: "main")
         let second = try await store.loadOrCreate(named: "main")
         expectSameKeys(second, first)
-        #expect(secrets.storedKeys == ["identities", "identities.main"])
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
     }
 
     @Test("Create refuses a name that holds an identity, and keeps that identity")
@@ -52,6 +59,20 @@ struct IdentityStoreTests {
         expectSameKeys(loaded, original)
     }
 
+    @Test("Load or create returns the identity another process stored at the same moment")
+    func loadOrCreateReturnsTheStoredIdentity() async throws {
+        secrets.writeFromAnotherProcess(try knownRecord, afterNextWriteTo: "identities/main")
+        let identity = try await store.loadOrCreate(named: "main")
+        expectSameKeys(identity, try knownIdentity())
+    }
+
+    @Test("Create returns the identity another process stored at the same moment")
+    func createReturnsTheStoredIdentity() async throws {
+        secrets.writeFromAnotherProcess(try knownRecord, afterNextWriteTo: "identities/main")
+        let identity = try await store.create(named: "main")
+        expectSameKeys(identity, try knownIdentity())
+    }
+
     @Test("Saving imports keys and replaces the identity stored under the name")
     func saveImportsAndReplaces() async throws {
         _ = try await store.create(named: "main")
@@ -62,33 +83,101 @@ struct IdentityStoreTests {
         #expect(try await store.names() == ["main"])
     }
 
-    @Test("It stores the version, the seed and the agreement key, and a JSON list of names", .tags(.knownAnswer))
+    @Test("It stores the version, the seed and the agreement key under namespace/name, and a JSON list of names",
+          .tags(.knownAnswer))
     func storedLayout() async throws {
         try await store.save(knownIdentity(), named: "main")
-        let record = try Data([1]) + Data(hex: Vectors.rfc8032Test1.seed) + Data(hex: Vectors.alicePrivateKey)
-        #expect(try secrets.data(for: "identities.main") == record)
+        #expect(try secrets.data(for: "identities/main") == knownRecord)
         #expect(try secrets.data(for: "identities") == Data(#"["main"]"#.utf8))
     }
 
-    // MARK: Rotating and removing
+    // MARK: Rotating
 
-    @Test("Rotating replaces the identity and returns the previous one")
-    func rotateReplacesTheIdentity() async throws {
+    @Test("Rotating keeps the previous identity under the second name and stores a new one")
+    func rotateKeepsThePreviousIdentity() async throws {
         let original = try await store.create(named: "main")
-        let rotation = try await store.rotate(named: "main")
+        let rotation = try await store.rotate(named: "main", keepingPreviousAs: "previous")
         expectSameKeys(rotation.previous, original)
         #expect(rotation.current.fingerprint != original.fingerprint)
-        let loaded = try #require(try await store.load(named: "main"))
-        expectSameKeys(loaded, rotation.current)
-        #expect(try await store.names() == ["main"])
+        expectSameKeys(try #require(try await store.load(named: "main")), rotation.current)
+        expectSameKeys(try #require(try await store.load(named: "previous")), original)
+        #expect(try await store.names() == ["main", "previous"])
     }
 
     @Test("Rotating a name that holds no identity throws and stores nothing")
     func rotateNeedsAnIdentity() async {
         await #expect(throws: IdentityError.notFound) {
-            try await store.rotate(named: "main")
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
         }
         #expect(secrets.storedKeys.isEmpty)
+    }
+
+    @Test("Rotating refuses to replace another identity kept under the second name")
+    func rotateKeepsAnotherIdentityUnderTheSecondName() async throws {
+        let original = try await store.create(named: "main")
+        let older = try await store.create(named: "previous")
+        await #expect(throws: IdentityError.alreadyExists) {
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await store.load(named: "main")), original)
+        expectSameKeys(try #require(try await store.load(named: "previous")), older)
+    }
+
+    @Test("Rotating again after a finished rotation keeps the first previous identity")
+    func secondRotationKeepsTheFirstPreviousIdentity() async throws {
+        let original = try await store.create(named: "main")
+        _ = try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        await #expect(throws: IdentityError.alreadyExists) {
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await store.load(named: "previous")), original)
+    }
+
+    @Test("A rotation stopped after keeping the previous identity loses nothing, and finishes when called again")
+    func interruptedRotationFinishes() async throws {
+        let original = try await store.create(named: "main")
+        secrets.refusedKeys = ["identities/main"]
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        expectSameKeys(try #require(try await store.load(named: "main")), original)
+        expectSameKeys(try #require(try await store.load(named: "previous")), original)
+
+        secrets.refusedKeys = []
+        let rotation = try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        expectSameKeys(rotation.previous, original)
+        expectSameKeys(try #require(try await store.load(named: "main")), rotation.current)
+        expectSameKeys(try #require(try await store.load(named: "previous")), original)
+    }
+
+    @Test("A rotation whose writes are refused keeps the identity it would have replaced")
+    func refusedRotationKeepsTheIdentity() async throws {
+        let original = try await store.create(named: "main")
+        secrets.refusesWrites = true
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
+        }
+        secrets.refusesWrites = false
+        expectSameKeys(try #require(try await store.load(named: "main")), original)
+        #expect(try await store.load(named: "previous") == nil)
+    }
+
+    // MARK: Saving and removing
+
+    @Test("A refused write while saving keeps the identity stored before")
+    func refusedSaveKeepsTheIdentity() async throws {
+        let original = try await store.create(named: "main")
+        secrets.refusesWrites = true
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.save(Identity(), named: "main")
+        }
+        secrets.refusesWrites = false
+        secrets.refusedKeys = ["identities/main"]
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.save(Identity(), named: "main")
+        }
+        secrets.refusedKeys = []
+        expectSameKeys(try #require(try await store.load(named: "main")), original)
     }
 
     @Test("Removing deletes the identity and its name, and removing again does nothing")
@@ -99,7 +188,7 @@ struct IdentityStoreTests {
         #expect(try await store.load(named: "main") == nil)
         #expect(try await store.names() == ["work"])
         try await store.remove(named: "main")
-        #expect(secrets.storedKeys == ["identities", "identities.work"])
+        #expect(secrets.storedKeys == ["identities", "identities/work"])
     }
 
     @Test("Removing the last identity leaves nothing behind")
@@ -109,7 +198,17 @@ struct IdentityStoreTests {
         #expect(secrets.storedKeys.isEmpty)
     }
 
-    // MARK: Names and wiping
+    @Test("Removing with a list of names it can't read removes the identity and leaves the list")
+    func removeWithADamagedList() async throws {
+        _ = try await store.create(named: "main")
+        let damaged = Data("not a list".utf8)
+        try secrets.set(damaged, for: "identities")
+        try await store.remove(named: "main")
+        #expect(try await store.load(named: "main") == nil)
+        #expect(try secrets.data(for: "identities") == damaged)
+    }
+
+    // MARK: Names, namespaces and wiping
 
     @Test("Names come sorted and skip a name whose identity is gone")
     func namesAreSortedAndSkipMissingIdentities() async throws {
@@ -117,7 +216,7 @@ struct IdentityStoreTests {
             _ = try await store.create(named: name)
         }
         #expect(try await store.names() == ["family", "main", "work"])
-        try secrets.set(nil, for: "identities.main")
+        try secrets.set(nil, for: "identities/main")
         #expect(try await store.names() == ["family", "work"])
     }
 
@@ -149,7 +248,50 @@ struct IdentityStoreTests {
         try await other.removeAll()
         #expect(try await other.load(named: "main") == nil)
         #expect(try await store.load(named: "main") != nil)
-        #expect(secrets.storedKeys == ["identities", "identities.main"])
+        #expect(secrets.storedKeys == ["identities", "identities/main"])
+    }
+
+    @Test("An identity named like another store's namespace leaves that store alone")
+    func namespacesNeverShareAKey() async throws {
+        let other = IdentityStore(secrets: secrets, namespace: "identities.work")
+        let otherIdentity = try await other.create(named: "main")
+        _ = try await store.create(named: "work")
+        try await store.removeAll()
+        expectSameKeys(try #require(try await other.load(named: "main")), otherIdentity)
+        #expect(try await other.names() == ["main"])
+        #expect(secrets.storedKeys == ["identities.work", "identities.work/main"])
+    }
+
+    @Test("A list of names it can't read fails only the calls that need it, and stays as it was")
+    func damagedListFailsOnlyWhatNeedsIt() async throws {
+        let original = try await store.create(named: "main")
+        let damaged = Data("not a list".utf8)
+        try secrets.set(damaged, for: "identities")
+        await #expect(throws: IdentityError.malformedStoredData) {
+            try await store.names()
+        }
+        await #expect(throws: IdentityError.malformedStoredData) {
+            try await store.create(named: "work")
+        }
+        await #expect(throws: IdentityError.malformedStoredData) {
+            try await store.save(Identity(), named: "work")
+        }
+        expectSameKeys(try #require(try await store.load(named: "main")), original)
+        expectSameKeys(try await store.loadOrCreate(named: "main"), original)
+        #expect(try await store.load(named: "work") == nil)
+        #expect(try secrets.data(for: "identities") == damaged)
+    }
+
+    @Test("Remove all clears a list it can't read, says so, and leaves a store that works")
+    func removeAllFinishesWithADamagedList() async throws {
+        try secrets.set(Data("not a list".utf8), for: "identities")
+        await #expect(throws: IdentityError.malformedStoredData) {
+            try await store.removeAll()
+        }
+        #expect(try secrets.data(for: "identities") == nil)
+        try await store.removeAll()
+        _ = try await store.create(named: "main")
+        #expect(try await store.names() == ["main"])
     }
 
     // MARK: A secret store that fails
@@ -166,6 +308,9 @@ struct IdentityStoreTests {
         await #expect(throws: TestSecretStore.Unavailable()) {
             try await store.create(named: "main")
         }
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.removeAll()
+        }
         secrets.isLocked = false
         #expect(secrets.storedKeys.isEmpty)
     }
@@ -176,6 +321,9 @@ struct IdentityStoreTests {
         secrets.isLocked = true
         await #expect(throws: TestSecretStore.Unavailable()) {
             try await store.loadOrCreate(named: "main")
+        }
+        await #expect(throws: TestSecretStore.Unavailable()) {
+            try await store.removeAll()
         }
         secrets.isLocked = false
         let reloaded = try await store.loadOrCreate(named: "main")
@@ -199,7 +347,7 @@ struct IdentityStoreTests {
         UnreadableRecord(reason: "a newer format version", bytes: Data([2]) + Data(count: 64), error: .unsupportedVersion)
     ])
     func unreadableRecordStaysAsItWas(record: UnreadableRecord) async throws {
-        try secrets.set(record.bytes, for: "identities.main")
+        try secrets.set(record.bytes, for: "identities/main")
         await #expect(throws: record.error) {
             try await store.load(named: "main")
         }
@@ -207,26 +355,37 @@ struct IdentityStoreTests {
             try await store.loadOrCreate(named: "main")
         }
         await #expect(throws: record.error) {
-            try await store.rotate(named: "main")
+            try await store.rotate(named: "main", keepingPreviousAs: "previous")
         }
-        #expect(try secrets.data(for: "identities.main") == record.bytes)
+        #expect(try secrets.data(for: "identities/main") == record.bytes)
     }
 
-    @Test("A list of names it can't read throws instead of being replaced")
-    func unreadableNamesThrow() async throws {
-        let names = Data("not a list".utf8)
-        try secrets.set(names, for: "identities")
-        await #expect(throws: IdentityError.malformedStoredData) {
-            try await store.names()
+    // MARK: Programmer errors
+
+    #if os(macOS)
+    @Test("A namespace with a slash stops the process")
+    func namespaceWithASlashTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = IdentityStore(secrets: TestSecretStore(), namespace: "identities/work")
         }
-        await #expect(throws: IdentityError.malformedStoredData) {
-            try await store.removeAll()
-        }
-        await #expect(throws: IdentityError.malformedStoredData) {
-            try await store.create(named: "main")
-        }
-        #expect(try secrets.data(for: "identities") == names)
     }
+
+    @Test("An empty namespace stops the process")
+    func emptyNamespaceTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = IdentityStore(secrets: TestSecretStore(), namespace: "")
+        }
+    }
+
+    @Test("Rotating an identity into its own name stops the process")
+    func rotatingIntoTheSameNameTraps() async {
+        await #expect(processExitsWith: .failure) {
+            let store = IdentityStore(secrets: TestSecretStore())
+            _ = try await store.create(named: "main")
+            _ = try await store.rotate(named: "main", keepingPreviousAs: "main")
+        }
+    }
+    #endif
 
     // MARK: Concurrency
 

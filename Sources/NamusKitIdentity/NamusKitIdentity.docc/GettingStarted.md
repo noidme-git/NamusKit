@@ -66,6 +66,15 @@ let box = try messageKey.seal(message)
 
 ## Rotate and remove
 
-``IdentityStore/rotate(named:)`` replaces an identity in one write and returns the previous one, so the app can sign
-the new public identity with the previous signing key. ``IdentityStore/removeAll()`` removes every identity in the
-store; it's the step to run in an app's data wipe.
+``IdentityStore/rotate(named:keepingPreviousAs:)`` replaces an identity with a new one and keeps the previous one under
+a second name, stored before the replacement so no failure loses it. Sign the new public identity with the previous
+signing key so contacts can trust the change, keep the previous identity while messages sealed to it may still arrive,
+then remove it:
+
+```swift
+let rotation = try await identities.rotate(named: "main", keepingPreviousAs: "main-previous")
+// Later, once nothing sealed to the previous identity is still on its way:
+try await identities.remove(named: "main-previous")
+```
+
+``IdentityStore/removeAll()`` removes every identity in the store; it's the step to run in an app's data wipe.
