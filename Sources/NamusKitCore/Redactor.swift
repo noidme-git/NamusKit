@@ -43,11 +43,11 @@ public struct Redactor: Sendable {
     ///
     /// A kept salt shorter than 16 bytes is replaced with a new one.
     public init(keepingSaltIn store: any KeyValueStore, key: String) {
-        if let salt = store.data(for: key), salt.count >= Self.minimumSaltByteCount {
+        if let salt = store.load(key), salt.count >= Self.minimumSaltByteCount {
             self.init(salt: salt)
         } else {
             let salt = Self.makeSalt()
-            store.set(salt, for: key)
+            store.save(salt, to: key)
             self.init(salt: salt)
         }
     }

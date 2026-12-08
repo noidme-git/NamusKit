@@ -31,18 +31,19 @@ public struct UserDefaultsKeyValueStore: KeyValueStore {
         self.defaults = defaults
     }
 
-    /// The data saved under `key`, or nil when there's none.
-    public func data(for key: String) -> Data? {
+    /// The data saved under `key`, or nil when there's none, or when what's there isn't data.
+    public func load(_ key: String) -> Data? {
         defaults.data(forKey: key)
     }
 
-    /// Saves `data` under `key`, or removes the key when `data` is nil.
-    public func set(_ data: Data?, for key: String) {
-        if let data {
-            defaults.set(data, forKey: key)
-        } else {
-            defaults.removeObject(forKey: key)
-        }
+    /// Saves `data` under `key`, replacing what was there.
+    public func save(_ data: Data, to key: String) {
+        defaults.set(data, forKey: key)
+    }
+
+    /// Removes the value saved under `key`. Does nothing when there's none.
+    public func remove(_ key: String) {
+        defaults.removeObject(forKey: key)
     }
 
     /// Removes every value in the suite or, for the standard defaults, every value the app saved in its own domain.

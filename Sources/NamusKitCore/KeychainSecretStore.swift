@@ -16,7 +16,7 @@ import Security
 ///
 /// ```swift
 /// let secrets = KeychainSecretStore(service: "com.example.app.tokens")
-/// try secrets.set(Data(token.utf8), for: "session")
+/// try secrets.save(Data(token.utf8), to: "session")
 /// ```
 public struct KeychainSecretStore: SecretStore {
     /// When the keychain lets the app read an item, and whether the item can leave this device.
@@ -73,7 +73,7 @@ public struct KeychainSecretStore: SecretStore {
     ///
     /// - Throws: ``CoreError/locked`` while the device is locked and the item isn't readable yet;
     ///   ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
-    public func data(for key: String) throws -> Data? {
+    public func load(_ key: String) throws -> Data? {
         var query = itemQuery(for: key)
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -91,15 +91,12 @@ public struct KeychainSecretStore: SecretStore {
         }
     }
 
-    /// Saves `data` under `key`, replacing what was there, or removes the key when `data` is nil.
+    /// Saves `data` under `key`, replacing what was there.
     ///
     /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
     ///   ``CoreError/unexpected(domain:code:)``. A failed save leaves the previous secret in place.
-    public func set(_ data: Data?, for key: String) throws {
+    public func save(_ data: Data, to key: String) throws {
         let query = itemQuery(for: key)
-        guard let data else {
-            return try delete(query)
-        }
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: accessibility.attributeValue
@@ -115,6 +112,13 @@ public struct KeychainSecretStore: SecretStore {
         guard status == errSecSuccess else {
             throw Self.error(for: status)
         }
+    }
+
+    /// Removes the secret saved under `key`. Does nothing when there's none.
+    ///
+    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    public func remove(_ key: String) throws {
+        try delete(itemQuery(for: key))
     }
 
     /// Removes every item this store saved: every key under its service, in its access group.

@@ -48,18 +48,26 @@ public protocol LogSink: Sendable {
 }
 
 /// Small secrets: keys, tokens, passwords. The real one is the keychain; tests use the in-memory one.
+///
+/// Every store in the kits uses the same three verbs: ``load(_:)``, ``save(_:to:)`` and ``remove(_:)``.
 public protocol SecretStore: Sendable {
     /// The secret saved under `key`, or nil when there's none. Throws when the store can't be read now, such as
     /// while the device is locked.
-    func data(for key: String) throws -> Data?
-    /// Saves `data` under `key`, or removes the key when `data` is nil.
-    func set(_ data: Data?, for key: String) throws
+    func load(_ key: String) throws -> Data?
+    /// Saves `data` under `key`, replacing what was there.
+    func save(_ data: Data, to key: String) throws
+    /// Removes the secret saved under `key`. Does nothing when there's none.
+    func remove(_ key: String) throws
 }
 
 /// Plain settings and small values that aren't secret.
+///
+/// Every store in the kits uses the same three verbs: ``load(_:)``, ``save(_:to:)`` and ``remove(_:)``.
 public protocol KeyValueStore: Sendable {
     /// The data saved under `key`, or nil when there's none.
-    func data(for key: String) -> Data?
-    /// Saves `data` under `key`, or removes the key when `data` is nil.
-    func set(_ data: Data?, for key: String)
+    func load(_ key: String) -> Data?
+    /// Saves `data` under `key`, replacing what was there.
+    func save(_ data: Data, to key: String)
+    /// Removes the data saved under `key`. Does nothing when there's none.
+    func remove(_ key: String)
 }

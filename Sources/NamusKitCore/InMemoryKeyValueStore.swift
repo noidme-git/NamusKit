@@ -14,13 +14,18 @@ public final class InMemoryKeyValueStore: KeyValueStore {
     }
 
     /// The data saved under `key`, or nil when there's none.
-    public func data(for key: String) -> Data? {
+    public func load(_ key: String) -> Data? {
         values.withLock { $0[key] }
     }
 
-    /// Saves `data` under `key`, or removes the key when `data` is nil.
-    public func set(_ data: Data?, for key: String) {
+    /// Saves `data` under `key`, replacing what was there.
+    public func save(_ data: Data, to key: String) {
         values.withLock { $0[key] = data }
+    }
+
+    /// Removes the data saved under `key`. Does nothing when there's none.
+    public func remove(_ key: String) {
+        values.withLock { $0[key] = nil }
     }
 
     /// Removes every value.

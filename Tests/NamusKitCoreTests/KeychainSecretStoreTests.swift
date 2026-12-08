@@ -22,16 +22,16 @@ struct KeychainSecretStoreTests {
     // MARK: Reading
 
     @Test func readingAKeyWithNoItemGivesNil() throws {
-        #expect(try makeStore().data(for: "session") == nil)
+        #expect(try makeStore().load("session") == nil)
     }
 
     @Test func readingGivesTheSavedSecret() throws {
         keychain.insert(Data("secret".utf8), service: service, account: "session")
-        #expect(try makeStore().data(for: "session") == Data("secret".utf8))
+        #expect(try makeStore().load("session") == Data("secret".utf8))
     }
 
     @Test func readingAsksForOneItemsDataInTheDataProtectionKeychain() throws {
-        _ = try makeStore().data(for: "session")
+        _ = try makeStore().load("session")
         let expected = FakeKeychain.Request(
             call: .copyMatching,
             itemClass: kSecClassGenericPassword as String,
@@ -48,7 +48,7 @@ struct KeychainSecretStoreTests {
         keychain.insert(Data("secret".utf8), service: service, account: "session")
         keychain.readSomethingOtherThanDataNext()
         #expect(throws: CoreError.unexpected(domain: NSOSStatusErrorDomain, code: Int(errSecDecode))) {
-            try makeStore().data(for: "session")
+            try makeStore().load("session")
         }
     }
 
@@ -60,14 +60,14 @@ struct KeychainSecretStoreTests {
     func readFailuresSayWhatWentWrong(status: OSStatus, expected: CoreError) {
         keychain.fail(.copyMatching, with: status)
         #expect(throws: expected) {
-            try makeStore().data(for: "session")
+            try makeStore().load("session")
         }
     }
 
     // MARK: Saving
 
     @Test func savingANewKeyAddsAnItemWithTheStoresAccessibility() throws {
-        try makeStore().set(Data("secret".utf8), for: "session")
+        try makeStore().save(Data("secret".utf8), to: "session")
         #expect(keychain.calls == [.update, .add])
         let item = try #require(keychain.item(service: service, account: "session"))
         #expect(item == FakeKeychain.Item(
@@ -78,7 +78,7 @@ struct KeychainSecretStoreTests {
 
     @Test func savingAnExistingKeyUpdatesItInPlace() throws {
         keychain.insert(Data("old".utf8), service: service, account: "session")
-        try makeStore().set(Data("new".utf8), for: "session")
+        try makeStore().save(Data("new".utf8), to: "session")
         #expect(keychain.calls == [.update])
         #expect(keychain.item(service: service, account: "session")?.data == Data("new".utf8))
     }
@@ -90,14 +90,14 @@ struct KeychainSecretStoreTests {
             account: "session",
             accessible: kSecAttrAccessibleWhenUnlocked as String
         )
-        try makeStore().set(Data("new".utf8), for: "session")
+        try makeStore().save(Data("new".utf8), to: "session")
         let accessible = keychain.item(service: service, account: "session")?.accessible
         #expect(accessible == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
     }
 
     @Test func whenAnotherWriterAddsTheItemFirstTheSaveUpdatesIt() throws {
         keychain.letAnotherWriterAddFirst(Data("theirs".utf8))
-        try makeStore().set(Data("ours".utf8), for: "session")
+        try makeStore().save(Data("ours".utf8), to: "session")
         #expect(keychain.calls == [.update, .add, .update])
         #expect(keychain.item(service: service, account: "session")?.data == Data("ours".utf8))
     }
@@ -106,7 +106,7 @@ struct KeychainSecretStoreTests {
         keychain.insert(Data("old".utf8), service: service, account: "session")
         keychain.fail(.update, with: errSecDiskFull)
         #expect(throws: CoreError.outOfSpace) {
-            try makeStore().set(Data("new".utf8), for: "session")
+            try makeStore().save(Data("new".utf8), to: "session")
         }
         #expect(keychain.item(service: service, account: "session")?.data == Data("old".utf8))
     }
@@ -114,29 +114,29 @@ struct KeychainSecretStoreTests {
     @Test func aFailedAddSaysWhatWentWrong() {
         keychain.fail(.add, with: errSecInteractionNotAllowed)
         #expect(throws: CoreError.locked) {
-            try makeStore().set(Data("secret".utf8), for: "session")
+            try makeStore().save(Data("secret".utf8), to: "session")
         }
         #expect(keychain.item(service: service, account: "session") == nil)
     }
 
     // MARK: Removing
 
-    @Test func savingNilRemovesTheKey() throws {
+    @Test func removingAKeyDeletesItsItem() throws {
         keychain.insert(Data("secret".utf8), service: service, account: "session")
-        try makeStore().set(nil, for: "session")
+        try makeStore().remove("session")
         #expect(keychain.item(service: service, account: "session") == nil)
         #expect(keychain.calls == [.delete])
     }
 
     @Test func removingAKeyWithNoItemSucceeds() throws {
-        try makeStore().set(nil, for: "session")
+        try makeStore().remove("session")
         #expect(keychain.calls == [.delete])
     }
 
     @Test func aFailedRemoveSaysWhatWentWrong() {
         keychain.fail(.delete, with: errSecInteractionNotAllowed)
         #expect(throws: CoreError.locked) {
-            try makeStore().set(nil, for: "session")
+            try makeStore().remove("session")
         }
     }
 
@@ -167,9 +167,9 @@ struct KeychainSecretStoreTests {
 
     @Test func theAccessGroupIsPartOfEveryCall() throws {
         let store = makeStore(accessGroup: "TEAMID.com.example.shared")
-        try store.set(Data("secret".utf8), for: "session")
-        _ = try store.data(for: "session")
-        try store.set(nil, for: "session")
+        try store.save(Data("secret".utf8), to: "session")
+        _ = try store.load("session")
+        try store.remove("session")
         try store.removeAll()
         #expect(keychain.requests.count == 5)
         #expect(keychain.requests.allSatisfy { $0.accessGroup == "TEAMID.com.example.shared" })
@@ -178,7 +178,7 @@ struct KeychainSecretStoreTests {
     @Test func itemsInAnAccessGroupAreSeparateFromTheAppsOwn() throws {
         keychain.insert(Data("own".utf8), service: service, account: "session")
         let shared = makeStore(accessGroup: "TEAMID.com.example.shared")
-        #expect(try shared.data(for: "session") == nil)
+        #expect(try shared.load("session") == nil)
     }
 
     @Test(arguments: KeychainSecretStore.Accessibility.allCases)
@@ -190,7 +190,7 @@ struct KeychainSecretStoreTests {
         case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
         }
-        try makeStore(accessibility: accessibility).set(Data("secret".utf8), for: "session")
+        try makeStore(accessibility: accessibility).save(Data("secret".utf8), to: "session")
         #expect(keychain.item(service: service, account: "session")?.accessible == expected as String)
     }
 

@@ -98,7 +98,7 @@ struct DataWipeTests {
         let notedDuringStep = Recorder<Bool>()
         let journal = journal
         let wipe = DataWipe(steps: [DataWipe.Step("messages") {
-            notedDuringStep.record(journal.data(for: "data-wipe.pending") != nil)
+            notedDuringStep.record(journal.load("data-wipe.pending") != nil)
         }], journal: journal)
         #expect(wipe.isPending == false)
         _ = await wipe.run()
@@ -109,11 +109,11 @@ struct DataWipeTests {
         let notedDuringStep = Recorder<Bool>()
         let journal = journal
         let wipe = DataWipe(steps: [DataWipe.Step("messages") {
-            notedDuringStep.record(journal.data(for: "wipe") != nil)
+            notedDuringStep.record(journal.load("wipe") != nil)
         }], journal: journal, journalKey: "wipe")
         _ = await wipe.run()
         #expect(notedDuringStep.values == [true])
-        #expect(journal.data(for: "wipe") == nil)
+        #expect(journal.load("wipe") == nil)
     }
 
     @Test func aStepThatErasesTheJournalsStoreCannotLoseTheNote() async {
@@ -128,7 +128,7 @@ struct DataWipeTests {
 
     @Test func aWipeTheAppWasClosedDuringIsPendingAtTheNextLaunch() async {
         // The note a wipe left when the app was closed halfway through.
-        journal.set(Data([1]), for: "data-wipe.pending")
+        journal.save(Data([1]), to: "data-wipe.pending")
         let wipe = DataWipe(steps: [step("messages")], journal: journal)
         #expect(wipe.isPending)
         #expect(await wipe.run().isComplete)

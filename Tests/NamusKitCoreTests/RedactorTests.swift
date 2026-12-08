@@ -54,11 +54,11 @@ struct RedactorTests {
     @Test func theFirstRedactorMakesAndKeepsASalt() throws {
         let store = InMemoryKeyValueStore()
         let first = Redactor(keepingSaltIn: store, key: "log.salt")
-        let salt = try #require(store.data(for: "log.salt"))
+        let salt = try #require(store.load("log.salt"))
         #expect(salt.count == 32)
         let second = Redactor(keepingSaltIn: store, key: "log.salt")
         #expect(second.redact("peer-42") == first.redact("peer-42"))
-        #expect(store.data(for: "log.salt") == salt)
+        #expect(store.load("log.salt") == salt)
     }
 
     @Test func aKeptSaltIsUsed() {
@@ -69,17 +69,17 @@ struct RedactorTests {
     @Test func aKeptSaltThatIsTooShortIsReplaced() throws {
         let store = InMemoryKeyValueStore(["log.salt": Data(repeating: 1, count: 8)])
         _ = Redactor(keepingSaltIn: store, key: "log.salt")
-        let salt = try #require(store.data(for: "log.salt"))
+        let salt = try #require(store.load("log.salt"))
         #expect(salt.count == 32)
     }
 
     @Test func removingTheSaltMakesANewOne() throws {
         let store = InMemoryKeyValueStore()
         _ = Redactor(keepingSaltIn: store, key: "log.salt")
-        let first = try #require(store.data(for: "log.salt"))
-        store.set(nil, for: "log.salt")
+        let first = try #require(store.load("log.salt"))
+        store.remove("log.salt")
         _ = Redactor(keepingSaltIn: store, key: "log.salt")
-        let second = try #require(store.data(for: "log.salt"))
+        let second = try #require(store.load("log.salt"))
         #expect(second != first)
     }
 }

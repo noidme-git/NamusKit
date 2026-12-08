@@ -94,7 +94,7 @@ public actor DataWipe {
     /// Whether a wipe started and hasn't yet finished every step: the app was closed during it, or a step failed.
     /// Run the wipe again before the app starts its usual work.
     public nonisolated var isPending: Bool {
-        journal.data(for: journalKey) != nil
+        journal.load(journalKey) != nil
     }
 
     /// Runs every step and reports what happened. The journal note is cleared only when every step succeeds.
@@ -131,12 +131,12 @@ public actor DataWipe {
             notePending()
         }
         if failures.isEmpty {
-            journal.set(nil, for: journalKey)
+            journal.remove(journalKey)
         }
         return Report(succeeded: succeeded, failures: failures)
     }
 
     private func notePending() {
-        journal.set(Data([1]), for: journalKey)
+        journal.save(Data([1]), to: journalKey)
     }
 }
