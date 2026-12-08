@@ -1,0 +1,223 @@
+import Foundation
+import Security
+
+/// A secret store backed by the keychain: one generic-password item per key, all under one service.
+///
+/// Saving updates an existing item in place, so a failed save never loses the secret it was replacing, and every save
+/// also applies the store's `accessibility`, so items saved under an older setting move to the current one. Removing
+/// a key that isn't there succeeds.
+///
+/// A store with an ``accessGroup`` reaches only that group's items. A store without one saves new items in the app's
+/// default access group, but the keychain looks for the service's items in every group the app belongs to, so the
+/// store also reads, saves over and removes those. Give a store that shares its items a service of its own.
+///
+/// The store uses the data protection keychain on the Mac as well as on iPhone, so it behaves the same on both. On
+/// the Mac that needs a signed app with a keychain entitlement; without one, calls throw
+/// ``CoreError/missingEntitlement``.
+///
+/// Keychain items outlive the app: deleting the app leaves them behind for the next install. Use ``removeAll()`` in
+/// a data wipe.
+///
+/// ```swift
+/// let secrets = KeychainSecretStore(service: "com.example.app.tokens")
+/// try secrets.save(Data(token.utf8), to: "session")
+/// ```
+public struct KeychainSecretStore: SecretStore {
+    /// When the keychain lets the app read an item, and whether the item can leave this device.
+    public enum Accessibility: Sendable, CaseIterable {
+        /// Readable while the device is unlocked. Moves to a new device with an encrypted backup.
+        case whenUnlocked
+        /// Readable while the device is unlocked. Never leaves this device.
+        case whenUnlockedThisDeviceOnly
+        /// Readable from the first unlock after the device starts until it restarts. Moves to a new device with an
+        /// encrypted backup.
+        case afterFirstUnlock
+        /// Readable from the first unlock after the device starts until it restarts. Never leaves this device.
+        ///
+        /// The default: background work, such as a push or a Bluetooth wake while the device is locked, can read it.
+        case afterFirstUnlockThisDeviceOnly
+        /// Readable while the device is unlocked, and only while it has a passcode: removing the passcode deletes
+        /// the item. Never leaves this device.
+        case whenPasscodeSetThisDeviceOnly
+    }
+
+    /// The service every item is saved under, such as "com.example.app.tokens".
+    public let service: String
+    /// The keychain access group the store's items are in, to share them with the app's extensions or other apps from
+    /// the same team, or nil for none.
+    ///
+    /// Without one, new items go to the app's default access group, and reads, saves and removals reach the service's
+    /// items in every group the app belongs to. Give a store that shares its items a service of its own, so a store
+    /// without an access group never reaches them.
+    public let accessGroup: String?
+    /// When the keychain lets the app read the items this store saves.
+    public let accessibility: Accessibility
+
+    private let keychain: any KeychainCalls
+
+    /// Creates a store for the items under `service`.
+    ///
+    /// - Parameters:
+    ///   - service: The service every item is saved under, such as "com.example.app.tokens".
+    ///   - accessGroup: The keychain access group to share the items in, or nil for none; see ``accessGroup``.
+    ///   - accessibility: When the items can be read; `.afterFirstUnlockThisDeviceOnly` by default.
+    public init(
+        service: String,
+        accessGroup: String? = nil,
+        accessibility: Accessibility = .afterFirstUnlockThisDeviceOnly
+    ) {
+        self.init(service: service, accessGroup: accessGroup, accessibility: accessibility, keychain: SystemKeychain())
+    }
+
+    /// Creates a store that makes its keychain calls through `keychain`, for tests.
+    init(service: String, accessGroup: String?, accessibility: Accessibility, keychain: any KeychainCalls) {
+        self.service = service
+        self.accessGroup = accessGroup
+        self.accessibility = accessibility
+        self.keychain = keychain
+    }
+
+    /// The secret saved under `key`, or nil when there's none.
+    ///
+    /// - Throws: ``CoreError/locked`` while the device is locked and the item isn't readable yet;
+    ///   ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    public func load(_ key: String) throws -> Data? {
+        var query = itemQuery(for: key)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        let (status, result) = keychain.copyMatching(query)
+        switch status {
+        case errSecSuccess:
+            guard let data = result as? Data else {
+                throw CoreError.unexpected(domain: NSOSStatusErrorDomain, code: Int(errSecDecode))
+            }
+            return data
+        case errSecItemNotFound:
+            return nil
+        default:
+            throw Self.error(for: status)
+        }
+    }
+
+    /// Saves `data` under `key`, replacing what was there.
+    ///
+    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, ``CoreError/outOfSpace``, or
+    ///   ``CoreError/unexpected(domain:code:)``. A failed save leaves the previous secret in place.
+    public func save(_ data: Data, to key: String) throws {
+        let query = itemQuery(for: key)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: accessibility.attributeValue
+        ]
+        var status = keychain.update(query, with: attributes)
+        if status == errSecItemNotFound {
+            status = keychain.add(query.merging(attributes) { _, new in new })
+            // Another writer added the item between the update and the add: update it rather than lose either value.
+            if status == errSecDuplicateItem {
+                status = keychain.update(query, with: attributes)
+            }
+        }
+        guard status == errSecSuccess else {
+            throw Self.error(for: status)
+        }
+    }
+
+    /// Removes the secret saved under `key`. Does nothing when there's none.
+    ///
+    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    public func remove(_ key: String) throws {
+        try delete(itemQuery(for: key))
+    }
+
+    /// Removes every item under the store's service: in its access group or, for a store without one, in every group
+    /// the app belongs to.
+    ///
+    /// - Throws: ``CoreError/locked``, ``CoreError/missingEntitlement``, or ``CoreError/unexpected(domain:code:)``.
+    public func removeAll() throws {
+        try delete(serviceQuery())
+    }
+
+    private func delete(_ query: [String: Any]) throws {
+        let status = keychain.delete(query)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw Self.error(for: status)
+        }
+    }
+
+    /// Every item of this store.
+    private func serviceQuery() -> [String: Any] {
+        var query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecUseDataProtectionKeychain as String: true
+        ]
+        if let accessGroup {
+            query[kSecAttrAccessGroup as String] = accessGroup
+        }
+        return query
+    }
+
+    /// The item saved under `key`.
+    private func itemQuery(for key: String) -> [String: Any] {
+        var query = serviceQuery()
+        query[kSecAttrAccount as String] = key
+        return query
+    }
+
+    /// What a keychain status means for the caller.
+    static func error(for status: OSStatus) -> CoreError {
+        switch status {
+        case errSecInteractionNotAllowed: .locked
+        case errSecMissingEntitlement: .missingEntitlement
+        case errSecDiskFull: .outOfSpace
+        default: .unexpected(domain: NSOSStatusErrorDomain, code: Int(status))
+        }
+    }
+}
+
+extension KeychainSecretStore.Accessibility {
+    /// The keychain's value for this accessibility.
+    var attributeValue: CFString {
+        switch self {
+        case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
+        case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
+        case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
+        }
+    }
+}
+
+/// The four keychain calls the store makes, so tests can stand in for the keychain: the release gate runs tests
+/// without one.
+protocol KeychainCalls: Sendable {
+    /// `SecItemCopyMatching`: the status, and the result when there is one.
+    func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: AnyObject?)
+    /// `SecItemAdd`.
+    func add(_ attributes: [String: Any]) -> OSStatus
+    /// `SecItemUpdate`.
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus
+    /// `SecItemDelete`.
+    func delete(_ query: [String: Any]) -> OSStatus
+}
+
+/// The device's keychain.
+struct SystemKeychain: KeychainCalls {
+    func copyMatching(_ query: [String: Any]) -> (status: OSStatus, result: AnyObject?) {
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        return (status, result)
+    }
+
+    func add(_ attributes: [String: Any]) -> OSStatus {
+        SecItemAdd(attributes as CFDictionary, nil)
+    }
+
+    func update(_ query: [String: Any], with attributes: [String: Any]) -> OSStatus {
+        SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+    }
+
+    func delete(_ query: [String: Any]) -> OSStatus {
+        SecItemDelete(query as CFDictionary)
+    }
+}
