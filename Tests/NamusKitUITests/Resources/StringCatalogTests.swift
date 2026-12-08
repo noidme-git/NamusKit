@@ -1,0 +1,88 @@
+import Foundation
+import Testing
+@testable import NamusKitUI
+
+/// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
+/// compiled from it.
+struct StringCatalogTests {
+    /// The words the kit's views look up, with English as the key.
+    static let kitWords: Set<String> = ["Close", "More than %lld", "%lld+"]
+
+    let catalog: StringCatalog
+
+    init() throws {
+        let packageRoot = URL(filePath: #filePath)
+            .deletingLastPathComponent() // Resources
+            .deletingLastPathComponent() // NamusKitUITests
+            .deletingLastPathComponent() // Tests
+            .deletingLastPathComponent()
+        let url = packageRoot.appending(path: "Sources/NamusKitUI/Resources/Localizable.xcstrings")
+        catalog = try JSONDecoder().decode(StringCatalog.self, from: Data(contentsOf: url))
+    }
+
+    @Test("The catalog is in English and holds exactly the kit's words")
+    func holdsTheKitsWords() {
+        #expect(catalog.sourceLanguage == "en")
+        #expect(Set(catalog.strings.keys) == Self.kitWords)
+    }
+
+    @Test("Every word tells translators where it appears")
+    func comments() {
+        for (key, entry) in catalog.strings {
+            #expect(entry.comment?.isEmpty == false, "\(key)")
+        }
+    }
+
+    @Test("Each word's English is its key")
+    func englishIsTheKey() {
+        for (key, entry) in catalog.strings {
+            #expect(entry.localizations["en"]?.stringUnit.value == key)
+        }
+    }
+
+    @Test("Translations keep the number placeholders")
+    func placeholders() {
+        for (key, entry) in catalog.strings {
+            for (language, localization) in entry.localizations {
+                let value = localization.stringUnit.value
+                #expect(value.isEmpty == false, "\(key) in \(language)")
+                #expect(value.components(separatedBy: "%lld").count == key.components(separatedBy: "%lld").count, "\(key) in \(language)")
+            }
+        }
+    }
+
+    @Test(
+        "A built kit carries its translations",
+        .enabled(if: Self.bundleHasCompiledStrings, "Only builds that compile String Catalogs (Xcode, SwiftPM's default build system) ship translations")
+    )
+    func builtTranslations() throws {
+        let path = try #require(Bundle.module.path(forResource: "hi", ofType: "lproj"))
+        let hindi = try #require(Bundle(path: path))
+        #expect(hindi.localizedString(forKey: "Close", value: nil, table: nil) == "बंद करें")
+    }
+
+    /// Whether the kit's bundle holds compiled strings rather than the raw catalog.
+    static var bundleHasCompiledStrings: Bool {
+        Bundle.module.path(forResource: "en", ofType: "lproj") != nil
+    }
+}
+
+/// The parts of a String Catalog's JSON the tests read.
+struct StringCatalog: Decodable {
+    struct Entry: Decodable {
+        var comment: String?
+        var localizations: [String: Localization]
+    }
+
+    struct Localization: Decodable {
+        var stringUnit: StringUnit
+    }
+
+    struct StringUnit: Decodable {
+        var state: String
+        var value: String
+    }
+
+    var sourceLanguage: String
+    var strings: [String: Entry]
+}
