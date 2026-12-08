@@ -38,7 +38,7 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
     ///   when the route can't carry sockets now, or how the handshake failed.
     public func connect(_ request: URLRequest) async throws(RealtimeError) -> any WebSocket {
         guard let url = request.url, let scheme = url.scheme?.lowercased(), scheme == "ws" || scheme == "wss",
-              url.host() != nil else {
+              let host = url.host(), !host.isEmpty else {
             throw .invalidURL
         }
         let session: URLSession

@@ -70,6 +70,13 @@ final class CompletionSlot<Value: Sendable>: Sendable {
         return isTaken
     }
 
+    /// Whether a task waits for the result now.
+    var isWaiting: Bool {
+        state.withLock { state in
+            if case .waiting = state { true } else { false }
+        }
+    }
+
     /// Whether the slot still takes a result: nothing, not even a cancellation, has resolved it.
     var isOpen: Bool {
         state.withLock { state in

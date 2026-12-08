@@ -728,6 +728,16 @@ public actor WebSocketConnection {
     private func note(_ level: LogLevel, _ message: @autoclosure () -> LogMessage) {
         log?.log(level: level, message())
     }
+
+    /// How many messages wait to be written, the one being written not included.
+    var waitingMessageCount: Int {
+        outbox.count
+    }
+
+    /// How many old sockets are draining after a handover.
+    var drainingSocketCount: Int {
+        draining.count
+    }
 }
 
 // MARK: - Parts
