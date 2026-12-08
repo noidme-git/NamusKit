@@ -21,6 +21,28 @@ enum ButtonColors {
         let colors = palette[tone]
         return isProminent ? (colors.fill, colors.onFill) : (colors.surface, colors.text)
     }
+
+    /// The glass a button with `role` is drawn on: tinted glass turns to danger for a destructive role.
+    static func glass(_ glass: GlassSurfaceStyle, role: ButtonRole?) -> GlassSurfaceStyle {
+        role == .destructive && glass.tint != nil ? glass.tinted(.danger) : glass
+    }
+
+    /// The label of a button on `glass`: secondary when disabled; danger's text for a destructive role on untinted
+    /// glass; otherwise left to the glass surface, which gives tinted glass its tone's content colour.
+    static func glassLabel(
+        _ glass: GlassSurfaceStyle,
+        role: ButtonRole?,
+        isEnabled: Bool,
+        in palette: Palette<Color>
+    ) -> AnyShapeStyle {
+        if !isEnabled {
+            return AnyShapeStyle(palette.secondaryText)
+        }
+        if role == .destructive && glass.tint == nil {
+            return AnyShapeStyle(palette.danger.text)
+        }
+        return AnyShapeStyle(.foreground)
+    }
 }
 
 /// A button's padding and type at each control size.
@@ -97,29 +119,17 @@ struct GlassButtonChrome: View {
 
     var body: some View {
         let metrics = ButtonMetrics(controlSize)
-        let isDestructive = configuration.role == .destructive
-        let style = isDestructive && glass.tint != nil ? glass.tinted(.danger) : glass
+        let glass = ButtonColors.glass(glass, role: configuration.role)
+        let label = ButtonColors.glassLabel(glass, role: configuration.role, isEnabled: isEnabled, in: theme.palette)
         let isCircle = shape == .circle
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))
             .multilineTextAlignment(.center)
-            .foregroundStyle(labelStyle(isDestructive: isDestructive, isTinted: style.tint != nil))
+            .foregroundStyle(label)
             .padding(.vertical, metrics.vertical)
             .padding(.horizontal, isCircle ? metrics.vertical : metrics.horizontal)
-            .glassSurface(style.interactive(isEnabled), in: shape)
+            .glassSurface(glass.interactive(isEnabled), in: shape)
             .minimumHitArea()
             .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-    }
-
-    /// Disabled labels are secondary; a destructive label on untinted glass is danger's text; otherwise the glass
-    /// surface decides.
-    private func labelStyle(isDestructive: Bool, isTinted: Bool) -> AnyShapeStyle {
-        if !isEnabled {
-            return AnyShapeStyle(theme.palette.secondaryText)
-        }
-        if isDestructive && !isTinted {
-            return AnyShapeStyle(theme.palette.danger.text)
-        }
-        return AnyShapeStyle(.foreground)
     }
 }

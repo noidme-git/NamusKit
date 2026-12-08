@@ -21,6 +21,15 @@ struct ButtonColorsTests {
         #expect(tinted.label == palette.success.text)
     }
 
+    @Test("On glass, a destructive role turns tinted glass to danger and leaves untinted glass clear")
+    func glassRole() {
+        #expect(ButtonColors.glass(.regular.tinted(), role: .destructive).tint == .danger)
+        #expect(ButtonColors.glass(.clear.tinted(.success), role: .destructive).tint == .danger)
+        #expect(ButtonColors.glass(.regular, role: .destructive).tint == nil)
+        #expect(ButtonColors.glass(.regular.tinted(.success), role: .cancel).tint == .success)
+        #expect(ButtonColors.glass(.clear, role: nil) == .clear)
+    }
+
     @Test("A disabled button is neutral, whatever its tone", arguments: Tone.allCases)
     func disabled(tone: Tone) {
         let palette = Theme.standard.palette(for: .dark)

@@ -15,6 +15,9 @@ import SwiftUI
 /// then the trailing content. The leading content is treated as decoration, since the title already names the row.
 /// At accessibility text sizes the trailing content moves under the title, where it has room.
 ///
+/// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
+/// label, as in `Toggle(isOn: $isOn) { ListRow(Text("Wi-Fi")) }`.
+///
 /// Molecules take `Text` values, so each can be localized, formatted or styled by the caller; a `Text` that sets its
 /// own font or colour keeps it.
 public struct ListRow<Leading: View, Trailing: View>: View {

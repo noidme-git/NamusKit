@@ -117,6 +117,9 @@ extension View {
     /// font the default and its design the design of every system font below. Apply it once at the root of each
     /// scene, and again only where a part of the app wears another theme. The values it hands down are made once
     /// per theme, so a root that updates often doesn't make the views below it update.
+    ///
+    /// The tint is a text colour, so for a filled button use ``PrimaryButtonStyle``, which pairs the accent's fill
+    /// with the content colour that reads on it, rather than a system style that puts white text on the tint.
     public func theme(_ theme: Theme) -> some View {
         modifier(ThemeModifier(theme: theme))
     }

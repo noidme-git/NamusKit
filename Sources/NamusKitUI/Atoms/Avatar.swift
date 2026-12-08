@@ -4,7 +4,8 @@ import SwiftUI
 /// their own.
 ///
 /// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
-/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. VoiceOver reads the name.
+/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. VoiceOver reads the name; an
+/// avatar without a name is decoration and is hidden from VoiceOver.
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
@@ -73,6 +74,7 @@ public struct Avatar: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: name))
         .accessibilityAddTraits(.isImage)
+        .accessibilityHidden(name.isEmpty)
     }
 }
 

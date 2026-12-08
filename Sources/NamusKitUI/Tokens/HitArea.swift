@@ -3,11 +3,13 @@ import SwiftUI
 /// The smallest area a control should take taps or clicks in.
 public enum HitArea {
     /// Apple's default minimum: 44 by 44 points on iOS, 28 by 28 on macOS.
-    #if os(macOS)
-    public static let minimumSize: CGFloat = 28
-    #else
-    public static let minimumSize: CGFloat = 44
-    #endif
+    public static let minimumSize: CGFloat = {
+        #if os(macOS)
+        return 28
+        #else
+        return 44
+        #endif
+    }()
 
     /// `rect` grown about its centre to at least `minimum` in each direction; a side already that long is kept.
     static func area(around rect: CGRect, minimum: CGFloat) -> CGRect {
