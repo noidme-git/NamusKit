@@ -2,7 +2,7 @@ import FoundationModels
 import Testing
 @testable import NamusKitAI
 
-@Suite struct ResponseOptionsTests {
+struct ResponseOptionsTests {
     /// By default every choice is the model's.
     @Test func theDefaultsLeaveEveryChoiceToTheModel() {
         let options = ResponseOptions()

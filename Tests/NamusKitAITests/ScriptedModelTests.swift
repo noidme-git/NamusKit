@@ -2,88 +2,9 @@ import FoundationModels
 import Testing
 @testable import NamusKitAI
 
-// MARK: - Test types
-
-@Generable
-struct Forecast: Equatable {
-    @Guide(description: "The city")
-    var city: String
-    @Guide(description: "The day's high, in degrees Celsius")
-    var high: Int
-}
-
-/// Answers with the weather in a city.
-private struct WeatherTool: Tool {
-    let name = "weather"
-    let description = "Gets today's weather for a city."
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "The city")
-        var city: String
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        "Sunny in \(arguments.city)"
-    }
-}
-
-/// Answers with a structured forecast.
-private struct ForecastTool: Tool {
-    let name = "forecast"
-    let description = "Gets the forecast for a city."
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "The city")
-        var city: String
-    }
-
-    func call(arguments: Arguments) async throws -> Forecast {
-        Forecast(city: arguments.city, high: 31)
-    }
-}
-
-private enum CalendarProblem: Error {
-    case offline
-}
-
-/// Always fails.
-private struct CalendarTool: Tool {
-    let name = "calendar"
-    let description = "Reads the calendar for a day."
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "The day")
-        var day: String
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        throw CalendarProblem.offline
-    }
-}
-
-/// Answers, but cancels the task of the request it runs in.
-private struct CancellingTool: Tool {
-    let name = "interrupt"
-    let description = "Stops the request it runs in."
-
-    @Generable
-    struct Arguments {
-        @Guide(description: "Anything")
-        var note: String
-    }
-
-    func call(arguments: Arguments) async throws -> String {
-        withUnsafeCurrentTask { $0?.cancel() }
-        return "done"
-    }
-}
-
 // MARK: - Replies
 
-@Suite struct ScriptedRepliesTests {
+struct ScriptedRepliesTests {
     /// Replies come in order, one for each request, and then the last one again.
     @Test func repliesComeInOrderAndTheLastRepeats() async throws {
         let session = ScriptedModel(replies: [.text("One"), .text("Two")]).makeSession()
@@ -143,7 +64,8 @@ private struct CancellingTool: Tool {
 
 // MARK: - What the model was asked
 
-@Suite struct ScriptedRequestsTests {
+@Suite(.timeLimit(.minutes(1)))
+struct ScriptedRequestsTests {
     /// Each prompt is recorded with its session's instructions and tools, its options, and which session sent it.
     @Test func eachPromptIsRecorded() async throws {
         let model = ScriptedModel(replies: [.text("ok")])
@@ -191,7 +113,7 @@ private struct CancellingTool: Tool {
 
 // MARK: - Availability
 
-@Suite struct ScriptedAvailabilityTests {
+struct ScriptedAvailabilityTests {
     /// While the model is unavailable every kind of request fails saying why, and none is recorded; once it's
     /// available, it responds.
     @Test func anUnavailableModelSaysWhy() async throws {
@@ -217,7 +139,7 @@ private struct CancellingTool: Tool {
 
 // MARK: - Structured content
 
-@Suite struct ScriptedStructuredContentTests {
+struct ScriptedStructuredContentTests {
     /// Structured content decodes into the requested type.
     @Test func structuredContentDecodesIntoTheRequestedType() async throws {
         let content = GeneratedContent(properties: ["city": "Pune", "high": 31])
@@ -238,7 +160,8 @@ private struct CancellingTool: Tool {
 
 // MARK: - Streams
 
-@Suite struct ScriptedStreamTests {
+@Suite(.timeLimit(.minutes(1)))
+struct ScriptedStreamTests {
     /// A stream gives the response a word at a time, each snapshot the whole response so far.
     @Test func aStreamGrowsAWordAtATime() async throws {
         let session = ScriptedModel(replies: [.text("See you at six.")]).makeSession()
@@ -280,7 +203,7 @@ private struct CancellingTool: Tool {
 
 // MARK: - Tools
 
-@Suite struct ScriptedToolTests {
+struct ScriptedToolTests {
     /// A tool call runs the tool with its arguments decoded as the real model's are, records what it returned, and
     /// then the reply goes on.
     @Test func aToolCallRunsTheTool() async throws {
@@ -354,7 +277,8 @@ extension ScriptedToolTests {
 
 // MARK: - One prompt at a time, and cancellation
 
-@Suite struct ScriptedConcurrencyTests {
+@Suite(.timeLimit(.minutes(1)))
+struct ScriptedConcurrencyTests {
     /// A session takes one prompt at a time: a second prompt while it's responding fails as busy and isn't recorded,
     /// other sessions carry on, and once the first prompt is done the session responds again.
     @Test func aSessionTakesOnePromptAtATime() async throws {
