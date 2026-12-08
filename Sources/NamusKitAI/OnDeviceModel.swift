@@ -187,12 +187,24 @@ struct OnDeviceSession: ModelSession {
     }
 
     /// The type and case of `error`, such as `GenerationError.guardrailViolation`, without the text it carries.
+    ///
+    /// A case with a payload is named by its label. A case without one is named by its description only when the
+    /// type doesn't write its own, which could carry text; otherwise, and for anything that isn't an enum, it's the
+    /// type alone.
     static func name(of error: any Error) -> String {
         let typeName = String(reflecting: type(of: error))
         let mirror = Mirror(reflecting: error)
-        guard mirror.displayStyle == .enum, let caseName = mirror.children.first?.label else {
+        guard mirror.displayStyle == .enum else {
             return typeName
         }
-        return "\(typeName).\(caseName)"
+        if let caseName = mirror.children.first?.label {
+            return "\(typeName).\(caseName)"
+        }
+        // The type itself, not the value: any error value converts to NSError, which describes itself.
+        let errorType = type(of: error)
+        if errorType is any CustomStringConvertible.Type || errorType is any CustomDebugStringConvertible.Type {
+            return typeName
+        }
+        return "\(typeName).\(String(describing: error))"
     }
 }
