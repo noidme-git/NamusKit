@@ -43,11 +43,6 @@ public actor WriteBudget {
         let continuation: CheckedContinuation<Bool, Never>
     }
 
-    private struct WaiterWatcher {
-        let count: Int
-        let continuation: CheckedContinuation<Void, Never>
-    }
-
     /// A hair under a whole write counts as one: refills are counted in floating point.
     private static let slack = 1e-9
 
@@ -57,7 +52,7 @@ public actor WriteBudget {
     private var refilledAt: Duration
     private var heldUntil: Duration?
     private var waiters: [Waiter] = []
-    private var waiterWatchers: [WaiterWatcher] = []
+    private var waiterWatchers = CountWatchers()
     private var lastWaiterID: UInt64 = 0
     private var timer: Task<Void, Never>?
 
@@ -153,19 +148,14 @@ public actor WriteBudget {
     /// Returns once at least `count` writes are waiting, so a test can go on only after the writes it started queued.
     func waitForWaiters(_ count: Int) async {
         guard waiters.count < count else { return }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            waiterWatchers.append(WaiterWatcher(count: count, continuation: continuation))
-        }
+        await withCheckedContinuation { waiterWatchers.add($0, for: count) }
     }
 
     /// Queues `waiter` behind every write at least as urgent.
     private func enqueue(_ waiter: Waiter) {
         let index = waiters.firstIndex { $0.priority < waiter.priority } ?? waiters.endIndex
         waiters.insert(waiter, at: index)
-        let waiting = waiters.count
-        let ready = waiterWatchers.filter { $0.count <= waiting }
-        waiterWatchers.removeAll { $0.count <= waiting }
-        ready.forEach { $0.continuation.resume() }
+        waiterWatchers.resume(reaching: waiters.count)
     }
 
     /// Takes a cancelled write out of the queue, if it's still waiting.

@@ -172,7 +172,10 @@ final class Recorder<Value: Sendable>: Sendable {
 /// A token store as an app keeps one: it gives the token in use, and renewing replaces it.
 final class TokenStore: Sendable {
     private let token: Mutex<String>
-    let renewals = Counter()
+    private let renewalCount = Counter()
+
+    /// The tokens renewals gave, in order: `token-1`, `token-2` and so on.
+    let renewals = Recorder<String>()
 
     init(_ token: String) {
         self.token = Mutex(token)
@@ -188,16 +191,75 @@ final class TokenStore: Sendable {
         self.token.withLock { $0 = token }
     }
 
-    /// Renews the token: the next one is `token-<number of renewals>`.
+    /// Renews the token: puts `token-<number of renewals>` in use, then records it.
     func renew() -> String {
-        let renewed = "token-\(renewals.increment())"
+        let renewed = "token-\(renewalCount.increment())"
         replace(with: renewed)
+        renewals.append(renewed)
         return renewed
     }
 
-    /// A middleware that sends this store's token and renews it.
-    func middleware() -> AuthorizationMiddleware {
-        AuthorizationMiddleware.bearer { self.current } renew: { self.renew() }
+    /// A middleware that sends this store's token and renews it. With a gate, each renewal first waits for the gate
+    /// to open, as a slow token endpoint would.
+    func middleware(holdingRenewalsAt gate: Gate? = nil) -> AuthorizationMiddleware {
+        AuthorizationMiddleware.bearer { self.current } renew: {
+            try await gate?.wait()
+            return self.renew()
+        }
+    }
+}
+
+/// Holds the code under test at a point until the test opens it, as a slow server or token endpoint would.
+final class Gate: Sendable {
+    private struct State {
+        var isOpen = false
+        var lastID: UInt64 = 0
+        var waiting: [UInt64: CheckedContinuation<Void, any Error>] = [:]
+    }
+
+    private let state = Mutex(State())
+
+    /// Returns once the gate is open, at once when it already is.
+    ///
+    /// - Throws: `CancellationError` when the waiting task is cancelled before the gate opens.
+    func wait() async throws {
+        let id = state.withLock { state in
+            state.lastID += 1
+            return state.lastID
+        }
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let outcome = state.withLock { state -> Result<Void, any Error>? in
+                    if state.isOpen {
+                        return .success(())
+                    }
+                    if Task.isCancelled {
+                        return .failure(CancellationError())
+                    }
+                    state.waiting[id] = continuation
+                    return nil
+                }
+                if let outcome {
+                    continuation.resume(with: outcome)
+                }
+            }
+        } onCancel: {
+            let waiter = state.withLock { $0.waiting.removeValue(forKey: id) }
+            waiter?.resume(throwing: CancellationError())
+        }
+    }
+
+    /// Opens the gate: every wait, now and later, goes on.
+    func open() {
+        let waiting = state.withLock { state in
+            state.isOpen = true
+            let waiting = Array(state.waiting.values)
+            state.waiting = [:]
+            return waiting
+        }
+        for waiter in waiting {
+            waiter.resume()
+        }
     }
 }
 

@@ -111,7 +111,7 @@ struct APIClientTests {
         let tokens = TokenStore("old")
         try await makeClient(server, middleware: [tokens.middleware()]).send(Endpoint<Void>(path: "ping"))
         #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old", "Bearer token-1"])
-        #expect(tokens.renewals.value == 1)
+        #expect(tokens.renewals.all == ["token-1"])
     }
 
     @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
@@ -285,6 +285,54 @@ struct APIClientTimingTests {
             try await sending.value
         }
         #expect(error?.kind == .timedOut)
+    }
+
+    @Test func aRequestWaitingForARenewalTimesOutOnTime() async throws {
+        let clock = ManualClock()
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        let gate = Gate()
+        let authorization = tokens.middleware(holdingRenewalsAt: gate)
+        let renewal = try #require(authorization.renewal)
+        let client = makeClient(
+            server,
+            retryPolicy: .never,
+            timeout: .seconds(5),
+            middleware: [authorization],
+            clock: clock
+        )
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await renewal.waitForWaiters(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(5))
+        // The renewal is still held, so the send can only have ended at its deadline.
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+        gate.open()
+        await tokens.renewals.waitForCount(1)
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old"])
+    }
+
+    @Test func cancellingARequestWaitingForARenewalStopsIt() async throws {
+        let server = StubServer([.status(401)], otherwise: .status(200))
+        let tokens = TokenStore("old")
+        let gate = Gate()
+        let authorization = tokens.middleware(holdingRenewalsAt: gate)
+        let renewal = try #require(authorization.renewal)
+        let client = makeClient(server, middleware: [authorization])
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await renewal.waitForWaiters(1)
+        sending.cancel()
+        // The renewal is still held, so the send can only have ended by being cancelled.
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .cancelled)
+        gate.open()
+        await tokens.renewals.waitForCount(1)
+        #expect(server.requests.count == 1)
     }
 
     @Test func cancellingARequestInFlightStopsIt() async throws {

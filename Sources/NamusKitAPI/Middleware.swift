@@ -32,6 +32,10 @@ public protocol Middleware: Sendable {
 /// renewal, and each is sent again with its result. Copies of a middleware share their renewals, so one middleware
 /// can serve several clients.
 ///
+/// A request stops waiting for a renewal as soon as its task is cancelled or its attempt times out. The renewal
+/// itself runs to its end, so a credential the server has already replaced, such as a rotated refresh token, is never
+/// dropped halfway, and the requests that follow use what it gave.
+///
 /// ```swift
 /// let authorization = AuthorizationMiddleware.bearer {
 ///     try await tokens.accessToken()
@@ -41,7 +45,9 @@ public protocol Middleware: Sendable {
 /// ```
 public struct AuthorizationMiddleware: Middleware {
     private let credential: @Sendable () async throws -> String?
-    private let renewal: CredentialRenewal?
+
+    /// The renewals this middleware and its copies share, or `nil` when it doesn't renew.
+    let renewal: CredentialRenewal?
 
     /// Creates a middleware that sets the `Authorization` header to the value `credential` gives.
     ///
@@ -51,7 +57,8 @@ public struct AuthorizationMiddleware: Middleware {
     ///     the request with ``APIError/credentialUnavailable(_:)`` before it's sent.
     ///   - renew: Replaces the credential after the server answers 401 and gives the new value, or `nil` to keep that
     ///     answer; afterwards, `credential` should give the new value. The request is then sent once more with it.
-    ///     An error it throws fails the request with ``APIError/credentialUnavailable(_:)``.
+    ///     It runs to its end even when every request waiting for it has been cancelled or has timed out. An error it
+    ///     throws fails the requests waiting for it with ``APIError/credentialUnavailable(_:)``.
     public init(
         credential: @escaping @Sendable () async throws -> String?,
         renew: (@Sendable () async throws -> String?)? = nil
@@ -117,10 +124,19 @@ public struct AuthorizationMiddleware: Middleware {
 
 /// The renewals of one ``AuthorizationMiddleware`` and its copies: requests the server refused together cause one
 /// renewal, and a request sent with a credential that has changed since is sent again with the current one.
+///
+/// Each request waits for a renewal on its own: when its task is cancelled, as when its attempt times out, it stops
+/// waiting at once and nothing else changes. The renewal runs in a task of its own, which no request's cancellation
+/// reaches, so it always runs to its end: cancelling a renewal halfway could lose a credential the server has already
+/// replaced, such as a rotated refresh token.
 actor CredentialRenewal {
     private let current: @Sendable () async throws -> String?
     private let renew: @Sendable () async throws -> String?
-    private var running: Task<String?, any Error>?
+    private var isRenewing = false
+    /// The requests waiting for the renewal running now, by their ids; empty while none runs.
+    private var waiters: [UInt64: CheckedContinuation<String?, any Error>] = [:]
+    private var lastWaiterID: UInt64 = 0
+    private var waiterWatchers = CountWatchers()
     private var finishedCount: UInt64 = 0
     private var latest: String?
 
@@ -142,28 +158,85 @@ actor CredentialRenewal {
     /// It's the result of the renewal running now, if there is one. Otherwise it's the credential in use, if that
     /// changed after the refused request was sent, or the result of a renewal that finished meanwhile. Only when the
     /// refused credential is still the newest is it renewed, once for every request waiting on it.
+    ///
+    /// - Throws: `CancellationError` as soon as the waiting task is cancelled, or what renewing threw.
     func credential(replacing refused: String?) async throws -> String? {
-        if let running {
-            return try await running.value
+        if isRenewing {
+            return try await waitForRenewal()
         }
         let finishedBefore = finishedCount
         let inUse = try await current()
         if let inUse, inUse != refused {
             return inUse
         }
-        if let running {
-            return try await running.value
+        if isRenewing {
+            return try await waitForRenewal()
         }
         if finishedCount != finishedBefore {
             return latest
         }
-        let renewal = Task { try await renew() }
-        running = renewal
-        defer { running = nil }
-        let renewed = try await renewal.value
-        latest = renewed
-        finishedCount += 1
-        return renewed
+        startRenewal()
+        return try await waitForRenewal()
+    }
+
+    /// Returns once at least `count` requests are waiting for the renewal running now, so a test can go on only after
+    /// the requests it started are waiting.
+    func waitForWaiters(_ count: Int) async {
+        guard waiters.count < count else { return }
+        await withCheckedContinuation { waiterWatchers.add($0, for: count) }
+    }
+
+    /// Starts renewing the credential in a task of its own, which hands the outcome to the requests waiting for it.
+    private func startRenewal() {
+        isRenewing = true
+        Task { [renew, weak self] in
+            let outcome: Result<String?, any Error>
+            do {
+                outcome = .success(try await renew())
+            } catch {
+                outcome = .failure(error)
+            }
+            await self?.finishRenewal(with: outcome)
+        }
+    }
+
+    /// Ends the renewal running now: keeps the credential it gave, and hands its outcome to every request waiting.
+    private func finishRenewal(with outcome: Result<String?, any Error>) {
+        if case .success(let renewed) = outcome {
+            latest = renewed
+            finishedCount += 1
+        }
+        isRenewing = false
+        let waiting = waiters.values
+        waiters = [:]
+        for waiter in waiting {
+            waiter.resume(with: outcome)
+        }
+    }
+
+    /// The outcome of the renewal running now, once it ends.
+    ///
+    /// - Throws: `CancellationError` as soon as the waiting task is cancelled; the renewal goes on without it.
+    private func waitForRenewal() async throws -> String? {
+        lastWaiterID &+= 1
+        let id = lastWaiterID
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<String?, any Error>) in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
+                }
+                waiters[id] = continuation
+                waiterWatchers.resume(reaching: waiters.count)
+            }
+        } onCancel: {
+            Task { await self.withdraw(id) }
+        }
+    }
+
+    /// Stops a cancelled request waiting, if it still is.
+    private func withdraw(_ id: UInt64) {
+        waiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
     }
 }
 
