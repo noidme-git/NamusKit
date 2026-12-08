@@ -109,6 +109,51 @@ struct CanonicalJSONTests {
         #expect(try encoder.encode(Identifier(id: 9_007_199_254_740_992)) == Data(#"{"id":9007199254740992}"#.utf8))
     }
 
+    /// JavaScript, RFC 8785 and this encoder write most doubles from 2⁵³ up in digits that aren't the double's exact
+    /// value: 2⁶⁰ is 1152921504606846976, written 1152921504606847000. That text reads back as the double.
+    @Test func readsBackALargeDoubleFromItsCanonicalText() throws {
+        let text = try CanonicalJSONEncoder.canonicalNumber(0x1p60)
+        #expect(text == "1152921504606847000")
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) == .number(0x1p60))
+        #expect(try JSONDecoder().decode(JSONValue.self, from: Data("-\(text)".utf8)) == .number(-0x1p60))
+    }
+
+    @Test func readsBackGeneratedLargeDoublesFromTheirCanonicalText() throws {
+        var generator = SeededGenerator(seed: 0x2053)
+        for index in 0..<400 {
+            let number = generator.largeWholeDouble()
+            let bytes = try encoder.encode(.number(number))
+            #expect(try JSONDecoder().decode(JSONValue.self, from: bytes) == .number(number), "case \(index)")
+        }
+    }
+
+    @Test func canonicalizesAnEncodableHoldingALargeDouble() throws {
+        struct Reading: Encodable {
+            var value: Double
+        }
+        #expect(try encoder.encode(Reading(value: 0x1p60)) == Data(#"{"value":1152921504606847000}"#.utf8))
+    }
+
+    /// Past 64 bits an integer rounds to the nearest double, as in any JSON parser: 2⁷⁰ + 1 reads as 2⁷⁰.
+    @Test func roundsIntegersBeyond64Bits() throws {
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data("[1180591620717411303425]".utf8))
+        #expect(value == [.number(0x1p70)])
+    }
+
+    /// A value of the right kind that can't be read reports why, not a mismatch from the last kind tried.
+    @Test func reportsTheErrorOfTheValuesOwnKind() {
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[1e400]".utf8))
+        }
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[1e-400]".utf8))
+        }
+        let surrogateError = #expect(throws: (any Error).self) {
+            try JSONDecoder().decode(JSONValue.self, from: Data(#"["\ud800"]"#.utf8))
+        }
+        #expect(isTypeMismatch(surrogateError) == false, "\(String(describing: surrogateError))")
+    }
+
     /// The same document, however it was formatted, canonicalizes to the same bytes.
     @Test func canonicalizesReceivedJSON() throws {
         let received = Data(#"{ "b" : [ 1.0E2 , -0 ], "a" : "\u0041\/" }"#.utf8)
@@ -134,6 +179,11 @@ struct CanonicalJSONTests {
             "n": nil, "t": true, "f": false, "x": -2.5, "s": "s", "a": [1, []], "o": ["k": [:]]
         ]
         #expect(try JSONDecoder().decode(JSONValue.self, from: json) == expected)
+    }
+
+    private func isTypeMismatch(_ error: (any Error)?) -> Bool {
+        guard let decodingError = error as? DecodingError, case .typeMismatch = decodingError else { return false }
+        return true
     }
 
     private func randomValue(depth: Int, using generator: inout SeededGenerator) -> JSONValue {

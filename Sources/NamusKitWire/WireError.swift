@@ -21,6 +21,7 @@ public enum WireError: Error, Sendable, Hashable {
     case invalidLength
     /// A string's bytes aren't valid UTF-8.
     case invalidUTF8
-    /// A number JSON can't carry exactly: NaN, an infinity, or an integer too large for a double to hold.
+    /// A number a double can't carry: NaN or an infinity, one too large or too close to zero for a double, or a
+    /// 64-bit integer that a double would turn into a different number.
     case unrepresentableNumber
 }

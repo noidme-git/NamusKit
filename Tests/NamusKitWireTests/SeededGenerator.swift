@@ -42,6 +42,17 @@ struct SeededGenerator: RandomNumberGenerator {
         return String(scalars)
     }
 
+    /// A double from 2⁵³ up to 2⁶⁴, positive or negative, spread evenly over its binades: every double there is a
+    /// whole number, and most have no shorter decimal than one that isn't their exact value.
+    mutating func largeWholeDouble() -> Double {
+        let magnitude = Double(
+            sign: .plus,
+            exponent: Int.random(in: 53...63, using: &self),
+            significand: Double.random(in: 1..<2, using: &self)
+        )
+        return Bool.random(using: &self) ? magnitude : -magnitude
+    }
+
     /// `whole` cut into consecutive pieces of random sizes, empty pieces included.
     mutating func chunks(of whole: Data, maximumChunkLength: Int) -> [Data] {
         var pieces: [Data] = []
