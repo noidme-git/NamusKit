@@ -1,0 +1,115 @@
+# ``NamusKitCore``
+
+The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe, and
+diagnostics.
+
+## Overview
+
+NamusKitCore keeps no global state. Each part is a value or an object the app creates once and passes to the code
+that needs it, and each store sits behind a protocol with an in-memory twin, so tests run without the keychain, the
+app's defaults or the disk.
+
+- **Logging.** ``Log`` writes entries under a category to a ``LogSink``: the system log, an in-memory buffer, or
+  several at once. A ``LogMessage`` interpolates only what can't carry personal data, such as numbers, and errors,
+  which are written without their descriptions. Identifiers interpolated with `redacted:` become short salted hashes,
+  and any other text must be marked `public:`, so nothing reaches a log by accident. ``SystemLogSink`` keeps messages
+  private in the system log unless the app makes it public.
+- **Secrets, settings and files.** ``KeychainSecretStore``, ``UserDefaultsKeyValueStore`` and ``DiskFileStore``, with
+  ``InMemorySecretStore``, ``InMemoryKeyValueStore`` and ``InMemoryFileStore`` for tests.
+- **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
+  back where it needs it, so a kit never needs to know the kits above it.
+- **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, and finishes at the next
+  launch if the app was closed halfway through.
+- **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
+
+## Getting started
+
+Create the stores and the log once, where the app starts:
+
+```swift
+import NamusKitCore
+
+let settings = UserDefaultsKeyValueStore()
+let secrets = KeychainSecretStore(service: "com.example.app")
+let files = DiskFileStore(
+    directory: .applicationSupportDirectory.appending(path: "Data"),
+    protection: .completeUntilFirstUserAuthentication
+)
+
+let diagnostics = InMemoryLogSink(capacity: 5_000)
+let log = Log(
+    category: "app",
+    sink: FanOutLogSink([SystemLogSink(subsystem: "com.example.app"), diagnostics]),
+    redactor: Redactor(keepingSaltIn: settings, key: "log.salt")
+)
+log.info("Started on \(redacted: deviceID)")
+```
+
+Collect what each part of the app adds, then finish any wipe the app was closed during, before anything else starts:
+
+```swift
+var registry = Registry()
+registry.add(DataWipe.Step("files") { try files.removeAll() })
+registry.add(DataWipe.Step("secrets", phase: .finish) { try secrets.removeAll() })
+
+let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: settings)
+if wipe.isPending {
+    let report = await wipe.run()
+    log.notice("Finished an interrupted wipe: \(report.isComplete)")
+}
+```
+
+Share what the log kept, for example from a support screen:
+
+```swift
+let export = diagnostics.entries.jsonLines()
+```
+
+In tests, use the in-memory stores and an ``InMemoryLogSink``, and give the ``Log`` a fixed clock:
+
+```swift
+let sink = InMemoryLogSink()
+let start = Date(timeIntervalSince1970: 0)
+let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start })
+```
+
+## Topics
+
+### Logging
+
+- ``Log``
+- ``LogMessage``
+- ``LogLevel``
+- ``LogEntry``
+- ``LogSink``
+- ``SystemLogSink``
+- ``InMemoryLogSink``
+- ``FanOutLogSink``
+- ``Redactor``
+
+### Secrets
+
+- ``SecretStore``
+- ``KeychainSecretStore``
+- ``InMemorySecretStore``
+
+### Settings
+
+- ``KeyValueStore``
+- ``UserDefaultsKeyValueStore``
+- ``InMemoryKeyValueStore``
+
+### Files
+
+- ``FileStore``
+- ``DiskFileStore``
+- ``InMemoryFileStore``
+
+### Composing an app
+
+- ``Registry``
+- ``DataWipe``
+
+### Errors
+
+- ``CoreError``

@@ -1,0 +1,26 @@
+/// What went wrong while reading or writing an encoded value.
+///
+/// Every decoder in NamusKitWire reports bad input by throwing one of these, never by trapping, so bytes from the
+/// network can be passed straight in.
+public enum WireError: Error, Sendable, Hashable {
+    /// The bytes ended before the value they started.
+    case truncated
+    /// Bytes were left over after the value ended.
+    case trailingBytes(count: Int)
+    /// A length is larger than the format allows.
+    case lengthExceedsMaximum(length: Int, maximum: Int)
+    /// A number doesn't fit the type it's read into or the field it's written to.
+    case valueOutOfRange
+    /// The value is spelled in a form its encoder never writes, so one value would have two encodings: a LEB128
+    /// varint with redundant bytes, or base64url whose last character carries stray bits.
+    case nonCanonical
+    /// Text has a character its encoding doesn't use, at this offset in its UTF-8 bytes.
+    case invalidCharacter(offset: Int)
+    /// Text has a length its encoding never produces: an odd number of hex digits, or base64url one character past
+    /// a whole group.
+    case invalidLength
+    /// A string's bytes aren't valid UTF-8.
+    case invalidUTF8
+    /// A number JSON can't carry exactly: NaN, an infinity, or an integer too large for a double to hold.
+    case unrepresentableNumber
+}

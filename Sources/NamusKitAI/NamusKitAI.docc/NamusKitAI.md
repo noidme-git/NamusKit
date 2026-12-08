@@ -1,0 +1,139 @@
+# ``NamusKitAI``
+
+On-device generative AI through Apple's Foundation Models: availability, sessions, structured output, tools, safe
+prompt templates, and a scripted model for tests.
+
+## Overview
+
+Features depend on the ``GenerativeModel`` protocol. The app passes in ``OnDeviceModel``, the model built into the
+operating system, which runs on the device so prompts and responses never leave it. Tests pass in
+``ScriptedModel``, which gives scripted replies and records what it was asked, so they never need the real model.
+
+Every failure is an ``AIError`` whose cases say what went wrong, such as a guardrail violation, a full context window
+or a language the model doesn't support. None of them carries prompt or response text.
+
+## Getting started
+
+### Check that the model can respond
+
+```swift
+let model: any GenerativeModel = OnDeviceModel()
+
+switch await model.availability {
+case .available:
+    showWritingHelp()
+case .unavailable(.modelNotReady):
+    showGettingReady()        // downloading: ask again later
+case .unavailable:
+    break                     // not on this device, or turned off: offer nothing
+}
+```
+
+### Ask for text
+
+Put what the model should do in the session's instructions, which you write, and people's words in the prompt.
+
+```swift
+let session = model.makeSession(instructions: "Suggest a short, friendly title for the note you're given.")
+let title = try await session.respond(to: note)
+```
+
+Use a new session for each independent task: a session remembers every prompt and response, and they all count
+against the model's context window.
+
+### Show the response as it's written
+
+```swift
+for try await text in session.streamResponse(to: note) {
+    preview = text            // the whole response so far
+}
+```
+
+### Ask for structured content
+
+Declare a type with the Foundation Models `@Generable` macro and the model fills it in.
+
+```swift
+@Generable
+struct Trip {
+    @Guide(description: "A short name for the trip")
+    var name: String
+    @Guide(description: "Places to visit, in order", .count(3))
+    var stops: [String]
+}
+
+let trip = try await session.respond(to: request, generating: Trip.self)
+```
+
+### Give the model tools
+
+A tool is a Foundation Models `Tool`. The model calls it while it responds, and uses what it returns.
+
+```swift
+struct WeatherTool: Tool {
+    let name = "weather"
+    let description = "Gets today's weather for a city."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The city")
+        var city: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        try await forecasts.today(in: arguments.city)
+    }
+}
+
+let session = model.makeSession(instructions: "Answer questions about the weather.", tools: [WeatherTool()])
+```
+
+To let the model work around a problem, such as a city it can't find, return a description of it from the tool;
+a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
+
+### Fill prompts safely
+
+``PromptTemplate`` checks that every placeholder gets a value and every value has a placeholder, puts values in
+without reading them as template text, removes control characters, and can cut long values.
+
+```swift
+let summary = try PromptTemplate("Summarise this message in one sentence:\n\n{{message}}", maximumValueLength: 2_000)
+let reply = try await session.respond(to: summary.filled(with: ["message": message]))
+```
+
+### Test without the model
+
+```swift
+let model = ScriptedModel(replies: [.text("Weekend in Pune")])
+let title = try await TitleSuggester(model: model).title(for: note)
+
+#expect(title == "Weekend in Pune")
+#expect(await model.requests.map(\.prompt) == [note])
+```
+
+Script failures with ``ScriptedModel/Reply/failure(_:)``, tool calls with
+``ScriptedModel/Reply/callTool(named:arguments:then:)``, and a reply that never comes with
+``ScriptedModel/Reply/pendingUntilCancelled``.
+
+## Topics
+
+### Models
+
+- ``GenerativeModel``
+- ``OnDeviceModel``
+- ``ScriptedModel``
+- ``ModelAvailability``
+
+### Sessions
+
+- ``ModelSession``
+- ``ResponseOptions``
+- ``TextStream``
+
+### Prompts
+
+- ``PromptTemplate``
+
+### Errors
+
+- ``AIError``

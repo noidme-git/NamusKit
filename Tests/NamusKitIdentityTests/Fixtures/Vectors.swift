@@ -1,0 +1,171 @@
+import Foundation
+import Testing
+
+extension Tag {
+    /// Checks against published test vectors or independently computed answers; a failure means a format changed.
+    @Tag static var knownAnswer: Self
+}
+
+extension Data {
+    /// Bytes from hexadecimal, for test vectors. A malformed literal fails the test that reads it.
+    init(hex: String) throws {
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = try #require(hex.index(index, offsetBy: 2, limitedBy: hex.endIndex), "Odd number of digits")
+            bytes.append(try #require(UInt8(hex[index ..< next], radix: 16), "Not hexadecimal"))
+            index = next
+        }
+        self.init(bytes)
+    }
+}
+
+/// One Ed25519 test from RFC 8032, section 7.1.
+struct Ed25519Vector: Sendable, CustomTestStringConvertible {
+    let name: String
+    let seed: String
+    let publicKey: String
+    let message: String
+    let signature: String
+
+    var testDescription: String { name }
+}
+
+/// A public agreement key no one should agree with, and why.
+struct UnsafeAgreementKey: Sendable, CustomTestStringConvertible {
+    let reason: String
+    let hex: String
+
+    var testDescription: String { reason }
+}
+
+/// Published test vectors, and answers computed for this kit's constructions with an independent HKDF and SHA-256
+/// (Python's hmac and hashlib) over them.
+enum Vectors {
+    // MARK: Ed25519, RFC 8032 section 7.1
+
+    static let rfc8032Test1 = Ed25519Vector(
+        name: "RFC 8032 test 1",
+        seed: "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+        publicKey: "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+        message: "",
+        signature: """
+            e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46b\
+            d25bf5f0595bbe24655141438e7a100b
+            """
+    )
+
+    static let rfc8032Test2 = Ed25519Vector(
+        name: "RFC 8032 test 2",
+        seed: "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+        publicKey: "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+        message: "72",
+        signature: """
+            92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c\
+            387b2eaeb4302aeeb00d291612bb0c00
+            """
+    )
+
+    static let ed25519 = [rfc8032Test1, rfc8032Test2]
+
+    /// RFC 8032 test 1's public key in unpadded base64url.
+    static let rfc8032Test1PublicKeyText = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+
+    /// RFC 8032 test 1's signature in unpadded base64url.
+    static let rfc8032Test1SignatureText =
+        "5VZDAMNgrHKQhuLMgG6CioSHfx645dl02HPgZSJJAVVfuIIVkKM7rMYeOXAc-bRr0lv18FlbviRlUUFDjnoQCw"
+
+    // MARK: X25519, RFC 7748 section 6.1
+
+    static let alicePrivateKey = "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"
+    static let alicePublicKey = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+    static let bobPrivateKey = "5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb"
+    static let bobPublicKey = "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+
+    /// Alice's public key in unpadded base64url.
+    static let alicePublicKeyText = "hSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"
+
+    /// HKDF-SHA256 over RFC 7748's shared secret, info "example", no salt.
+    static let sharedKeyForExample = "4c9cffae2b738f2ca8384952a31f3beb4ca068ba4f2335328c0481b91db175b0"
+
+    /// HKDF-SHA256 over RFC 7748's shared secret, info "example", salt "salt".
+    static let saltedSharedKeyForExample = "259e9ae27d08efca970126306084d0c82139a41227f7cb087e69ffb4d229f74e"
+
+    /// The largest canonical value that isn't of small order: p - 2.
+    static let largestSafeAgreementKey = "ebffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"
+
+    /// Encodings a public agreement key must refuse: small order (libsodium's list), non-canonical, wrong length.
+    static let unsafeAgreementKeys = [
+        UnsafeAgreementKey(reason: "zero, order 4",
+                           hex: "0000000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeAgreementKey(reason: "one, order 1",
+                           hex: "0100000000000000000000000000000000000000000000000000000000000000"),
+        UnsafeAgreementKey(reason: "a point of order 8",
+                           hex: "e0eb7a7c3b41b8ae1656e3faf19fc46ada098deb9c32b1fd866205165f49b800"),
+        UnsafeAgreementKey(reason: "the other point of order 8",
+                           hex: "5f9c95bca3508c24b1d0b1559c83ef5b04445cc4581c8e86d8224eddd09f1157"),
+        UnsafeAgreementKey(reason: "p - 1, order 2",
+                           hex: "ecffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeAgreementKey(reason: "p, a second encoding of zero",
+                           hex: "edffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeAgreementKey(reason: "p + 1, a second encoding of one",
+                           hex: "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeAgreementKey(reason: "2^255 - 1, at or above p",
+                           hex: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f"),
+        UnsafeAgreementKey(reason: "Alice's key with the top bit set",
+                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4eea"),
+        UnsafeAgreementKey(reason: "zero with the top bit set",
+                           hex: "0000000000000000000000000000000000000000000000000000000000000080"),
+        UnsafeAgreementKey(reason: "31 bytes",
+                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e"),
+        UnsafeAgreementKey(reason: "33 bytes",
+                           hex: "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a00")
+    ]
+
+    // MARK: ChaCha20-Poly1305, RFC 8439 section 2.8.2
+
+    static let chaChaKey = "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+    static let chaChaNonce = "070000004041424344454647"
+    static let chaChaAssociatedData = "50515253c0c1c2c3c4c5c6c7"
+    static let chaChaPlaintext = """
+        Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, \
+        sunscreen would be it.
+        """
+    static let chaChaCiphertext = """
+        d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b\
+        1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc\
+        3ff4def08e4b7a9de576d26586cec64b6116
+        """
+    static let chaChaTag = "1ae10b594f09e26a7e902ecbd0600691"
+
+    // MARK: HKDF-SHA256 from the key 00 01 ... 1f
+
+    /// Salt 00 ... 0c and info f0 ... f9, RFC 5869 test 1's.
+    static let derivedKeyWithSaltAndInfo = "194109eabd17e0cb6c156d2bcbb8e54f9aa71ab5cdcf4a730b827c03ee4090f4"
+
+    /// Info "messages", no salt.
+    static let derivedKeyForMessages = "4524a0b4bd9f201ed2a9ec3a7a9cf8f88ed48e7649a5c5757c7bae85b4fee402"
+
+    // MARK: HPKE, RFC 9180 appendix A.2.1: base mode, X25519, HKDF-SHA256, ChaCha20-Poly1305; first encryption
+
+    static let hpkeInfo = "4f6465206f6e2061204772656369616e2055726e"
+    static let hpkeRecipientPrivateKey = "8057991eef8f1f1af18f4a9491d16a1ce333f695d4db8e38da75975c4478e0fb"
+    static let hpkeRecipientPublicKey = "4310ee97d88cc1f088a5576c77ab0cf5c3ac797f3d95139c6c84b5429c59662a"
+    static let hpkeEncapsulatedKey = "1afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4a"
+    static let hpkeAssociatedData = "436f756e742d30"
+    static let hpkePlaintext = "4265617574792069732074727574682c20747275746820626561757479"
+    static let hpkeCiphertext =
+        "1c5250d8034ec2b784ba2cfd69dbdb8af406cfe3ff938e131f0def8c8b60b4db21993c62ce81883d2dd1b51a28"
+
+    // MARK: Fingerprints and public identities
+
+    /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Alice's public key.
+    static let fingerprintWithAlice = "78f223fe744ce88e31f552a8dd5a26436cf92c0e483771753a098b107982efbb"
+
+    /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Bob's public key.
+    static let fingerprintWithBob = "2b4dd1340bc85c6a3c94f1c261b8d9167199e7345a756d9d007c53bda28857bc"
+
+    /// RFC 8032 test 1's public key, then Alice's, in unpadded base64url.
+    static let publicIdentityText =
+        "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURqFIPAJiTCnVHSLfdy0PvdaDb86DSY4GvTrpKmOqptOag"
+}

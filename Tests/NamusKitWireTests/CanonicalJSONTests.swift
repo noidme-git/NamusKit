@@ -1,0 +1,161 @@
+import Foundation
+import Testing
+@testable import NamusKitWire
+
+struct CanonicalJSONTests {
+    private let encoder = CanonicalJSONEncoder()
+
+    /// RFC 8785 Appendix B: IEEE 754 doubles and their canonical text.
+    @Test(arguments: [
+        (0x0000_0000_0000_0000, "0"), (0x8000_0000_0000_0000, "0"), (0x0000_0000_0000_0001, "5e-324"),
+        (0x8000_0000_0000_0001, "-5e-324"), (0x7FEF_FFFF_FFFF_FFFF, "1.7976931348623157e+308"),
+        (0xFFEF_FFFF_FFFF_FFFF, "-1.7976931348623157e+308"), (0x4340_0000_0000_0000, "9007199254740992"),
+        (0xC340_0000_0000_0000, "-9007199254740992"), (0x4430_0000_0000_0000, "295147905179352830000"),
+        (0x44B5_2D02_C7E1_4AF5, "9.999999999999997e+22"), (0x44B5_2D02_C7E1_4AF6, "1e+23"),
+        (0x44B5_2D02_C7E1_4AF7, "1.0000000000000001e+23"), (0x444B_1AE4_D6E2_EF4E, "999999999999999700000"),
+        (0x444B_1AE4_D6E2_EF4F, "999999999999999900000"), (0x444B_1AE4_D6E2_EF50, "1e+21"),
+        (0x3EB0_C6F7_A0B5_ED8C, "9.999999999999997e-7"), (0x3EB0_C6F7_A0B5_ED8D, "0.000001"),
+        (0x41B3_DE43_5555_5553, "333333333.3333332"), (0x41B3_DE43_5555_5554, "333333333.33333325"),
+        (0x41B3_DE43_5555_5555, "333333333.3333333"), (0x41B3_DE43_5555_5556, "333333333.3333334"),
+        (0x41B3_DE43_5555_5557, "333333333.33333343"), (0xBECB_F647_612F_3696, "-0.0000033333333333333333"),
+        (0x4314_3FF3_C1CB_0959, "1424953923781206.2")
+    ] as [(UInt64, String)])
+    func writesNumbersAsRFC8785Does(bits: UInt64, text: String) throws {
+        #expect(try encoder.encode(.number(Double(bitPattern: bits))) == Data(text.utf8))
+    }
+
+    @Test(arguments: [
+        (1.0, "1"), (100.0, "100"), (0.5, "0.5"), (-1.5, "-1.5"), (1e-7, "1e-7"), (123e18, "123000000000000000000")
+    ])
+    func writesEverydayNumbers(number: Double, text: String) throws {
+        #expect(try CanonicalJSONEncoder.canonicalNumber(number) == text)
+    }
+
+    @Test(arguments: [Double.nan, .infinity, -.infinity])
+    func refusesNumbersJSONCantCarry(number: Double) {
+        #expect(throws: WireError.unrepresentableNumber) { try encoder.encode(.number(number)) }
+    }
+
+    /// Whatever bits a finite double has, its canonical text reads back as the same double.
+    @Test func numbersRoundTripThroughTheirText() throws {
+        var generator = SeededGenerator(seed: 0x8785)
+        for _ in 0..<5_000 {
+            let number = Double(bitPattern: generator.next())
+            guard number.isFinite else { continue }
+            let text = try CanonicalJSONEncoder.canonicalNumber(number)
+            #expect(Double(text) == number, "\(number.bitPattern) → \(text)")
+        }
+    }
+
+    @Test func escapesOnlyWhatJSONRequires() throws {
+        let value: JSONValue = .string("\u{0}\u{1F}\"\\/\u{7F}é€😀\u{2028}\n\t\r\u{8}\u{C}")
+        let expected = #""\u0000\u001f\"\\/"# + "\u{7F}é€😀\u{2028}" + #"\n\t\r\b\f""#
+        #expect(try encoder.encode(value) == Data(expected.utf8))
+    }
+
+    /// RFC 8785 §3.2.3: keys sort by UTF-16 code units, so 😀 (D83D DE00) comes before U+FB33.
+    @Test func sortsKeysByUTF16CodeUnits() throws {
+        let value: JSONValue = [
+            "\u{20AC}": 4, "\r": 0, "\u{FB33}": 6, "1": 1, "😀": 5, "\u{80}": 2, "\u{F6}": 3
+        ]
+        let expected = "{\"\\r\":0,\"1\":1,\"\u{80}\":2,\"\u{F6}\":3,\"\u{20AC}\":4,\"😀\":5,\"\u{FB33}\":6}"
+        #expect(try encoder.encode(value) == Data(expected.utf8))
+    }
+
+    @Test func writesNestedValuesWithoutWhitespace() throws {
+        let value: JSONValue = ["b": [1, true, nil, "x"], "a": ["y": [:], "x": []], "c": 2.5]
+        #expect(try encoder.encode(value) == Data(#"{"a":{"x":[],"y":{}},"b":[1,true,null,"x"],"c":2.5}"#.utf8))
+    }
+
+    @Test func encodesEncodableValuesThroughJSONEncoder() throws {
+        struct Request: Encodable {
+            var name: String
+            var count: Int
+            var tags: [String]
+            var note: String?
+        }
+        let bytes = try encoder.encode(Request(name: "x", count: 3, tags: ["a"], note: nil))
+        #expect(bytes == Data(#"{"count":3,"name":"x","tags":["a"]}"#.utf8))
+    }
+
+    @Test func usesTheGivenEncodersStrategies() throws {
+        struct Stamp: Encodable {
+            var date: Date
+        }
+        let jsonEncoder = JSONEncoder()
+        jsonEncoder.dateEncodingStrategy = .secondsSince1970
+        let stamp = Stamp(date: Date(timeIntervalSince1970: 1_700_000_000))
+        let bytes = try CanonicalJSONEncoder(encoder: jsonEncoder).encode(stamp)
+        #expect(bytes == Data(#"{"date":1700000000}"#.utf8))
+    }
+
+    /// An integer a double can't hold is refused rather than rounded into a different number.
+    @Test func refusesIntegersADoubleCantHold() {
+        struct Identifier: Encodable {
+            var id: Int64
+        }
+        #expect(throws: WireError.unrepresentableNumber) {
+            try encoder.encode(Identifier(id: 9_007_199_254_740_993))
+        }
+        #expect(throws: WireError.unrepresentableNumber) {
+            try JSONDecoder().decode(JSONValue.self, from: Data("[18446744073709551615]".utf8))
+        }
+    }
+
+    @Test func acceptsTheLargestExactIntegers() throws {
+        struct Identifier: Encodable {
+            var id: Int64
+        }
+        #expect(try encoder.encode(Identifier(id: 9_007_199_254_740_992)) == Data(#"{"id":9007199254740992}"#.utf8))
+    }
+
+    /// The same document, however it was formatted, canonicalizes to the same bytes.
+    @Test func canonicalizesReceivedJSON() throws {
+        let received = Data(#"{ "b" : [ 1.0E2 , -0 ], "a" : "\u0041\/" }"#.utf8)
+        let value = try JSONDecoder().decode(JSONValue.self, from: received)
+        #expect(try encoder.encode(value) == Data(#"{"a":"A/","b":[100,0]}"#.utf8))
+    }
+
+    /// Canonical bytes parse back to the same value, and canonicalizing them again changes nothing.
+    @Test func generatedValuesRoundTripAndCanonicalizationIsIdempotent() throws {
+        var generator = SeededGenerator(seed: 0x15017)
+        for index in 0..<300 {
+            let value = randomValue(depth: 3, using: &generator)
+            let bytes = try encoder.encode(value)
+            let parsed = try JSONDecoder().decode(JSONValue.self, from: bytes)
+            #expect(parsed == value, "case \(index)")
+            #expect(try encoder.encode(parsed) == bytes, "case \(index)")
+        }
+    }
+
+    @Test func decodesEveryKindOfValue() throws {
+        let json = Data(#"{"n":null,"t":true,"f":false,"x":-2.5,"s":"s","a":[1,[]],"o":{"k":{}}}"#.utf8)
+        let expected: JSONValue = [
+            "n": nil, "t": true, "f": false, "x": -2.5, "s": "s", "a": [1, []], "o": ["k": [:]]
+        ]
+        #expect(try JSONDecoder().decode(JSONValue.self, from: json) == expected)
+    }
+
+    private func randomValue(depth: Int, using generator: inout SeededGenerator) -> JSONValue {
+        let kind = Int.random(in: 0..<(depth > 0 ? 7 : 5), using: &generator)
+        switch kind {
+        case 0: return .null
+        case 1: return .bool(Bool.random(using: &generator))
+        case 2:
+            let number = Double(bitPattern: generator.next())
+            return .number(number.isFinite ? number : Double(Int32.random(in: .min ... .max, using: &generator)))
+        case 3: return .number(Double(Int.random(in: -1_000...1_000, using: &generator)))
+        case 4: return .string(generator.string(upTo: 12))
+        case 5:
+            return .array((0..<Int.random(in: 0...4, using: &generator)).map { _ in
+                randomValue(depth: depth - 1, using: &generator)
+            })
+        default:
+            var object: [String: JSONValue] = [:]
+            for _ in 0..<Int.random(in: 0...4, using: &generator) {
+                object[generator.string(upTo: 6)] = randomValue(depth: depth - 1, using: &generator)
+            }
+            return .object(object)
+        }
+    }
+}

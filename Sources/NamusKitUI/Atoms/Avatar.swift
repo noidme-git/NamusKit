@@ -1,0 +1,170 @@
+import SwiftUI
+
+/// A round picture of a person or a group: a photo when there is one, over initials or a symbol on a colour of
+/// their own.
+///
+/// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
+/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. VoiceOver reads the name; an
+/// avatar without a name is decoration and is hidden from VoiceOver.
+///
+/// ```swift
+/// Avatar("Ada Lovelace")
+/// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: AvatarSize.large)
+/// Avatar("Design team", systemImage: "person.3.fill")
+/// ```
+public struct Avatar: View {
+    private let name: String
+    private let image: Image?
+    private let systemImage: String?
+    private let colorSeed: String?
+    private let size: CGFloat
+
+    /// Creates an avatar showing `image`, or the initials of `name` until there is one.
+    ///
+    /// - Parameters:
+    ///   - name: The person's or group's name: the initials, and what VoiceOver reads.
+    ///   - image: A photo, drawn over the initials and filling the circle.
+    ///   - colorSeed: What picks the colour; pass a stable identifier when names can change. The name by default.
+    ///   - size: The circle's diameter, in points.
+    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+        self.name = name
+        self.image = image
+        systemImage = nil
+        self.colorSeed = colorSeed
+        self.size = size
+    }
+
+    /// Creates an avatar showing an SF Symbol, such as one for a group.
+    ///
+    /// - Parameters:
+    ///   - name: What VoiceOver reads.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - colorSeed: What picks the colour. The name by default.
+    ///   - size: The circle's diameter, in points.
+    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: CGFloat = AvatarSize.medium) {
+        self.name = name
+        image = nil
+        self.systemImage = systemImage
+        self.colorSeed = colorSeed
+        self.size = size
+    }
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    /// The avatar.
+    public var body: some View {
+        let appearance = Appearance(colorScheme: colorScheme, contrast: contrast)
+        let colors = AvatarColors(seed: colorSeed ?? name, appearance: appearance)
+        let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
+        ZStack {
+            Circle()
+                .fill(Color(colors.background))
+            AvatarMark(initials: initials, systemImage: systemImage, size: size)
+                .foregroundStyle(Color(colors.foreground))
+            if let image {
+                image
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: name))
+        .accessibilityAddTraits(.isImage)
+        .accessibilityHidden(name.isEmpty)
+    }
+}
+
+/// The initials or symbol in an avatar's circle; a person's silhouette when a name has no initials.
+private struct AvatarMark: View {
+    let initials: String
+    let systemImage: String?
+    let size: CGFloat
+
+    var body: some View {
+        if initials.isEmpty {
+            Image(systemName: systemImage ?? "person.fill")
+                .font(.system(size: size * 0.42, weight: .semibold))
+        } else {
+            Text(verbatim: initials)
+                .font(.system(size: size * 0.4, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, size * 0.1)
+        }
+    }
+}
+
+/// Avatar diameters, by where an avatar sits.
+public enum AvatarSize {
+    /// 28 points: beside a line of text.
+    public static let small: CGFloat = 28
+    /// 40 points: in a list row.
+    public static let medium: CGFloat = 40
+    /// 56 points: in a prominent row or a card.
+    public static let large: CGFloat = 56
+    /// 88 points: at the top of a profile.
+    public static let xLarge: CGFloat = 88
+}
+
+/// An avatar's colours and initials, worked out from its seed and name.
+struct AvatarColors: Hashable {
+    /// The circle.
+    let background: SRGBColor
+    /// The initials or symbol on it.
+    let foreground: SRGBColor
+
+    /// The colours for `seed` in `appearance`.
+    init(seed: String, appearance: Appearance) {
+        self.init(hue: Self.hue(for: seed), appearance: appearance)
+    }
+
+    /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
+    /// or bright (dark) shade of the same hue that reads on it.
+    init(hue degrees: Double, appearance: Appearance) {
+        let hue = degrees * .pi / 180
+        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
+        let target = requirement.minimumRatio + PaletteGenerator.margin
+        let circle = appearance.isDark
+            ? OKLCH(lightness: 0.40, chroma: 0.09, hue: hue).srgb
+            : OKLCH(lightness: 0.90, chroma: 0.06, hue: hue).srgb
+        let mark = appearance.isDark
+            ? OKLCH(lightness: 0.90, chroma: 0.08, hue: hue)
+            : OKLCH(lightness: 0.42, chroma: 0.12, hue: hue)
+        background = circle
+        foreground = mark.adjusted(darker: !appearance.isDark, toReach: target, against: [circle])
+    }
+
+    /// A stable hue for `seed`, in degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device and
+    /// every launch (Swift's own hashing changes between launches).
+    static func hue(for seed: String) -> Double {
+        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
+        for byte in seed.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
+        }
+        return Double(hash % 360)
+    }
+
+    /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are
+    /// separated by spaces, hyphens, underscores and full stops. Empty when the name has none.
+    static func initials(from name: String) -> String {
+        let words = name.split { $0.isWhitespace || $0 == "-" || $0 == "_" || $0 == "." }
+        let letters = words.compactMap { word in
+            word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
+        }
+        return letters.prefix(2).map { String($0).uppercased() }.joined()
+    }
+}
+
+private extension Character {
+    /// Whether the character is drawn as an emoji.
+    var isEmoji: Bool {
+        let scalars = unicodeScalars
+        // An emoji either presents as one by default, or is a sequence (a ZWJ family, a flag, a keycap).
+        return scalars.contains { $0.properties.isEmojiPresentation }
+            || (scalars.count > 1 && scalars.contains { $0.properties.isEmoji })
+    }
+}

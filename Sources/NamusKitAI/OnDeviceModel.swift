@@ -1,0 +1,213 @@
+import Foundation
+import FoundationModels
+import NamusKitCore
+
+/// The generative model built into the operating system, through Apple's Foundation Models framework.
+///
+/// The model runs on the device, so prompts and responses never leave it. It's there on devices that support Apple
+/// Intelligence, once the person has turned Apple Intelligence on and the model has downloaded, so check
+/// ``availability`` before you offer a feature.
+///
+/// ```swift
+/// let model = OnDeviceModel()
+/// guard model.availability.isAvailable else { return }
+/// let session = model.makeSession(instructions: "Suggest a short, friendly title for the note you're given.")
+/// let title = try await session.respond(to: note)
+/// ```
+public struct OnDeviceModel: GenerativeModel {
+    /// What the model is tuned for.
+    public enum UseCase: Sendable, Hashable {
+        /// Text in general: answering, writing, rewriting and summarising.
+        case general
+        /// Tagging and extraction: finding topics, entities and labels in text.
+        case contentTagging
+    }
+
+    /// How the system's safety guardrails check prompts and responses.
+    public enum Guardrails: Sendable, Hashable {
+        /// The standard checks: unsafe content in a prompt or a response fails with ``AIError/guardrailViolation``.
+        case standard
+        /// Looser checks for transforming text people supply, such as summarising or rewriting a message on a
+        /// sensitive subject. They apply to text responses; structured responses keep the standard checks.
+        case permissiveContentTransformations
+    }
+
+    private let model: SystemLanguageModel
+    private let log: (any LogSink)?
+
+    /// The system's model, tuned for `useCase` and checked by `guardrails`.
+    ///
+    /// - Parameters:
+    ///   - useCase: What the model is tuned for.
+    ///   - guardrails: How the system checks prompts and responses.
+    ///   - log: Where to record why responses fail, by the framework's error type and case only: never a prompt, a
+    ///     response or a tool's arguments.
+    public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: (any LogSink)? = nil) {
+        model = SystemLanguageModel(useCase: useCase.frameworkUseCase, guardrails: guardrails.frameworkGuardrails)
+        self.log = log
+    }
+
+    /// Whether the model can respond right now. It changes as the model downloads, so read it when you're about to
+    /// offer a feature.
+    public var availability: ModelAvailability {
+        ModelAvailability(model.availability)
+    }
+
+    /// The most tokens a session holds: its instructions, prompts, tool output and responses together.
+    public var contextSize: Int {
+        model.contextSize
+    }
+
+    /// Whether the model supports the language of `locale`.
+    ///
+    /// - Parameter locale: The locale to check, such as the language of a message you'd ask the model about.
+    /// - Returns: True when the model can read and write that language.
+    public func supportsLocale(_ locale: Locale = .current) -> Bool {
+        model.supportsLocale(locale)
+    }
+
+    /// Opens a session on the system's model.
+    ///
+    /// - Parameters:
+    ///   - instructions: What the model should do throughout the session, written by you, never by the people using
+    ///     the app.
+    ///   - tools: Functions the model may call while it responds.
+    /// - Returns: The new session.
+    public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
+        OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
+    }
+}
+
+extension OnDeviceModel.UseCase {
+    /// The framework's use case for this one.
+    var frameworkUseCase: SystemLanguageModel.UseCase {
+        switch self {
+        case .general:
+            .general
+        case .contentTagging:
+            .contentTagging
+        }
+    }
+}
+
+extension OnDeviceModel.Guardrails {
+    /// The framework's guardrails for these.
+    var frameworkGuardrails: SystemLanguageModel.Guardrails {
+        switch self {
+        case .standard:
+            .default
+        case .permissiveContentTransformations:
+            .permissiveContentTransformations
+        }
+    }
+}
+
+/// A session on the system's model: a Foundation Models session, with the kit's options, errors and stream.
+struct OnDeviceSession: ModelSession {
+    private let model: SystemLanguageModel
+    private let session: LanguageModelSession
+    private let log: (any LogSink)?
+
+    init(model: SystemLanguageModel, instructions: String?, tools: [any Tool], log: (any LogSink)?) {
+        self.model = model
+        session = LanguageModelSession(model: model, tools: tools, instructions: instructions)
+        self.log = log
+    }
+
+    func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
+        try checkCanRespond()
+        do {
+            return try await session.respond(to: prompt, options: GenerationOptions(options)).content
+        } catch {
+            throw failure(error)
+        }
+    }
+
+    func respond<Content: Generable & Sendable>(
+        to prompt: String,
+        generating type: Content.Type,
+        options: ResponseOptions
+    ) async throws(AIError) -> Content {
+        try checkCanRespond()
+        do {
+            return try await session.respond(
+                to: prompt,
+                generating: type,
+                includeSchemaInPrompt: true,
+                options: GenerationOptions(options)
+            ).content
+        } catch {
+            throw failure(error)
+        }
+    }
+
+    func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
+        // Each snapshot holds the whole response so far, so a reader that falls behind needs only the newest one.
+        let (stream, continuation) = AsyncThrowingStream<String, any Error>.makeStream(
+            bufferingPolicy: .bufferingNewest(1)
+        )
+        let writing = Task {
+            do {
+                try self.checkCanRespond()
+                for try await snapshot in self.session.streamResponse(to: prompt, options: GenerationOptions(options)) {
+                    continuation.yield(snapshot.content)
+                }
+                continuation.finish()
+            } catch {
+                continuation.finish(throwing: self.failure(error))
+            }
+        }
+        continuation.onTermination = { _ in writing.cancel() }
+        return TextStream(stream)
+    }
+
+    func prewarm() async {
+        session.prewarm()
+    }
+
+    /// Throws when the task is cancelled or the model can't respond, before the framework is asked.
+    private func checkCanRespond() throws(AIError) {
+        if Task.isCancelled {
+            throw .cancelled
+        }
+        if case .unavailable(let reason) = ModelAvailability(model.availability) {
+            throw .unavailable(reason)
+        }
+    }
+
+    /// `error` in the kit's terms, recorded in the log when the framework threw it.
+    private func failure(_ error: any Error) -> AIError {
+        let failure = AIError(foundationModelsError: error) { ModelAvailability(model.availability) }
+        if !(error is AIError), failure != .cancelled, let log {
+            log.record(LogEntry(
+                level: .warning,
+                category: "ai",
+                message: "A response failed with \(failure), from \(Self.name(of: error))",
+                date: Date()
+            ))
+        }
+        return failure
+    }
+
+    /// The type and case of `error`, such as `GenerationError.guardrailViolation`, without the text it carries.
+    ///
+    /// A case with a payload is named by its label. A case without one is named by its description only when the
+    /// type doesn't write its own, which could carry text; otherwise, and for anything that isn't an enum, it's the
+    /// type alone.
+    static func name(of error: any Error) -> String {
+        let typeName = String(reflecting: type(of: error))
+        let mirror = Mirror(reflecting: error)
+        guard mirror.displayStyle == .enum else {
+            return typeName
+        }
+        if let caseName = mirror.children.first?.label {
+            return "\(typeName).\(caseName)"
+        }
+        // The type itself, not the value: any error value converts to NSError, which describes itself.
+        let errorType = type(of: error)
+        if errorType is any CustomStringConvertible.Type || errorType is any CustomDebugStringConvertible.Type {
+            return typeName
+        }
+        return "\(typeName).\(String(describing: error))"
+    }
+}
