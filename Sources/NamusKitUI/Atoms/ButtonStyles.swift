@@ -2,9 +2,8 @@ import SwiftUI
 
 /// A button filled with a tone: the main action of a screen.
 ///
-/// The label is the tone's content colour on its fill, which reads at WCAG AA. A button with a destructive role is
-/// drawn in the danger tone. The size follows `controlSize`; to stretch the button across its container, give its
-/// label a flexible frame:
+/// The label is the tone's content colour on its fill, which reads at WCAG AA. The size follows `controlSize`; to
+/// stretch the button across its container, give its label a flexible frame:
 ///
 /// ```swift
 /// Button { save() } label: {
@@ -12,6 +11,16 @@ import SwiftUI
 /// }
 /// .buttonStyle(.primary)
 /// .controlSize(.large)
+/// ```
+///
+/// A button that deletes or ends something says so with its role, which draws it in the danger tone and which menus,
+/// alerts and swipe actions read too. For a button in the danger tone that deletes nothing, give the style the tone:
+///
+/// ```swift
+/// Button("Delete Album", role: .destructive) { deleteAlbum() }
+///     .buttonStyle(.primary)
+/// Button("Report a Problem") { report() }
+///     .buttonStyle(PrimaryButtonStyle(tone: .danger))
 /// ```
 ///
 /// Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral. It takes taps
@@ -82,14 +91,9 @@ public struct GlassSurfaceButtonStyle: ButtonStyle {
 }
 
 extension ButtonStyle where Self == PrimaryButtonStyle {
-    /// A button filled with the accent: the main action of a screen.
+    /// A button filled with the accent: the main action of a screen. A destructive role fills it with danger.
     public static var primary: PrimaryButtonStyle {
         PrimaryButtonStyle()
-    }
-
-    /// A button filled with the danger tone: an action that deletes or ends something.
-    public static var destructive: PrimaryButtonStyle {
-        PrimaryButtonStyle(tone: .danger)
     }
 }
 

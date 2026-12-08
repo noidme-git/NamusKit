@@ -22,7 +22,7 @@ private struct Gallery: View {
             HStack {
                 Button { } label: { Text(verbatim: "Primary") }.buttonStyle(.primary)
                 Button { } label: { Text(verbatim: "Secondary") }.buttonStyle(.secondary)
-                Button { } label: { Text(verbatim: "Delete") }.buttonStyle(.destructive)
+                Button(role: .destructive) { } label: { Text(verbatim: "Delete") }.buttonStyle(.primary)
                 Button { } label: { Text(verbatim: "Glass") }.buttonStyle(.glassSurface(.clear))
             }
             .controlSize(.large)

@@ -10,6 +10,19 @@ struct ButtonColorsTests {
         #expect(ButtonColors.tone(tone, role: nil) == tone)
     }
 
+    /// `.buttonStyle(.primary)` with a destructive role replaces a separate destructive style: same colours, and the
+    /// role is there for menus, alerts and swipe actions to read.
+    @Test("A destructive role draws a primary button exactly as the danger tone does", arguments: Appearance.allCases)
+    func destructiveRoleIsTheDangerTone(appearance: Appearance) {
+        let palette = Theme.standard.palette(for: appearance)
+        let byRole = ButtonColors.colors(
+            .prominent, tone: ButtonColors.tone(.accent, role: .destructive), isEnabled: true, in: palette
+        )
+        let byTone = ButtonColors.colors(.prominent, tone: .danger, isEnabled: true, in: palette)
+        #expect(byRole.fill == byTone.fill)
+        #expect(byRole.label == byTone.label)
+    }
+
     @Test("A prominent button is the tone's fill and content; a tinted one its surface and text; a plain one its text")
     func emphasis() {
         let palette = Theme.standard.palette(for: .light)
