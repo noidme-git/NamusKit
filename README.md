@@ -83,6 +83,11 @@ Kits ready on `main`:
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
   Transparency; and accessible components (avatar, badge, chip, buttons, banner, empty state, list row, field).
+- **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
+  clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
+  that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
+  route for the API kit's client, identities and keys from a seed, a seeded random number generator, and sample text
+  that breaks code assuming one byte per character.
 
 ## Licence
 
