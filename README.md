@@ -47,6 +47,10 @@ Kits ready on `main`:
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
+- **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
+  whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
+  corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
+  Transparency; and accessible components (avatar, badge, chip, buttons, banner, empty state, list row, field).
 
 ## Licence
 
