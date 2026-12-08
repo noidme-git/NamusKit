@@ -1,0 +1,106 @@
+# Getting started
+
+Keep contacts, share an invite, ask and answer, and check each other's keys.
+
+## Create the store
+
+A ``ContactStore`` needs the app's identity, which signs and opens its messages, and a file store for its state. Give
+it the profile your requests and acceptances carry: your name, and any data of the app's own, such as where to reach
+you.
+
+```swift
+import NamusKitContacts
+import NamusKitCore
+import NamusKitIdentity
+
+let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "main")
+let contacts = ContactStore(
+    identity: identity,
+    profile: Profile(name: "Ada", appData: mailboxAddress),
+    files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication)
+)
+
+var registry = Registry()
+contacts.register(into: &registry) // the app's data wipe empties the store
+```
+
+Show the contacts and requests, and keep showing them as they change:
+
+```swift
+for await snapshot in try await contacts.updates() {
+    model.contacts = snapshot.contacts
+    model.requests = snapshot.requests.filter { $0.direction == .incoming }
+}
+```
+
+## Share an invite
+
+An invite carries your public identity and profile, signed. Give it the life it needs: minutes for a code on your
+screen, days for a link sent to one person.
+
+```swift
+let links = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")
+let invite = try Invite(signedBy: identity, profile: profile, expirationDate: .now + 10 * 60)
+let url = links.encode(invite)
+let code = try QRCode(url).image(moduleSize: 10)
+```
+
+The invite rides after the `#`, which browsers never send to a server.
+
+## Open an invite and ask
+
+Reading a link checks the inviter's signature and the expiration date. Send a request with the invite, and deliver the
+message the store returns. If you scanned the code from their screen, say so: the contact the request makes is
+verified.
+
+```swift
+let invite = try links.decode(url)
+let request = try await contacts.sendRequest(using: invite, inPerson: true)
+try await transport.send(request.data, to: request.recipient)
+```
+
+To ask someone you know only by their public identity, such as a group member, use
+``ContactStore/sendRequest(to:profile:)``.
+
+## Receive and answer
+
+Pass every message that arrives to the store. A request waits for your answer; an acceptance, or a request from
+someone you were asking, makes a contact. Deliver every reply the store hands back.
+
+```swift
+switch try await contacts.receive(data) {
+case .requestReceived(let request):
+    if request.invite != nil {
+        // They used one of your invites, so they've seen it: accept without asking.
+        let (_, reply) = try await contacts.acceptRequest(from: request.id)
+        try await transport.send(reply.data, to: reply.recipient)
+    } else {
+        notify(request)
+    }
+case .contactAdded(let contact, let reply):
+    notify(contact)
+    if let reply { try await transport.send(reply.data, to: reply.recipient) }
+case .contactAskedAgain(_, let reply):
+    try await transport.send(reply.data, to: reply.recipient)
+case .ignored:
+    break
+}
+```
+
+Answer a request with ``ContactStore/acceptRequest(from:)``, ``ContactStore/declineRequest(from:)``, which the sender
+isn't told about, or ``ContactStore/block(_:)``, after which their messages are ignored.
+
+## Check each other's keys
+
+Compare your safety number with a contact's, side by side or on a call where you know their voice. If it matches, mark
+them verified:
+
+```swift
+let number = SafetyNumber(between: identity.publicIdentity, and: contact.publicIdentity)
+Text(number.formatted())
+
+try await contacts.update(contact.id) { $0.isVerified = true }
+```
+
+Scanning a contact's invite from their screen checks their keys too: compare `invite.publicIdentity` with
+`contact.publicIdentity`.
