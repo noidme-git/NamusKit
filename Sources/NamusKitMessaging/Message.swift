@@ -1,0 +1,183 @@
+import Foundation
+import NamusKitIdentity
+import NamusKitSync
+
+/// A message in a conversation: who wrote it, when, what it says, and what happened to it since.
+///
+/// A ``Messenger`` makes the messages this device sends and records those it receives, and a ``MessageStore`` keeps
+/// them. Make one yourself to import history or to show sample data.
+public struct Message: Sendable, Hashable, Identifiable {
+    /// A message's identifier: unique among all messages, and the same on every device that holds the message.
+    ///
+    /// Receipts, replies, edits and reactions name a message by it, and a copy that arrives twice is recognised by it.
+    public struct ID: Sendable, Hashable, CustomStringConvertible {
+        /// The identifier's text.
+        public let rawValue: String
+
+        /// Creates a new, random identifier.
+        public init() {
+            rawValue = UUID().uuidString.lowercased()
+        }
+
+        /// Creates an identifier from its text.
+        ///
+        /// - Precondition: `rawValue` isn't empty and is at most 128 bytes of UTF-8.
+        public init(_ rawValue: String) {
+            precondition(Self.isValid(rawValue), "A message ID is 1 to 128 bytes of UTF-8.")
+            self.rawValue = rawValue
+        }
+
+        /// Creates an identifier from text that came from elsewhere; nil when it can't be one.
+        init?(validating rawValue: String) {
+            guard Self.isValid(rawValue) else { return nil }
+            self.rawValue = rawValue
+        }
+
+        /// The identifier's text.
+        public var description: String {
+            rawValue
+        }
+
+        /// The longest identifier, in UTF-8 bytes.
+        static let maximumByteCount = 128
+
+        /// Whether `rawValue` can be an identifier.
+        static func isValid(_ rawValue: String) -> Bool {
+            !rawValue.isEmpty && rawValue.utf8.count <= maximumByteCount
+        }
+    }
+
+    /// Whether a message was written on this device or came from someone else.
+    public enum Direction: Sendable, Hashable {
+        /// Someone else wrote it.
+        case incoming
+        /// This device's person wrote it.
+        case outgoing
+    }
+
+    /// What a message says: its text, and the files it carries by reference.
+    public struct Body: Sendable, Hashable {
+        /// The text; empty for a message that only carries attachments.
+        public var text: String
+
+        /// The files the message carries, by reference: a media kit or the app keeps the files themselves.
+        public var attachments: [Attachment]
+
+        /// Creates a body.
+        ///
+        /// - Parameters:
+        ///   - text: The text; empty for attachments alone.
+        ///   - attachments: The files the message carries; none by default.
+        public init(text: String, attachments: [Attachment] = []) {
+            self.text = text
+            self.attachments = attachments
+        }
+
+        /// Whether there's nothing to show: no text beyond white space, and no attachment.
+        public var isEmpty: Bool {
+            attachments.isEmpty && text.allSatisfy(\.isWhitespace)
+        }
+    }
+
+    /// The message's identifier.
+    public let id: ID
+
+    /// The conversation the message is in.
+    public var conversationID: Conversation.ID
+
+    /// The fingerprint of whoever wrote the message.
+    public var author: Fingerprint
+
+    /// Whether the message was written here or came from someone else.
+    public var direction: Direction
+
+    /// When the author sent it, by their clock, or when it arrived if their clock ran ahead of this device's.
+    ///
+    /// History is ordered by it.
+    public var sentDate: Date
+
+    /// What the message says now, after any edit. Empty once it's deleted.
+    public var body: Body
+
+    /// The message this one replies to, if any.
+    public var replyTo: ID?
+
+    /// When the author last edited the message, or nil when they never did.
+    public var editDate: Date?
+
+    /// Whether the author deleted the message for everyone. Its body and reactions are gone; it stays in the history
+    /// as a placeholder.
+    public var isDeleted: Bool
+
+    /// The reactions to the message: at most one from each person, oldest first.
+    public var reactions: [Reaction]
+
+    /// For a message sent from here, how far it has got to each participant, by their fingerprint. Empty for an
+    /// incoming message.
+    ///
+    /// Each participant's state only moves forward once a receipt counts: repeated, late and out-of-order receipts and
+    /// outbox updates are merged so that a delivered or read message never goes back.
+    public var deliveryStates: [Fingerprint: DeliveryState]
+
+    /// For an incoming message, whether this device's person has read it. True for an outgoing message.
+    public var isRead: Bool
+
+    /// Creates a message.
+    ///
+    /// - Parameters:
+    ///   - id: The identifier; a new random one by default.
+    ///   - conversationID: The conversation it's in.
+    ///   - author: The fingerprint of whoever wrote it.
+    ///   - direction: Whether it was written here or came from someone else.
+    ///   - sentDate: When it was sent.
+    ///   - body: What it says.
+    ///   - replyTo: The message it replies to; none by default.
+    ///   - editDate: When it was last edited; nil by default.
+    ///   - isDeleted: Whether it was deleted for everyone; false by default.
+    ///   - reactions: The reactions to it; none by default.
+    ///   - deliveryStates: For an outgoing message, how far it has got to each participant; none by default.
+    ///   - isRead: For an incoming message, whether it was read; by default, true for an outgoing message and false
+    ///     for an incoming one.
+    public init(
+        id: ID = ID(),
+        conversationID: Conversation.ID,
+        author: Fingerprint,
+        direction: Direction,
+        sentDate: Date,
+        body: Body,
+        replyTo: ID? = nil,
+        editDate: Date? = nil,
+        isDeleted: Bool = false,
+        reactions: [Reaction] = [],
+        deliveryStates: [Fingerprint: DeliveryState] = [:],
+        isRead: Bool? = nil
+    ) {
+        self.id = id
+        self.conversationID = conversationID
+        self.author = author
+        self.direction = direction
+        self.sentDate = sentDate
+        self.body = body
+        self.replyTo = replyTo
+        self.editDate = editDate
+        self.isDeleted = isDeleted
+        self.reactions = reactions
+        self.deliveryStates = deliveryStates
+        self.isRead = isRead ?? (direction == .outgoing)
+    }
+
+    /// Whether the author edited the message.
+    public var isEdited: Bool {
+        editDate != nil
+    }
+
+    /// For a message sent from here, the state to show for it as a whole: the least advanced of its participants'
+    /// states, so a group message shows delivered once every member has it and read once every member read it.
+    ///
+    /// A failure counts as least advanced, so a message that failed to reach anyone shows it, and can be sent again.
+    /// Nil for an incoming message, or an outgoing one with no participant.
+    public var deliveryState: DeliveryState? {
+        guard direction == .outgoing else { return nil }
+        return DeliveryState.overall(of: deliveryStates.values)
+    }
+}
