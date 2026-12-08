@@ -41,6 +41,9 @@ Kits ready on `main`:
   JSON, form or custom bodies, middleware for authorization and request signing, retry policies with backoff,
   jitter and `Retry-After`, a per-client write budget (a token bucket with reserves by priority), network routes
   that can switch to a private path between attempts, and typed `APIError`s that log through Core.
+- **NamusKitSync** (Network): an outbox that sends each item once over transports tried in order, retries with
+  backoff until one accepts it, follows delivery and read receipts through typed delivery states, sends urgent items
+  first, picks up after a relaunch from a Core file store, and a filter that drops items received twice.
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
