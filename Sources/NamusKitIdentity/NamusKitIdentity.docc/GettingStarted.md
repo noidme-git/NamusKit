@@ -4,12 +4,14 @@ Give an app an identity, share its public half, and sign, seal and open messages
 
 ## Load the app's identity
 
-Keep identities in an ``IdentityStore`` over the app's secret store. Load the identity at launch, and make it on the
-first launch:
+Keep identities in an ``IdentityStore`` over the app's secret store, such as a keychain service of their own. Load the
+identity at launch, and make it on the first launch:
 
 ```swift
+import NamusKitCore
 import NamusKitIdentity
 
+let keychain = KeychainSecretStore(service: "com.example.app.identities")
 let identities = IdentityStore(secrets: keychain)
 let identity = try await identities.loadOrCreate(named: "main")
 ```
