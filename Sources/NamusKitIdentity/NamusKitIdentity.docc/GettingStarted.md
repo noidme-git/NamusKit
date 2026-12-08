@@ -26,9 +26,9 @@ let text = identity.publicIdentity.base64URLEncodedString()
 let contact = try PublicIdentity(base64URLEncoded: text)
 ```
 
-To check that a contact is who they say, compare fingerprints in person: show
-`contact.fingerprint.formatted(.full)` on both devices. Use ``Fingerprint/formatted(_:)`` with
-``Fingerprint/DisplayStyle/short`` for lists and titles.
+To check that a contact is who they say, compare fingerprints in person: show `contact.fingerprint.formatted()`, all
+64 digits, on both devices. The ``Fingerprint/FormatStyle`` `.short` shows the first 16, for lists and titles; in
+SwiftUI, `Text(contact.fingerprint, format: .short)`.
 
 ## Sign and verify
 

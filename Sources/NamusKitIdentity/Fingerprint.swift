@@ -54,29 +54,49 @@ public struct Fingerprint: Sendable, Hashable {
         Hex.encode(rawRepresentation)
     }
 
-    /// How ``formatted(_:)`` shows a fingerprint to people.
-    public enum DisplayStyle: Sendable {
-        /// All 64 digits in uppercase groups of four, four groups to a line: the form to compare when checking who
-        /// someone is.
-        case full
+    /// The fingerprint as people read it: groups of four uppercase hexadecimal digits on one line, all 64 digits
+    /// unless `style` asks for fewer.
+    public func formatted(_ style: FormatStyle = .full) -> String {
+        style.format(self)
+    }
+}
 
-        /// The first 16 digits in uppercase groups of four on one line, for lists and titles. It's too short to check
-        /// who someone is.
-        case short
+extension Fingerprint {
+    /// How a fingerprint shows to people: uppercase hexadecimal digits in groups of four, separated by spaces, on one
+    /// line.
+    ///
+    /// It's a Foundation `FormatStyle`, so SwiftUI's `Text(fingerprint, format: .short)` works as well as
+    /// `fingerprint.formatted(.short)`. Where the text wraps is the interface's choice; the spaces are where it can.
+    public struct FormatStyle: Foundation.FormatStyle, Sendable {
+        /// How much of the fingerprint a style shows.
+        enum Length: Codable, Hashable, Sendable {
+            case full
+            case short
+        }
+
+        let length: Length
+
+        /// The fingerprint as people read it in this style.
+        public func format(_ value: Fingerprint) -> String {
+            let digits = Array(Hex.encode(value.rawRepresentation, uppercase: true))
+            let groupCount = length == .full ? digits.count / 4 : 4
+            return stride(from: 0, to: groupCount * 4, by: 4)
+                .map { String(digits[$0 ..< $0 + 4]) }
+                .joined(separator: " ")
+        }
+    }
+}
+
+extension Foundation.FormatStyle where Self == Fingerprint.FormatStyle {
+    /// All 64 digits of a fingerprint in 16 groups: the form to compare when checking who someone is.
+    public static var full: Self {
+        Fingerprint.FormatStyle(length: .full)
     }
 
-    /// The fingerprint as people read it, in groups of four uppercase hexadecimal digits.
-    public func formatted(_ style: DisplayStyle = .full) -> String {
-        let digits = Array(Hex.encode(rawRepresentation, uppercase: true))
-        let groups = stride(from: 0, to: digits.count, by: 4).map { String(digits[$0 ..< $0 + 4]) }
-        switch style {
-        case .short:
-            return groups.prefix(4).joined(separator: " ")
-        case .full:
-            return stride(from: 0, to: groups.count, by: 4)
-                .map { groups[$0 ..< $0 + 4].joined(separator: " ") }
-                .joined(separator: "\n")
-        }
+    /// The first 16 digits of a fingerprint in 4 groups, for lists and titles. It's too short to check who someone
+    /// is.
+    public static var short: Self {
+        Fingerprint.FormatStyle(length: .short)
     }
 }
 
