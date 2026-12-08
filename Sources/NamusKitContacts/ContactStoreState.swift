@@ -61,10 +61,10 @@ struct ContactStoreState: Sendable, Hashable {
     }
 
     /// Notes that `message` was applied, until a copy of it would be refused as expired anyway: a lifetime after it
-    /// was made, or after `now` for a message dated ahead of this device's clock.
-    mutating func noteHandled(_ message: MessageContent, at now: Date, limits: ContactStore.Limits) {
-        let forgetDate = min(message.date, now).addingTimeInterval(limits.lifetime)
-        handled[message.key] = max(handled[message.key] ?? forgetDate, forgetDate)
+    /// was made. Messages dated further ahead than the clock skew are refused, so no entry outlives a lifetime and the
+    /// skew from now.
+    mutating func noteHandled(_ message: MessageContent, limits: ContactStore.Limits) {
+        handled[message.key] = message.date.addingTimeInterval(limits.lifetime)
     }
 
     /// Notes that you sent `request`.

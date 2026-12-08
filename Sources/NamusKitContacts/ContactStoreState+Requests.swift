@@ -115,12 +115,12 @@ extension ContactStoreState {
         // once an acceptance was lost, so answer each newer copy; one sent before their profile came is old news.
         if contacts[sender] != nil {
             guard profileDates[sender].map({ message.sendDate > $0 }) ?? true else { return .ignored(.duplicate) }
-            noteHandled(message, at: now, limits: limits)
+            noteHandled(message, limits: limits)
             let contact = makeContact(message, settling: waiting, at: now)
             return .contactAskedAgain(contact, acceptingRequest: message.requestID)
         }
         guard !hasHandled(message) else { return .ignored(.duplicate) }
-        noteHandled(message, at: now, limits: limits)
+        noteHandled(message, limits: limits)
         // Each of you asked the other, so you both want this: you're contacts. A reply goes in case yours was lost.
         if let waiting {
             let contact = makeContact(message, settling: waiting, at: now)
@@ -140,7 +140,7 @@ extension ContactStoreState {
     ) -> Received {
         let sender = message.sender.fingerprint
         guard !hasHandled(message) else { return .ignored(.duplicate) }
-        noteHandled(message, at: now, limits: limits)
+        noteHandled(message, limits: limits)
         let waiting = pendingRequest(with: sender, direction: .outgoing)
         if contacts[sender] != nil {
             // Contacts already: settle a request you sent them again, and keep their profile if it's newer.
