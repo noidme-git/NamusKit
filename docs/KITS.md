@@ -57,6 +57,29 @@ it provides doubles for, and nothing imports Testing except test targets.
 | 31 | NamusKitApp | Scaffold | start-up order, collecting the kits' registrations, routing, deep links, scenes | 6 |
 | 32 | NamusKitTesting | Scaffold | test doubles: clocks, stores, network stubs, sample data | 2 |
 
+## Naming and API design
+
+The kits must read naturally to a developer who has never seen the app they came from. Code adapted from an earlier
+app is a source of tested behaviour, never of names or shapes: rename and reshape everything to fit this section.
+
+- **Follow the Swift API Design Guidelines.** Clarity at the point of use, full words, no abbreviations, methods read
+  as English phrases (`store.removeValue(forKey:)`, `client.send(_:)`), Boolean properties read as assertions
+  (`isAvailable`).
+- **Name what a thing is, not where it came from.** No product, app, team or project words. A type called `Theme`,
+  `Palette`, `RetryPolicy` or `FrameDecoder` says what it does anywhere.
+- **No prefixes on types.** The module is the namespace (`NamusKitUI.Theme`). The one exception: avoid names Apple's
+  frameworks already use in the same context (`Button`, `Label`, `Color`, `Image`, `Logger`, `Task`, `Clock`). Pick
+  a more specific role name instead (`PrimaryButtonStyle`, `Avatar`, `LogSink`).
+- **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "route" picks a network
+  path, "policy" decides, "budget" paces. Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`,
+  `seal`/`open`, `encode`/`decode`.
+- **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
+- **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
+  (`GlassButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
+  plain nouns (`\.theme`).
+- **Small and composable.** Prefer a few general types that combine over many special-purpose ones. Public only what
+  an app needs.
+
 ## Rules every kit follows
 
 - **No app inside a kit.** No server addresses, keys, product names or product rules. An app passes them in.
