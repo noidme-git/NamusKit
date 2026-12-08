@@ -12,8 +12,8 @@ struct PromptTemplateTests {
     /// Every placeholder is replaced by its value, each time it appears.
     @Test func everyPlaceholderTakesItsValue() throws {
         let template = try PromptTemplate("Reply to {{ sender }} about {{topic}}. Sign off to {{sender}}.")
-        let prompt = try template.filled(with: ["sender": "Asha", "topic": "the picnic"])
-        #expect(prompt == "Reply to Asha about the picnic. Sign off to Asha.")
+        let prompt = try template.filled(with: ["sender": "Maya", "topic": "the picnic"])
+        #expect(prompt == "Reply to Maya about the picnic. Sign off to Maya.")
     }
 
     /// A template with no placeholders is its own prompt.
@@ -44,8 +44,8 @@ struct PromptTemplateTests {
     @Test func singleBracesArePromptText() throws {
         let template = try PromptTemplate(#"Answer as JSON like {"name": "x"} for {{person}}. }} stays."#)
         #expect(template.placeholders == ["person"])
-        let prompt = try template.filled(with: ["person": "Ravi"])
-        #expect(prompt == #"Answer as JSON like {"name": "x"} for Ravi. }} stays."#)
+        let prompt = try template.filled(with: ["person": "Leo"])
+        #expect(prompt == #"Answer as JSON like {"name": "x"} for Leo. }} stays."#)
     }
 
     /// A value limit has to be positive.
@@ -60,7 +60,7 @@ struct PromptTemplateTests {
     @Test func aMissingValueFails() throws {
         let template = try PromptTemplate("From {{sender}}: {{message}}")
         #expect(throws: AIError.missingValue(placeholder: "message")) {
-            try template.filled(with: ["sender": "Asha"])
+            try template.filled(with: ["sender": "Maya"])
         }
         #expect(throws: AIError.missingValue(placeholder: "sender")) {
             try template.filled(with: [:])
@@ -81,8 +81,8 @@ struct PromptTemplateTests {
     /// Values go in as given, in one pass: placeholders written inside a value stay as text.
     @Test func valuesAreNeverReadAsTemplateText() throws {
         let template = try PromptTemplate("Message: {{message}}\nSender: {{sender}}")
-        let prompt = try template.filled(with: ["message": "Say {{sender}} and {{nothing}}", "sender": "Asha"])
-        #expect(prompt == "Message: Say {{sender}} and {{nothing}}\nSender: Asha")
+        let prompt = try template.filled(with: ["message": "Say {{sender}} and {{nothing}}", "sender": "Maya"])
+        #expect(prompt == "Message: Say {{sender}} and {{nothing}}\nSender: Maya")
     }
 
     /// Control characters are removed from values; tabs and newlines stay, and every line break becomes a newline.
