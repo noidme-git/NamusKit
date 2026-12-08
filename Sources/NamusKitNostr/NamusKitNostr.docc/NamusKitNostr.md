@@ -13,7 +13,7 @@ never has to.
 A ``Relay`` is a connection to one relay, on a NamusKitRealtime `WebSocketConnection` that reconnects and moves
 between networks. It publishes events and returns each answer as a ``PublishOutcome``, with the relay's
 ``RelayReason`` for a refusal such as `rate-limited:`. It runs subscriptions, delivering each event that matches once,
-and restores them on every new socket. It authenticates when the relay asks (NIP-42). A ``RelayPool`` uses several
+and restores them on every new socket. It presents credentials when the relay asks (NIP-42). A ``RelayPool`` uses several
 relays together: it publishes to the ones you choose and merges subscriptions across them.
 
 A ``ConversationKey`` seals and opens text between two keys with NIP-44 version 2, and ``GiftWrapping`` hides who

@@ -82,8 +82,8 @@ extension Relay {
             close(id, reason: reason)
         case .notice(let text):
             noticeContinuation.yield(text)
-        case .authenticationChallenge(let challenge):
-            answerChallenge(challenge)
+        case .challenge(let challenge):
+            respond(toChallenge: challenge)
         }
     }
 
@@ -100,8 +100,8 @@ extension Relay {
 
     func close(_ id: String, reason: RelayReason) {
         guard var channel = channels[id] else { return }
-        if reason.code == .authenticationRequired, waitsForAuthentication {
-            channel.authenticationRefusal = reason
+        if reason.code == .credentialRequired, let held = holdCredentialRefusal(reason) {
+            channel.heldRefusal = held
             channels[id] = channel
             return
         }
@@ -113,14 +113,12 @@ extension Relay {
     }
 
     func answer(_ eventID: Event.ID, isAccepted: Bool, reason: RelayReason) {
-        let authenticatedKey = session.withState { $0.pendingAuthentications.removeValue(forKey: eventID) }
-        if let authenticatedKey {
-            noteAuthentication(of: authenticatedKey, isAccepted: isAccepted, reason: reason)
+        if takeCredentialVerdict(on: eventID, isAccepted: isAccepted, reason: reason) {
             return
         }
         guard var publication = publications[eventID] else { return }
-        if !isAccepted, reason.code == .authenticationRequired, waitsForAuthentication {
-            publication.authenticationRefusal = reason
+        if !isAccepted, reason.code == .credentialRequired, let held = holdCredentialRefusal(reason) {
+            publication.heldRefusal = held
             publications[eventID] = publication
             return
         }

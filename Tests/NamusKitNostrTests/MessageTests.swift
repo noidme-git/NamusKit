@@ -42,7 +42,7 @@ struct MessageTests {
         #expect(try RelayMessage(parsing: #"["CLOSED","sub"]"#)
             == .closed(subscriptionID: "sub", reason: RelayReason("")))
         #expect(try RelayMessage(parsing: #"["NOTICE","be nice"]"#) == .notice("be nice"))
-        #expect(try RelayMessage(parsing: #"["AUTH","challenge-1"]"#) == .authenticationChallenge("challenge-1"))
+        #expect(try RelayMessage(parsing: #"["AUTH","challenge-1"]"#) == .challenge("challenge-1"))
     }
 
     @Test func aTypeItDoesntReadIsUnsupported() {
@@ -81,7 +81,7 @@ struct MessageTests {
             .endOfStoredEvents(subscriptionID: "sub"),
             .closed(subscriptionID: "sub", reason: RelayReason("auth-required: log in")),
             .notice("hello \"there\""),
-            .authenticationChallenge("challenge")
+            .challenge("challenge")
         ]
         for message in messages {
             #expect(try RelayMessage(parsing: message.encoded()) == message)
@@ -96,7 +96,7 @@ struct MessageTests {
         #expect(ClientMessage.close(subscriptionID: "sub").encoded() == #"["CLOSE","sub"]"#)
         let event = try makeEvent()
         #expect(ClientMessage.event(event).encoded() == #"["EVENT",\#(event.jsonText)]"#)
-        #expect(ClientMessage.authentication(event).encoded() == #"["AUTH",\#(event.jsonText)]"#)
+        #expect(ClientMessage.challengeResponse(event).encoded() == #"["AUTH",\#(event.jsonText)]"#)
     }
 
     @Test func clientMessagesReadBackWhatTheyWrite() throws {
@@ -105,7 +105,7 @@ struct MessageTests {
             .event(event),
             .request(subscriptionID: "sub", filters: [Filter(kinds: [.textNote]), Filter(authors: [bob.publicKey])]),
             .close(subscriptionID: "sub"),
-            .authentication(event)
+            .challengeResponse(event)
         ]
         for message in messages {
             #expect(try ClientMessage(parsing: message.encoded()) == message)
@@ -147,7 +147,7 @@ struct MessageTests {
         ("restricted: members only", .restricted),
         ("mute: not shown", .muted),
         ("error: could not connect to the database", .error),
-        ("auth-required: log in first", .authenticationRequired),
+        ("auth-required: log in first", .credentialRequired),
         ("unsupported: filter", .unsupported),
         ("  Rate-Limited : slow down", .rateLimited)
     ])

@@ -3,7 +3,7 @@ import NamusKitCore
 import NamusKitRealtime
 
 /// A connection to one Nostr relay: it publishes events and collects the relay's answers, runs subscriptions, and
-/// authenticates when the relay asks (NIP-42).
+/// presents credentials when the relay asks (NIP-42).
 ///
 /// A relay runs on a NamusKitRealtime `WebSocketConnection`, which reconnects with backoff, checks its socket with
 /// pings and moves between networks. On every new socket, the relay restores its subscriptions and sends again the
@@ -23,9 +23,9 @@ import NamusKitRealtime
 /// Relays aren't trusted: every event they send is checked to be authentic and to match the subscription's filters,
 /// and is delivered once.
 ///
-/// When the relay asks the client to authenticate, a relay given credentials answers with a signed event for each
-/// key, then sends again the subscriptions and events the relay refused for want of it. To authenticate before the
-/// first subscription goes out, set ``Configuration/challengeWait``.
+/// When the relay challenges the client for credentials (NIP-42), a relay given keys answers with a signed response
+/// for each, then sends again the subscriptions and events the relay refused for want of them. To present them
+/// before the first subscription goes out, set ``Configuration/challengeTimeout``.
 public actor Relay {
     /// The relay's URL.
     public nonisolated let url: URL
@@ -52,6 +52,8 @@ public actor Relay {
     var publications: [Event.ID: PendingPublication] = [:]
     /// The last token given to a subscription or a publish; tokens are never reused.
     var lastToken: UInt64 = 0
+    /// The timer that makes refusals for want of credentials final when the socket gets no challenge.
+    var challengeDeadline: (socket: UInt64, task: Task<Void, Never>)?
     private var reading: Task<Void, Never>?
     private var sending: Task<Void, Never>?
 
@@ -61,10 +63,10 @@ public actor Relay {
     ///   - url: The relay's `wss` URL.
     ///   - connector: Opens the sockets; by default a `URLSessionWebSocketConnector` on a direct route.
     ///   - networkMonitor: Tells the connection which network the device is on; by default the system's.
-    ///   - credentials: The keys to authenticate with when the relay asks (NIP-42); none by default.
-    ///   - configuration: How the relay connects, waits and authenticates.
+    ///   - credentials: The keys to present when the relay challenges the client (NIP-42); none by default.
+    ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - clock: The clock every wait and timeout goes through.
-    ///   - now: The current date, for the authentication events the relay signs.
+    ///   - now: The current date, for the challenge responses the relay signs.
     ///   - log: Where the relay logs what happens to it, under the category "nostr": outcomes and codes, with URLs
     ///     and keys redacted, never content or the relay's text. Silent by default.
     public init(
@@ -93,11 +95,11 @@ public actor Relay {
         connection = WebSocketConnection(
             request: URLRequest(url: url),
             connector: connector,
-            authenticator: RelaySessionAuthenticator(
+            authenticator: RelaySocketSetup(
                 session: session,
                 relayURL: url,
-                challengeWait: configuration.challengeWait,
-                answerWait: configuration.publishTimeout,
+                challengeTimeout: configuration.challengeTimeout,
+                verdictTimeout: configuration.credentialTimeout,
                 sleep: sleep,
                 now: now
             ),
@@ -113,6 +115,7 @@ public actor Relay {
     deinit {
         reading?.cancel()
         sending?.cancel()
+        challengeDeadline?.task.cancel()
         for channel in channels.values {
             channel.continuation.finish()
         }
@@ -130,9 +133,9 @@ public actor Relay {
         connection.stateUpdates()
     }
 
-    /// The keys the relay accepted on the current socket.
-    public var authenticatedKeys: Set<PublicKey> {
-        session.withState { $0.authenticatedKeys }
+    /// The keys the relay accepted as credentials on the current socket.
+    public var acceptedKeys: Set<PublicKey> {
+        session.withState { $0.acceptedKeys }
     }
 
     /// Starts connecting, and returns at once; follow ``stateUpdates()`` to see the relay open.
@@ -171,10 +174,10 @@ public actor Relay {
         }
     }
 
-    /// Sets the keys to authenticate with when the relay next asks (NIP-42), replacing any given before.
+    /// Sets the keys to present when the relay next challenges the client (NIP-42), replacing any given before.
     ///
-    /// The relay names the keys the client authenticates as, so give only the keys whose events this relay should
-    /// serve, such as those private messages are addressed to.
+    /// The relay learns every key presented to it, so give only the keys whose events this relay should serve, such
+    /// as those private messages are addressed to.
     public func setCredentials(_ keys: [PrivateKey]) {
         session.withState { $0.credentials = keys }
     }

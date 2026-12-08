@@ -6,7 +6,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1)))
 struct LoggingTests {
-    /// Everything a relay logs, at every level, while it publishes, is refused and authenticates.
+    /// Everything a relay logs, at every level, while it publishes, is refused and presents credentials.
     @Test func aRelaysLogNeverCarriesKeysURLsIDsOrText() async throws {
         let logs = InMemoryLogSink()
         let harness = RelayHarness(
@@ -22,13 +22,13 @@ struct LoggingTests {
         socket.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: refusal))
         #expect(await publishing.value == .refused(refusal))
 
-        socket.deliver(.authenticationChallenge("challenge-1"))
-        guard case .authentication(let login) = try await socket.nextClientMessage() else {
-            Issue.record("Expected an authentication")
+        socket.deliver(.challenge("challenge-1"))
+        guard case .challengeResponse(let login) = try await socket.nextClientMessage() else {
+            Issue.record("Expected a challenge response")
             return
         }
         socket.acknowledge(login)
-        await waitUntil { await harness.relay.authenticatedKeys == [alice.publicKey] }
+        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
 
         let written = logs.entries.map(\.message).joined(separator: "\n")
         #expect(!logs.entries.isEmpty)

@@ -17,9 +17,9 @@ public enum ClientMessage: Sendable, Hashable {
     /// `["CLOSE", id]`: end a subscription.
     case close(subscriptionID: String)
 
-    /// `["AUTH", event]`: answer a relay's challenge with a signed kind 22242 event (NIP-42). The relay answers with
+    /// `["AUTH", event]`: present a credential, a signed kind 22242 event that answers a relay's challenge (NIP-42). The relay answers with
     /// ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
-    case authentication(Event)
+    case challengeResponse(Event)
 
     /// Reads a message a client sent.
     ///
@@ -49,7 +49,7 @@ public enum ClientMessage: Sendable, Hashable {
             self = .close(subscriptionID: id)
         case "AUTH":
             guard fields.count == 1 else { throw .malformedMessage }
-            self = .authentication(try Event(json: fields[0]))
+            self = .challengeResponse(try Event(json: fields[0]))
         default:
             throw .unsupportedMessage(type: type)
         }
@@ -64,7 +64,7 @@ public enum ClientMessage: Sendable, Hashable {
             .array(["REQ", .string(id)] + filters.map(\.json))
         case .close(let id):
             ["CLOSE", .string(id)]
-        case .authentication(let event):
+        case .challengeResponse(let event):
             ["AUTH", event.json]
         }
         return JSONValue.canonicalText(value)

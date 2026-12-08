@@ -8,16 +8,17 @@ struct SubscriptionChannel {
     let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     var seen: RecentEventIDs
     var hasReachedEnd = false
-    /// The relay's refusal, while the subscription waits to be sent again once authenticated.
-    var authenticationRefusal: RelayReason?
+    /// The relay's refusal for want of credentials, while the subscription waits to be sent again once a key is
+    /// accepted.
+    var heldRefusal: HeldRefusal?
 }
 
 /// An event waiting for a relay's answer, and every publish waiting for it.
 struct PendingPublication {
     let event: Event
     var waiters: [UInt64: PublicationWaiter] = [:]
-    /// The relay's refusal, while the event waits to be sent again once authenticated.
-    var authenticationRefusal: RelayReason?
+    /// The relay's refusal for want of credentials, while the event waits to be sent again once a key is accepted.
+    var heldRefusal: HeldRefusal?
 }
 
 /// One call to ``Relay/publish(_:)`` waiting for its outcome.

@@ -29,8 +29,8 @@ public struct RelayReason: Sendable, Hashable {
         case muted = "mute"
         /// The relay failed.
         case error
-        /// The relay wants this socket to authenticate first (NIP-42).
-        case authenticationRequired = "auth-required"
+        /// The relay wants credentials on this socket first (NIP-42). Its code is `auth-required`.
+        case credentialRequired = "auth-required"
         /// The relay doesn't support what was asked of it.
         case unsupported
     }

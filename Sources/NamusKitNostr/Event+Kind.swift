@@ -46,8 +46,8 @@ extension Event {
         public static let relayList: Kind = 10002
         /// 10050: the relays a person receives private messages on (NIP-17).
         public static let directMessageRelays: Kind = 10050
-        /// 22242: the event a client authenticates to a relay with (NIP-42).
-        public static let clientAuthentication: Kind = 22242
+        /// 22242: a client's response to a relay's challenge, presenting the key that signs it (NIP-42).
+        public static let challengeResponse: Kind = 22242
 
         /// Whether a relay keeps only the newest event of this kind for each author: 0, 3 and 10000–19999.
         public var isReplaceable: Bool {

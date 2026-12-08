@@ -150,7 +150,7 @@ struct EventTests {
         #expect(Event.Kind.followList.isReplaceable)
         #expect(Event.Kind.relayList.isReplaceable)
         #expect(!Event.Kind.textNote.isReplaceable)
-        #expect(Event.Kind.clientAuthentication.isEphemeral)
+        #expect(Event.Kind.challengeResponse.isEphemeral)
         #expect(Event.Kind(rawValue: 30023).isAddressable)
         #expect(!Event.Kind.giftWrap.isEphemeral)
         #expect(Event.Kind.giftWrap.rawValue == 1059)

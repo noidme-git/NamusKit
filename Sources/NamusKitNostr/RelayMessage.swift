@@ -10,7 +10,7 @@ public enum RelayMessage: Sendable, Hashable {
     /// signature.
     case event(subscriptionID: String, Event)
 
-    /// `["OK", event ID, accepted, message]`: the relay's answer to a published event or an authentication.
+    /// `["OK", event ID, accepted, message]`: the relay's answer to a published event or a challenge response.
     case eventResult(eventID: Event.ID, isAccepted: Bool, reason: RelayReason)
 
     /// `["EOSE", id]`: the relay has sent every stored event the subscription asked for; what comes next is new.
@@ -22,8 +22,8 @@ public enum RelayMessage: Sendable, Hashable {
     /// `["NOTICE", message]`: a message from the relay for people, not for code to act on.
     case notice(String)
 
-    /// `["AUTH", challenge]`: the relay asks the client to authenticate with this challenge (NIP-42).
-    case authenticationChallenge(String)
+    /// `["AUTH", challenge]`: the relay asks the client for credentials: a response to this challenge (NIP-42).
+    case challenge(String)
 
     /// Reads a message a relay sent.
     ///
@@ -47,7 +47,7 @@ public enum RelayMessage: Sendable, Hashable {
         case "AUTH":
             let challenge = try MessageFields.onlyString(fields)
             guard !challenge.isEmpty else { throw .malformedMessage }
-            self = .authenticationChallenge(challenge)
+            self = .challenge(challenge)
         default:
             throw .unsupportedMessage(type: type)
         }
@@ -85,7 +85,7 @@ public enum RelayMessage: Sendable, Hashable {
             ["CLOSED", .string(id), .string(reason.message)]
         case .notice(let message):
             ["NOTICE", .string(message)]
-        case .authenticationChallenge(let challenge):
+        case .challenge(let challenge):
             ["AUTH", .string(challenge)]
         }
         return JSONValue.canonicalText(value)

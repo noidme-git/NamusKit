@@ -88,32 +88,38 @@ for recipient in [friend, key.publicKey] {
 To read yours, subscribe to the gift wraps addressed to you, and unwrap each:
 
 ```swift
-let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]])
+// Wraps are dated up to `dateSpread` in the past, so look back that much further than the last one you read.
+let since = lastRead.addingTimeInterval(-TimeInterval(wrapping.dateSpread.components.seconds))
+let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]], since: since)
 for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
-    let rumor = try wrapping.unwrap(wrap, with: key)
+    // Anyone can send you a wrap, so one that doesn't open is skipped, never the end of the inbox.
+    guard let rumor = try? wrapping.unwrap(wrap, with: key) else { continue }
     show(rumor.content, from: rumor.author)
 }
 ```
 
 ``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the key that signed the seal, so the sender can
-be trusted.
+be trusted. Without `since`, every new socket downloads every wrap again; the subscription still delivers each one
+once, but it costs the relay's and the phone's bandwidth.
 
-## Authenticate to a relay
+## Present credentials to a relay
 
-Some relays serve an event only to the keys it's addressed to, and ask each socket to authenticate (NIP-42). Give
-such a relay the keys to authenticate with:
+Some relays serve an event only to the keys it's addressed to, and challenge each socket for credentials (NIP-42).
+Give such a relay the keys to present:
 
 ```swift
 let relay = Relay(
     url: URL(string: "wss://inbox.example.com")!,
     credentials: [key],
-    configuration: Relay.Configuration(challengeWait: .seconds(2))
+    configuration: Relay.Configuration(challengeTimeout: .seconds(2))
 )
 ```
 
-With a ``Relay/Configuration/challengeWait``, each new socket waits that long for the relay's challenge, answers it,
+With a ``Relay/Configuration/challengeTimeout``, each new socket waits that long for the relay's challenge, answers it,
 and only then subscribes. A challenge that comes later is answered too, and the subscriptions and events the relay
-refused for want of it are sent again.
+refused for want of credentials are sent again once it accepts a key. If it accepts none, or sends no challenge
+within ``Relay/Configuration/credentialTimeout``, the refusal is final: the subscription ends with
+``SubscriptionUpdate/closed(_:relay:)`` and the publish with ``PublishOutcome/refused(_:)``.
 
 ## Test without a network
 

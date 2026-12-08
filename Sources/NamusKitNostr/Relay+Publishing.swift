@@ -6,10 +6,11 @@ extension Relay {
     ///
     /// The event waits its turn in the connection's queue, and goes out once a socket is open. If the socket drops
     /// before the relay answers, it's sent again on the next one; relays answer an event they already have with
-    /// `duplicate:`, as accepted. A refusal for want of authentication waits for the relay's challenge, when the
-    /// relay has credentials, and the event goes again once authenticated.
+    /// `duplicate:`, as accepted. When the relay has credentials, a refusal for want of them waits for the relay's
+    /// verdict on them, and the event goes again once a key is accepted.
     ///
-    /// The whole wait, queue included, lasts at most ``Configuration/publishTimeout``.
+    /// The whole wait, queue included, lasts at most ``Configuration/publishTimeout``; a refusal still waiting for
+    /// credentials then comes back as ``PublishOutcome/refused(_:)``.
     public func publish(_ event: Event) async -> PublishOutcome {
         if case .closed(let reason) = connection.state {
             return .failed(reason)
@@ -50,7 +51,7 @@ extension Relay {
             } catch {
                 return
             }
-            self.resolve(event.id, token: token, with: .timedOut)
+            self.resolve(event.id, token: token, with: self.heldRefusal(of: event.id).map { .refused($0) } ?? .timedOut)
         }
         publications[event.id, default: PendingPublication(event: event)].waiters[token] = PublicationWaiter(
             continuation: continuation,
