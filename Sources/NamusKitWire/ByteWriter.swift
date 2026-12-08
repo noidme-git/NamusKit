@@ -24,8 +24,8 @@ public struct ByteWriter: Sendable {
     }
 
     /// Writes `value` in its own width, big-endian unless `endianness` says otherwise: `UInt16(7)` writes two
-    /// bytes, so give literals a type.
-    public mutating func write<Integer: FixedWidthInteger>(_ value: Integer, endianness: Endianness = .big) {
+    /// bytes. Only types of one width compile here (see ``ExactWidthInteger``), so give literals a type.
+    public mutating func write<Integer: ExactWidthInteger>(_ value: Integer, endianness: Endianness = .big) {
         let ordered = endianness == .big ? value.bigEndian : value.littleEndian
         withUnsafeBytes(of: ordered) { data.append(contentsOf: $0) }
     }
@@ -83,5 +83,20 @@ public struct ByteWriter: Sendable {
             throw .lengthExceedsMaximum(length: length, maximum: encoding.maximumLength)
         }
         try writeInteger(UInt64(length), as: encoding)
+    }
+}
+
+// `Int` and `UInt` fail the generic `write(_:endianness:)`'s constraint. These overloads give that error a reason.
+extension ByteWriter {
+    /// Unavailable: an `Int` is as wide as the platform's word. Write a type of one width, such as `Int64(value)`.
+    @available(*, unavailable, message: "Int's width depends on the platform; write a type of one width, like Int64")
+    public mutating func write(_ value: Int, endianness: Endianness = .big) {
+        fatalError("unavailable")
+    }
+
+    /// Unavailable: a `UInt` is as wide as the platform's word. Write a type of one width, such as `UInt64(value)`.
+    @available(*, unavailable, message: "UInt's width depends on the platform; write a type of one width, like UInt64")
+    public mutating func write(_ value: UInt, endianness: Endianness = .big) {
+        fatalError("unavailable")
     }
 }

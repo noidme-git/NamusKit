@@ -34,7 +34,7 @@ extension VersionedEnvelope: Hashable where Version: Hashable {}
 public struct EnvelopeFormat<Version>: Sendable, Hashable
 where Version: RawRepresentable & Sendable, Version.RawValue: FixedWidthInteger {
     /// How the version number is written. LEB128 by default: one byte for versions below 128, room for any after.
-    public var versionEncoding: IntegerEncoding
+    public let versionEncoding: IntegerEncoding
 
     /// Creates a format that writes the version number laid out as `versionEncoding`.
     public init(versionEncoding: IntegerEncoding = .leb128) {

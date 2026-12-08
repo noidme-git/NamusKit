@@ -31,10 +31,11 @@ public struct ByteReader: Sendable {
     /// Whether every byte has been read.
     public var isAtEnd: Bool { index == data.endIndex }
 
-    /// Reads an integer of `type`'s width, big-endian unless `endianness` says otherwise.
+    /// Reads an integer of `type`'s width, big-endian unless `endianness` says otherwise. Only types of one width
+    /// compile here (see ``ExactWidthInteger``).
     ///
     /// - Throws: `WireError.truncated` when fewer bytes are left than the type needs.
-    public mutating func read<Integer: FixedWidthInteger>(
+    public mutating func read<Integer: ExactWidthInteger>(
         _ type: Integer.Type,
         endianness: Endianness = .big
     ) throws(WireError) -> Integer {
@@ -110,7 +111,8 @@ public struct ByteReader: Sendable {
 
     /// Reads a length laid out as `lengthPrefix`, then that many bytes.
     ///
-    /// - Throws: `WireError.truncated` when the length or the bytes run past the end.
+    /// - Throws: `WireError.truncated` when the length or the bytes run past the end, `valueOutOfRange` when the
+    ///   length is too large for an `Int`, and `nonCanonical` for a LEB128 length with redundant bytes.
     public mutating func readBytes(lengthPrefix: IntegerEncoding) throws(WireError) -> Data {
         try atomically { reader throws(WireError) in
             let count = try reader.readLength(lengthPrefix)
@@ -120,8 +122,8 @@ public struct ByteReader: Sendable {
 
     /// Reads a length laid out as `lengthPrefix`, then that many bytes of UTF-8.
     ///
-    /// - Throws: `WireError.truncated` when the length or the bytes run past the end, and `invalidUTF8` when the
-    ///   bytes aren't UTF-8. Invalid bytes are never replaced.
+    /// - Throws: `WireError.invalidUTF8` when the bytes aren't UTF-8, since invalid bytes are never replaced, or an
+    ///   error from reading the length and bytes, as ``readBytes(lengthPrefix:)`` describes.
     public mutating func readString(lengthPrefix: IntegerEncoding) throws(WireError) -> String {
         try atomically { reader throws(WireError) in
             let bytes = try reader.readBytes(lengthPrefix: lengthPrefix)
@@ -148,13 +150,11 @@ public struct ByteReader: Sendable {
         }
     }
 
-    /// Reads a length laid out as `encoding`, as an `Int`.
+    /// Reads a length laid out as `encoding`, as an `Int`; throws `valueOutOfRange` for one too large for an `Int`.
     mutating func readLength(_ encoding: IntegerEncoding) throws(WireError) -> Int {
         try atomically { reader throws(WireError) in
             let value = try reader.readInteger(encoding)
-            guard let length = Int(exactly: value) else {
-                throw .lengthExceedsMaximum(length: .max, maximum: .max)
-            }
+            guard let length = Int(exactly: value) else { throw .valueOutOfRange }
             return length
         }
     }
@@ -167,5 +167,20 @@ public struct ByteReader: Sendable {
         let value = try body(&copy)
         self = copy
         return value
+    }
+}
+
+// `Int` and `UInt` fail the generic `read(_:endianness:)`'s constraint. These overloads give that error a reason.
+extension ByteReader {
+    /// Unavailable: an `Int` is as wide as the platform's word. Read a type of one width, such as `Int64.self`.
+    @available(*, unavailable, message: "Int's width depends on the platform; read a type of one width, like Int64")
+    public mutating func read(_ type: Int.Type, endianness: Endianness = .big) throws(WireError) -> Int {
+        fatalError("unavailable")
+    }
+
+    /// Unavailable: a `UInt` is as wide as the platform's word. Read a type of one width, such as `UInt64.self`.
+    @available(*, unavailable, message: "UInt's width depends on the platform; read a type of one width, like UInt64")
+    public mutating func read(_ type: UInt.Type, endianness: Endianness = .big) throws(WireError) -> UInt {
+        fatalError("unavailable")
     }
 }

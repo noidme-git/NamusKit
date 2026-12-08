@@ -3,10 +3,6 @@ import Foundation
 /// Reads JSON text strictly: RFC 8259's grammar, refusing whatever I-JSON (RFC 7493) rules out as RFC 8785 §3.1
 /// applies it, so a document parses only when every conforming reader takes it for the same value.
 struct JSONParser {
-    /// How deeply arrays and objects may nest. Deeper input is refused, so it can't exhaust the stack here or later,
-    /// when the value is compared, encoded or freed.
-    static let maximumDepth = 128
-
     /// Where exponents are clamped while reading. Past it a number is infinite or zero as a double unless it has
     /// over a trillion digits, so the clamp never changes what's refused.
     private static let exponentLimit = 1 << 40
@@ -32,7 +28,7 @@ struct JSONParser {
         guard let byte = currentByte else { throw .truncated }
         switch byte {
         case UInt8(ascii: "{"), UInt8(ascii: "["):
-            guard depth < Self.maximumDepth else { throw .depthExceedsMaximum(maximum: Self.maximumDepth) }
+            guard depth < JSONValue.maximumDepth else { throw .depthExceedsMaximum(maximum: JSONValue.maximumDepth) }
             if byte == UInt8(ascii: "{") {
                 return try parseObject(depth: depth + 1)
             }

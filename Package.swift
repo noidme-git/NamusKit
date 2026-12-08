@@ -25,7 +25,7 @@ let package = Package(
     targets: [
         // Base layer
         .target(name: "NamusKitCore"),
-        .target(name: "NamusKitWire", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitWire"),
         // Identity layer
         .target(name: "NamusKitIdentity", dependencies: ["NamusKitCore", "NamusKitWire"]),
         // Network layer

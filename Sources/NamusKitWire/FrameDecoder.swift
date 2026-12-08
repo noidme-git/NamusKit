@@ -33,8 +33,9 @@ public struct FrameDecoder: Sendable {
     /// The payloads of the frames `chunk` completes, in order; empty while a frame is still arriving.
     ///
     /// - Throws: `WireError.lengthExceedsMaximum` when a frame announces a payload longer than the maximum, or the
-    ///   error from a length prefix that can't be read, such as `nonCanonical`. When `chunk` completes frames before
-    ///   the bad length, they're returned and the next call throws instead.
+    ///   error from a length prefix that can't be read: `nonCanonical`, or `valueOutOfRange` for one too large for
+    ///   an `Int`. When `chunk` completes frames before the bad length, they're returned and the next call throws
+    ///   instead.
     public mutating func decode(_ chunk: some Sequence<UInt8>) throws(WireError) -> [Data] {
         if let failure { throw failure }
         buffer.append(contentsOf: chunk)

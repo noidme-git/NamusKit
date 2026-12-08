@@ -160,6 +160,16 @@ struct CanonicalJSONTests {
         #expect(try encoder.encode(JSONValue(parsing: received)) == Data(#"{"a":"A/","b":[100,0]}"#.utf8))
     }
 
+    /// Equality follows Swift's strings, so two values can be equal while their canonical bytes differ: compare the
+    /// bytes where that matters.
+    @Test func equalValuesCanHaveDifferentCanonicalBytes() throws {
+        let composed: JSONValue = ["\u{E9}": "\u{E9}"]
+        let decomposed: JSONValue = ["e\u{301}": "e\u{301}"]
+        #expect(composed == decomposed)
+        #expect(try encoder.encode(composed) == Data(#"{"\#u{E9}":"\#u{E9}"}"#.utf8))
+        #expect(try encoder.encode(decomposed) == Data(#"{"e\#u{301}":"e\#u{301}"}"#.utf8))
+    }
+
     /// RFC 8785 §3.2.4's example: parsed, then canonicalized.
     @Test func canonicalizesTheRFCExample() throws {
         let received = #"""
