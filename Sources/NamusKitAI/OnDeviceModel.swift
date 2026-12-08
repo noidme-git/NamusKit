@@ -10,7 +10,7 @@ import NamusKitCore
 ///
 /// ```swift
 /// let model = OnDeviceModel()
-/// guard await model.availability.isAvailable else { return }
+/// guard model.availability.isAvailable else { return }
 /// let session = model.makeSession(instructions: "Suggest a short, friendly title for the note you're given.")
 /// let title = try await session.respond(to: note)
 /// ```
@@ -103,7 +103,7 @@ extension OnDeviceModel.Guardrails {
 }
 
 /// A session on the system's model: a Foundation Models session, with the kit's options, errors and stream.
-final class OnDeviceSession: ModelSession {
+struct OnDeviceSession: ModelSession {
     private let model: SystemLanguageModel
     private let session: LanguageModelSession
     private let log: (any LogSink)?

@@ -26,8 +26,8 @@ public protocol GenerativeModel: Sendable {
     /// task, and keep one session only for a real back-and-forth.
     ///
     /// - Parameters:
-    ///   - instructions: What the model should do throughout the session, written by you. The model follows them
-    ///     over anything a prompt says, so never put people's words in them: those go in prompts.
+    ///   - instructions: What the model should do throughout the session, written by you. The model is trained to
+    ///     obey them over anything a prompt says, so never put people's words in them: those go in prompts.
     ///   - tools: Functions the model may call while it responds.
     /// - Returns: The new session.
     func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession

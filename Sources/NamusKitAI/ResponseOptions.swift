@@ -28,20 +28,13 @@ public struct ResponseOptions: Sendable, Hashable {
 
     /// How a model picks each token of a response.
     public struct Sampling: Sendable, Hashable {
-        fileprivate enum Mode: Hashable {
-            case automatic
-            case greedy
-            case top(Int, seed: UInt64?)
-            case probabilityThreshold(Double, seed: UInt64?)
-        }
-
-        fileprivate let mode: Mode
+        fileprivate let kind: SamplingKind
 
         /// The model's own choice.
-        public static let automatic = Sampling(mode: .automatic)
+        public static let automatic = Sampling(kind: .automatic)
 
         /// Always the most likely token, so the same prompt gives the same response.
-        public static let greedy = Sampling(mode: .greedy)
+        public static let greedy = Sampling(kind: .greedy)
 
         /// A random pick from the `top` most likely tokens.
         ///
@@ -50,7 +43,7 @@ public struct ResponseOptions: Sendable, Hashable {
         ///   - seed: A seed for the random picks, so the same seed repeats them, or nil for new picks each time.
         /// - Returns: The sampling.
         public static func random(top: Int, seed: UInt64? = nil) -> Sampling {
-            Sampling(mode: .top(top, seed: seed))
+            Sampling(kind: .top(top, seed: seed))
         }
 
         /// A random pick from the most likely tokens whose probabilities add up to `probabilityThreshold`.
@@ -60,9 +53,17 @@ public struct ResponseOptions: Sendable, Hashable {
         ///   - seed: A seed for the random picks, so the same seed repeats them, or nil for new picks each time.
         /// - Returns: The sampling.
         public static func random(probabilityThreshold: Double, seed: UInt64? = nil) -> Sampling {
-            Sampling(mode: .probabilityThreshold(probabilityThreshold, seed: seed))
+            Sampling(kind: .probabilityThreshold(probabilityThreshold, seed: seed))
         }
     }
+}
+
+/// The ways a ``ResponseOptions/Sampling`` can pick tokens.
+private enum SamplingKind: Hashable {
+    case automatic
+    case greedy
+    case top(Int, seed: UInt64?)
+    case probabilityThreshold(Double, seed: UInt64?)
 }
 
 extension GenerationOptions {
@@ -79,7 +80,7 @@ extension GenerationOptions {
 extension GenerationOptions.SamplingMode {
     /// The framework's sampling mode for `sampling`, or nil for ``ResponseOptions/Sampling/automatic``.
     init?(_ sampling: ResponseOptions.Sampling) {
-        switch sampling.mode {
+        switch sampling.kind {
         case .automatic:
             return nil
         case .greedy:

@@ -2,8 +2,8 @@ import FoundationModels
 
 /// Whether a generative model can respond right now, and if it can't, why.
 ///
-/// Availability changes while an app runs: the model downloads after the person turns the feature on, and the
-/// system can remove it again to free storage. Read it when you're about to offer a feature, not once at launch.
+/// Availability changes while an app runs, for example when the model finishes downloading. Read it when you're
+/// about to offer a feature, not once at launch.
 public enum ModelAvailability: Sendable, Hashable {
     /// The model is ready to respond.
     case available

@@ -22,7 +22,8 @@ extension AIError {
         default:
             // From iOS 27 and macOS 27 the framework throws newer error types in place of `GenerationError`. This is
             // a check for the newer system, not an older one: the kit still has one code path from 26 up.
-            if #available(iOS 27.0, macOS 27.0, *), let newer = AIError(newerFrameworkError: error, availability: availability) {
+            if #available(iOS 27.0, macOS 27.0, *),
+               let newer = AIError(newerFrameworkError: error, availability: availability) {
                 self = newer
             } else {
                 self = .generationFailed
@@ -69,42 +70,57 @@ extension AIError {
     private init?(newerFrameworkError error: any Error, availability: () -> ModelAvailability) {
         switch error {
         case let error as LanguageModelError:
-            switch error {
-            case .contextSizeExceeded:
-                self = .contextWindowExceeded
-            case .rateLimited:
-                self = .rateLimited
-            case .guardrailViolation:
-                self = .guardrailViolation
-            case .refusal:
-                self = .refusal
-            case .unsupportedCapability, .unsupportedTranscriptContent, .unsupportedGenerationGuide:
-                self = .unsupportedRequest
-            case .unsupportedLanguageOrLocale:
-                self = .unsupportedLanguage
-            case .timeout:
-                self = .timedOut
-            @unknown default:
-                self = .generationFailed
-            }
+            self = AIError(error)
         case let error as SystemLanguageModel.Error:
-            switch error {
-            case .assetsUnavailable:
-                self = .unavailable(Self.reasonAssetsAreMissing(availability()))
-            @unknown default:
-                self = .generationFailed
-            }
+            self = AIError(error, availability: availability)
         case let error as LanguageModelSession.Error:
-            switch error {
-            case .concurrentRequests, .transcriptMutationWhileResponding:
-                self = .busy
-            @unknown default:
-                self = .generationFailed
-            }
+            self = AIError(error)
         case is GeneratedContent.ParsingError:
             self = .decodingFailed
         default:
             return nil
+        }
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    private init(_ error: LanguageModelError) {
+        switch error {
+        case .contextSizeExceeded:
+            self = .contextWindowExceeded
+        case .rateLimited:
+            self = .rateLimited
+        case .guardrailViolation:
+            self = .guardrailViolation
+        case .refusal:
+            self = .refusal
+        case .unsupportedCapability, .unsupportedTranscriptContent, .unsupportedGenerationGuide:
+            self = .unsupportedRequest
+        case .unsupportedLanguageOrLocale:
+            self = .unsupportedLanguage
+        case .timeout:
+            self = .timedOut
+        @unknown default:
+            self = .generationFailed
+        }
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    private init(_ error: SystemLanguageModel.Error, availability: () -> ModelAvailability) {
+        switch error {
+        case .assetsUnavailable:
+            self = .unavailable(Self.reasonAssetsAreMissing(availability()))
+        @unknown default:
+            self = .generationFailed
+        }
+    }
+
+    @available(iOS 27.0, macOS 27.0, *)
+    private init(_ error: LanguageModelSession.Error) {
+        switch error {
+        case .concurrentRequests, .transcriptMutationWhileResponding:
+            self = .busy
+        @unknown default:
+            self = .generationFailed
         }
     }
 }

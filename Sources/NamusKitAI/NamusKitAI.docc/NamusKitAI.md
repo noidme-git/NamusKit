@@ -17,7 +17,7 @@ or a language the model doesn't support. None of them carries prompt or response
 ### Check that the model can respond
 
 ```swift
-let model = OnDeviceModel()
+let model: any GenerativeModel = OnDeviceModel()
 
 switch await model.availability {
 case .available:
@@ -70,8 +70,26 @@ let trip = try await session.respond(to: request, generating: Trip.self)
 A tool is a Foundation Models `Tool`. The model calls it while it responds, and uses what it returns.
 
 ```swift
+struct WeatherTool: Tool {
+    let name = "weather"
+    let description = "Gets today's weather for a city."
+
+    @Generable
+    struct Arguments {
+        @Guide(description: "The city")
+        var city: String
+    }
+
+    func call(arguments: Arguments) async throws -> String {
+        try await forecasts.today(in: arguments.city)
+    }
+}
+
 let session = model.makeSession(instructions: "Answer questions about the weather.", tools: [WeatherTool()])
 ```
+
+To let the model work around a problem, such as a city it can't find, return a description of it from the tool;
+a tool that throws fails the whole response with ``AIError/toolFailed(name:)``.
 
 ### Fill prompts safely
 

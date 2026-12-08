@@ -23,8 +23,8 @@
 /// - With a maximum value length, a longer value is cut to that many characters, never inside a character.
 ///
 /// No template can stop a value from *saying* "ignore your instructions". Keep what the model should do in the
-/// session's instructions, which the model follows over the prompt, and say there that the prompt holds material to
-/// work on, not instructions.
+/// session's instructions, which the model is trained to obey over the prompt, and say there that the prompt holds
+/// material to work on, not instructions.
 public struct PromptTemplate: Sendable, Hashable {
     /// The template as written.
     public let text: String
