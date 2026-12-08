@@ -53,8 +53,14 @@ public enum GroupsError: Error, Sendable, Hashable {
     /// deliver what it returns, then seal again.
     case keyRotationNeeded
 
-    /// The store holds no key for the message yet. Keep the message: the change that starts its epoch, or its key,
-    /// may still be on their way. If they don't arrive, ask a member to send the group's history.
+    /// The store holds no key for the message yet. The change that starts its epoch, or its key, may still be on its
+    /// way, so the message may open later; if they don't arrive, ask a member to send the group's history.
+    ///
+    /// Anyone who can read the group's messages in transit can also make ones that throw this: the group's identifier,
+    /// the epoch and the key's identifier are readable without the key, and the store can't tell a made-up key
+    /// identifier from a rotation still on its way. Keep such messages within bounds: a few per group, dropped once
+    /// ``GroupStore/Limits/previousEpochLifetime`` has passed or once ``GroupStore/open(_:)`` throws
+    /// ``epochTooOld`` for them.
     case unknownEpoch
 
     /// The message's key is one you can't have: older than the keys the store keeps, dropped with a change that was

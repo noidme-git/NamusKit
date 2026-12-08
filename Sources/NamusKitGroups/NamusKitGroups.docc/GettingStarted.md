@@ -129,13 +129,19 @@ do {
     let message = try await groups.open(data)
     conversation.append(message.content, from: message.sender)
 } catch GroupsError.unknownEpoch {
-    // Its key is still on its way: keep the message and try again later.
-    pending.append(data)
+    // Its key may still be on its way: keep a few such messages a while, and try them again after a delivery.
+    waiting.keep(data, in: state.id, atMost: 20, for: .seconds(7 * 24 * 60 * 60))
 } catch GroupsError.epochTooOld {
     // Its key is gone, or it's from before you joined.
     conversation.appendPlaceholder()
 }
 ```
+
+Bound what waits. Anyone who can read the group's messages in transit can make ones that throw
+``GroupsError/unknownEpoch``, since the group's identifier, the epoch and the key's identifier are readable without the
+key, and the store can't tell a made-up key identifier from a rotation still on its way. So keep at most a few such
+messages per group, oldest out first, and drop each once ``GroupStore/Limits/previousEpochLifetime`` has passed or once
+``GroupStore/open(_:)`` throws ``GroupsError/epochTooOld`` for it.
 
 A message can arrive after its sender left or was taken out: it opens like any other, since they held its key. Check
 `state.member(message.sender.fingerprint)` when that matters. A copy of a message opens as often as it's delivered: give
@@ -147,8 +153,14 @@ Each read of a group drops the keys of earlier epochs once ``GroupStore/Limits``
 reads keeps them until it's read, so run ``GroupStore/removeExpiredKeys()`` from time to time, for example from a
 background task.
 
-A group whose stored data can't be read, because it's damaged or a newer version of the app wrote it, is left out of
-``GroupStore/groups()``; ``GroupStore/unreadableGroups()`` lists it, so the app can offer to remove it.
+Removing a key from the secret store rewrites the group's stored keys, and a store in another process doesn't know when
+the app's store writes them. So make the store of an extension that only opens messages with
+`removesExpiredKeysWhenReading: false`: it never uses an expired key, and leaves removing them to the app.
+
+A group whose history can't be read, because it's damaged or a newer version of the app wrote it, is left out of
+``GroupStore/groups()``; ``GroupStore/unreadableGroups()`` lists it, so the app can offer to remove it. It lists a group
+whose keys can't be read too; such a group stays in ``GroupStore/groups()``, which reads no keys, but the calls that
+use its keys throw.
 
 ## Know the limits
 

@@ -128,6 +128,34 @@ struct GroupStoreStorageTests {
         #expect(await iterator.next() == [renamed.state])
     }
 
+    @Test("A group whose keys are damaged stays listed, is reported apart, and throws from the calls that use them")
+    func reportsDamagedKeys() async throws {
+        let kept = try await ada.store.create(named: "Kept", members: [])
+        let damaged = try await ada.store.create(named: "Damaged", members: [])
+        let secretKey = await ada.store.secretKey(for: damaged.state.id)
+        ada.secrets.save(Data(), to: secretKey)
+        let restarted = ada.restarted()
+
+        #expect(Set(try await restarted.store.groups()) == [kept.state, damaged.state])
+        #expect(try await restarted.store.unreadableGroups() == [damaged.state.id])
+        await #expect(throws: GroupsError.malformedStoredData) {
+            try await restarted.store.seal(Data("hi".utf8), in: damaged.state.id)
+        }
+    }
+
+    @Test("Reporting unreadable groups reads their keys, so it throws while the secret store is locked")
+    func reportingUnreadableGroupsNeedsKeys() async throws {
+        let secrets = SwitchableSecretStore()
+        let store = GroupStore(identity: ada.identity, files: ada.files, secrets: secrets, now: clock.reading)
+        _ = try await store.create(named: "Climbing", members: [])
+        let restarted = GroupStore(identity: ada.identity, files: ada.files, secrets: secrets, now: clock.reading)
+        secrets.isAvailable = false
+
+        await #expect(throws: SwitchableSecretStore.Unavailable.self) { try await restarted.unreadableGroups() }
+        secrets.isAvailable = true
+        #expect(try await restarted.unreadableGroups().isEmpty)
+    }
+
     @Test("Listing groups reads no keys, so it works while the secret store is locked")
     func listsWithoutKeys() async throws {
         let secrets = SwitchableSecretStore()

@@ -10,21 +10,21 @@ extension GroupStore {
         try files.contentsOfDirectory(at: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }
 
-    /// What reading a group does when saving the keys settling it dropped fails.
+    /// Whether reading a group saves what settling its keys changed.
     enum KeySaving {
-        /// Logs the failure without throwing: the keys are dropped from memory either way, and the next read tries
-        /// again.
+        /// Saves when the store removes expired keys when reading, and logs a failure without throwing: the keys are
+        /// dropped from memory either way, and the next read tries again.
         case bestEffort
-        /// Throws the failure.
+        /// Saves, and throws a failure.
         case always
     }
 
     /// The group with `id`, with its keys, read and cached the first time; nil when the store holds none.
     ///
     /// Every read settles the group's keys at the clock's time, so the keys of earlier epochs go once ``Limits`` no
-    /// longer keeps them. It then removes them from the secret store too: it merges what settling dropped, and the
-    /// dates it learned, into the key ring stored now, and never writes anything else, so a read can't undo what
-    /// another store saved meanwhile.
+    /// longer keeps them. Unless the store was made not to remove expired keys when reading, it then removes them from
+    /// the secret store too: it loads the stored key ring again, merges what settling dropped and the dates it learned
+    /// into it, and writes nothing else, so what another store saved before that load stays.
     func held(_ id: GroupID, savingKeys: KeySaving = .bestEffort) throws -> HeldGroup? {
         guard var group = try history(of: id) else { return nil }
         let before: KeyRing
@@ -40,6 +40,11 @@ extension GroupStore {
         let dropped = group.keyRing.dropped.filter { before.dropped[$0.key] == nil }
         let learned = group.keyRing.learned.filter { before.learned[$0.key] == nil }
         guard !dropped.isEmpty || !learned.isEmpty else { return group }
+        guard savingKeys == .always || removesExpiredKeysWhenReading else {
+            // Nothing is written, so the next read, or removeExpiredKeys(), loads the stored ring again and settles it.
+            keyRingsLoaded.remove(id)
+            return group
+        }
         do {
             var stored = try loadKeyRing(of: id)
             stored.merge(dropped: dropped, learned: learned)
@@ -68,6 +73,19 @@ extension GroupStore {
         let group = HeldGroup(history: history)
         cache[id] = group
         return group
+    }
+
+    /// Whether the stored keys of the group `id` can be read; keys already loaded were. A failure to read them that
+    /// isn't about the data, as while the device is locked, is thrown.
+    func hasReadableKeys(_ id: GroupID) throws -> Bool {
+        guard !keyRingsLoaded.contains(id) else { return true }
+        do {
+            _ = try loadKeyRing(of: id)
+            return true
+        } catch GroupsError.malformedStoredData, GroupsError.unsupportedVersion {
+            log.warning("Group \(redacted: id) has keys that can't be read")
+            return false
+        }
     }
 
     /// The group with `id` without its keys, or nil when its stored data can't be read, which is logged.

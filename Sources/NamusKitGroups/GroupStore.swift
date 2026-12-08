@@ -30,15 +30,18 @@ import NamusKitIdentity
 /// Every call is atomic: none suspends while it works, and each saves a group's history and keys before keeping them,
 /// so a failed save changes nothing. A group's history lives in one file of the file store, and its keys in one entry
 /// of the secret store. A group whose stored data can't be read, because it's damaged or a newer version wrote it,
-/// throws ``GroupsError/malformedStoredData`` or ``GroupsError/unsupportedVersion`` from the calls that name it, and is
-/// left out of ``groups()`` and ``updates()``; ``unreadableGroups()`` lists it. While the stores can't be read or
+/// throws ``GroupsError/malformedStoredData`` or ``GroupsError/unsupportedVersion`` from the calls that read it, and
+/// ``unreadableGroups()`` lists it. A group whose history can't be read is also left out of ``groups()`` and
+/// ``updates()``, which read no keys; one whose keys can't be read stays in them. While the stores can't be read or
 /// written, as when the device is locked, calls rethrow their errors, so the app can try again later. Each method lists
 /// only the other errors it throws.
 ///
 /// Use one store for a namespace, in one process. Stores don't coordinate with each other: two that change the same
 /// group, such as an app's and its extension's, can overwrite each other's changes. Reading a group, as ``open(_:)``
-/// does, only ever removes expired keys from what's stored, so an extension that only opens messages is safe beside
-/// the app; it sees the app's changes once it makes a new store.
+/// does, also removes its expired keys from the secret store: it loads the stored keys again and saves them without the
+/// expired ones, and a key another process saves between the two is lost. So a store in a second process, such as an
+/// extension that only opens messages, should pass `removesExpiredKeysWhenReading: false`: its reads then write
+/// nothing, and the app's store removes the keys. It sees the app's changes once it makes a new store.
 public actor GroupStore {
     let identity: Identity
     let files: any FileStore
@@ -47,6 +50,7 @@ public actor GroupStore {
     let limits: Limits
     let log: Log
     let now: @Sendable () -> Date
+    let removesExpiredKeysWhenReading: Bool
 
     /// The groups read so far, by identifier, as last loaded or saved. Their key rings are loaded only for the groups
     /// in ``keyRingsLoaded``.
@@ -71,6 +75,10 @@ public actor GroupStore {
     ///   - limits: How many old keys, and waiting changes and keys, the store keeps.
     ///   - log: Where the store notes what it did, without personal data; nothing by default.
     ///   - now: The clock that dates your changes and decides when old keys go.
+    ///   - removesExpiredKeysWhenReading: Whether reading a group, as ``open(_:)`` and ``seal(_:in:)`` do, also removes
+    ///     its expired keys from the secret store. Pass `false` for a store that only reads, in a second process beside
+    ///     the app's store, such as a notification extension: it then still never uses an expired key, but leaves
+    ///     removing them to the app's store. `true` by default.
     public init(
         identity: Identity,
         files: any FileStore,
@@ -78,7 +86,8 @@ public actor GroupStore {
         namespace: String = "groups",
         limits: Limits = Limits(),
         log: Log = .disabled,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping @Sendable () -> Date = { Date() },
+        removesExpiredKeysWhenReading: Bool = true
     ) {
         precondition(Self.isValidNamespace(namespace), "A namespace is one name of letters, digits, - or _")
         self.identity = identity
@@ -88,6 +97,7 @@ public actor GroupStore {
         self.limits = limits
         self.log = log
         self.now = now
+        self.removesExpiredKeysWhenReading = removesExpiredKeysWhenReading
     }
 
     deinit {
@@ -106,11 +116,14 @@ public actor GroupStore {
             .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
     }
 
-    /// The groups the store keeps whose stored data can't be read: damaged, or written by a newer version of this kit.
+    /// The groups the store keeps whose history or keys can't be read: damaged, or written by a newer version of this
+    /// kit.
     ///
-    /// ``groups()`` leaves them out. Remove one with ``remove(_:)``, or keep it until the app is updated.
+    /// ``groups()`` leaves out those whose history can't be read; it reads no keys, so it lists those whose keys can't
+    /// be. Remove one with ``remove(_:)``, or keep it until the app is updated. Since it reads the groups' keys, it
+    /// throws the secret store's errors while that can't be read, as when the device is locked.
     public func unreadableGroups() throws -> [GroupID] {
-        try groupIDs().filter { try readableHistory(of: $0) == nil }
+        try groupIDs().filter { try readableHistory(of: $0) == nil || !hasReadableKeys($0) }
     }
 
     /// Every change in effect in a group, in the order they apply: the lines a conversation shows, rebuilt.

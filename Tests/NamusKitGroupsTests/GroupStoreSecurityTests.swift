@@ -168,6 +168,35 @@ struct GroupStoreSecurityTests {
         #expect(try await bob.restarted().store.open(third).content == Data("epoch 3".utf8))
     }
 
+    @Test("A store that doesn't remove expired keys when reading writes nothing on reads, yet never uses them")
+    func readOnlyStoresWriteNothing() async throws {
+        let limits = GroupStore.Limits(previousEpochLifetime: .seconds(60))
+        let ada = Device(clock: clock, limits: limits)
+        let bob = Device(clock: clock, limits: limits)
+        let report = try await ada.store.create(named: "Climbing", members: [bob.publicIdentity])
+        try await deliver(report, to: [bob])
+        let id = report.state.id
+        let first = try await ada.store.seal(Data("epoch 1".utf8), in: id)
+        try await deliver(try await ada.store.apply(.rotateKey, to: id), to: [bob])
+        let secretKey = await bob.store.secretKey(for: id)
+        let stored = try #require(bob.secrets.load(secretKey))
+        let reader = GroupStore(
+            identity: bob.identity,
+            files: bob.files,
+            secrets: bob.secrets,
+            limits: limits,
+            now: clock.reading,
+            removesExpiredKeysWhenReading: false
+        )
+
+        clock.advance(by: 61)
+        await #expect(throws: GroupsError.epochTooOld) { try await reader.open(first) }
+        #expect(bob.secrets.load(secretKey) == stored)
+
+        try await reader.removeExpiredKeys()
+        #expect(try StoredGroup.decodeKeyRing(try #require(bob.secrets.load(secretKey))).keys.count == 1)
+    }
+
     @Test("Two members rotating the key at once each open the other's messages, waiting for the other's key first")
     func opensConcurrentRotationsOfOneEpoch() async throws {
         let id = try await climbingGroup()
