@@ -57,16 +57,6 @@ struct ValueTests {
 
     // MARK: Events
 
-    @Test func aTextActionIsTrimmedAndAnEmptyOneIsNothing() {
-        let notification = DeliveredNotification(id: "m1", content: .message(), date: now)
-
-        #expect(NotificationEvent.action("reply", notification, text: "\n Hi \t").normalized()
-            == .action("reply", notification, text: "Hi"))
-        #expect(NotificationEvent.action("reply", notification, text: " \n").normalized() == nil)
-        #expect(NotificationEvent.action("mark-read", notification).normalized() == .action("mark-read", notification))
-        #expect(NotificationEvent.opened(notification).normalized() == .opened(notification))
-    }
-
     @Test func everyEventButSettingsFromTheSettingsAppHasItsNotification() {
         let notification = DeliveredNotification(id: "m1", content: .message(), date: now)
 

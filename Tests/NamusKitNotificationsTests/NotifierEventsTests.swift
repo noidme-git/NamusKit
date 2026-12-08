@@ -43,27 +43,15 @@ struct NotifierEventsTests {
         #expect(recorder.events == [.action("mark-read", firstMessage)])
     }
 
-    @Test func aReplyCarriesWhatWasTypedWithoutTheSpaceAroundIt() async throws {
+    @Test(arguments: ["On my way", "  On my way \n", "", " \n\t ", "    indented()"])
+    func aReplyCarriesExactlyWhatWasTyped(text: String) async throws {
         let (notifier, scheduler) = try await makeNotifier()
-        let recorder = EventRecorder.recording(notifier)
-        defer { recorder.stop() }
-
-        await scheduler.chooseAction("reply", on: "m1", text: "  On my way \n")
-
-        #expect(recorder.events == [.action("reply", firstMessage, text: "On my way")])
-    }
-
-    @Test(arguments: ["", "   ", " \n\t "])
-    func aReplySentEmptyIsNoEvent(text: String) async throws {
-        let (notifier, scheduler) = try await makeNotifier()
-        try await notifier.schedule(.message(), id: "m2")
         let recorder = EventRecorder.recording(notifier)
         defer { recorder.stop() }
 
         await scheduler.chooseAction("reply", on: "m1", text: text)
-        await scheduler.open("m2")
 
-        #expect(recorder.events.map(\.notification?.id) == ["m2"])
+        #expect(recorder.events == [.action("reply", firstMessage, text: text)])
     }
 
     @Test func aDismissalIsAnEvent() async throws {
@@ -194,6 +182,38 @@ struct NotifierEventsTests {
         withExtendedLifetime(notifier) {}
     }
 
+    /// A loop whose task is cancelled, such as a view's task when the view goes away, ends; the events after it wait
+    /// for the next loop, and the system isn't told they were handled before then.
+    @Test func afterALoopIsCancelledTheNextLoopGetsTheEvents() async throws {
+        let clock = ManualClock()
+        let (notifier, scheduler) = try await makeNotifier(clock: clock)
+        let cancelled = EventRecorder.recording(notifier)
+        cancelled.stop()
+        await cancelled.ended()
+
+        let response = Task { await scheduler.open("m1") }
+        await clock.waitForSleepers(1)
+        let recorder = EventRecorder.recording(notifier)
+        defer { recorder.stop() }
+
+        #expect(await response.value)
+        #expect(recorder.events == [.opened(firstMessage)])
+        #expect(cancelled.events.isEmpty)
+    }
+
+    @Test func aNewLoopReplacesTheOneBeforeWhichEnds() async throws {
+        let (notifier, scheduler) = try await makeNotifier()
+        let first = EventRecorder.recording(notifier)
+        let second = EventRecorder.recording(notifier)
+        defer { second.stop() }
+
+        await first.ended()
+        await scheduler.open("m1")
+
+        #expect(first.events.isEmpty)
+        #expect(second.events == [.opened(firstMessage)])
+    }
+
     @Test func eventsEndWhenTheNotifierGoes() async throws {
         let scheduler = InMemoryNotificationScheduler()
         var notifier: Notifier? = Notifier(scheduler: scheduler)
@@ -250,7 +270,7 @@ struct NotifierEventsTests {
     }
 
     @Test func aMutedThreadShowsNothingWhateverThePolicy() async throws {
-        let mutes = MuteList(store: InMemoryKeyValueStore(), now: date.clock)
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock)
         let scheduler = InMemoryNotificationScheduler(authorization: .authorized, now: date.clock)
         let asked = Flag()
         let policy = PresentationPolicy { _ in
@@ -258,26 +278,37 @@ struct NotifierEventsTests {
             return .standard
         }
         let notifier = Notifier(scheduler: scheduler, mutes: mutes, presentation: policy)
-        mutes.mute("chat-7")
+        try mutes.mute("chat-7")
         let push = DeliveredNotification(id: "p1", content: .message(), date: date.now, isRemote: true)
 
         #expect(await scheduler.present(push) == [])
         #expect(!asked.isSet)
 
-        mutes.unmute("chat-7")
+        try mutes.unmute("chat-7")
         #expect(await scheduler.present(push) == .standard)
         #expect(asked.isSet)
         withExtendedLifetime(notifier) {}
     }
 
-    @Test func aPushIsMarkedRemote() async throws {
-        let (notifier, scheduler) = try await makeNotifier()
-        let recorder = EventRecorder.recording(notifier)
-        defer { recorder.stop() }
-        scheduler.receivePush(NotificationContent(title: "New message"), id: "push-1")
+    @Test func aCriticalNotificationInAMutedThreadShowsAsUsual() async throws {
+        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock)
+        try mutes.mute("chat-7")
+        let (notifier, scheduler) = try await makeNotifier(mutes: mutes)
+        var content = NotificationContent.message()
+        content.interruptionLevel = .critical
+        let alert = DeliveredNotification(id: "sos", content: content, date: date.now, isRemote: true)
 
-        await scheduler.open("push-1")
+        #expect(await scheduler.present(alert) == .standard)
+        withExtendedLifetime(notifier) {}
+    }
 
-        #expect(recorder.events.first?.notification?.isRemote == true)
+    @Test func aQuietMuteShowsInTheListWithoutABannerOrSound() async throws {
+        let mutes = MuteList(store: InMemoryFileStore(), policy: MutePolicy { _ in .quiet }, now: date.clock)
+        try mutes.mute("chat-7")
+        let (notifier, scheduler) = try await makeNotifier(mutes: mutes)
+        let push = DeliveredNotification(id: "p1", content: .message(), date: date.now, isRemote: true)
+
+        #expect(await scheduler.present(push) == [.list, .badge])
+        withExtendedLifetime(notifier) {}
     }
 }

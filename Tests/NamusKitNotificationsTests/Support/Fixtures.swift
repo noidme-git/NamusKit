@@ -76,12 +76,14 @@ final class EventRecorder: Sendable {
         self.notifier = notifier
     }
 
-    /// Starts handling `notifier`'s events.
+    /// Starts handling `notifier`'s events, as the one loop that gets them.
     static func recording(_ notifier: Notifier) -> EventRecorder {
         let recorder = EventRecorder(notifier)
-        let events = notifier.events
+        // Made here rather than in the task, so a recorder started later is the later loop, and replaces this one.
+        let iterator = notifier.events.makeAsyncIterator()
         let loop = Task {
-            for await event in events {
+            var iterator = iterator
+            while let event = await iterator.next() {
                 recorder.recorded.withLock { $0.append(event) }
             }
         }
@@ -97,6 +99,11 @@ final class EventRecorder: Sendable {
     /// Ends the loop.
     func stop() {
         loop.withLock { $0 }?.cancel()
+    }
+
+    /// Returns once the loop has ended: stopped, replaced by another, or its notifier gone.
+    func ended() async {
+        await loop.withLock { $0 }?.value
     }
 }
 
@@ -235,7 +242,10 @@ final class TokenServer: Sendable {
     private struct State {
         var attempts: [String] = []
         var received: [String] = []
+        var unregistered: [String] = []
+        var tokens: Set<String> = []
         var failuresToCome = 0
+        var unregisterFailuresToCome = 0
         var isHolding = false
         var held: [CheckedContinuation<Void, Never>] = []
         var watchers: [Watcher] = []
@@ -251,6 +261,37 @@ final class TokenServer: Sendable {
     /// The tokens that got there, in order.
     var received: [String] {
         state.withLock { $0.received }
+    }
+
+    /// Every token the server was asked to forget, in order.
+    var unregistered: [String] {
+        state.withLock { $0.unregistered }
+    }
+
+    /// The tokens the server has now: uploaded and not forgotten.
+    var tokens: Set<String> {
+        state.withLock { $0.tokens }
+    }
+
+    /// Fails the next `count` requests to forget a token.
+    func failNextUnregister(_ count: Int = 1) {
+        state.withLock { $0.unregisterFailuresToCome = count }
+    }
+
+    /// Forgets a token, as a registration's unregister call does.
+    func unregister(_ token: String) async throws {
+        let fails = state.withLock { state in
+            guard state.unregisterFailuresToCome == 0 else {
+                state.unregisterFailuresToCome -= 1
+                return true
+            }
+            state.unregistered.append(token)
+            state.tokens.remove(token)
+            return false
+        }
+        if fails {
+            throw TestFailure()
+        }
     }
 
     /// Fails the next `count` uploads.
@@ -311,6 +352,7 @@ final class TokenServer: Sendable {
         let fails = state.withLock { state in
             guard state.failuresToCome > 0 else {
                 state.received.append(token)
+                state.tokens.insert(token)
                 return false
             }
             state.failuresToCome -= 1
