@@ -37,6 +37,10 @@ Kits ready on `main`:
   length-prefixed fields, length-prefixed framing with an incremental frame decoder, TLV records, versioned
   envelopes, a strict JSON parser and canonical JSON encoder, and base64url and hex. Every decoder throws a typed
   `WireError` on bad input and never traps.
+- **NamusKitAPI** (Network): an HTTP client built on `URLSession`: typed endpoints with safe request paths and
+  JSON, form or custom bodies, middleware for authorization and request signing, retry policies with backoff,
+  jitter and `Retry-After`, a per-client write budget (a token bucket with reserves by priority), network routes
+  that can switch to a private path between attempts, and typed `APIError`s that log through Core.
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
