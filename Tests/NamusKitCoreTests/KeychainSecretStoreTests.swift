@@ -9,12 +9,12 @@ struct KeychainSecretStoreTests {
 
     func makeStore(
         accessGroup: String? = nil,
-        accessibility: KeychainSecretStore.Accessibility = .afterFirstUnlockThisDeviceOnly
+        protection: KeychainSecretStore.Protection = .afterFirstUnlockThisDeviceOnly
     ) -> KeychainSecretStore {
         KeychainSecretStore(
             service: service,
             accessGroup: accessGroup,
-            accessibility: accessibility,
+            protection: protection,
             keychain: keychain
         )
     }
@@ -66,7 +66,7 @@ struct KeychainSecretStoreTests {
 
     // MARK: Saving
 
-    @Test func savingANewKeyAddsAnItemWithTheStoresAccessibility() throws {
+    @Test func savingANewKeyAddsAnItemWithTheStoresProtection() throws {
         try makeStore().save(Data("secret".utf8), to: "session")
         #expect(keychain.calls == [.update, .add])
         let item = try #require(keychain.item(service: service, account: "session"))
@@ -83,7 +83,7 @@ struct KeychainSecretStoreTests {
         #expect(keychain.item(service: service, account: "session")?.data == Data("new".utf8))
     }
 
-    @Test func savingMovesAnOlderItemToTheStoresAccessibility() throws {
+    @Test func savingMovesAnOlderItemToTheStoresProtection() throws {
         keychain.insert(
             Data("old".utf8),
             service: service,
@@ -163,7 +163,7 @@ struct KeychainSecretStoreTests {
         #expect(keychain.calls == [.delete])
     }
 
-    // MARK: Access groups and accessibility
+    // MARK: Access groups and protection
 
     @Test func theAccessGroupIsPartOfEveryCall() throws {
         let store = makeStore(accessGroup: "TEAMID.com.example.shared")
@@ -211,7 +211,7 @@ struct KeychainSecretStoreTests {
         let shared = KeychainSecretStore(
             service: "com.example.tests.shared",
             accessGroup: group,
-            accessibility: .afterFirstUnlockThisDeviceOnly,
+            protection: .afterFirstUnlockThisDeviceOnly,
             keychain: keychain
         )
         try shared.save(Data("shared".utf8), to: "session")
@@ -221,22 +221,22 @@ struct KeychainSecretStoreTests {
         #expect(try shared.load("session") == Data("shared".utf8))
     }
 
-    @Test(arguments: KeychainSecretStore.Accessibility.allCases)
-    func eachAccessibilityIsSavedAsItsKeychainValue(accessibility: KeychainSecretStore.Accessibility) throws {
-        let expected: CFString = switch accessibility {
+    @Test(arguments: KeychainSecretStore.Protection.allCases)
+    func eachProtectionIsSavedAsItsKeychainValue(protection: KeychainSecretStore.Protection) throws {
+        let expected: CFString = switch protection {
         case .whenUnlocked: kSecAttrAccessibleWhenUnlocked
         case .whenUnlockedThisDeviceOnly: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         case .afterFirstUnlock: kSecAttrAccessibleAfterFirstUnlock
         case .afterFirstUnlockThisDeviceOnly: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         case .whenPasscodeSetThisDeviceOnly: kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly
         }
-        try makeStore(accessibility: accessibility).save(Data("secret".utf8), to: "session")
+        try makeStore(protection: protection).save(Data("secret".utf8), to: "session")
         #expect(keychain.item(service: service, account: "session")?.accessible == expected as String)
     }
 
     @Test func theDefaultsKeepItemsOnThisDeviceReadableAfterTheFirstUnlock() {
         let store = KeychainSecretStore(service: service)
-        #expect(store.accessibility == .afterFirstUnlockThisDeviceOnly)
+        #expect(store.protection == .afterFirstUnlockThisDeviceOnly)
         #expect(store.accessGroup == nil)
     }
 }
