@@ -4,8 +4,8 @@ import Security
 /// A secret store backed by the keychain: one generic-password item per key, all under one service.
 ///
 /// Saving updates an existing item in place, so a failed save never loses the secret it was replacing, and every save
-/// also applies the store's `accessibility`, so items saved under an older setting move to the
-/// current one. Removing a key that isn't there succeeds.
+/// also applies the store's `accessibility`, so items saved under an older setting move to the current one. Removing
+/// a key that isn't there succeeds.
 ///
 /// The store uses the data protection keychain on the Mac as well as on iPhone, so it behaves the same on both. On
 /// the Mac that needs a signed app with a keychain entitlement; without one, calls throw
