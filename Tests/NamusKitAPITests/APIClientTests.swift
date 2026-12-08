@@ -1,0 +1,328 @@
+import Foundation
+import NamusKitCore
+import Testing
+@testable import NamusKitAPI
+
+@Suite(.tags(.networking), .timeLimit(.minutes(1)))
+struct APIClientTests {
+    /// A client of `server`. Retries have no jitter, so their waits are exact, and there's no timeout unless a test
+    /// sets one, since an immediate clock would end it at once.
+    func makeClient(
+        _ server: StubServer,
+        retryPolicy: RetryPolicy = RetryPolicy(jitter: 0),
+        timeout: Duration? = nil,
+        middleware: [any Middleware] = [],
+        writeBudget: WriteBudget? = nil,
+        clock: some Clock<Duration> = ImmediateClock(),
+        logSink: (any LogSink)? = nil
+    ) -> APIClient {
+        APIClient(
+            baseURL: server.baseURL,
+            route: server.route(),
+            middleware: middleware,
+            retryPolicy: retryPolicy,
+            timeout: timeout,
+            writeBudget: writeBudget,
+            clock: clock,
+            logSink: logSink
+        )
+    }
+
+    static let profileJSON = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
+
+    // MARK: Sending and reading
+
+    @Test func aGetIsSentAndItsAnswerDecoded() async throws {
+        let server = StubServer([.status(200, headers: ["Content-Type": "application/json"], body: Self.profileJSON)])
+        let profile = try await makeClient(server).send(.profile(id: "42"))
+        #expect(profile == Profile(id: "42", name: "Zoë"))
+        let request = try #require(server.requests.first)
+        #expect(request.method == "GET")
+        #expect(request.url.absoluteString == "https://\(server.host)/v1/profiles/42")
+    }
+
+    @Test func aPostSendsItsBodyAndQuery() async throws {
+        let server = StubServer([.status(201)])
+        let profile = Profile(id: "7", name: "Ana")
+        let endpoint = Endpoint<Void>(
+            method: .post,
+            path: "profiles",
+            query: [URLQueryItem(name: "notify", value: "a+b")],
+            body: .json(profile)
+        )
+        try await makeClient(server).send(endpoint)
+        let request = try #require(server.requests.first)
+        #expect(request.method == "POST")
+        #expect(request.url.query(percentEncoded: true) == "notify=a%2Bb")
+        #expect(request.header("Content-Type") == "application/json")
+        #expect(try JSONDecoder().decode(Profile.self, from: request.body) == profile)
+    }
+
+    @Test func anErrorStatusFailsWithTheServersAnswer() async throws {
+        let server = StubServer([.status(404, body: Data("no such profile".utf8))])
+        let client = makeClient(server)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(.profile(id: "missing"))
+        }
+        guard case .unacceptableStatus(let response, let body)? = error else {
+            Issue.record("Expected an unacceptable status, got \(String(describing: error))")
+            return
+        }
+        #expect(response.statusCode == 404)
+        #expect(body == Data("no such profile".utf8))
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func anAnswerThatIsntTheResponseFailsWithoutARetry() async throws {
+        let server = StubServer(otherwise: .status(200, body: Data("<html>".utf8)))
+        let client = makeClient(server)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(.profile(id: "42"))
+        }
+        #expect(error?.kind == .decodingFailed)
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func aBodyThatCantBeEncodedSendsNothing() async throws {
+        let server = StubServer()
+        let client = makeClient(server)
+        let endpoint = Endpoint<Void>(method: .post, path: "readings", body: .json(["value": Double.nan]))
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(endpoint)
+        }
+        #expect(error?.kind == .encodingFailed)
+        #expect(server.requests.isEmpty)
+    }
+
+    // MARK: Retries
+
+    @Test func aFailureLikelyToPassIsRetriedWithGrowingWaits() async throws {
+        let clock = ImmediateClock()
+        let server = StubServer([.status(503), .status(502)], otherwise: .status(200, body: Self.profileJSON))
+        _ = try await makeClient(server, clock: clock).send(.profile(id: "42"))
+        #expect(server.requests.count == 3)
+        #expect(clock.sleeps.map(milliseconds) == [500, 1_000])
+    }
+
+    @Test func aRetryAfterIsHonoured() async throws {
+        let clock = ImmediateClock()
+        let server = StubServer([.status(429, headers: ["Retry-After": "7"])], otherwise: .status(204))
+        try await makeClient(server, clock: clock).send(Endpoint<Void>(path: "ping"))
+        #expect(clock.sleeps.map(milliseconds) == [7_000])
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func afterTheLastAttemptItsFailureIsThrown() async throws {
+        let server = StubServer([.status(503), .status(502)], otherwise: .status(504))
+        let client = makeClient(server)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(path: "ping"))
+        }
+        #expect(error?.kind == .unacceptableStatus(504))
+        #expect(server.requests.count == 3)
+    }
+
+    @Test func aPostIsntRetriedWhenTheServerMayHaveActedOnIt() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(201))
+        let client = makeClient(server)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(method: .post, path: "messages"))
+        }
+        #expect(error?.kind == .unacceptableStatus(503))
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func aPostIsRetriedAfterTooManyRequests() async throws {
+        let server = StubServer([.status(429)], otherwise: .status(201))
+        try await makeClient(server).send(Endpoint<Void>(method: .post, path: "messages"))
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func aPostIsRetriedWhenNoConnectionCameUp() async throws {
+        let server = StubServer([.failure(.cannotConnectToHost)], otherwise: .status(201))
+        try await makeClient(server).send(Endpoint<Void>(method: .post, path: "messages"))
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func aPostIsntRetriedAfterTheConnectionDropped() async throws {
+        let server = StubServer([.failure(.networkConnectionLost)], otherwise: .status(201))
+        let client = makeClient(server)
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(method: .post, path: "messages"))
+        }
+        #expect(error?.kind == .connectionFailed(.networkConnectionLost))
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func aPostTheServerDeduplicatesIsRetriedLikeAGet() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(201))
+        var endpoint = Endpoint<Void>(method: .post, path: "messages", headers: ["Idempotency-Key": "k1"])
+        endpoint.isIdempotent = true
+        try await makeClient(server).send(endpoint)
+        #expect(server.requests.map { $0.header("Idempotency-Key") } == ["k1", "k1"])
+    }
+
+    @Test func anEndpointsOwnPolicyWins() async throws {
+        let server = StubServer(otherwise: .status(503))
+        let client = makeClient(server)
+        var endpoint = Endpoint<Void>(path: "ping")
+        endpoint.retryPolicy = .never
+        let sentOnce = endpoint
+        await #expect(throws: APIError.self) {
+            try await client.send(sentOnce)
+        }
+        #expect(server.requests.count == 1)
+    }
+
+    @Test func theBodyIsEncodedOnceForAllAttempts() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let encodings = Counter()
+        let body = RequestBody(contentType: "text/plain") {
+            encodings.increment()
+            return Data("v".utf8)
+        }
+        try await makeClient(server).send(Endpoint<Void>(method: .put, path: "items/1", body: body))
+        #expect(server.requests.count == 2)
+        #expect(server.requests.allSatisfy { $0.body == Data("v".utf8) })
+        #expect(encodings.value == 1)
+    }
+
+    // MARK: Timeouts and cancelling
+
+    @Test func aSlowAnswerTimesOut() async throws {
+        let clock = ManualClock()
+        let server = StubServer(otherwise: .hang)
+        let client = makeClient(server, retryPolicy: .never, timeout: .seconds(5), clock: clock)
+        let sending = Task { try await client.send(Endpoint<Void>(path: "slow")) }
+        await server.waitForRequests(1)
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(5))
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+    }
+
+    @Test func anEndpointsOwnTimeoutWins() async throws {
+        let clock = ManualClock()
+        let server = StubServer(otherwise: .hang)
+        let client = makeClient(server, retryPolicy: .never, timeout: .seconds(60), clock: clock)
+        var endpoint = Endpoint<Void>(path: "slow")
+        endpoint.timeout = .seconds(2)
+        let sending = Task { [endpoint] in try await client.send(endpoint) }
+        await clock.waitForSleepers(1)
+        clock.advance(by: .seconds(2))
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .timedOut)
+    }
+
+    @Test func cancellingARequestInFlightStopsIt() async throws {
+        let server = StubServer(otherwise: .hang)
+        let client = makeClient(server)
+        let sending = Task { try await client.send(Endpoint<Void>(path: "slow")) }
+        await server.waitForRequests(1)
+        sending.cancel()
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .cancelled)
+    }
+
+    @Test func cancellingDuringAWaitEndsTheRetries() async throws {
+        let clock = ManualClock()
+        let server = StubServer(otherwise: .status(503))
+        let client = makeClient(server, clock: clock)
+        let sending = Task { try await client.send(Endpoint<Void>(path: "ping")) }
+        await server.waitForRequests(1)
+        await clock.waitForSleepers(1)
+        sending.cancel()
+        let error = await #expect(throws: APIError.self) {
+            try await sending.value
+        }
+        #expect(error?.kind == .cancelled)
+        #expect(server.requests.count == 1)
+    }
+
+    // MARK: Routes and middleware
+
+    @Test func aRouteThatIsntReadySendsNothingAndIsntRetried() async throws {
+        let server = StubServer()
+        let route = FakeRoute(nil)
+        let client = APIClient(baseURL: server.baseURL, route: route, timeout: nil, clock: ImmediateClock())
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(path: "ping"))
+        }
+        #expect(error?.kind == .routeUnavailable)
+        #expect(route.asked.value == 1)
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func middlewareRunsInOrderForEveryAttempt() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let log = Recorder<String>()
+        let middleware = [TaggingMiddleware(name: "outer", log: log), TaggingMiddleware(name: "inner", log: log)]
+        try await makeClient(server, middleware: middleware).send(Endpoint<Void>(path: "ping"))
+        #expect(log.all == ["outer", "inner", "outer", "inner"])
+        #expect(server.requests.map { $0.header("X-Seen-By") } == ["outer,inner", "outer,inner"])
+    }
+
+    @Test func everyAttemptGetsAFreshCredential() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let fetches = Counter()
+        let authorization = AuthorizationMiddleware.bearer { "token-\(fetches.increment())" }
+        try await makeClient(server, middleware: [authorization]).send(Endpoint<Void>(path: "ping"))
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer token-1", "Bearer token-2"])
+    }
+
+    @Test func aMissingCredentialSendsNothing() async throws {
+        let server = StubServer()
+        let client = makeClient(server, middleware: [AuthorizationMiddleware.bearer { throw TestFailure() }])
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(path: "ping"))
+        }
+        #expect(error?.kind == .authenticationFailed)
+        #expect(server.requests.isEmpty)
+    }
+
+    // MARK: The write budget
+
+    @Test func writesWaitForTheBudgetAndReadsDont() async throws {
+        let clock = ImmediateClock()
+        let server = StubServer(otherwise: .status(200))
+        let client = makeClient(server, writeBudget: WriteBudget(burst: 1, perSecond: 1, clock: clock), clock: clock)
+        try await client.send(Endpoint<Void>(path: "a"))
+        try await client.send(Endpoint<Void>(path: "b"))
+        #expect(clock.sleeps.isEmpty)
+        try await client.send(Endpoint<Void>(method: .post, path: "c"))
+        try await client.send(Endpoint<Void>(method: .post, path: "d"), priority: .high)
+        #expect(clock.sleeps.map(milliseconds) == [1_000])
+        #expect(server.requests.count == 4)
+    }
+
+    @Test func tooManyRequestsEmptiesTheBudgetForItsRetryAfter() async throws {
+        let clock = ImmediateClock()
+        let server = StubServer([.status(429, headers: ["Retry-After": "2"])], otherwise: .status(201))
+        let client = makeClient(server, writeBudget: WriteBudget(burst: 5, perSecond: 1, clock: clock), clock: clock)
+        try await client.send(Endpoint<Void>(method: .post, path: "messages"))
+        // The retry waits out the Retry-After, then for the emptied budget to refill one write.
+        #expect(clock.sleeps.map(milliseconds) == [2_000, 1_000])
+        #expect(server.requests.count == 2)
+    }
+
+    // MARK: Logs
+
+    @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let logs = LogRecorder()
+        let client = makeClient(server, middleware: [AuthorizationMiddleware.bearer { "s3cr3t-token" }], logSink: logs)
+        let endpoint = Endpoint<Void>(path: "people/someone", query: [URLQueryItem(name: "email", value: "someone@example.com")])
+        try await client.send(endpoint)
+        let messages = logs.messages
+        #expect(messages.count == 2)
+        for secret in ["people", "someone", "example.com", "s3cr3t", server.host] {
+            #expect(messages.allSatisfy { $0.contains(secret) == false }, "A log carried \(secret)")
+        }
+    }
+}
