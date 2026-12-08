@@ -217,7 +217,8 @@ struct MessengerReceivingTests {
         let (bob, id) = try await bobWithMessage(group: "team")
         try await bob.store.save(Conversation(group: "other", participants: [alice.publicIdentity]))
 
-        let arrival = try await bob.messenger.receive(sealed(.change(.reaction(id, emoji: "👍"), group: "other"), to: bob))
+        let reaction = Event.change(.reaction(id, emoji: "👍"), group: "other")
+        let arrival = try await bob.messenger.receive(sealed(reaction, to: bob))
 
         // In "other", the ID names a message that hasn't come.
         #expect(arrival == .deferred)

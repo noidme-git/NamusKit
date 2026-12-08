@@ -19,6 +19,11 @@ struct MessengerSafetyTests {
         try await Person.make(isSending: true, now: now, senderPolicy: senderPolicy)
     }
 
+    /// A group with Alice and Mallory in it.
+    private var team: Conversation {
+        Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity])
+    }
+
     private func sealed(_ event: Event, from sender: Identity? = nil, to bob: Person) throws -> Data {
         try (sender ?? alice).seal(event.encoded(), to: bob.publicIdentity)
     }
@@ -37,7 +42,7 @@ struct MessengerSafetyTests {
 
     @Test func anIDAnotherSenderUsedFirstDoesNotHideTheRealMessage() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity]))
+        try await bob.store.save(team)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
 
@@ -57,12 +62,14 @@ struct MessengerSafetyTests {
 
     @Test func anEditReachesOnlyItsAuthorsMessageWhenAnIDIsReused() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity]))
+        try await bob.store.save(team)
         let id = Message.ID()
-        try await bob.messenger.receive(sealed(.message("Decoy", id: id.rawValue, group: "team"), from: mallory, to: bob))
+        let decoy = Event.message("Decoy", id: id.rawValue, group: "team")
+        try await bob.messenger.receive(sealed(decoy, from: mallory, to: bob))
         try await bob.messenger.receive(sealed(.message("Real", id: id.rawValue, group: "team"), to: bob))
 
-        try await bob.messenger.receive(sealed(.change(.edit(id, text: "Edited"), group: "team", date: at(500)), to: bob))
+        let edit = Event.change(.edit(id, text: "Edited"), group: "team", date: at(500))
+        try await bob.messenger.receive(sealed(edit, to: bob))
 
         let texts = try await bob.store.loadMessages(in: .group("team"), limit: 10).map(\.body.text)
         #expect(texts == ["Decoy", "Edited"])
@@ -95,13 +102,14 @@ struct MessengerSafetyTests {
     @Test func heldEventsAreCappedByCountAndSizeOldestFirst() {
         var held = HeldEvents(maximumCount: 3, maximumByteCount: 1_000)
         let sender = alice.publicIdentity
+        let chat = Conversation.ID.direct(alice.fingerprint)
         let targets = (0..<5).map { _ in Message.ID() }
         for target in targets {
-            held.hold(.change(.deletion(target)), from: sender, byteCount: 10, until: .message(.direct(alice.fingerprint), target))
+            held.hold(.change(.deletion(target)), from: sender, byteCount: 10, until: .message(chat, target))
         }
         #expect(held.count == 3)
-        #expect(held.take(.message(.direct(alice.fingerprint), targets[0])).isEmpty)
-        #expect(held.take(.message(.direct(alice.fingerprint), targets[4])).count == 1)
+        #expect(held.take(.message(chat, targets[0])).isEmpty)
+        #expect(held.take(.message(chat, targets[4])).count == 1)
 
         held.hold(.message("Big"), from: sender, byteCount: 995, until: .group("team"))
         #expect(held.byteCount <= 1_000)
@@ -176,7 +184,8 @@ struct MessengerSafetyTests {
 
         #expect(try await fresh.receive(sealed(old, to: bob)) == .duplicate)
         let new = try await fresh.receive(sealed(.message("Today", date: at(600)), to: bob))
-        #expect(try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10).map(\.body.text) == ["Today"])
+        let history = try await bob.store.loadMessages(in: .direct(alice.fingerprint), limit: 10)
+        #expect(history.map(\.body.text) == ["Today"])
         guard case .message = new else {
             Issue.record("Expected a message")
             return
@@ -255,7 +264,7 @@ struct MessengerSafetyTests {
 
     @Test func anEditFromSomeoneElseIsAnsweredSoItIsNotSentAgain() async throws {
         let bob = try await makeBob()
-        try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity, mallory.publicIdentity]))
+        try await bob.store.save(team)
         var sent = bob.sent.makeAsyncIterator()
         let id = Message.ID()
         try await bob.messenger.receive(sealed(.message("Mine", id: id.rawValue, group: "team"), to: bob))
@@ -278,7 +287,8 @@ struct MessengerSafetyTests {
 
         try await bob.store.save(Conversation(group: "team", participants: [alice.publicIdentity]))
 
-        #expect(try await updates.expectNext() == .conversationSaved(Conversation(group: "team", participants: [alice.publicIdentity])))
+        let group = Conversation(group: "team", participants: [alice.publicIdentity])
+        #expect(try await updates.expectNext() == .conversationSaved(group))
         guard case .messagesSaved(let messages, _) = try await updates.expectNext() else {
             Issue.record("Expected the held message")
             return

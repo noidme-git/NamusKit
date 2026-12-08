@@ -114,13 +114,13 @@ struct HeldEvents {
     }
 
     private mutating func removeOldest() {
-        var oldest: (wait: Wait, slot: Slot, sequence: Int)?
+        var oldest: (key: (wait: Wait, slot: Slot), sequence: Int)?
         for (wait, slots) in entries {
             for (slot, entry) in slots where entry.sequence < oldest?.sequence ?? .max {
-                oldest = (wait, slot, entry.sequence)
+                oldest = ((wait, slot), entry.sequence)
             }
         }
         guard let oldest else { return }
-        remove(oldest.slot, of: oldest.wait)
+        remove(oldest.key.slot, of: oldest.key.wait)
     }
 }

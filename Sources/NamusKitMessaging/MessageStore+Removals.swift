@@ -1,0 +1,90 @@
+import Foundation
+import NamusKitIdentity
+import NamusKitSync
+
+extension MessageStore {
+    // MARK: Removals
+
+    /// Whether the store removed the message `author` sent with `id` in `conversationID`, or would drop it by
+    /// retention for being sent at `sentDate`.
+    func wasRemoved(
+        _ id: Message.ID,
+        in conversationID: Conversation.ID,
+        by author: Fingerprint,
+        sentDate: Date
+    ) throws -> Bool {
+        let removed = try database.integer(
+            "SELECT 1 FROM removed_messages WHERE conversation_id = ? AND author = ? AND id = ?",
+            [.text(conversationID.description), .blob(author.rawRepresentation), .text(id.rawValue)]
+        )
+        guard removed == nil else { return true }
+        let keptSince = try database.integer(
+            "SELECT max(kept_since_ms) FROM retention WHERE scope IN ('', ?)",
+            [.text(conversationID.description)]
+        )
+        return keptSince.map { sentDate.millisecondsSince1970 < $0 } ?? false
+    }
+
+    /// Whether the store removed `message`, or would drop it by retention.
+    func wasRemoved(_ message: Message) throws -> Bool {
+        try wasRemoved(message.id, in: message.conversationID, by: message.author, sentDate: message.sentDate)
+    }
+
+    /// Removes `message`, and remembers that it did.
+    func removeMessage(_ message: Message) throws {
+        let values: [Database.Value] = [
+            .text(message.conversationID.description), .blob(message.author.rawRepresentation),
+            .text(message.id.rawValue)
+        ]
+        try database.transaction {
+            try database.run(
+                "DELETE FROM messages WHERE conversation_id = ? AND author = ? AND id = ?",
+                values
+            )
+            try rememberRemoval(values)
+        }
+        publish([.messagesRemoved([message.id], from: message.conversationID)])
+    }
+
+    /// Remembers the removal of the messages that `condition` selects, before they're deleted, and forgets removals
+    /// too old to matter. Run it inside the transaction that deletes them.
+    ///
+    /// - Returns: The messages' IDs and conversations, in history order.
+    func remember(
+        removalsWhere condition: String,
+        _ values: [Database.Value]
+    ) throws -> [(id: Message.ID, conversationID: Conversation.ID)] {
+        let removed = try database.query(
+            "SELECT id, conversation_id FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
+            values
+        ) { cursor in
+            (cursor.text(0).flatMap(Message.ID.init(rawValue:)), cursor.text(1).flatMap(Conversation.ID.init))
+        }
+        try database.run(
+            """
+            INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms)
+            SELECT conversation_id, author, id, ? FROM messages WHERE \(condition)
+            """,
+            [.integer(now().millisecondsSince1970)] + values
+        )
+        try forgetOldRemovals()
+        return removed.compactMap { id, conversationID in
+            guard let id, let conversationID else { return nil }
+            return (id, conversationID)
+        }
+    }
+
+    /// Remembers the removal of the message with these conversation, author and ID values.
+    private func rememberRemoval(_ values: [Database.Value]) throws {
+        try database.run(
+            "INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms) VALUES (?, ?, ?, ?)",
+            values + [.integer(now().millisecondsSince1970)]
+        )
+        try forgetOldRemovals()
+    }
+
+    private func forgetOldRemovals() throws {
+        let cutoff = now().addingTimeInterval(-Self.removalMemory).millisecondsSince1970
+        try database.run("DELETE FROM removed_messages WHERE removed_ms < ?", [.integer(cutoff)])
+    }
+}

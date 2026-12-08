@@ -38,8 +38,9 @@ import NamusKitSync
 ///
 /// A receipt this messenger sends leaves the outbox once a transport accepts it, so receipts don't wait days for
 /// answers that never come. A receipt a transport that doesn't keep what it accepts took, such as a direct link that
-/// then drops, is lost: the sender's outbox sends its item again in time, which brings a new receipt. Receipts still
-/// waiting when the app stops stay in the outbox until they're accepted and then expire.
+/// then drops, is lost until the sender's outbox sends its item again, if its policy does, and a new receipt answers
+/// it. After a relaunch, receipts the outbox still holds aren't known as receipts: they're sent, then stay in the
+/// outbox until they expire, three days after they were made.
 public actor Messenger {
     /// What ``receive(_:)`` did with what arrived.
     public enum Arrival: Sendable, Hashable {

@@ -154,10 +154,10 @@ public actor MessageStore {
             [.integer(includingArchived ? 1 : 0)]
         ) { cursor in
             let unreadColumn = Rows.conversationColumnCount
-            let firstMessageColumn = unreadColumn + 1
+            let messageColumn = unreadColumn + 1
             return ConversationSummary(
                 conversation: try Rows.conversation(cursor),
-                lastMessage: cursor.isNull(firstMessageColumn) ? nil : try Rows.message(cursor, from: firstMessageColumn),
+                lastMessage: cursor.isNull(messageColumn) ? nil : try Rows.message(cursor, from: messageColumn),
                 unreadCount: Int(cursor.integer(unreadColumn))
             )
         }
@@ -254,153 +254,6 @@ public actor MessageStore {
         try removeMessage(message)
     }
 
-    // MARK: For the messenger
-
-    /// The message with `id`, in `conversationID` and by `author` when they're given, or nil when the store holds
-    /// none. Of several, this device's own comes first, then the one stored first.
-    func loadMessage(_ id: Message.ID, in conversationID: Conversation.ID?, by author: Fingerprint?) throws -> Message? {
-        try database.query(
-            """
-            SELECT \(Rows.messageColumns) FROM messages
-            WHERE id = ?1 AND (?2 IS NULL OR conversation_id = ?2) AND (?3 IS NULL OR author = ?3)
-            ORDER BY is_outgoing DESC, seq LIMIT 1
-            """,
-            [
-                .text(id.rawValue),
-                conversationID.map { .text($0.description) } ?? .null,
-                author.map { .blob($0.rawRepresentation) } ?? .null
-            ],
-            Rows.message
-        ).first
-    }
-
-    /// Removes `message`, and remembers that it did.
-    func removeMessage(_ message: Message) throws {
-        let values: [Database.Value] = [
-            .text(message.conversationID.description), .blob(message.author.rawRepresentation),
-            .text(message.id.rawValue)
-        ]
-        try database.transaction {
-            try database.run(
-                "DELETE FROM messages WHERE conversation_id = ? AND author = ? AND id = ?",
-                values
-            )
-            try rememberRemoval(values)
-        }
-        publish([.messagesRemoved([message.id], from: message.conversationID)])
-    }
-
-    /// Changes the message with `id`, in `conversationID` and by `author` when they're given, with `change`, which
-    /// says whether it changed anything, and saves it if so.
-    ///
-    /// - Returns: The message as saved, or nil when the store holds no such message or nothing changed.
-    @discardableResult
-    func update(
-        _ id: Message.ID,
-        in conversationID: Conversation.ID? = nil,
-        by author: Fingerprint? = nil,
-        _ change: @Sendable (inout Message) throws -> Bool
-    ) throws -> Message? {
-        guard var message = try loadMessage(id, in: conversationID, by: author), try change(&message) else {
-            return nil
-        }
-        try write(message)
-        publish([.messagesSaved([message], in: message.conversationID)])
-        return message
-    }
-
-    /// Merges `state` into `participant`'s delivery state of the messages `author` sent with these IDs, in one
-    /// transaction, as for one receipt.
-    ///
-    /// - Returns: The messages whose state changed, as saved.
-    func mergeDeliveryState(
-        _ state: DeliveryState,
-        for participant: Fingerprint,
-        of ids: [Message.ID],
-        by author: Fingerprint
-    ) throws -> [Message] {
-        let changed = try database.transaction {
-            var changed: [Message] = []
-            for id in ids {
-                guard var message = try loadMessage(id, in: nil, by: author),
-                      message.mergeDeliveryState(state, for: participant)
-                else { continue }
-                try write(message)
-                changed.append(message)
-            }
-            return changed
-        }
-        var order: [Conversation.ID] = []
-        var byConversation: [Conversation.ID: [Message]] = [:]
-        for message in changed {
-            if byConversation[message.conversationID] == nil {
-                order.append(message.conversationID)
-            }
-            byConversation[message.conversationID, default: []].append(message)
-        }
-        publish(order.map { .messagesSaved(byConversation[$0] ?? [], in: $0) })
-        return changed
-    }
-
-    /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now.
-    func loadOrAdd(_ conversation: Conversation) throws -> Conversation {
-        if let existing = try loadConversation(conversation.id) {
-            return existing
-        }
-        try save(conversation)
-        return conversation
-    }
-
-    /// The outgoing messages that haven't reached every participant, oldest first: in one conversation or all, and
-    /// sent before a date or at any time.
-    func loadUndeliveredMessages(
-        in conversationID: Conversation.ID? = nil,
-        sentBefore date: Date? = nil
-    ) throws -> [Message] {
-        try database.query(
-            """
-            SELECT \(Rows.messageColumns) FROM messages
-            WHERE is_outgoing = 1 AND overall_state < ?1 AND (?2 IS NULL OR conversation_id = ?2)
-                AND (?3 IS NULL OR sent_ms < ?3)
-            ORDER BY sent_ms, seq
-            """,
-            [
-                .integer(Int64(DeliveryState.delivered.storageCode)),
-                conversationID.map { .text($0.description) } ?? .null,
-                date.map { .integer($0.millisecondsSince1970) } ?? .null
-            ],
-            Rows.message
-        )
-    }
-
-    /// The IDs of the incoming messages in a conversation, oldest first.
-    func loadIncomingMessageIDs(in conversationID: Conversation.ID) throws -> [Message.ID] {
-        try database.query(
-            "SELECT id FROM messages WHERE conversation_id = ? AND is_outgoing = 0 ORDER BY sent_ms, seq",
-            [.text(conversationID.description)]
-        ) { Message.ID(rawValue: $0.text(0) ?? "") }.compactMap { $0 }
-    }
-
-    /// Whether the store removed the message `author` sent with `id` in `conversationID`, or would drop it by
-    /// retention for being sent at `sentDate`.
-    func wasRemoved(
-        _ id: Message.ID,
-        in conversationID: Conversation.ID,
-        by author: Fingerprint,
-        sentDate: Date
-    ) throws -> Bool {
-        let removed = try database.integer(
-            "SELECT 1 FROM removed_messages WHERE conversation_id = ? AND author = ? AND id = ?",
-            [.text(conversationID.description), .blob(author.rawRepresentation), .text(id.rawValue)]
-        )
-        guard removed == nil else { return true }
-        let keptSince = try database.integer(
-            "SELECT max(kept_since_ms) FROM retention WHERE scope IN ('', ?)",
-            [.text(conversationID.description)]
-        )
-        return keptSince.map { sentDate.millisecondsSince1970 < $0 } ?? false
-    }
-
     // MARK: Internals
 
     func requireConversation(_ id: Conversation.ID) throws {
@@ -408,11 +261,8 @@ public actor MessageStore {
         guard exists != nil else { throw MessagingError.conversationNotFound }
     }
 
-    private func wasRemoved(_ message: Message) throws -> Bool {
-        try wasRemoved(message.id, in: message.conversationID, by: message.author, sentDate: message.sentDate)
-    }
-
-    private func write(_ message: Message) throws {
+    /// Adds `message`, or replaces the one with its conversation, author and ID.
+    func write(_ message: Message) throws {
         try database.run(
             """
             INSERT INTO messages (\(Rows.messageColumns)) VALUES (\(Rows.messagePlaceholders))
@@ -420,46 +270,6 @@ public actor MessageStore {
             """,
             Rows.values(of: message)
         )
-    }
-
-    /// Remembers the removal of the messages that `condition` selects, before they're deleted, and forgets removals
-    /// too old to matter. Run it inside the transaction that deletes them.
-    ///
-    /// - Returns: The messages' IDs and conversations, in history order.
-    func remember(
-        removalsWhere condition: String,
-        _ values: [Database.Value]
-    ) throws -> [(id: Message.ID, conversationID: Conversation.ID)] {
-        let removed = try database.query(
-            "SELECT id, conversation_id FROM messages WHERE \(condition) ORDER BY sent_ms, seq",
-            values
-        ) { cursor in (cursor.text(0).flatMap(Message.ID.init(rawValue:)), cursor.text(1).flatMap(Conversation.ID.init)) }
-        try database.run(
-            """
-            INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms)
-            SELECT conversation_id, author, id, ? FROM messages WHERE \(condition)
-            """,
-            [.integer(now().millisecondsSince1970)] + values
-        )
-        try forgetOldRemovals()
-        return removed.compactMap { id, conversationID in
-            guard let id, let conversationID else { return nil }
-            return (id, conversationID)
-        }
-    }
-
-    /// Remembers the removal of the message with these conversation, author and ID values.
-    private func rememberRemoval(_ values: [Database.Value]) throws {
-        try database.run(
-            "INSERT OR REPLACE INTO removed_messages (conversation_id, author, id, removed_ms) VALUES (?, ?, ?, ?)",
-            values + [.integer(now().millisecondsSince1970)]
-        )
-        try forgetOldRemovals()
-    }
-
-    private func forgetOldRemovals() throws {
-        let cutoff = now().addingTimeInterval(-Self.removalMemory).millisecondsSince1970
-        try database.run("DELETE FROM removed_messages WHERE removed_ms < ?", [.integer(cutoff)])
     }
 
     /// Where `message` is in its conversation's history: this device's own message with its ID, or else the one

@@ -73,7 +73,9 @@ extension Messenger {
         do {
             switch event.content {
             case .message(let body, let inReplyTo):
-                arrival = try await receiveMessage(event, body: body, inReplyTo: inReplyTo, from: sender, decision: decision)
+                arrival = try await receiveMessage(
+                    event, body: body, inReplyTo: inReplyTo, from: sender, decision: decision
+                )
             case .edit, .deletion, .reaction:
                 arrival = try await receiveChange(event, from: sender, byteCount: byteCount, decision: decision)
             case .receipt, .unknown:
@@ -191,7 +193,11 @@ extension Messenger {
     }
 
     /// Throws ``MessagingError/notEditable`` unless `author` wrote a message with `id` in `conversationID`.
-    private func requireMessage(_ id: Message.ID, in conversationID: Conversation.ID, by author: Fingerprint) async throws {
+    private func requireMessage(
+        _ id: Message.ID,
+        in conversationID: Conversation.ID,
+        by author: Fingerprint
+    ) async throws {
         guard try await store.loadMessage(id, in: conversationID, by: author) != nil else {
             throw MessagingError.notEditable
         }

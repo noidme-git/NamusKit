@@ -20,57 +20,61 @@ enum Schema {
         guard current <= version else { throw MessagingError.unsupportedVersion }
         guard current < version else { return }
         try database.transaction {
-            try database.execute(
-                """
-                CREATE TABLE conversations (
-                    id TEXT PRIMARY KEY NOT NULL,
-                    participants BLOB NOT NULL,
-                    title TEXT,
-                    is_muted INTEGER NOT NULL,
-                    is_archived INTEGER NOT NULL,
-                    is_request INTEGER NOT NULL
-                );
-                CREATE TABLE messages (
-                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
-                    id TEXT NOT NULL,
-                    conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
-                    author BLOB NOT NULL,
-                    is_outgoing INTEGER NOT NULL,
-                    sent_ms INTEGER NOT NULL,
-                    text TEXT NOT NULL,
-                    attachments BLOB NOT NULL,
-                    reply_to TEXT,
-                    edit_ms INTEGER,
-                    is_deleted INTEGER NOT NULL,
-                    is_read INTEGER NOT NULL,
-                    reactions BLOB NOT NULL,
-                    delivery BLOB NOT NULL,
-                    overall_state INTEGER,
-                    UNIQUE (conversation_id, author, id)
-                );
-                CREATE INDEX messages_by_id ON messages (id);
-                CREATE INDEX messages_by_date ON messages (conversation_id, sent_ms, seq);
-                CREATE INDEX messages_by_sent_date ON messages (sent_ms);
-                CREATE INDEX messages_unread ON messages (conversation_id)
-                    WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0;
-                CREATE INDEX messages_undelivered ON messages (overall_state) WHERE is_outgoing = 1;
-                CREATE TABLE removed_messages (
-                    conversation_id TEXT NOT NULL,
-                    author BLOB NOT NULL,
-                    id TEXT NOT NULL,
-                    removed_ms INTEGER NOT NULL,
-                    PRIMARY KEY (conversation_id, author, id)
-                ) WITHOUT ROWID;
-                CREATE INDEX removed_messages_by_date ON removed_messages (removed_ms);
-                CREATE TABLE retention (
-                    scope TEXT PRIMARY KEY NOT NULL,
-                    kept_since_ms INTEGER NOT NULL
-                ) WITHOUT ROWID;
-                PRAGMA user_version = \(version);
-                """
-            )
+            try database.execute(tables + "PRAGMA user_version = \(version);")
         }
     }
+
+    /// The tables and indexes of the current version.
+    ///
+    /// A message is unique by its conversation, its author and its ID. `removed_messages` remembers messages removed
+    /// lately, and `retention` the cutoff of each retention setting ("" for every conversation), so copies that
+    /// arrive again stay out.
+    private static let tables = """
+        CREATE TABLE conversations (
+            id TEXT PRIMARY KEY NOT NULL,
+            participants BLOB NOT NULL,
+            title TEXT,
+            is_muted INTEGER NOT NULL,
+            is_archived INTEGER NOT NULL,
+            is_request INTEGER NOT NULL
+        );
+        CREATE TABLE messages (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            id TEXT NOT NULL,
+            conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+            author BLOB NOT NULL,
+            is_outgoing INTEGER NOT NULL,
+            sent_ms INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            attachments BLOB NOT NULL,
+            reply_to TEXT,
+            edit_ms INTEGER,
+            is_deleted INTEGER NOT NULL,
+            is_read INTEGER NOT NULL,
+            reactions BLOB NOT NULL,
+            delivery BLOB NOT NULL,
+            overall_state INTEGER,
+            UNIQUE (conversation_id, author, id)
+        );
+        CREATE INDEX messages_by_id ON messages (id);
+        CREATE INDEX messages_by_date ON messages (conversation_id, sent_ms, seq);
+        CREATE INDEX messages_by_sent_date ON messages (sent_ms);
+        CREATE INDEX messages_unread ON messages (conversation_id)
+            WHERE is_outgoing = 0 AND is_read = 0 AND is_deleted = 0;
+        CREATE INDEX messages_undelivered ON messages (overall_state) WHERE is_outgoing = 1;
+        CREATE TABLE removed_messages (
+            conversation_id TEXT NOT NULL,
+            author BLOB NOT NULL,
+            id TEXT NOT NULL,
+            removed_ms INTEGER NOT NULL,
+            PRIMARY KEY (conversation_id, author, id)
+        ) WITHOUT ROWID;
+        CREATE INDEX removed_messages_by_date ON removed_messages (removed_ms);
+        CREATE TABLE retention (
+            scope TEXT PRIMARY KEY NOT NULL,
+            kept_since_ms INTEGER NOT NULL
+        ) WITHOUT ROWID;
+        """
 }
 
 /// How conversations and messages map to rows.

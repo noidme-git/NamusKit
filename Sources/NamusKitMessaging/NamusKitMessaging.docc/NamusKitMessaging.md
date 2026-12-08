@@ -1,7 +1,7 @@
 # ``NamusKitMessaging``
 
 Conversations and their messages: one conversation per person, a history on the device, edits, deletions,
-reactions, and delivery and read receipts merged into the ticks each message shows.
+reactions, and delivery and read receipts merged into the delivery state each message shows.
 
 ## Overview
 
@@ -13,17 +13,20 @@ A ``Message`` holds its author, its sent date, a ``Message/Body`` of text and ``
 message it replies to, whether it was edited or deleted, its ``Reaction``s, and, for a message sent from here, each
 participant's `DeliveryState` from NamusKitSync.
 
-A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite: pages of
-history by date, unread counts, marking read up to a message, retention by date, and streams of changes for screens
-and for a search index.
+A ``MessageStore`` keeps conversations and messages in an SQLite database, through the system's SQLite, on a queue
+of its own and under the file protection you choose: pages of history by date, unread counts, marking read up to a
+message, retention by date, and streams of changes for screens and for a search index. A message is kept by its
+conversation, its author and its ID, so someone reusing another author's ID never replaces their message.
 
 A ``Messenger`` sends and receives:
 
 - **Going out.** It seals each message, edit, deletion or reaction to each participant with NamusKitIdentity and adds
   one item per participant to an `Outbox` from NamusKitSync. An item's destination is the participant's fingerprint
   in hexadecimal. The outbox's updates move each participant's delivery state on.
-- **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, decodes it with
-  NamusKitWire, drops copies by their IDs, and answers with a delivery receipt.
+- **Coming in.** ``Messenger/receive(_:)`` opens what a transport delivered, which proves who sent it, asks the app's
+  sender policy whether to accept, hold as a request, or refuse the sender (``SenderDecision``), decodes it with
+  NamusKitWire, drops copies, and answers with a delivery receipt. A message removed from the device, or older than
+  its retention, stays out when a copy arrives again.
 - **Receipts.** Delivery and read receipts count only from the participants a message went to. Repeated, late and
   out-of-order receipts and outbox updates are merged, so a delivered or read message never goes back. A
   ``ReceiptPolicy`` says whether this device sends read receipts.
@@ -54,7 +57,10 @@ let messenger = Messenger(
     store: store,
     outbox: outbox,
     receiptPolicy: ReceiptPolicy(sendsReadReceipts: settings.sendsReadReceipts)
-)
+) { sender in
+    if await blocked.contains(sender.fingerprint) { return .refuse }
+    return await contacts.contains(sender.fingerprint) ? .accept : .holdAsRequest
+}
 await messenger.start()
 try await outbox.start()
 ```
@@ -80,6 +86,15 @@ default: break
 }
 
 try await messenger.markRead(in: chat.id, through: lastVisibleMessage.id)
+
+// Messages from someone new wait in a request until the person accepts it.
+try await messenger.acceptRequest(requestChat.id)
+```
+
+Remove messages through the messenger, so those sent from here that haven't reached everyone leave the outbox too:
+
+```swift
+try await messenger.removeMessages(sentBefore: .now.addingTimeInterval(-30 * 86_400))
 ```
 
 Show the list of conversations, and keep a search index up to date:
@@ -114,6 +129,8 @@ for await change in await store.updates() {
 ### Sending and receiving
 
 - ``Messenger``
+- ``Messenger/Arrival``
+- ``SenderDecision``
 - ``ReceiptPolicy``
 
 ### Errors
