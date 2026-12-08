@@ -1,0 +1,99 @@
+import SwiftUI
+
+/// A small capsule with a count or a short label, such as unread messages or "New".
+///
+/// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
+/// The badge is drawn in its tone's fill, or in neutral colours where `badgeProminence` is decreased (for example,
+/// a muted conversation).
+///
+/// ```swift
+/// Badge(count: unread)
+/// Badge("New", tone: .success)
+/// Badge(count: unread).badgeProminence(.decreased)
+/// ```
+public struct Badge: View {
+    private enum Content: Equatable {
+        case count(BadgeCount)
+        case label(Text)
+    }
+
+    private let content: Content
+    private let tone: Tone
+
+    /// Creates a badge with a count.
+    ///
+    /// - Parameters:
+    ///   - count: The number to show; zero or less shows nothing.
+    ///   - maximum: The largest number shown; anything larger shows as this number with a plus sign.
+    ///   - tone: The tone the badge is drawn in.
+    public init(count: Int, maximum: Int = 99, tone: Tone = .accent) {
+        content = .count(BadgeCount(count: count, maximum: maximum))
+        self.tone = tone
+    }
+
+    /// Creates a badge with a short localized label from the app's main bundle.
+    public init(_ titleKey: LocalizedStringKey, tone: Tone = .accent) {
+        content = .label(Text(titleKey))
+        self.tone = tone
+    }
+
+    /// Creates a badge with a short label that isn't localized.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(_ title: Title, tone: Tone = .accent) {
+        content = .label(Text(title))
+        self.tone = tone
+    }
+
+    @Environment(\.theme) private var theme
+    @Environment(\.badgeProminence) private var prominence
+    @ScaledMetric(relativeTo: .caption) private var minimumSide: CGFloat = 18
+
+    /// The badge.
+    public var body: some View {
+        switch content {
+        case .count(.hidden):
+            EmptyView()
+        case .count(.exact(let count)):
+            capsule(Text(count, format: .number))
+        case .count(.overflow(let maximum)):
+            capsule(Text("\(maximum)+", bundle: #bundle, comment: "A badge's count when it is larger than the badge shows, such as 99+. The number is the largest count the badge shows."))
+                .accessibilityLabel(Text("More than \(maximum)", bundle: #bundle, comment: "What VoiceOver says for a badge whose count is larger than it shows, such as More than 99. The number is the largest count the badge shows."))
+        case .label(let label):
+            capsule(label)
+        }
+    }
+
+    private func capsule(_ text: Text) -> some View {
+        let palette = theme.palette
+        let isMuted = prominence == .decreased
+        return text
+            .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
+            .padding(.horizontal, Spacing.xSmall + 2)
+            .frame(minWidth: minimumSide, minHeight: minimumSide)
+            .background(isMuted ? palette.fill : palette[tone].fill, in: Capsule())
+    }
+}
+
+/// What a count badge shows.
+enum BadgeCount: Hashable {
+    /// Nothing: the count is zero or less.
+    case hidden
+    /// The count itself.
+    case exact(Int)
+    /// The largest count shown, with a plus sign.
+    case overflow(maximum: Int)
+
+    /// What a badge shows for `count`, showing at most `maximum` (at least 1).
+    init(count: Int, maximum: Int) {
+        let maximum = max(maximum, 1)
+        if count <= 0 {
+            self = .hidden
+        } else if count > maximum {
+            self = .overflow(maximum: maximum)
+        } else {
+            self = .exact(count)
+        }
+    }
+}

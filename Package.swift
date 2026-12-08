@@ -27,7 +27,7 @@ let package = Package(
         // Domain layer
         .target(name: "NamusKitAI", dependencies: ["NamusKitCore"]),
         // Design layer: depends on nothing but Apple's frameworks
-        .target(name: "NamusKitUI"),
+        .target(name: "NamusKitUI", resources: [.process("Resources")]),
 
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),

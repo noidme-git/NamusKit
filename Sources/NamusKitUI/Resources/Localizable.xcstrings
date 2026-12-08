@@ -1,0 +1,57 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld+" : {
+      "comment" : "A badge's count when it is larger than the badge shows, such as 99+. The number is the largest count the badge shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld+"
+          }
+        }
+      }
+    },
+    "Close" : {
+      "comment" : "The spoken name of the X button that closes or hides a banner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "மூடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "మూసివేయి"
+          }
+        }
+      }
+    },
+    "More than %lld" : {
+      "comment" : "What VoiceOver says for a badge whose count is larger than it shows, such as More than 99. The number is the largest count the badge shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More than %lld"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
