@@ -1,0 +1,174 @@
+import Foundation
+import NamusKitCore
+import Synchronization
+import UserNotifications
+
+/// Lets a notification service extension change a push before it's shown, and hands the system the result exactly
+/// once.
+///
+/// ```swift
+/// final class NotificationService: UNNotificationServiceExtension {
+///     private let modifier = PushContentModifier(mutes: MuteList(store: sharedSettings)) { push in
+///         var content = push.content
+///         content.body = try await inbox.openMessage(sealedAs: push.content.userInfo["sealed"])
+///         return content
+///     }
+///
+///     override func didReceive(
+///         _ request: UNNotificationRequest,
+///         withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+///     ) {
+///         modifier.modify(request, contentHandler: contentHandler)
+///     }
+///
+///     override func serviceExtensionTimeWillExpire() {
+///         modifier.timeWillExpire()
+///     }
+/// }
+/// ```
+///
+/// Only what your code changes is changed: what it leaves alone, including what this kit can't read, such as the
+/// push's own sound or the nested values in its user info, stays as the push had it. When your code returns nil or
+/// throws, the push shows as it came. When the system's time runs out first, about 30 seconds after the push arrived,
+/// the push shows as it came, and what your code returns later is ignored.
+///
+/// Given a ``MuteList``, a push in a muted thread is delivered quietly, without a sound, to the notification list
+/// only: an extension can't stop a push from being shown without an entitlement from Apple.
+public final class PushContentModifier: Sendable {
+    private let modification: @Sendable (NotificationRequest) async throws -> NotificationContent?
+    private let mutes: MuteList?
+    private let log: Log?
+    private let state = Mutex(State())
+
+    private struct State {
+        var sessions: [Int: Session] = [:]
+        var nextSession = 0
+    }
+
+    /// Creates a modifier.
+    ///
+    /// - Parameters:
+    ///   - mutes: The threads the person has muted, whose pushes are delivered quietly; nil for none.
+    ///   - log: Where the modifier notes failures and timeouts, never any text from a push.
+    ///   - modify: Your change to a push: given the push as it came, it returns the content to show instead, or nil
+    ///     to show it as it came.
+    public init(
+        mutes: MuteList? = nil,
+        log: Log? = nil,
+        modify: @escaping @Sendable (_ push: NotificationRequest) async throws -> NotificationContent?
+    ) {
+        self.modification = modify
+        self.mutes = mutes
+        self.log = log
+    }
+
+    /// Changes a push and gives the result to `contentHandler`, once. Call it from the extension's
+    /// `didReceive(_:withContentHandler:)`.
+    public func modify(_ request: UNNotificationRequest, contentHandler: @escaping (UNNotificationContent) -> Void) {
+        begin(request, contentHandler: contentHandler)
+    }
+
+    /// Shows every push still being changed as it came. Call it from the extension's
+    /// `serviceExtensionTimeWillExpire()`.
+    public func timeWillExpire() {
+        let expiring = state.withLock { state in
+            defer { state.sessions = [:] }
+            return Array(state.sessions.values)
+        }
+        for session in expiring {
+            session.expire()
+        }
+        if !expiring.isEmpty {
+            log?.notice("Showed \(expiring.count) pushes as they came: the time to change them ran out")
+        }
+    }
+
+    /// Starts changing a push, and returns the task doing it.
+    @discardableResult
+    func begin(
+        _ request: UNNotificationRequest,
+        contentHandler: @escaping (UNNotificationContent) -> Void
+    ) -> Task<Void, Never> {
+        let push = NotificationRequest(id: request.identifier, content: NotificationContent(request.content))
+        let session = Session(
+            original: SystemObject(request.content),
+            snapshot: push.content,
+            handler: SystemCallback(contentHandler),
+            mutes: mutes
+        )
+        let number = state.withLock { state in
+            defer { state.nextSession += 1 }
+            state.sessions[state.nextSession] = session
+            return state.nextSession
+        }
+        let task = Task { [modification, log] in
+            let changed: NotificationContent?
+            do {
+                changed = try await modification(push)
+            } catch {
+                log?.warning("Showed a push as it came: changing it failed with \(error)")
+                changed = nil
+            }
+            session.finish(with: changed)
+            self.state.withLock { _ = $0.sessions.removeValue(forKey: number) }
+        }
+        session.setTask(task)
+        return task
+    }
+}
+
+/// One push being changed: it hands the system the result once, whichever comes first of the change and the time
+/// running out.
+private final class Session: Sendable {
+    private let original: SystemObject<UNNotificationContent>
+    private let snapshot: NotificationContent
+    private let handler: Mutex<SystemCallback<UNNotificationContent>?>
+    private let task = Mutex<Task<Void, Never>?>(nil)
+    private let mutes: MuteList?
+
+    init(
+        original: SystemObject<UNNotificationContent>,
+        snapshot: NotificationContent,
+        handler: SystemCallback<UNNotificationContent>,
+        mutes: MuteList?
+    ) {
+        self.original = original
+        self.snapshot = snapshot
+        self.handler = Mutex(handler)
+        self.mutes = mutes
+    }
+
+    func setTask(_ task: Task<Void, Never>) {
+        self.task.withLock { $0 = task }
+    }
+
+    /// Shows the push as it came, and stops the change.
+    func expire() {
+        task.withLock { $0 }?.cancel()
+        finish(with: nil)
+    }
+
+    /// Hands the system `changed`, or the push as it came for nil, unless it was handed something already.
+    func finish(with changed: NotificationContent?) {
+        let handler = handler.withLock { handler in
+            defer { handler = nil }
+            return handler
+        }
+        handler?.call(content(showing: changed ?? snapshot))
+    }
+
+    /// The push's content showing `shown`: quietly when its thread is muted, and as it came when nothing changed.
+    private func content(showing shown: NotificationContent) -> UNNotificationContent {
+        var shown = shown
+        if let thread = shown.threadIdentifier, mutes?.isMuted(thread) == true {
+            shown.sound = nil
+            shown.interruptionLevel = .passive
+        }
+        guard shown != snapshot,
+              let content = original.object.mutableCopy() as? UNMutableNotificationContent else {
+            return original.object
+        }
+        content.apply(shown, changedFrom: snapshot)
+        return content
+    }
+}
