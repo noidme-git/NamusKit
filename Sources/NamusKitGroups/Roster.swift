@@ -63,6 +63,21 @@ struct Roster: Sendable, Hashable {
     /// The newest rotation in effect: the current epoch.
     private(set) var currentRotation: Rotation?
 
+    /// An empty roster, before a group's creation applies.
+    init() {}
+
+    /// A roster of `members`, who joined and became admins in the order listed, for a state an app makes itself.
+    init(name: String, creator: Fingerprint, creationDate: Date, members: [Member]) {
+        self.name = GroupName.clean(name)
+        self.creator = creator
+        let milliseconds = (creationDate.timeIntervalSince1970 * 1_000).rounded(.down)
+        creationMilliseconds = milliseconds.isFinite ? Int64(exactly: milliseconds) ?? 0 : 0
+        for (index, member) in members.enumerated() {
+            let rank = Rank(position: 0, index: index)
+            seats[member.id] = Seat(identity: member.identity, joined: rank, adminSince: member.isAdmin ? rank : nil)
+        }
+    }
+
     /// The members' fingerprints.
     var memberIDs: Set<Fingerprint> {
         Set(seats.keys)

@@ -34,8 +34,23 @@ public struct GroupState: Sendable, Hashable, Identifiable {
     /// The roster the state shows, for the rules ``allows(_:by:)`` applies.
     let roster: Roster
 
-    /// The state of the group `id` with `roster`, whose creation is applied.
-    init(id: GroupID, roster: Roster) {
+    /// Creates a state, for example for a preview: `members` joined in the order listed, and its admins became admins
+    /// in that order too, so the first ranks highest. The name is cleaned.
+    public init(
+        id: GroupID,
+        name: String,
+        members: [Member],
+        creator: Fingerprint,
+        creationDate: Date = Date(timeIntervalSince1970: 0),
+        epoch: UInt64 = 1
+    ) {
+        let roster = Roster(name: name, creator: creator, creationDate: creationDate, members: members)
+        self.init(id: id, roster: roster, epoch: epoch)
+    }
+
+    /// The state of the group `id` with `roster`, whose creation is applied, at `epoch` or the epoch of the roster's
+    /// current rotation.
+    init(id: GroupID, roster: Roster, epoch: UInt64? = nil) {
         self.id = id
         self.roster = roster
         name = roster.name
@@ -44,7 +59,7 @@ public struct GroupState: Sendable, Hashable, Identifiable {
             .map { Member(identity: $0.value.identity, role: $0.value.role) }
         creator = roster.creator ?? Self.unknownCreator
         creationDate = Date(timeIntervalSince1970: TimeInterval(roster.creationMilliseconds) / 1_000)
-        epoch = roster.currentRotation?.epoch ?? 0
+        self.epoch = epoch ?? roster.currentRotation?.epoch ?? 0
     }
 
     /// The member with `id`, or nil when they aren't in the group.
@@ -69,17 +84,6 @@ public struct GroupState: Sendable, Hashable, Identifiable {
         }
         return fingerprint
     }()
-
-    /// Whether two states show the same group in the same state.
-    public static func == (lhs: GroupState, rhs: GroupState) -> Bool {
-        lhs.id == rhs.id && lhs.roster == rhs.roster
-    }
-
-    /// Hashes the group's identifier and roster.
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-        hasher.combine(roster)
-    }
 }
 
 extension Record.Body {

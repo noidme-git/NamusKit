@@ -59,8 +59,10 @@ public actor GroupStore {
     ///   - namespace: The directory of the file store the histories are kept in, and the prefix of the secret store's
     ///     keys, so the store shares both safely with other code. `"groups"` by default.
     ///   - limits: How many old keys and waiting records the store keeps.
-    ///   - acceptsInvitation: Whether to keep a group you're added to, given the member who added you; a group you
-    ///     don't keep throws ``GroupsError/invitationDeclined``. Every group by default.
+    ///   - acceptsInvitation: Whether to keep a group the store doesn't hold yet that someone added you to, given the
+    ///     member who added you or created it with you; a group you don't keep throws
+    ///     ``GroupsError/invitationDeclined``. A group the store holds, even one you've left, takes you back without
+    ///     asking. Every group by default.
     ///   - log: Where the store notes what it did, without personal data; nothing by default.
     ///   - now: The clock that dates your changes and decides when old keys go.
     public init(

@@ -218,6 +218,36 @@ struct RulesTests {
         }
     }
 
+    @Test("A state made for a preview ranks its admins in the order given, and follows the same rules")
+    func makesPreviewStates() throws {
+        let owner = newMember(.admin)
+        let deputy = newMember(.admin)
+        let guest = newMember()
+        let id = try GroupID(rawRepresentation: Data(repeating: 5, count: 32))
+        let state = GroupState(
+            id: id,
+            name: " Preview \n group ",
+            members: [owner.member, deputy.member, guest.member],
+            creator: owner.member.id,
+            epoch: 4
+        )
+
+        #expect(state.name == "Preview group")
+        #expect(state.members == [owner.member, deputy.member, guest.member])
+        #expect(state.epoch == 4)
+        #expect(state.creator == owner.member.id)
+        #expect(state.allows(.remove(deputy.member.id), by: owner.member.id))
+        #expect(!state.allows(.remove(owner.member.id), by: deputy.member.id))
+        #expect(!state.allows(.add(Identity().publicIdentity), by: guest.member.id))
+        #expect(state == GroupState(
+            id: id,
+            name: "Preview group",
+            members: [owner.member, deputy.member, guest.member],
+            creator: owner.member.id,
+            epoch: 4
+        ))
+    }
+
     @Test("A state allows what its rules allow")
     func stateAllowsWhatRulesAllow() throws {
         let member = newMember()
