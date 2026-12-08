@@ -1,0 +1,57 @@
+import Foundation
+
+/// A deterministic random source (SplitMix64) for property-style tests: the same seed always generates the same
+/// cases, so a failure names a case that can be run again.
+struct SeededGenerator: RandomNumberGenerator {
+    private var state: UInt64
+
+    init(seed: UInt64) {
+        state = seed
+    }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E37_79B9_7F4A_7C15
+        var mixed = state
+        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
+        return mixed ^ (mixed >> 31)
+    }
+
+    /// `count` random bytes.
+    mutating func bytes(count: Int) -> Data {
+        Data((0..<count).map { _ in UInt8.random(in: .min ... .max, using: &self) })
+    }
+
+    /// Random bytes of a random length up to `maximumCount`, biased towards short ones where edge cases live.
+    mutating func bytes(upTo maximumCount: Int) -> Data {
+        let count = Bool.random(using: &self)
+            ? Int.random(in: 0...min(4, maximumCount), using: &self)
+            : Int.random(in: 0...maximumCount, using: &self)
+        return bytes(count: count)
+    }
+
+    /// A random string mixing ASCII, controls, two-, three- and four-byte UTF-8.
+    mutating func string(upTo maximumCount: Int) -> String {
+        let palette: [Unicode.Scalar] = ["a", "Z", "0", " ", "\"", "\\", "/", "\u{0}", "\u{1F}", "\u{7F}", "é", "€",
+                                         "\u{2028}", "\u{FB33}", "😀", "\u{10FFFF}"]
+        let count = Int.random(in: 0...maximumCount, using: &self)
+        var scalars = String.UnicodeScalarView()
+        for _ in 0..<count {
+            scalars.append(palette[Int.random(in: 0..<palette.count, using: &self)])
+        }
+        return String(scalars)
+    }
+
+    /// `whole` cut into consecutive pieces of random sizes, empty pieces included.
+    mutating func chunks(of whole: Data, maximumChunkLength: Int) -> [Data] {
+        var pieces: [Data] = []
+        var start = 0
+        while start < whole.count {
+            let length = Int.random(in: 0...maximumChunkLength, using: &self)
+            let end = min(whole.count, start + length)
+            pieces.append(whole.subdata(in: start..<end))
+            start = end
+        }
+        return pieces
+    }
+}
