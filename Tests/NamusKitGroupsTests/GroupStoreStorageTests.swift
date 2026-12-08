@@ -36,7 +36,7 @@ struct GroupStoreStorageTests {
         let report = try await ada.store.create(named: "Climbing", members: [bob.publicIdentity])
         let name = report.state.id.hexEncodedString()
 
-        #expect(try ada.files.contents(of: "groups") == [name])
+        #expect(try ada.files.contentsOfDirectory(at: "groups") == [name])
         #expect(ada.secrets.load("groups.\(name)") != nil)
         #expect(try ada.files.load("groups/\(name)") != nil)
     }
@@ -83,7 +83,7 @@ struct GroupStoreStorageTests {
 
         #expect(report.isComplete)
         #expect(try await ada.store.groups().isEmpty)
-        #expect(try ada.files.contents(of: "").isEmpty)
+        #expect(try ada.files.contentsOfDirectory(at: "").isEmpty)
         #expect(ada.secrets.load("groups.\(first.state.id.hexEncodedString())") == nil)
         #expect(try await ada.restarted().store.groups().isEmpty)
     }
@@ -152,7 +152,7 @@ struct GroupStoreStorageTests {
         await #expect(throws: SwitchableSecretStore.Unavailable.self) {
             try await store.create(named: "Climbing", members: [bob.publicIdentity])
         }
-        #expect(try ada.files.contents(of: "groups").isEmpty)
+        #expect(try ada.files.contentsOfDirectory(at: "groups").isEmpty)
     }
 
     @Test("The updates stream finishes when the store goes")

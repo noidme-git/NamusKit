@@ -7,7 +7,7 @@ extension GroupStore {
 
     /// The identifiers of the groups the store keeps on file.
     func groupIDs() throws -> [GroupID] {
-        try files.contents(of: namespace).compactMap { try? GroupID(hexEncoded: $0) }
+        try files.contentsOfDirectory(at: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }
 
     /// What reading a group does when saving the keys settling it dropped fails.

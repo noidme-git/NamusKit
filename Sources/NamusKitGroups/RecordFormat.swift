@@ -16,7 +16,7 @@ enum RecordFormat {
     /// What a record's identifier hashes first.
     static let identifierLabel = Data("group-record-id-v1".utf8)
     /// How the fields are laid out.
-    static let fieldFormat = TLVFormat(tag: .leb128, length: .leb128)
+    static let fieldFormat = TLVFormat(tagEncoding: .leb128, lengthPrefix: .leb128)
     /// The length of an Ed25519 signature.
     static let signatureByteCount = 64
     /// The longest record this kit reads, in bytes: room for a creation with the most members.
@@ -280,9 +280,9 @@ enum RecordFormat {
         return .rotateKey(epoch: epoch, commitment: commitment)
     }
 
-    /// `value` as eight big-endian bytes.
-    static func bigEndian<Integer: FixedWidthInteger>(_ value: Integer) -> Data {
-        var writer = ByteWriter(capacity: 8)
+    /// `value` as big-endian bytes: eight for the 64-bit dates and epochs records carry.
+    static func bigEndian<Integer: ExactWidthInteger>(_ value: Integer) -> Data {
+        var writer = ByteWriter(capacity: Integer.bitWidth / 8)
         writer.write(value)
         return writer.data
     }
