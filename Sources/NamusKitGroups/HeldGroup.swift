@@ -94,9 +94,14 @@ struct HeldGroup: Sendable {
 
     /// Notes when the store learned of each rotation in effect; takes the keys that came for rotations now in effect,
     /// when they match their rotation's commitment and the rotation sealed them to `member`; drops the keys of
-    /// rotations not in effect or no longer kept; and keeps waiting the keys whose rotation hasn't joined the history.
+    /// rotations not in effect or no longer kept; and keeps waiting only the keys whose rotation waits in the history.
+    ///
+    /// A key always travels with its rotation, so one whose rotation neither joined nor waits names a rotation that
+    /// doesn't exist, or one the history had no room to keep waiting, which comes again with its key when a member
+    /// sends the history. Dropping it keeps made-up keys from holding the waiting keys' places for good.
     mutating func settleKeys(for member: Fingerprint, retention: KeyRetention, at milliseconds: Int64) {
         keyRing.learn(fold.rotations.keys, at: milliseconds)
+        let waitingIDs = Set(history.pending.map(\.id))
         var stillPending: [EpochKey] = []
         for candidate in keyRing.pending {
             if fold.appliedIDs.contains(candidate.rotation) {
@@ -104,7 +109,7 @@ struct HeldGroup: Sendable {
                    recipients(of: candidate.rotation).contains(member) {
                     keyRing.insert(candidate.key, for: candidate.rotation)
                 }
-            } else if history[candidate.rotation] == nil {
+            } else if waitingIDs.contains(candidate.rotation) {
                 stillPending.append(candidate)
             }
         }

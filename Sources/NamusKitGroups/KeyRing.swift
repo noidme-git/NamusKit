@@ -67,7 +67,8 @@ struct KeyRing: Sendable, Equatable {
     /// The keys of rotations in effect.
     private(set) var keys: [RecordID: SecretKey] = [:]
 
-    /// Keys that came in deliveries and aren't checked yet, oldest first.
+    /// Keys that came in deliveries and aren't checked yet, because their rotation waits for earlier changes, oldest
+    /// first.
     private(set) var pending: [EpochKey] = []
 
     /// When this store learned of each rotation in effect, in milliseconds since 1970 by its own clock.

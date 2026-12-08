@@ -20,8 +20,8 @@ extension GroupStore {
         /// stay. 1 MiB by default.
         public var maximumPendingChangeBytes: Int
 
-        /// The most keys a group keeps waiting for the changes that start their epochs. Past it, new ones go. 64 by
-        /// default.
+        /// The most keys a group keeps waiting for the changes that start their epochs, which wait for earlier changes
+        /// themselves. Past it, new ones go; a key whose change isn't waiting goes too. 64 by default.
         public var maximumPendingKeys: Int
 
         /// Creates limits. A negative number or duration counts as zero.
