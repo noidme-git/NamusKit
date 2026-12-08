@@ -392,18 +392,3 @@ private struct HeldEntitlements {
         }
     }
 }
-
-extension BillingPeriod {
-    /// When a period that starts at `date` ends, in the Gregorian calendar in UTC.
-    func end(from date: Date) -> Date {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
-        let component: Calendar.Component = switch unit {
-        case .day: .day
-        case .week: .weekOfYear
-        case .month: .month
-        case .year: .year
-        }
-        return calendar.date(byAdding: component, value: value, to: date) ?? date
-    }
-}

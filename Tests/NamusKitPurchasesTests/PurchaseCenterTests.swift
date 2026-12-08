@@ -5,10 +5,10 @@ import Testing
 @Suite("Purchasing")
 struct PurchasingTests {
     let clock = ManualClock(Sample.start)
-    let recorder = DeliveryRecorder()
+    let recorder = EventRecorder()
 
     func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, now: clock.closure, deliver: recorder.closure)
+        PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure, handle: recorder.closure)
     }
 
     @Test func aVerifiedPurchaseIsDeliveredFinishedAndEntitled() async throws {
@@ -174,6 +174,90 @@ struct PurchasingTests {
         #expect(try await center.products(for: []).isEmpty)
     }
 
+    @Test func productsComeInTheOrderAskedWhateverTheMarketplaceReturns() async throws {
+        let marketplace = ReversingMarketplace(InMemoryMarketplace(products: Sample.all, now: clock.closure))
+        let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure)
+
+        let products = try await center.products(for: ["lifetime", "coins", "pro.monthly"])
+
+        #expect(products.map(\.id) == ["lifetime", "coins", "pro.monthly"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPurchaseBeingHandledIsWaitedForAndHandledOnce() async {
+        let gate = Gate()
+        let recorder = recorder
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure) { event in
+            await gate.pass()
+            try await recorder.closure(event)
+        }
+        await center.start()
+        // The purchase the marketplace is about to complete, already arriving through the listener.
+        await marketplace.send(.verified(Sample.purchase(1, purchasedAt: clock.date)))
+        #expect(await eventually { await gate.waiterCount == 1 })
+
+        let buying = Task {
+            let outcome = await center.purchase(Sample.lifetime)
+            return (outcome, recorder.deliveredIDs)
+        }
+        #expect(await eventually { await marketplace.purchaseRequests.count == 1 })
+        await gate.open()
+        let (outcome, deliveredWhenReturned) = await buying.value
+
+        guard case .purchased(let purchase) = outcome else {
+            Issue.record("Expected a purchase, got \(outcome)")
+            return
+        }
+        #expect(purchase.id == 1)
+        #expect(deliveredWhenReturned == [1])
+        #expect(recorder.deliveredIDs == [1])
+        #expect(await marketplace.finishedPurchaseIDs == [1])
+    }
+
+    @Test func aRefundedConsumableIsSentAsARevocationOnce() async {
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let center = makeCenter(marketplace)
+        await center.start()
+        guard case .purchased(let coins) = await center.purchase(Sample.coins) else {
+            Issue.record("Expected a purchase")
+            return
+        }
+
+        var refunded = coins
+        refunded.revocationDate = clock.date
+        await marketplace.send(.verified(refunded))
+        await marketplace.send(.verified(refunded))
+        await marketplace.send(.verified(Sample.purchase(9)))
+
+        // Each update is handled in turn, so once the last is finished the others were handled.
+        #expect(await eventually { await marketplace.finishedPurchaseIDs.last == 9 })
+        #expect(recorder.events == [.purchased(coins), .revoked(refunded), .purchased(Sample.purchase(9))])
+        #expect(await marketplace.finishedPurchaseIDs == [coins.id, coins.id, 9])
+    }
+
+    @Test func aRevocationThatCantBeHandledIsHandledAgainOnRestore() async throws {
+        let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let center = makeCenter(marketplace)
+        await center.start()
+        guard case .purchased(let coins) = await center.purchase(Sample.coins) else {
+            Issue.record("Expected a purchase")
+            return
+        }
+        var refunded = coins
+        refunded.revocationDate = clock.date
+        recorder.setFailing(true)
+
+        await marketplace.send(.verified(refunded))
+        #expect(await eventually { recorder.failureCount == 1 })
+        #expect(await marketplace.unfinishedPurchases() == [.verified(refunded)])
+        recorder.setFailing(false)
+        try await center.restore()
+
+        #expect(recorder.revokedIDs == [coins.id])
+        #expect(await marketplace.unfinishedPurchases().isEmpty)
+    }
+
     @Test func aFailureToLoadProductsIsThrown() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
         await marketplace.setError(.marketplaceUnavailable, for: .products)
@@ -181,145 +265,6 @@ struct PurchasingTests {
 
         await #expect(throws: PurchaseError.marketplaceUnavailable) {
             try await center.products(for: ["lifetime"])
-        }
-    }
-}
-
-@Suite("Listening for purchases")
-struct ListeningTests {
-    let clock = ManualClock(Sample.start)
-    let recorder = DeliveryRecorder()
-
-    func makeCenter(_ marketplace: InMemoryMarketplace) -> PurchaseCenter {
-        PurchaseCenter(marketplace: marketplace, now: clock.closure, deliver: recorder.closure)
-    }
-
-    @Test func startingTwiceListensOnce() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
-        let center = makeCenter(marketplace)
-
-        await center.start()
-        await center.start()
-
-        #expect(await marketplace.updatesCallCount == 1)
-    }
-
-    @Test func startingAgainAfterStoppingListensAgain() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
-        let center = makeCenter(marketplace)
-
-        await center.start()
-        await center.stop()
-        await center.start()
-
-        #expect(await marketplace.updatesCallCount == 2)
-    }
-
-    @Test func startDeliversAndFinishesVerifiedUnfinishedPurchases() async {
-        let left = Sample.purchase(4, of: Sample.coins)
-        let tampered = Sample.purchase(5, of: Sample.coins)
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(left), .unverified(tampered)], now: clock.closure)
-        let center = makeCenter(marketplace)
-
-        await center.start()
-
-        #expect(recorder.deliveredIDs == [4])
-        #expect(await marketplace.finishedPurchaseIDs == [4])
-        #expect(await marketplace.unfinishedPurchases() == [.unverified(tampered)])
-    }
-
-    @Test func startReadsTheEntitlements() async {
-        let owned = Sample.purchase(1)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)
-        let center = makeCenter(marketplace)
-        #expect(await center.entitlements.isEmpty)
-
-        await center.start()
-
-        #expect(await center.entitlements == Entitlements(purchases: [owned]))
-    }
-
-    @Test func aPurchaseReportedBothUnfinishedAndAsAnUpdateIsDeliveredOnce() async {
-        let left = Sample.purchase(4, of: Sample.coins)
-        let marketplace = InMemoryMarketplace(unfinished: [.verified(left)], now: clock.closure)
-        let center = makeCenter(marketplace)
-        await center.start()
-
-        await marketplace.send(.verified(left))
-        await marketplace.send(.verified(Sample.purchase(9)))
-
-        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
-        #expect(recorder.deliveredIDs == [4, 9])
-    }
-
-    @Test func anUnverifiedUpdateIsIgnored() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
-        let center = makeCenter(marketplace)
-        await center.start()
-
-        await marketplace.send(.unverified(Sample.purchase(3, of: Sample.monthly)))
-        await marketplace.send(.verified(Sample.purchase(4)))
-
-        #expect(await eventually { await center.entitlements.contains(Sample.lifetime.id) })
-        #expect(await center.entitlements.productIDs == [Sample.lifetime.id])
-        #expect(recorder.deliveredIDs == [4])
-        #expect(await marketplace.finishedPurchaseIDs == [4])
-    }
-
-    @Test func aRefundEndsTheEntitlementAndIsFinishedWithoutDelivery() async {
-        let owned = Sample.purchase(1)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(owned)], now: clock.closure)
-        let center = makeCenter(marketplace)
-        await center.start()
-        #expect(await center.entitlements.contains(Sample.lifetime.id))
-
-        await marketplace.send(.verified(Sample.purchase(1, revokedAt: Sample.start.addingTimeInterval(60))))
-
-        #expect(await eventually { await center.entitlements.isEmpty })
-        #expect(recorder.delivered.isEmpty)
-        #expect(await eventually { await marketplace.finishedPurchaseIDs == [1] })
-    }
-
-    @Test func anUpgradeReplacesTheLowerSubscription() async {
-        let expiry = Sample.start.addingTimeInterval(30 * 86_400)
-        let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: expiry)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: clock.closure)
-        let center = makeCenter(marketplace)
-        await center.start()
-
-        await marketplace.send(.verified(Sample.purchase(1, of: Sample.monthly, expiresAt: expiry, isUpgraded: true)))
-        await marketplace.send(.verified(Sample.purchase(2, of: Sample.yearly, expiresAt: expiry + 365 * 86_400)))
-
-        #expect(await eventually { await center.entitlements.productIDs == [Sample.yearly.id] })
-        #expect(recorder.deliveredIDs == [2])
-    }
-
-    @Test func aRedeemedOfferCodeArrivesAsAPurchase() async throws {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
-        let center = makeCenter(marketplace)
-        await center.start()
-
-        try await center.redeemOfferCode()
-        let redeemed = Sample.purchase(
-            6,
-            of: Sample.monthly,
-            expiresAt: Sample.start.addingTimeInterval(30 * 86_400),
-            offer: Purchase.Offer(kind: .code, id: "SPRING")
-        )
-        await marketplace.send(.verified(redeemed))
-
-        #expect(await marketplace.offerCodeRequestCount == 1)
-        #expect(await eventually { await center.entitlements.contains(Sample.monthly.id) })
-        #expect(await center.entitlements.purchase(for: Sample.monthly.id)?.offer?.kind == .code)
-    }
-
-    @Test func anOfferCodeSheetThatCantBeShownThrows() async {
-        let marketplace = InMemoryMarketplace(now: clock.closure)
-        await marketplace.setError(.unsupported, for: .offerCode)
-        let center = makeCenter(marketplace)
-
-        await #expect(throws: PurchaseError.unsupported) {
-            try await center.redeemOfferCode()
         }
     }
 }

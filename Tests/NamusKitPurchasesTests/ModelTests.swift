@@ -44,29 +44,53 @@ struct EntitlementsTests {
         #expect(Entitlements(purchases: [later, earlier]).purchase(for: Sample.lifetime.id) == later)
     }
 
-    @Test func noneIsEmpty() {
+    @Test func emptyIsEmpty() {
         #expect(Entitlements.empty.isEmpty)
         #expect(Entitlements.empty.productIDs.isEmpty)
         #expect(!Entitlements(purchases: [Sample.purchase(1)]).isEmpty)
     }
 
-    @Test func onlyPurchasesThatStillStandGrantAccess() {
-        #expect(Sample.purchase(1).grantsAccess(at: now))
-        #expect(Sample.purchase(1, of: Sample.monthly, expiresAt: now + 1).grantsAccess(at: now))
-        #expect(!Sample.purchase(1, of: Sample.monthly, expiresAt: now).grantsAccess(at: now))
-        #expect(!Sample.purchase(1, revokedAt: now - 1).grantsAccess(at: now))
-        #expect(!Sample.purchase(1, of: Sample.monthly, expiresAt: now + 1, isUpgraded: true).grantsAccess(at: now))
-        #expect(!Sample.purchase(1, of: Sample.coins).grantsAccess(at: now))
-    }
-
-    @Test func filteringDropsWhatExpiredSince() {
+    @Test func purchasesThatNeverGrantAreLeftOut() {
         let entitlements = Entitlements(purchases: [
-            Sample.purchase(1),
-            Sample.purchase(2, of: Sample.monthly, expiresAt: now + 60)
+            Sample.purchase(1, of: Sample.coins),
+            Sample.purchase(2, revokedAt: now - 1),
+            Sample.purchase(3, of: Sample.monthly, expiresAt: now + 1, isUpgraded: true),
+            Sample.purchase(4, of: Sample.yearly, expiresAt: now - 1)
         ])
 
-        #expect(entitlements.filtered(at: now).productIDs == [Sample.lifetime.id, Sample.monthly.id])
-        #expect(entitlements.filtered(at: now + 60).productIDs == [Sample.lifetime.id])
+        // An expiration date is taken as it is: the marketplace reported the yearly subscription, as in a grace period.
+        #expect(entitlements.productIDs == [Sample.yearly.id])
+    }
+
+    @Test func nonRenewingPurchasesAreKeptApartAndStacked() {
+        let earlier = Sample.purchase(5, of: Sample.seasonPass, purchasedAt: now - 86_400)
+        let later = Sample.purchase(2, of: Sample.seasonPass, purchasedAt: now)
+        let refunded = Sample.purchase(7, of: Sample.seasonPass, purchasedAt: now, revokedAt: now)
+        let entitlements = Entitlements(purchases: [later, Sample.purchase(1), refunded, earlier, later])
+
+        #expect(entitlements.nonRenewingPurchases == [earlier, later])
+        #expect(!entitlements.contains(Sample.seasonPass.id))
+        #expect(entitlements.productIDs == [Sample.lifetime.id])
+        #expect(!Entitlements(purchases: [earlier]).isEmpty)
+    }
+
+    @Test func onlySubscriptionsRunningAtTheReadExpireByTheClock() {
+        let readDate = now
+        let entitlements = Entitlements(purchases: [
+            Sample.purchase(1),
+            Sample.purchase(2, of: Sample.monthly, expiresAt: now + 60),
+            Sample.purchase(3, of: Sample.yearly, expiresAt: now - 60),
+            Sample.purchase(4, of: Sample.seasonPass)
+        ])
+
+        let soon = entitlements.removingExpired(readAt: readDate, at: now + 59)
+        let later = entitlements.removingExpired(readAt: readDate, at: now + 60)
+
+        #expect(soon.productIDs == [Sample.lifetime.id, Sample.monthly.id, Sample.yearly.id])
+        #expect(later.productIDs == [Sample.lifetime.id, Sample.yearly.id])
+        #expect(later.nonRenewingPurchases.map(\.id) == [4])
+        #expect(entitlements.nextExpiration(after: readDate) == now + 60)
+        #expect(entitlements.nextExpiration(after: now + 60) == nil)
     }
 }
 
@@ -149,6 +173,7 @@ struct ErrorAndLogTests {
     @Test(arguments: [
         (PurchaseError.networkUnavailable, true),
         (.marketplaceUnavailable, true),
+        (.unsupported, false),
         (.cancelled, false),
         (.verificationFailed, false),
         (.paymentsNotAllowed, false),
@@ -166,7 +191,8 @@ struct ErrorAndLogTests {
 
     @Test func logsRedactPurchaseIdentifiers() async {
         let sink = InMemoryLogSink()
-        let log = Log(category: "app", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data([1, 2, 3])))
+        let redactor = Redactor(salt: Data(repeating: 7, count: 16))
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor)
         let marketplace = InMemoryMarketplace()
         let center = PurchaseCenter(marketplace: marketplace, log: log)
         await center.start()
@@ -272,6 +298,45 @@ struct InMemoryMarketplaceTests {
         await marketplace.setError(nil, for: .sync)
         try await marketplace.sync()
         #expect(await marketplace.syncCount == 3)
+    }
+
+    @Test func anExpiredSubscriptionLeavesUnlessInAGracePeriod() async {
+        let clock = ManualClock(Sample.start)
+        let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start + 60)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: clock.closure)
+        #expect(await marketplace.currentEntitlements() == [.verified(monthly)])
+
+        clock.advance(by: 60)
+        #expect(await marketplace.currentEntitlements().isEmpty)
+
+        await marketplace.setInGracePeriod(true, productID: Sample.monthly.id)
+        #expect(await marketplace.currentEntitlements() == [.verified(monthly)])
+    }
+
+    @Test func everyNonRenewingPurchaseIsACurrentEntitlement() async {
+        let first = Sample.purchase(1, of: Sample.seasonPass)
+        let second = Sample.purchase(2, of: Sample.seasonPass)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(first)])
+
+        await marketplace.send(.verified(second))
+        #expect(await marketplace.currentEntitlements() == [.verified(first), .verified(second)])
+
+        await marketplace.send(.verified(Sample.purchase(1, of: Sample.seasonPass, revokedAt: Sample.start)))
+        #expect(await marketplace.currentEntitlements() == [.verified(second)])
+    }
+
+    @Test func aHeldCallReturnsItsAnswerWhenReleased() async {
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(Sample.purchase(1))])
+        await marketplace.hold(.entitlements)
+
+        let held = Task { await marketplace.currentEntitlements() }
+        #expect(await eventually { await marketplace.heldCallCount(of: .entitlements) == 1 })
+        await marketplace.send(.verified(Sample.purchase(1, revokedAt: Sample.start)))
+        #expect(await marketplace.currentEntitlements().isEmpty)
+
+        await marketplace.release(.entitlements)
+        #expect(await held.value == [.verified(Sample.purchase(1))])
+        #expect(await marketplace.heldCallCount(of: .entitlements) == 0)
     }
 
     @Test(arguments: [(1, BillingPeriod.Unit.week, 7.0), (3, .day, 3.0), (1, .year, 365.0)])
