@@ -80,14 +80,16 @@ public final class MuteList: Sendable {
     /// When the mute on `thread` ends: `Date.distantFuture` when it lasts until it's unmuted, and nil when the thread
     /// isn't muted.
     public func muteEnd(for thread: String) -> Date? {
-        let entryKey = entryKey(for: ThreadDigest(thread))
+        let digest = ThreadDigest(thread)
+        let entryKey = entryKey(for: digest)
         guard let end = loadEnd(entryKey) else { return nil }
         guard end <= now() else { return end }
-        // Ended: tidy it away, unless it was muted again meanwhile. The index keeps its digest until the next change,
-        // which drops it.
+        // Ended: tidy it away, unless it was muted again meanwhile. It was read, so the store can be read now, and
+        // the index can be changed without losing the others.
         indexLock.withLock { _ in
             if let current = loadEnd(entryKey), current <= now() {
                 store.remove(entryKey)
+                changeIndex { $0.remove(digest) }
             }
         }
         return nil
@@ -126,20 +128,29 @@ public final class MuteList: Sendable {
         "\(key).\(digest.hex)"
     }
 
-    /// Changes the index and saves it, leaving out threads whose mute is gone. Call it holding the index lock.
+    /// Changes the index and saves it. Call it holding the index lock.
+    ///
+    /// The index only lets ``removeAll()`` find every mute: a store that reads as empty can lose digests from it, but
+    /// never a mute.
     private func changeIndex(_ change: (inout Set<ThreadDigest>) -> Void) {
-        var index = loadIndex()
+        let saved = store.load(indexKey)
+        var index = saved.map(Self.digests) ?? []
         change(&index)
-        index = index.filter { store.load(entryKey(for: $0)) != nil }
-        if index.isEmpty {
-            store.remove(indexKey)
-        } else {
+        if !index.isEmpty {
             store.save(Data(index.sorted().flatMap(\.bytes)), to: indexKey)
+        } else if saved != nil {
+            // Only an index that was read is removed: one the store hid stays.
+            store.remove(indexKey)
         }
     }
 
     private func loadIndex() -> Set<ThreadDigest> {
-        guard let data = store.load(indexKey), data.count.isMultiple(of: ThreadDigest.byteCount) else { return [] }
+        store.load(indexKey).map(Self.digests) ?? []
+    }
+
+    /// The digests saved in an index; none when the data isn't an index.
+    private static func digests(in data: Data) -> Set<ThreadDigest> {
+        guard data.count.isMultiple(of: ThreadDigest.byteCount) else { return [] }
         let bytes = Array(data)
         return Set(stride(from: 0, to: bytes.count, by: ThreadDigest.byteCount).map { start in
             ThreadDigest(bytes: Array(bytes[start ..< start + ThreadDigest.byteCount]))
