@@ -46,7 +46,7 @@ struct MuteListTests {
         try mutes.mute("chat-7", until: date.now)
 
         #expect(!mutes.isMuted("chat-7"))
-        #expect(try store.contents(of: "notification-mutes").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "notification-mutes").isEmpty)
     }
 
     @Test func mutingAgainMovesTheEnd() throws {
@@ -90,7 +90,7 @@ struct MuteListTests {
 
         try mutes.mute("chat-with-sam")
 
-        let names = try store.contents(of: "notification-mutes")
+        let names = try store.contentsOfDirectory(at: "notification-mutes")
         #expect(names.count == 1)
         #expect(names.allSatisfy { !$0.contains("sam") && $0.count == 32 })
     }
@@ -101,7 +101,7 @@ struct MuteListTests {
         try mutes.mute("chat-1")
         try mutes.mute("chat-2")
 
-        #expect(try store.contents(of: "settings/mutes").count == 2)
+        #expect(try store.contentsOfDirectory(at: "settings/mutes").count == 2)
         #expect(try store.load(mutes.path(for: "chat-1")) == MuteList.encode(.distantFuture))
     }
 
@@ -121,7 +121,7 @@ struct MuteListTests {
         for thread in ["chat-1", "chat-2", "chat-3"] {
             #expect(!serviceExtension.isMuted(thread))
         }
-        #expect(try store.contents(of: "").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "").isEmpty)
     }
 
     @Test func savedDataThatIsntAMuteMutesNothing() throws {
@@ -164,7 +164,7 @@ struct MuteListTests {
 
         #expect(!mutes.isMuted("chat-1"))
         #expect(!mutes.isMuted("chat-2"))
-        #expect(try store.contents(of: "").isEmpty)
+        #expect(try store.contentsOfDirectory(at: "").isEmpty)
     }
 
     @Test func theWipeStepRemovesEveryMute() async throws {
@@ -190,7 +190,7 @@ struct MuteListTests {
 
         let report = await wipe.run()
 
-        #expect(report.failures.map(\.step) == ["notification-mutes"])
+        #expect(report.failures.map(\.stepID) == ["notification-mutes"])
         #expect(wipe.isPending)
     }
 
@@ -203,7 +203,7 @@ struct MuteListTests {
         #expect(!mutes.isMuted("chat-1"))
 
         #expect(try store.load(mutes.path(for: "chat-1")) == nil)
-        #expect(try store.contents(of: "notification-mutes").count == 1)
+        #expect(try store.contentsOfDirectory(at: "notification-mutes").count == 1)
         #expect(mutes.isMuted("chat-2"))
     }
 }
@@ -211,22 +211,22 @@ struct MuteListTests {
 /// A file store that can't be read or written, as one protected until the first unlock is before it.
 private struct UnreadableFileStore: FileStore {
     func load(_ path: String) throws -> Data? {
-        throw CoreError.locked
+        throw CoreError.deviceLocked
     }
 
     func save(_ data: Data, to path: String) throws {
-        throw CoreError.locked
+        throw CoreError.deviceLocked
     }
 
     func remove(_ path: String) throws {
-        throw CoreError.locked
+        throw CoreError.deviceLocked
     }
 
-    func contents(of path: String) throws -> [String] {
-        throw CoreError.locked
+    func contentsOfDirectory(at path: String) throws -> [String] {
+        throw CoreError.deviceLocked
     }
 
     func removeAll() throws {
-        throw CoreError.locked
+        throw CoreError.deviceLocked
     }
 }

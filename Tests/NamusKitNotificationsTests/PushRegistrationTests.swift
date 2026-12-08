@@ -246,7 +246,7 @@ struct PushRegistrationTests {
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
 
         let failed = await wipe.run()
-        #expect(failed.failures.map(\.step) == ["push-registration"])
+        #expect(failed.failures.map(\.stepID) == ["push-registration"])
         #expect(wipe.isPending)
         #expect(await registration.deviceToken == tokenHex)
 
