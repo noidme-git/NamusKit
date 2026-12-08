@@ -16,6 +16,12 @@ let package = Package(
         .library(name: "NamusKitSync", targets: ["NamusKitSync"]),
         .library(name: "NamusKitAI", targets: ["NamusKitAI"]),
         .library(name: "NamusKitUI", targets: ["NamusKitUI"]),
+        .library(name: "NamusKitTesting", targets: ["NamusKitTesting"]),
+        .library(name: "NamusKitMessaging", targets: ["NamusKitMessaging"]),
+        .library(name: "NamusKitMesh", targets: ["NamusKitMesh"]),
+        .library(name: "NamusKitMedia", targets: ["NamusKitMedia"]),
+        .library(name: "NamusKitCalls", targets: ["NamusKitCalls"]),
+        .library(name: "NamusKitPurchases", targets: ["NamusKitPurchases"]),
     ],
     targets: [
         // Base layer
@@ -31,6 +37,13 @@ let package = Package(
         // Design layer: depends on nothing but Apple's frameworks
         .target(name: "NamusKitUI"),
 
+        // Wave 3
+        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI"]),
+        .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
+        .target(name: "NamusKitMesh", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
+        .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
+        .target(name: "NamusKitCalls", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
@@ -38,6 +51,12 @@ let package = Package(
         .testTarget(name: "NamusKitSyncTests", dependencies: ["NamusKitSync"]),
         .testTarget(name: "NamusKitAITests", dependencies: ["NamusKitAI", "NamusKitCore"]),
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI"]),
+        .testTarget(name: "NamusKitTestingTests", dependencies: ["NamusKitTesting"]),
+        .testTarget(name: "NamusKitMessagingTests", dependencies: ["NamusKitMessaging"]),
+        .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh"]),
+        .testTarget(name: "NamusKitMediaTests", dependencies: ["NamusKitMedia"]),
+        .testTarget(name: "NamusKitCallsTests", dependencies: ["NamusKitCalls"]),
+        .testTarget(name: "NamusKitPurchasesTests", dependencies: ["NamusKitPurchases"]),
     ],
     swiftLanguageModes: [.v6]
 )
