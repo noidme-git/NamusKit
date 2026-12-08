@@ -135,11 +135,11 @@ final class StubURLProtocol: URLProtocol {
         servers.withLock { $0[server.host] = server }
     }
 
-    override class func canInit(with request: URLRequest) -> Bool {
+    override static func canInit(with request: URLRequest) -> Bool {
         true
     }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest {
         request
     }
 
@@ -151,7 +151,8 @@ final class StubURLProtocol: URLProtocol {
         }
         switch server.reply(to: seen) {
         case .status(let code, let headers, let body):
-            guard let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers) else {
+            let response = HTTPURLResponse(url: url, statusCode: code, httpVersion: "HTTP/1.1", headerFields: headers)
+            guard let response else {
                 client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
                 return
             }

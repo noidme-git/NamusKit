@@ -75,6 +75,8 @@ final class ManualClock: Clock {
         var watchers: [Watcher] = []
     }
 
+    private typealias Resumption = CheckedContinuation<Void, Never>
+
     private let state = Mutex(State())
 
     var now: TestInstant {
@@ -97,7 +99,7 @@ final class ManualClock: Clock {
         }
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                let (outcome, ready) = state.withLock { state -> (Result<Void, any Error>?, [CheckedContinuation<Void, Never>]) in
+                let (outcome, ready) = state.withLock { state -> (Result<Void, any Error>?, [Resumption]) in
                     if Task.isCancelled {
                         return (.failure(CancellationError()), [])
                     }

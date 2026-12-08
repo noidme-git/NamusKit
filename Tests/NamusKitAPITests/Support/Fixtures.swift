@@ -22,6 +22,32 @@ extension Endpoint where Response == Profile {
     }
 }
 
+/// The sample profile as a server sends it.
+let profileJSON = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
+
+/// A client of `server`. Retries have no jitter, so their waits are exact, and there's no timeout unless a test sets
+/// one, since an immediate clock would end it at once.
+func makeClient(
+    _ server: StubServer,
+    retryPolicy: RetryPolicy = RetryPolicy(jitter: 0),
+    timeout: Duration? = nil,
+    middleware: [any Middleware] = [],
+    writeBudget: WriteBudget? = nil,
+    clock: some Clock<Duration> = ImmediateClock(),
+    logSink: (any LogSink)? = nil
+) -> APIClient {
+    APIClient(
+        baseURL: server.baseURL,
+        route: server.route(),
+        middleware: middleware,
+        retryPolicy: retryPolicy,
+        timeout: timeout,
+        writeBudget: writeBudget,
+        clock: clock,
+        logSink: logSink
+    )
+}
+
 /// An error for test closures to throw.
 struct TestFailure: Error {}
 

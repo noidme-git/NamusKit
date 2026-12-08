@@ -77,7 +77,7 @@ struct RetryPolicyTests {
     /// Failures likely to pass, after which the server may have acted on the request.
     static let passingFailures: [APIError] = [
         status(500), status(502), status(503), status(504), .timedOut,
-        .connectionFailed(URLError(.networkConnectionLost)), .connectionFailed(URLError(.badServerResponse)),
+        .connectionFailed(URLError(.networkConnectionLost)), .connectionFailed(URLError(.badServerResponse))
     ]
 
     /// Failures that prove the server didn't act on the request.
@@ -85,7 +85,7 @@ struct RetryPolicyTests {
         status(408), status(429),
         .connectionFailed(URLError(.cannotFindHost)), .connectionFailed(URLError(.dnsLookupFailed)),
         .connectionFailed(URLError(.cannotConnectToHost)), .connectionFailed(URLError(.notConnectedToInternet)),
-        .connectionFailed(URLError(.secureConnectionFailed)),
+        .connectionFailed(URLError(.secureConnectionFailed))
     ]
 
     /// Failures that would only happen again.
@@ -94,7 +94,7 @@ struct RetryPolicyTests {
         .invalidURL, .encodingFailed(TestFailure()), .authenticationFailed(TestFailure()), .routeUnavailable,
         .decodingFailed(TestFailure()), .cancelled,
         .connectionFailed(URLError(.appTransportSecurityRequiresSecureConnection)),
-        .connectionFailed(URLError(.serverCertificateUntrusted)), .connectionFailed(URLError(.dataNotAllowed)),
+        .connectionFailed(URLError(.serverCertificateUntrusted)), .connectionFailed(URLError(.dataNotAllowed))
     ]
 
     @Test(arguments: passingFailures + failuresBeforeTheServerActed)
@@ -134,7 +134,8 @@ struct RetryPolicyTests {
     }
 
     @Test func aRetryAfterDateIsMeasuredOnTheServersClock() {
-        let failure = Self.status(503, retryAfter: "Wed, 21 Oct 2015 07:28:30 GMT", headers: ["Date": "Wed, 21 Oct 2015 07:28:00 GMT"])
+        let serverNow = ["Date": "Wed, 21 Oct 2015 07:28:00 GMT"]
+        let failure = Self.status(503, retryAfter: "Wed, 21 Oct 2015 07:28:30 GMT", headers: serverNow)
         #expect(wait(after: failure) == 30_000)
     }
 
@@ -146,7 +147,8 @@ struct RetryPolicyTests {
     }
 
     @Test func aRetryAfterDateInThePastAddsNoWait() {
-        let failure = Self.status(503, retryAfter: "Wed, 21 Oct 2015 07:00:00 GMT", headers: ["Date": "Wed, 21 Oct 2015 07:28:00 GMT"])
+        let serverNow = ["Date": "Wed, 21 Oct 2015 07:28:00 GMT"]
+        let failure = Self.status(503, retryAfter: "Wed, 21 Oct 2015 07:00:00 GMT", headers: serverNow)
         #expect(wait(after: failure) == 500)
     }
 

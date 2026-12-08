@@ -7,11 +7,11 @@ struct RequestBodyTests {
         let body = RequestBody.form([
             URLQueryItem(name: "name", value: "Zoë Smith"),
             URLQueryItem(name: "note", value: "a+b&c=d*~"),
-            URLQueryItem(name: "empty", value: nil),
+            URLQueryItem(name: "empty", value: nil)
         ])
         let encoded = try body.encode()
         #expect(body.contentType == "application/x-www-form-urlencoded")
-        #expect(String(decoding: encoded, as: UTF8.self) == "name=Zo%C3%AB+Smith&note=a%2Bb%26c%3Dd*%7E&empty=")
+        #expect(String(bytes: encoded, encoding: .utf8) == "name=Zo%C3%AB+Smith&note=a%2Bb%26c%3Dd*%7E&empty=")
     }
 
     @Test func bytesAreSentAsTheyAre() throws {
@@ -30,7 +30,7 @@ struct RequestBodyTests {
         let body = RequestBody.json(Item(displayName: "A"), encoder: encoder)
         let encoded = try body.encode()
         #expect(body.contentType == "application/json")
-        #expect(String(decoding: encoded, as: UTF8.self) == #"{"display_name":"A"}"#)
+        #expect(String(bytes: encoded, encoding: .utf8) == #"{"display_name":"A"}"#)
     }
 
     @Test func aBodyIsMadeEachTimeItsEncoded() throws {

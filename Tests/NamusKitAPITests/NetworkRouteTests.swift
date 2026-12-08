@@ -72,7 +72,8 @@ struct RedirectGuardTests {
     }
 
     @Test func aRedirectWithinTheOriginKeepsItsCredentials() throws {
-        let followed = try #require(try redirect(from: "https://api.example.com/v1/a", to: "https://API.example.com:443/v1/b"))
+        let target = "https://API.example.com:443/v1/b"
+        let followed = try #require(try redirect(from: "https://api.example.com/v1/a", to: target))
         #expect(followed.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
         #expect(followed.value(forHTTPHeaderField: "Cookie") == "session=1")
     }

@@ -9,7 +9,8 @@ struct APIErrorTests {
     }
 
     @Test func retryAfterIsReadFromTheAnswer() {
-        #expect(APIError.unacceptableStatus(makeResponse(429, headers: ["Retry-After": "12"]), body: Data()).retryAfter == .seconds(12))
+        let asked = APIError.unacceptableStatus(makeResponse(429, headers: ["Retry-After": "12"]), body: Data())
+        #expect(asked.retryAfter == .seconds(12))
         #expect(APIError.unacceptableStatus(makeResponse(429), body: Data()).retryAfter == nil)
         #expect(APIError.cancelled.retryAfter == nil)
     }
@@ -20,7 +21,7 @@ struct APIErrorTests {
         (CancellationError(), .cancelled),
         (URLError(.cannotConnectToHost), .connectionFailed(.cannotConnectToHost)),
         (URLError(.networkConnectionLost), .connectionFailed(.networkConnectionLost)),
-        (TestFailure(), .connectionFailed(.unknown)),
+        (TestFailure(), .connectionFailed(.unknown))
     ]
 
     @Test(arguments: transferFailures)
@@ -33,6 +34,7 @@ struct APIErrorTests {
         let failure = APIError.unacceptableStatus(makeResponse(500, headers: ["X-User": "someone"]), body: body)
         #expect(failure.logDescription == "status 500")
         #expect(APIError.decodingFailed(TestFailure()).logDescription == "decoding failed")
-        #expect(APIError.connectionFailed(URLError(.cannotFindHost)).logDescription == "connection failed (URLError -1003)")
+        let unreachable = APIError.connectionFailed(URLError(.cannotFindHost))
+        #expect(unreachable.logDescription == "connection failed (URLError -1003)")
     }
 }

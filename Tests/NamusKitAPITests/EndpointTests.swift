@@ -2,22 +2,43 @@ import Foundation
 import Testing
 @testable import NamusKitAPI
 
+/// A base URL, a path under it, and the URL they make.
+struct PathExample: Sendable, CustomTestStringConvertible {
+    let base: String
+    let path: String
+    let url: String
+
+    var testDescription: String {
+        "\"\(path)\" under \(base)"
+    }
+}
+
 struct EndpointTests {
     let base = URL(string: "https://api.example.com/v1/") ?? URL(filePath: "/")
 
     // MARK: The URL
 
-    @Test(arguments: [
-        (base: "https://api.example.com/v1", path: "users", url: "https://api.example.com/v1/users"),
-        (base: "https://api.example.com/v1/", path: "users", url: "https://api.example.com/v1/users"),
-        (base: "https://api.example.com", path: "users/42", url: "https://api.example.com/users/42"),
-        (base: "https://api.example.com/v1/", path: "/users", url: "https://api.example.com/v1/users"),
-        (base: "https://api.example.com/v1/", path: "", url: "https://api.example.com/v1/"),
-        (base: "https://api.example.com/v1", path: "users/", url: "https://api.example.com/v1/users/"),
-        (base: "https://api.example.com:8443/v1#top", path: "users", url: "https://api.example.com:8443/v1/users"),
-        (base: "http://localhost:8080", path: ".well-known/a..b/...", url: "http://localhost:8080/.well-known/a..b/..."),
-    ])
-    func thePathGoesUnderTheBaseURLsPath(example: (base: String, path: String, url: String)) throws {
+    static let pathExamples = [
+        PathExample(base: "https://api.example.com/v1", path: "users", url: "https://api.example.com/v1/users"),
+        PathExample(base: "https://api.example.com/v1/", path: "users", url: "https://api.example.com/v1/users"),
+        PathExample(base: "https://api.example.com", path: "users/42", url: "https://api.example.com/users/42"),
+        PathExample(base: "https://api.example.com/v1/", path: "/users", url: "https://api.example.com/v1/users"),
+        PathExample(base: "https://api.example.com/v1/", path: "", url: "https://api.example.com/v1/"),
+        PathExample(base: "https://api.example.com/v1", path: "users/", url: "https://api.example.com/v1/users/"),
+        PathExample(
+            base: "https://api.example.com:8443/v1#top",
+            path: "users",
+            url: "https://api.example.com:8443/v1/users"
+        ),
+        PathExample(
+            base: "http://localhost:8080",
+            path: ".well-known/a..b/...",
+            url: "http://localhost:8080/.well-known/a..b/..."
+        )
+    ]
+
+    @Test(arguments: pathExamples)
+    func thePathGoesUnderTheBaseURLsPath(example: PathExample) throws {
         let base = try #require(URL(string: example.base))
         let url = try Endpoint<Void>(path: example.path).url(relativeTo: base)
         #expect(url.absoluteString == example.url)
@@ -50,7 +71,7 @@ struct EndpointTests {
     @Test func queryValuesArriveAsWritten() throws {
         let endpoint = Endpoint<Void>(path: "search", query: [
             URLQueryItem(name: "q", value: "a+b & c=d"),
-            URLQueryItem(name: "tag", value: "zoë/2"),
+            URLQueryItem(name: "tag", value: "zoë/2")
         ])
         let url = try endpoint.url(relativeTo: base)
         #expect(url.query(percentEncoded: true) == "q=a%2Bb%20%26%20c%3Dd&tag=zo%C3%AB%2F2")
@@ -63,7 +84,7 @@ struct EndpointTests {
             URLQueryItem(name: "b", value: "2"),
             URLQueryItem(name: "a", value: "1"),
             URLQueryItem(name: "flag", value: nil),
-            URLQueryItem(name: "b", value: "3"),
+            URLQueryItem(name: "b", value: "3")
         ])
         #expect(try endpoint.url(relativeTo: base).query(percentEncoded: true) == "b=2&a=1&flag&b=3")
     }
@@ -71,15 +92,17 @@ struct EndpointTests {
     @Test func theBaseURLsOwnQueryComesFirst() throws {
         let base = try #require(URL(string: "https://api.example.com/v1/?key=abc"))
         let withItems = Endpoint<Void>(path: "items", query: [URLQueryItem(name: "page", value: "2")])
+        let withoutItems = Endpoint<Void>(path: "items")
         #expect(try withItems.url(relativeTo: base).absoluteString == "https://api.example.com/v1/items?key=abc&page=2")
-        #expect(try Endpoint<Void>(path: "items").url(relativeTo: base).absoluteString == "https://api.example.com/v1/items?key=abc")
+        #expect(try withoutItems.url(relativeTo: base).absoluteString == "https://api.example.com/v1/items?key=abc")
     }
 
     // MARK: The request
 
     @Test func theRequestCarriesTheMethodHeadersAndBody() throws {
         let profile = Profile(id: "42", name: "Zoë")
-        let endpoint = Endpoint<Void>(method: .post, path: "profiles", headers: ["X-Trace": "abc"], body: .json(profile))
+        let headers = ["X-Trace": "abc"]
+        let endpoint = Endpoint<Void>(method: .post, path: "profiles", headers: headers, body: .json(profile))
         let request = try endpoint.request(relativeTo: base)
         #expect(request.httpMethod == "POST")
         #expect(request.value(forHTTPHeaderField: "x-trace") == "abc")
@@ -95,7 +118,8 @@ struct EndpointTests {
             headers: ["content-type": "application/vnd.api+json"],
             body: .json(["count": 1])
         )
-        #expect(try endpoint.request(relativeTo: base).value(forHTTPHeaderField: "Content-Type") == "application/vnd.api+json")
+        let request = try endpoint.request(relativeTo: base)
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/vnd.api+json")
     }
 
     @Test func aBodyThatCantBeEncodedFailsBeforeAnythingIsSent() {
@@ -116,7 +140,8 @@ struct EndpointTests {
 
     @Test func aDecodableResponseIsReadAsJSON() throws {
         let body = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
-        #expect(try Endpoint<Profile>.profile(id: "42").decode(body, makeResponse(200)) == Profile(id: "42", name: "Zoë"))
+        let profile = try Endpoint<Profile>.profile(id: "42").decode(body, makeResponse(200))
+        #expect(profile == Profile(id: "42", name: "Zoë"))
     }
 
     @Test func aDataResponseIsTheBodyAsItCame() throws {
@@ -144,6 +169,7 @@ struct EndpointTests {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let endpoint = Endpoint<Item>(path: "items/1", decoder: decoder)
-        #expect(try endpoint.decode(Data(#"{"display_name":"A"}"#.utf8), makeResponse(200)) == Item(displayName: "A"))
+        let item = try endpoint.decode(Data(#"{"display_name":"A"}"#.utf8), makeResponse(200))
+        #expect(item == Item(displayName: "A"))
     }
 }

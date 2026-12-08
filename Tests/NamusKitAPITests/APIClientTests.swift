@@ -1,39 +1,12 @@
 import Foundation
-import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
+/// Sending requests, reading answers, routes, middleware and logs.
 @Suite(.tags(.networking), .timeLimit(.minutes(1)))
 struct APIClientTests {
-    /// A client of `server`. Retries have no jitter, so their waits are exact, and there's no timeout unless a test
-    /// sets one, since an immediate clock would end it at once.
-    func makeClient(
-        _ server: StubServer,
-        retryPolicy: RetryPolicy = RetryPolicy(jitter: 0),
-        timeout: Duration? = nil,
-        middleware: [any Middleware] = [],
-        writeBudget: WriteBudget? = nil,
-        clock: some Clock<Duration> = ImmediateClock(),
-        logSink: (any LogSink)? = nil
-    ) -> APIClient {
-        APIClient(
-            baseURL: server.baseURL,
-            route: server.route(),
-            middleware: middleware,
-            retryPolicy: retryPolicy,
-            timeout: timeout,
-            writeBudget: writeBudget,
-            clock: clock,
-            logSink: logSink
-        )
-    }
-
-    static let profileJSON = Data(#"{"id":"42","name":"Zoë"}"#.utf8)
-
-    // MARK: Sending and reading
-
     @Test func aGetIsSentAndItsAnswerDecoded() async throws {
-        let server = StubServer([.status(200, headers: ["Content-Type": "application/json"], body: Self.profileJSON)])
+        let server = StubServer([.status(200, headers: ["Content-Type": "application/json"], body: profileJSON)])
         let profile = try await makeClient(server).send(.profile(id: "42"))
         #expect(profile == Profile(id: "42", name: "Zoë"))
         let request = try #require(server.requests.first)
@@ -94,11 +67,66 @@ struct APIClientTests {
         #expect(server.requests.isEmpty)
     }
 
-    // MARK: Retries
+    @Test func aRouteThatIsntReadySendsNothingAndIsntRetried() async throws {
+        let server = StubServer()
+        let route = FakeRoute(nil)
+        let client = APIClient(baseURL: server.baseURL, route: route, timeout: nil, clock: ImmediateClock())
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(path: "ping"))
+        }
+        #expect(error?.kind == .routeUnavailable)
+        #expect(route.asked.value == 1)
+        #expect(server.requests.isEmpty)
+    }
 
+    @Test func middlewareRunsInOrderForEveryAttempt() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let log = Recorder<String>()
+        let middleware = [TaggingMiddleware(name: "outer", log: log), TaggingMiddleware(name: "inner", log: log)]
+        try await makeClient(server, middleware: middleware).send(Endpoint<Void>(path: "ping"))
+        #expect(log.all == ["outer", "inner", "outer", "inner"])
+        #expect(server.requests.map { $0.header("X-Seen-By") } == ["outer,inner", "outer,inner"])
+    }
+
+    @Test func everyAttemptGetsAFreshCredential() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let fetches = Counter()
+        let authorization = AuthorizationMiddleware.bearer { "token-\(fetches.increment())" }
+        try await makeClient(server, middleware: [authorization]).send(Endpoint<Void>(path: "ping"))
+        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer token-1", "Bearer token-2"])
+    }
+
+    @Test func aMissingCredentialSendsNothing() async throws {
+        let server = StubServer()
+        let client = makeClient(server, middleware: [AuthorizationMiddleware.bearer { throw TestFailure() }])
+        let error = await #expect(throws: APIError.self) {
+            try await client.send(Endpoint<Void>(path: "ping"))
+        }
+        #expect(error?.kind == .authenticationFailed)
+        #expect(server.requests.isEmpty)
+    }
+
+    @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
+        let server = StubServer([.status(503)], otherwise: .status(200))
+        let logs = LogRecorder()
+        let authorization = AuthorizationMiddleware.bearer { "s3cr3t-token" }
+        let client = makeClient(server, middleware: [authorization], logSink: logs)
+        let query = [URLQueryItem(name: "email", value: "someone@example.com")]
+        try await client.send(Endpoint<Void>(path: "people/someone", query: query))
+        let messages = logs.messages
+        #expect(messages.count == 2)
+        for secret in ["people", "someone", "example.com", "s3cr3t", server.host] {
+            #expect(messages.allSatisfy { $0.contains(secret) == false }, "A log carried \(secret)")
+        }
+    }
+}
+
+/// Which failures are sent again, and how long the client waits first.
+@Suite(.tags(.networking), .timeLimit(.minutes(1)))
+struct APIClientRetryTests {
     @Test func aFailureLikelyToPassIsRetriedWithGrowingWaits() async throws {
         let clock = ImmediateClock()
-        let server = StubServer([.status(503), .status(502)], otherwise: .status(200, body: Self.profileJSON))
+        let server = StubServer([.status(503), .status(502)], otherwise: .status(200, body: profileJSON))
         _ = try await makeClient(server, clock: clock).send(.profile(id: "42"))
         #expect(server.requests.count == 3)
         #expect(clock.sleeps.map(milliseconds) == [500, 1_000])
@@ -186,9 +214,11 @@ struct APIClientTests {
         #expect(server.requests.allSatisfy { $0.body == Data("v".utf8) })
         #expect(encodings.value == 1)
     }
+}
 
-    // MARK: Timeouts and cancelling
-
+/// Timeouts, cancelling, and pacing writes with a budget.
+@Suite(.tags(.networking), .timeLimit(.minutes(1)))
+struct APIClientTimingTests {
     @Test func aSlowAnswerTimesOut() async throws {
         let clock = ManualClock()
         let server = StubServer(otherwise: .hang)
@@ -245,49 +275,6 @@ struct APIClientTests {
         #expect(server.requests.count == 1)
     }
 
-    // MARK: Routes and middleware
-
-    @Test func aRouteThatIsntReadySendsNothingAndIsntRetried() async throws {
-        let server = StubServer()
-        let route = FakeRoute(nil)
-        let client = APIClient(baseURL: server.baseURL, route: route, timeout: nil, clock: ImmediateClock())
-        let error = await #expect(throws: APIError.self) {
-            try await client.send(Endpoint<Void>(path: "ping"))
-        }
-        #expect(error?.kind == .routeUnavailable)
-        #expect(route.asked.value == 1)
-        #expect(server.requests.isEmpty)
-    }
-
-    @Test func middlewareRunsInOrderForEveryAttempt() async throws {
-        let server = StubServer([.status(503)], otherwise: .status(200))
-        let log = Recorder<String>()
-        let middleware = [TaggingMiddleware(name: "outer", log: log), TaggingMiddleware(name: "inner", log: log)]
-        try await makeClient(server, middleware: middleware).send(Endpoint<Void>(path: "ping"))
-        #expect(log.all == ["outer", "inner", "outer", "inner"])
-        #expect(server.requests.map { $0.header("X-Seen-By") } == ["outer,inner", "outer,inner"])
-    }
-
-    @Test func everyAttemptGetsAFreshCredential() async throws {
-        let server = StubServer([.status(503)], otherwise: .status(200))
-        let fetches = Counter()
-        let authorization = AuthorizationMiddleware.bearer { "token-\(fetches.increment())" }
-        try await makeClient(server, middleware: [authorization]).send(Endpoint<Void>(path: "ping"))
-        #expect(server.requests.map { $0.header("Authorization") } == ["Bearer token-1", "Bearer token-2"])
-    }
-
-    @Test func aMissingCredentialSendsNothing() async throws {
-        let server = StubServer()
-        let client = makeClient(server, middleware: [AuthorizationMiddleware.bearer { throw TestFailure() }])
-        let error = await #expect(throws: APIError.self) {
-            try await client.send(Endpoint<Void>(path: "ping"))
-        }
-        #expect(error?.kind == .authenticationFailed)
-        #expect(server.requests.isEmpty)
-    }
-
-    // MARK: The write budget
-
     @Test func writesWaitForTheBudgetAndReadsDont() async throws {
         let clock = ImmediateClock()
         let server = StubServer(otherwise: .status(200))
@@ -309,20 +296,5 @@ struct APIClientTests {
         // The retry waits out the Retry-After, then for the emptied budget to refill one write.
         #expect(clock.sleeps.map(milliseconds) == [2_000, 1_000])
         #expect(server.requests.count == 2)
-    }
-
-    // MARK: Logs
-
-    @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
-        let server = StubServer([.status(503)], otherwise: .status(200))
-        let logs = LogRecorder()
-        let client = makeClient(server, middleware: [AuthorizationMiddleware.bearer { "s3cr3t-token" }], logSink: logs)
-        let endpoint = Endpoint<Void>(path: "people/someone", query: [URLQueryItem(name: "email", value: "someone@example.com")])
-        try await client.send(endpoint)
-        let messages = logs.messages
-        #expect(messages.count == 2)
-        for secret in ["people", "someone", "example.com", "s3cr3t", server.host] {
-            #expect(messages.allSatisfy { $0.contains(secret) == false }, "A log carried \(secret)")
-        }
     }
 }
