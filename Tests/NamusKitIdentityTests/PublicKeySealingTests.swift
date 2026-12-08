@@ -12,23 +12,31 @@ struct PublicKeySealingTests {
         try #require(recipient.publicKey.rawRepresentation == recipientPublicKey)
         let sealed = try Data([SealedMessageFormat.version]) + Data(hex: Vectors.hpkeEncapsulatedKey)
             + Data(hex: Vectors.hpkeCiphertext)
-        let opened = try SealedMessageFormat.open(
+        let opened = try SealedMessageFormat(info: Data(hex: Vectors.hpkeInfo)).open(
             sealed,
             with: recipient.key,
-            info: Data(hex: Vectors.hpkeInfo),
             authenticating: Data(hex: Vectors.hpkeAssociatedData)
         )
         let plaintext = try Data(hex: Vectors.hpkePlaintext)
         #expect(opened == plaintext)
     }
 
+    @Test("A message sealed in this kit's format by an independent implementation opens", .tags(.knownAnswer))
+    func knownSealedMessageOpens() throws {
+        let recipient = try PrivateAgreementKey(rawRepresentation: Data(hex: Vectors.hpkeRecipientPrivateKey))
+        let opened = try recipient.open(
+            Data(hex: Vectors.sealedMessage),
+            authenticating: Data(hex: Vectors.hpkeAssociatedData)
+        )
+        #expect(opened == (try Data(hex: Vectors.hpkePlaintext)))
+    }
+
     @Test("A message sealed under another HPKE info doesn't open")
     func otherInfoFails() throws {
         let recipient = PrivateAgreementKey()
-        let sealed = try SealedMessageFormat.seal(
+        let sealed = try SealedMessageFormat(info: Data("another-format-v1".utf8)).seal(
             Data("hello".utf8),
             to: recipient.publicKey.key,
-            info: Data("another-format-v1".utf8),
             authenticating: Data()
         )
         #expect(throws: IdentityError.authenticationFailed) {

@@ -225,6 +225,36 @@ enum Vectors {
     static let hpkeCiphertext =
         "1c5250d8034ec2b784ba2cfd69dbdb8af406cfe3ff938e131f0def8c8b60b4db21993c62ce81883d2dd1b51a28"
 
+    // MARK: This kit's sealed formats, sealed by an independent HPKE implementation with RFC 9180's ephemeral key
+
+    /// Format 1: HPKE base mode with info "sealed-message-v1" to RFC 9180's recipient key, associated data
+    /// "Count-0", message "Beauty is truth, truth beauty".
+    static let sealedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4a3b23b920af3daf89d033323f27f61a\
+        f4a78eba7450767f4dcda4a62d4f98e8e3834af1c051d049fe5b76504286
+        """
+
+    /// A signed message, format 1, with info "signed-message-v1" and associated data "Count-0", message "Beauty is
+    /// truth, truth beauty", from the identity of RFC 8032 test 1's seed and Alice's key to the identity of RFC 8032
+    /// test 2's seed and RFC 9180's recipient key. Its signature is RFC 8032's deterministic one.
+    static let signedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4aab5f5ac4eaddd7e8948b639003937a\
+        7f6ae48f5de7e8f799f5ccf7a9afdfdf0886bc36ec362a87d4e162d6893d75898a43a1e888272409e7c2a1a296c7525d\
+        86e81703da1e3bdf2075923d72f84618cd9b6ce376c2bf31935dce071d20f6dd0c7baac41c7288c6568e228cd42c4dcd\
+        eedb0f1e3f19f9b3ced888b35e79f18137e3780a686aa8ed0ac5787b43a9b26d1baa512e4e0b80f62918682d751c511d\
+        6d51da63ec41673a1bff5fd1cc1759
+        """
+
+    /// The same signed content sealed on to the identity of RFC 8032 test 2's seed and Bob's key, as a recipient
+    /// passing it on would.
+    static let forwardedSignedMessage = """
+        011afa08d3dec047a643885163f1180476fa7ddb54c6a8029ea33f95796bf2ac4a10951c8e8c2a05a9ee2e93fb01f3c3\
+        8213bc677ba5cd3f431a91e8f820d31418d964f27c963aea9f9fdab4fd61127f51766642d54774c7bf837d5c09388b05\
+        9dfce2a15379d1e4b49685506a429b7f972fba45a78974a6be6fd1c4fc9b220663a56d72a26d631a4ef55e0814ddf7a6\
+        04d3eca063acc5db5b14a06b4363115c1af3c0e9b3206f44d4e3499028c60953da73d13fbc3cc5421c7fa44086f48984\
+        b809bde3bc76d077356e4ddbd42eb4
+        """
+
     // MARK: Fingerprints and public identities
 
     /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Alice's public key.
