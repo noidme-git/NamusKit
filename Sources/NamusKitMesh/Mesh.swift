@@ -47,6 +47,8 @@ public actor Mesh {
     private let log: Log
 
     private var availability = Availability.unknown
+    /// Counts starts and stops, so a start still waiting on the radio gives way to a stop or start after it.
+    private var generation = 0
     private var radioTask: Task<Void, Never>?
     private var timerTask: Task<Void, Never>?
     private var armedDeadline: Duration?
@@ -137,11 +139,13 @@ public actor Mesh {
     /// On iOS, starting the Bluetooth radio the first time asks the person for permission.
     public func start() async {
         guard !node.isRunning else { return }
+        generation += 1
+        let current = generation
         node.start(at: moment)
         log.info("Started")
         publishState()
         let events = await radio.start()
-        guard node.isRunning else { return }
+        guard generation == current else { return }
         radioTask?.cancel()
         radioTask = Task { [weak self] in
             for await event in events {
@@ -155,6 +159,7 @@ public actor Mesh {
     /// Stops the radio and forgets every link, peer and packet in flight. Messages sent and not yet written are lost.
     public func stop() async {
         guard node.isRunning else { return }
+        generation += 1
         node.stop()
         radioTask?.cancel()
         radioTask = nil
@@ -245,6 +250,10 @@ public actor Mesh {
         return stream
     }
 
+}
+
+// The mesh's machinery: radio events in, writers out, one timer, and the state its observers see.
+extension Mesh {
     // MARK: Radio
 
     private func handle(_ event: RadioEvent) {

@@ -15,8 +15,8 @@ import NamusKitCore
 ///
 /// ```swift
 /// let radio = BluetoothRadio(
-///     serviceID: UUID(uuidString: "6E400001-B5A3-F393-E0A9-E50E24DCCA9E")!,
-///     characteristicID: UUID(uuidString: "6E400002-B5A3-F393-E0A9-E50E24DCCA9E")!
+///     serviceID: UUID(uuidString: "E806EACF-AEDE-4809-A676-C79BA615E690")!,
+///     characteristicID: UUID(uuidString: "6BCA5F50-B4DD-413E-9106-D9CC802C2EB0")!
 /// )
 /// ```
 ///
