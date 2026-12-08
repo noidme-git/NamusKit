@@ -26,6 +26,10 @@ struct ResponseOptionsTests {
             GenerationOptions(ResponseOptions(sampling: .random(probabilityThreshold: 0.9)))
                 == GenerationOptions(samplingMode: .random(probabilityThreshold: 0.9))
         )
+        #expect(
+            GenerationOptions(ResponseOptions(sampling: .random(probabilityThreshold: 0.9, seed: 7)))
+                == GenerationOptions(samplingMode: .random(probabilityThreshold: 0.9, seed: 7))
+        )
     }
 
     /// Options at the ends of their ranges are valid.

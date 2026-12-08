@@ -99,8 +99,15 @@ struct FrameworkErrorTests {
         #expect(translated(LanguageModelError.unsupportedGenerationGuide(
             .init(schemaName: nil, debugDescription: "test")
         )) == .unsupportedRequest)
+        #expect(translated(LanguageModelError.unsupportedCapability(
+            .init(capability: .vision, debugDescription: "test")
+        )) == .unsupportedRequest)
+        #expect(translated(LanguageModelError.unsupportedTranscriptContent(
+            .init(unsupportedContent: [], debugDescription: "test")
+        )) == .unsupportedRequest)
         #expect(translated(LanguageModelError.timeout(.init(debugDescription: "test"))) == .timedOut)
         #expect(translated(LanguageModelSession.Error.concurrentRequests) == .busy)
+        #expect(translated(LanguageModelSession.Error.transcriptMutationWhileResponding) == .busy)
         #expect(translated(GeneratedContent.ParsingError(rawContent: "{", debugDescription: "test")) == .decodingFailed)
     }
 

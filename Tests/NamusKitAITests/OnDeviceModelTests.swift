@@ -13,6 +13,14 @@ struct OnDeviceModelTests {
         #expect(OnDeviceModel.UseCase.contentTagging.frameworkUseCase == .contentTagging)
     }
 
+    /// Each choice of guardrails reaches the framework as the same choice.
+    @Test func guardrailsReachTheFrameworkUnchanged() {
+        #expect(OnDeviceModel.Guardrails.standard.frameworkName == .default)
+        #expect(
+            OnDeviceModel.Guardrails.permissiveContentTransformations.frameworkName == .permissiveContentTransformations
+        )
+    }
+
     /// Options outside their ranges fail as unsupported before the framework is asked, whatever the model's
     /// availability. Options that aren't numbers are left to the option tests: if this check broke, the framework
     /// would stop the test process on them.
@@ -72,7 +80,10 @@ struct OnDeviceFailureTests {
     /// A cancellation, or an error the kit threw itself, isn't logged.
     @Test func cancellationsAndTheKitsOwnErrorsAreNotLogged() {
         let sink = RecordingLogSink()
-        let cancelledTool = LanguageModelSession.ToolCallError(tool: WeatherTool(), underlyingError: CancellationError())
+        let cancelledTool = LanguageModelSession.ToolCallError(
+            tool: WeatherTool(),
+            underlyingError: CancellationError()
+        )
         #expect(failure(CancellationError(), loggingTo: sink) == .cancelled)
         #expect(failure(cancelledTool, loggingTo: sink) == .cancelled)
         #expect(failure(AIError.unsupportedRequest, loggingTo: sink) == .unsupportedRequest)
@@ -81,7 +92,10 @@ struct OnDeviceFailureTests {
 
     /// Without a sink, a failure is only translated.
     @Test func withoutASinkAFailureIsOnlyTranslated() {
-        let error = LanguageModelSession.GenerationError.refusal(.init(transcriptEntries: []), .init(debugDescription: ""))
+        let error = LanguageModelSession.GenerationError.refusal(
+            .init(transcriptEntries: []),
+            .init(debugDescription: "test")
+        )
         #expect(failure(error, loggingTo: nil) == .refusal)
     }
 }

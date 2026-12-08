@@ -95,6 +95,16 @@ extension OnDeviceModel.UseCase {
 extension OnDeviceModel.Guardrails {
     /// The framework's guardrails for these.
     var frameworkGuardrails: SystemLanguageModel.Guardrails {
+        switch frameworkName {
+        case .default:
+            .default
+        case .permissiveContentTransformations:
+            .permissiveContentTransformations
+        }
+    }
+
+    /// The framework's name for these guardrails. Its values can't be compared, so tests check the name instead.
+    var frameworkName: FrameworkGuardrailsName {
         switch self {
         case .standard:
             .default
@@ -102,6 +112,12 @@ extension OnDeviceModel.Guardrails {
             .permissiveContentTransformations
         }
     }
+}
+
+/// The framework's guardrails, by the names it gives them.
+enum FrameworkGuardrailsName: Equatable {
+    case `default`
+    case permissiveContentTransformations
 }
 
 /// A session on the system's model: a Foundation Models session, with the kit's options, errors and stream.
