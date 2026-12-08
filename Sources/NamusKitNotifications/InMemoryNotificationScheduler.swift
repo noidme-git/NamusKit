@@ -22,6 +22,10 @@ import Synchronization
 /// identifier, one due at once is delivered at once, and the person is asked for permission only once, with a
 /// provisional request answered without asking. It doesn't check the permission before delivering; set ``failure``
 /// to make it refuse.
+///
+/// Like the system, it waits for the app to handle each response, so loop over the notifier's events while a test
+/// responds, as the app does; without a loop, a response waits for the notifier's time limit, which a test can make
+/// short with its own clock.
 public final class InMemoryNotificationScheduler: NotificationScheduler {
     private struct State {
         var authorization: NotificationAuthorization
