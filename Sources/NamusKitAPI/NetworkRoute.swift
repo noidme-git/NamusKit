@@ -115,7 +115,7 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         if source.scheme?.lowercased() == "https", target.scheme?.lowercased() != "https" {
             return nil
         }
-        if origin(of: source) == origin(of: target) {
+        if Origin(source) == Origin(target) {
             return request
         }
         var request = request
@@ -125,14 +125,16 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         return request
     }
 
-    /// The URL's origin: its scheme, host and port, the port filled in for `http` and `https`.
-    private static func origin(of url: URL) -> (scheme: String?, host: String?, port: Int?) {
-        let scheme = url.scheme?.lowercased()
-        let defaultPort: Int? = switch scheme {
-        case "https": 443
-        case "http": 80
-        default: nil
+    /// Where a URL's requests go: its scheme, host and port, with the port filled in for `http` and `https`.
+    private struct Origin: Equatable {
+        let scheme: String?
+        let host: String?
+        let port: Int?
+
+        init(_ url: URL) {
+            scheme = url.scheme?.lowercased()
+            host = url.host(percentEncoded: false)?.lowercased()
+            port = url.port ?? (scheme == "https" ? 443 : scheme == "http" ? 80 : nil)
         }
-        return (scheme, url.host(percentEncoded: false)?.lowercased(), url.port ?? defaultPort)
     }
 }

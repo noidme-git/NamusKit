@@ -76,50 +76,24 @@ public final class APIClient: Sendable {
         _ endpoint: Endpoint<Response>,
         priority: WriteBudget.Priority = .normal
     ) async throws(APIError) -> Response {
-        let request = try endpoint.request(relativeTo: baseURL)
+        let request = try preparedRequest(for: endpoint)
         let policy = endpoint.retryPolicy ?? retryPolicy
-        let budget = endpoint.method.isSafe ? nil : writeBudget
         let started = timeline.now
         var attempts = 0
         while true {
             attempts += 1
             let failure: APIError
             do throws(APIError) {
-                let (body, response) = try await attempt(
-                    request,
-                    budget: budget,
-                    priority: priority,
-                    timeout: endpoint.timeout ?? timeout
-                )
-                if (200...299).contains(response.statusCode) {
-                    let value = try Self.decode(body, response, for: endpoint)
-                    log(.debug, "\(endpoint.method) answered \(response.statusCode) after \(attempts) attempt(s) in \(Self.seconds(timeline.now - started))")
-                    return value
-                }
-                failure = .unacceptableStatus(response, body: body)
-                if response.statusCode == 429, let budget {
-                    await budget.exhaust(for: min(failure.retryAfter ?? .zero, policy.maximumRetryAfter))
-                }
+                let response = try await attempt(endpoint, request: request, priority: priority, policy: policy)
+                let elapsed = Self.seconds(timeline.now - started)
+                log(.debug, "\(endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
+                return response
             } catch {
                 failure = error
             }
-            guard let delay = policy.delay(
-                afterAttempt: attempts,
-                failure: failure,
-                isIdempotent: endpoint.isIdempotent,
-                randomUnit: Double.random(in: 0..<1),
-                now: .now
-            ) else {
-                if case .cancelled = failure {
-                    log(.debug, "\(endpoint.method) cancelled after \(attempts) attempt(s)")
-                } else {
-                    log(.notice, "\(endpoint.method) failed after \(attempts) attempt(s): \(failure.logDescription)")
-                }
-                throw failure
-            }
-            log(.info, "\(endpoint.method) attempt \(attempts) failed (\(failure.logDescription)); retrying in \(Self.seconds(delay))")
+            let wait = try retryDelay(after: failure, attempts: attempts, of: endpoint, under: policy)
             do {
-                try await timeline.sleep(for: delay)
+                try await timeline.sleep(for: wait)
             } catch {
                 log(.debug, "\(endpoint.method) cancelled after \(attempts) attempt(s)")
                 throw .cancelled
@@ -127,9 +101,67 @@ public final class APIClient: Sendable {
         }
     }
 
-    /// Sends one attempt: a write from the budget, a session from the route, then the middleware and the transfer,
-    /// cut off at `timeout`. Any status comes back as an answer.
-    private func attempt(
+    /// `endpoint`'s request under the base URL, or why it can't be sent.
+    private func preparedRequest<Response>(for endpoint: Endpoint<Response>) throws(APIError) -> URLRequest {
+        do throws(APIError) {
+            return try endpoint.request(relativeTo: baseURL)
+        } catch {
+            log(.notice, "\(endpoint.method) wasn't sent: \(error.logDescription)")
+            throw error
+        }
+    }
+
+    /// Sends one attempt and reads its answer: the response from a 2xx answer, or else the failure. A 429 answer to a
+    /// write also empties the write budget, for as long as the server asks.
+    private func attempt<Response>(
+        _ endpoint: Endpoint<Response>,
+        request: URLRequest,
+        priority: WriteBudget.Priority,
+        policy: RetryPolicy
+    ) async throws(APIError) -> Response {
+        let budget = endpoint.method.isSafe ? nil : writeBudget
+        let timeout = endpoint.timeout ?? self.timeout
+        let (body, response) = try await exchange(request, budget: budget, priority: priority, timeout: timeout)
+        guard (200...299).contains(response.statusCode) else {
+            let failure = APIError.unacceptableStatus(response, body: body)
+            if response.statusCode == 429, let budget {
+                await budget.exhaust(for: min(failure.retryAfter ?? .zero, policy.maximumRetryAfter))
+            }
+            throw failure
+        }
+        return try Self.decode(body, response, for: endpoint)
+    }
+
+    /// The wait before sending a request again after `failure`, or `failure` itself, thrown, when it isn't sent again.
+    private func retryDelay<Response>(
+        after failure: APIError,
+        attempts: Int,
+        of endpoint: Endpoint<Response>,
+        under policy: RetryPolicy
+    ) throws(APIError) -> Duration {
+        let method = endpoint.method
+        guard let delay = policy.delay(
+            afterAttempt: attempts,
+            failure: failure,
+            isIdempotent: endpoint.isIdempotent,
+            randomUnit: Double.random(in: 0..<1),
+            now: .now
+        ) else {
+            if case .cancelled = failure {
+                log(.debug, "\(method) cancelled after \(attempts) attempt(s)")
+            } else {
+                log(.notice, "\(method) failed after \(attempts) attempt(s): \(failure.logDescription)")
+            }
+            throw failure
+        }
+        let wait = Self.seconds(delay)
+        log(.info, "\(method) attempt \(attempts) failed (\(failure.logDescription)); retrying in \(wait)")
+        return delay
+    }
+
+    /// Sends one attempt's request: a write from the budget, a session from the route, then the middleware and the
+    /// transfer, cut off at `timeout`. Any status comes back as an answer.
+    private func exchange(
         _ request: URLRequest,
         budget: WriteBudget?,
         priority: WriteBudget.Priority,
@@ -144,22 +176,21 @@ public final class APIClient: Sendable {
             }
         }
         let session = try await route.session(for: request)
-        let send = Self.chain(middleware) { (request: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) in
-            try await Self.transfer(request, on: session)
-        }
+        let transfer: Send = { request in try await Self.transfer(request, on: session) }
+        let send = Self.chain(middleware, endingWith: transfer)
         guard let timeout else {
             return try await send(request)
         }
-        return try await Self.withDeadline(timeout, on: timeline) { () async throws(APIError) -> (Data, HTTPURLResponse) in
+        return try await Self.withDeadline(timeout, on: timeline) { () async throws(APIError) in
             try await send(request)
         }
     }
 
+    /// Sends a request on and gives back the answer, whatever its status.
+    private typealias Send = @Sendable (URLRequest) async throws(APIError) -> (Data, HTTPURLResponse)
+
     /// The middleware, first to last, in front of `transfer`.
-    private static func chain(
-        _ middleware: [any Middleware],
-        endingWith transfer: @escaping @Sendable (URLRequest) async throws(APIError) -> (Data, HTTPURLResponse)
-    ) -> @Sendable (URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) {
+    private static func chain(_ middleware: [any Middleware], endingWith transfer: @escaping Send) -> Send {
         middleware.reversed().reduce(transfer) { next, step in
             { (request: URLRequest) async throws(APIError) -> (Data, HTTPURLResponse) in
                 try await step.intercept(request, next: next)
@@ -168,7 +199,10 @@ public final class APIClient: Sendable {
     }
 
     /// Sends `request` on `session` and gives back its answer, whatever the status.
-    private static func transfer(_ request: URLRequest, on session: URLSession) async throws(APIError) -> (Data, HTTPURLResponse) {
+    private static func transfer(
+        _ request: URLRequest,
+        on session: URLSession
+    ) async throws(APIError) -> (Data, HTTPURLResponse) {
         let answer: (Data, URLResponse)
         do {
             answer = try await session.data(for: request, delegate: RedirectGuard())

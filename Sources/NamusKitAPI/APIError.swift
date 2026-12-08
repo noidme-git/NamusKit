@@ -102,7 +102,7 @@ extension APIError {
 
     /// Failures that prove no connection came up, so the server never saw the request.
     private static let codesBeforeSending: Set<URLError.Code> = [
-        .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .notConnectedToInternet, .secureConnectionFailed,
+        .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .notConnectedToInternet, .secureConnectionFailed
     ]
 
     /// Failures likely to pass, after which the server may have seen the request.

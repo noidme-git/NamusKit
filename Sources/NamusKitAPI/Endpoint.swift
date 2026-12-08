@@ -15,8 +15,8 @@ import Foundation
 /// let profile = try await client.send(.profile(id: "42"))
 /// ```
 ///
-/// A `Decodable` response is read as JSON, a `Void` one ignores the body, and ``init(method:path:query:headers:body:decode:)``
-/// reads any other format.
+/// A `Decodable` response is read as JSON and a `Void` one ignores the body;
+/// ``init(method:path:query:headers:body:decode:)`` reads any other format.
 public struct Endpoint<Response: Sendable>: Sendable {
     /// The request method.
     public var method: HTTPMethod
@@ -173,7 +173,8 @@ extension Endpoint {
             }
             let basePath = components.percentEncodedPath
             let prefix = basePath.hasSuffix("/") ? basePath : basePath + "/"
-            components.percentEncodedPath = prefix + segments.map { PercentEncoding.pathSegment($0) }.joined(separator: "/")
+            let encodedSegments = segments.map { PercentEncoding.pathSegment($0) }
+            components.percentEncodedPath = prefix + encodedSegments.joined(separator: "/")
         }
         if !query.isEmpty {
             let ownQuery = components.percentEncodedQuery.flatMap { $0.isEmpty ? nil : $0 }
