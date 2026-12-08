@@ -1,6 +1,6 @@
 import Foundation
 
-/// What went wrong in one of this kit's stores.
+/// What went wrong in this kit: in one of its stores, or in a step of a data wipe.
 ///
 /// The cases say what happened, whichever store it happened in: the keychain and the disk both report ``locked`` and
 /// ``outOfSpace`` the same way, so callers handle a locked device once.
@@ -16,6 +16,8 @@ public enum CoreError: Error, Equatable, Sendable {
     case invalidPath(String)
     /// The path names a directory where a file is needed, or runs through a file where a directory is needed.
     case pathConflict(String)
+    /// The work ran past its time limit and was given up on, such as a step of a data wipe.
+    case timedOut
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)
 }

@@ -175,10 +175,50 @@ struct KeychainSecretStoreTests {
         #expect(keychain.requests.allSatisfy { $0.accessGroup == "TEAMID.com.example.shared" })
     }
 
-    @Test func itemsInAnAccessGroupAreSeparateFromTheAppsOwn() throws {
+    @Test func aStoreWithAnAccessGroupReachesOnlyThatGroupsItems() throws {
         keychain.insert(Data("own".utf8), service: service, account: "session")
         let shared = makeStore(accessGroup: "TEAMID.com.example.shared")
         #expect(try shared.load("session") == nil)
+        try shared.save(Data("shared".utf8), to: "session")
+        try shared.removeAll()
+        #expect(keychain.item(service: service, account: "session")?.data == Data("own".utf8))
+    }
+
+    @Test func aStoreWithoutAnAccessGroupSavesNewItemsInTheAppsDefaultGroup() throws {
+        try makeStore().save(Data("secret".utf8), to: "session")
+        #expect(keychain.requests.allSatisfy { $0.accessGroup == nil })
+        let item = keychain.item(service: service, accessGroup: FakeKeychain.defaultAccessGroup, account: "session")
+        #expect(item?.data == Data("secret".utf8))
+    }
+
+    /// The keychain's own rule, which the store's documentation warns about: a query without an access group looks in
+    /// every group the app belongs to.
+    @Test func aStoreWithoutAnAccessGroupReachesTheServicesItemsInEveryGroup() throws {
+        let group = "TEAMID.com.example.shared"
+        keychain.insert(Data("shared".utf8), service: service, accessGroup: group, account: "session")
+        let store = makeStore()
+        #expect(try store.load("session") == Data("shared".utf8))
+        try store.save(Data("overwritten".utf8), to: "session")
+        let overwritten = keychain.item(service: service, accessGroup: group, account: "session")
+        #expect(overwritten?.data == Data("overwritten".utf8))
+        try store.removeAll()
+        #expect(keychain.item(service: service, accessGroup: group, account: "session") == nil)
+    }
+
+    @Test func storesWithServicesOfTheirOwnNeverReachEachOthersItems() throws {
+        let group = "TEAMID.com.example.shared"
+        let own = makeStore()
+        let shared = KeychainSecretStore(
+            service: "com.example.tests.shared",
+            accessGroup: group,
+            accessibility: .afterFirstUnlockThisDeviceOnly,
+            keychain: keychain
+        )
+        try shared.save(Data("shared".utf8), to: "session")
+        #expect(try own.load("session") == nil)
+        try own.save(Data("own".utf8), to: "session")
+        try own.removeAll()
+        #expect(try shared.load("session") == Data("shared".utf8))
     }
 
     @Test(arguments: KeychainSecretStore.Accessibility.allCases)

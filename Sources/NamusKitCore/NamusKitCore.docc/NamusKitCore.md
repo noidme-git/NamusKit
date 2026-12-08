@@ -10,16 +10,16 @@ that needs it, and each store sits behind a protocol with an in-memory twin, so 
 app's defaults or the disk.
 
 - **Logging.** ``Log`` writes entries under a category to a ``LogSink``: the system log, an in-memory buffer, or
-  several at once. A ``LogMessage`` interpolates only what can't carry personal data, such as numbers, and errors,
-  which are written without their descriptions. Identifiers interpolated with `redacted:` become short salted hashes,
+  several at once. A ``LogMessage`` writes as they are only values that can't carry personal data, such as numbers.
+  Errors are written without their descriptions, identifiers interpolated with `redacted:` become short salted hashes,
   and any other text must be marked `public:`, so nothing reaches a log by accident. ``SystemLogSink`` keeps messages
   private in the system log unless the app makes it public.
 - **Secrets, settings and files.** ``KeychainSecretStore``, ``UserDefaultsKeyValueStore`` and ``DiskFileStore``, with
   ``InMemorySecretStore``, ``InMemoryKeyValueStore`` and ``InMemoryFileStore`` for tests.
 - **The registry.** Kits add entries, such as wipe steps, to a ``Registry`` at start-up, and the app reads each kind
   back where it needs it, so a kit never needs to know the kits above it.
-- **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, and finishes at the next
-  launch if the app was closed halfway through.
+- **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
+  past its time limit, and finishes at the next launch if the app was closed halfway through.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 
 ## Getting started
@@ -43,6 +43,24 @@ let log = Log(
     redactor: Redactor(keepingSaltIn: settings, key: "log.salt")
 )
 log.info("Started on \(redacted: deviceID)")
+```
+
+Give code that logs, a kit's types included, a ``Log`` through its initialiser, with ``Log/disabled`` as the default.
+It writes under a category of its own on a copy, and never takes a ``LogSink``, so every entry passes through the
+log's redactor, error summaries, minimum level and clock:
+
+```swift
+public struct Uploader {
+    private let log: Log
+
+    public init(log: Log = .disabled) {
+        var log = log
+        log.category = "uploads"
+        self.log = log
+    }
+}
+
+let uploader = Uploader(log: log)
 ```
 
 Collect what each part of the app adds, then finish any wipe the app was closed during, before anything else starts:

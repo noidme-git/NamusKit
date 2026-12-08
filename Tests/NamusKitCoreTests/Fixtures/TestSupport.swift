@@ -20,6 +20,14 @@ final class Counter: Sendable {
     func increment() {
         count.withLock { $0 += 1 }
     }
+
+    /// Counts once more and returns the new count, for counting inside an expression.
+    func incremented() -> Int {
+        count.withLock { count in
+            count += 1
+            return count
+        }
+    }
 }
 
 /// Records values in the order they arrive, from any task.
