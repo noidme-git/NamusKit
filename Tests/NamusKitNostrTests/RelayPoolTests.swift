@@ -1,0 +1,192 @@
+import Foundation
+@testable import NamusKitNostr
+import NamusKitRealtime
+import Testing
+
+/// Two relays, each on its own scripted server, in one pool with a clock of its own.
+private struct PoolHarness {
+    let first = RelayHarness(url: relayURL)
+    let second = RelayHarness(url: otherRelayURL)
+    let clock = ManualClock()
+    let pool: RelayPool
+
+    init() {
+        pool = RelayPool(relays: [first.relay, second.relay], clock: clock)
+    }
+
+    /// Starts the pool, and returns both relays' sockets once both are open.
+    func open() async throws -> (ScriptedSocket, ScriptedSocket) {
+        await pool.start()
+        var sockets: [ScriptedSocket] = []
+        for harness in [first, second] {
+            let socket = try await harness.server.nextSocket()
+            socket.accept()
+            await harness.relay.waitUntil { $0 == .open }
+            sockets.append(socket)
+        }
+        return (sockets[0], sockets[1])
+    }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct RelayPoolTests {
+    @Test func aPublishCollectsEachRelaysAnswer() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let event = try makeEvent()
+
+        let publishing = Task { await harness.pool.publish(event) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        #expect(try await second.nextClientMessage() == .event(event))
+        first.acknowledge(event)
+        second.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: RelayReason("rate-limited: wait")))
+
+        let outcomes = await publishing.value
+        #expect(outcomes == [
+            relayURL: .accepted(RelayReason("")),
+            otherRelayURL: .refused(RelayReason("rate-limited: wait"))
+        ])
+    }
+
+    @Test func aPublishGoesOnlyToTheChosenRelays() async throws {
+        let harness = PoolHarness()
+        let (first, _) = try await harness.open()
+        let event = try makeEvent()
+        let unknown = URL(string: "wss://unknown.example.com")!
+
+        let publishing = Task { await harness.pool.publish(event, to: [relayURL, unknown]) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        first.acknowledge(event)
+
+        #expect(await publishing.value == [relayURL: .accepted(RelayReason(""))])
+        #expect(harness.second.relay.session.withState { $0.unanswered.isEmpty })
+    }
+
+    @Test func aSubscriptionDeliversEachEventOnceWhicheverRelaySendsIt() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let filter = Filter(kinds: [.textNote])
+        let subscription = try await harness.pool.subscribe(to: [filter], id: "notes")
+        #expect(try await first.nextClientMessage() == .request(subscriptionID: "notes", filters: [filter]))
+        #expect(try await second.nextClientMessage() == .request(subscriptionID: "notes", filters: [filter]))
+        var updates = subscription.makeAsyncIterator()
+
+        let shared = try makeEvent("shared")
+        first.deliver(.event(subscriptionID: "notes", shared))
+        #expect(await updates.next() == .event(shared, relay: relayURL))
+
+        second.deliver(.event(subscriptionID: "notes", shared))
+        first.deliver(.endOfStoredEvents(subscriptionID: "notes"))
+        let fresh = try makeEvent("fresh")
+        second.deliver(.event(subscriptionID: "notes", fresh))
+        #expect(await updates.next() == .event(fresh, relay: otherRelayURL))
+
+        second.deliver(.endOfStoredEvents(subscriptionID: "notes"))
+        #expect(await updates.next() == .endOfStoredEvents)
+    }
+
+    @Test func theEndOfStoredEventsComesAfterTheTimeoutWhenARelayIsSilent() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "all")
+        _ = try await first.nextClientMessage()
+        _ = try await second.nextClientMessage()
+        var updates = subscription.makeAsyncIterator()
+
+        first.deliver(.endOfStoredEvents(subscriptionID: "all"))
+        await waitUntil { harness.clock.pendingWaits == [.seconds(10)] }
+        harness.clock.advance(by: .seconds(10))
+        #expect(await updates.next() == .endOfStoredEvents)
+
+        // The silent relay's answer, when it comes, doesn't repeat it.
+        second.deliver(.endOfStoredEvents(subscriptionID: "all"))
+        let late = try makeEvent()
+        second.deliver(.event(subscriptionID: "all", late))
+        #expect(await updates.next() == .event(late, relay: otherRelayURL))
+    }
+
+    @Test func aRelayThatClosesTheSubscriptionCountsAsAnsweredAndTheOthersGoOn() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "all")
+        _ = try await first.nextClientMessage()
+        _ = try await second.nextClientMessage()
+        var updates = subscription.makeAsyncIterator()
+
+        second.deliver(.closed(subscriptionID: "all", reason: RelayReason("restricted: members only")))
+        #expect(await updates.next() == .closed(RelayReason("restricted: members only"), relay: otherRelayURL))
+        first.deliver(.endOfStoredEvents(subscriptionID: "all"))
+        #expect(await updates.next() == .endOfStoredEvents)
+        let event = try makeEvent()
+        first.deliver(.event(subscriptionID: "all", event))
+        #expect(await updates.next() == .event(event, relay: relayURL))
+    }
+
+    @Test func theSubscriptionEndsWhenEveryRelayHasClosedIt() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "all")
+        _ = try await first.nextClientMessage()
+        _ = try await second.nextClientMessage()
+
+        first.deliver(.closed(subscriptionID: "all", reason: RelayReason("error: shutting down")))
+        second.deliver(.closed(subscriptionID: "all", reason: RelayReason("error: shutting down")))
+
+        var updates = subscription.makeAsyncIterator()
+        var received: [SubscriptionUpdate] = []
+        while let update = await updates.next() {
+            received.append(update)
+        }
+        #expect(received.count == 3)
+        #expect(received.contains(.endOfStoredEvents))
+    }
+
+    @Test func unsubscribingClosesItOnEveryRelay() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "all")
+        _ = try await first.nextClientMessage()
+        _ = try await second.nextClientMessage()
+
+        await harness.pool.unsubscribe(subscription)
+        #expect(try await first.nextClientMessage() == .close(subscriptionID: "all"))
+        #expect(try await second.nextClientMessage() == .close(subscriptionID: "all"))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == nil)
+    }
+
+    @Test func aPoolWithoutRelaysEndsItsSubscriptionsAtOnce() async throws {
+        let pool = RelayPool(clock: ManualClock())
+        var updates = try await pool.subscribe(to: [Filter()]).makeAsyncIterator()
+        #expect(await updates.next() == .endOfStoredEvents)
+        #expect(await updates.next() == nil)
+        #expect(await pool.publish(try makeEvent()).isEmpty)
+    }
+
+    @Test func relaysAreKeptOnePerURL() async {
+        let first = RelayHarness(url: relayURL)
+        let duplicate = RelayHarness(url: relayURL)
+        let other = RelayHarness(url: otherRelayURL)
+        let pool = RelayPool(relays: [first.relay, duplicate.relay], clock: ManualClock())
+
+        #expect(await pool.relays.map(\.url) == [relayURL])
+        #expect(await pool.relay(for: relayURL) === duplicate.relay)
+
+        await pool.add(other.relay)
+        #expect(await pool.relays.map(\.url) == [relayURL, otherRelayURL])
+        await pool.remove(relayURL)
+        #expect(await pool.relays.map(\.url) == [otherRelayURL])
+        #expect(await pool.relay(for: relayURL) == nil)
+    }
+
+    @Test func aRelayAddedToAStartedPoolStarts() async throws {
+        let pool = RelayPool(clock: ManualClock())
+        await pool.start()
+        let harness = RelayHarness()
+        await pool.add(harness.relay)
+
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        await harness.relay.waitUntil { $0 == .open }
+    }
+}

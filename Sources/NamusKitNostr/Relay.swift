@@ -37,8 +37,8 @@ public actor Relay {
     public nonisolated let notices: AsyncStream<String>
 
     nonisolated let configuration: Configuration
-    let connection: WebSocketConnection
-    let session: RelaySession
+    nonisolated let connection: WebSocketConnection
+    nonisolated let session: RelaySession
     let sleep: @Sendable (Duration) async throws -> Void
     let now: @Sendable () -> Date
     let log: Log

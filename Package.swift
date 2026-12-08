@@ -53,7 +53,7 @@ let package = Package(
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI"]),
         .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications"]),
         .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
-        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr"]),
+        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

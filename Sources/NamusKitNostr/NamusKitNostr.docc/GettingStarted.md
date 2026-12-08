@@ -1,0 +1,135 @@
+# Getting started
+
+Make a key, publish a note, follow what others publish, and send a private message.
+
+## Make or restore a key
+
+A ``PrivateKey`` signs everything its owner publishes. Make a new one, or read the one the person backed up:
+
+```swift
+import NamusKitNostr
+
+let key = PrivateKey()
+let restored = try PrivateKey(nsec: backupText)
+```
+
+Keep its ``PrivateKey/rawRepresentation`` in a secret store, such as NamusKitCore's `KeychainSecretStore`, and share
+its ``PrivateKey/publicKey``, whose ``PublicKey/npub`` is the form people copy.
+
+## Connect to relays
+
+Give each relay its URL, and put them in a pool:
+
+```swift
+let pool = RelayPool(relays: [
+    Relay(url: URL(string: "wss://relay.example.com")!),
+    Relay(url: URL(string: "wss://relay.example.org")!),
+])
+await pool.start()
+```
+
+Each relay reconnects by itself, with backoff, and moves to a new network when the device does. Follow one's
+connection with ``Relay/stateUpdates()``.
+
+## Publish an event
+
+Build an ``UnsignedEvent``, sign it, and publish it:
+
+```swift
+let note = try UnsignedEvent(author: key.publicKey, kind: .textNote, content: "Hello", createdAt: .now)
+    .signed(with: key)
+
+let outcomes = await pool.publish(note)
+for (url, outcome) in outcomes {
+    switch outcome {
+    case .accepted: break
+    case .refused(let reason) where reason.code == .rateLimited: retryLater(on: url)
+    case .refused, .failed, .timedOut: report(url, outcome)
+    }
+}
+```
+
+Each relay answers within its ``Relay/Configuration/publishTimeout``. A relay that drops its socket before it answers
+gets the event again on its next socket.
+
+## Subscribe
+
+A ``Filter`` says which events you want. A subscription delivers the stored ones first, then
+``SubscriptionUpdate/endOfStoredEvents``, then new ones as they come:
+
+```swift
+let filter = Filter(authors: [friend], kinds: [.textNote], limit: 100)
+for await update in try await pool.subscribe(to: [filter]) {
+    switch update {
+    case .event(let event, _): timeline.insert(event)
+    case .endOfStoredEvents: timeline.isLoading = false
+    case .closed(let reason, let relay): note(reason, from: relay)
+    }
+}
+```
+
+Every event is checked to be authentic and to match the filter, and comes once, however many relays send it. Cancel
+the task, or call ``RelayPool/unsubscribe(_:)``, to close the subscription.
+
+## Send a private message
+
+Private messages (NIP-17) are rumors, unsigned, sealed by the sender and gift-wrapped for each recipient, so relays
+see neither who wrote them nor what they say. Wrap one for the recipient and one for yourself, for your other devices:
+
+```swift
+let wrapping = GiftWrapping()
+let message = UnsignedEvent.directMessage("See you at eight", from: key.publicKey, to: [friend], createdAt: .now)
+for recipient in [friend, key.publicKey] {
+    let wrap = try wrapping.wrap(message, for: recipient, sealedBy: key, at: .now)
+    _ = await pool.publish(wrap)
+}
+```
+
+To read yours, subscribe to the gift wraps addressed to you, and unwrap each:
+
+```swift
+let inbox = Filter(kinds: [.giftWrap], tags: ["p": [key.publicKey.hexEncodedString()]])
+for await case .event(let wrap, _) in try await pool.subscribe(to: [inbox]) {
+    let rumor = try wrapping.unwrap(wrap, with: key)
+    show(rumor.content, from: rumor.author)
+}
+```
+
+``GiftWrapping/unwrap(_:with:)`` checks that the rumor's author is the key that signed the seal, so the sender can
+be trusted.
+
+## Authenticate to a relay
+
+Some relays serve an event only to the keys it's addressed to, and ask each socket to authenticate (NIP-42). Give
+such a relay the keys to authenticate with:
+
+```swift
+let relay = Relay(
+    url: URL(string: "wss://inbox.example.com")!,
+    credentials: [key],
+    configuration: Relay.Configuration(challengeWait: .seconds(2))
+)
+```
+
+With a ``Relay/Configuration/challengeWait``, each new socket waits that long for the relay's challenge, answers it,
+and only then subscribes. A challenge that comes later is answered too, and the subscriptions and events the relay
+refused for want of it are sent again.
+
+## Test without a network
+
+A ``Relay`` takes any NamusKitRealtime `WebSocketConnector`, so a test can play the relay with a `ScriptedServer`,
+reading what the relay sends with ``ClientMessage/init(parsing:)`` and answering with ``RelayMessage/encoded()``:
+
+```swift
+let server = ScriptedServer()
+let relay = Relay(url: url, connector: server, networkMonitor: nil, clock: clock)
+await relay.start()
+let socket = try await server.nextSocket()
+socket.accept()
+
+let publishing = Task { await relay.publish(event) }
+guard case .text(let text) = try await socket.nextSentMessage(),
+      case .event(let sent) = try ClientMessage(parsing: text) else { return }
+socket.deliver(.text(RelayMessage.eventResult(eventID: sent.id, isAccepted: true, reason: RelayReason("")).encoded()))
+#expect(await publishing.value == .accepted(RelayReason("")))
+```

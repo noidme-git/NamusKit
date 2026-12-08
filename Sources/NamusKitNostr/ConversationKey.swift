@@ -75,7 +75,7 @@ public struct ConversationKey: Sendable {
     ///   padded wrongly.
     public func open(_ payload: String) throws(NostrError) -> String {
         // "#" marks an encoding that isn't base64, which future versions may use.
-        guard let first = payload.first, first != "#" else { throw .unsupportedVersion }
+        guard payload.first != "#" else { throw .unsupportedVersion }
         // The sizes a version 2 payload can have, checked before decoding anything.
         guard (132...87_472).contains(payload.utf8.count),
               let data = Data(base64Encoded: payload),
