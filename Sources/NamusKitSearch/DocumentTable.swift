@@ -115,7 +115,8 @@ enum DocumentTable {
         in database: Database
     ) throws(SearchError) -> [SearchResult] {
         let condition = FilterCondition(query.filter)
-        let snippetLength = max(0, query.snippetLength)
+        // Nil asks for no snippet, which the excerpt makes of a length of 0.
+        let snippetLength = query.snippetLength.map { max(3, $0) } ?? 0
         let order = switch query.order {
         case .relevance: "bm25(terms, \(IndexSchema.fieldWeights)), d.date DESC, d.number DESC"
         case .newestFirst: "d.date DESC, d.number DESC"

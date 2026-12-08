@@ -275,10 +275,18 @@ struct SearchIndexTests {
         #expect(result.snippet.text.isEmpty)
     }
 
-    @Test func aSnippetLengthOfZeroLeavesSnippetsEmpty() async throws {
+    @Test func noSnippetLengthLeavesSnippetsEmpty() async throws {
         let index = try await SearchIndex.holding([message("gate", "the north gate")])
-        let result = try #require(try await index.results(for: SearchQuery("gate", snippetLength: 0)).first)
+        let result = try #require(try await index.results(for: SearchQuery("gate", snippetLength: nil)).first)
         #expect(result.id == "gate")
         #expect(result.snippet == HighlightedText(text: ""))
+    }
+
+    @Test(arguments: [-5, 0, 1, 3])
+    func aSnippetLengthBelowThreeCountsAsThree(length: Int) async throws {
+        let index = try await SearchIndex.holding([message("gate", "the north gate")])
+        let result = try #require(try await index.results(for: SearchQuery("gate", snippetLength: length)).first)
+        #expect(!result.snippet.text.isEmpty)
+        #expect(result.snippet.text.count <= 3)
     }
 }

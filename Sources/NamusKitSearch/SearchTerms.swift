@@ -111,6 +111,14 @@ struct SearchTerms: Equatable, Sendable {
         "\"" + keys.joined(separator: " ").replacing("\"", with: "\"\"") + "\""
     }
 
+    /// Whether every term matches somewhere among `tokens`, as every term must for a document to match.
+    func areAllFound(in tokens: [Token]) -> Bool {
+        terms.allSatisfy { term in
+            term.keys.count <= tokens.count
+                && (0...(tokens.count - term.keys.count)).contains { term.matches(tokens, at: $0) }
+        }
+    }
+
     /// Where the terms match among `tokens`: the positions of the tokens each match covers, sorted, with overlapping
     /// matches joined.
     ///

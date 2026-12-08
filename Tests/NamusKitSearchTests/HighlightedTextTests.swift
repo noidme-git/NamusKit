@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NamusKitSearch
 
@@ -113,5 +114,43 @@ struct HighlightedTextTests {
     @Test func aSnippetInAnIndianScriptHighlightsWholeWords() {
         let text = snippet("நாளை வருவேன், க\u{0BC6}\u{0BBE}ண்டு வா", "கொண்")
         #expect(highlighted(text) == ["க\u{0BC6}\u{0BBE}ண்டு"])
+    }
+    // MARK: - Matching text in memory
+
+    @Test func aQueryMatchesTextAsTheIndexMatchesADocument() throws {
+        let query = SearchQuery("nor GAT")
+        let match = try #require(query.match(in: "Meet at the North gate"))
+        #expect(highlighted(match) == ["North", "gate"])
+        #expect(query.match(in: "the north side") == nil)
+        #expect(SearchQuery("ate").match(in: "gate") == nil)
+        #expect(SearchQuery("हिन").match(in: "कल हिन्दी में").map(highlighted) == ["हिन्दी"])
+    }
+
+    @Test func aQueryWithNothingToSearchForMatchesNoText() {
+        #expect(SearchQuery("  ?! ").match(in: "anything at all") == nil)
+        #expect(SearchQuery("gate").match(in: "") == nil)
+    }
+
+    // MARK: - Attributed strings
+
+    @Test func theHighlightsGetTheAttributes() {
+        var bold = AttributeContainer()
+        bold.inlinePresentationIntent = .stronglyEmphasized
+        let text = HighlightedText(text: "👍🏽 the gate", highlights: [0..<1, 6..<10])
+        let styled = text.attributedString(highlightedWith: bold)
+        #expect(String(styled.characters) == "👍🏽 the gate")
+        let emphasized = styled.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
+            .map { String(styled[$0.range].characters) }
+        #expect(emphasized == ["👍🏽", "gate"])
+    }
+
+    @Test func aHighlightOutsideTheTextIsPassedOver() {
+        var bold = AttributeContainer()
+        bold.inlinePresentationIntent = .stronglyEmphasized
+        let text = HighlightedText(text: "gate", highlights: [-2..<1, 2..<9, 7..<9])
+        let styled = text.attributedString(highlightedWith: bold)
+        let emphasized = styled.runs.filter { $0.inlinePresentationIntent == .stronglyEmphasized }
+            .map { String(styled[$0.range].characters) }
+        #expect(emphasized == ["te"])
     }
 }

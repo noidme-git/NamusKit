@@ -6,7 +6,13 @@ extension HighlightedText {
     init(_ text: String, highlighting terms: SearchTerms) {
         var text = text
         text.makeContiguousUTF8()
-        let tokens = Tokenizer.tokens(in: text)
+        self.init(text, tokens: Tokenizer.tokens(in: text), highlighting: terms)
+    }
+
+    /// `text` whole, with what `terms` match among its tokens highlighted.
+    ///
+    /// - Parameter tokens: The tokens of `text` itself, as ``Tokenizer/tokens(in:)`` read them.
+    init(_ text: String, tokens: [Token], highlighting terms: SearchTerms) {
         let matches = terms.matches(in: tokens).map { Self.textRange(of: $0, in: tokens) }
         self.init(text: text, highlights: Self.offsets(of: matches, in: text))
     }

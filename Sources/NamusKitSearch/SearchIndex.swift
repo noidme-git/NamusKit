@@ -8,7 +8,7 @@ import NamusKitCore
 /// and in Indian scripts and emoji however the keyboard typed them (see ``SearchQuery``).
 ///
 /// ```swift
-/// let index = SearchIndex(storage: .file(path: "search/index.sqlite", store: files))
+/// let index = SearchIndex(storage: .file(path: "search/index.sqlite", files: files))
 /// try await index.save(SearchDocument(id: "m1", kind: .message, body: "Meet at the north gate", date: sentAt))
 /// let results = try await index.results(for: "nor gat")
 /// // results[0].snippet.text is "Meet at the north gate", with "north" and "gate" highlighted.
@@ -34,14 +34,14 @@ public actor SearchIndex {
         /// In memory, gone when the index is released: for tests and previews.
         case inMemory
 
-        /// In the file at `path` in a store's directory, such as "search/index.sqlite".
+        /// In the file at `path` in the directory of a store of files, such as "search/index.sqlite".
         ///
         /// The file and the directories on its way get the store's data protection class and backup setting, and so do
         /// the files SQLite keeps beside it. On iOS, `.completeUntilFirstUserAuthentication` lets an app index while it
         /// runs in the background with the device locked, and `.complete` makes calls throw ``SearchError/locked``
         /// whenever the device is locked. The index owns the file, and the files beside it named after it with
         /// "-journal", "-wal" or "-shm": keep nothing else there.
-        case file(path: String, store: DiskFileStore)
+        case file(path: String, files: DiskFileStore)
     }
 
     /// An open database, and the file it was opened from.
@@ -158,6 +158,27 @@ public actor SearchIndex {
             default:
                 throw error
             }
+        }
+    }
+
+    /// Adds the index's step to the app's data wipe: it removes every document, as ``removeAll(matching:)`` does,
+    /// while the device is locked too.
+    ///
+    /// The step's ID is "search:" followed by the index's path, so indexes on different files each have one.
+    ///
+    /// ```swift
+    /// var registry = Registry()
+    /// index.register(into: &registry)
+    /// ```
+    public nonisolated func register(into registry: inout Registry) {
+        registry.add(DataWipe.Step(wipeStepID) { try await self.removeAll() })
+    }
+
+    /// The ID of the index's step in a data wipe.
+    private nonisolated var wipeStepID: String {
+        switch file.storage {
+        case .file(let path, _): "search:\(path)"
+        case .inMemory: "search:in-memory:\(UInt(bitPattern: ObjectIdentifier(self).hashValue))"
         }
     }
 

@@ -21,7 +21,7 @@ public struct SearchResult: Identifiable, Sendable, Hashable {
     ///
     /// It starts a few words before the first match when that's far into the body, and holds at most the query's
     /// ``SearchQuery/snippetLength`` characters, with "…" where text was left out. When only the title or the keywords
-    /// matched, it's the start of the body.
+    /// matched, it's the start of the body. It's empty when the query asks for no snippets.
     public let snippet: HighlightedText
 
     /// Creates a result, as a search does; for test doubles and previews.
@@ -44,17 +44,8 @@ public struct SearchResult: Identifiable, Sendable, Hashable {
 
 /// Text with the parts that matched a search marked by their offsets, so an app can show them its own way.
 ///
-/// Offsets count characters as Swift's `Character` does: what a person sees as one letter, syllable or emoji. To make
-/// the matches bold in SwiftUI:
-///
-/// ```swift
-/// var styled = AttributedString(snippet.text)
-/// for highlight in snippet.highlights {
-///     let start = styled.characters.index(styled.startIndex, offsetBy: highlight.lowerBound)
-///     let end = styled.characters.index(start, offsetBy: highlight.count)
-///     styled[start..<end].inlinePresentationIntent = .stronglyEmphasized
-/// }
-/// ```
+/// Offsets count characters as Swift's `Character` does: what a person sees as one letter, syllable or emoji. To show
+/// the matches in bold, see ``attributedString(highlightedWith:)``.
 public struct HighlightedText: Sendable, Hashable {
     /// The text.
     public let text: String
@@ -70,5 +61,34 @@ public struct HighlightedText: Sendable, Hashable {
     public init(text: String, highlights: [Range<Int>] = []) {
         self.text = text
         self.highlights = highlights
+    }
+
+    /// The text as an attributed string, with `attributes` added to every highlight.
+    ///
+    /// ```swift
+    /// var bold = AttributeContainer()
+    /// bold.inlinePresentationIntent = .stronglyEmphasized
+    /// Text(result.snippet.attributedString(highlightedWith: bold))
+    /// ```
+    ///
+    /// A highlight that runs past the end of the text is cut there, and one outside the text is passed over.
+    public func attributedString(highlightedWith attributes: AttributeContainer) -> AttributedString {
+        var styled = AttributedString(text)
+        for highlight in highlights where highlight.lowerBound >= 0 {
+            // Found again for each highlight, as changing the string's attributes may move its indices.
+            let characters = styled.characters
+            guard
+                let start = characters.index(
+                    characters.startIndex,
+                    offsetBy: highlight.lowerBound,
+                    limitedBy: characters.endIndex
+                ),
+                start < characters.endIndex
+            else { continue }
+            let end = characters.index(start, offsetBy: highlight.count, limitedBy: characters.endIndex)
+                ?? characters.endIndex
+            styled[start..<end].mergeAttributes(attributes)
+        }
+        return styled
     }
 }

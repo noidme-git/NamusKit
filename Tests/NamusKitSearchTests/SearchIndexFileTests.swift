@@ -5,28 +5,13 @@ import Testing
 
 /// The index's file: when it's made, how it's protected, what a removal leaves in it, and files the index can't use.
 struct SearchIndexFileTests {
-    /// Runs `body` with a store in a new directory, and removes the directory after.
-    private func withStore(
-        protection: FileProtectionType? = nil,
-        isExcludedFromBackup: Bool = false,
-        _ body: (DiskFileStore) async throws -> Void
-    ) async throws {
-        let directory = temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        try await body(DiskFileStore(
-            directory: directory,
-            protection: protection,
-            isExcludedFromBackup: isExcludedFromBackup
-        ))
-    }
-
     private func fileExists(_ path: String, in store: DiskFileStore) throws -> Bool {
         FileManager.default.fileExists(atPath: try store.url(for: path).path(percentEncoded: false))
     }
 
     @Test func theFileIsCreatedByTheFirstSaveOnly() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "search/index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "search/index.sqlite", files: store))
             #expect(try await index.ids(for: "gate").isEmpty)
             #expect(try await index.count() == 0)
             try await index.remove("a")
@@ -40,7 +25,7 @@ struct SearchIndexFileTests {
 
     @Test func documentsAreThereForTheNextIndexOnTheFile() async throws {
         try await withStore { store in
-            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
+            let storage = SearchIndex.Storage.file(path: "index.sqlite", files: store)
             try await SearchIndex(storage: storage).save(message("a", "the north gate"))
             #expect(try await SearchIndex(storage: storage).ids(for: "gate") == ["a"])
         }
@@ -48,7 +33,7 @@ struct SearchIndexFileTests {
 
     @Test func theFileHasTheStoresProtectionAndStaysOutOfBackups() async throws {
         try await withStore(protection: .completeUntilFirstUserAuthentication, isExcludedFromBackup: true) { store in
-            let index = SearchIndex(storage: .file(path: "search/index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "search/index.sqlite", files: store))
             try await index.save(message("a", "the gate"))
             #expect(try await index.ids(for: "gate") == ["a"])
             let path = try store.url(for: "search/index.sqlite").path(percentEncoded: false)
@@ -63,7 +48,7 @@ struct SearchIndexFileTests {
 
     @Test func removingEverythingEmptiesTheFileAndKeepsItForTheNextSave() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             try await index.save(message("a", "zebrafinch nesting season"))
             try await index.removeAll()
             let file = try Data(contentsOf: try store.url(for: "index.sqlite"))
@@ -77,7 +62,7 @@ struct SearchIndexFileTests {
     @Test func aDirectoryAtThePathIsRefusedByEveryCall() async throws {
         try await withStore { store in
             try store.save(Data("keep".utf8), to: "index.sqlite/note.txt")
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             let refusal = SearchError.invalidPath("index.sqlite")
             await #expect(throws: refusal) { try await index.removeAll() }
             await #expect(throws: refusal) { try await index.save(message("a", "the gate")) }
@@ -88,41 +73,9 @@ struct SearchIndexFileTests {
         }
     }
 
-    @Test func anIndexWhoseFileWasDeletedStartsANewOne() async throws {
-        try await withStore { store in
-            let sink = InMemoryLogSink()
-            let index = SearchIndex(
-                storage: .file(path: "search/index.sqlite", store: store),
-                log: Log(category: "search", sink: sink, now: { start })
-            )
-            try await index.save(message("a", "the north gate"))
-            // As an app's wipe deletes the store's directory without asking the index.
-            try FileManager.default.removeItem(at: store.directory)
-            #expect(try await index.ids(for: "gate").isEmpty)
-            #expect(try await index.count() == 0)
-            try await index.save(message("b", "the south gate"))
-            #expect(try await index.ids(for: "gate") == ["b"])
-            #expect(sink.entries.map(\.level) == [.notice])
-        }
-    }
-
-    @Test func anIndexUsesTheFileAnotherIndexPutInItsPlace() async throws {
-        try await withStore { store in
-            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
-            let first = SearchIndex(storage: storage)
-            try await first.save(message("a", "the north gate"))
-            try FileManager.default.removeItem(at: store.directory)
-            // Another process makes a new file at the path.
-            try await SearchIndex(storage: storage).save(message("b", "the south gate"))
-            #expect(try await first.ids(for: "gate") == ["b"])
-            try await first.save(message("c", "the east gate"))
-            #expect(try await SearchIndex(storage: storage).count() == 2)
-        }
-    }
-
     @Test func aRemovedDocumentsWordsLeaveTheFile() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             try await index.save([message("kept", "an apple a day"), message("removed", "zebrafinch nesting season")])
             let url = try store.url(for: "index.sqlite")
             #expect(try Data(contentsOf: url).range(of: Data("zebrafinch".utf8)) != nil)
@@ -136,7 +89,7 @@ struct SearchIndexFileTests {
 
     @Test func anEditedDocumentsOldWordsLeaveTheFile() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             try await index.save(message("a", "the code is quokkaseven"))
             try await index.save(message("a", "the code is eight"))
             let file = try Data(contentsOf: try store.url(for: "index.sqlite"))
@@ -148,7 +101,7 @@ struct SearchIndexFileTests {
 
     @Test func documentsRemovedByAFilterLeaveTheFile() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             try await index.save([
                 message("a", "an apple a day", in: "kept"),
                 message("b", "zebrafinch nesting season", in: "cleared")
@@ -162,7 +115,7 @@ struct SearchIndexFileTests {
 
     @Test func theFileSaysItsAnIndexAndWhichVersion() async throws {
         try await withStore { store in
-            try await SearchIndex(storage: .file(path: "index.sqlite", store: store)).save(message("a", "the gate"))
+            try await SearchIndex(storage: .file(path: "index.sqlite", files: store)).save(message("a", "the gate"))
             let url = try store.url(for: "index.sqlite")
             #expect(try integers("PRAGMA user_version", onFileAt: url) == [Int64(IndexSchema.version)])
             #expect(try integers("PRAGMA application_id", onFileAt: url) == [Int64(IndexSchema.applicationID)])
@@ -172,7 +125,7 @@ struct SearchIndexFileTests {
     @Test(arguments: [0, IndexSchema.version + 1])
     func aFileFromAnotherVersionIsRebuiltFromItsDocuments(version: Int32) async throws {
         try await withStore { store in
-            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
+            let storage = SearchIndex.Storage.file(path: "index.sqlite", files: store)
             try await SearchIndex(storage: storage).save([message("a", "the north gate"), message("b", "the lake")])
             let url = try store.url(for: "index.sqlite")
             // As an older or newer version that indexed differently leaves it: other terms, another version number.
@@ -190,7 +143,7 @@ struct SearchIndexFileTests {
 
     @Test func anIndexWhoseKeysAnotherSystemMadeIsRebuiltOnce() async throws {
         try await withStore { store in
-            let storage = SearchIndex.Storage.file(path: "index.sqlite", store: store)
+            let storage = SearchIndex.Storage.file(path: "index.sqlite", files: store)
             try await SearchIndex(storage: storage).save([message("a", "the north gate"), message("b", "the lake")])
             let url = try store.url(for: "index.sqlite")
             // As a system with other Unicode data leaves it: its keys read the sample differently.
@@ -225,7 +178,7 @@ struct SearchIndexFileTests {
                 """,
                 onFileAt: url
             )
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             await #expect(throws: SearchError.unreadableIndex) { try await index.count() }
             #expect(try await index.count() == 0)
             try await index.save(message("a", "the gate"))
@@ -239,7 +192,7 @@ struct SearchIndexFileTests {
             try store.save(Data(repeating: 0x41, count: 4_096), to: "index.sqlite")
             let sink = InMemoryLogSink()
             let index = SearchIndex(
-                storage: .file(path: "index.sqlite", store: store),
+                storage: .file(path: "index.sqlite", files: store),
                 log: Log(category: "search", sink: sink, now: { start })
             )
             await #expect(throws: SearchError.unreadableIndex) { try await index.results(for: "gate") }
@@ -255,7 +208,7 @@ struct SearchIndexFileTests {
             try store.save(Data(), to: "index.sqlite")
             let url = try store.url(for: "index.sqlite")
             try execute("CREATE TABLE notes (text TEXT); INSERT INTO notes VALUES ('keep me')", onFileAt: url)
-            let index = SearchIndex(storage: .file(path: "index.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             await #expect(throws: SearchError.notAnIndex) { try await index.save(message("a", "the gate")) }
             await #expect(throws: SearchError.notAnIndex) { try await index.results(for: "gate") }
             #expect(try integers("SELECT count(*) FROM notes", onFileAt: url) == [1])
@@ -265,7 +218,7 @@ struct SearchIndexFileTests {
 
     @Test func aPathThatLeavesTheStoreIsRefused() async throws {
         try await withStore { store in
-            let index = SearchIndex(storage: .file(path: "../outside.sqlite", store: store))
+            let index = SearchIndex(storage: .file(path: "../outside.sqlite", files: store))
             await #expect(throws: SearchError.invalidPath("../outside.sqlite")) {
                 try await index.save(message("a", "the gate"))
             }

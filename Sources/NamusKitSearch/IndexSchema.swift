@@ -24,8 +24,8 @@ enum IndexSchema {
     /// changed.
     ///
     /// Keys depend on the system's Unicode data as well as on this kit: an update can read some text as other keys,
-    /// such as a new emoji, which an older system reads as a separator. Documents indexed before it would keep their old
-    /// keys and stop matching the same text typed after it, so an index whose fingerprint differs is rebuilt.
+    /// such as a new emoji, which an older system reads as a separator. Documents indexed before it would keep their
+    /// old keys and stop matching the same text typed after it, so an index whose fingerprint differs is rebuilt.
     static let keyFingerprint = Tokenizer.keys(in: keySample).joined(separator: " ")
 
     /// Text whose keys change when the system's Unicode data does in a way that matters to keys: emoji, among them code

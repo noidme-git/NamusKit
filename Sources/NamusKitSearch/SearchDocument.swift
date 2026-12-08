@@ -3,7 +3,9 @@ import Foundation
 /// Something an app wants found: a message, a note, a contact, a file.
 ///
 /// A document has an ID that's unique in its index, a kind, text in three fields, and a date. Saving a document with
-/// the ID of one the index holds replaces that one.
+/// the ID of one the index holds replaces that one, whatever their kinds: when documents of different kinds can have
+/// the same IDs, as a message and a contact numbered by their own stores can, give each kind's IDs a prefix of its
+/// own, such as "contact:42".
 ///
 /// ```swift
 /// let document = SearchDocument(
@@ -50,7 +52,8 @@ public struct SearchDocument: Identifiable, Sendable, Hashable {
         }
     }
 
-    /// The document's ID, unique in its index.
+    /// The document's ID, unique in its index across every kind: one ID is one document, which a save replaces and a
+    /// removal takes out, whatever its kind.
     public var id: String
 
     /// What sort of thing the document is.

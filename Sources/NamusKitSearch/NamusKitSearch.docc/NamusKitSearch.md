@@ -22,6 +22,9 @@ Results come best first, by BM25 with matches in titles counting most and whole 
 longer ones, and newer documents first among equal matches; or newest first. Each ``SearchResult`` holds the title and a
 one-line snippet of the body as ``HighlightedText``: the text, and the matches as character offsets for the app to style.
 
+A document's ID is unique across the whole index, whatever its kind: when two kinds can have the same IDs, give each
+kind's IDs a prefix, such as "contact:42".
+
 ## Getting started
 
 Create the index once, in a file store of its own, and pass it to the code that needs it:
@@ -35,7 +38,7 @@ let files = DiskFileStore(
     protection: .completeUntilFirstUserAuthentication,
     isExcludedFromBackup: true
 )
-let index = SearchIndex(storage: .file(path: "index.sqlite", store: files), log: log)
+let index = SearchIndex(storage: .file(path: "index.sqlite", files: files), log: log)
 ```
 
 Name the kinds of document the app indexes:
@@ -76,7 +79,7 @@ let query = SearchQuery(
     searchText,
     filter: .container(conversation.id),
     order: .newestFirst,
-    snippetLength: 0
+    snippetLength: nil
 )
 let matches = try await index.results(for: query, limit: 500).map(\.id)
 ```
@@ -84,19 +87,26 @@ let matches = try await index.results(for: query, limit: 500).map(\.id)
 Show a snippet with its matches in bold:
 
 ```swift
-var styled = AttributedString(result.snippet.text)
-for highlight in result.snippet.highlights {
-    let start = styled.characters.index(styled.startIndex, offsetBy: highlight.lowerBound)
-    let end = styled.characters.index(start, offsetBy: highlight.count)
-    styled[start..<end].inlinePresentationIntent = .stronglyEmphasized
-}
+var bold = AttributeContainer()
+bold.inlinePresentationIntent = .stronglyEmphasized
+let styled = result.snippet.attributedString(highlightedWith: bold)
+```
+
+Filter what the app holds in memory, such as a list of names, the way the index matches documents:
+
+```swift
+let query = SearchQuery(searchText)
+let found = contacts.compactMap { contact in query.match(in: contact.name).map { (contact, $0) } }
 ```
 
 Erase the index with the rest of the app's data; this works while the device is locked:
 
 ```swift
-registry.add(DataWipe.Step("search") { try await index.removeAll() })
+index.register(into: &registry)
 ```
+
+Searches stop when their task is cancelled and throw ``SearchError/cancelled``, so search-as-you-type can cancel the
+search for what was typed before. The index runs on a queue of its own, as SQLite blocks while it waits for the disk.
 
 If the index file is ever damaged, the index replaces it with an empty one and the call that found it throws
 ``SearchError/unreadableIndex``: add the documents again. In tests, use an index in memory:

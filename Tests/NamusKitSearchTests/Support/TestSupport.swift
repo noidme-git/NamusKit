@@ -57,6 +57,21 @@ func temporaryDirectory() -> URL {
         .appending(path: "NamusKitSearchTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 }
 
+/// Runs `body` with a store in a new directory, and removes the directory after.
+func withStore(
+    protection: FileProtectionType? = nil,
+    isExcludedFromBackup: Bool = false,
+    _ body: (DiskFileStore) async throws -> Void
+) async throws {
+    let directory = temporaryDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try await body(DiskFileStore(
+        directory: directory,
+        protection: protection,
+        isExcludedFromBackup: isExcludedFromBackup
+    ))
+}
+
 /// The keys of `text`, as the index stores them and queries look for them.
 func keys(_ text: String) -> [String] {
     Tokenizer.keys(in: text)

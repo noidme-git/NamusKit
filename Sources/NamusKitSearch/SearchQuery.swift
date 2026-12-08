@@ -32,9 +32,9 @@ public struct SearchQuery: Sendable, Hashable, ExpressibleByStringLiteral {
     /// How results are ordered.
     public var order: Order
 
-    /// How many characters a result's snippet holds at most, its ellipses included; at least 3. 0 leaves snippets
-    /// empty, which makes a search that needs only the documents' IDs faster.
-    public var snippetLength: Int
+    /// How many characters a result's snippet holds at most, its ellipses included, or nil to leave snippets empty,
+    /// which makes a search that needs only the documents' IDs faster. A length below 3 counts as 3.
+    public var snippetLength: Int?
 
     /// Creates a query.
     ///
@@ -42,8 +42,9 @@ public struct SearchQuery: Sendable, Hashable, ExpressibleByStringLiteral {
     ///   - text: The text to search for, as the person typed it.
     ///   - filter: Which documents to search; every document by default.
     ///   - order: How results are ordered; the best matches first by default.
-    ///   - snippetLength: How many characters a result's snippet holds at most; 120 by default.
-    public init(_ text: String, filter: SearchFilter = .all, order: Order = .relevance, snippetLength: Int = 120) {
+    ///   - snippetLength: How many characters a result's snippet holds at most, or nil for no snippets; 120 by
+    ///     default.
+    public init(_ text: String, filter: SearchFilter = .all, order: Order = .relevance, snippetLength: Int? = 120) {
         self.text = text
         self.filter = filter
         self.order = order
@@ -58,5 +59,27 @@ public struct SearchQuery: Sendable, Hashable, ExpressibleByStringLiteral {
     /// Whether the text has nothing to search for, such as only spaces or punctuation. Such a query finds nothing.
     public var isEmpty: Bool {
         SearchTerms(parsing: text).isEmpty
+    }
+
+    /// Matches the query against one text, as the index matches a document: the text with what matched highlighted,
+    /// or nil when a word of the query isn't in it, or the query has nothing to search for.
+    ///
+    /// Use it for text an app holds and filters itself, such as a list of names, so the list and the index find the
+    /// same things. The filter and the order play no part.
+    ///
+    /// ```swift
+    /// let query = SearchQuery(searchText)
+    /// let found = contacts.compactMap { contact in
+    ///     query.match(in: contact.name).map { (contact, $0) }
+    /// }
+    /// ```
+    public func match(in text: String) -> HighlightedText? {
+        let terms = SearchTerms(parsing: self.text)
+        guard !terms.isEmpty else { return nil }
+        var text = text
+        text.makeContiguousUTF8()
+        let tokens = Tokenizer.tokens(in: text)
+        guard terms.areAllFound(in: tokens) else { return nil }
+        return HighlightedText(text, tokens: tokens, highlighting: terms)
     }
 }
