@@ -39,13 +39,18 @@ public struct Fingerprint: Sendable, Hashable {
     ///
     /// - Throws: ``IdentityError/invalidFingerprint`` if the text isn't 64 hexadecimal digits.
     public init(hexEncoded text: String) throws {
-        guard let bytes = Hexadecimal.decode(text) else { throw IdentityError.invalidFingerprint }
+        let bytes: Data
+        do {
+            bytes = try Hex.decode(text)
+        } catch {
+            throw IdentityError.invalidFingerprint
+        }
         try self.init(rawRepresentation: bytes)
     }
 
     /// The fingerprint as 64 lowercase hexadecimal digits.
     public func hexEncodedString() -> String {
-        Hexadecimal.encode(rawRepresentation)
+        Hex.encode(rawRepresentation)
     }
 
     /// How ``formatted(_:)`` shows a fingerprint to people.
@@ -61,7 +66,7 @@ public struct Fingerprint: Sendable, Hashable {
 
     /// The fingerprint as people read it, in groups of four uppercase hexadecimal digits.
     public func formatted(_ style: DisplayStyle = .full) -> String {
-        let digits = Array(hexEncodedString().uppercased())
+        let digits = Array(Hex.encode(rawRepresentation, uppercase: true))
         let groups = stride(from: 0, to: digits.count, by: 4).map { String(digits[$0 ..< $0 + 4]) }
         switch style {
         case .short:

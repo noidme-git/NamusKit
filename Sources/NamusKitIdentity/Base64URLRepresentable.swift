@@ -13,7 +13,12 @@ protocol Base64URLRepresentable {
 
 extension Base64URLRepresentable {
     init(base64URLText text: String) throws {
-        guard let bytes = Base64URL.decode(text) else { throw Self.invalidValueError }
+        let bytes: Data
+        do {
+            bytes = try Base64URL.decode(text)
+        } catch {
+            throw Self.invalidValueError
+        }
         try self.init(rawRepresentation: bytes)
     }
 
