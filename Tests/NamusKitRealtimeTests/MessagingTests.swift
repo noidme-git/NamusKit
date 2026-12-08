@@ -13,7 +13,7 @@ struct MessagingTests {
         socket.deliver(.binary(Data([0, 1, 2, 255])))
         socket.deliver(.text("third"))
 
-        var messages = harness.connection.messages.makeAsyncIterator()
+        var messages = harness.connection.messages().makeAsyncIterator()
         #expect(await messages.next() == .text("first"))
         #expect(await messages.next() == .binary(Data([0, 1, 2, 255])))
         #expect(await messages.next() == .text("third"))
@@ -29,9 +29,54 @@ struct MessagingTests {
         second.accept()
         second.deliver(.text("after"))
 
-        var messages = harness.connection.messages.makeAsyncIterator()
+        var messages = harness.connection.messages().makeAsyncIterator()
         #expect(await messages.next() == .text("before"))
         #expect(await messages.next() == .text("after"))
+    }
+
+    @Test func aReaderThatStopsEndsOnlyItsOwnSequence() async throws {
+        let harness = Harness()
+        let socket = try await harness.open()
+        let stopped = Task {
+            for await _ in harness.connection.messages() {}
+        }
+        await waitUntil { harness.connection.inbox.waitingReaderCount == 1 }
+        stopped.cancel()
+        await stopped.value
+
+        socket.deliver(.text("after the first reader stopped"))
+        var messages = harness.connection.messages().makeAsyncIterator()
+        #expect(await messages.next() == .text("after the first reader stopped"))
+        #expect(harness.connection.state == .open)
+    }
+
+    @Test func aMessageNoReaderTookWaitsForTheNextReader() async throws {
+        let harness = Harness()
+        let socket = try await harness.open()
+        var first = harness.connection.messages().makeAsyncIterator()
+        socket.deliver(.text("one"))
+        socket.deliver(.text("two"))
+        #expect(await first.next() == .text("one"))
+
+        var second = harness.connection.messages().makeAsyncIterator()
+        #expect(await second.next() == .text("two"))
+    }
+
+    @Test func aReaderThatFallsBehindHoldsTheSocketBack() async throws {
+        var configuration = WebSocketConnection.Configuration.testing
+        configuration.receiveQueueCapacity = 2
+        let harness = Harness(configuration: configuration)
+        let socket = try await harness.open()
+        for number in 1...4 {
+            socket.deliver(.text("\(number)"))
+        }
+
+        await waitUntil { harness.connection.inbox.isHoldingBackReceives }
+        #expect(harness.connection.inbox.unreadCount == 2)
+        var messages = harness.connection.messages().makeAsyncIterator()
+        for number in 1...4 {
+            #expect(await messages.next() == .text("\(number)"))
+        }
     }
 
     // MARK: Sending
@@ -121,7 +166,7 @@ struct MessagingTests {
 
     @Test func whenTheQueueIsFullANewMessageIsRefused() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.queueCapacity = 2
+        configuration.sendQueueCapacity = 2
         configuration.overflowPolicy = .refuseNew
         let harness = Harness(configuration: configuration)
         await harness.connection.start()
@@ -144,7 +189,7 @@ struct MessagingTests {
 
     @Test func whenTheQueueIsFullTheOldestMessageIsDropped() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.queueCapacity = 2
+        configuration.sendQueueCapacity = 2
         configuration.overflowPolicy = .dropOldest
         let harness = Harness(configuration: configuration)
         await harness.connection.start()
@@ -165,19 +210,23 @@ struct MessagingTests {
         #expect(socket.sentMessages == [.text("2"), .text("3")])
     }
 
-    @Test func whileOpenTheQueueTakesEveryMessage() async throws {
+    @Test func theQueuesBoundAppliesWhileOpenToo() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.queueCapacity = 1
+        configuration.sendQueueCapacity = 1
         let harness = Harness(configuration: configuration)
         let socket = try await harness.open()
+        socket.setHoldsSends(true)
+        let writing = Task { try await harness.connection.send(.text("1")) }
+        #expect(try await socket.nextHeldSend() == .text("1"))
+        let waiting = Task { try await harness.connection.send(.text("2")) }
+        await waitUntil { await harness.connection.waitingMessageCount == 1 }
 
-        try await withThrowingTaskGroup(of: Void.self) { group in
-            for number in 1...20 {
-                group.addTask { try await harness.connection.send(.text("\(number)")) }
-            }
-            try await group.waitForAll()
+        await #expect(throws: RealtimeError.queueFull) {
+            try await harness.connection.send(.text("3"))
         }
-        #expect(socket.sentMessages.count == 20)
-        #expect(Set(socket.sentMessages).count == 20)
+        socket.setHoldsSends(false)
+        try await writing.value
+        try await waiting.value
+        #expect(socket.sentMessages == [.text("1"), .text("2")])
     }
 }

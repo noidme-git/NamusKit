@@ -26,13 +26,14 @@ public struct NetworkPath: Sendable, Hashable {
     }
 
     /// The kind of interface traffic goes over, or `nil` when the device has no usable network.
-    public var interface: Interface?
+    public let interface: Interface?
 
     /// Tells apart two networks of the same kind, such as two Wi-Fi networks: the same value for the same network,
     /// and `nil` when the monitor can't tell networks of one kind apart.
     ///
-    /// It identifies a network only within one run of the app, and is meant for comparing, not for showing or logging.
-    public var identifier: String?
+    /// It identifies a network only for as long as the monitor that reported it lives, and is meant for comparing, not
+    /// for showing, storing or logging.
+    public let identifier: String?
 
     /// Creates a path.
     ///

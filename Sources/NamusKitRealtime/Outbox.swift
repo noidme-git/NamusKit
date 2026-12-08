@@ -3,6 +3,8 @@ struct Outgoing: Sendable, Identifiable {
     let id: UInt64
     let message: SocketMessage
     let continuation: CheckedContinuation<Result<Void, RealtimeError>, Never>
+    /// How many times the message has been written and failed.
+    var failedWrites = 0
 
     /// Tells the caller how the message fared. Called once for each message.
     func finish(_ result: Result<Void, RealtimeError>) {
@@ -10,13 +12,12 @@ struct Outgoing: Sendable, Identifiable {
     }
 }
 
-/// The messages waiting to be written, oldest first.
+/// The messages waiting to be written, oldest first, at most its capacity of them.
 ///
-/// While the connection isn't open, the outbox holds at most its capacity: one more message is refused, or makes room
-/// by dropping the oldest, as the overflow policy says. While it's open, every message is taken, as they're written
-/// in turn.
+/// One more message is refused, or makes room by dropping the oldest, as the overflow policy says. A message put back
+/// after a failed write goes first, even past the capacity, as it was already taken.
 struct Outbox<Item: Identifiable> {
-    /// The most messages that wait while the connection isn't open; at least 1.
+    /// The most messages that wait; at least 1.
     let capacity: Int
     let overflowPolicy: WebSocketConnection.OverflowPolicy
     private var items: [Item] = []
@@ -35,15 +36,12 @@ struct Outbox<Item: Identifiable> {
         items.isEmpty
     }
 
-    /// Adds `item` behind the others, unless the outbox is full while bounded.
+    /// Adds `item` behind the others, unless the outbox is full.
     ///
-    /// - Parameters:
-    ///   - item: The message to add.
-    ///   - isBounded: Whether the capacity applies: while the connection isn't open.
     /// - Returns: The messages turned away to keep the bound: `item` itself when it's refused, or the oldest ones
     ///   dropped to make room for it.
-    mutating func add(_ item: Item, isBounded: Bool) -> [Item] {
-        guard isBounded, items.count >= capacity else {
+    mutating func add(_ item: Item) -> [Item] {
+        guard items.count >= capacity else {
             items.append(item)
             return []
         }

@@ -10,19 +10,20 @@ struct SocketOpening: Sendable {
 
     let request: URLRequest
     let connector: any WebSocketConnector
-    let authenticator: (any Authenticator)?
+    let authenticator: (any SocketAuthenticator)?
     let authenticationTimeout: Duration
     let timeline: Timeline
 
-    /// Opens a socket within `openTimeout`, then runs the authenticator on it within the authentication timeout.
+    /// Opens a socket within `handshakeTimeout`, then runs the authenticator on it within the authentication timeout.
     ///
-    /// A socket that opens too late, or fails its authentication, is closed. A cancelled task ends the opening with
-    /// ``RealtimeError/cancelled``.
-    func open(within openTimeout: Duration) async -> Result<Opened, RealtimeError> {
+    /// A socket that opens too late, or fails its authentication, is closed. Each timeout ends the opening when it
+    /// passes, even if the connector or the authenticator ignores its cancellation; a socket a connector still
+    /// returns after that is closed. A cancelled task ends the opening with ``RealtimeError/cancelled``.
+    func open(within handshakeTimeout: Duration) async -> Result<Opened, RealtimeError> {
         let socket: any WebSocket
         do throws(RealtimeError) {
             socket = try await withDeadline(
-                openTimeout,
+                handshakeTimeout,
                 on: timeline,
                 discard: { $0.close() },
                 operation: { [connector, request] () async throws(RealtimeError) -> any WebSocket in
@@ -46,6 +47,7 @@ struct SocketOpening: Sendable {
                 }
             )
         } catch {
+            _ = pending.finish()
             socket.close()
             return .failure(error)
         }

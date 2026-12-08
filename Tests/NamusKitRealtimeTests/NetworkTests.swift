@@ -90,6 +90,43 @@ struct NetworkTests {
         await waitUntil { harness.clock.pendingWaits == [.seconds(15)] }
     }
 
+    @Test func aNetworkChangeDoesNotCutShortAWaitTheServerAskedFor() async throws {
+        let network = ScriptedNetworkMonitor(path: .homeWiFi)
+        let harness = Harness(network: network)
+        await harness.connection.start()
+        let first = try await harness.server.nextSocket()
+        await waitUntil { network.watcherCount == 1 }
+        harness.clock.advance(by: .seconds(5))
+        await harness.fail(first, with: .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
+        harness.clock.advance(by: .seconds(10))
+
+        network.setPath(.cellular)
+        await harness.clock.waitForSleepers(2)
+        harness.clock.advance(by: .seconds(1))
+        await waitUntil { harness.clock.pendingWaits == [.seconds(49)] }
+        #expect(harness.connection.state.retryReason == .handshakeRejected(statusCode: 503, retryAfter: .seconds(60)))
+        harness.clock.advance(by: .seconds(49))
+        _ = try await harness.server.nextSocket()
+        #expect(harness.server.sockets.count == 2)
+    }
+
+    @Test func aNetworkComingBackDoesNotCutShortAWaitTheServerAskedFor() async throws {
+        let network = ScriptedNetworkMonitor(path: .homeWiFi)
+        let harness = Harness(network: network)
+        await harness.connection.start()
+        let first = try await harness.server.nextSocket()
+        await waitUntil { network.watcherCount == 1 }
+        await harness.fail(first, with: .handshakeRejected(statusCode: 429, retryAfter: .seconds(30)))
+
+        network.setPath(.unavailable)
+        await harness.connection.waitUntil(.waitingForNetwork)
+        harness.clock.advance(by: .seconds(10))
+        network.setPath(.homeWiFi)
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(20)) }
+        #expect(harness.connection.state.isWaitingToRetry)
+        #expect(harness.server.sockets.count == 1)
+    }
+
     @Test func aNetworkChangeStartsAnAttemptStillOpeningAgainWithoutCountingIt() async throws {
         let network = ScriptedNetworkMonitor(path: .homeWiFi)
         let harness = Harness(network: network)

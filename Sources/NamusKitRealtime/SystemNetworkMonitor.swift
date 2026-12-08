@@ -10,16 +10,25 @@ import Network
 ///
 /// Wi-Fi and wired networks are told apart by their gateways, so moving from one Wi-Fi network to another is a change.
 /// Cellular networks aren't: their gateways can change as the device moves, without the network changing.
+///
+/// A path's ``NetworkPath/identifier`` is a keyed hash of the interface and its gateways, under a random key each
+/// monitor makes for itself: it tells networks apart for as long as the monitor lives, and can't be turned back into
+/// the gateways or matched across monitors, runs or devices.
 public struct SystemNetworkMonitor: NetworkMonitor {
+    /// The key a path's identifier is hashed with, made at random for this monitor alone.
+    private let identifierKey: SymmetricKey
+
     /// Creates a monitor.
-    public init() {}
+    public init() {
+        identifierKey = SymmetricKey(size: .bits256)
+    }
 
     /// The system's network path now, and then each time it changes.
     public func pathUpdates() -> AsyncStream<NetworkPath> {
         let (stream, continuation) = AsyncStream.makeStream(of: NetworkPath.self, bufferingPolicy: .bufferingNewest(8))
         let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { path in
-            continuation.yield(NetworkPath(path))
+        monitor.pathUpdateHandler = { [identifierKey] path in
+            continuation.yield(NetworkPath(path, identifierKey: identifierKey))
         }
         continuation.onTermination = { _ in
             monitor.cancel()
@@ -35,8 +44,8 @@ extension NetworkPath {
         (.wifi, .wifi), (.cellular, .cellular), (.wiredEthernet, .wiredEthernet)
     ]
 
-    /// The path the system reports, with the network it's on.
-    init(_ path: NWPath) {
+    /// The path the system reports, with the network it's on, identified under `identifierKey`.
+    init(_ path: NWPath, identifierKey: SymmetricKey) {
         guard path.status != .unsatisfied else {
             self = .unavailable
             return
@@ -44,15 +53,16 @@ extension NetworkPath {
         let interface = Self.interfaceTypes.first { path.usesInterfaceType($0.0) }?.1 ?? .other
         switch interface {
         case .wifi, .wiredEthernet:
-            self.init(interface: interface, identifier: Self.identifier(of: path))
+            self.init(interface: interface, identifier: Self.identifier(of: path, key: identifierKey))
         case .cellular, .other:
             self.init(interface: interface)
         }
     }
 
-    /// A short hash of the interface in use and its gateways: the same for the same network, and revealing neither.
-    private static func identifier(of path: NWPath) -> String {
-        var hash = SHA256()
+    /// A short keyed hash of the interface in use and its gateways: the same for the same network under the same key,
+    /// and revealing neither.
+    private static func identifier(of path: NWPath, key: SymmetricKey) -> String {
+        var hash = HMAC<SHA256>(key: key)
         let name = path.availableInterfaces.first { path.usesInterfaceType($0.type) }?.name ?? ""
         hash.update(data: Data(name.utf8))
         for gateway in path.gateways.map(\.debugDescription).sorted() {

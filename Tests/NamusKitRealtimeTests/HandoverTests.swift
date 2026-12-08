@@ -55,7 +55,7 @@ struct HandoverTests {
         old.deliver(.text("late, on the old socket"))
         new.deliver(.text("on the new socket"))
 
-        var messages = harness.connection.messages.makeAsyncIterator()
+        var messages = harness.connection.messages().makeAsyncIterator()
         let first = try #require(await messages.next())
         let second = try #require(await messages.next())
         #expect(Set([first, second]) == [.text("late, on the old socket"), .text("on the new socket")])
@@ -66,11 +66,43 @@ struct HandoverTests {
         let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
 
-        await waitUntil { harness.clock.sleeperCount == 0 }
+        await waitUntil { old.pingCount == 1 }
         try await harness.connection.send(.text("still on the old socket"))
         #expect(old.sentMessages == [.text("still on the old socket")])
         #expect(harness.connection.state == .open)
         #expect(harness.server.sockets.count == 2)
+    }
+
+    @Test func aFailedHandoverIsTriedAgainUnderTheRetryPolicy() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        new.fail(with: .connectionFailed(.cannotConnectToHost))
+        await waitUntil { old.pingCount == 1 }
+        await waitUntil { harness.clock.pendingWaits == [.seconds(1)] }
+
+        harness.clock.advance(by: .seconds(1))
+        let again = try await harness.server.nextSocket()
+        await completeHandover(harness, to: again)
+        try await harness.connection.send(.text("on cellular"))
+        #expect(again.sentMessages == [.text("on cellular")])
+        #expect(old.sentMessages.isEmpty)
+    }
+
+    @Test func anOldSocketWhoseNetworkIsGoneIsFoundOnceTheHandoverFails() async throws {
+        var configuration = WebSocketConnection.Configuration.testing
+        configuration.retryPolicy.initialDelay = .seconds(20)
+        configuration.retryPolicy.maximumDelay = .seconds(20)
+        let harness = Harness(configuration: configuration, network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        old.setAnswersPings(false)
+        new.fail(with: .connectionFailed(.cannotConnectToHost))
+        await waitUntil { old.pingCount == 1 }
+        await waitUntil { harness.clock.pendingWaits == [.seconds(15), .seconds(20)] }
+
+        harness.clock.advance(by: .seconds(15))
+        await harness.connection.waitUntil { $0.retryReason == .timedOut }
+        #expect(old.isClosed)
+        await waitUntil { harness.clock.pendingWaits == [.seconds(20)] }
     }
 
     @Test func whenTheOldSocketDropsTheNewOneTakesOverAndNothingIsLost() async throws {
@@ -149,7 +181,7 @@ struct HandoverTests {
     @Test func theStateStaysOpenThroughAHandover() async throws {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
         let (old, new) = try await startHandover(harness)
-        var updates = harness.connection.stateUpdates.makeAsyncIterator()
+        var updates = harness.connection.stateUpdates().makeAsyncIterator()
         await completeHandover(harness, to: new)
         await harness.clock.waitForSleepers(1)
         harness.clock.advance(by: .seconds(2))

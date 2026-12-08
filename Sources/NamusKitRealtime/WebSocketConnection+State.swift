@@ -4,7 +4,7 @@ extension WebSocketConnection {
     /// Where a connection is in its life: closed, connecting, open, or waiting to try again.
     ///
     /// Read the current state from ``WebSocketConnection/state``, and follow it with
-    /// ``WebSocketConnection/stateUpdates``.
+    /// ``WebSocketConnection/stateUpdates()``.
     public enum State: Sendable, Hashable {
         /// Not connected, and not trying to be: not started yet, stopped, or ended by a failure that trying again
         /// won't fix, or by the retry policy's last attempt.
@@ -14,7 +14,7 @@ extension WebSocketConnection {
         /// to try again.
         case closed(RealtimeError)
 
-        /// Opening a socket, and authenticating it when the connection has an ``Authenticator``.
+        /// Opening a socket, and authenticating it when the connection has a ``SocketAuthenticator``.
         case connecting
 
         /// A socket is open, and authenticated: messages go out as they're sent.

@@ -27,9 +27,8 @@ extension WebSocketConnection {
             note(.info, "No network: waiting for one")
             transition(to: .waitingForNetwork)
         case .waitingForNetwork where path.isAvailable:
-            note(.info, "A network came: trying again now")
-            failures = 0
-            beginAttempt()
+            note(.info, "A network came: trying again")
+            retryWithoutBackoff()
         default:
             break
         }
@@ -72,8 +71,10 @@ extension WebSocketConnection {
 
     /// Moves the connection to the network the device has used since `since`. A socket or an attempt that started
     /// before then went out on the old network: an open socket is handed over, an attempt is started again, and a
-    /// wait ends at once. One that started since is already on the new network, and carries on.
+    /// wait ends at once, unless the server asked to wait. One that started since is already on the new network, and
+    /// carries on.
     func networkChanged(since: Duration) {
+        lastNetworkChange = since
         switch state {
         case .open:
             guard let active, active.startedAt < since else {
@@ -85,6 +86,7 @@ extension WebSocketConnection {
                 }
                 handover.task.cancel()
             }
+            cancelHandoverRetry()
             note(.info, "The network changed: opening a socket on the new one before closing the old one")
             handover = makeAttempt()
         case .connecting:
@@ -95,9 +97,8 @@ extension WebSocketConnection {
             failures = 0
             beginAttempt()
         case .waitingToRetry, .waitingForNetwork:
-            note(.info, "The network changed: trying again now")
-            failures = 0
-            beginAttempt()
+            note(.info, "The network changed: trying again")
+            retryWithoutBackoff()
         case .closed:
             break
         }
@@ -107,6 +108,7 @@ extension WebSocketConnection {
 
     /// Moves the traffic to the socket opened on the new network, and lets the old one drain.
     func completeHandover(to opened: SocketOpening.Opened, startedAt: Duration) {
+        cancelHandoverRetry()
         let previous = active
         activate(opened, startedAt: startedAt)
         if let previous {
@@ -118,11 +120,78 @@ extension WebSocketConnection {
         pumpWrites()
     }
 
+    /// Takes a handover whose socket failed: the old socket carries on, but its network may be gone without its socket
+    /// having noticed, so it's pinged at once, and the handover is tried again under the retry policy while the old
+    /// socket is still on the old network.
+    func handoverFailed(_ error: RealtimeError) {
+        handoverFailures += 1
+        note(.notice, "The socket on the new network failed, \(handoverFailures) in a row: \(public: error)")
+        checkActiveSocket()
+        handoverRetry?.task.cancel()
+        handoverRetry = nil
+        let randomUnit = Double.random(in: 0..<1)
+        guard let delay = configuration.retryDelay(after: error, failures: handoverFailures, randomUnit: randomUnit)
+        else {
+            note(.notice, "Not trying the new network again: the old socket carries on")
+            return
+        }
+        lastID += 1
+        let id = lastID
+        let task = Task { [weak self, timeline] in
+            do {
+                try await timeline.sleep(for: delay)
+            } catch {
+                return
+            }
+            await self?.handoverRetryDue(id)
+        }
+        handoverRetry = Scheduled(id: id, task: task)
+    }
+
+    func handoverRetryDue(_ id: UInt64) {
+        guard handoverRetry?.id == id else {
+            return
+        }
+        handoverRetry = nil
+        guard state == .open, handover == nil, network.isAvailable, let active, let lastNetworkChange,
+              active.startedAt < lastNetworkChange else {
+            return
+        }
+        note(.info, "Trying the new network again")
+        handover = makeAttempt()
+    }
+
+    func cancelHandoverRetry() {
+        handoverRetry?.task.cancel()
+        handoverRetry = nil
+        handoverFailures = 0
+    }
+
+    /// Pings the open socket once, and takes it as failed when the ping says it's dead.
+    func checkActiveSocket() {
+        guard var link = active else {
+            return
+        }
+        link.check?.cancel()
+        let id = link.id
+        let socket = link.socket
+        let activity = link.activity
+        let timeout = configuration.socketCheckTimeout
+        link.check = Task { [weak self, timeline] in
+            if let failure = await Heartbeat.check(socket, activity: activity, within: timeout, timeline: timeline) {
+                await self?.linkFailed(id, failure)
+            }
+        }
+        active = link
+    }
+
     /// Lets an old socket deliver what the server sent it for the drain time, without pinging it, then closes it.
     func drain(_ link: Link) {
         var link = link
         link.heartbeat?.cancel()
         link.heartbeat = nil
+        link.check?.cancel()
+        link.check = nil
         let id = link.id
         let drainTime = configuration.handoverDrainTime
         link.drainTimer = Task { [weak self, timeline] in

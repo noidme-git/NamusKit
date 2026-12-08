@@ -1,3 +1,4 @@
+import Foundation
 @testable import NamusKitRealtime
 import Testing
 
@@ -6,8 +7,8 @@ struct HeartbeatTests {
     /// A connection that pings every 10 seconds, and gives up on a socket after two pings in a row go unanswered.
     private static var pinging: WebSocketConnection.Configuration {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.heartbeatInterval = .seconds(10)
-        configuration.missedHeartbeatLimit = 2
+        configuration.pingInterval = .seconds(10)
+        configuration.missedPingLimit = 2
         return configuration
     }
 
@@ -57,17 +58,51 @@ struct HeartbeatTests {
         let socket = try await harness.open()
         socket.setAnswersPings(false)
         await nextPing(harness, on: socket)
-
+        // The first ping is missed at 20 seconds, and the second goes at once.
+        await nextPing(harness, on: socket)
         socket.setAnswersPings(true)
-        await nextPing(harness, on: socket)
         socket.setAnswersPings(false)
-        await nextPing(harness, on: socket)
-        await harness.clock.waitForSleepers(1)
-        harness.clock.advance(by: .seconds(10))
 
-        await waitUntil { socket.pingCount == 4 }
+        await nextPing(harness, on: socket)
+        // The third is missed at 40 seconds: one miss since an answer, under the limit of two.
+        await nextPing(harness, on: socket)
+        #expect(socket.pingCount == 4)
         #expect(harness.connection.state == .open)
         #expect(socket.isClosed == false)
+    }
+
+    @Test func aBusySocketIsNotTakenForADeadOne() async throws {
+        let harness = Harness(configuration: Self.pinging)
+        let socket = try await harness.open()
+        socket.setAnswersPings(false)
+
+        for number in 1...6 {
+            await harness.clock.waitForSleepers(1)
+            harness.clock.advance(by: .seconds(5))
+            socket.deliver(.text("\(number)"))
+            await waitUntil { harness.connection.inbox.unreadCount == number }
+        }
+        #expect(socket.pingCount == 0)
+        #expect(harness.connection.state == .open)
+    }
+
+    @Test func aSocketSendingALongMessageIsNotTakenForADeadOne() async throws {
+        let harness = Harness(configuration: Self.pinging)
+        let socket = try await harness.open()
+        socket.setAnswersPings(false)
+        socket.setHoldsSends(true)
+        let sending = Task { try await harness.connection.send(.binary(Data(count: 1_000_000))) }
+        _ = try await socket.nextHeldSend()
+
+        // A write holds the pings off for 2 × 10 seconds; it finishes before then.
+        for _ in 0..<2 {
+            await harness.clock.waitForSleepers(1)
+            harness.clock.advance(by: .seconds(9))
+        }
+        socket.completeHeldSend()
+        try await sending.value
+        #expect(socket.pingCount == 0)
+        #expect(harness.connection.state == .open)
     }
 
     @Test func aSocketFailingBetweenPingsIsDroppedAtOnce() async throws {

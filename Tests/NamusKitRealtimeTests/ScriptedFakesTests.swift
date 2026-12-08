@@ -134,6 +134,61 @@ struct ScriptedSocketTests {
         #expect(socket.isClosed)
         #expect(socket.isOpen == false)
     }
+
+    @Test func aHeldWriteWaitsUntilTheTestFinishesIt() async throws {
+        let socket = try await openSocket()
+        socket.setHoldsSends(true)
+        let sending = Task { try await socket.send(.text("held")) }
+        #expect(try await socket.nextHeldSend() == .text("held"))
+        #expect(socket.heldSendCount == 1)
+        #expect(socket.sentMessages.isEmpty)
+
+        socket.completeHeldSend()
+        try await sending.value
+        #expect(socket.sentMessages == [.text("held")])
+        #expect(socket.heldSendCount == 0)
+    }
+
+    @Test func aHeldWriteTheTestFailsThrowsWithoutCountingAsSent() async throws {
+        let socket = try await openSocket()
+        socket.setHoldsSends(true)
+        let sending = Task { try await socket.send(.text("refused")) }
+        _ = try await socket.nextHeldSend()
+
+        socket.failHeldSend(with: .messageTooLarge)
+        await #expect(throws: RealtimeError.messageTooLarge) {
+            try await sending.value
+        }
+        #expect(socket.sentMessages.isEmpty)
+        #expect(socket.isOpen)
+    }
+
+    @Test func holdingNoLongerFinishesEveryHeldWrite() async throws {
+        let socket = try await openSocket()
+        socket.setHoldsSends(true)
+        let first = Task { try await socket.send(.text("1")) }
+        _ = try await socket.nextHeldSend()
+        let second = Task { try await socket.send(.text("2")) }
+        _ = try await socket.nextHeldSend()
+
+        socket.setHoldsSends(false)
+        try await first.value
+        try await second.value
+        try await socket.send(.text("3"))
+        #expect(socket.sentMessages == [.text("1"), .text("2"), .text("3")])
+    }
+
+    @Test func closingFailsAHeldWrite() async throws {
+        let socket = try await openSocket()
+        socket.setHoldsSends(true)
+        let sending = Task { try await socket.send(.text("held")) }
+        _ = try await socket.nextHeldSend()
+
+        socket.close()
+        await #expect(throws: RealtimeError.cancelled) {
+            try await sending.value
+        }
+    }
 }
 
 @Suite(.timeLimit(.minutes(1)))

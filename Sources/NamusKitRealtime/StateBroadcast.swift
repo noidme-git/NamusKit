@@ -28,6 +28,11 @@ final class StateBroadcast: Sendable {
         storage.withLock { $0.state }
     }
 
+    /// How many streams are following the state now.
+    var watcherCount: Int {
+        storage.withLock { $0.watchers.count }
+    }
+
     /// A stream of the current state and each change after it, until it's dropped or the broadcast finishes.
     func makeStream() -> AsyncStream<State> {
         let (stream, continuation) = AsyncStream.makeStream(

@@ -49,7 +49,7 @@ struct AuthenticationTests {
         await harness.connection.waitUntil(.open)
         socket.deliver(.text("for the app"))
 
-        var messages = harness.connection.messages.makeAsyncIterator()
+        var messages = harness.connection.messages().makeAsyncIterator()
         #expect(await messages.next() == .text("for the app"))
     }
 
@@ -68,7 +68,7 @@ struct AuthenticationTests {
         socket.deliver(.text("challenge"))
         socket.deliver(.text("after"))
 
-        var messages = harness.connection.messages.makeAsyncIterator()
+        var messages = harness.connection.messages().makeAsyncIterator()
         #expect(await messages.next() == .text("notice 1"))
         #expect(await messages.next() == .text("notice 2"))
         #expect(await messages.next() == .text("after"))
@@ -174,5 +174,20 @@ private final class KeptSocket: Sendable {
 
     var value: PendingSocket? {
         socket.withLock { $0 }
+    }
+
+    @Test func anAuthenticatorThatIgnoresCancellationFailsTheAttemptAtTheTimeout() async throws {
+        let gate = Gate()
+        let harness = Harness(authenticator: ClosureAuthenticator { _ in await gate.wait() })
+        await harness.connection.start()
+        let socket = try await harness.server.nextSocket()
+        socket.accept()
+        await waitUntil { gate.waiterCount == 1 }
+        await waitUntil { harness.clock.pendingWaits == [.seconds(10)] }
+
+        harness.clock.advance(by: .seconds(10))
+        await harness.connection.waitUntil { $0.retryReason == .timedOut }
+        #expect(socket.isClosed)
+        gate.open()
     }
 }

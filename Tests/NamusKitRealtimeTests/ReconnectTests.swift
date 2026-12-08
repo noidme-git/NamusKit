@@ -47,9 +47,55 @@ struct ReconnectTests {
         let opened = try await harness.server.nextSocket()
         opened.accept()
         await harness.connection.waitUntil(.open)
+        harness.clock.advance(by: .seconds(30))
 
         await harness.fail(opened)
         #expect(harness.clock.pendingWaits == [.seconds(1)])
+    }
+
+    @Test func aServerThatAcceptsAndThenDropsEverySocketMeetsGrowingWaits() async throws {
+        let harness = Harness()
+        await harness.connection.start()
+        var waits: [Duration] = []
+        for _ in 1...5 {
+            let socket = try await harness.server.nextSocket()
+            socket.accept()
+            await harness.connection.waitUntil(.open)
+            harness.clock.advance(by: .seconds(29))
+            await harness.fail(socket, with: .closedByServer(code: 1011, reason: nil))
+            waits.append(contentsOf: harness.clock.pendingWaits)
+            harness.clock.advance(by: harness.clock.pendingWaits[0])
+        }
+        #expect(waits == [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(8)])
+    }
+
+    @Test func aDropOnceTheSocketHasHeldStartsTheCountAgain() async throws {
+        let harness = Harness()
+        let first = try await harness.open()
+        await harness.fail(first)
+        harness.clock.advance(by: .seconds(1))
+        let second = try await harness.server.nextSocket()
+        second.accept()
+        await harness.connection.waitUntil(.open)
+
+        harness.clock.advance(by: .seconds(30))
+        await harness.fail(second)
+        #expect(harness.clock.pendingWaits == [.seconds(1)])
+    }
+
+    @Test func dropsBeforeHoldingCountTowardsTheMaximumAttempts() async throws {
+        var configuration = WebSocketConnection.Configuration.testing
+        configuration.retryPolicy.maximumAttempts = 2
+        let harness = Harness(configuration: configuration)
+        let first = try await harness.open()
+        await harness.fail(first)
+        harness.clock.advance(by: .seconds(1))
+        let second = try await harness.server.nextSocket()
+        second.accept()
+        await harness.connection.waitUntil(.open)
+
+        second.fail(with: .connectionFailed(.networkConnectionLost))
+        await harness.connection.waitUntil(.closed(.connectionFailed(.networkConnectionLost)))
     }
 
     @Test func jitterTakesUpToItsShareOffEachWait() async throws {
@@ -116,7 +162,7 @@ struct ReconnectTests {
         #expect(harness.server.sockets.count == 2)
     }
 
-    @Test(arguments: [401, 403, 404, 426])
+    @Test(arguments: [401, 403, 404, 426, 501, 505])
     func aHandshakeRefusedWithAStatusNotWorthRetryingCloses(statusCode: Int) async throws {
         let harness = Harness()
         await harness.connection.start()
@@ -128,7 +174,7 @@ struct ReconnectTests {
         #expect(harness.clock.sleeperCount == 0)
     }
 
-    @Test(arguments: [408, 429, 500, 502, 503, 504])
+    @Test(arguments: [408, 429, 500, 502, 503, 504, 511, 520, 530])
     func aHandshakeRefusedWithAStatusWorthRetryingIsRetried(statusCode: Int) async throws {
         let harness = Harness()
         await harness.connection.start()
@@ -158,19 +204,18 @@ struct ReconnectTests {
         #expect(harness.clock.pendingWaits == [.seconds(5)])
     }
 
-    @Test func aRetryAfterLongerThanThePolicyAllowsCloses() async throws {
+    @Test func aRetryAfterLongerThanThePolicyAllowsWaitsTheLongestItAllows() async throws {
         let harness = Harness()
         await harness.connection.start()
         let socket = try await harness.server.nextSocket()
-        let refusal = RealtimeError.handshakeRejected(statusCode: 503, retryAfter: .seconds(301))
-        socket.fail(with: refusal)
+        await harness.fail(socket, with: .handshakeRejected(statusCode: 503, retryAfter: .seconds(600)))
 
-        await harness.connection.waitUntil(.closed(refusal))
+        #expect(harness.clock.pendingWaits == [.seconds(300)])
     }
 
     @Test func aFinalCloseCodeCloses() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.finalCloseCodes = [4001]
+        configuration.nonRetryableCloseCodes = [4001]
         let harness = Harness(configuration: configuration)
         let socket = try await harness.open()
         socket.fail(with: .closedByServer(code: 4001, reason: nil))
@@ -180,7 +225,7 @@ struct ReconnectTests {
 
     @Test func anyOtherCloseCodeIsRetried() async throws {
         var configuration = WebSocketConnection.Configuration.testing
-        configuration.finalCloseCodes = [4001]
+        configuration.nonRetryableCloseCodes = [4001]
         let harness = Harness(configuration: configuration)
         let socket = try await harness.open()
         await harness.fail(socket, with: .closedByServer(code: 1011, reason: nil))
@@ -233,46 +278,5 @@ struct ReconnectTests {
         let fresh = try await harness.server.nextSocket()
         await harness.fail(fresh)
         #expect(harness.clock.pendingWaits == [.seconds(1)])
-    }
-
-    // MARK: Timeouts
-
-    @Test func anOpeningThatTakesTooLongTimesOutAndIsRetried() async throws {
-        let harness = Harness()
-        await harness.connection.start()
-        let slow = try await harness.server.nextSocket()
-        await harness.clock.waitForSleepers(1)
-        #expect(harness.clock.pendingWaits == [.seconds(15)])
-
-        harness.clock.advance(by: .seconds(15))
-        await harness.connection.waitUntil { $0.retryReason == .timedOut }
-        await waitUntil { slow.isClosed }
-    }
-
-    @Test func eachFailedAttemptInARowDoublesTheOpeningTimeoutUpToFourTimes() async throws {
-        let harness = Harness()
-        await harness.connection.start()
-        var timeouts: [Duration] = []
-        for _ in 1...4 {
-            let socket = try await harness.server.nextSocket()
-            await harness.clock.waitForSleepers(1)
-            timeouts.append(contentsOf: harness.clock.pendingWaits)
-            await harness.fail(socket)
-            harness.clock.advance(by: harness.clock.pendingWaits[0])
-        }
-        #expect(timeouts == [.seconds(15), .seconds(30), .seconds(60), .seconds(60)])
-    }
-
-    @Test func aSocketOpenedAfterItsTimeoutIsClosed() async throws {
-        let harness = Harness()
-        await harness.connection.start()
-        let late = try await harness.server.nextSocket()
-        await harness.clock.waitForSleepers(1)
-        harness.clock.advance(by: .seconds(15))
-        await harness.connection.waitUntil { $0.isWaitingToRetry }
-
-        late.accept()
-        await waitUntil { late.isClosed }
-        #expect(harness.connection.state.isWaitingToRetry)
     }
 }

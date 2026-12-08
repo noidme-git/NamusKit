@@ -13,13 +13,20 @@ extension WebSocketConnection {
         let socket: any WebSocket
         /// When the attempt that opened the socket started.
         let startedAt: Duration
+        /// When the socket opened, to tell a socket that held from one dropped at once.
+        let openedAt: Duration
+        /// The socket's traffic, which the heartbeat reads.
+        let activity: SocketActivity
         let receiving: Task<Void, Never>
         var heartbeat: Task<Void, Never>?
+        /// A one-off ping, as after a failed handover.
+        var check: Task<Void, Never>?
         var drainTimer: Task<Void, Never>?
 
         /// Stops the tasks and closes the socket.
         func shutDown() {
             heartbeat?.cancel()
+            check?.cancel()
             drainTimer?.cancel()
             receiving.cancel()
             socket.close()
@@ -39,5 +46,13 @@ extension WebSocketConnection {
     struct Scheduled {
         let id: UInt64
         let task: Task<Void, Never>
+    }
+
+    /// A wait the server asked for with `Retry-After`, which no shortcut to the next attempt may cut short.
+    struct ServerWait {
+        /// When the wait ends, on the connection's timeline.
+        let until: Duration
+        /// The refusal that asked for it.
+        let error: RealtimeError
     }
 }

@@ -17,8 +17,8 @@ extension NetworkPath {
 }
 
 extension WebSocketConnection.Configuration {
-    /// Exact waits, no pings: retries wait 1, 2, 4 and then 8 seconds, forever, without jitter; a new network must
-    /// hold for 1 second, and an old socket drains for 2.
+    /// Exact waits, no pings: retries wait 1, 2, 4 and then 8 seconds, forever, without jitter; a socket holds after
+    /// 30 seconds open; a new network must hold for 1 second, and an old socket drains for 2.
     static var testing: Self {
         WebSocketConnection.Configuration(
             retryPolicy: RetryPolicy(
@@ -27,14 +27,18 @@ extension WebSocketConnection.Configuration {
                 maximumDelay: .seconds(8),
                 multiplier: 2,
                 jitter: 0,
-                maximumRetryAfter: .seconds(300)
+                maximumRetryAfter: .seconds(300),
+                retryableStatusCodes: WebSocketConnection.Configuration.retryableHandshakeStatusCodes
             ),
-            openTimeout: .seconds(15),
+            handshakeTimeout: .seconds(15),
             authenticationTimeout: .seconds(10),
-            heartbeatInterval: nil,
-            missedHeartbeatLimit: 2,
-            queueCapacity: 100,
+            pingInterval: nil,
+            missedPingLimit: 2,
+            stableConnectionTime: .seconds(30),
+            sendQueueCapacity: 100,
             overflowPolicy: .refuseNew,
+            maximumWriteAttempts: 3,
+            receiveQueueCapacity: 100,
             networkSettleTime: .seconds(1),
             handoverDrainTime: .seconds(2)
         )
@@ -51,7 +55,7 @@ struct Harness {
 
     init(
         configuration: WebSocketConnection.Configuration = .testing,
-        authenticator: (any Authenticator)? = nil,
+        authenticator: (any SocketAuthenticator)? = nil,
         network: ScriptedNetworkMonitor? = nil
     ) {
         self.network = network
@@ -97,7 +101,7 @@ struct Harness {
 extension WebSocketConnection {
     /// Returns once the connection's state matches `predicate`; at once when it already does.
     nonisolated func waitUntil(_ predicate: (State) -> Bool) async {
-        for await state in stateUpdates where predicate(state) {
+        for await state in stateUpdates() where predicate(state) {
             return
         }
     }
@@ -147,7 +151,7 @@ final class Counter: Sendable {
 }
 
 /// Answers the server's challenge with "response:" and the challenge, and counts the sockets it authenticated.
-struct ChallengeAuthenticator: Authenticator {
+struct ChallengeAuthenticator: SocketAuthenticator {
     let runs = Counter()
 
     func authenticate(_ socket: PendingSocket) async throws {
@@ -160,7 +164,7 @@ struct ChallengeAuthenticator: Authenticator {
 }
 
 /// An authenticator that runs a closure.
-struct ClosureAuthenticator: Authenticator {
+struct ClosureAuthenticator: SocketAuthenticator {
     let body: @Sendable (PendingSocket) async throws -> Void
 
     func authenticate(_ socket: PendingSocket) async throws {
@@ -170,3 +174,63 @@ struct ClosureAuthenticator: Authenticator {
 
 /// An error of the app's own, as an authenticator might throw.
 struct TokenExpired: Error {}
+
+/// A wait that ignores cancellation, as a stuck operation does: it ends only when the test opens the gate.
+final class Gate: Sendable {
+    private struct State {
+        var isOpen = false
+        var waiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    /// How many tasks wait at the gate.
+    var waiterCount: Int {
+        state.withLock { $0.waiters.count }
+    }
+
+    /// Waits until the gate opens, whether or not the task is cancelled meanwhile.
+    func wait() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isOpen = state.withLock { state in
+                if !state.isOpen {
+                    state.waiters.append(continuation)
+                }
+                return state.isOpen
+            }
+            if isOpen {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Opens the gate: every wait ends, and later ones end at once.
+    func open() {
+        let waiters = state.withLock { state in
+            state.isOpen = true
+            defer { state.waiters = [] }
+            return state.waiters
+        }
+        waiters.forEach { $0.resume() }
+    }
+}
+
+/// A connector that ignores cancellation: each socket opens only when the test opens its gate, even after the
+/// connection has given up on it.
+final class StubbornConnector: WebSocketConnector {
+    let gate = Gate()
+    private let opened = Mutex<[ScriptedSocket]>([])
+
+    /// Every socket the connector has returned, oldest first.
+    var sockets: [ScriptedSocket] {
+        opened.withLock { $0 }
+    }
+
+    func connect(_ request: URLRequest) async throws(RealtimeError) -> any WebSocket {
+        await gate.wait()
+        let socket = ScriptedSocket(request: request)
+        socket.accept()
+        opened.withLock { $0.append(socket) }
+        return socket
+    }
+}

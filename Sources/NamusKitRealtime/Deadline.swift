@@ -1,62 +1,47 @@
-/// What a deadline's race heard: the operation's result, or the timer.
-private enum DeadlineEvent<Value: Sendable>: Sendable {
-    case finished(Result<Value, RealtimeError>)
-    case timedOut
-    case timerStopped
-}
-
 /// The value `operation` gives, unless `timeout` passes on `timeline` first.
 ///
-/// When the timeout wins, `onTimeout` runs, the operation is cancelled, and the call throws
-/// ``RealtimeError/timedOut``; a value the operation still gives after that goes to `discard`, so that a socket opened
-/// too late is closed rather than leaked. The race is decided in one place, so `onTimeout` never runs once the
-/// operation has won.
-///
-/// The operation must return promptly when cancelled: the call returns only once it has.
+/// When the timeout wins, `onTimeout` runs, the operation is cancelled, and the call throws ``RealtimeError/timedOut``
+/// at once, without waiting for the operation to end: one that ignores its cancellation finishes on its own, and a
+/// value it still gives goes to `discard`, so that a socket opened too late is closed rather than leaked. The same
+/// happens when the calling task is cancelled, which throws ``RealtimeError/cancelled``. The race is decided in one
+/// place, so `onTimeout` never runs once the operation has won.
 func withDeadline<Value: Sendable>(
     _ timeout: Duration,
     on timeline: Timeline,
-    onTimeout: () -> Void = {},
-    discard: (Value) -> Void = { _ in },
+    onTimeout: @escaping @Sendable () -> Void = {},
+    discard: @escaping @Sendable (Value) -> Void = { _ in },
     operation: @escaping @Sendable () async throws(RealtimeError) -> Value
 ) async throws(RealtimeError) -> Value {
-    let outcome = await withTaskGroup(of: DeadlineEvent<Value>.self) { group in
-        group.addTask {
-            do throws(RealtimeError) {
-                return .finished(.success(try await operation()))
-            } catch {
-                return .finished(.failure(error))
-            }
+    let outcome = CompletionSlot<Value>()
+    let work = Task {
+        let result: Result<Value, RealtimeError>
+        do throws(RealtimeError) {
+            result = .success(try await operation())
+        } catch {
+            result = .failure(error)
         }
-        group.addTask {
-            do {
-                try await timeline.sleep(for: timeout)
-            } catch {
-                return .timerStopped
-            }
-            return .timedOut
+        if !outcome.resolve(result), case .success(let value) = result {
+            discard(value)
         }
-        var outcome: Result<Value, RealtimeError>?
-        for await event in group {
-            switch event {
-            case .finished(let result):
-                if outcome == nil {
-                    outcome = result
-                    group.cancelAll()
-                } else if case .success(let value) = result {
-                    discard(value)
-                }
-            case .timedOut:
-                if outcome == nil {
-                    outcome = .failure(.timedOut)
-                    onTimeout()
-                    group.cancelAll()
-                }
-            case .timerStopped:
-                break
-            }
-        }
-        return outcome ?? .failure(.cancelled)
     }
-    return try outcome.get()
+    let timer = Task {
+        do {
+            try await timeline.sleep(for: timeout)
+        } catch {
+            return
+        }
+        if outcome.resolve(.failure(.timedOut)) {
+            onTimeout()
+            work.cancel()
+        }
+    }
+    defer {
+        timer.cancel()
+    }
+    do throws(RealtimeError) {
+        return try await outcome.value()
+    } catch {
+        work.cancel()
+        throw error
+    }
 }

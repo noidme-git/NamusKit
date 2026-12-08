@@ -9,7 +9,7 @@ import Synchronization
 /// waits at most its ``WebSocketConnection/Configuration/authenticationTimeout`` for that.
 ///
 /// ```swift
-/// struct ChallengeAuthenticator: Authenticator {
+/// struct ChallengeAuthenticator: SocketAuthenticator {
 ///     let sign: @Sendable (String) async throws -> String
 ///
 ///     func authenticate(_ socket: PendingSocket) async throws {
@@ -32,14 +32,20 @@ import Synchronization
 /// closes the connection, as trying again won't help. A failure of the socket itself, which ``PendingSocket`` throws,
 /// counts as that failure. Any other error counts as ``RealtimeError/authenticationFailed``, and the connection tries
 /// again under its retry policy.
-public protocol Authenticator: Sendable {
+public protocol SocketAuthenticator: Sendable {
     /// Authenticates a new socket, and returns once it may carry the app's messages.
+    ///
+    /// The connection cancels the task when the authentication timeout passes, when the device moves to another
+    /// network, or when it stops, so return promptly when cancelled, and pass the cancellation on to what you await,
+    /// such as a token fetch. The connection doesn't wait for an authenticator that ignores it: the attempt fails at
+    /// the timeout, the socket is closed, and what the authenticator does after that has no effect.
     ///
     /// - Parameter socket: The new socket, open for this exchange only.
     func authenticate(_ socket: PendingSocket) async throws
 }
 
-/// A new socket while its ``Authenticator`` runs: open for the authentication's own messages, not yet for the app's.
+/// A new socket while its ``SocketAuthenticator`` runs: open for the authentication's own messages, not yet for the
+/// app's.
 ///
 /// The authenticator sends and receives on it directly. A message it receives that isn't part of the authentication
 /// can be passed on with ``forward(_:)``, so the app still gets it. Once the authenticator returns, the pending socket
@@ -75,14 +81,14 @@ public struct PendingSocket: Sendable {
 
     /// Passes a message that isn't part of the authentication on to the app.
     ///
-    /// Forwarded messages reach the connection's ``WebSocketConnection/messages`` in the order they were forwarded,
+    /// Forwarded messages reach the connection's ``WebSocketConnection/messages()`` in the order they were forwarded,
     /// ahead of those that come once the socket is open. They're dropped if the authentication fails.
     public func forward(_ message: SocketMessage) {
         exchange.forward(message)
     }
 
     /// Runs `authenticator` on this socket, turning what it throws into the error the connection acts on.
-    func authenticate(with authenticator: any Authenticator) async throws(RealtimeError) {
+    func authenticate(with authenticator: any SocketAuthenticator) async throws(RealtimeError) {
         do {
             try await authenticator.authenticate(self)
         } catch let error as RealtimeError {
