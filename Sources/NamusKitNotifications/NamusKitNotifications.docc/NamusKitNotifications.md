@@ -1,0 +1,243 @@
+# ``NamusKitNotifications``
+
+Local notifications, categories and actions, push registration, mutes, and what the person does with notifications,
+as typed events.
+
+## Overview
+
+A ``Notifier`` is the one place an app shows notifications from. It asks the person for permission, registers the
+app's categories, schedules, replaces and removes notifications by identifier, sets the badge, and turns taps,
+actions and text replies into ``NotificationEvent`` values. It works through a ``NotificationScheduler``:
+``SystemNotificationScheduler`` is the device's notification center, and ``InMemoryNotificationScheduler`` stands in
+for it in tests, where it also acts as the person tapping and replying.
+
+- **Content and triggers.** ``NotificationContent`` says what a notification shows, its thread and its category;
+  ``NotificationTrigger`` says when: at once, after a delay, at a date, or when the calendar matches.
+- **Categories and actions.** A ``NotificationCategory`` lists the ``NotificationAction``s its notifications offer:
+  buttons, destructive ones, ones that open the app, and text fields for replies. Actions need the device unlocked
+  unless you say otherwise.
+- **Events.** ``Notifier/events`` gives what the person does, in order, and tells the system each one was handled
+  only when the app's loop moves on, so work done from the lock screen finishes before the app may be suspended. A
+  ``NotificationHandler`` takes the events of one category instead, so each part of the app handles its own.
+- **Foreground.** A ``PresentationPolicy`` decides how a notification arriving while the app is open is shown, such
+  as not at all for the conversation on screen.
+- **Mutes.** A ``MuteList`` mutes threads until a date, and its ``MutePolicy`` says what a mute does: hold a
+  notification back, deliver it quietly, or let it through. Critical notifications always get through. The notifier
+  and a ``PushContentRewriter`` both follow the policy.
+- **Push.** ``PushRegistration`` turns the device token into hex and gives it to your uploader only when it changed,
+  and asks your server to forget it when the app's data is wiped.
+- **Notification service extensions.** ``PushContentRewriter`` rewrites a push before it's shown and hands the system
+  the result exactly once, even when time runs out.
+
+Nothing in the kit is global: make each part once, where the app starts, and pass it on.
+
+## Getting started
+
+### Make a notifier while the app launches
+
+The notifier becomes the system's notification delegate, which it must be before the app finishes launching for a tap
+that launched the app to reach it. Make it in your app delegate's `application(_:didFinishLaunchingWithOptions:)` or
+your `App`'s initialiser:
+
+```swift
+import NamusKitCore
+import NamusKitNotifications
+
+let settings = UserDefaultsKeyValueStore(suiteName: "group.com.example.app")!
+let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
+let mutes = MuteList(store: files)
+let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
+```
+
+### Set the categories, then ask for permission
+
+The system keeps one set of categories for the whole app, so collect them all, for example from a `Registry` each
+part of the app adds to, and set them at every launch:
+
+```swift
+let reply = NotificationAction(id: "reply", title: "Reply", textInput: .init(buttonTitle: "Send"))
+let markRead = NotificationAction(id: "mark-read", title: "Mark as Read")
+registry.add(NotificationCategory(id: "message", actions: [reply, markRead]))
+
+await notifier.setCategories(registry.entries(of: NotificationCategory.self))
+
+if await notifier.authorization == .notDetermined {
+    let authorization = try await notifier.requestAuthorization()
+}
+```
+
+### Handle what the person does
+
+Start the loop where the app starts. Events wait for it, and the system hears an event was handled when the loop asks
+for the next one:
+
+```swift
+Task {
+    for await event in notifier.events {
+        guard case .string(let chat)? = event.notification?.content.userInfo["chat"] else { continue }
+        switch event {
+        case .opened:
+            router.openChat(chat)
+        case .action("reply", _, let text?):
+            await chats.send(text, toChat: chat)
+        case .action("mark-read", _, _):
+            await chats.markRead(chat)
+        default:
+            break
+        }
+    }
+}
+```
+
+One loop listens at a time: a new loop, such as a view's task starting again, replaces the one before, and events
+that arrive while no loop listens wait for the next. A text reply comes exactly as typed, so trim it if your app
+wants to.
+
+To let each part of the app handle its own category, add a handler next to the category instead:
+
+```swift
+registry.add(NotificationHandler(category: "message") { event in
+    await chats.handle(event)
+})
+notifier.setHandlers(registry.entries(of: NotificationHandler.self))
+```
+
+A push's identifier and user info are whatever its sender wrote: check ``DeliveredNotification/isRemote`` and what it
+asks for before acting on it.
+
+### Schedule, replace and remove
+
+```swift
+let message = NotificationContent(
+    title: "Sam",
+    body: "Lunch?",
+    threadIdentifier: "chat-7",
+    categoryIdentifier: "message",
+    userInfo: ["chat": "7"]
+)
+try await notifier.schedule(message, id: "message-42")
+
+// The same identifier replaces it; removing takes it down, even while it's still on its way.
+await notifier.remove(["message-42"])
+
+// When the person opens the conversation:
+await notifier.removeDelivered(inThread: "chat-7")
+```
+
+### Show nothing for the conversation on screen
+
+```swift
+notifier.setPresentationPolicy(PresentationPolicy { notification in
+    let onScreen = await MainActor.run { chatScreen.threadIdentifier }
+    return notification.content.threadIdentifier == onScreen ? [] : .standard
+})
+```
+
+### Mute a thread
+
+```swift
+try mutes.mute("chat-7", until: .now.addingTimeInterval(8 * 60 * 60))
+try mutes.mute("chat-9")              // until it's unmuted
+try mutes.unmute("chat-9")
+```
+
+``Notifier/schedule(_:id:trigger:)`` returns a ``SchedulingOutcome`` that says whether a mute held a notification
+back. A mute can't silence what the system delivers in the background: a notification that may arrive after the mute
+ends, such as a repeating one, is scheduled as given.
+
+### Keep the server's push token up to date
+
+```swift
+let push = PushRegistration(store: settings, log: log) { deviceToken in
+    try await api.send(.registerDevice(token: deviceToken))
+} unregister: { deviceToken in
+    try await api.send(.unregisterDevice(token: deviceToken))
+}
+
+func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+    Task { try? await push.update(deviceToken: token) }
+}
+```
+
+### Erase notifications in a data wipe
+
+```swift
+notifier.register(into: &registry)   // first: takes everything off the lock screen, and holds back new ones
+mutes.register(into: &registry)
+push.register(into: &registry, timeLimit: .seconds(5))   // asks the server to forget the token
+```
+
+### Test without the system
+
+Like the system, the in-memory scheduler waits for the app to handle each response, so start a loop over the events
+first, as the app does:
+
+```swift
+let scheduler = InMemoryNotificationScheduler(answer: .authorized)
+let notifier = Notifier(scheduler: scheduler)
+let replies = Task {
+    for await event in notifier.events {
+        if case .action("reply", _, let text?) = event { return text }
+    }
+    return nil
+}
+
+try await notifier.schedule(message, id: "message-42")
+#expect(scheduler.delivered.map(\.id) == ["message-42"])
+
+await scheduler.chooseAction("reply", on: "message-42", text: "On my way")
+#expect(await replies.value == "On my way")
+```
+
+## Topics
+
+### Showing notifications
+
+- ``Notifier``
+- ``NotificationContent``
+- ``NotificationSound``
+- ``NotificationTrigger``
+- ``NotificationRequest``
+- ``DeliveredNotification``
+
+### Permission
+
+- ``NotificationAuthorization``
+
+### Categories and actions
+
+- ``NotificationCategory``
+- ``NotificationAction``
+
+### What the person does
+
+- ``NotificationEvent``
+- ``NotificationEvents``
+- ``NotificationHandler``
+
+### The foreground
+
+- ``PresentationPolicy``
+- ``ForegroundPresentation``
+
+### Mutes
+
+- ``MuteList``
+- ``MutePolicy``
+- ``SchedulingOutcome``
+
+### Push
+
+- ``PushRegistration``
+- ``PushContentRewriter``
+
+### Schedulers
+
+- ``NotificationScheduler``
+- ``NotificationSchedulerDelegate``
+- ``SystemNotificationScheduler``
+- ``InMemoryNotificationScheduler``
+
+### Errors
+
+- ``NotificationError``
