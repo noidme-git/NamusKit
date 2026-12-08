@@ -14,13 +14,14 @@ Every format starts with a version byte where it can change, and each is built f
 | ``VerifyingKey`` | 32 bytes, canonical, not of small order | unpadded base64url |
 | ``PublicAgreementKey`` | 32 bytes, canonical, not of small order | unpadded base64url |
 | ``Signature`` | 64 bytes | unpadded base64url |
-| ``PublicIdentity`` | verifying key, then agreement key: 64 bytes | unpadded base64url, 86 characters |
+| ``PublicIdentity`` | format version (1), verifying key, then agreement key: 65 bytes | unpadded base64url, 87 characters |
 | ``Fingerprint`` | 32 bytes | 64 lowercase hexadecimal digits |
 | ``SigningKey`` | the 32-byte seed | none: it's secret |
 | ``PrivateAgreementKey`` | 32 bytes | none: it's secret |
 | ``SecretKey`` | 32 bytes | none: it's secret |
 
-Text is decoded only in its canonical form: no padding, the URL-safe alphabet only, and no stray bits.
+Text is decoded only in its canonical form: no padding, the URL-safe alphabet only, and no stray bits. The `Codable`
+form of each public value is its text form as a JSON string.
 
 ### Fingerprint
 

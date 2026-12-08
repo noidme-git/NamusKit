@@ -9,9 +9,16 @@ struct PublicIdentityTests {
         publicIdentity = try knownIdentity().publicIdentity
     }
 
-    @Test("Its raw form is the verifying key, then the agreement key, and reads back")
+    /// The raw form of the known identity: format version 1, RFC 8032 test 1's key, then Alice's.
+    var expectedRawForm: Data {
+        get throws {
+            try Data([1]) + Data(hex: Vectors.rfc8032Test1.publicKey) + Data(hex: Vectors.alicePublicKey)
+        }
+    }
+
+    @Test("Its raw form is the format version, the verifying key, then the agreement key, and reads back")
     func rawForm() throws {
-        let expected = try Data(hex: Vectors.rfc8032Test1.publicKey) + Data(hex: Vectors.alicePublicKey)
+        let expected = try expectedRawForm
         #expect(publicIdentity.rawRepresentation == expected)
         #expect(try PublicIdentity(rawRepresentation: expected) == publicIdentity)
     }
@@ -19,42 +26,69 @@ struct PublicIdentityTests {
     @Test("Its text form is the raw form in unpadded base64url, both ways", .tags(.knownAnswer))
     func textForm() throws {
         #expect(publicIdentity.base64URLEncodedString() == Vectors.publicIdentityText)
+        #expect(publicIdentity.base64URLEncodedString().count == 87)
+        #expect(publicIdentity.description == Vectors.publicIdentityText)
         #expect(try PublicIdentity(base64URLEncoded: Vectors.publicIdentityText) == publicIdentity)
     }
 
-    @Test("Its Codable form is an object with both keys as base64url strings", .tags(.knownAnswer))
+    @Test("Its Codable form is its text form", .tags(.knownAnswer))
     func codableForm() throws {
-        let json = #"{"agreementKey":"\#(Vectors.alicePublicKeyText)","#
-            + #""verifyingKey":"\#(Vectors.rfc8032Test1PublicKeyText)"}"#
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = .sortedKeys
-        let encoded = try encoder.encode(publicIdentity)
+        let json = #"["\#(Vectors.publicIdentityText)"]"#
+        let encoded = try JSONEncoder().encode([publicIdentity])
         #expect(String(bytes: encoded, encoding: .utf8) == json)
-        #expect(try JSONDecoder().decode(PublicIdentity.self, from: Data(json.utf8)) == publicIdentity)
+        #expect(try JSONDecoder().decode([PublicIdentity].self, from: Data(json.utf8)) == [publicIdentity])
     }
 
-    @Test("JSON with a weak agreement key doesn't decode")
-    func jsonWithAWeakKeyFails() {
-        let zero = String(repeating: "A", count: 43)
-        let json = #"{"agreementKey":"\#(zero)","verifyingKey":"\#(Vectors.rfc8032Test1PublicKeyText)"}"#
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(PublicIdentity.self, from: Data(json.utf8))
+    @Test("A format version it doesn't read is reported as unsupported, as bytes, text and JSON",
+          arguments: [UInt8(0), 2, 0xFF])
+    func unknownVersionIsUnsupported(version: UInt8) throws {
+        var bytes = try expectedRawForm
+        bytes[bytes.startIndex] = version
+        #expect(throws: IdentityError.unsupportedVersion) {
+            try PublicIdentity(rawRepresentation: bytes)
         }
+        #expect(throws: IdentityError.unsupportedVersion) {
+            try PublicIdentity(base64URLEncoded: bytes.unpaddedBase64URL)
+        }
+        let json = Data(#"["\#(bytes.unpaddedBase64URL)"]"#.utf8)
+        let error = try #require(throws: DecodingError.self) {
+            try JSONDecoder().decode([PublicIdentity].self, from: json)
+        }
+        guard case .dataCorrupted(let context) = error else {
+            Issue.record("Expected dataCorrupted, got \(error)")
+            return
+        }
+        #expect(context.underlyingError as? IdentityError == .unsupportedVersion)
     }
 
-    @Test("Raw bytes of the wrong length are refused", arguments: [0, 32, 63, 65])
+    @Test("Raw bytes of the wrong length are refused", arguments: [0, 1, 33, 64, 66])
     func wrongLengthIsRefused(length: Int) throws {
-        let bytes = try Data(hex: Vectors.rfc8032Test1.publicKey + Vectors.alicePublicKey + "00").prefix(length)
+        let bytes = try (expectedRawForm + Data([0])).prefix(length)
         #expect(throws: IdentityError.invalidKey) {
             try PublicIdentity(rawRepresentation: bytes)
         }
     }
 
-    @Test("A weak agreement half is refused")
+    @Test("A weak agreement half is refused, as bytes and JSON")
     func weakAgreementHalfIsRefused() throws {
-        let bytes = try Data(hex: Vectors.rfc8032Test1.publicKey) + Data(count: 32)
+        let bytes = try Data([1]) + Data(hex: Vectors.rfc8032Test1.publicKey) + Data(count: 32)
         #expect(throws: IdentityError.invalidKey) {
             try PublicIdentity(rawRepresentation: bytes)
+        }
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode([PublicIdentity].self, from: Data(#"["\#(bytes.unpaddedBase64URL)"]"#.utf8))
+        }
+    }
+
+    @Test("A small-order verifying half is refused, as bytes and text")
+    func smallOrderVerifyingHalfIsRefused() throws {
+        let identityPoint = Data([1]) + Data(count: 31)
+        let bytes = try Data([1]) + identityPoint + Data(hex: Vectors.alicePublicKey)
+        #expect(throws: IdentityError.invalidKey) {
+            try PublicIdentity(rawRepresentation: bytes)
+        }
+        #expect(throws: IdentityError.invalidKey) {
+            try PublicIdentity(base64URLEncoded: bytes.unpaddedBase64URL)
         }
     }
 

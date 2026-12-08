@@ -225,7 +225,7 @@ enum Vectors {
     /// SHA-256 over "identity-fingerprint-v1", RFC 8032 test 1's public key and Bob's public key.
     static let fingerprintWithBob = "2b4dd1340bc85c6a3c94f1c261b8d9167199e7345a756d9d007c53bda28857bc"
 
-    /// RFC 8032 test 1's public key, then Alice's, in unpadded base64url.
+    /// Format version 1, RFC 8032 test 1's public key, then Alice's, in unpadded base64url.
     static let publicIdentityText =
-        "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURqFIPAJiTCnVHSLfdy0PvdaDb86DSY4GvTrpKmOqptOag"
+        "AddamAGCsQq31Uv-08lkBzoO4XLz2qYjJa8CGmj3B1EahSDwCYkwp1R0i33ctD73Wg2_Og0mOBr066SpjqqbTmo"
 }
