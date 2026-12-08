@@ -1,0 +1,120 @@
+import Foundation
+import NamusKitIdentity
+import NamusKitSync
+
+extension MessageStore {
+    // MARK: For the messenger
+
+    /// The message with `id`, in `conversationID` and by `author` when they're given, or nil when the store holds
+    /// none. Of several, this device's own comes first, then the one stored first.
+    func loadMessage(
+        _ id: Message.ID,
+        in conversationID: Conversation.ID?,
+        by author: Fingerprint?
+    ) throws -> Message? {
+        try database.query(
+            """
+            SELECT \(Rows.messageColumns) FROM messages
+            WHERE id = ?1 AND (?2 IS NULL OR conversation_id = ?2) AND (?3 IS NULL OR author = ?3)
+            ORDER BY is_outgoing DESC, seq LIMIT 1
+            """,
+            [
+                .text(id.rawValue),
+                conversationID.map { .text($0.description) } ?? .null,
+                author.map { .blob($0.rawRepresentation) } ?? .null
+            ],
+            Rows.message
+        ).first
+    }
+
+    /// Changes the message with `id`, in `conversationID` and by `author` when they're given, with `change`, which
+    /// says whether it changed anything, and saves it if so.
+    ///
+    /// - Returns: The message as saved, or nil when the store holds no such message or nothing changed.
+    @discardableResult
+    func update(
+        _ id: Message.ID,
+        in conversationID: Conversation.ID? = nil,
+        by author: Fingerprint? = nil,
+        _ change: @Sendable (inout Message) throws -> Bool
+    ) throws -> Message? {
+        guard var message = try loadMessage(id, in: conversationID, by: author), try change(&message) else {
+            return nil
+        }
+        try write(message)
+        publish([.messagesSaved([message], in: message.conversationID)])
+        return message
+    }
+
+    /// Merges `state` into `participant`'s delivery state of the messages `author` sent with these IDs, in one
+    /// transaction, as for one receipt.
+    ///
+    /// - Returns: The messages whose state changed, as saved.
+    func mergeDeliveryState(
+        _ state: DeliveryState,
+        for participant: Fingerprint,
+        of ids: [Message.ID],
+        by author: Fingerprint
+    ) throws -> [Message] {
+        let changed = try database.transaction {
+            var changed: [Message] = []
+            for id in ids {
+                guard var message = try loadMessage(id, in: nil, by: author),
+                      message.mergeDeliveryState(state, for: participant)
+                else { continue }
+                try write(message)
+                changed.append(message)
+            }
+            return changed
+        }
+        var order: [Conversation.ID] = []
+        var byConversation: [Conversation.ID: [Message]] = [:]
+        for message in changed {
+            if byConversation[message.conversationID] == nil {
+                order.append(message.conversationID)
+            }
+            byConversation[message.conversationID, default: []].append(message)
+        }
+        publish(order.map { .messagesSaved(byConversation[$0] ?? [], in: $0) })
+        return changed
+    }
+
+    /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now.
+    func loadOrAdd(_ conversation: Conversation) throws -> Conversation {
+        if let existing = try loadConversation(conversation.id) {
+            return existing
+        }
+        try save(conversation)
+        return conversation
+    }
+
+    /// The outgoing messages that haven't reached every participant, oldest first: in one conversation or all, and
+    /// sent before a date or at any time.
+    func loadUndeliveredMessages(
+        in conversationID: Conversation.ID? = nil,
+        sentBefore date: Date? = nil
+    ) throws -> [Message] {
+        try database.query(
+            """
+            SELECT \(Rows.messageColumns) FROM messages
+            WHERE is_outgoing = 1 AND overall_state < ?1 AND (?2 IS NULL OR conversation_id = ?2)
+                AND (?3 IS NULL OR sent_ms < ?3)
+            ORDER BY sent_ms, seq
+            """,
+            [
+                .integer(Int64(DeliveryState.delivered.storageCode)),
+                conversationID.map { .text($0.description) } ?? .null,
+                date.map { .integer($0.millisecondsSince1970) } ?? .null
+            ],
+            Rows.message
+        )
+    }
+
+    /// The IDs of the incoming messages in a conversation, oldest first.
+    func loadIncomingMessageIDs(in conversationID: Conversation.ID) throws -> [Message.ID] {
+        try database.query(
+            "SELECT id FROM messages WHERE conversation_id = ? AND is_outgoing = 0 ORDER BY sent_ms, seq",
+            [.text(conversationID.description)]
+        ) { Message.ID(rawValue: $0.text(0) ?? "") }.compactMap { $0 }
+    }
+}
