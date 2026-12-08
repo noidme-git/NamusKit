@@ -73,9 +73,11 @@ public struct Placeholder: Sendable, Hashable {
     ///
     /// Each call decodes and blurs anew, so keep the result while the view shows it.
     public func blurredImage() -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(jpegData as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(jpegData as CFData, options),
               let small = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        let scaled = CIImage(cgImage: small).transformed(by: CGAffineTransform(scaleX: Self.blurScale, y: Self.blurScale))
+        let scale = CGAffineTransform(scaleX: Self.blurScale, y: Self.blurScale)
+        let scaled = CIImage(cgImage: small).transformed(by: scale)
         let extent = scaled.extent.integral
         let sigma = max(extent.width, extent.height) * Self.blurWidth
         let blurred = scaled.clampedToExtent().applyingGaussianBlur(sigma: sigma).cropped(to: extent)

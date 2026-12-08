@@ -50,7 +50,9 @@ struct VideoTracks {
 
     init(_ asset: AVURLAsset) async throws(MediaError) {
         do {
-            guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw MediaError.unreadable }
+            guard let video = try await asset.loadTracks(withMediaType: .video).first else {
+                throw MediaError.unreadable
+            }
             let (naturalSize, transform) = try await video.load(.naturalSize, .preferredTransform)
             let time = try await asset.load(.duration)
             guard naturalSize.width > 0, naturalSize.height > 0, time.isNumeric else { throw MediaError.unreadable }
@@ -63,7 +65,7 @@ struct VideoTracks {
         } catch let error as MediaError {
             throw error
         } catch {
-            throw .unreadable
+            throw Task.isCancelled ? .cancelled : .unreadable
         }
     }
 

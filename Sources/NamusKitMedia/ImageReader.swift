@@ -41,7 +41,7 @@ struct ImageReader {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, min(maximumDimension, pixelSize.longerSide)),
+            kCGImageSourceThumbnailMaxPixelSize: max(1, min(maximumDimension, pixelSize.longerSide))
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
             throw .unreadable
@@ -100,7 +100,7 @@ enum ImageWriter {
         var kept: [CFString: Any] = [:]
         for key in [
             kCGImagePropertyExifDictionary, kCGImagePropertyTIFFDictionary, kCGImagePropertyIPTCDictionary,
-            kCGImagePropertyGPSDictionary, kCGImagePropertyMakerAppleDictionary, kCGImagePropertyExifAuxDictionary,
+            kCGImagePropertyGPSDictionary, kCGImagePropertyMakerAppleDictionary, kCGImagePropertyExifAuxDictionary
         ] {
             if let value = properties[key] { kept[key] = value }
         }
@@ -120,7 +120,7 @@ enum ImageWriter {
             if var iptc = kept[kCGImagePropertyIPTCDictionary] as? [CFString: Any] {
                 for key in [
                     kCGImagePropertyIPTCCity, kCGImagePropertyIPTCSubLocation, kCGImagePropertyIPTCProvinceState,
-                    kCGImagePropertyIPTCCountryPrimaryLocationName, kCGImagePropertyIPTCCountryPrimaryLocationCode,
+                    kCGImagePropertyIPTCCountryPrimaryLocationName, kCGImagePropertyIPTCCountryPrimaryLocationCode
                 ] {
                     iptc[key] = nil
                 }

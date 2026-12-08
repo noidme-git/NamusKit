@@ -100,7 +100,9 @@ struct Fields {
     ///
     /// - Throws: ``MediaError/invalidEncoding`` when it's absent, can't be read, or is too large.
     func requiredInt(_ tag: UInt64, maximum: Int = .max) throws(MediaError) -> Int {
-        guard let value = try integers(tag, count: 1)?.first, let integer = Int(exactly: value), integer <= maximum else {
+        guard let value = try integers(tag, count: 1)?.first,
+              let integer = Int(exactly: value),
+              integer <= maximum else {
             throw .invalidEncoding
         }
         return integer

@@ -35,13 +35,19 @@ public struct PhotoProcessor: Sendable {
     ///   the ``limits``, ``MediaError/unsupportedFormat`` when this system can't write the format,
     ///   ``MediaError/exceedsByteLimit`` when it can't be made small enough, and ``MediaError/cancelled``.
     @concurrent
-    public func prepare(_ source: MediaSource, settings: PhotoSettings = .standard) async throws(MediaError) -> PreparedPhoto {
+    public func prepare(
+        _ source: MediaSource,
+        settings: PhotoSettings = .standard
+    ) async throws(MediaError) -> PreparedPhoto {
         let reader = try ImageReader(source, limits: limits)
         let metadata = ImageWriter.metadata(from: reader.properties, keeping: settings.metadata)
         var dimension = min(settings.maximumDimension, reader.pixelSize.longerSide)
         var encoding = settings.encoding
         try MediaError.checkCancellation()
-        var image = try ImageWriter.encode(reader.image(maximumDimension: dimension), as: encoding, properties: metadata)
+        func encoded() throws(MediaError) -> EncodedImage {
+            try ImageWriter.encode(reader.image(maximumDimension: dimension), as: encoding, properties: metadata)
+        }
+        var image = try encoded()
 
         if let maximumByteCount = settings.maximumByteCount {
             while image.data.count > maximumByteCount {
@@ -55,7 +61,7 @@ public struct PhotoProcessor: Sendable {
                         throw .exceedsByteLimit
                     }
                 }
-                image = try ImageWriter.encode(reader.image(maximumDimension: dimension), as: encoding, properties: metadata)
+                image = try encoded()
             }
         }
 
@@ -63,7 +69,8 @@ public struct PhotoProcessor: Sendable {
         if let thumbnailDimension = settings.thumbnailDimension {
             try MediaError.checkCancellation()
             let small = try reader.image(maximumDimension: min(thumbnailDimension, dimension))
-            thumbnail = try ImageWriter.encode(small, as: ImageEncoding(format: encoding.format, quality: Self.thumbnailQuality))
+            let thumbnailEncoding = ImageEncoding(format: encoding.format, quality: Self.thumbnailQuality)
+            thumbnail = try ImageWriter.encode(small, as: thumbnailEncoding)
         }
         var placeholder: Placeholder?
         if settings.includesPlaceholder {

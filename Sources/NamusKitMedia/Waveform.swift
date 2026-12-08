@@ -42,7 +42,7 @@ public struct Waveform: Sendable, Hashable {
     ///
     /// - Precondition: `barCount` is larger than zero and at most ``maximumBarCount``.
     public func resampled(toBarCount barCount: Int) -> Waveform {
-        precondition(barCount > 0 && barCount <= Self.maximumBarCount, "A bar count must be within 1...\(Self.maximumBarCount)")
+        precondition((1...Self.maximumBarCount).contains(barCount), "A bar count must be within 1...1024")
         guard !samples.isEmpty else { return Waveform(samples: Array(repeating: 0, count: barCount)) }
         let resampled = (0..<barCount).map { bar in
             let start = bar * samples.count / barCount
@@ -125,7 +125,7 @@ public struct VoiceNoteDetails: Sendable, Hashable {
     /// - Precondition: `barCount` is larger than zero and at most ``Waveform/maximumBarCount``.
     @concurrent
     public init(contentsOf url: URL, barCount: Int = 64) async throws(MediaError) {
-        precondition(barCount > 0 && barCount <= Waveform.maximumBarCount, "A bar count must be within 1...\(Waveform.maximumBarCount)")
+        precondition((1...Waveform.maximumBarCount).contains(barCount), "A bar count must be within 1...1024")
         let byteCount = try FileReading.byteCount(of: url)
         let file: AVAudioFile
         do { file = try AVAudioFile(forReading: url) } catch { throw .unreadable }

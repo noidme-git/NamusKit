@@ -26,7 +26,10 @@ public struct FileChunker: Sendable {
     ///
     /// - Precondition: `chunkSize` is within 1...``ChunkManifest/maximumChunkSize``.
     public init(chunkSize: Int = defaultChunkSize) {
-        precondition((1...ChunkManifest.maximumChunkSize).contains(chunkSize), "A chunk size must be within 1...\(ChunkManifest.maximumChunkSize)")
+        precondition(
+            (1...ChunkManifest.maximumChunkSize).contains(chunkSize),
+            "A chunk size must be within 1 byte to 16 MiB"
+        )
         self.chunkSize = chunkSize
     }
 

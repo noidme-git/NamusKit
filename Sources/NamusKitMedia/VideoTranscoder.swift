@@ -48,7 +48,9 @@ public struct VideoTranscoder: Sendable {
             } catch {
                 throw .fileAccessFailed
             }
-            let session = try TranscodeSession(tracks: tracks, settings: settings, destination: destination, reporter: reporter)
+            let session = try TranscodeSession(
+                tracks: tracks, settings: settings, destination: destination, reporter: reporter
+            )
             do throws(MediaError) {
                 try await session.run()
                 try MediaError.checkCancellation()
@@ -117,7 +119,12 @@ private final class TranscodeSession: @unchecked Sendable {
     private let duration: Double
     private let reporter: ProgressReporter
 
-    init(tracks: VideoTracks, settings: VideoSettings, destination: URL, reporter: ProgressReporter) throws(MediaError) {
+    init(
+        tracks: VideoTracks,
+        settings: VideoSettings,
+        destination: URL,
+        reporter: ProgressReporter
+    ) throws(MediaError) {
         self.reporter = reporter
         do {
             reader = try AVAssetReader(asset: tracks.asset)
@@ -134,7 +141,7 @@ private final class TranscodeSession: @unchecked Sendable {
         writer.shouldOptimizeForNetworkUse = true
 
         let frames = AVAssetReaderTrackOutput(track: tracks.video, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         ])
         frames.alwaysCopiesSampleData = false
         let size = settings.encodedSize(of: tracks.naturalSize)
@@ -145,8 +152,8 @@ private final class TranscodeSession: @unchecked Sendable {
             AVVideoScalingModeKey: AVVideoScalingModeResizeAspect,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: settings.videoBitRate,
-                AVVideoMaxKeyFrameIntervalDurationKey: 2,
-            ],
+                AVVideoMaxKeyFrameIntervalDurationKey: 2
+            ]
         ])
         // Stored as filmed and turned as it plays, the way the original plays.
         picture.transform = tracks.transform
@@ -157,26 +164,30 @@ private final class TranscodeSession: @unchecked Sendable {
         pairs.append((frames, picture))
 
         if let audio = tracks.audio {
-            let sampleRate = settings.audioBitRate >= 48_000 ? 44_100 : 24_000
-            let samples = AVAssetReaderTrackOutput(track: audio, outputSettings: [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: sampleRate,
-                AVNumberOfChannelsKey: 1,
-            ])
-            let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: [
-                AVFormatIDKey: kAudioFormatMPEG4AAC,
-                AVSampleRateKey: sampleRate,
-                AVNumberOfChannelsKey: 1,
-                AVEncoderBitRateKey: settings.audioBitRate,
-            ])
-            sound.expectsMediaDataInRealTime = false
-            // Sound that can't be written again leaves the video silent rather than unsent.
-            if reader.canAdd(samples), writer.canAdd(sound) {
-                reader.add(samples)
-                writer.add(sound)
-                pairs.append((samples, sound))
-            }
+            addSound(from: audio, bitRate: settings.audioBitRate)
         }
+    }
+
+    /// Adds the sound of `audio`, as mono AAC at `bitRate`, when the reader and writer can take it: sound that can't
+    /// be written again leaves the video silent rather than unsent.
+    private func addSound(from audio: AVAssetTrack, bitRate: Int) {
+        let sampleRate = bitRate >= 48_000 ? 44_100 : 24_000
+        let samples = AVAssetReaderTrackOutput(track: audio, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: sampleRate,
+            AVNumberOfChannelsKey: 1
+        ])
+        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+            AVFormatIDKey: kAudioFormatMPEG4AAC,
+            AVSampleRateKey: sampleRate,
+            AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: bitRate
+        ])
+        sound.expectsMediaDataInRealTime = false
+        guard reader.canAdd(samples), writer.canAdd(sound) else { return }
+        reader.add(samples)
+        writer.add(sound)
+        pairs.append((samples, sound))
     }
 
     /// Reads and writes every track to its end.

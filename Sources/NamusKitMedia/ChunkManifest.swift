@@ -27,7 +27,12 @@ public struct ChunkManifest: Sendable, Hashable {
     ///
     /// - Throws: ``MediaError/invalidEncoding`` when `byteCount` is negative, `chunkSize` is outside
     ///   1...``maximumChunkSize``, or there isn't one hash for each chunk.
-    public init(byteCount: Int, chunkSize: Int, chunkHashes: [ContentHash], contentHash: ContentHash) throws(MediaError) {
+    public init(
+        byteCount: Int,
+        chunkSize: Int,
+        chunkHashes: [ContentHash],
+        contentHash: ContentHash
+    ) throws(MediaError) {
         guard byteCount >= 0, (1...Self.maximumChunkSize).contains(chunkSize),
               chunkHashes.count == Self.chunkCount(byteCount: byteCount, chunkSize: chunkSize) else {
             throw .invalidEncoding

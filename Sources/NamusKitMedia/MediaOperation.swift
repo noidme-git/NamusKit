@@ -37,7 +37,8 @@ public struct MediaOperation<Output: Sendable>: Sendable {
                 reporter.report(1)
                 return .success(output)
             } catch {
-                return .failure(error)
+                // Work stopped by a cancellation can fail in other ways on the way out; cancellation is the cause.
+                return .failure(Task.isCancelled ? .cancelled : error)
             }
         }
     }
