@@ -57,4 +57,10 @@ struct GlassSurfaceStyleTests {
         )
         #expect(rendering == testCase.rendering)
     }
+
+    @Test("Only glass lays its dimming beneath it")
+    func renderingDimming() {
+        #expect(GlassSurfaceStyle.Rendering.glass(isClear: true, dimming: 0.35).dimming == 0.35)
+        #expect(GlassSurfaceStyle.Rendering.solid.dimming == 0)
+    }
 }

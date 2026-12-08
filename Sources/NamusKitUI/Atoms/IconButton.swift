@@ -162,13 +162,12 @@ private struct IconButtonChrome: View {
             .frame(width: diameter, height: diameter)
         switch variant.kind {
         case .glass(let style):
-            let glass = ButtonColors.glass(style, role: configuration.role)
-            let label = ButtonColors.glassLabel(
-                glass, role: configuration.role, isEnabled: isEnabled, in: theme.palette
-            )
             symbol
-                .foregroundStyle(label)
-                .glassSurface(glass.interactive(isEnabled), in: Circle())
+                .glassSurface(
+                    style.interactive(),
+                    in: Circle(),
+                    carrying: GlassContentKind(role: configuration.role, isEnabled: isEnabled)
+                )
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
         case .plain, .primary, .secondary:

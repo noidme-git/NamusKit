@@ -21,27 +21,18 @@ enum ButtonColors {
         let colors = palette[tone]
         return isProminent ? (colors.fill, colors.onFill) : (colors.surface, colors.text)
     }
+}
 
-    /// The glass a button with `role` is drawn on: tinted glass turns to danger for a destructive role.
-    static func glass(_ glass: GlassSurfaceStyle, role: ButtonRole?) -> GlassSurfaceStyle {
-        role == .destructive && glass.tint != nil ? glass.tinted(.danger) : glass
-    }
-
-    /// The label of a button on `glass`: secondary when disabled; danger's text for a destructive role on untinted
-    /// glass; otherwise left to the glass surface, which gives tinted glass its tone's content colour.
-    static func glassLabel(
-        _ glass: GlassSurfaceStyle,
-        role: ButtonRole?,
-        isEnabled: Bool,
-        in palette: Palette<Color>
-    ) -> AnyShapeStyle {
+extension GlassContentKind {
+    /// What a button's label is to the glass it sits on: disabled whatever its role, else destructive or standard.
+    init(role: ButtonRole?, isEnabled: Bool) {
         if !isEnabled {
-            return AnyShapeStyle(palette.secondaryText)
+            self = .disabled
+        } else if role == .destructive {
+            self = .destructive
+        } else {
+            self = .standard
         }
-        if role == .destructive && glass.tint == nil {
-            return AnyShapeStyle(palette.danger.text)
-        }
-        return AnyShapeStyle(.foreground)
     }
 }
 
@@ -107,7 +98,7 @@ struct SolidButtonChrome: View {
     }
 }
 
-/// A button on a glass surface.
+/// A button on a glass surface. The surface colours the label for what it draws, from the button's role and state.
 struct GlassButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let glass: GlassSurfaceStyle
@@ -119,16 +110,14 @@ struct GlassButtonChrome: View {
 
     var body: some View {
         let metrics = ButtonMetrics(controlSize)
-        let glass = ButtonColors.glass(glass, role: configuration.role)
-        let label = ButtonColors.glassLabel(glass, role: configuration.role, isEnabled: isEnabled, in: theme.palette)
+        let label = GlassContentKind(role: configuration.role, isEnabled: isEnabled)
         let isCircle = shape == .circle
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))
             .multilineTextAlignment(.center)
-            .foregroundStyle(label)
             .padding(.vertical, metrics.vertical)
             .padding(.horizontal, isCircle ? metrics.vertical : metrics.horizontal)
-            .glassSurface(glass.interactive(isEnabled), in: shape)
+            .glassSurface(glass.interactive(), in: shape, carrying: label)
             .minimumHitArea()
             .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
     }

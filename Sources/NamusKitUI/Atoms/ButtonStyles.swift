@@ -56,8 +56,10 @@ public struct SecondaryButtonStyle: ButtonStyle {
 ///
 /// Like SwiftUI's `.glass` button style, with the kit's sizes and minimum tap area, clear glass on every iOS 26
 /// release, and the glass surface's accessibility paths (a solid surface with Reduce Transparency, regular glass
-/// for clear with Increase Contrast). A destructive role draws the label in danger's colour, or tints tinted glass
-/// with danger.
+/// for clear with Increase Contrast). The label takes the colour that reads on what the surface draws.
+///
+/// A destructive role turns tinted glass and clear glass to danger, keeping the label white on clear glass, and draws
+/// the label in danger's colour on untinted regular glass. A disabled button's glass is neutral and its label faded.
 ///
 /// ```swift
 /// Button("Done") { finish() }

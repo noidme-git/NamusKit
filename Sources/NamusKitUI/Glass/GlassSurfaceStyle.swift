@@ -11,8 +11,10 @@ import SwiftUI
 /// closeButton.glassSurface(.clear, in: .circle)
 /// ```
 ///
-/// A glass surface adapts to accessibility settings: with Reduce Transparency it becomes a solid surface of the
-/// theme, outlined by its separator; with Increase Contrast, clear glass becomes regular glass.
+/// The surface colours its content for what it actually draws: white on clear glass, the tone's content colour on
+/// tinted regular glass, and the content's own colour on regular glass. It adapts to accessibility settings: with
+/// Reduce Transparency it becomes a solid surface of the theme, filled with its tint or outlined by the separator,
+/// with the theme's text colours; with Increase Contrast, clear glass becomes regular glass.
 public struct GlassSurfaceStyle: Sendable, Hashable {
     /// Whether the glass is clear rather than regular.
     var isClear: Bool
@@ -27,10 +29,11 @@ public struct GlassSurfaceStyle: Sendable, Hashable {
     public static let regular = GlassSurfaceStyle(isClear: false, tint: nil, isInteractive: false, dimming: 0)
 
     /// Clear glass, for surfaces over photos and video, with a black layer at 35% beneath it, as Apple suggests for
-    /// bright content. Content on it is white.
+    /// bright content. Content on it is white, tinted or not.
     public static let clear = GlassSurfaceStyle(isClear: true, tint: nil, isInteractive: false, dimming: 0.35)
 
-    /// This glass tinted with `tone`'s fill; content on it takes the tone's content colour.
+    /// This glass tinted with `tone`'s fill. On regular glass, content takes the tone's content colour; on clear
+    /// glass it stays white, which the dimming beneath is there for.
     public func tinted(_ tone: Tone = .accent) -> GlassSurfaceStyle {
         var style = self
         style.tint = tone
@@ -51,13 +54,23 @@ public struct GlassSurfaceStyle: Sendable, Hashable {
         style.dimming = min(max(opacity, 0), 1)
         return style
     }
+}
 
+// MARK: - What a surface draws
+
+extension GlassSurfaceStyle {
     /// What a surface draws, given the accessibility settings it is drawn with.
     enum Rendering: Hashable {
         /// Liquid Glass, regular or clear, with a black layer of `dimming` beneath it.
         case glass(isClear: Bool, dimming: Double)
         /// An opaque surface, for Reduce Transparency.
         case solid
+
+        /// The opacity of the black layer beneath the surface.
+        var dimming: Double {
+            guard case let .glass(_, dimming) = self else { return 0 }
+            return dimming
+        }
     }
 
     /// What this style draws with Reduce Transparency on or off, at `contrast`.
@@ -70,7 +83,129 @@ public struct GlassSurfaceStyle: Sendable, Hashable {
         }
         return .glass(isClear: isClear, dimming: dimming)
     }
+
+    /// This glass as it carries content of `kind`.
+    ///
+    /// A disabled control's glass is neutral and doesn't react to touch. Destructive content turns tinted glass and
+    /// clear glass to danger: over a photo a coloured label wouldn't read, so clear glass shows the role in its tint
+    /// and keeps its content white. On untinted regular glass the content takes danger's colour instead.
+    func carrying(_ kind: GlassContentKind) -> GlassSurfaceStyle {
+        var style = self
+        switch kind {
+        case .standard:
+            break
+        case .destructive:
+            if tint != nil || isClear {
+                style.tint = .danger
+            }
+        case .disabled:
+            style.tint = nil
+            style.isInteractive = false
+        }
+        return style
+    }
 }
+
+/// What a glass surface carries, so that it can colour it to read on what it draws.
+enum GlassContentKind: Hashable, CaseIterable {
+    /// Content of the app's own: text, symbols, a control's label.
+    case standard
+    /// The label of a control that deletes or ends something.
+    case destructive
+    /// The label of a disabled control.
+    case disabled
+}
+
+/// The colour of the content on a glass surface.
+enum GlassForeground<Value> {
+    /// The content's own colour, at `opacity`: on regular glass, which adapts to what's behind it as the system's
+    /// colours do.
+    case own(opacity: Double)
+    /// White at `opacity`: on clear glass, whose dimming is there for white.
+    case white(opacity: Double)
+    /// A colour of the palette that reads on what the surface draws.
+    case palette(Value)
+}
+
+extension GlassForeground: Equatable where Value: Equatable {}
+
+extension GlassForeground where Value == Color {
+    /// The style the surface gives its content.
+    var shapeStyle: AnyShapeStyle {
+        switch self {
+        case .own(let opacity) where opacity == 1: AnyShapeStyle(.foreground)
+        case .own(let opacity): AnyShapeStyle(ForegroundStyle().opacity(opacity))
+        case .white(let opacity): AnyShapeStyle(Color.white.opacity(opacity))
+        case .palette(let color): AnyShapeStyle(color)
+        }
+    }
+}
+
+/// The colours a glass surface is drawn with, from any palette: the surface reads them from a `Palette<Color>`, and
+/// the tests measure them on a `Palette<SRGBColor>`.
+///
+/// The content's colour follows what the surface draws, not the style it was asked for: accessibility settings turn
+/// clear glass into regular glass, and any glass into a solid surface.
+struct GlassSurfaceColors<Value> {
+    /// The colour the glass is tinted with, or `nil`.
+    let tint: Value?
+    /// The opaque fill drawn in place of glass with Reduce Transparency, or `nil` on glass.
+    let solidFill: Value?
+    /// The outline around an untinted solid surface, or `nil`.
+    let outline: Value?
+    /// The colour of the content.
+    let foreground: GlassForeground<Value>
+
+    /// The opacity of a disabled control's label on glass. On the solid surface it takes the secondary text colour,
+    /// which reads there.
+    static var disabledOpacity: Double { 0.5 }
+
+    /// The colours of `style` carrying content of `kind`, drawn as `rendering` (the style's rendering under the
+    /// current settings), in `palette`.
+    init(
+        style: GlassSurfaceStyle,
+        carrying kind: GlassContentKind,
+        rendering: GlassSurfaceStyle.Rendering,
+        palette: Palette<Value>
+    ) {
+        let tone = style.carrying(kind).tint.map { palette[$0] }
+        let opacity = kind == .disabled ? Self.disabledOpacity : 1
+        switch rendering {
+        case .solid:
+            tint = nil
+            solidFill = tone?.fill ?? palette.surface
+            outline = tone == nil ? palette.separator : nil
+            foreground = .palette(tone?.onFill ?? Self.text(for: kind, in: palette))
+        case .glass(isClear: true, _):
+            tint = tone?.fill
+            solidFill = nil
+            outline = nil
+            foreground = .white(opacity: opacity)
+        case .glass(isClear: false, _):
+            tint = tone?.fill
+            solidFill = nil
+            outline = nil
+            if let tone {
+                foreground = .palette(tone.onFill)
+            } else if kind == .destructive {
+                foreground = .palette(palette.danger.text)
+            } else {
+                foreground = .own(opacity: opacity)
+            }
+        }
+    }
+
+    /// The text colour of content of `kind` on the palette's surface.
+    private static func text(for kind: GlassContentKind, in palette: Palette<Value>) -> Value {
+        switch kind {
+        case .standard: palette.primaryText
+        case .destructive: palette.danger.text
+        case .disabled: palette.secondaryText
+        }
+    }
+}
+
+// MARK: - The modifier
 
 extension View {
     /// Draws this view on a glass surface of `style`, in `shape`, following the theme and accessibility settings.
@@ -82,7 +217,13 @@ extension View {
     ///   - style: Regular or clear glass, and how it's tinted, dimmed and whether it reacts to touch.
     ///   - shape: The surface's shape. A capsule by default.
     public func glassSurface(_ style: GlassSurfaceStyle = .regular, in shape: some Shape = Capsule()) -> some View {
-        modifier(GlassSurfaceModifier(style: style, shape: shape))
+        glassSurface(style, in: shape, carrying: .standard)
+    }
+
+    /// Draws this view on a glass surface of `style` that carries content of `kind`, such as a destructive or
+    /// disabled control's label, coloured to read on what the surface draws.
+    func glassSurface(_ style: GlassSurfaceStyle, in shape: some Shape, carrying kind: GlassContentKind) -> some View {
+        modifier(GlassSurfaceModifier(style: style, shape: shape, contentKind: kind))
     }
 }
 
@@ -91,6 +232,7 @@ extension View {
 private struct GlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
     let style: GlassSurfaceStyle
     let shape: SurfaceShape
+    let contentKind: GlassContentKind
 
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -98,42 +240,21 @@ private struct GlassSurfaceModifier<SurfaceShape: Shape>: ViewModifier {
 
     func body(content: Content) -> some View {
         let rendering = style.rendering(reduceTransparency: reduceTransparency, contrast: contrast)
-        let palette = theme.palette
-        let tone = style.tint.map { palette[$0] }
-        let isSolid = rendering == .solid
+        let colors = GlassSurfaceColors(
+            style: style, carrying: contentKind, rendering: rendering, palette: theme.palette
+        )
         content
-            .foregroundStyle(contentStyle(rendering: rendering, tone: tone, palette: palette))
-            .background(isSolid ? tone?.fill ?? palette.surface : Color.clear, in: shape)
-            .overlay(shape.stroke(isSolid && tone == nil ? palette.separator : Color.clear, lineWidth: 1))
-            .glassEffect(glass(rendering: rendering, tone: tone), in: shape)
-            .background(Color.black.opacity(dimming(rendering)), in: shape)
+            .foregroundStyle(colors.foreground.shapeStyle)
+            .background(colors.solidFill ?? .clear, in: shape)
+            .overlay(shape.stroke(colors.outline ?? .clear, lineWidth: 1))
+            .glassEffect(glass(rendering, tint: colors.tint), in: shape)
+            .background(Color.black.opacity(rendering.dimming), in: shape)
     }
 
-    private func glass(rendering: GlassSurfaceStyle.Rendering, tone: ToneColors<Color>?) -> Glass {
+    /// Liquid Glass for `rendering`, or none for the solid surface.
+    private func glass(_ rendering: GlassSurfaceStyle.Rendering, tint: Color?) -> Glass {
         guard case let .glass(isClear, _) = rendering else { return .identity }
         let glass: Glass = isClear ? .clear : .regular
-        return glass.tint(tone?.fill).interactive(style.isInteractive)
-    }
-
-    private func dimming(_ rendering: GlassSurfaceStyle.Rendering) -> Double {
-        guard case let .glass(_, dimming) = rendering else { return 0 }
-        return dimming
-    }
-
-    /// Content takes the tone's content colour on tinted glass, white on clear glass, the theme's text colour on a
-    /// solid surface, and keeps its own colour on regular glass.
-    private func contentStyle(
-        rendering: GlassSurfaceStyle.Rendering,
-        tone: ToneColors<Color>?,
-        palette: Palette<Color>
-    ) -> AnyShapeStyle {
-        if let tone {
-            return AnyShapeStyle(tone.onFill)
-        }
-        switch rendering {
-        case .solid: return AnyShapeStyle(palette.primaryText)
-        case .glass(isClear: true, _): return AnyShapeStyle(Color.white)
-        case .glass(isClear: false, _): return AnyShapeStyle(.foreground)
-        }
+        return glass.tint(tint).interactive(style.carrying(contentKind).isInteractive)
     }
 }
