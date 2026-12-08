@@ -24,7 +24,10 @@ import NamusKitCore
 /// SQLite's locks keep their writes apart, and a call waits a while for another process's write before it throws
 /// ``SearchError/busy``. When the file is deleted or replaced under an index, by another process or by an app deleting
 /// its directory, the index's next call uses the file that's there, or finds none. In one process, use one index per
-/// file; the index runs one call at a time.
+/// file.
+///
+/// The index runs one call at a time, on a queue of its own: SQLite's calls block while they wait for the disk or for
+/// another process, and they never hold up the threads Swift's tasks share.
 public actor SearchIndex {
     /// Where an index keeps its documents.
     public enum Storage: Sendable {
@@ -50,6 +53,14 @@ public actor SearchIndex {
 
     private let file: IndexFile
     private let log: Log
+
+    /// The queue the index's calls run on.
+    private let queue = DispatchSerialQueue(label: "search index")
+
+    /// Runs the index's calls on its own serial queue, off the threads Swift's tasks share.
+    public nonisolated var unownedExecutor: UnownedSerialExecutor {
+        queue.asUnownedSerialExecutor()
+    }
 
     /// The open database, once a call needed it.
     private var connection: Connection?
@@ -155,7 +166,8 @@ public actor SearchIndex {
     /// The documents that match a query, a page at a time.
     ///
     /// A query with nothing to search for (see ``SearchQuery/isEmpty``) finds nothing, as does an index with no file
-    /// yet.
+    /// yet. When the task that asked is cancelled, as search-as-you-type cancels the search for what was typed before,
+    /// the search stops and throws ``SearchError/cancelled``.
     ///
     /// - Parameters:
     ///   - query: What to search for, in which documents, and in what order.
@@ -169,7 +181,9 @@ public actor SearchIndex {
         let terms = SearchTerms(parsing: query.text)
         guard !terms.isEmpty, limit > 0, !query.filter.coversNothing else { return [] }
         let results = try withDatabase(creatingFile: false) { database throws(SearchError) in
-            try DocumentTable.results(for: query, terms: terms, limit: limit, offset: offset, in: database)
+            try database.stoppingWhenCancelled { () throws(SearchError) in
+                try DocumentTable.results(for: query, terms: terms, limit: limit, offset: offset, in: database)
+            }
         }
         return results ?? []
     }

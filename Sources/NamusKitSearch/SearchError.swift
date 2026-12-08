@@ -24,6 +24,9 @@ public enum SearchError: Error, Equatable, Sendable {
     /// path of its own.
     case notAnIndex
 
+    /// The task that asked for a search was cancelled, and the search stopped before it finished.
+    case cancelled
+
     /// The index's path can't name a file in its store: it's empty, starts or ends with a slash, has a name that starts
     /// with a dot, or names a directory.
     case invalidPath(String)
@@ -58,6 +61,8 @@ extension SearchError {
         switch code & 0xFF {
         case SQLITE_BUSY:
             self = .busy
+        case SQLITE_INTERRUPT:
+            self = .cancelled
         case SQLITE_FULL:
             self = .outOfSpace
         case SQLITE_CORRUPT, SQLITE_NOTADB:

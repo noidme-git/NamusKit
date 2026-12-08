@@ -130,7 +130,9 @@ enum DocumentTable {
         let values: [SQLiteValue] = [.text(terms.matchExpression)] + condition.values
             + [.integer(Int64(limit)), .integer(Int64(max(0, offset)))]
         var results: [SearchResult] = []
-        try database.run(sql, values, isCached: false) { row in
+        try database.run(sql, values, isCached: false) { row throws(SearchError) in
+            // Highlighting is most of the work: a stale search, such as one typed over, stops between rows.
+            guard !Task.isCancelled else { throw .cancelled }
             results.append(SearchResult(
                 id: row.text(0),
                 kind: SearchDocument.Kind(rawValue: row.text(1)),

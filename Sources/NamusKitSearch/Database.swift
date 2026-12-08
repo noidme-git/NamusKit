@@ -123,6 +123,15 @@ final class Database {
         }
     }
 
+    /// Runs `body`, stopping the statements it runs once the current task is cancelled: they throw
+    /// ``SearchError/cancelled``.
+    func stoppingWhenCancelled<Value>(_ body: () throws(SearchError) -> Value) throws(SearchError) -> Value {
+        // SQLite calls it every 1,000 steps of a statement's program, on the thread running the statement: the task's.
+        sqlite3_progress_handler(handle, 1_000, { _ in Task.isCancelled ? 1 : 0 }, nil)
+        defer { sqlite3_progress_handler(handle, 0, nil, nil) }
+        return try body()
+    }
+
     /// Runs `body` in a transaction that holds the file's write lock from the start: committed when `body` returns,
     /// rolled back when it throws.
     func transaction<Value>(_ body: () throws(SearchError) -> Value) throws(SearchError) -> Value {

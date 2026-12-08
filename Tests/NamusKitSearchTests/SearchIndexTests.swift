@@ -215,6 +215,21 @@ struct SearchIndexTests {
         #expect(try await index.ids(for: "gate", offset: 1).isEmpty)
     }
 
+    @Test func aCancelledSearchStopsAndTheNextOneRuns() async throws {
+        let index = try await SearchIndex.holding((0..<50).map { message("m\($0)", "message \($0) at the gate") })
+        let search = Task { () async -> SearchError? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            do throws(SearchError) {
+                _ = try await index.results(for: "gate")
+                return nil
+            } catch {
+                return error
+            }
+        }
+        #expect(await search.value == .cancelled)
+        #expect(try await index.ids(for: "gate").count == 50)
+    }
+
     // MARK: - Results
 
     @Test func aResultHoldsItsDocumentsDetailsAndWhatMatched() async throws {
