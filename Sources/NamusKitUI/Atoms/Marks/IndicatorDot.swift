@@ -14,6 +14,8 @@ import SwiftUI
 /// VoiceOver skips it: the view it marks says what it means, such as "Page 2 of 5" or "Online". It writes nothing to
 /// the log; that view writes the change.
 ///
+/// Don't make it the only sign of a state: put words beside it, or give the view it marks a label that says the state.
+///
 /// - Made of: a circle in the palette's colours, sized by its own metrics.
 /// - Used by: an app's page indicators and status marks.
 public struct IndicatorDot: View {

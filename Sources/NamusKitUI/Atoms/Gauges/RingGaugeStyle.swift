@@ -26,6 +26,8 @@ import SwiftUI
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
 ///
+/// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
+///
 /// - Made of: a ring filled to the value in the track's colours, the value's label inside, and the label below in a
 ///   text role.
 /// - Used by: an app's scores and completeness.

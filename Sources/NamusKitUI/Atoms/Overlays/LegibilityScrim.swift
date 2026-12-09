@@ -29,6 +29,9 @@ extension View {
     ///
     /// The scrim is decoration: it takes no taps, and VoiceOver reads only the words. It writes nothing to the log.
     ///
+    /// Don't apply it to the picture, or under words already on a surface over media, which reads on any picture by
+    /// itself.
+    ///
     /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
     /// - Used by: an app's words over photos.
     ///

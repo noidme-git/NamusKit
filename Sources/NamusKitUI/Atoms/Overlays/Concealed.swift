@@ -21,8 +21,8 @@ extension View {
     ///     .concealed(!isConnected, label: Text("Shared after you connect"))
     /// ```
     ///
-    /// It only hides what's on the screen. Keep what the person may not see off the device until they may, and
-    /// conceal a placeholder or a blurred preview made on the server meanwhile.
+    /// Don't rely on it to keep anything private: it only hides what's on the screen. Keep what the person may not see
+    /// off the device until they may, and conceal a placeholder or a blurred preview made on the server meanwhile.
     ///
     /// It writes to the log under "ui.concealed", at debug, each time the view is hidden or shown again; never the
     /// label.

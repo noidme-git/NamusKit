@@ -19,6 +19,8 @@ import SwiftUI
 ///
 /// VoiceOver skips it, and it writes nothing to the log: the markers and the view that lays them out carry the steps.
 ///
+/// Don't use it to divide unrelated content: that's a ``Separator``.
+///
 /// - Made of: a line as wide as the theme's emphasized edge, in the palette's colours.
 /// - Used by: an app's step bars and timelines, between ``StepMarker``s.
 public struct StepConnector: View {

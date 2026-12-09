@@ -21,6 +21,8 @@ import SwiftUI
 /// An empty placeholder without a label is decoration, and VoiceOver skips it. It writes nothing to the log: the view
 /// that loads the image writes its loads and failures.
 ///
+/// Don't use it for a whole view that's loading: mark that view with `skeleton(_:)`.
+///
 /// - Made of: the theme's card surface and the reason's SF Symbol in the palette's colour for marks.
 /// - Used by: an app's images while they load, fail or stay hidden.
 public struct ImagePlaceholder: View {

@@ -61,6 +61,9 @@ extension View {
     /// Text("Delivered by Friday").textRole(.secondary)
     /// ```
     ///
+    /// It changes nothing VoiceOver reads. Don't use it for words over a picture: lay them on `legibilityScrim(edge:)`
+    /// or a surface over media, which colour what's on them.
+    ///
     /// - Made of: the theme's font for the role's text style and the palette's text colour for it.
     /// - Used by: the kit's text atoms, ``ListRow``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {

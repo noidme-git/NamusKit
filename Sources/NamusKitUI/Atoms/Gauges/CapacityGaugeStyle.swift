@@ -22,6 +22,8 @@ import SwiftUI
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
 ///
+/// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
+///
 /// - Made of: the gauge's labels in text looks, over the kit's filled track.
 /// - Used by: an app's histograms, claimed deals and profile completeness.
 public struct CapacityGaugeStyle: GaugeStyle {

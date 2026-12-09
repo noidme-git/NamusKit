@@ -27,6 +27,10 @@ import SwiftUI
 /// density. Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral. It takes
 /// taps over at least ``HitArea/minimumSize`` in each direction.
 ///
+/// VoiceOver reads the button as the system does, by its label, as a button, and Voice Control answers to the label's
+/// words. The style only draws, and writes nothing to the log: the button's action writes what it does. Don't give a
+/// screen more than one: it's the main action, and the actions beside it are ``SecondaryButtonStyle``'s.
+///
 /// - Made of: the tone's fill and content colour, in the theme's button shape and padding.
 /// - Used by: an app's main actions.
 public struct PrimaryButtonStyle: ButtonStyle {
@@ -57,7 +61,8 @@ public struct PrimaryButtonStyle: ButtonStyle {
 ///     .buttonStyle(.secondary)
 /// ```
 ///
-/// It only draws; the button's action writes what it does. Don't use it for a screen's main action: that's
+/// VoiceOver reads the button as the system does, by its label, as a button. It only draws, and writes nothing to the
+/// log; the button's action writes what it does. Don't use it for a screen's main action: that's
 /// ``PrimaryButtonStyle``.
 ///
 /// - Made of: the tone's quiet surface and text colour, in the theme's button shape and padding.
@@ -95,6 +100,10 @@ public struct SecondaryButtonStyle: ButtonStyle {
 /// Button("Retake") { retake() }
 ///     .buttonStyle(.floating(over: .media))
 /// ```
+///
+/// VoiceOver reads the button as the system does, by its label, as a button. The style only draws, and writes nothing
+/// to the log: the button's action writes what it does. Don't use it for a button that sits in content, such as in a
+/// list or a form: that's ``SecondaryButtonStyle``.
 ///
 /// - Made of: the theme's floating surface, or its surface over media, in the button shape.
 /// - Used by: an app's controls over content and over photos.

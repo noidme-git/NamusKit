@@ -24,6 +24,9 @@ extension View {
     ///
     /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log.
     ///
+    /// Don't put the field's label or its help inside the surface: lay them out beside or around it, where VoiceOver
+    /// reads them with the field.
+    ///
     /// - Made of: the kit's field layout: padding, a row's height and the field surface, with its edge's motion; an
     ///   ``Icon`` after the input while it's invalid, with Differentiate Without Color.
     /// - Used by: an app's text fields, secure fields and editors.

@@ -23,6 +23,10 @@ import SwiftUI
 /// The row draws no surface of its own, so it takes the look of what it sits in: a `List`'s rows, or a section of
 /// rows that the section draws on `.surface(.card)`.
 ///
+/// It writes nothing to the log: the row's action, or the list's selection, writes what people do. Don't put more than
+/// one button in it: VoiceOver reads the row as one element, so give a row's other actions a context menu or swipe
+/// actions.
+///
 /// - Made of: the title and subtitle in text roles, with the caller's leading and trailing content, such as an
 ///   ``Avatar`` and a ``Badge``.
 /// - Used by: an app's lists and settings.

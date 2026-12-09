@@ -25,6 +25,9 @@ import SwiftUI
 /// buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`. It writes nothing to
 /// the log: the card's action writes what it does.
 ///
+/// Don't put another button in the card: VoiceOver reads the card as one button, so a second one inside can't be
+/// reached. Give the card's other actions a context menu or accessibility actions.
+///
 /// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
 /// - Used by: an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {

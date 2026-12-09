@@ -13,6 +13,8 @@ import SwiftUI
 /// TimestampText(order.deliveredAt, style: .date) // 4 Dec
 /// ```
 ///
+/// Don't use it for a time still to come that counts down: that's ``CountdownText``.
+///
 /// - Made of: `Text` formatting the date, in a text role.
 /// - Used by: an app's rows, messages and orders.
 public struct TimestampText: View {

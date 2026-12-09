@@ -24,6 +24,8 @@ import SwiftUI
 /// VoiceOver skips a block of its own. It writes nothing to the log: the view that loads the content writes its
 /// loads.
 ///
+/// Don't show blocks without `skeleton(_:)` around them: alone, they tell VoiceOver nothing is loading.
+///
 /// - Made of: a shape in the palette's fill and the theme's corners.
 /// - Used by: `skeleton(_:)` containers, in an app's loading rows and cards.
 public struct SkeletonBlock: View {
@@ -150,6 +152,9 @@ extension View {
     /// ```
     ///
     /// It writes nothing to the log: the view that loads the content writes its loads.
+    ///
+    /// Don't use it for content that may not arrive: once it's known there's none, or it failed, show that, such as
+    /// with an ``EmptyState``.
     ///
     /// - Made of: SwiftUI's placeholder redaction, the theme's pulse, and one "Loading" element for VoiceOver.
     /// - Used by: an app's rows and cards while their content loads.
