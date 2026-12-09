@@ -5,9 +5,10 @@ import SwiftUI
 /// or something the app checks itself.
 ///
 /// It shows the kind's symbol in the accent's colour, and with `showsCaption` the kind's words beside it, such as
-/// "Photo verified": the kit's own words for its kinds, in its String Catalog, and the app's for a custom kind.
-/// VoiceOver reads those words whether or not they show. Given `onExplain`, the badge is a button that opens the
-/// app's explanation of what was checked, and takes taps over at least ``HitArea/minimumSize``.
+/// "Photo verified": the kit's own words for its kinds, in its String Catalog, and the app's for a custom kind. The
+/// words wrap rather than being cut off, and at accessibility text sizes they sit below the symbol. VoiceOver reads
+/// them whether or not they show. Given `onExplain`, the badge is a button that opens the app's explanation of what
+/// was checked, takes taps over at least ``HitArea/minimumSize``, and tells VoiceOver that it shows what was checked.
 ///
 /// ```swift
 /// VerificationBadge(.photo)
@@ -46,9 +47,19 @@ public struct VerificationBadge: View {
                 VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
             }
             .buttonStyle(VerificationBadgeButtonStyle())
+            .accessibilityHint(Self.explainHint)
         } else {
             VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
         }
+    }
+
+    /// What VoiceOver says a badge that explains does when it's activated.
+    static var explainHint: Text {
+        Text(
+            "Shows what was checked",
+            bundle: #bundle,
+            comment: "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how."
+        )
     }
 
     /// What a tap does: writes it to `log`, then runs the app's explanation.
@@ -138,7 +149,8 @@ extension VerificationKind {
     }
 }
 
-/// The badge's symbol and, if shown, its words: one element, which VoiceOver reads by the words.
+/// The badge's symbol and, if shown, its words, which wrap, beside it or, at accessibility text sizes, below it: one
+/// element, which VoiceOver reads by the words.
 private struct VerificationBadgeMark: View {
     let kind: VerificationKind
     let showsCaption: Bool
@@ -146,13 +158,16 @@ private struct VerificationBadgeMark: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        HStack(spacing: theme.spacing.xSmall) {
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
+            : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
+        layout {
             Image(systemName: kind.badgeSymbol)
                 .foregroundStyle(theme.palette.accent.text)
             if showsCaption {
                 kind.badgeTitle
                     .textAppearance(.footnote, weight: .medium, color: theme.palette.secondaryText)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .font(theme.typography.font(.footnote).weight(.medium))

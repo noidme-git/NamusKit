@@ -110,7 +110,8 @@ ListRow(Text(lastSeen, style: .relative))                      // formatted
 
 The kit's own few words, the name of a banner's close button and a badge's count above its maximum, are in its
 String Catalog, in English, Hindi, Tamil and Telugu. So are a verification badge's words for the kit's kinds, such as
-"Photo verified", and what VoiceOver hears of placeholders: "Loading", "Couldn't load" and "Hidden". To add a language, add it to every word in
+"Photo verified", and its hint, "Shows what was checked", and what VoiceOver hears of placeholders: "Loading",
+"Couldn't load" and "Hidden". To add a language, add it to every word in
 `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages.
 
 ### Keeping views still

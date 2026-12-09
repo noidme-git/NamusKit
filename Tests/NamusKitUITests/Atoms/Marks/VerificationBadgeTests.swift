@@ -53,6 +53,13 @@ struct VerificationBadgeTests {
         #expect(kind.badgeTitle == title)
     }
 
+    @Test("A badge that explains tells VoiceOver what activating it does, apart from what it reads as its label")
+    func hint() {
+        for kind in Self.builtInKinds {
+            #expect(VerificationBadge.explainHint != kind.badgeTitle, "\(kind)")
+        }
+    }
+
     @Test("The kit's kinds read in the kit's own words, each different")
     func words() {
         let titles = Self.builtInKinds.map(\.badgeTitle)

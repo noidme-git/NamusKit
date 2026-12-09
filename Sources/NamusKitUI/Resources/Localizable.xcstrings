@@ -291,6 +291,35 @@
         }
       }
     },
+    "Shows what was checked" : {
+      "comment" : "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows what was checked"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दिखाता है कि क्या जाँचा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "என்ன சரிபார்க்கப்பட்டது என்பதைக் காட்டுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఏమి తనిఖీ చేయబడిందో చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Verified purchase" : {
       "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
       "localizations" : {

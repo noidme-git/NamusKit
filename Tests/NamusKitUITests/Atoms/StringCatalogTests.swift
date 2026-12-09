@@ -9,7 +9,7 @@ struct StringCatalogTests {
     static let kitWords: Set<String> = [
         "Close", "More than %lld", "%lld+",
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
-        "Verified seller", "Loading", "Couldn't load", "Hidden"
+        "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden"
     ]
 
     let catalog: StringCatalog
