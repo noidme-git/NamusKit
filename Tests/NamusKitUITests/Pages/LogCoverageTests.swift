@@ -187,8 +187,8 @@ struct LogCoverageTests {
         BannerCloseButton.close(.constant(true), motion: .standard, events: BannerEvents(log: log))
         stage.show(banner(tone: .success, hasMessage: false, isPresented: false))
         return [
-            Written(.notice, "appeared tone=warning message=true actions=true closable=true"),
-            Written(.notice, "changed tone=success message=false actions=true closable=true"),
+            Written(.notice, "appeared tone=warning message=true actions=true closable=true announces=true"),
+            Written(.notice, "changed tone=success message=false actions=true closable=true announces=true"),
             Written(.info, "closed"),
             Written(.notice, "disappeared")
         ]

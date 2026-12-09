@@ -29,12 +29,13 @@ extension View {
     ///
     /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, `label`, among the view's actions,
     /// and VoiceOver's hint says "Actions available", so someone whose double tap does nothing hears where the action
-    /// is: choosing it there is the deliberate step that holding is for touch, so a plain double tap doesn't act. Choosing it runs the action at once, as completing the hold does; it shows no
-    /// confirmation of its own. Where an action must be confirmed in words first, that's the job of the control built
-    /// on this modifier, such as a hold-to-confirm button, which asks before it acts. Name what it does, never the
-    /// gesture: not "Hold to send", and never a word that could name any action, such as "Confirm". Apply it to a view VoiceOver reads as one element, and say in its label what
-    /// holding does. It writes nothing to the log; `action` is told whether the hold or the named action asked for it,
-    /// so log the action and where it came from there.
+    /// is: choosing it there is the deliberate step that holding is for touch, so a plain double tap doesn't act.
+    /// Choosing it runs the action at once, as completing the hold does; it shows no confirmation of its own. Where an
+    /// action must be confirmed in words first, that's the job of the control built on this modifier, such as a
+    /// hold-to-confirm button, which asks before it acts. Name what it does, never the gesture: not "Hold to send", and
+    /// never a word that could name any action, such as "Confirm". Apply it to a view VoiceOver reads as one element,
+    /// and say in its label what holding does. It writes nothing to the log; `action` is told whether the hold or the
+    /// named action asked for it, so log the action and where it came from there.
     ///
     /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake.
     ///

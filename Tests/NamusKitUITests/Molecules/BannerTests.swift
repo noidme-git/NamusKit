@@ -23,14 +23,24 @@ struct BannerTests {
         #expect(sink.entries.map(\.message) == ["closed"])
     }
 
-    @Test("A banner's summary has its tone and which parts it has")
+    @Test("A banner's summary has its tone, which parts it has and whether it announces itself")
     func summary() {
         let full = Banner("Offline", message: Text("Retrying"), tone: .warning, isPresented: .constant(true)) {
             Button("Settings") {}
         }
-        #expect(full.summary == BannerSummary(tone: .warning, hasMessage: true, hasActions: true, isClosable: true))
+        #expect(
+            full.summary(announces: true)
+                == BannerSummary(tone: .warning, hasMessage: true, hasActions: true, isClosable: true, announces: true)
+        )
         let plain = Banner("Saved", tone: .success)
-        #expect(plain.summary == BannerSummary(tone: .success, hasMessage: false, hasActions: false, isClosable: false))
+        let quiet = BannerSummary(
+            tone: .success,
+            hasMessage: false,
+            hasActions: false,
+            isClosable: false,
+            announces: false
+        )
+        #expect(plain.summary(announces: false) == quiet)
     }
 
     /// The X was a small glyph in the secondary text colour. It's the kit's borderless icon button now, small, in the
@@ -76,5 +86,25 @@ struct BannerAccessibilityTests {
         #expect(accessibility.label == .own)
         #expect(accessibility.value == nil)
         #expect(!accessibility.isHidden)
+    }
+
+    /// A banner that appeared was never announced, so VoiceOver users didn't hear that the connection dropped.
+    @Test("A banner's title and message are one element, which VoiceOver moves to as the banner appears")
+    func words() {
+        let words = AppliedAccessibilityReading.values(in: Banner("Offline", message: Text(verbatim: "Retrying")))
+        #expect(words.contains(Banner<EmptyView>.wordsAccessibility))
+        #expect(Banner<EmptyView>.wordsAccessibility.element == .combined)
+        #expect(Banner<EmptyView>.wordsAccessibility.label == .own)
+    }
+
+    @Test("Banners announce themselves unless a view turns it off for those below it")
+    func announcing() {
+        #expect(EnvironmentValues().bannerAnnounces)
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        _ = Stage(Banner("Offline", tone: .warning).bannerAnnounces(false).log(log))
+        #expect(sink.entries.map(\.message).contains {
+            $0.hasPrefix("appeared") && $0.hasSuffix("announces=false")
+        })
     }
 }
