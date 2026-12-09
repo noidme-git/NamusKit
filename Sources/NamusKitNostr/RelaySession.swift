@@ -51,6 +51,15 @@ final class RelaySession: Sendable {
             credentialPhase = pending.isEmpty ? .settled(accepted: []) : .answering(pending: pending, accepted: [])
         }
 
+        /// Ends the wait for the relay on this socket, and returns the phase it ended: keys still waiting for a
+        /// verdict count as refused, and a socket never challenged has none accepted. Either way, a refusal for want
+        /// of credentials is final from now on, until a new challenge starts answering again.
+        mutating func settle() -> CredentialPhase {
+            let ended = credentialPhase
+            credentialPhase = .settled(accepted: ended.acceptedKeys)
+            return ended
+        }
+
         /// Takes the relay's verdict on the response with `id`, and returns the key it was for, or `nil` when it
         /// answered no response waiting on this socket.
         mutating func takeVerdict(on id: Event.ID, isAccepted: Bool) -> PublicKey? {
@@ -177,9 +186,7 @@ struct RelaySocketSetup: SocketAuthenticator {
                 socket.forward(message)
             }
         }
-        session.withState { state in
-            state.credentialPhase = .settled(accepted: state.acceptedKeys)
-        }
+        _ = session.withState { $0.settle() }
     }
 
     /// The next message on `socket`, or `nil` when none comes within `limit`. A message that comes just as the time

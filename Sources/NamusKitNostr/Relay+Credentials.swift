@@ -9,13 +9,22 @@ struct HeldRefusal {
     let socket: UInt64
 }
 
+/// The timer that ends a relay's wait on one socket's credentials.
+struct CredentialDeadline {
+    /// The socket whose wait it bounds.
+    let socket: UInt64
+    /// Tells this timer apart from one that replaced it, should both fire.
+    let token: UInt64
+    let task: Task<Void, Never>
+}
+
 extension Relay {
     /// Holds `reason`, a refusal for want of credentials, when a verdict that could lift it may still come on this
     /// socket, and returns it held; returns `nil` when the refusal is final.
     ///
     /// It's held while the relay is answering the credentials, and, on a socket the relay hasn't challenged yet,
-    /// for at most ``Configuration/credentialTimeout``. Once the relay has given its verdicts, or without
-    /// credentials, it's final.
+    /// for at most ``Configuration/credentialTimeout``. Once the relay has given its verdicts, or that time has
+    /// passed, or without credentials, it's final.
     func holdCredentialRefusal(_ reason: RelayReason) -> HeldRefusal? {
         let (socket, phase, hasCredentials) = session.withState { state in
             (state.socket, state.credentialPhase, !state.credentials.isEmpty)
@@ -24,38 +33,57 @@ extension Relay {
         switch phase {
         case .settled:
             return nil
-        case .answering:
-            return HeldRefusal(reason: reason, socket: socket)
-        case .notAsked:
-            startChallengeDeadline(for: socket)
+        case .notAsked, .answering:
+            if credentialDeadline?.socket != socket {
+                startCredentialDeadline(on: socket)
+            }
             return HeldRefusal(reason: reason, socket: socket)
         }
     }
 
-    /// Makes the refusals held on `socket` final if the relay still hasn't challenged it after
-    /// ``Configuration/credentialTimeout``.
-    private func startChallengeDeadline(for socket: UInt64) {
-        guard challengeDeadline?.socket != socket else { return }
-        challengeDeadline?.task.cancel()
-        let task = Task { [sleep, configuration] in
+    /// Starts the wait for the relay on `socket`'s credentials, replacing any wait before: after
+    /// ``Configuration/credentialTimeout``, the socket's credentials are settled as they stand.
+    private func startCredentialDeadline(on socket: UInt64) {
+        credentialDeadline?.task.cancel()
+        lastToken += 1
+        let token = lastToken
+        let task = Task { [weak self, sleep, configuration] in
             do {
                 try await sleep(configuration.credentialTimeout)
             } catch {
                 return
             }
-            self.challengeDeadlinePassed(on: socket)
+            await self?.credentialDeadlinePassed(token: token)
         }
-        challengeDeadline = (socket, task)
+        credentialDeadline = CredentialDeadline(socket: socket, token: token, task: task)
     }
 
-    private func challengeDeadlinePassed(on socket: UInt64) {
-        let isUnchallenged = session.withState { $0.socket == socket && $0.credentialPhase == .notAsked }
-        guard isUnchallenged else { return }
-        log.notice("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
+    private func stopCredentialDeadline() {
+        credentialDeadline?.task.cancel()
+        credentialDeadline = nil
+    }
+
+    /// Settles the socket's credentials when the relay hasn't finished with them in time: keys it gave no verdict
+    /// on count as refused, and a socket it never challenged has none accepted. What waited for a key is refused.
+    private func credentialDeadlinePassed(token: UInt64) {
+        guard let deadline = credentialDeadline, deadline.token == token else { return }
+        credentialDeadline = nil
+        let ended = session.withState { state -> RelaySession.CredentialPhase? in
+            state.socket == deadline.socket ? state.settle() : nil
+        }
+        switch ended {
+        case nil, .settled:
+            return
+        case .notAsked:
+            log.notice("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
+        case .answering(let pending, _):
+            log.notice("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+        }
         failHeldRefusals()
     }
 
-    /// Answers the relay's challenge with one response for each key (NIP-42).
+    /// Answers the relay's challenge with one response for each key (NIP-42), and waits at most
+    /// ``Configuration/credentialTimeout`` for its verdicts.
     func respond(toChallenge challenge: String) {
         let credentials = session.withState { $0.credentials }
         guard !credentials.isEmpty else { return }
@@ -67,11 +95,16 @@ extension Relay {
             pending[response.id] = key.publicKey
             responses.append(response)
         }
-        session.withState { $0.beginAnswering(pending) }
+        let socket = session.withState { state in
+            state.beginAnswering(pending)
+            return state.socket
+        }
         guard !responses.isEmpty else {
+            stopCredentialDeadline()
             failHeldRefusals()
             return
         }
+        startCredentialDeadline(on: socket)
         log.info("Presenting \(responses.count) credentials to \(redacted: url.absoluteString)")
         for response in responses {
             sendControl(.challengeResponse(response))
@@ -99,6 +132,7 @@ extension Relay {
             log.notice("\(redacted: url.absoluteString) refused a credential: \(public: reason)")
         }
         if verdict.isSettled {
+            stopCredentialDeadline()
             failHeldRefusals()
         }
         return true
