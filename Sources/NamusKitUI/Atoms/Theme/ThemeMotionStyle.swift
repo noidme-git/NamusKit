@@ -48,7 +48,7 @@ extension Theme {
         }
 
         /// This style with `settings`: reduced while Reduce Motion is on.
-        func resolved(for settings: AccessibilitySettings) -> MotionStyle {
+        func resolved(for settings: AccessibilityPreferences) -> MotionStyle {
             settings.reducesMotion ? .reduced : self
         }
     }

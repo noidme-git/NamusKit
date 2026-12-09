@@ -14,11 +14,11 @@ struct ThemeEnvironmentTests {
         #expect(probe.theme == theme)
     }
 
-    @Test("Without a theme, a view gets the standard one")
+    @Test("Without a theme, a view gets the glass one")
     func defaultsToStandard() {
         let probe = Probe()
         render(ProbeView(probe: probe))
-        #expect(probe.theme == Theme.standard)
+        #expect(probe.theme == Theme.glass)
     }
 
     @Test("The nearest theme wins, and only below it")

@@ -4,11 +4,11 @@ import Testing
 
 @MainActor
 struct BannerTests {
-    @Test("The close button sets its binding to false, with Reduce Motion on or off", arguments: [false, true])
-    func closeDismisses(reduceMotion: Bool) {
+    @Test("The close button sets its binding to false, whatever the motion", arguments: Theme.MotionStyle.allCases)
+    func closeDismisses(motion: Theme.MotionStyle) {
         let presentation = Presentation()
         let isPresented = Binding(get: { presentation.isPresented }, set: { presentation.isPresented = $0 })
-        BannerCloseButton.close(isPresented, reduceMotion: reduceMotion)
+        BannerCloseButton.close(isPresented, motion: motion)
         #expect(presentation.isPresented == false)
         #expect(presentation.changes == 1)
     }

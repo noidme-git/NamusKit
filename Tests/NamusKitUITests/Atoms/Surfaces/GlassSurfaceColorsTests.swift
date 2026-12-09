@@ -16,11 +16,11 @@ struct GlassSurfaceColorsTests {
     /// The colours of `glass` carrying `kind` in the standard theme's `appearance`, as the surface draws them.
     static func colors(
         _ glass: GlassSurface,
-        carrying kind: GlassContentKind,
+        carrying kind: SurfaceContent,
         reduceTransparency: Bool = false,
         in appearance: Appearance
     ) -> (colors: GlassSurfaceColors<SRGBColor>, rendering: GlassSurface.Rendering) {
-        let theme = Theme.standard
+        let theme = Theme.glass
         let rendering = glass.rendering(reduceTransparency: reduceTransparency, contrast: appearance.contrast)
         let colors = GlassSurfaceColors(
             glass: glass,
@@ -56,10 +56,10 @@ struct GlassSurfaceColorsTests {
 
     @Test("Every glass, kind of content and setting draws content that reads", arguments: Appearance.allCases)
     func contentReads(appearance: Appearance) {
-        let palette = Theme.standard.palette(for: appearance)
+        let palette = Theme.glass.palette(for: appearance)
         let text: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
         for glass in Self.surfaces {
-            for kind in GlassContentKind.allCases {
+            for kind in SurfaceContent.allCases {
                 for reduceTransparency in [false, true] {
                     let (colors, rendering) = Self.colors(
                         glass, carrying: kind, reduceTransparency: reduceTransparency, in: appearance
@@ -88,7 +88,7 @@ struct GlassSurfaceColorsTests {
     /// the accent's and 3.57:1 on danger's. Clear glass's tint is deepened until white reads on it, in its own hue.
     @Test("Clear glass is tinted with a shade of the tone that white reads on", arguments: Appearance.allCases)
     func clearTintsCarryWhite(appearance: Appearance) {
-        let theme = Theme.standard
+        let theme = Theme.glass
         let palette = theme.palette(for: appearance)
         let text: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
         for tone in Tone.allCases {
@@ -120,10 +120,10 @@ struct GlassSurfaceColorsTests {
         Appearance.light, .dark
     ])
     func destructiveOnClearGlass(appearance: Appearance) {
-        let palette = Theme.standard.palette(for: appearance)
+        let palette = Theme.glass.palette(for: appearance)
         let (colors, rendering) = Self.colors(.clear, carrying: .destructive, in: appearance)
         #expect(colors.foreground == .white(opacity: 1))
-        #expect(colors.tint == Theme.standard.clearGlassTint(.danger, in: appearance))
+        #expect(colors.tint == Theme.glass.clearGlassTint(.danger, in: appearance))
         let photo = Self.photo(under: rendering)
         #expect(SRGBColor.white.contrastRatio(with: photo) > 7.6)
         #expect(SRGBColor.white.contrastRatio(with: colors.tint ?? .white) >= 4.5)
@@ -132,7 +132,7 @@ struct GlassSurfaceColorsTests {
 
     @Test("The label follows what the surface draws, not the glass it was asked for")
     func followsTheRendering() {
-        let palette = Theme.standard.palette(for: .light)
+        let palette = Theme.glass.palette(for: .light)
         func colors(
             _ glass: GlassSurface,
             reduceTransparency: Bool = false,
@@ -145,7 +145,7 @@ struct GlassSurfaceColorsTests {
                 in: Appearance(colorScheme: .light, contrast: contrast)
             ).colors
         }
-        let increased = Theme.standard.palette(for: Appearance(colorScheme: .light, contrast: .increased))
+        let increased = Theme.glass.palette(for: Appearance(colorScheme: .light, contrast: .increased))
         // Increase Contrast makes clear glass regular: the danger fill, with its content colour.
         #expect(colors(.clear, contrast: .increased).tint == increased.danger.fill)
         #expect(colors(.clear, contrast: .increased).foreground == .palette(increased.danger.onFill))
@@ -165,10 +165,10 @@ struct GlassSurfaceColorsTests {
 
     @Test("Standard content is white on clear glass, its own colour on regular glass, the theme's text on solid")
     func standardContent() {
-        let palette = Theme.standard.palette(for: .dark)
+        let palette = Theme.glass.palette(for: .dark)
         let clear = Self.colors(.clear.tinted(.warning), carrying: .standard, in: .dark).colors
         #expect(clear.foreground == .white(opacity: 1))
-        #expect(clear.tint == Theme.standard.clearGlassTint(.warning, in: .dark))
+        #expect(clear.tint == Theme.glass.clearGlassTint(.warning, in: .dark))
         #expect(Self.colors(.regular, carrying: .standard, in: .dark).colors.foreground == .own(opacity: 1))
         let tinted = Self.colors(.regular.tinted(), carrying: .standard, in: .dark).colors
         #expect(tinted.tint == palette.accent.fill)
@@ -182,7 +182,7 @@ struct GlassSurfaceColorsTests {
         let glass = GlassSurface.regular.tinted(.success).interactive()
         #expect(glass.carrying(.disabled).tint == nil)
         #expect(glass.carrying(.disabled).isInteractive == false)
-        let palette = Theme.standard.palette(for: .light)
+        let palette = Theme.glass.palette(for: .light)
         let solid = Self.colors(glass, carrying: .disabled, reduceTransparency: true, in: .light).colors
         #expect(solid.solidFill == palette.surface)
         #expect(solid.foreground == .palette(palette.secondaryText))
@@ -205,7 +205,7 @@ struct GlassSurfaceColorsTests {
     struct LabelCase: Sendable {
         var role: ButtonRole?
         var isEnabled = true
-        var kind: GlassContentKind
+        var kind: SurfaceContent
     }
 
     @Test("A button's label is disabled whatever its role, else destructive or standard", arguments: [
@@ -216,6 +216,6 @@ struct GlassSurfaceColorsTests {
         LabelCase(role: nil, isEnabled: false, kind: .disabled)
     ])
     func buttonLabels(of label: LabelCase) {
-        #expect(GlassContentKind(role: label.role, isEnabled: label.isEnabled) == label.kind)
+        #expect(SurfaceContent(role: label.role, isEnabled: label.isEnabled) == label.kind)
     }
 }

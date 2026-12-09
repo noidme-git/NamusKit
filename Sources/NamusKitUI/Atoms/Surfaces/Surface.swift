@@ -251,7 +251,7 @@ struct SurfaceLook<Value> {
         material: Theme.SurfaceMaterial,
         borders: Theme.Borders,
         elevation: Theme.Elevation,
-        settings: AccessibilitySettings,
+        settings: AccessibilityPreferences,
         palette: Palette<Value>,
         clearTint: (Tone) -> Value,
         raised: (Int) -> Value
@@ -393,7 +393,7 @@ extension SurfaceLook where Value == SRGBColor {
         _ request: SurfaceRequest,
         in theme: Theme,
         appearance: Appearance,
-        settings: AccessibilitySettings = .standard
+        settings: AccessibilityPreferences = .standard
     ) {
         var settings = settings
         settings.contrast = appearance.contrast

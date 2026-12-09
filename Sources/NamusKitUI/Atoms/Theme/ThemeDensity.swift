@@ -64,7 +64,7 @@ extension Theme {
         }
 
         /// This density with `settings`: at accessibility text sizes, compact turns regular.
-        func resolved(for settings: AccessibilitySettings) -> Density {
+        func resolved(for settings: AccessibilityPreferences) -> Density {
             settings.usesAccessibilityTextSize && self == .compact ? .regular : self
         }
     }

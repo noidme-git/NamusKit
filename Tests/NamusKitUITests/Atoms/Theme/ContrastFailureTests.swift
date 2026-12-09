@@ -4,7 +4,7 @@ import Testing
 
 struct ContrastFailureTests {
     /// The standard light palette, which reads: each test breaks one pair of it.
-    let readable = Theme.standard.palette(for: .light)
+    let readable = Theme.glass.palette(for: .light)
 
     @Test("A readable palette has no failures")
     func noFailures() {

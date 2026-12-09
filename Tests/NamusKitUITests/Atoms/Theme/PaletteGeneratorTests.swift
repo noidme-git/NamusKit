@@ -3,9 +3,9 @@ import Testing
 @testable import NamusKitUI
 
 struct PaletteGeneratorTests {
-    @Test("The standard theme is the system's greys")
+    @Test("The default theme is the system's greys")
     func standardSurfaces() {
-        let light = Theme.standard.palette(for: .light)
+        let light = Theme.glass.palette(for: .light)
         #expect(light.background == 0xFFFFFF)
         #expect(light.groupedBackground == 0xF2F2F7)
         #expect(light.surface == 0xFFFFFF)
@@ -14,7 +14,7 @@ struct PaletteGeneratorTests {
         #expect(light.separator == 0xC6C6C8)
         #expect(light.primaryText == .black)
 
-        let dark = Theme.standard.palette(for: .dark)
+        let dark = Theme.glass.palette(for: .dark)
         #expect(dark.background == 0x000000)
         #expect(dark.groupedBackground == 0x000000)
         #expect(dark.surface == 0x1C1C1E)
@@ -26,18 +26,18 @@ struct PaletteGeneratorTests {
 
     @Test("Increase Contrast uses the system's stronger greys")
     func increasedContrastSurfaces() {
-        let light = Theme.standard.palette(for: Appearance(colorScheme: .light, contrast: .increased))
+        let light = Theme.glass.palette(for: Appearance(colorScheme: .light, contrast: .increased))
         #expect(light.groupedBackground == 0xEBEBF0)
         #expect(light.fill == 0xD8D8DC)
         #expect(light.separator == 0x9E9EA3)
-        let dark = Theme.standard.palette(for: Appearance(colorScheme: .dark, contrast: .increased))
+        let dark = Theme.glass.palette(for: Appearance(colorScheme: .dark, contrast: .increased))
         #expect(dark.surface == 0x242426)
         #expect(dark.separator == 0x5A5A5E)
     }
 
     @Test("The neutral text colours are true greys", arguments: Appearance.allCases)
     func neutralGreys(appearance: Appearance) {
-        let palette = Theme.standard.palette(for: appearance)
+        let palette = Theme.glass.palette(for: appearance)
         for grey in [palette.primaryText, palette.secondaryText, palette.icon, palette.outline] {
             #expect(grey.red == grey.green && grey.green == grey.blue, "\(grey) in \(appearance)")
         }
@@ -46,7 +46,7 @@ struct PaletteGeneratorTests {
     /// The edge of a control should be seen, but no heavier than it needs to be: a paler grey wouldn't read.
     @Test("The outline is the palest grey that reads on every neutral surface", arguments: Appearance.allCases)
     func palestOutline(appearance: Appearance) {
-        let palette = Theme.standard.palette(for: appearance)
+        let palette = Theme.glass.palette(for: appearance)
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedLargeText : .nonText
         let surfaces = [
             palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface, palette.fill
@@ -59,9 +59,9 @@ struct PaletteGeneratorTests {
         #expect(requirement.isMet(by: paler.lowestContrast(against: surfaces)) == false, "\(paler) in \(appearance)")
     }
 
-    @Test("Every pair of the standard theme reads, in every appearance")
+    @Test("Every pair of the default theme reads, in every appearance")
     func standardReads() {
-        let failures = Theme.standard.contrastFailures()
+        let failures = Theme.glass.contrastFailures()
         #expect(failures.isEmpty, "\(failures.prefix(5))")
     }
 
@@ -91,7 +91,7 @@ struct PaletteGeneratorTests {
 
     @Test("A mid-tone accent is darkened only as far as white text needs")
     func darkensTheSystemBlue() {
-        let fill = Theme.standard.palette(for: .light).accent.fill
+        let fill = Theme.glass.palette(for: .light).accent.fill
         let ratio = fill.contrastRatio(with: .white)
         #expect(ratio >= 4.5)
         #expect(ratio < 4.8)
@@ -133,7 +133,7 @@ struct PaletteGeneratorTests {
     @Test("Increase Contrast reaches AAA for every text colour")
     func increasedContrastReachesAAA() {
         for colorScheme in [ColorScheme.light, .dark] {
-            let palette = Theme.standard.palette(for: Appearance(colorScheme: colorScheme, contrast: .increased))
+            let palette = Theme.glass.palette(for: Appearance(colorScheme: colorScheme, contrast: .increased))
             let surfaces = [palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface]
             for surface in surfaces + [palette.fill] {
                 #expect(palette.secondaryText.contrastRatio(with: surface) >= 7)
@@ -142,8 +142,8 @@ struct PaletteGeneratorTests {
             }
             #expect(palette.accent.onFill.contrastRatio(with: palette.accent.fill) >= 7)
         }
-        let standard = Theme.standard.palette(for: .light)
-        let increased = Theme.standard.palette(for: Appearance(colorScheme: .light, contrast: .increased))
+        let standard = Theme.glass.palette(for: .light)
+        let increased = Theme.glass.palette(for: Appearance(colorScheme: .light, contrast: .increased))
         #expect(increased.secondaryText.relativeLuminance < standard.secondaryText.relativeLuminance)
     }
 
@@ -160,7 +160,7 @@ struct PaletteGeneratorTests {
             }
             let distance = AccentSweep.hueDistance(OKLCH(surfaces.fill).hue, OKLCH(violet).hue)
             #expect(distance < 0.3, "\(surfaces.fill) in \(appearance)")
-            #expect(neutral.palette(for: appearance).background == Theme.standard.palette(for: appearance).background)
+            #expect(neutral.palette(for: appearance).background == Theme.glass.palette(for: appearance).background)
         }
     }
 

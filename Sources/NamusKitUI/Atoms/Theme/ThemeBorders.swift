@@ -96,7 +96,7 @@ extension Theme {
         }
 
         /// These edges as they are drawn with `settings`.
-        func resolved(for settings: AccessibilitySettings) -> Borders {
+        func resolved(for settings: AccessibilityPreferences) -> Borders {
             var borders = self
             if settings.increasesContrast {
                 borders.interactive = max(interactive, .thin)

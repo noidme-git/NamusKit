@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The accessibility settings a theme adapts to, read from the environment in one place.
-struct AccessibilitySettings: Hashable, Sendable {
+/// The accessibility settings a theme adapts to, read from the environment in one place. (Named apart from the
+/// Accessibility framework's `AccessibilitySettings`.)
+struct AccessibilityPreferences: Hashable, Sendable {
     /// Standard, or increased with Increase Contrast.
     var contrast: ColorSchemeContrast = .standard
     /// Whether Reduce Transparency is on.
@@ -14,7 +15,7 @@ struct AccessibilitySettings: Hashable, Sendable {
     var dynamicTypeSize: DynamicTypeSize = .large
 
     /// Every setting at its default.
-    static let standard = AccessibilitySettings()
+    static let standard = AccessibilityPreferences()
 
     /// Whether Increase Contrast is on.
     var increasesContrast: Bool {
@@ -27,7 +28,7 @@ struct AccessibilitySettings: Hashable, Sendable {
     }
 }
 
-extension AccessibilitySettings {
+extension AccessibilityPreferences {
     /// The settings of the place a view is drawn.
     init(_ environment: EnvironmentValues) {
         self.init(
@@ -53,7 +54,7 @@ struct ResolvedTheme: Equatable {
     /// The theme as the app made it.
     let theme: Theme
     /// The settings it's resolved for.
-    let settings: AccessibilitySettings
+    let settings: AccessibilityPreferences
 
     /// The colours to draw with, following the appearance they're drawn in.
     var palette: Palette<Color> {
@@ -120,6 +121,6 @@ extension EnvironmentValues {
     /// The theme installed above this view, resolved for the accessibility settings here. The kit's views read the
     /// theme through it, so each setting is applied the same way everywhere.
     var resolvedTheme: ResolvedTheme {
-        ResolvedTheme(theme: theme, settings: AccessibilitySettings(self))
+        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self))
     }
 }

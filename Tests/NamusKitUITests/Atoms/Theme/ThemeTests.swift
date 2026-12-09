@@ -8,7 +8,7 @@ struct ThemeTests {
         let brand = Brand(accent: 0x6B4FD8, tintsSurfaces: true)
         #expect(Theme(brand: brand) == Theme(brand: brand))
         #expect(Theme(brand: brand) != Theme(brand: Brand(accent: 0x6B4FD8)))
-        #expect(Theme() == Theme.standard)
+        #expect(Theme() == Theme.glass)
     }
 
     /// Views that receive a palette again compare it with the last one: equal brands must give equal colours, or
@@ -17,7 +17,7 @@ struct ThemeTests {
     func equalColours() {
         let brand = Brand(accent: 0x84CC16)
         #expect(Theme(brand: brand).palette == Theme(brand: brand).palette)
-        #expect(Theme(brand: brand).palette != Theme.standard.palette)
+        #expect(Theme(brand: brand).palette != Theme.glass.palette)
     }
 
     @Test("A theme gives back its brand's typography")
@@ -50,21 +50,21 @@ struct ThemeTests {
     /// what it draws, so a changed colour reaches the views and an unchanged one doesn't redraw them.
     @Test("Themes are equal when they draw the same, however they were made")
     func equalByWhatTheyDraw() {
-        let copy = Theme { Theme.standard.palette(for: $0) }
-        #expect(copy == Theme.standard)
+        let copy = Theme { Theme.glass.palette(for: $0) }
+        #expect(copy == Theme.glass)
         let changed = Theme { appearance in
-            var palette = Theme.standard.palette(for: appearance)
+            var palette = Theme.glass.palette(for: appearance)
             palette.accent.text = palette.primaryText
             return palette
         }
-        #expect(changed != Theme.standard)
-        #expect(Theme(typography: Typography(design: .rounded)) { Theme.standard.palette(for: $0) } != Theme.standard)
+        #expect(changed != Theme.glass)
+        #expect(Theme(typography: Typography(design: .rounded)) { Theme.glass.palette(for: $0) } != Theme.glass)
     }
 
     @Test("A hand-made palette that doesn't read is reported in the appearance it fails in")
     func handMadeFailures() {
         let theme = Theme { appearance in
-            var palette = Theme.standard.palette(for: appearance)
+            var palette = Theme.glass.palette(for: appearance)
             if appearance == .dark {
                 palette.secondaryText = palette.surface
             }
@@ -89,7 +89,7 @@ struct ThemeTests {
 
     @Test("Each appearance has its own palette")
     func palettesPerAppearance() {
-        let palettes = Appearance.allCases.map { Theme.standard.palette(for: $0) }
+        let palettes = Appearance.allCases.map { Theme.glass.palette(for: $0) }
         #expect(Set(palettes).count == 4)
     }
 
@@ -129,9 +129,9 @@ struct ThemeTests {
         #expect(Set(Appearance.allCases.map { color.value(in: $0) }).count == 4)
     }
 
-    @Test("The environment's theme is the standard one until a theme is installed")
+    @Test("The environment's theme is the glass one until a theme is installed")
     func environmentDefault() {
-        #expect(EnvironmentValues().theme == Theme.standard)
+        #expect(EnvironmentValues().theme == Theme.glass)
     }
 
     @Test("The appearances are light and dark, each at standard and increased contrast")
