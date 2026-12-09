@@ -31,6 +31,12 @@ A ``Messenger`` sends and receives:
   out-of-order receipts and outbox updates are merged, so a delivered or read message never goes back. A
   ``ReceiptPolicy`` says whether this device sends read receipts.
 
+Give both the app's NamusKitCore `Log` to see what happens: the messenger writes what it sends, receives and decides
+under "messaging", and the store what it reads, keeps and removes under "messaging.store". Conversations, messages
+and people appear only as redacted identifiers, never with a message's text, a reaction, a title or a name.
+Something turned down, a request the app made or data anyone could send, is a warning; a store that failed is an
+error.
+
 ## Getting started
 
 Open a store, make an outbox whose transports carry items to a destination fingerprint, and give both to a
@@ -43,7 +49,8 @@ import NamusKitMessaging
 import NamusKitSync
 
 let store = try MessageStore(
-    location: .file(.applicationSupportDirectory.appending(path: "messages.sqlite"))
+    location: .file(.applicationSupportDirectory.appending(path: "messages.sqlite")),
+    log: log
 )
 let outbox = Outbox(
     transports: [nearbyLink, server],
@@ -56,7 +63,8 @@ let messenger = Messenger(
     identity: identity,
     store: store,
     outbox: outbox,
-    receiptPolicy: ReceiptPolicy(sendsReadReceipts: settings.sendsReadReceipts)
+    receiptPolicy: ReceiptPolicy(sendsReadReceipts: settings.sendsReadReceipts),
+    log: log
 ) { sender in
     if await blocked.contains(sender.fingerprint) { return .refuse }
     return await contacts.contains(sender.fingerprint) ? .accept : .holdAsRequest

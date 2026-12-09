@@ -97,7 +97,8 @@ public actor Messenger {
     ///     whose other items don't use the participants' fingerprints as destinations.
     ///   - receiptPolicy: Which receipts are sent; read receipts on by default.
     ///   - now: The clock messages and receipts are dated by.
-    ///   - log: Where the messenger writes what happens, under its own category, with identifiers redacted.
+    ///   - log: Where the messenger writes what it sends, receives and decides, under "messaging", with identifiers
+    ///     redacted and never a message's text, a reaction or a name.
     ///   - senderPolicy: Decides, for each sender, whether what they send is taken in, held as a request, or
     ///     refused; by default everyone is accepted. Asked for everything that arrives, so keep it quick.
     public init(
@@ -116,7 +117,7 @@ public actor Messenger {
         self.senderPolicy = senderPolicy
         self.now = now
         var log = log
-        log.category = "messenger"
+        log.category = "messaging"
         self.log = log
     }
 
@@ -132,13 +133,19 @@ public actor Messenger {
     /// for a group are taken in once its conversation is saved; and hands the outbox again any message the last run
     /// stored but didn't get to add to it. Calling it again does nothing.
     public func start() async {
-        guard !isStarted else { return }
+        guard !isStarted else {
+            log.debug("Following the outbox already: the start does nothing")
+            return
+        }
         // Set before the first suspension, so a second call made meanwhile returns at once.
         isStarted = true
         let updates = await outbox.updates()
         let changes = await store.updates()
         // Stopped, or stopped and started again, while this waited: the later start follows.
-        guard isStarted, followTasks.isEmpty else { return }
+        guard isStarted, followTasks.isEmpty else {
+            log.debug("Stopped or started again while the start waited: this one does nothing")
+            return
+        }
         followTasks = [
             Task { [weak self] in
                 for await update in updates {
@@ -155,30 +162,45 @@ public actor Messenger {
                 }
             }
         ]
+        log.info("Started following the outbox and the store")
         await resumeQueuedMessages()
     }
 
     /// Stops following the outbox and the store. The outbox goes on sending; states it reports meanwhile aren't
     /// recorded.
     public func stop() {
+        guard isStarted else {
+            log.debug("Not following the outbox: the stop does nothing")
+            return
+        }
         isStarted = false
         for task in followTasks {
             task.cancel()
         }
         followTasks = []
+        log.info("Stopped following the outbox and the store")
     }
 
     /// Changes which receipts are sent from now on, as when the person changes the setting. Messages read before
     /// aren't reported afterwards.
     public func setReceiptPolicy(_ policy: ReceiptPolicy) {
+        guard policy != receiptPolicy else { return }
         receiptPolicy = policy
+        log.notice("""
+            The receipt policy changed: sends read receipts \(policy.sendsReadReceipts), reciprocal \
+            \(policy.isReciprocal)
+            """)
     }
 
     // MARK: Conversations
 
     /// The conversation with `person`, added to the store if it isn't there yet.
     public func conversation(with person: PublicIdentity) async throws -> Conversation {
-        try await store.loadOrAdd(Conversation(with: person))
+        let (conversation, isNew) = try await store.loadOrAdd(Conversation(with: person))
+        if isNew {
+            log.info("Started the conversation with \(redacted: person.fingerprint)")
+        }
+        return conversation
     }
 
     /// Accepts a conversation someone the app didn't know started: it's no longer a request, and the messages that
@@ -187,12 +209,17 @@ public actor Messenger {
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
     public func acceptRequest(_ id: Conversation.ID) async throws {
         guard var conversation = try await store.loadConversation(id) else {
+            log.warning("Couldn't accept the request in \(redacted: id): \(MessagingError.conversationNotFound)")
             throw MessagingError.conversationNotFound
         }
-        guard conversation.isRequest else { return }
+        guard conversation.isRequest else {
+            log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")
+            return
+        }
         conversation.isRequest = false
         try await store.save(conversation)
         let ids = try await store.loadIncomingMessageIDs(in: id)
+        log.info("Accepted the request in \(redacted: id): answering \(ids.count) messages")
         guard let person = conversation.participants.first, !ids.isEmpty else { return }
         await sendReceipt(.delivered, for: ids.map(\.rawValue), to: person)
     }
@@ -200,21 +227,27 @@ public actor Messenger {
     /// Removes a conversation and its messages from this device, and takes the messages that haven't reached
     /// everyone out of the outbox. Others keep their copies, and copies that arrive again stay out.
     public func removeConversation(_ id: Conversation.ID) async throws {
-        for message in try await store.loadUndeliveredMessages(in: id) {
+        let undelivered = try await store.loadUndeliveredMessages(in: id)
+        for message in undelivered {
             await cancelUndelivered(message)
         }
         try await store.removeConversation(id)
         heldEvents.removeAll(in: id)
+        log.info("Removed conversation \(redacted: id), taking \(undelivered.count) messages out of the outbox")
     }
 
     /// Removes a message from this device, the one ``MessageStore/loadMessage(_:)`` returns, and, for one sent from
     /// here, takes it out of the outbox for those it hasn't reached. Others keep their copies; to delete a message
     /// for everyone, use ``delete(_:)``.
     public func removeMessage(_ id: Message.ID) async throws {
-        guard let message = try await store.loadMessage(id) else { return }
+        guard let message = try await store.loadMessage(id) else {
+            log.debug("Held no message \(redacted: id): nothing removed")
+            return
+        }
         await cancelUndelivered(message)
         try await store.removeMessage(message)
-        _ = heldEvents.take(.message(message.conversationID, message.id))
+        let held = heldEvents.take(.message(message.conversationID, message.id))
+        log.info("Removed message \(redacted: id) from this device, and \(held.count) changes held for it")
     }
 
     /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
@@ -226,66 +259,13 @@ public actor Messenger {
     /// - Returns: How many messages were removed.
     @discardableResult
     public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
-        for message in try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date) {
+        let undelivered = try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date)
+        for message in undelivered {
             await cancelUndelivered(message)
         }
-        return try await store.removeMessages(sentBefore: date, in: conversationID)
-    }
-
-    // MARK: Following the outbox
-
-    /// Records an outbox update in the participant's delivery state; a receipt this messenger sent leaves the
-    /// outbox once a transport took it.
-    func apply(_ update: Outbox.Update) async {
-        let key = ItemKey(id: update.id, destination: update.destination)
-        if receiptItems.contains(key) {
-            switch update.state {
-            case .queued, .sending:
-                return
-            case .accepted:
-                receiptItems.remove(key)
-                await outbox.cancel(update.id, to: update.destination)
-            case .failed, .delivered, .read:
-                receiptItems.remove(key)
-            }
-            return
-        }
-        guard let participant = try? Fingerprint(hexEncoded: update.destination),
-              let id = Message.ID(rawValue: update.id)
-        else { return }
-        do {
-            try await store.update(id, by: identity.fingerprint) { message in
-                message.mergeDeliveryState(update.state, for: participant)
-            }
-        } catch {
-            log.error("Couldn't record the state of \(redacted: update.id): \(error)")
-        }
-    }
-
-    /// Hands the outbox again the messages stored as queued, in case the last run stopped before it added them. The
-    /// outbox leaves those it holds as they are.
-    private func resumeQueuedMessages() async {
-        do {
-            for message in try await store.loadUndeliveredMessages() where !message.isDeleted {
-                guard let conversation = try await store.loadConversation(message.conversationID) else { continue }
-                let queued = conversation.participants.filter { message.deliveryStates[$0.fingerprint] == .queued }
-                guard !queued.isEmpty else { continue }
-                let event = Event(message: message, in: conversation)
-                for item in try sealedItems(for: event, to: queued, priority: .high) {
-                    await outbox.add(item)
-                }
-            }
-        } catch {
-            log.error("Couldn't resume queued messages: \(error)")
-        }
-    }
-
-    /// Takes a message sent from here out of the outbox for each participant it hasn't reached.
-    private func cancelUndelivered(_ message: Message) async {
-        guard message.direction == .outgoing else { return }
-        for (participant, state) in message.deliveryStates where state < .delivered {
-            await outbox.cancel(message.id.rawValue, to: participant.destination)
-        }
+        let count = try await store.removeMessages(sentBefore: date, in: conversationID)
+        log.info("Removed \(count) messages by retention, taking \(undelivered.count) out of the outbox")
+        return count
     }
 }
 
@@ -311,6 +291,22 @@ extension Fingerprint {
     /// The outbox destination of items for the identity with this fingerprint: the fingerprint in hexadecimal.
     var destination: String {
         hexEncodedString()
+    }
+}
+
+extension Messenger.Arrival {
+    /// What arrived, without what it holds, for logs.
+    var logName: String {
+        switch self {
+        case .message: "a new message"
+        case .change: "a change"
+        case .deferred: "held until what it needs arrives"
+        case .receipts(let messages): "receipts moving \(messages.count) messages on"
+        case .duplicate: "a copy"
+        case .unchanged: "nothing newer"
+        case .refused: "refused"
+        case .unknown: "unknown"
+        }
     }
 }
 

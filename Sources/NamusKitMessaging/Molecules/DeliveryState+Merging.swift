@@ -56,3 +56,29 @@ extension DeliveryState {
         }
     }
 }
+
+extension DeliveryState {
+    /// The state's name, for logs.
+    var logName: String {
+        switch self {
+        case .queued: "queued"
+        case .sending: "sending"
+        case .accepted: "accepted"
+        case .failed(.expired): "failed (expired)"
+        case .failed(.refused): "failed (refused)"
+        case .failed(.evicted): "failed (evicted)"
+        case .delivered: "delivered"
+        case .read: "read"
+        }
+    }
+}
+
+extension Outbox.Receipt {
+    /// The receipt's name, for logs.
+    var logName: String {
+        switch self {
+        case .delivered: "delivered"
+        case .read: "read"
+        }
+    }
+}

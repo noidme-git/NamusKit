@@ -28,27 +28,47 @@ extension Messenger {
     ///   so the sender stops sending it.
     @discardableResult
     public func receive(_ sealedData: Data) async throws -> Arrival {
-        let (bytes, sender) = try identity.open(sealedData)
-        let event = try Event(decoding: bytes)
+        let bytes: Data
+        let sender: PublicIdentity
+        let event: Event
+        do {
+            (bytes, sender) = try identity.open(sealedData)
+            event = try Event(decoding: bytes)
+        } catch {
+            // Anyone can send data here: what doesn't open or read is turned down.
+            log.warning("Turned down \(sealedData.count) bytes that arrived: \(error)")
+            throw error
+        }
         let decision = await senderPolicy(sender)
         guard decision != .refuse else {
-            log.debug("Refused \(redacted: event.id) from \(redacted: sender.fingerprint)")
+            log.info("Refused \(redacted: event.id) from \(redacted: sender.fingerprint), as the sender policy says")
             return .refused
         }
-        let arrival = try await handle(event, from: sender, byteCount: bytes.count, decision: decision)
-        log.debug("Received \(redacted: event.id) from \(redacted: sender.fingerprint)")
+        let arrival = try await log.recordingFailure(to: "take in", event.id) {
+            try await handle(event, from: sender, byteCount: bytes.count, decision: decision)
+        }
+        log.debug("""
+            Received \(public: event.content.logName) \(redacted: event.id) from \(redacted: sender.fingerprint): \
+            \(public: arrival.logName)
+            """)
         return arrival
     }
 
     /// Takes in the events held for `group`, now that its conversation was saved.
     func releaseHeldEvents(for group: String) async {
-        for held in heldEvents.take(.group(group)) {
+        let released = heldEvents.take(.group(group))
+        guard !released.isEmpty else { return }
+        log.debug("Taking in \(released.count) events held for group \(redacted: group)")
+        for held in released {
             let decision = await senderPolicy(held.sender)
-            guard decision != .refuse else { continue }
+            guard decision != .refuse else {
+                log.info("Refused \(redacted: held.event.id), held for a group, as the sender policy says")
+                continue
+            }
             do {
                 _ = try await handle(held.event, from: held.sender, byteCount: held.byteCount, decision: decision)
             } catch {
-                log.notice("Dropped \(redacted: held.event.id), held for a group: \(error)")
+                log.warning("Dropped \(redacted: held.event.id), held for a group: \(error)")
             }
         }
     }
@@ -66,6 +86,7 @@ extension Messenger {
         }
         let key = EventKey(sender: sender.fingerprint, id: event.id)
         if receivedEvents.contains(key) {
+            log.debug("\(redacted: event.id) from \(redacted: sender.fingerprint) came before: answered again")
             await acknowledge(event, from: sender, decision: decision)
             return .duplicate
         }
@@ -83,7 +104,11 @@ extension Messenger {
             }
         } catch is WaitingForGroup {
             // Neither remembered nor answered: it's taken in when the group's conversation is saved, or sent again.
-            heldEvents.hold(event, from: sender, byteCount: byteCount, until: .group(event.group ?? ""))
+            log.debug("""
+                Holding \(redacted: event.id) from \(redacted: sender.fingerprint) until group \
+                \(redacted: event.group ?? "") lists them
+                """)
+            hold(event, from: sender, byteCount: byteCount, until: .group(event.group ?? ""))
             return .deferred
         } catch MessagingError.notEditable {
             // It can never apply: answered all the same, so the sender's outbox stops sending it.
@@ -110,6 +135,7 @@ extension Messenger {
         let conversationID = event.group.map(Conversation.ID.group) ?? .direct(sender.fingerprint)
         // Checked before the conversation is made, so a removed conversation doesn't come back with an old message.
         if try await store.wasRemoved(id, in: conversationID, by: sender.fingerprint, sentDate: sentDate) {
+            log.debug("Message \(redacted: id) was removed here, or is past retention: it stays out")
             return .duplicate
         }
         let conversation = try await conversation(for: event, from: sender, decision: decision, creating: true)
@@ -125,10 +151,15 @@ extension Messenger {
         )
         guard try await store.add(message) else { return .duplicate }
         var latest = message
-        for held in heldEvents.take(.message(conversation.id, id)) {
-            if case .change(let changed)? = try? await applyChange(held.event, from: held.sender, in: conversation.id) {
+        let held = heldEvents.take(.message(conversation.id, id))
+        for change in held {
+            let applied = try? await applyChange(change.event, from: change.sender, in: conversation.id)
+            if case .change(let changed)? = applied {
                 latest = changed
             }
+        }
+        if !held.isEmpty {
+            log.debug("Applied the \(held.count) changes held for \(redacted: id)")
         }
         return .message(latest)
     }
@@ -145,7 +176,11 @@ extension Messenger {
         let conversationID = try await conversation(for: event, from: sender, decision: decision, creating: false).id
         guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else {
             let wait = HeldEvents.Wait.message(conversationID, target)
-            heldEvents.hold(event, from: sender, byteCount: byteCount, until: wait)
+            log.debug("""
+                Holding the \(public: event.content.logName) of \(redacted: target) until it arrives, from \
+                \(redacted: sender.fingerprint)
+                """)
+            hold(event, from: sender, byteCount: byteCount, until: wait)
             // The message may have come while this waited: then whichever takes the held changes applies them.
             guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else { return .deferred }
             var arrival = Arrival.deferred
@@ -189,6 +224,12 @@ extension Messenger {
         case .message, .receipt, .unknown:
             return .unknown
         }
+        if let target = event.target {
+            log.debug("""
+                The \(public: event.content.logName) of \(redacted: target) from \(redacted: author) changed it: \
+                \(changed != nil)
+                """)
+        }
         return changed.map(Arrival.change) ?? .unchanged
     }
 
@@ -199,6 +240,7 @@ extension Messenger {
         by author: Fingerprint
     ) async throws {
         guard try await store.loadMessage(id, in: conversationID, by: author) != nil else {
+            log.warning("\(redacted: author) tried to change \(redacted: id), which they didn't write: turned down")
             throw MessagingError.notEditable
         }
     }
@@ -211,6 +253,9 @@ extension Messenger {
         from sender: PublicIdentity
     ) async throws -> Arrival {
         let counted: Outbox.Receipt = receipt == .read && !receiptPolicy.countsReadReceipts ? .delivered : receipt
+        if counted != receipt {
+            log.debug("A read receipt counts as delivered: this device sends none, and reads are reciprocal")
+        }
         let state: DeliveryState = counted == .read ? .read : .delivered
         // The store first, in one go, so the receipt's own result says what it changed, rather than the outbox's
         // updates; and only this device's own messages, whatever else uses the IDs.
@@ -223,6 +268,10 @@ extension Messenger {
         for id in ids {
             await outbox.acknowledge(id, from: sender.destination, as: counted)
         }
+        log.debug("""
+            A \(public: counted.logName) receipt from \(redacted: sender.fingerprint) for \(ids.count) messages moved \
+            \(changed.count) on
+            """)
         return .receipts(changed)
     }
 
@@ -232,7 +281,10 @@ extension Messenger {
         if event.group == nil {
             let conversation = try? await store.loadConversation(.direct(sender.fingerprint))
             let isRequest = conversation.map(\.isRequest) ?? (decision != .accept)
-            guard !isRequest else { return }
+            guard !isRequest else {
+                log.debug("Not answering \(redacted: event.id): the conversation is a request")
+                return
+            }
         }
         await sendReceipt(.delivered, for: [event.id], to: sender)
     }
@@ -253,12 +305,27 @@ extension Messenger {
     ) async throws -> Conversation {
         guard let group = event.group else {
             let conversation = Conversation(with: sender, isRequest: decision == .holdAsRequest)
-            return creating ? try await store.loadOrAdd(conversation) : conversation
+            guard creating else { return conversation }
+            let (stored, isNew) = try await store.loadOrAdd(conversation)
+            if isNew {
+                log.info("""
+                    \(redacted: sender.fingerprint) started a conversation, as a request \(conversation.isRequest)
+                    """)
+            }
+            return stored
         }
         guard let conversation = try await store.loadConversation(.group(group)),
               conversation.participant(sender.fingerprint) != nil
         else { throw WaitingForGroup() }
         return conversation
+    }
+
+    /// Keeps `event` until `wait` is met, warning when the oldest events kept are forgotten to make room.
+    private func hold(_ event: Event, from sender: PublicIdentity, byteCount: Int, until wait: HeldEvents.Wait) {
+        let forgotten = heldEvents.hold(event, from: sender, byteCount: byteCount, until: wait)
+        if forgotten > 0 {
+            log.warning("Forgot the \(forgotten) oldest events held, to keep within the limits on what's held")
+        }
     }
 }
 

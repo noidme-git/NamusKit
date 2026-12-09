@@ -13,22 +13,29 @@ extension MessageStore {
     ///   - includingMuted: Whether to count muted conversations when counting all of them, as an app badge may not;
     ///     true by default.
     public func unreadCount(in conversationID: Conversation.ID? = nil, includingMuted: Bool = true) throws -> Int {
-        let count: Int64? = if let conversationID {
-            try database.integer(
-                """
-                SELECT count(*) FROM messages
-                WHERE conversation_id = ? AND is_outgoing = 0 AND is_read = 0 AND is_deleted = 0
-                """,
-                [.text(conversationID.description)]
-            )
+        let count: Int64? = try log.recordingFailure(to: "count unread messages") {
+            if let conversationID {
+                try database.integer(
+                    """
+                    SELECT count(*) FROM messages
+                    WHERE conversation_id = ? AND is_outgoing = 0 AND is_read = 0 AND is_deleted = 0
+                    """,
+                    [.text(conversationID.description)]
+                )
+            } else {
+                try database.integer(
+                    """
+                    SELECT count(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                    WHERE m.is_outgoing = 0 AND m.is_read = 0 AND m.is_deleted = 0 AND (? OR c.is_muted = 0)
+                    """,
+                    [.integer(includingMuted ? 1 : 0)]
+                )
+            }
+        }
+        if let conversationID {
+            log.debug("\(count ?? 0) unread in \(redacted: conversationID)")
         } else {
-            try database.integer(
-                """
-                SELECT count(*) FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.is_outgoing = 0 AND m.is_read = 0 AND m.is_deleted = 0 AND (? OR c.is_muted = 0)
-                """,
-                [.integer(includingMuted ? 1 : 0)]
-            )
+            log.debug("\(count ?? 0) unread in every conversation, muted ones too \(includingMuted)")
         }
         return Int(count ?? 0)
     }
@@ -42,6 +49,20 @@ extension MessageStore {
     /// - Throws: ``MessagingError/messageNotFound`` when `message` isn't in the conversation.
     @discardableResult
     public func markRead(in conversationID: Conversation.ID, through message: Message.ID) throws -> [Message] {
+        let marked = try log.recordingFailure(to: "mark as read the messages of", conversationID) {
+            try markRows(in: conversationID, through: message)
+        }
+        log.debug("Marked \(marked.count) messages of \(redacted: conversationID) read, through \(redacted: message)")
+        if !marked.isEmpty {
+            publish([.messagesSaved(marked, in: conversationID)])
+        }
+        return marked
+    }
+
+    /// Marks the incoming messages read through `message`, in one transaction.
+    ///
+    /// - Returns: The messages this marked read, oldest first.
+    private func markRows(in conversationID: Conversation.ID, through message: Message.ID) throws -> [Message] {
         let position = try position(of: message, in: conversationID)
         let unreadCondition = """
             conversation_id = ? AND is_outgoing = 0 AND is_read = 0
@@ -51,7 +72,7 @@ extension MessageStore {
             .text(conversationID.description), .integer(position.sentMilliseconds),
             .integer(position.sentMilliseconds), .integer(position.sequence)
         ]
-        let marked = try database.transaction {
+        return try database.transaction {
             let unread = try database.query(
                 "SELECT \(Rows.messageColumns) FROM messages WHERE \(unreadCondition) ORDER BY sent_ms, seq",
                 values,
@@ -64,9 +85,5 @@ extension MessageStore {
                 return read
             }
         }
-        if !marked.isEmpty {
-            publish([.messagesSaved(marked, in: conversationID)])
-        }
-        return marked
     }
 }

@@ -20,6 +20,21 @@ extension MessageStore {
         before message: Message.ID? = nil,
         limit: Int
     ) throws -> [Message] {
+        let page = try log.recordingFailure(to: "load a page of", conversationID) {
+            try queryMessages(in: conversationID, before: message, limit: limit)
+        }
+        log.debug("""
+            Loaded \(page.count) messages of \(redacted: conversationID), \(limit) at most, before one: \
+            \(message != nil)
+            """)
+        return page
+    }
+
+    private func queryMessages(
+        in conversationID: Conversation.ID,
+        before message: Message.ID?,
+        limit: Int
+    ) throws -> [Message] {
         guard limit > 0 else { return [] }
         guard let message else {
             return try database.query(
@@ -58,6 +73,18 @@ extension MessageStore {
         after message: Message.ID,
         limit: Int
     ) throws -> [Message] {
+        let page = try log.recordingFailure(to: "load a page of", conversationID) {
+            try queryMessages(in: conversationID, after: message, limit: limit)
+        }
+        log.debug("Loaded \(page.count) messages of \(redacted: conversationID) after one, \(limit) at most")
+        return page
+    }
+
+    private func queryMessages(
+        in conversationID: Conversation.ID,
+        after message: Message.ID,
+        limit: Int
+    ) throws -> [Message] {
         guard limit > 0 else { return [] }
         let position = try position(of: message, in: conversationID)
         return try database.query(
@@ -82,14 +109,21 @@ extension MessageStore {
     ///   - date: The earliest sent date to return.
     ///   - limit: The most messages to return.
     public func loadMessages(in conversationID: Conversation.ID, sentSince date: Date, limit: Int) throws -> [Message] {
-        guard limit > 0 else { return [] }
-        return try database.query(
-            """
-            SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? AND sent_ms >= ?
-            ORDER BY sent_ms, seq LIMIT ?
-            """,
-            [.text(conversationID.description), .integer(date.millisecondsSince1970), .integer(Int64(limit))],
-            Rows.message
-        )
+        guard limit > 0 else {
+            log.debug("Asked for a page of no messages of \(redacted: conversationID)")
+            return []
+        }
+        let page = try log.recordingFailure(to: "load a page of", conversationID) {
+            try database.query(
+                """
+                SELECT \(Rows.messageColumns) FROM messages WHERE conversation_id = ? AND sent_ms >= ?
+                ORDER BY sent_ms, seq LIMIT ?
+                """,
+                [.text(conversationID.description), .integer(date.millisecondsSince1970), .integer(Int64(limit))],
+                Rows.message
+            )
+        }
+        log.debug("Loaded \(page.count) messages of \(redacted: conversationID) from a date, \(limit) at most")
+        return page
     }
 }
