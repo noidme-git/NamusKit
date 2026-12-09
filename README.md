@@ -206,6 +206,15 @@ Kits ready on `main`:
   removing through a media service the app provides, keeping the person's place as items change, and keeps a picker's
   selection in order within the app's limits. Editing, cameras and playback stay in the app, and the log carries media
   only redacted.
+- **NamusKitOnboardingUI** (Screens): the model behind an app's onboarding, drawing nothing itself: a policy orders
+  the steps (a welcome, a profile, permissions, the app's own steps and the finish) and says which may be skipped,
+  and the person's progress is saved in a Core key-value store after every step, so they come back where they left
+  and never see the flow again once finished. Permission steps follow Apple's rules: explain first, one button shows
+  the system's prompt, every step may be skipped, a refusal never blocks the app and can show the way to Settings,
+  and a permission already answered is never asked again. Notifications come through the Notifications kit's
+  notifier, location through the Places kit's locator and the address book through Apple's Contacts framework, each
+  shown as NamusKitUI's permission status, with a scripted source for tests and previews. The log carries the app's
+  own step identifiers only redacted, never a name or anything the person typed.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
