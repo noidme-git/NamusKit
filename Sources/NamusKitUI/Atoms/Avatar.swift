@@ -22,7 +22,7 @@ import SwiftUI
 ///
 /// Don't use it for something that isn't a person or a group, such as a product: that's a picture, not an avatar.
 ///
-/// - Made of: a circle in the person's colours, their initials or a symbol, and the photo it's given.
+/// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
 /// - Used by: ``ListRow``'s leading content, and an app's people.
 public struct Avatar: View {
     private let name: String
@@ -97,7 +97,8 @@ private struct AvatarMark: View {
 
     var body: some View {
         if initials.isEmpty {
-            Image(systemName: systemImage ?? AvatarLook.placeholderSymbol)
+            // The icon takes the font around it, sized to the circle, and the person's text colour.
+            Icon(systemImage: systemImage ?? AvatarLook.placeholderSymbol, coloring: .inherited)
                 .font(theme.typography.font(size: diameter * AvatarLook.symbolScale, weight: AvatarLook.weight))
         } else {
             Text(verbatim: initials)

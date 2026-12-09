@@ -23,7 +23,8 @@ import SwiftUI
 ///
 /// Don't use it for a whole view that's loading: mark that view with `skeleton(_:)`.
 ///
-/// - Made of: the theme's card surface and the reason's SF Symbol in the palette's colour for marks.
+/// - Made of: the theme's card surface and an ``Icon`` of the reason's symbol, fitted to the space, in the palette's
+///   colour for marks.
 /// - Used by: an app's images while they load, fail or stay hidden.
 public struct ImagePlaceholder: View {
     /// Why there's no image.
@@ -103,10 +104,7 @@ public struct ImagePlaceholder: View {
     /// The placeholder.
     public var body: some View {
         let side = ImagePlaceholderMetrics.largestSymbolSide(textScale: textScale / 100)
-        Image(systemName: reason.systemImage)
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(theme.palette.icon)
+        Icon(systemImage: reason.systemImage, sizing: .fitted)
             .frame(maxWidth: side, maxHeight: side)
             .padding(theme.spacing.xSmall)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

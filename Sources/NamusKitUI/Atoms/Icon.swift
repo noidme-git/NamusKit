@@ -17,9 +17,9 @@ import SwiftUI
 /// Don't make it a button: an action is an ``IconButton``, which names itself to VoiceOver.
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
-/// - Used by: ``Chip``, ``SymbolToggleStyle``, ``VerificationBadge``, ``SelectionMark``, ``StepMarker``,
-///   ``CountdownText``, `fieldSurface(isFocused:isInvalid:)`, ``Banner``, ``EmptyState``, `concealed(_:label:)`, and an
-///   app's rows and marks.
+/// - Used by: ``Avatar``, ``Chip``, ``ImagePlaceholder``, ``SymbolToggleStyle``, ``VerificationBadge``,
+///   ``SelectionMark``, ``StepMarker``, ``CountdownText``, `fieldSurface(isFocused:isInvalid:)`, ``Banner``,
+///   ``EmptyState``, `concealed(_:label:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {
@@ -51,10 +51,19 @@ public struct Icon: View {
         }
     }
 
+    /// How an icon's symbol is sized.
+    enum Sizing: Sendable, Hashable {
+        /// To a text style, so it grows with Dynamic Type; nil takes the font of the text around it.
+        case textStyle(Font.TextStyle?)
+        /// To fit the frame it's given, keeping its proportions, as a placeholder's symbol fits a thumbnail of any
+        /// size.
+        case fitted
+    }
+
     private let systemImage: String
     private let name: Text?
     private let coloring: Coloring
-    private let textStyle: Font.TextStyle?
+    private let sizing: Sizing
 
     /// Creates a decorative icon, which VoiceOver skips.
     ///
@@ -63,7 +72,13 @@ public struct Icon: View {
     ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     public init(systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: nil, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: nil, systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
+    }
+
+    /// Creates a decorative icon sized by `sizing`, which VoiceOver skips: for a kit view whose symbol fits a frame
+    /// rather than a text style.
+    init(systemImage: String, coloring: Coloring = .neutral, sizing: Sizing) {
+        self.init(name: nil, systemImage: systemImage, coloring: coloring, sizing: sizing)
     }
 
     /// Creates an icon named by a localized string from the app's main bundle, which VoiceOver reads.
@@ -79,7 +94,7 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameKey), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: Text(nameKey), systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
     /// Creates an icon named by a localized string resource, such as one from a package's own bundle.
@@ -96,7 +111,12 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameResource), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(
+            name: Text(nameResource),
+            systemImage: systemImage,
+            coloring: coloring,
+            sizing: .textStyle(textStyle)
+        )
     }
 
     /// Creates an icon named by a string read as it is.
@@ -113,7 +133,7 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(name), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: Text(name), systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
     /// Creates an icon named by a `Text`, such as a formatted one.
@@ -124,14 +144,14 @@ public struct Icon: View {
     ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     public init(_ name: Text, systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: name, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: name, systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
-    private init(name: Text?, systemImage: String, coloring: Coloring, textStyle: Font.TextStyle?) {
+    private init(name: Text?, systemImage: String, coloring: Coloring, sizing: Sizing) {
         self.systemImage = systemImage
         self.name = name
         self.coloring = coloring
-        self.textStyle = textStyle
+        self.sizing = sizing
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -139,10 +159,22 @@ public struct Icon: View {
 
     /// The icon.
     public var body: some View {
-        Image(systemName: systemImage)
-            .font(textStyle.map(theme.typography.font) ?? surroundingFont)
+        symbol
             .foregroundStyle(coloring.color(in: theme.palette).map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
             .viewAccessibility(accessibility)
+    }
+
+    /// The symbol, sized as the icon asks; an icon's sizing never changes, so it keeps its identity.
+    @ViewBuilder private var symbol: some View {
+        switch sizing {
+        case .textStyle(let textStyle):
+            Image(systemName: systemImage)
+                .font(textStyle.map(theme.typography.font) ?? surroundingFont)
+        case .fitted:
+            Image(systemName: systemImage)
+                .resizable()
+                .scaledToFit()
+        }
     }
 
     /// What VoiceOver hears of the icon: its name, as an image, or nothing for an icon without one, which is
