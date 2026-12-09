@@ -34,7 +34,7 @@ struct SliderThumb: View {
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     var body: some View {
-        let side = SliderMetrics.growth.scaled(theme.density.controlSide(controlSize), textScale: textScale / 100)
+        let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale / 100)
         let shape = theme.corners.squareControl
         let request = SliderThumbLook.request(isDragging: isDragging, isEnabled: isEnabled)
         Color.clear

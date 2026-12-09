@@ -76,7 +76,7 @@ private struct RingProgress: View {
     @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
 
     var body: some View {
-        let side = RingMetrics.side(controlSize, density: theme.density, textScale: textScale / 100)
+        let side = RingMetrics.side(controlSize, sizes: theme.sizes, textScale: textScale / 100)
         let fraction = configuration.fractionCompleted
         let motion = theme.motion
         let color = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)

@@ -3,7 +3,7 @@ import Testing
 @testable import NamusKitUI
 
 struct SwatchTests {
-    private static let baseSide = Theme.Density.regular.controlSide(.regular)
+    private static let baseSide = Theme.Sizes.standard.controlSide(.regular)
 
     private static func metrics(borders: Theme.Borders = .standard, displayScale: CGFloat = 2) -> SwatchMetrics {
         SwatchMetrics(

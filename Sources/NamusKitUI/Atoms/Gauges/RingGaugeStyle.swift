@@ -70,7 +70,7 @@ private struct RingGauge: View {
     @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
 
     var body: some View {
-        let side = RingMetrics.side(controlSize, density: theme.density, textScale: textScale / 100)
+        let side = RingMetrics.side(controlSize, sizes: theme.sizes, textScale: textScale / 100)
         VStack(spacing: theme.spacing.xSmall) {
             ZStack {
                 RingRenderer(track: theme.palette.fill, arcs: [

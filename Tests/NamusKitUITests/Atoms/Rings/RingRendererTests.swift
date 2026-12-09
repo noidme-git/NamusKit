@@ -18,11 +18,12 @@ struct RingRendererTests {
         #expect(RingMetrics.labelSide(0) == 0)
     }
 
-    @Test("A ring is as wide as the density gives, grown with the text up to half as large again")
+    @Test("A ring is as wide as the theme's sizes give, grown with the text up to half as large again")
     func side() {
-        #expect(RingMetrics.side(.regular, density: .regular, textScale: 1) == 52)
-        #expect(RingMetrics.side(.regular, density: .regular, textScale: 3) == 78)
-        #expect(RingMetrics.side(.mini, density: .compact, textScale: 0.8) == Theme.Density.compact.ringDiameter(.mini))
+        let compact = Theme.Sizes.standard.scaled(for: .compact)
+        #expect(RingMetrics.side(.regular, sizes: .standard, textScale: 1) == 52)
+        #expect(RingMetrics.side(.regular, sizes: .standard, textScale: 3) == 78)
+        #expect(RingMetrics.side(.mini, sizes: compact, textScale: 0.8) == compact.ringDiameter(.mini))
     }
 
     @Test("An empty arc draws nothing, and a full one a closed band a tenth as thick as it's wide")

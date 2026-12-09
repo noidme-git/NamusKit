@@ -59,7 +59,7 @@ public struct Swatch<Face: View>: View {
     /// The swatch.
     public var body: some View {
         let metrics = SwatchMetrics(
-            baseSide: theme.density.controlSide(controlSize),
+            baseSide: theme.sizes.controlSide(controlSize),
             textScale: textScale / 100,
             borders: theme.borders,
             spacing: theme.spacing,

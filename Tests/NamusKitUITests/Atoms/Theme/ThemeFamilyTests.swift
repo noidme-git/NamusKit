@@ -206,6 +206,32 @@ struct ThemeFamilyTests {
         #expect(Theme.Elevation.raised.lift(level: 4) == 1 && Theme.Elevation.flat.lift(level: 4) == 0)
     }
 
+    @Test("A custom elevation casts its own shadows, the last past its end, and lifts in the dark as raised does")
+    func customShadows() {
+        let first = SurfaceShadow(radius: 1, yOffset: 1, opacity: 0.2)
+        let second = SurfaceShadow(radius: 4, yOffset: 2, opacity: 0.3)
+        let custom = Theme.Elevation.custom(levels: [first, second])
+        #expect(custom.shadow(level: 0) == nil)
+        #expect(custom.shadow(level: 1) == first)
+        #expect(custom.shadow(level: 2) == second)
+        #expect(custom.shadow(level: 4) == second)
+        #expect(Theme.Elevation.custom(levels: []).shadow(level: 3) == nil)
+        #expect(custom.lift(level: 2) == Theme.Elevation.raised.lift(level: 2))
+        #expect(custom.showsHeight && !Theme.Elevation.flat.showsHeight)
+        let theme = Theme(surfaces: .elevated, elevation: custom)
+        let card = SurfaceLook(SurfaceRequest(role: .card), in: theme, appearance: .light)
+        #expect(card.elevation == 1)
+        #expect(theme.elevation.shadow(level: card.elevation) == first)
+    }
+
+    @Test("A shadow keeps its opacity from 0 to 1 and its radius from 0")
+    func shadowBounds() {
+        #expect(SurfaceShadow(radius: -3, yOffset: 2, opacity: 1.5) == SurfaceShadow(radius: 0, yOffset: 2, opacity: 1))
+        var shadow = SurfaceShadow(radius: 2, yOffset: 1, opacity: 0.1)
+        shadow.opacity = -1
+        #expect(shadow.opacity == 0)
+    }
+
     @Test("Rows and fields are never shorter than the tap minimum, and grow at a comfortable density")
     func rowHeights() {
         #expect(Theme.Density.compact.minimumRowHeight == HitArea.minimumSize)

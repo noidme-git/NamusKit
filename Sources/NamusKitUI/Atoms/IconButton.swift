@@ -233,6 +233,23 @@ enum IconButtonKind: Sendable, Hashable {
 
 /// The button's size: its width, which is also its height.
 enum IconButtonMetrics {
+    /// The button's width at each control size, at the regular density, before Dynamic Type: 36 points at the regular
+    /// size, from 24 at mini to 52 at extra large.
+    static let diameters = ControlSizeValues<CGFloat> { size in
+        switch size {
+        case .mini: 24
+        case .small: 30
+        case .large: 44
+        case .extraLarge: 52
+        default: 36
+        }
+    }
+
+    /// The button's width at `size` and `density`, before Dynamic Type, on the 2-point grid.
+    static func diameter(_ size: ControlSize, density: Theme.Density) -> CGFloat {
+        Spacing.onGrid(diameters[size] * density.scale)
+    }
+
     /// How far the button grows with Dynamic Type: with the text, up to twice its size.
     static let growth = DynamicTypeGrowth.twice
 
@@ -272,7 +289,7 @@ private struct IconButtonChrome: View {
 
     var body: some View {
         let diameter = IconButtonMetrics.diameter(
-            theme.density.iconButtonDiameter(controlSize),
+            IconButtonMetrics.diameter(controlSize, density: theme.density),
             textScale: textScale / 100
         )
         let shape = theme.corners.squareControl

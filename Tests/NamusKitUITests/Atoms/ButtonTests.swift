@@ -78,7 +78,7 @@ struct ButtonMetricsTests {
 
     @Test("Padding grows with the control size, at every density", arguments: Theme.Density.allCases)
     func paddingGrows(density: Theme.Density) {
-        let metrics = Self.sizes.map { ButtonMetrics($0, density: density) }
+        let metrics = Self.sizes.map { ButtonMetrics($0, sizes: Theme.Sizes.standard.scaled(for: density)) }
         for (smaller, larger) in zip(metrics, metrics.dropFirst()) {
             #expect(smaller.padding.vertical < larger.padding.vertical)
             #expect(smaller.padding.horizontal <= larger.padding.horizontal)
@@ -86,19 +86,20 @@ struct ButtonMetricsTests {
     }
 
     @Test("At the regular density, buttons keep their padding", arguments: zip(ButtonMetricsTests.sizes, [
-        ControlPadding(vertical: 4, horizontal: 8),
-        ControlPadding(vertical: 6, horizontal: 12),
-        ControlPadding(vertical: 10, horizontal: 16),
-        ControlPadding(vertical: 14, horizontal: 20),
-        ControlPadding(vertical: 18, horizontal: 24)
+        Theme.ControlPadding(vertical: 4, horizontal: 8),
+        Theme.ControlPadding(vertical: 6, horizontal: 12),
+        Theme.ControlPadding(vertical: 10, horizontal: 16),
+        Theme.ControlPadding(vertical: 14, horizontal: 20),
+        Theme.ControlPadding(vertical: 18, horizontal: 24)
     ]))
-    func regularPadding(size: ControlSize, padding: ControlPadding) {
-        #expect(ButtonMetrics(size, density: .regular).padding == padding)
+    func regularPadding(size: ControlSize, padding: Theme.ControlPadding) {
+        #expect(ButtonMetrics(size, sizes: .standard).padding == padding)
+        #expect(ButtonMetrics(size, sizes: Theme.Sizes.standard.scaled(for: .regular)).padding == padding)
     }
 
     @Test("A round button pads its sides as its top, so it stays round")
     func roundButtons() {
-        let metrics = ButtonMetrics(.regular, density: .regular)
+        let metrics = ButtonMetrics(.regular, sizes: .standard)
         #expect(metrics.horizontalPadding(in: .circle) == metrics.padding.vertical)
         #expect(metrics.horizontalPadding(in: .capsule) == metrics.padding.horizontal)
     }
@@ -107,7 +108,7 @@ struct ButtonMetricsTests {
         .caption, .subheadline, .body, .body, .title3
     ] as [Font.TextStyle]))
     func textStyles(size: ControlSize, style: Font.TextStyle) {
-        #expect(ButtonMetrics(size, density: .compact).textStyle == style)
+        #expect(ButtonMetrics(size, sizes: Theme.Sizes.standard.scaled(for: .compact)).textStyle == style)
     }
 
     @Test("A pressed button settles to the theme's pressed scale, but not while motion is reduced")
@@ -153,20 +154,20 @@ struct IconButtonTests {
 
     @Test("At the regular density, the button grows with the control size")
     func diameters() {
-        let diameters = ButtonMetricsTests.sizes.map(Theme.Density.regular.iconButtonDiameter)
+        let diameters = ButtonMetricsTests.sizes.map { IconButtonMetrics.diameter($0, density: .regular) }
         #expect(diameters == [24, 30, 36, 44, 52])
     }
 
     @Test("Denser themes draw smaller buttons, and each still grows with the control size")
     func diametersByDensity() {
         for size in ButtonMetricsTests.sizes {
-            let compact = Theme.Density.compact.iconButtonDiameter(size)
-            let regular = Theme.Density.regular.iconButtonDiameter(size)
-            let comfortable = Theme.Density.comfortable.iconButtonDiameter(size)
+            let compact = IconButtonMetrics.diameter(size, density: .compact)
+            let regular = IconButtonMetrics.diameter(size, density: .regular)
+            let comfortable = IconButtonMetrics.diameter(size, density: .comfortable)
             #expect(compact < regular && regular < comfortable, "\(size)")
         }
         for density in Theme.Density.allCases {
-            let diameters = ButtonMetricsTests.sizes.map(density.iconButtonDiameter)
+            let diameters = ButtonMetricsTests.sizes.map { IconButtonMetrics.diameter($0, density: density) }
             #expect(diameters == diameters.sorted() && Set(diameters).count == diameters.count, "\(density)")
         }
     }

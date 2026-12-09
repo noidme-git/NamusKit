@@ -74,12 +74,12 @@ public struct Theme: Sendable, Equatable {
                 Color(AdaptiveColor(values: AppearanceValues { clearGlassTints[$0][tone] }))
             }
             let raisedSurfaces = AppearanceValues { appearance in
-                Elevation.levels.map { level in
+                Elevation.heights.map { level in
                     Storage.raisedSurface(level: level, in: palettes[appearance], appearance: appearance)
                 }
             }
             self.raisedSurfaces = raisedSurfaces
-            raisedSurface = Elevation.levels.map { level in
+            raisedSurface = Elevation.heights.map { level in
                 Color(AdaptiveColor(values: AppearanceValues { raisedSurfaces[$0][level] }))
             }
         }
@@ -116,6 +116,8 @@ public struct Theme: Sendable, Equatable {
     public var elevation: Elevation
     /// How closely things are packed.
     public var density: Density
+    /// The sizes controls share, at the regular density: ``density`` scales them where they're drawn.
+    public var sizes: Sizes
     /// How far controls fade and settle to show their state.
     public var opacities: Opacities
     /// How things move.
@@ -133,6 +135,7 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - sizes: The sizes controls share, at the regular density.
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
@@ -143,6 +146,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        sizes: Sizes = .standard,
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard
@@ -157,6 +161,7 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            sizes: sizes,
             opacities: opacities,
             motion: motion,
             haptics: haptics
@@ -186,6 +191,7 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - sizes: The sizes controls share, at the regular density.
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
@@ -197,6 +203,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        sizes: Sizes = .standard,
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
@@ -209,6 +216,7 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            sizes: sizes,
             opacities: opacities,
             motion: motion,
             haptics: haptics
@@ -222,6 +230,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders,
         elevation: Elevation,
         density: Density,
+        sizes: Sizes,
         opacities: Opacities,
         motion: MotionStyle,
         haptics: Haptics
@@ -232,6 +241,7 @@ public struct Theme: Sendable, Equatable {
         self.borders = borders
         self.elevation = elevation
         self.density = density
+        self.sizes = sizes
         self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
@@ -331,6 +341,7 @@ public struct Theme: Sendable, Equatable {
             && lhs.borders == rhs.borders
             && lhs.elevation == rhs.elevation
             && lhs.density == rhs.density
+            && lhs.sizes == rhs.sizes
             && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics

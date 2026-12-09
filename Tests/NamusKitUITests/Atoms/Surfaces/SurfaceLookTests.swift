@@ -90,7 +90,7 @@ struct SurfaceLookTests {
             for appearance in Appearance.allCases where appearance.colorScheme == .dark {
                 let palette = theme.palette(for: appearance)
                 let needed: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
-                for level in Theme.Elevation.levels {
+                for level in Theme.Elevation.heights {
                     let surface = theme.raisedSurface(level, in: appearance)
                     for text in [palette.primaryText, palette.secondaryText] {
                         let ratio = text.contrastRatio(with: surface)
@@ -154,7 +154,7 @@ struct SurfaceLookTests {
         menu.raise = 1
         for appearance in [Appearance.light, .dark] {
             let look = SurfaceLook(menu, in: Theme.elevated, appearance: appearance)
-            #expect(look.elevation == Theme.Elevation.levels.upperBound)
+            #expect(look.elevation == Theme.Elevation.heights.upperBound)
             #expect(look == SurfaceLook(SurfaceRequest(role: .menu), in: Theme.elevated, appearance: appearance))
         }
     }

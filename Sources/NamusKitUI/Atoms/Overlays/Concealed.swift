@@ -96,7 +96,7 @@ private struct ConcealedCover: View {
     }
 
     private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        let padding = theme.density.controlPadding(.small)
+        let padding = theme.sizes.controlPadding(.small)
         return content()
             .padding(.horizontal, padding.horizontal)
             .padding(.vertical, padding.vertical)

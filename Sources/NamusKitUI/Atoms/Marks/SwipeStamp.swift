@@ -65,7 +65,7 @@ public struct SwipeStamp: View {
     /// The stamp.
     public var body: some View {
         let shape = SurfaceShape.roundedRectangle(radius: theme.corners.medium)
-        let padding = theme.density.controlPadding(.regular)
+        let padding = theme.sizes.controlPadding(.regular)
         title
             .font(theme.typography.font(.title).weight(.heavy))
             .lineLimit(1)

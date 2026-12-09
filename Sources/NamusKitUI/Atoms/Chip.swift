@@ -323,7 +323,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let padding = theme.density.controlPadding(.small)
+        let padding = theme.sizes.controlPadding(.small)
         HStack(spacing: theme.spacing.xSmall) {
             HStack(spacing: theme.spacing.xSmall) {
                 if let symbol = look.symbol(systemImage) {

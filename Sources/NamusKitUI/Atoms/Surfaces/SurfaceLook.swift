@@ -109,7 +109,7 @@ struct SurfaceLook<Value> {
                 clearTint: clearTint
             )
         case .solid(let level):
-            let height = elevation == .raised ? Theme.Elevation.clamped(level + request.raise) : 0
+            let height = elevation.showsHeight ? Theme.Elevation.clamped(level + request.raise) : 0
             let base = switch request.role {
             case .background: palette.background
             case .field, .chip: palette.fill

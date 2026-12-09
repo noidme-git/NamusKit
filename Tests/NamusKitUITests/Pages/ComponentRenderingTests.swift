@@ -204,7 +204,7 @@ struct ComponentRenderingTests {
     /// At the mini size the value had 16 points, padded inside a 32-point ring, and "100%" showed as "1…".
     @Test("A ring's value shows inside the ring's inner square, and not at all where it can't fit even shrunk")
     func ringValueFits() throws {
-        let side = Theme.Density.regular.ringDiameter(.regular)
+        let side = Theme.Sizes.standard.ringDiameter(.regular)
         func drawsInside(_ value: String) throws -> Bool {
             let view = Gauge(value: 0) {
                 EmptyView()

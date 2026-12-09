@@ -38,15 +38,15 @@ enum ButtonColors {
     }
 }
 
-/// A button's padding and type at each control size, at the theme's density.
+/// A button's padding and type at each control size, from the theme's sizes where it's drawn.
 struct ButtonMetrics: Hashable {
     /// The space around the label.
-    let padding: ControlPadding
+    let padding: Theme.ControlPadding
     /// The text style of the label.
     let textStyle: Font.TextStyle
 
-    init(_ size: ControlSize, density: Theme.Density) {
-        padding = density.controlPadding(size)
+    init(_ size: ControlSize, sizes: Theme.Sizes) {
+        padding = sizes.controlPadding(size)
         textStyle = switch size {
         case .mini: .caption
         case .small: .subheadline
@@ -118,7 +118,7 @@ struct SolidButtonChrome: View {
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         let tone = ButtonColors.tone(tone, role: configuration.role)
         let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
@@ -150,7 +150,7 @@ struct FloatingButtonChrome: View {
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))

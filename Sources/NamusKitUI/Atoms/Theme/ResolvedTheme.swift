@@ -119,6 +119,12 @@ public struct ResolvedTheme: Equatable, Sendable {
         density.spacing
     }
 
+    /// The sizes controls share, at the resolved ``density``: the theme's ``Theme/Sizes`` scaled, padding in whole
+    /// points and sides and rings on the 2-point grid.
+    public var sizes: Theme.Sizes {
+        theme.sizes.scaled(for: density)
+    }
+
     /// The theme's motion, ``Theme/MotionStyle/reduced`` while Reduce Motion is on.
     public var motion: Theme.MotionStyle {
         theme.motion.resolved(for: settings)
