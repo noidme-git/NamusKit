@@ -141,6 +141,23 @@ let route = SwitchableRoute(direct: DirectRoute(), private: privateRoute) {
 let connection = WebSocketConnection(request: request, connector: URLSessionWebSocketConnector(route: route))
 ```
 
+## Log what it does
+
+Give the connection a NamusKitCore `Log`, and it logs its states, attempts, failures and handovers under "realtime",
+each socket's opening under "realtime.opening", and its pings under "realtime.heartbeat", never a URL, a header or
+what a message says. The connector and the network monitor it makes by default log nothing, so pass ones made with
+the same log to have them log too, under "realtime.connector" and "realtime.network":
+
+```swift
+let log = Log(category: "app", sink: SystemLogSink(subsystem: "com.example.app"), redactor: redactor)
+let connection = WebSocketConnection(
+    request: request,
+    connector: URLSessionWebSocketConnector(log: log),
+    networkMonitor: SystemNetworkMonitor(log: log),
+    log: log
+)
+```
+
 ## Test without a network
 
 A ``ScriptedServer`` takes every socket the connection opens, and the test plays the server. A

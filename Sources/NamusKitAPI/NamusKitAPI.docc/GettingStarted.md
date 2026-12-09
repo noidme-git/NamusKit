@@ -17,7 +17,10 @@ credentials. Failed requests are retried under ``RetryPolicy/standard``, and an 
 fails with ``APIError/timedOut``.
 
 To see what happens to requests, give the client a `Log` from NamusKitCore. The client writes under the category
-`api`: methods, statuses, attempts and timings, never paths, queries, headers or bodies.
+`api`: methods, statuses, attempts and timings, never paths, queries, headers or bodies. A request that succeeds is
+info, a retry a warning, and a request that fails or can't be made an error. Give the same log to the write budget,
+the middleware and a switchable route, and they write under `api.write-budget`, `api.authorization`, `api.signing`
+and `api.route`; the redirects the client follows go under `api.redirects`. None of them writes a credential.
 
 ```swift
 let client = APIClient(baseURL: URL(string: "https://api.example.com/v1/")!, log: log)

@@ -98,9 +98,13 @@ struct Node: Sendable {
     var reassembly: Reassembly
     var relays: [Packet.Key: ScheduledRelay] = [:]
     var held: [HeldMessage] = []
+    /// For each link, how many frames that came over it failed their checks since the last report: the first was
+    /// logged as a warning, the rest wait for the report the next announce brings.
+    var rejectedFrames: [Mesh.LinkID: Int] = [:]
     var outputs = Outputs()
 
-    /// Creates a node; its policy is held to the bounds the policy documents.
+    /// Creates a node; its policy is held to the bounds the policy documents. It logs under its mesh's category,
+    /// "mesh".
     init(
         identity: Identity,
         announcement: Data,
@@ -114,6 +118,8 @@ struct Node: Sendable {
         self.policy = policy
         self.announcement = announcement
         self.random = random
+        var log = log
+        log.category = "mesh"
         self.log = log
         peerID = PeerID(rawValue: 0)
         peerIDNonce = Data()
@@ -141,6 +147,7 @@ struct Node: Sendable {
     mutating func stop() {
         guard isRunning else { return }
         isRunning = false
+        reportRejectedFrames()
         if !peerTable.isEmpty {
             outputs.peersChanged = true
         }
@@ -159,12 +166,15 @@ struct Node: Sendable {
     /// Replaces what this device announces, and announces it at once.
     mutating func setAnnouncement(_ data: Data, at now: Moment) throws(MeshError) {
         guard data.count <= Mesh.maximumAnnouncementLength else {
+            log.warning("""
+                Refused an announcement of \(data.count) bytes, over the \(Mesh.maximumAnnouncementLength) allowed
+                """)
             throw .payloadTooLarge(length: data.count, maximum: Mesh.maximumAnnouncementLength)
         }
         announcement = data
+        log.notice("Changed the announcement\(public: isRunning ? ": announcing it now" : "")")
         guard isRunning else { return }
-        announce(on: orderedLinkIDs(), at: now)
-        nextAnnounce = now.elapsed + jitteredAnnounceInterval()
+        announceOnEveryLink(at: now)
     }
 
     // MARK: Links
@@ -175,6 +185,7 @@ struct Node: Sendable {
         guard isRunning else { return }
         if links[link] != nil {
             links[link]?.maximumDatagramLength = maximumDatagramLength
+            log.debug("The datagrams on \(redacted: link) now hold \(maximumDatagramLength) bytes")
             return
         }
         guard maximumDatagramLength > Datagram.fragmentHeaderLength else {
@@ -190,6 +201,10 @@ struct Node: Sendable {
             order: linksOpened
         )
         enqueue(challenge.encoded(), on: link, urgency: .control)
+        log.debug("""
+            Opened \(redacted: link), with datagrams of \(maximumDatagramLength) bytes: challenging the device at its \
+            other end, and announcing
+            """)
         announce(on: [link], at: now)
     }
 
@@ -200,14 +215,18 @@ struct Node: Sendable {
         guard let closed = links.removeValue(forKey: link) else { return }
         reassembly.removeAll(over: link)
         outputs.readyLinks.removeAll { $0 == link }
+        log.debug("Closed \(redacted: link)")
         if let peer = closed.peer, !links.values.contains(where: { $0.peer == peer }) {
             peerTable.touch(peer, at: now.elapsed)
             outputs.peersChanged = true
+            log.debug("\(redacted: peer.rawRepresentation) is no longer a neighbour")
         }
     }
 
     /// Closes every link and forgets every peer, as when the radio stops being available: nothing is in reach.
     mutating func closeAllLinks(at now: Moment) {
+        let linkCount = links.count
+        let peerCount = peerTable.records.count
         for link in orderedLinkIDs() {
             closeLink(link, at: now)
         }
@@ -215,6 +234,7 @@ struct Node: Sendable {
             peerTable.remove(peer, at: now.elapsed)
             outputs.peersChanged = true
         }
+        log.debug("Closed \(linkCount) link(s) and forgot \(peerCount) peer(s): nothing is in reach")
     }
 
     /// The next datagram to write on `link`, if any is queued.
@@ -226,6 +246,30 @@ struct Node: Sendable {
 
     /// Signs and queues a message to `recipient`, or to everyone when it's nil.
     mutating func send(_ payload: Data, to recipient: Fingerprint?, at now: Moment) throws(MeshError) {
+        let kind = recipient == nil ? "broadcast" : "message"
+        do throws(MeshError) {
+            let linkCount = try queueMessage(payload, to: recipient, at: now)
+            if let recipient {
+                log.info("Queued a message for \(redacted: recipient.rawRepresentation) on \(linkCount) link(s)")
+            } else {
+                log.info("Queued a broadcast on \(linkCount) link(s)")
+            }
+        } catch .payloadTooLarge(let length, let maximum) {
+            log.warning("Refused a \(public: kind) of \(length) bytes, over the \(maximum) allowed")
+            throw .payloadTooLarge(length: length, maximum: maximum)
+        } catch {
+            log.error("Couldn't send a \(public: kind): \(error)")
+            throw error
+        }
+    }
+
+    /// Signs and queues a message to `recipient`, or to everyone when it's nil, and gives how many links it's queued
+    /// on.
+    private mutating func queueMessage(
+        _ payload: Data,
+        to recipient: Fingerprint?,
+        at now: Moment
+    ) throws(MeshError) -> Int {
         guard isRunning else { throw .notRunning }
         guard payload.count <= policy.maximumMessageLength else {
             throw .payloadTooLarge(length: payload.count, maximum: policy.maximumMessageLength)
@@ -244,7 +288,9 @@ struct Node: Sendable {
         )
         let destinations = targets(for: packet, skippingLinks: [], peers: [], at: now.elapsed)
         guard !destinations.isEmpty else { throw .notConnected }
-        guard transmit(packet, on: destinations, urgency: .local) > 0 else { throw .congested }
+        let queued = transmit(packet, on: destinations, urgency: .local)
+        guard queued > 0 else { throw .congested }
+        return queued
     }
 
     // MARK: Outputs

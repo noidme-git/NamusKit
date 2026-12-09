@@ -61,11 +61,15 @@ public actor Relay {
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
     var queuedCloses: [String: Int] = [:]
+    /// The messages on the current socket that failed their checks, for the report once it ends.
+    var rejectedMessages = RejectedMessages()
     /// The timer that bounds the wait for the relay on the current socket's credentials: for a challenge after a
     /// refusal for want of them, or for its verdicts on the responses.
     var credentialDeadline: CredentialDeadline?
     private var reading: Task<Void, Never>?
     private var sending: Task<Void, Never>?
+    /// Follows the connection's state, to report what failed its checks on a socket once the connection leaves it.
+    private var following: Task<Void, Never>?
 
     /// Creates a relay, disconnected until ``start()`` is called.
     ///
@@ -77,8 +81,11 @@ public actor Relay {
     ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - clock: The clock every wait and timeout goes through.
     ///   - now: The current date, for the challenge responses the relay signs.
-    ///   - log: Where the relay logs what happens to it, under the category "nostr": outcomes and codes, with URLs
-    ///     and keys redacted, never content or the relay's text. Silent by default.
+    ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
+    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
+    ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
+    ///     log what they do too, pass a `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this
+    ///     log, as Getting Started shows.
     public init(
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -95,7 +102,7 @@ public actor Relay {
         let stopwatch = Stopwatch(clock)
         self.stopwatch = stopwatch
         var log = log
-        log.category = "nostr"
+        log.category = "nostr.relay"
         self.log = log
         let session = RelaySession()
         session.withState { $0.credentials = credentials }
@@ -115,7 +122,8 @@ public actor Relay {
                 challengeTimeout: configuration.challengeTimeout,
                 verdictTimeout: configuration.credentialTimeout,
                 stopwatch: stopwatch,
-                now: now
+                now: now,
+                log: log
             ),
             networkMonitor: networkMonitor,
             configuration: connectionConfiguration,
@@ -132,6 +140,7 @@ public actor Relay {
     deinit {
         reading?.cancel()
         sending?.cancel()
+        following?.cancel()
         credentialDeadline?.task.cancel()
         for channel in channels.values {
             channel.continuation.finish()
@@ -168,6 +177,15 @@ public actor Relay {
                 }
             }
         }
+        if following == nil {
+            let states = connection.stateUpdates()
+            following = Task { [weak self] in
+                for await state in states where state != .open {
+                    guard let self else { return }
+                    await self.reportRejectedMessages()
+                }
+            }
+        }
         if sending == nil {
             let control = controlStream
             sending = Task { [connection, weak self] in
@@ -188,6 +206,7 @@ public actor Relay {
     /// open, and are sent again when the relay starts again.
     public func stop() async {
         log.info("Stopping \(redacted: url.absoluteString)")
+        reportRejectedMessages()
         await connection.stop()
         for id in Array(publications.keys) {
             resolveAll(id, with: .failed(.stopped))
@@ -200,5 +219,6 @@ public actor Relay {
     /// as those private messages are addressed to.
     public func setCredentials(_ keys: [PrivateKey]) {
         session.withState { $0.credentials = keys }
+        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(keys.count) key(s)")
     }
 }

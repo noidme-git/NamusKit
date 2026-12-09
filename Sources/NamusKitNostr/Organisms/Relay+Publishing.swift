@@ -11,8 +11,17 @@ extension Relay {
     ///
     /// The whole wait, queue included, lasts at most ``Configuration/publishTimeout``; a refusal still waiting for
     /// credentials then comes back as ``PublishOutcome/refused(_:)``.
+    ///
+    /// The relay logs an acceptance as info, a publish whose task was cancelled at debug, and every other outcome, a
+    /// closed connection's included, as a warning: it's one relay's answer, which the caller can still make good by
+    /// publishing again or to other relays. Whether the publish failed is for the caller to say and log, as a
+    /// ``RelayPool`` does with an error when no relay accepts.
     public func publish(_ event: Event) async -> PublishOutcome {
         if case .closed(let reason) = connection.state {
+            log.warning("""
+                Didn't publish \(redacted: event.id.hexEncodedString()) to \(redacted: url.absoluteString): the \
+                connection is closed (\(public: reason))
+                """)
             return .failed(reason)
         }
         lastToken += 1
@@ -24,9 +33,14 @@ extension Relay {
         } onCancel: {
             Task { await self.resolve(event.id, token: token, with: .failed(.cancelled)) }
         }
+        let eventID = event.id.hexEncodedString()
         switch outcome {
-        case .accepted: log.debug("Event \(redacted: event.id.hexEncodedString()) \(public: outcome)")
-        default: log.notice("Event \(redacted: event.id.hexEncodedString()) \(public: outcome)")
+        case .accepted:
+            log.info("Event \(redacted: eventID) \(public: outcome) by \(redacted: url.absoluteString)")
+        case .failed(.cancelled):
+            log.debug("Event \(redacted: eventID) \(public: outcome): its task was cancelled")
+        case .refused, .failed, .timedOut:
+            log.warning("Event \(redacted: eventID) \(public: outcome) by \(redacted: url.absoluteString)")
         }
         return outcome
     }

@@ -170,4 +170,53 @@ struct MotionTests {
         #expect(Theme.MotionStyle.calm.animation(.emphasized) != Theme.MotionStyle.standard.animation(.emphasized))
         #expect(Theme.MotionStyle.expressive.animation(.standard) != Theme.MotionStyle.standard.animation(.standard))
     }
+
+    @Test("Reduced motion doesn't pulse; livelier motion pulses quicker, to the same depth")
+    func pulses() throws {
+        #expect(Theme.MotionStyle.reduced.pulse == nil)
+        let calm = try #require(Theme.MotionStyle.calm.pulse)
+        let standard = try #require(Theme.MotionStyle.standard.pulse)
+        let expressive = try #require(Theme.MotionStyle.expressive.pulse)
+        #expect(calm.period > standard.period && standard.period > expressive.period)
+        for pulse in [calm, standard, expressive] {
+            #expect(pulse.minimumOpacity > 0 && pulse.minimumOpacity < 1)
+        }
+    }
+
+    @Test("A pulse's opacity is worked out at most 30 times a second, below the display's full rate")
+    func pulseFrames() {
+        #expect(Theme.MotionStyle.Pulse.frameInterval >= 1.0 / 30)
+    }
+}
+
+struct PulseTests {
+    let pulse = Theme.MotionStyle.Pulse(period: 1.6, minimumOpacity: 0.45)
+
+    @Test("A pulse starts opaque, fades to its lowest halfway and comes back, the same in every pulse")
+    func opacity() {
+        let start = Date(timeIntervalSinceReferenceDate: 16)
+        #expect(abs(pulse.opacity(at: start) - 1) < 1e-9)
+        let halfway = start.addingTimeInterval(pulse.period / 2)
+        #expect(abs(pulse.opacity(at: halfway) - pulse.minimumOpacity) < 1e-9)
+        let quarter = pulse.opacity(at: start.addingTimeInterval(pulse.period / 4))
+        #expect(quarter > pulse.minimumOpacity && quarter < 1)
+        let nextPulse = pulse.opacity(at: start.addingTimeInterval(pulse.period * 5 + pulse.period / 4))
+        #expect(abs(nextPulse - quarter) < 1e-9)
+    }
+
+    @Test("Opacity stays between the lowest and fully opaque, at any time, even before the reference date")
+    func bounds() {
+        let pulse = Theme.MotionStyle.Pulse(period: 1.2, minimumOpacity: 0.45)
+        for seconds in stride(from: -10.0, through: 10.0, by: 0.37) {
+            let opacity = pulse.opacity(at: Date(timeIntervalSinceReferenceDate: seconds))
+            #expect(opacity >= pulse.minimumOpacity - 1e-9 && opacity <= 1 + 1e-9, "\(seconds)")
+        }
+    }
+
+    @Test("A period of zero or less doesn't pulse")
+    func emptyPeriod() {
+        let date = Date(timeIntervalSinceReferenceDate: 3)
+        #expect(Theme.MotionStyle.Pulse(period: 0, minimumOpacity: 0.45).opacity(at: date) == 1)
+        #expect(Theme.MotionStyle.Pulse(period: -1, minimumOpacity: 0.45).opacity(at: date) == 1)
+    }
 }
