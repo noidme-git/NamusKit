@@ -97,12 +97,47 @@ struct AccessibilityCoverageTests {
     @Test("Every sample, as drawn, applies what its reading says: each label's source, traits and tap area")
     func everySampleAppliesItsReading() {
         for sample in ComponentSample.allCases {
-            let applied = AppliedAccessibilityReading.values(in: ComponentSampleView(sample: sample))
+            let applied = AppliedAccessibilityReading.values(in: Self.drawn(sample))
                 .map(AccessibilityStructure.init)
             for expected in Self.reading(of: sample).applied.map(AccessibilityStructure.init) {
                 #expect(applied.contains(expected), "\(sample) doesn't apply \(expected); it applies \(applied)")
             }
         }
+    }
+
+    /// The structure alone passed a component that read another state's words, or renamed its actions: so each drawn
+    /// sample's words are compared too, resolved in English, except where they're worked out from the moment the
+    /// sample is drawn.
+    @Test("Every sample, as drawn, says its reading's words: each label, value, hint, action name and Voice Control name")
+    func everySampleSaysItsWords() {
+        for sample in ComponentSample.allCases where !Self.wordsDependOnTheMoment.contains(sample) {
+            let applied = AppliedAccessibilityReading.values(in: Self.drawn(sample)).map { accessibility in
+                (structure: AccessibilityStructure(accessibility), words: AccessibilityWords(accessibility))
+            }
+            for expected in Self.reading(of: sample).applied {
+                let structure = AccessibilityStructure(expected)
+                let words = AccessibilityWords(expected)
+                let says = applied.contains { $0.structure == structure && $0.words == words }
+                #expect(says, "\(sample) doesn't say \(words); it says \(applied.map(\.words))")
+            }
+        }
+    }
+
+    /// The samples whose words are worked out from the moment they're drawn, such as "2 hours left" or "today": their
+    /// structure is compared, and their words in their components' own tests, on an injected moment.
+    static let wordsDependOnTheMoment: Set<ComponentSample> = [
+        .text(.countdown), .text(.countdownEndingSoon), .text(.countdownEnded),
+        .text(.timestampRelative), .text(.timestampDate), .text(.timestampTime),
+        .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen)
+    ]
+
+    /// `sample` as the gallery draws it, read in English in India, on the Gregorian calendar, in UTC: the locale, calendar
+    /// and zone the readings are worked out in.
+    static func drawn(_ sample: ComponentSample) -> some View {
+        ComponentSampleView(sample: sample)
+            .environment(\.locale, Locale(identifier: "en_IN"))
+            .environment(\.calendar, calendar)
+            .environment(\.timeZone, utc)
     }
 
     /// What VoiceOver gets from `sample`: a switch over every sample of every group.
@@ -117,9 +152,9 @@ struct AccessibilityCoverageTests {
         }
     }
 
-    /// An icon button, as the gallery's are.
-    private static var iconButton: IconButton {
-        IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {}
+    /// An icon button named `name`, as the gallery's are.
+    private static func iconButton(_ name: String) -> IconButton {
+        IconButton(Text(verbatim: name), systemImage: "square.and.arrow.up") {}
     }
 
     /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
@@ -135,8 +170,10 @@ struct AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the base components' samples.
     static func baseReading(of sample: BaseSample) -> Reading {
         switch sample {
-        case .avatar, .avatarSymbol:
+        case .avatar:
             .element(AvatarLook.accessibility(name: "Ada Lovelace"))
+        case .avatarSymbol:
+            .element(AvatarLook.accessibility(name: "Design team"))
         case .avatarWithoutName:
             .hidden(AvatarLook.accessibility(name: ""))
         case .badgeCount, .badgeMuted:
@@ -155,9 +192,14 @@ struct AccessibilityCoverageTests {
             .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
-        case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
-             .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
-            .control(name: iconButton.accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBorderless, .iconButtonFloating:
+            .control(name: iconButton("Share").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonPrimary, .iconButtonWithTokens:
+            .control(name: iconButton("Add").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonSecondaryDestructive, .iconButtonOverMedia:
+            .control(name: iconButton("Delete").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonFloatingDisabled:
+            .control(name: iconButton("Close").accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)
         case .banner, .bannerPlain:
@@ -193,8 +235,10 @@ struct AccessibilityCoverageTests {
             .element(PriceText.accessibility)
         case .originalPriceText, .originalPriceTextCaption:
             .element(OriginalPriceText.accessibility)
-        case .countText, .countTextCompact, .countTextNoun:
+        case .countText, .countTextCompact:
             .element(CountText.accessibility(1_204, noun: nil))
+        case .countTextNoun:
+            .element(CountText.accessibility(14) { _ in Text(verbatim: "bids") })
         case .countdown:
             countdown(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
@@ -223,8 +267,10 @@ struct AccessibilityCoverageTests {
             .hidden(IndicatorDot.accessibility)
         case .selectionMarkSingle, .selectionMarkMultiple:
             .hidden(SelectionMark.accessibility)
-        case .verificationBadge, .verificationBadgeCaptioned:
+        case .verificationBadge:
             .element(VerificationKind.photo.badgeAccessibility)
+        case .verificationBadgeCaptioned:
+            .element(VerificationKind.purchase.badgeAccessibility)
         case .stepMarker, .stepMarkerPlain:
             .hidden(StepMarker.accessibility)
         case .stepConnector, .stepConnectorVertical:
@@ -247,8 +293,10 @@ struct AccessibilityCoverageTests {
         switch sample {
         case .legibilityScrim:
             .hidden(LegibilityScrimLook.accessibility)
-        case .concealed, .concealedText:
+        case .concealed:
             .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Visible once you accept")))
+        case .concealedText:
+            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Shared after you connect")))
         case .flowStack, .flowStackCentered:
             .addsNothing("A flow only lays out its views, which read themselves in order")
         case .sliderThumb:
@@ -259,7 +307,9 @@ struct AccessibilityCoverageTests {
             .controlPart(Swatch<Color>.accessibility)
         case .symbolToggle, .symbolToggleDisabled:
             .control(name: SymbolToggleLook.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
-        case .capacityGauge, .ringGauge:
+        case .capacityGauge:
+            .element(GaugeLook.accessibility(value: 0.67))
+        case .ringGauge:
             .element(GaugeLook.accessibility(value: 0.6))
         case .codeCharacterBox:
             .hidden(CodeCharacterBoxLook.accessibility)
