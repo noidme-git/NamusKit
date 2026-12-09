@@ -52,7 +52,8 @@ public actor Notifier {
     private let mutes: MuteList?
     private let responder: Responder
     private let now: @Sendable () -> Date
-    private let log: Log
+    /// The log under the "notifications" category, for the notifier and its extensions.
+    let log: Log
 
     /// The categories set last, so setting the same ones again does nothing.
     private var categories: Set<NotificationCategory>?
@@ -67,7 +68,7 @@ public actor Notifier {
     /// Tests waiting for a number of additions to wait for an earlier one.
     private var waitingWatchers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     /// Whether a data wipe is under way, between the wipe's first step and its last: nothing is scheduled meanwhile.
-    private var isWiping = false
+    var isWiping = false
 
     /// Creates a notifier, which becomes the scheduler's delegate.
     ///
@@ -79,7 +80,9 @@ public actor Notifier {
     ///     was handled anyway. The system gives an app about 30 seconds in the background, so keep it under that.
     ///   - clock: The clock that times the time limit.
     ///   - now: The clock that says when a scheduled notification arrives, to compare with when a mute ends.
-    ///   - log: Where the notifier notes what it does, with identifiers redacted and never any text.
+    ///   - log: Where the notifier notes what it does, under the "notifications" category: permission asked for,
+    ///     categories and handlers set, each notification scheduled, held back, refused or removed, the badge, and
+    ///     each event the person causes. Identifiers are redacted, and no text is ever written.
     public init(
         scheduler: any NotificationScheduler,
         mutes: MuteList? = nil,
@@ -135,12 +138,13 @@ public actor Notifier {
     public func requestAuthorization(
         _ options: NotificationAuthorization.Options = .standard
     ) async throws(NotificationError) -> NotificationAuthorization {
+        log.info("Asking to show notifications")
         do {
             let authorization = try await scheduler.requestAuthorization(options)
-            log.info("Asked to show notifications: \(public: String(describing: authorization))")
+            log.notice("Notification permission after asking: \(public: String(describing: authorization))")
             return authorization
         } catch {
-            log.warning("Couldn't ask to show notifications: \(error)")
+            log.error("Couldn't ask to show notifications: \(error)")
             throw error
         }
     }
@@ -154,10 +158,13 @@ public actor Notifier {
     /// last one winning, as do actions in a category. Setting the same categories again does nothing.
     public func setCategories(_ categories: [NotificationCategory]) {
         let unique = categories.uniquedByID().map { $0.uniquingActions() }
-        guard Set(unique) != self.categories else { return }
+        guard Set(unique) != self.categories else {
+            log.debug("Kept the \(unique.count) notification categories: they haven't changed")
+            return
+        }
         self.categories = Set(unique)
         scheduler.setCategories(unique)
-        log.debug("Set \(unique.count) notification categories")
+        log.info("Set \(unique.count) notification categories")
     }
 
     // MARK: Scheduling
@@ -189,8 +196,13 @@ public actor Notifier {
         id: String,
         trigger: NotificationTrigger = .immediately
     ) async throws(NotificationError) -> SchedulingOutcome {
-        try content.validate()
-        try trigger.validate()
+        do {
+            try content.validate()
+            try trigger.validate()
+        } catch {
+            log.warning("Didn't schedule \(redacted: id): \(error)")
+            throw error
+        }
         guard !isWiping else {
             log.debug("Held back \(redacted: id): the app's data is being wiped")
             return .heldBack
@@ -206,10 +218,14 @@ public actor Notifier {
             content: outcome == .scheduledQuietly ? content.quieted : content,
             trigger: trigger
         )
+        if outcome == .scheduledQuietly {
+            log.debug("Scheduling \(redacted: id) quietly: its thread is muted when it arrives")
+        }
         let number = beginAddition(request, at: date)
         defer { endAddition(number) }
         if additionOrder[id]?.first != number {
             // An earlier addition with this identifier is on its way: this one lands after it, and replaces it.
+            log.debug("Waiting for an earlier \(redacted: id) to reach the system first")
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 waitingAdditions[number] = continuation
                 resumeWaitingWatchers()
@@ -219,7 +235,7 @@ public actor Notifier {
             do {
                 try await scheduler.add(request)
             } catch {
-                log.warning("Couldn't schedule \(redacted: id): \(error)")
+                log.error("Couldn't schedule \(redacted: id): \(error)")
                 throw error
             }
         }
@@ -230,7 +246,7 @@ public actor Notifier {
             scheduler.removeDeliveredNotifications([id])
             log.notice("Took down \(redacted: id): it was removed while it was being scheduled")
         } else {
-            log.debug("Scheduled \(redacted: id)")
+            log.info("Scheduled \(redacted: id): \(public: String(describing: outcome))")
         }
         return outcome
     }
@@ -243,7 +259,7 @@ public actor Notifier {
         markRemoved { removed.contains($0.id) }
         scheduler.removePendingRequests(ids)
         scheduler.removeDeliveredNotifications(ids)
-        log.debug("Removed \(ids.count) notifications")
+        log.info("Removed \(ids.count) notification(s)")
     }
 
     /// Takes the delivered notifications in a thread out of Notification Center, such as when the person opens the
@@ -253,7 +269,7 @@ public actor Notifier {
         let delivered = await scheduler.deliveredNotifications()
         let ids = delivered.filter { $0.content.threadIdentifier == thread }.map(\.id)
         scheduler.removeDeliveredNotifications(ids)
-        log.debug("Removed \(ids.count) delivered notifications from a thread")
+        log.info("Removed \(ids.count) delivered notification(s) from \(redacted: thread)")
     }
 
     /// Cancels every scheduled notification and takes every delivered one out of Notification Center.
@@ -266,13 +282,17 @@ public actor Notifier {
     /// The notifications scheduled and not yet delivered, as the system reads them back, which loses some detail:
     /// see ``NotificationScheduler/pendingRequests()``.
     public func pendingRequests() async -> [NotificationRequest] {
-        await scheduler.pendingRequests()
+        let pending = await scheduler.pendingRequests()
+        log.debug("Read \(pending.count) pending notification(s)")
+        return pending
     }
 
     /// The notifications delivered and still showing in Notification Center, oldest first, as the system reads them
     /// back: see ``NotificationScheduler/deliveredNotifications()``.
     public func deliveredNotifications() async -> [DeliveredNotification] {
-        await scheduler.deliveredNotifications()
+        let delivered = await scheduler.deliveredNotifications()
+        log.debug("Read \(delivered.count) delivered notification(s)")
+        return delivered
     }
 
     // MARK: Badge
@@ -281,7 +301,14 @@ public actor Notifier {
     ///
     /// - Throws: ``NotificationError`` when the system refused it.
     public func setBadgeCount(_ count: Int) async throws(NotificationError) {
-        try await scheduler.setBadgeCount(max(0, count))
+        let count = max(0, count)
+        do {
+            try await scheduler.setBadgeCount(count)
+        } catch {
+            log.error("Couldn't set the badge to \(count): \(error)")
+            throw error
+        }
+        log.debug("Set the badge to \(count)")
     }
 
     // MARK: Foreground presentation
@@ -289,6 +316,7 @@ public actor Notifier {
     /// Replaces the policy that decides how to show a notification arriving while the app is in the foreground.
     public nonisolated func setPresentationPolicy(_ policy: PresentationPolicy) {
         responder.setPolicy(policy)
+        log.notice("Changed how notifications arriving in the foreground are shown")
     }
 
     // MARK: Handlers
@@ -298,34 +326,7 @@ public actor Notifier {
     /// go to ``events``.
     public nonisolated func setHandlers(_ handlers: [NotificationHandler]) {
         responder.setHandlers(handlers)
-    }
-
-    // MARK: Data wipe
-
-    /// Adds the notifier's two steps to a data wipe.
-    ///
-    /// The first runs before anything is erased, so nothing personal stays on the lock screen while the rest of the
-    /// wipe runs: it cancels every scheduled notification, takes every delivered one down, including those still on
-    /// their way, removes the badge, and holds back whatever is scheduled until the last step. The last runs once
-    /// everything else is erased: it takes down anything that arrived meanwhile, and lets scheduling work again.
-    public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step("notifications", phase: .stop) { [self] in
-            await clearForWipe(isFinished: false)
-        })
-        registry.add(DataWipe.Step("notifications.final", phase: .finish) { [self] in
-            await clearForWipe(isFinished: true)
-        })
-    }
-
-    private func clearForWipe(isFinished: Bool) async {
-        isWiping = !isFinished
-        removeAll()
-        // A badge holds no more than a number: a refusal, such as when badges aren't allowed, mustn't keep the wipe
-        // pending.
-        try? await setBadgeCount(0)
-        if !isFinished {
-            log.info("Holding back new notifications until the data wipe finishes")
-        }
+        log.info("Set the handlers of \(Set(handlers.map(\.id)).count) categories")
     }
 
     // MARK: Mutes

@@ -51,21 +51,29 @@ final class Responder: NotificationSchedulerDelegate {
         }
         let policy = self.policy.withLock { $0 }
         let presentation = await policy.presentation(for: notification)
+        guard effect == .quiet else {
+            log.debug("Showed \(redacted: notification.id) in the foreground as the policy decided")
+            return presentation
+        }
         // Quiet: in the notification list, counted in the badge, but without a banner or a sound.
-        return effect == .quiet ? presentation.intersection([.list, .badge]) : presentation
+        log.debug("Showed \(redacted: notification.id) quietly: its thread is muted")
+        return presentation.intersection([.list, .badge])
     }
 
     func handle(_ event: NotificationEvent) async {
         let handling = EventHandling()
         if let handler = handler(for: event) {
+            log.info("Received an event: \(public: event.kind), for its category's handler")
             Task {
                 await handler.handle(event)
                 handling.finish()
             }
-        } else if !channel.send(EventDelivery(event: event, handling: handling)) {
+        } else if channel.send(EventDelivery(event: event, handling: handling)) {
+            log.info("Received an event: \(public: event.kind)")
+        } else {
+            log.debug("Dropped an event: \(public: event.kind), as the notifier is gone")
             return
         }
-        log.debug("Received an event: \(public: event.kind)")
         let timer = Task { [stopwatch, timeLimit, log] in
             do {
                 try await stopwatch.sleep(for: timeLimit)
@@ -77,7 +85,9 @@ final class Responder: NotificationSchedulerDelegate {
             }
         }
         await handling.wait()
+        // Once the timer has stopped, so whatever it noted is in the log before the system hears.
         timer.cancel()
+        await timer.value
     }
 
     /// The handler for the category of the notification `event` is about, if it has one.

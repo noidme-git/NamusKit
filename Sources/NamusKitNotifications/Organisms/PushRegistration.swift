@@ -64,7 +64,8 @@ public actor PushRegistration {
     /// - Parameters:
     ///   - store: Where the registration saves a hash of the token it last uploaded.
     ///   - key: The key the hash is saved under.
-    ///   - log: Where the registration notes uploads and failures, with tokens redacted.
+    ///   - log: Where the registration notes what it does, under the "notifications.push-registration" category:
+    ///     tokens received, uploads skipped, joined, made and failed, and tokens forgotten. Tokens are redacted.
     ///   - upload: Sends the device token, as lowercase hex, to your server. Throw when it didn't get there, so it's
     ///     sent again later.
     ///   - unregister: Asks your server to forget a device token, so it stops sending pushes to it, when the app's
@@ -78,7 +79,7 @@ public actor PushRegistration {
         unregister: (@Sendable (_ deviceToken: String) async throws -> Void)? = nil
     ) {
         var log = log
-        log.category = "push-registration"
+        log.category = "notifications.push-registration"
         self.store = store
         self.key = key
         self.log = log
@@ -100,7 +101,9 @@ public actor PushRegistration {
         let hex = Hex.encode(token)
         if hex != deviceToken {
             deviceToken = hex
-            log.debug("Got the device token \(redacted: hex)")
+            log.info("Got a new device token \(redacted: hex)")
+        } else {
+            log.debug("Got the same device token \(redacted: hex)")
         }
         try await uploadIfNeeded()
     }
@@ -115,14 +118,16 @@ public actor PushRegistration {
     /// - Throws: What the uploader threw, when the upload failed, and `CancellationError` when the calling task is
     ///   cancelled before an upload starts.
     public func uploadIfNeeded() async throws {
-        while !isRemoving, let token = deviceToken, !isUploaded(token) {
+        while let token = tokenToUpload() {
             try Task.checkCancellation()
             if let uploading {
                 noteJoin()
                 if uploading.token == token {
+                    log.debug("Joined the upload of \(redacted: token) under way")
                     try await uploading.task.value
                 } else {
                     // An older token is still on its way: let it finish, then send the newer one.
+                    log.debug("Waiting for the upload of an older token before sending \(redacted: token)")
                     _ = try? await uploading.task.value
                 }
                 continue
@@ -139,6 +144,7 @@ public actor PushRegistration {
         resets += 1
         uploaded = .known(nil)
         store.remove(key)
+        log.info("Forgot which device token was uploaded: the next check uploads it again")
     }
 
     /// Adds the registration's step to a data wipe, with the copies kept on servers.
@@ -161,15 +167,19 @@ public actor PushRegistration {
     /// Uploads `token`, and notes it as uploaded once it got there.
     private func send(_ token: String) async throws {
         let resetsBefore = resets
+        log.info("Uploading the device token \(redacted: token)")
         do {
             try await upload(token)
         } catch {
             uploading = nil
-            log.warning("Couldn't upload the device token \(redacted: token): \(error)")
+            log.error("Couldn't upload the device token \(redacted: token): \(error)")
             throw error
         }
         uploading = nil
-        guard resets == resetsBefore else { return }
+        guard resets == resetsBefore else {
+            log.debug("Uploaded \(redacted: token), but it was forgotten meanwhile: not counting it as uploaded")
+            return
+        }
         uploaded = .known(token)
         store.save(Self.digest(of: token), to: key)
         log.info("Uploaded the device token \(redacted: token)")
@@ -177,9 +187,28 @@ public actor PushRegistration {
 
     /// Whether the server has `token`. Only for the first token handed in is the saved hash asked, since a store that
     /// doesn't keep what's saved would otherwise hide every upload.
+    /// The token to upload now, or nil when there's none to upload, saying why.
+    private func tokenToUpload() -> String? {
+        guard !isRemoving else {
+            log.debug("Not uploading: the device token is being forgotten")
+            return nil
+        }
+        guard let token = deviceToken else {
+            log.debug("Not uploading: there's no device token yet")
+            return nil
+        }
+        guard !isUploaded(token) else {
+            log.debug("The device token \(redacted: token) is up to date on the server")
+            return nil
+        }
+        return token
+    }
+
     private func isUploaded(_ token: String) -> Bool {
         if uploaded == .unknown {
-            uploaded = .known(store.load(key) == Self.digest(of: token) ? token : nil)
+            let isSaved = store.load(key) == Self.digest(of: token)
+            uploaded = .known(isSaved ? token : nil)
+            log.debug("Read whether \(redacted: token) was uploaded before: \(isSaved)")
         }
         return uploaded == .known(token)
     }
@@ -192,6 +221,7 @@ public actor PushRegistration {
         resets += 1
         if let uploading {
             noteJoin()
+            log.debug("Cancelling the upload under way before forgetting the device token")
             uploading.task.cancel()
             // Waited for, so an upload can't reach the server after it was asked to forget the token.
             _ = try? await uploading.task.value
@@ -204,9 +234,10 @@ public actor PushRegistration {
                 do {
                     try await unregister(token)
                 } catch {
-                    log.warning("Couldn't ask the server to forget the device token \(redacted: token): \(error)")
+                    log.error("Couldn't ask the server to forget the device token \(redacted: token): \(error)")
                     throw error
                 }
+                log.info("Asked the server to forget the device token \(redacted: token)")
             }
         }
         deviceToken = nil

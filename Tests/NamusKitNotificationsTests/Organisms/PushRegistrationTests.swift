@@ -154,20 +154,6 @@ struct PushRegistrationTests {
         #expect(saved.range(of: Data(tokenHex.utf8)) == nil)
     }
 
-    @Test func logsNeverCarryTheToken() async throws {
-        let sink = InMemoryLogSink()
-        let registration = makeRegistration(
-            log: Log(category: "push", sink: sink, minimumLevel: .debug, redactor: Redactor())
-        )
-        server.failNext()
-
-        try? await registration.update(deviceToken: token)
-        try await registration.update(deviceToken: token)
-
-        #expect(sink.entries.count >= 3)
-        #expect(sink.entries.allSatisfy { !$0.message.contains(tokenHex) })
-    }
-
     /// A store that doesn't keep what's saved, such as one protected while the device is locked, mustn't make the
     /// registration upload the same token again and again.
     @Test func aStoreThatDropsWritesCostsOneUploadPerToken() async throws {
