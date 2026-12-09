@@ -170,26 +170,38 @@ struct LogCoverageTests {
     }
 
     private static func driveBanner(_ log: Log) -> [Written] {
-        func banner(tone: Tone, hasMessage: Bool, isPresented: Bool) -> some View {
+        let presentation = BannerPresented()
+        // A new binding each time, as an app's state gives one, so the drawing sees that what it reads changed.
+        func isPresented() -> Binding<Bool> {
+            Binding(get: { presentation.isPresented }, set: { presentation.isPresented = $0 })
+        }
+        func banner(tone: Tone, hasMessage: Bool) -> some View {
             Banner(
                 appText,
                 message: hasMessage ? Text(verbatim: appText) : nil,
                 systemImage: appText,
                 tone: tone,
-                isPresented: .constant(isPresented)
+                isPresented: isPresented()
             ) {
                 Button(appText) {}
             }
             .log(log)
         }
-        let stage = Stage(banner(tone: .warning, hasMessage: true, isPresented: true))
-        stage.show(banner(tone: .success, hasMessage: false, isPresented: true))
-        BannerCloseButton.close(.constant(true), motion: .standard, events: BannerEvents(log: log))
-        stage.show(banner(tone: .success, hasMessage: false, isPresented: false))
+        let stage = Stage(banner(tone: .warning, hasMessage: true))
+        stage.show(banner(tone: .success, hasMessage: false))
+        BannerCloseButton.close(isPresented(), motion: .standard, events: BannerEvents(log: log))
+        stage.show(banner(tone: .success, hasMessage: false))
+        presentation.isPresented = true
+        stage.show(banner(tone: .success, hasMessage: false))
+        presentation.isPresented = false
+        stage.show(banner(tone: .success, hasMessage: false))
         return [
-            Written(.notice, "appeared tone=warning message=true actions=true closable=true"),
-            Written(.notice, "changed tone=success message=false actions=true closable=true"),
+            Written(.notice, "appeared tone=warning message=true actions=true closable=true announces=whenPresented"),
+            Written(.notice, "changed tone=success message=false actions=true closable=true announces=whenPresented"),
             Written(.info, "closed"),
+            Written(.notice, "disappeared"),
+            Written(.notice, "appeared tone=success message=false actions=true closable=true announces=whenPresented"),
+            Written(.debug, "announced spoken=true"),
             Written(.notice, "disappeared")
         ]
     }
@@ -228,4 +240,10 @@ struct LogCoverageTests {
             Written(.notice, "disappeared")
         ]
     }
+}
+
+/// Where the banner's log test keeps its `isPresented`, which its close button sets and the test sets again.
+@MainActor
+private final class BannerPresented {
+    var isPresented = true
 }
