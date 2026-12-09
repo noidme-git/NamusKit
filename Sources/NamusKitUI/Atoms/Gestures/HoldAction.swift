@@ -22,7 +22,7 @@ extension View {
     ///         ProgressView(value: held).progressViewStyle(.ring(tone: .danger))
     ///     }
     ///     .holdAction(duration: .seconds(2), progress: $held) { source in
-    ///         log.notice("alert sent source=\(public: source)")
+    ///         log.info("alert sent source=\(public: source)")
     ///         sendAlert()
     ///     }
     /// ```
