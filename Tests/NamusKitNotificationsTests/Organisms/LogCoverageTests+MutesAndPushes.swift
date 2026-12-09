@@ -125,6 +125,8 @@ extension LogCoverageTests {
         let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
         let report = Task { await wipe.run() }
         await registration.waitForJoins(2)
+        // While the wipe's step waits for the upload it stopped, no upload starts.
+        try await registration.uploadIfNeeded()
         server.letUploadsThrough()
         #expect(await report.value.isComplete)
         _ = await again.result
@@ -132,9 +134,35 @@ extension LogCoverageTests {
         let category = "notifications.push-registration"
         expectEntry(.debug, category, "Joined the upload of \(id) under way")
         expectEntry(.debug, category, "Cancelling the upload under way before forgetting the device token")
+        expectEntry(.debug, category, "Not uploading: the device token is being forgotten")
         expectEntry(.debug, category, "Uploaded \(id), but it was forgotten meanwhile: not counting it as uploaded")
         expectEntry(.info, category, "Asked the server to forget the device token \(id)")
         expectEntry(.info, category, "Forgot the device token")
+        expectNothingPersonal()
+    }
+
+    @Test func aPushRegistrationLogsANewerTokenWaitingForAnOlderOne() async throws {
+        let server = TokenServer()
+        let registration = makeRegistration(server: server, store: InMemoryKeyValueStore())
+        let older = "0001abcdef7f80ff"
+        let newer = "0001abcdef7f80fe"
+        let olderToken = Data([0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x7F, 0x80, 0xFF])
+        let newerToken = Data([0x00, 0x01, 0xAB, 0xCD, 0xEF, 0x7F, 0x80, 0xFE])
+        server.holdUploads()
+        let first = Task { try await registration.update(deviceToken: olderToken) }
+        await server.waitForHeldUploads(1)
+        // Handed in while the older one is on its way: it waits for that upload, then goes.
+        let second = Task { try await registration.update(deviceToken: newerToken) }
+        await registration.waitForJoins(1)
+        server.letUploadsThrough()
+        try await first.value
+        try await second.value
+        #expect(server.received == [older, newer])
+
+        let category = "notifications.push-registration"
+        expectEntry(.debug, category, "Waiting for the upload of an older token before sending \(token(newer))")
+        expectEntry(.info, category, "Uploaded the device token \(token(newer))")
+        #expect(sink.entries.allSatisfy { !$0.message.contains(newer) })
         expectNothingPersonal()
     }
 
