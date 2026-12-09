@@ -31,7 +31,9 @@ symbol's name, so an item's reactions each show a different one; the logs never 
 
 Words shown together in one place, such as a profile's tags or a delivery's notes, are arrays of `Text` in the order
 they're shown, and a short highlight on a card, a product's "Bestseller" or a profile's "Liked you", is one
-``Highlight`` for both.
+``Highlight`` for both. NamusKitSearch's `HighlightedText.highlights` share only the word: they're the parts of a text
+that matched a search, as ranges, and have nothing to do with a ``Highlight``. A value for search results takes those
+ranges under another name.
 
 ### Conversations and calls
 
