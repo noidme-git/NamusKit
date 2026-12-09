@@ -1,34 +1,33 @@
 # ``NamusKitTor``
 
-Send an app's HTTP and WebSocket traffic through Tor: start a Tor client, follow its bootstrap, and make URL sessions
-on its route, with a policy that decides when Tor is used and never falls back to a direct connection silently.
+A private network route through Tor, for NamusKitAPI's clients and NamusKitRealtime's sockets: start a Tor client,
+follow its bootstrap, and send requests through its proxy, never any other way while the app asks for privacy.
 
 ## Overview
 
-A ``TorClient`` starts, stops and reports its ``TorState``: off, starting with its progress, ready with a
-``TorRoute``, or failed with a ``TorError``. Once it's ready, the route's SOCKS5 proxy carries the app's connections.
-``TorRoute/makeSessionConfiguration(from:isolationKey:)`` makes a `URLSessionConfiguration` whose every connection
-goes through the proxy, never fails over to a direct one, and leaves name resolution to Tor.
+A ``TorClient`` starts, stops and reports its ``TorState``: off, starting with its progress, ready with its
+``SOCKSProxy``, or failed with a ``TorError``. ``EmbeddedTorClient`` runs a ``TorEngine``, the seam a Tor library
+built separately plugs into; ``InMemoryTorClient`` stands in for it in tests and previews.
 
-``EmbeddedTorClient`` runs a ``TorEngine``, the seam a compiled Tor library plugs into, shipped as a separate, optional
-product. ``InMemoryTorClient`` stands in for it in tests and previews.
+``TorRoute`` is NamusKitAPI's `PrivateRoute` over a client: it waits for the client while it starts, hands out a
+session on its proxy, and throws `APIError.routeUnavailable` while Tor can't carry traffic. Compose it with
+`DirectRoute` in a `SwitchableRoute`, or let ``PrivateNetwork`` do it and start and stop Tor as the app's switch
+changes. Its route goes to an `APIClient` and a `URLSessionWebSocketConnector` alike.
 
-``TorSessions`` hands out the session for each request or socket under a ``RoutingPolicy``: through Tor always, or
-only while the person has asked to hide their address, and, when Tor can't carry the traffic, either refused or sent
-directly with a ``RoutedSession/Path`` that says so. ``PrivateNetwork`` wires a client and its sessions to the app's
-"hide my address" setting.
+Everything comes through initialisers: the engine, the clock, the policy and the log. The kit logs under "tor",
+"tor.route" and "tor.network", never an address, a host name, a port or anything about circuits.
 
-Everything comes through initialisers: the engine, the clock, the policies and the log. The kit logs under "tor",
-"tor.sessions" and "tor.network", never an address, a host name, a port or anything about circuits.
+What the kit has and hasn't checked about leaks outside the proxy is in <doc:VerifyingTheRoute>.
 
 ## Topics
 
 ### Essentials
 
 - <doc:GettingStarted>
+- <doc:VerifyingTheRoute>
 - ``TorClient``
 - ``TorState``
-- ``TorRoute``
+- ``SOCKSProxy``
 - ``TorError``
 
 ### Running Tor
@@ -41,8 +40,5 @@ Everything comes through initialisers: the engine, the clock, the policies and t
 
 ### Routing traffic
 
-- ``SOCKSProxy``
-- ``RoutingPolicy``
-- ``TorSessions``
-- ``RoutedSession``
+- ``TorRoute``
 - ``PrivateNetwork``

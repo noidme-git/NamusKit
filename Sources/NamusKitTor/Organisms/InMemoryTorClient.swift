@@ -30,7 +30,7 @@ public final class InMemoryTorClient: TorClient {
     ///   - stateAfterStart: The state ``start()`` moves it to; ready on `127.0.0.1:9050` by default.
     public init(
         state: TorState = .off,
-        stateAfterStart: TorState = .ready(TorRoute(proxy: .loopback(port: 9050)))
+        stateAfterStart: TorState = .ready(.standardTor)
     ) {
         broadcast = StateBroadcast(state)
         self.stateAfterStart = stateAfterStart
@@ -54,6 +54,12 @@ public final class InMemoryTorClient: TorClient {
     /// A stream of the client's state: the state when it's made, then each change, in order.
     public func stateUpdates() -> AsyncStream<TorState> {
         broadcast.makeStream()
+    }
+
+    /// Returns once at least `count` streams of the client's state are open: a test's hook to know a reader, such as
+    /// ``TorClient/proxy()``, is waiting before it moves the client.
+    func waitForWatchers(count: Int) async {
+        await broadcast.waitForWatchers(count: count)
     }
 
     /// Moves the client to ``stateAfterStart`` if it's off or failed; does nothing while it's starting or ready.

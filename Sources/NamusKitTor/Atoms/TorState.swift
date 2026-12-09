@@ -15,22 +15,22 @@ public enum TorState: Sendable, Hashable {
     case off
     /// Bootstrapping: building its view of the Tor network. `progress` runs from 0 to 1.
     case starting(progress: Double)
-    /// Ready: `route` carries traffic through Tor.
-    case ready(TorRoute)
+    /// Ready: the SOCKS5 proxy carries connections through Tor.
+    case ready(SOCKSProxy)
     /// Can't carry traffic, for the reason given. A ``TorError/bootstrapTimedOut`` client may still become ready.
     case failed(TorError)
 
-    /// The route to send traffic on, while the client is ready; nil otherwise.
-    public var route: TorRoute? {
-        if case .ready(let route) = self { route } else { nil }
+    /// The proxy that carries connections through Tor, while the client is ready; nil otherwise.
+    public var proxy: SOCKSProxy? {
+        if case .ready(let proxy) = self { proxy } else { nil }
     }
 
     /// Whether the client can carry traffic now.
     public var isReady: Bool {
-        route != nil
+        proxy != nil
     }
 
-    /// The state's name, safe for a log: never the route's address.
+    /// The state's name, safe for a log: never the proxy's address.
     var name: String {
         switch self {
         case .off: "off"

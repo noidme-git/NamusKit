@@ -11,21 +11,23 @@ import NamusKitCore
 ///     log: log
 /// )
 /// await client.start()
-/// let route = try await client.route()
+/// let proxy = try await client.proxy()
 /// ```
 ///
 /// It reads the engine's status every ``BootstrapPolicy/checkInterval``. Once the bootstrap reaches 100% and the
-/// proxy accepts connections, the client is ``TorState/ready(_:)``. A bootstrap that takes longer than the policy's
-/// timeout is reported as ``TorError/bootstrapTimedOut``, never left to look like a slow one; under the default policy
-/// it goes on, and the client becomes ready if it finishes later. A ``start()`` while a bootstrap is under way never
-/// starts it over, which would throw away what it has downloaded.
+/// proxy accepts connections, the client is ``TorState/ready(_:)``, and from then on checks the engine only every
+/// ``BootstrapPolicy/readyCheckInterval``, to notice an engine that stopped or a proxy that moved. A bootstrap that
+/// takes longer than the policy's timeout is reported as ``TorError/bootstrapTimedOut``, never left to look like a
+/// slow one; under the default policy it goes on, and the client becomes ready if it finishes later. A ``start()``
+/// while a bootstrap is under way never starts it over, which would throw away what it has downloaded.
 ///
 /// When the engine's run ends on its own, the client starts it again after a growing delay, up to the policy's
-/// ``BootstrapPolicy/restartLimit`` in a row, then reports ``TorError/engineExited``.
+/// ``BootstrapPolicy/maximumRestarts`` in a row, then reports ``TorError/engineExited``.
 ///
 /// Calls to the engine never overlap: a ``stop()`` made while a start is reaching the engine waits for it, then stops
-/// the engine, and a start after a stop waits until the engine has stopped. Stop the client before releasing it: the
-/// engine runs on otherwise.
+/// the engine, and a start after a stop waits until the engine has stopped. Stop the client before releasing it, and
+/// wait for the stop: a client released while it isn't off still stops its engine, but in a task of its own that
+/// nobody can wait for.
 ///
 /// It logs under "tor": what it's asked to do, the bootstrap's progress, readiness, timeouts, restarts and failures.
 /// Never the proxy's address or port, the data directory, or anything about circuits.
@@ -44,6 +46,8 @@ public actor EmbeddedTorClient: TorClient {
     private var watcher: Task<Void, Never>?
     /// The engine's last call, a start or a stop: the next one waits for it, so they never overlap.
     private var lastOperation: Task<Void, Never>?
+    /// How many calls to the engine are queued or under way.
+    private var operationsInFlight = 0
     /// When the current bootstrap began, as a stopwatch reading.
     private var startedAt = Duration.zero
     /// When the current bootstrap must be ready by, as a stopwatch reading.
@@ -62,7 +66,7 @@ public actor EmbeddedTorClient: TorClient {
     ///   - dataDirectory: Where the engine keeps its state and cache between runs: a directory only it uses, such as
     ///     one in Application Support. Keeping it makes the next bootstrap much quicker.
     ///   - socksPort: The loopback port for the engine's SOCKS5 proxy, or 0, the default, to let the engine choose a
-    ///     free one. The route always carries the port the proxy really listens on.
+    ///     free one. The state always carries the proxy the engine really listens on.
     ///   - policy: How long a bootstrap may take, what happens when it takes longer, and how often the engine is
     ///     restarted.
     ///   - clock: The clock the bootstrap is followed and timed on. Tests pass one they move by hand.
@@ -86,7 +90,15 @@ public actor EmbeddedTorClient: TorClient {
     }
 
     deinit {
+        let lastOperation = lastOperation
         watcher?.cancel()
+        let state = broadcast.value
+        guard state != .off else { return }
+        log.notice("Released while \(public: state.name); stopping the engine")
+        Task { [engine] in
+            await lastOperation?.value
+            await engine.stop()
+        }
     }
 
     /// Where the client is now.
@@ -97,6 +109,12 @@ public actor EmbeddedTorClient: TorClient {
     /// A stream of the client's state: the state when it's made, then each change, in order.
     public nonisolated func stateUpdates() -> AsyncStream<TorState> {
         broadcast.makeStream()
+    }
+
+    /// Returns once at least `count` streams of the client's state are open: a test's hook to know a reader, such as
+    /// ``TorClient/proxy()``, is waiting before it moves the client.
+    nonisolated func waitForWatchers(count: Int) async {
+        await broadcast.waitForWatchers(count: count)
     }
 
     /// Starts the engine and follows its bootstrap, if the client is off or failed. Returns once the engine has
@@ -127,10 +145,15 @@ public actor EmbeddedTorClient: TorClient {
     }
 
     /// Stops the engine, a bootstrap under way included, and moves the client to ``TorState/off`` at once. Returns
-    /// once the engine has stopped.
+    /// once the engine has stopped, also when an earlier stop is still stopping it.
     public func stop() async {
         guard state != .off else {
-            log.debug("Already off; the stop changes nothing")
+            guard operationsInFlight > 0 else {
+                log.debug("Already off; the stop changes nothing")
+                return
+            }
+            log.debug("Already off; waiting for the engine's last call")
+            await lastOperation?.value
             return
         }
         log.info("Stopping, from \(public: state.name)")
@@ -152,7 +175,10 @@ public actor EmbeddedTorClient: TorClient {
             return await operation()
         }
         lastOperation = Task { _ = await task.value }
-        return await task.value
+        operationsInFlight += 1
+        let value = await task.value
+        operationsInFlight -= 1
+        return value
     }
 
     /// Starts the engine for `run`, unless a stop has overtaken it, and follows it once it has started.
@@ -174,10 +200,9 @@ public actor EmbeddedTorClient: TorClient {
             return
         }
         log.debug("The engine started; following its bootstrap")
-        let interval = policy.checkInterval
         let stopwatch = stopwatch
         watcher = Task { [weak self] in
-            while await self?.check(run) == true {
+            while let interval = await self?.check(run) {
                 do {
                     try await stopwatch.sleep(for: interval)
                 } catch {
@@ -189,28 +214,29 @@ public actor EmbeddedTorClient: TorClient {
 
     // MARK: Following the engine
 
-    /// Reads the engine's status for `run` and acts on it. Returns whether to keep following the engine.
-    private func check(_ run: Int) async -> Bool {
-        guard run == self.run, !Task.isCancelled else { return false }
+    /// Reads the engine's status for `run` and acts on it. Returns how long to wait before the next check, or nil to
+    /// stop following the engine.
+    private func check(_ run: Int) async -> Duration? {
+        guard run == self.run, !Task.isCancelled else { return nil }
         let status = engine.status()
         guard status.isRunning else {
-            return await restart(run)
+            return await restart(run) ? policy.checkInterval : nil
         }
-        if let route = status.route {
-            becomeReady(on: route)
-            return true
+        if let proxy = status.readyProxy {
+            becomeReady(on: proxy)
+            return policy.readyCheckInterval
         }
         follow(status)
-        return await checkDeadline(run, percent: status.bootstrapPercent)
+        return await checkDeadline(run, percent: status.bootstrapPercent) ? policy.checkInterval : nil
     }
 
-    /// Moves the client to ready on `route`, or onto it from an older route.
-    private func becomeReady(on route: TorRoute) {
+    /// Moves the client to ready on `proxy`, or onto it from an older proxy.
+    private func becomeReady(on proxy: SOCKSProxy) {
         switch state {
-        case .ready(route):
+        case .ready(proxy):
             return
         case .ready:
-            log.notice("The proxy moved; the route changed")
+            log.notice("The proxy moved")
         default:
             let took = stopwatch.elapsed - startedAt
             if isOverdue {
@@ -222,7 +248,7 @@ public actor EmbeddedTorClient: TorClient {
         restarts = 0
         isOverdue = false
         loggedPercent = nil
-        set(.ready(route))
+        set(.ready(proxy))
     }
 
     /// Follows a bootstrap under way.
@@ -263,7 +289,7 @@ public actor EmbeddedTorClient: TorClient {
     /// Returns whether to keep following it.
     private func restart(_ run: Int) async -> Bool {
         let wasReady = state.isReady
-        guard restarts < policy.restartLimit else {
+        guard restarts < policy.maximumRestarts else {
             log.error("The engine's run ended on its own after \(restarts) restart(s) in a row; giving up")
             watcher = nil
             set(.failed(.engineExited))
@@ -273,7 +299,7 @@ public actor EmbeddedTorClient: TorClient {
         let delay = policy.delay(beforeRestart: restarts)
         log.warning("""
             The engine's run ended on its own, \(public: wasReady ? "after" : "before") it was ready; \
-            restart \(restarts) of \(policy.restartLimit) in \(delay)
+            restart \(restarts) of \(policy.maximumRestarts) in \(delay)
             """)
         if wasReady {
             beginBootstrapWindow()

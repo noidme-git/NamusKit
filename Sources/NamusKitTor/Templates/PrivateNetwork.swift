@@ -1,63 +1,63 @@
 import Foundation
+import NamusKitAPI
 import NamusKitCore
-import Synchronization
 
-/// A Tor client and the sessions on it, wired to a "hide my address" setting: Tor runs only while the policy needs
-/// it, and traffic takes the path the policy picks.
+/// A Tor client wired to a "private" switch, such as a "hide my address" setting: Tor runs only while the switch is
+/// on, and ``route`` sends requests through Tor while it's on and directly while it's off.
 ///
 /// ```swift
 /// let network = PrivateNetwork(
 ///     client: EmbeddedTorClient(engine: engine, dataDirectory: directory, log: log),
-///     isAddressHidden: settings.hidesAddress,
+///     isPrivate: { await settings.isPrivate },
 ///     log: log
 /// )
-/// await network.start()
-/// // When the person changes the setting:
-/// await network.setAddressHidden(true)
-/// // For each request or socket:
-/// let routed = try await network.session()
+/// await network.apply()  // once the app runs, and after every change of the switch
+///
+/// let api = APIClient(baseURL: baseURL, route: network.route, log: log)
+/// let sockets = URLSessionWebSocketConnector(route: network.route, log: log)
 /// ```
 ///
-/// Show ``client``'s ``TorClient/stateUpdates()`` to tell the person how Tor is doing.
+/// ``route`` is a `SwitchableRoute` over the direct route and a ``TorRoute``: it reads the switch for every request
+/// and, while the switch is on, never sends a request directly. Show ``client``'s ``TorClient/stateUpdates()`` to
+/// tell the person how Tor is doing.
 ///
-/// It logs under "tor.network": the setting's changes, and Tor started or stopped for them.
+/// It logs under "tor.network": the switch's changes, and Tor started or stopped for them. The Tor route logs under
+/// "tor.route" and the switchable route under "api.route".
 public actor PrivateNetwork {
     /// The Tor client: watch its state to show how Tor is doing.
     public nonisolated let client: any TorClient
-    /// The sessions traffic goes on.
-    public nonisolated let sessions: TorSessions
-    private let policy: RoutingPolicy
-    private let setting: Setting
+    /// The route requests and sockets take: through Tor while the switch is on, directly while it's off.
+    public nonisolated let route: any NetworkRoute
+    private let isPrivate: @Sendable () async -> Bool
     private let log: Log
+    /// The switch as last applied; nil before the first time.
+    private var appliedSwitch: Bool?
+    /// The last change asked for: the next one waits for it, so the client follows the switch in order.
+    private var lastChange: Task<Void, Never>?
 
-    /// Creates the wiring. Tor doesn't start until ``start()``.
+    /// Creates the wiring. Tor doesn't start until ``apply()``.
     ///
     /// - Parameters:
-    ///   - client: The Tor client to run while the policy needs it.
-    ///   - policy: When traffic goes through Tor, and what happens when Tor can't carry it.
-    ///   - isAddressHidden: Whether the person has asked to hide their network address, at first.
-    ///   - isolationKey: Keeps the Tor session's traffic on circuits of its own (see ``TorSessions``); nil by default.
-    ///   - configure: Adjusts each session's configuration before it's made (see ``TorSessions``).
-    ///   - log: Where it logs, under "tor.network"; the client takes its own, and the sessions write under
-    ///     "tor.sessions".
+    ///   - client: The Tor client to run while the switch is on.
+    ///   - direct: The route while the switch is off; a `DirectRoute` by default.
+    ///   - isolationKey: Keeps the Tor route's traffic on circuits of its own (see ``TorRoute``); nil by default.
+    ///   - configure: Adjusts each Tor session's configuration before the route sets its proxy (see ``TorRoute``).
+    ///   - isPrivate: Reads the switch from the app's own store, for every request and every ``apply()``.
+    ///   - log: Where it logs, under "tor.network"; the routes it makes write under "tor.route" and "api.route".
     public init(
         client: some TorClient,
-        policy: RoutingPolicy = RoutingPolicy(),
-        isAddressHidden: Bool,
+        direct: some NetworkRoute = DirectRoute(),
         isolationKey: String? = nil,
         configure: @escaping @Sendable (URLSessionConfiguration) -> Void = { _ in },
+        isPrivate: @escaping @Sendable () async -> Bool,
         log: Log = .disabled
     ) {
-        let setting = Setting(isAddressHidden)
         self.client = client
-        self.policy = policy
-        self.setting = setting
-        sessions = TorSessions(
-            client: client,
-            policy: policy,
-            isAddressHidden: { setting.isAddressHidden },
-            isolationKey: isolationKey,
-            configure: configure,
+        self.isPrivate = isPrivate
+        route = SwitchableRoute(
+            direct: direct,
+            private: TorRoute(client: client, isolationKey: isolationKey, configure: configure, log: log),
+            isPrivate: isPrivate,
             log: log
         )
         var log = log
@@ -65,70 +65,50 @@ public actor PrivateNetwork {
         self.log = log
     }
 
-    /// Whether the person has asked to hide their network address.
-    public nonisolated var isAddressHidden: Bool {
-        setting.isAddressHidden
-    }
-
-    /// Starts Tor if the policy needs it now, or stops it if it doesn't: call it once the app is running.
-    public func start() async {
-        await apply()
-    }
-
-    /// Records whether the person has asked to hide their network address, and starts or stops Tor to match.
+    /// Reads the switch, and starts Tor while it's on or stops it while it's off. Call it once the app runs, and
+    /// after every change of the switch.
     ///
-    /// - Parameter isHidden: Whether the address is hidden now.
-    public func setAddressHidden(_ isHidden: Bool) async {
-        guard setting.exchange(isHidden) != isHidden else {
-            log.debug("The address setting didn't change")
-            return
-        }
-        log.notice("Address hiding turned \(public: isHidden ? "on" : "off")")
-        await apply()
+    /// Calls take effect in the order they're made, each reading the switch when its turn comes, so the client ends
+    /// up as the switch was last read. While the switch is on, it also starts a client that has failed again.
+    public func apply() async {
+        await inOrder { await $0.applySwitch() }
     }
 
-    /// Stops Tor, as when the app no longer needs the network.
+    /// Stops Tor whatever the switch says, as when the app no longer needs the network. The next ``apply()`` follows
+    /// the switch again.
     public func stop() async {
-        log.info("Stopping Tor, as asked")
-        await client.stop()
+        await inOrder { network in
+            network.log.info("Stopping Tor, as asked")
+            await network.client.stop()
+        }
     }
 
-    /// The session to send the next request or open the next socket on, and the path it takes.
-    ///
-    /// - Throws: What ``TorSessions/session()`` throws.
-    public func session() async throws(TorError) -> RoutedSession {
-        try await sessions.session()
+    /// Runs `change` once every change asked for before it has finished.
+    private func inOrder(_ change: @escaping @Sendable (isolated PrivateNetwork) async -> Void) async {
+        let previous = lastChange
+        let task = Task {
+            await previous?.value
+            await change(self)
+        }
+        lastChange = task
+        await task.value
     }
 
-    /// Starts or stops Tor to match the policy and the setting.
-    private func apply() async {
-        if policy.usesTor(isAddressHidden: setting.isAddressHidden) {
-            log.info("Starting Tor, as the policy uses it now")
+    /// Starts or stops Tor to match the switch as it is now.
+    private func applySwitch() async {
+        let isOn = await isPrivate()
+        if appliedSwitch != isOn {
+            appliedSwitch = isOn
+            log.notice("The private switch is \(public: isOn ? "on" : "off")")
+        } else {
+            log.debug("The private switch didn't change")
+        }
+        if isOn {
+            log.info("Starting Tor, as the switch is on")
             await client.start()
         } else {
-            log.info("Stopping Tor, as the policy doesn't use it now")
+            log.info("Stopping Tor, as the switch is off")
             await client.stop()
-        }
-    }
-
-    /// The address setting, read by the sessions for every request.
-    private final class Setting: Sendable {
-        private let value: Mutex<Bool>
-
-        init(_ isAddressHidden: Bool) {
-            value = Mutex(isAddressHidden)
-        }
-
-        var isAddressHidden: Bool {
-            value.withLock { $0 }
-        }
-
-        /// Keeps `isAddressHidden` and gives back what was kept before.
-        func exchange(_ isAddressHidden: Bool) -> Bool {
-            value.withLock { kept in
-                defer { kept = isAddressHidden }
-                return kept
-            }
         }
     }
 }

@@ -2,8 +2,8 @@ import NamusKitCore
 
 /// Why a Tor client can't carry the app's traffic.
 ///
-/// A client reports these in ``TorState/failed(_:)``, and ``TorClient/route()`` throws them. None of them is a reason
-/// to send the traffic another way without asking: see ``RoutingPolicy``.
+/// A client reports these in ``TorState/failed(_:)``, and ``TorClient/proxy()`` throws them. None of them lets traffic
+/// go another way: a ``TorRoute`` turns each into `APIError.routeUnavailable` and sends nothing.
 public enum TorError: Error, Sendable, Hashable {
     /// The client is off: it was never started, or it was stopped.
     case notRunning
@@ -15,7 +15,7 @@ public enum TorError: Error, Sendable, Hashable {
     case bootstrapTimedOut
     /// The engine's run ended on its own, and the client restarted it as many times as its policy allows.
     case engineExited
-    /// The task waiting for the route was cancelled.
+    /// The task waiting for the proxy was cancelled.
     case cancelled
 }
 

@@ -48,4 +48,24 @@ struct StateBroadcastTests {
         #expect(await iterator?.next() == 1)
         #expect(await iterator?.next() == nil)
     }
+
+    @Test func aWaitForWatchersReturnsOnceThatManyStreamsAreOpen() async {
+        let broadcast = StateBroadcast(1)
+        let first = broadcast.makeStream()
+        await broadcast.waitForWatchers(count: 1)
+        let waiting = Task { await broadcast.waitForWatchers(count: 2) }
+        let second = broadcast.makeStream()
+        await waiting.value
+        #expect(broadcast.watcherCount == 2)
+        _ = (first, second)
+    }
+
+    @Test func aDroppedStreamIsNoLongerCounted() {
+        let broadcast = StateBroadcast(1)
+        var stream: AsyncStream<Int>? = broadcast.makeStream()
+        #expect(broadcast.watcherCount == 1)
+        stream = nil
+        #expect(stream == nil)
+        #expect(broadcast.watcherCount == 0)
+    }
 }

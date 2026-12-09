@@ -6,8 +6,11 @@ import NamusKitTesting
 /// The directory tests give a client: a path that a log must never carry.
 let testDataDirectory = URL(filePath: "/private/var/tests/alice-tor-state", directoryHint: .isDirectory)
 
-/// A route on a port no log must carry.
-let testRoute = TorRoute(proxy: .loopback(port: 39_051))
+/// A proxy on a port no log must carry.
+let testProxy = SOCKSProxy(checkedHost: "127.0.0.1", port: 39_051)
+
+/// Another proxy, on another port no log must carry, for a proxy that moves.
+let movedProxy = SOCKSProxy(checkedHost: "127.0.0.1", port: 39_052)
 
 /// Returns the first state of `client` that `isWanted` accepts, waiting for it.
 @discardableResult
@@ -37,9 +40,11 @@ struct ClientHarness {
     let engine = ScriptedTorEngine()
     let clock = ManualClock()
     let sink = InMemoryLogSink()
+    let policy: BootstrapPolicy
     let client: EmbeddedTorClient
 
     init(policy: BootstrapPolicy = BootstrapPolicy(), socksPort: UInt16 = 0) {
+        self.policy = policy
         client = EmbeddedTorClient(
             engine: engine,
             dataDirectory: testDataDirectory,
@@ -50,11 +55,16 @@ struct ClientHarness {
         )
     }
 
-    /// Starts the client and brings it to ready on `testRoute`.
+    /// Starts the client and brings it to ready on `testProxy`.
     func startReady() async {
         await client.start()
-        engine.finishBootstrap(port: testRoute.proxy.port)
-        await tick(clock, by: .seconds(1))
-        await waitForState(of: client, .ready(testRoute))
+        engine.finishBootstrap(on: testProxy)
+        await tick(clock, by: policy.checkInterval)
+        await waitForState(of: client, .ready(testProxy))
+    }
+
+    /// Moves the clock on to a ready client's next check.
+    func tickReadyCheck() async {
+        await tick(clock, by: policy.readyCheckInterval)
     }
 }

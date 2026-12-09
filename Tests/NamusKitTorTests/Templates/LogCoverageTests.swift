@@ -5,10 +5,9 @@ import NamusKitTesting
 import Synchronization
 import Testing
 
-/// Every operation in this kit that starts or stops Tor, changes state, decides (a timeout, a restart, a path, a
-/// refusal, a fallback, a session made or reused) or fails writes to the log it's given: at the level docs/KITS.md
-/// sets, under its part's category, and never with the proxy's address or port, the data directory, a host, or an
-/// isolation key.
+/// Every operation in this kit that starts or stops Tor, changes state, decides (a timeout, a restart, a refusal, a
+/// session made or reused) or fails writes to the log it's given: at the level docs/KITS.md sets, under its part's
+/// category, and never with the proxy's address or port, the data directory, a host, or an isolation key.
 ///
 /// The tests drive the template, so they sit with the templates.
 @Suite(.timeLimit(.minutes(1)))
@@ -24,9 +23,9 @@ struct LogCoverageTests {
         harness.engine.progress(to: 40)
         await tick(harness.clock, by: .seconds(1))
         await waitForState(of: harness.client, .starting(progress: 0.4))
-        harness.engine.finishBootstrap(port: testRoute.proxy.port)
+        harness.engine.finishBootstrap(on: testProxy)
         await tick(harness.clock, by: .seconds(1))
-        await waitForState(of: harness.client, .ready(testRoute))
+        await waitForState(of: harness.client, .ready(testProxy))
         await harness.client.start()
         await harness.client.stop()
         await harness.client.stop()
@@ -63,9 +62,9 @@ struct LogCoverageTests {
         await tick(harness.clock, by: .seconds(5))
         await waitForState(of: harness.client, .failed(.bootstrapTimedOut))
         await harness.client.start()
-        harness.engine.finishBootstrap(port: testRoute.proxy.port)
+        harness.engine.finishBootstrap(on: testProxy)
         await tick(harness.clock, by: .seconds(5))
-        await waitForState(of: harness.client, .ready(testRoute))
+        await waitForState(of: harness.client, .ready(testProxy))
         await harness.client.stop()
 
         expectEntry(
@@ -90,9 +89,9 @@ struct LogCoverageTests {
         await tick(harness.clock, by: .seconds(5))
         await tick(harness.clock, by: .seconds(5))
         await waitForState(of: harness.client, .failed(.bootstrapTimedOut))
-        harness.engine.finishBootstrap(port: testRoute.proxy.port)
+        harness.engine.finishBootstrap(on: testProxy)
         await tick(harness.clock, by: .seconds(5))
-        await waitForState(of: harness.client, .ready(testRoute))
+        await waitForState(of: harness.client, .ready(testProxy))
         await harness.client.stop()
 
         expectEntry(harness.sink, .notice, "tor", ", after its timeout")
@@ -115,7 +114,7 @@ struct LogCoverageTests {
     }
 
     @Test func aClientLogsRestartsAndGivingUp() async {
-        let harness = ClientHarness(policy: BootstrapPolicy(restartLimit: 2, restartDelay: .seconds(2)))
+        let harness = ClientHarness(policy: BootstrapPolicy(maximumRestarts: 2, initialRestartDelay: .seconds(2)))
         await harness.client.start()
         harness.engine.exit()
         await tick(harness.clock, by: .seconds(1))
@@ -150,14 +149,14 @@ struct LogCoverageTests {
     @Test func aClientLogsAProxyThatMovesOrCloses() async {
         let harness = ClientHarness()
         await harness.startReady()
-        harness.engine.listen(on: 39_052)
-        await tick(harness.clock, by: .seconds(1))
-        await waitForState(of: harness.client) { $0.route?.proxy.port == 39_052 }
+        harness.engine.listen(on: movedProxy)
+        await harness.tickReadyCheck()
+        await waitForState(of: harness.client, .ready(movedProxy))
         harness.engine.listen(on: nil)
-        await tick(harness.clock, by: .seconds(1))
+        await harness.tickReadyCheck()
         await waitForState(of: harness.client) { !$0.isReady }
 
-        expectEntry(harness.sink, .notice, "tor", "The proxy moved; the route changed")
+        expectEntry(harness.sink, .notice, "tor", "The proxy moved")
         expectEntry(harness.sink, .warning, "tor", "The proxy stopped accepting connections; waiting for it again")
         expectNothingPersonal(harness.sink)
     }
@@ -183,100 +182,49 @@ struct LogCoverageTests {
         expectNothingPersonal(harness.sink)
     }
 
-    // MARK: The sessions
-
-    @Test func sessionsLogThePathAndEachSession() async throws {
-        let sink = InMemoryLogSink()
-        let setting = Flag(false)
-        let client = InMemoryTorClient(state: .ready(testRoute))
-        let sessions = TorSessions(
-            client: client,
-            isAddressHidden: { setting.isOn },
-            isolationKey: "alice-account",
-            log: Log(category: "test", sink: sink, minimumLevel: .debug)
+    @Test func aClientLogsAStopThatWaitsForAnEarlierOne() async {
+        let sink = SignallingLogSink()
+        let memory = InMemoryLogSink()
+        let engine = ScriptedTorEngine()
+        let client = EmbeddedTorClient(
+            engine: engine,
+            dataDirectory: testDataDirectory,
+            clock: ManualClock(),
+            log: Log(category: "test", sink: FanOutLogSink([sink, memory]), minimumLevel: .debug)
         )
-        _ = try await sessions.session()
-        _ = try await sessions.session()
-        setting.isOn = true
-        _ = try await sessions.session()
-        _ = try await sessions.session()
-        client.move(to: .ready(TorRoute(proxy: .loopback(port: 39_052))))
-        _ = try await sessions.session()
+        engine.holdStarts()
+        let starting = Task { await client.start() }
+        await engine.waitForCalls(count: 1)
+        let firstStop = Task { await client.stop() }
+        await waitForState(of: client, .off)
+        let secondStop = Task { await client.stop() }
+        await sink.waitForEntry(containing: "Already off; waiting for the engine's last call")
+        engine.releaseStarts()
+        await starting.value
+        await firstStop.value
+        await secondStop.value
 
-        expectEntry(sink, .notice, "tor.sessions", "Traffic goes directly, as the policy doesn't use Tor now")
-        expectEntry(sink, .debug, "tor.sessions", "Made the direct session")
-        expectEntry(sink, .debug, "tor.sessions", "Reused the direct session")
-        expectEntry(sink, .notice, "tor.sessions", "Traffic goes through Tor")
-        expectEntry(sink, .debug, "tor.sessions", "Made a Tor session")
-        expectEntry(sink, .debug, "tor.sessions", "Reused the Tor session")
-        expectEntry(sink, .debug, "tor.sessions", "The route changed; the old Tor session finishes its tasks")
-        expectNothingPersonal(sink)
+        expectEntry(memory, .debug, "tor", "Already off; waiting for the engine's last call")
+        expectNothingPersonal(memory)
     }
 
-    @Test func sessionsLogRefusalsFallbacksAndCancelledWaits() async {
+    @Test func aClientLogsItsReleaseWhileRunning() async {
         let sink = InMemoryLogSink()
-        let log = Log(category: "test", sink: sink, minimumLevel: .debug)
-        let refusing = TorSessions(
-            client: InMemoryTorClient(state: .failed(.bootstrapTimedOut)),
-            isAddressHidden: { true },
-            log: log
-        )
-        _ = try? await refusing.session()
-        let fallingBack = TorSessions(
-            client: InMemoryTorClient(state: .failed(.engineExited)),
-            policy: RoutingPolicy(onFailure: .useDirectRoute),
-            isAddressHidden: { true },
-            log: log
-        )
-        _ = try? await fallingBack.session()
-        let waiting = TorSessions(
-            client: InMemoryTorClient(state: .starting(progress: 0)),
-            isAddressHidden: { true },
-            log: log
-        )
-        let cancelled = Task { try await waiting.session() }
-        cancelled.cancel()
-        _ = try? await cancelled.value
-
-        expectEntry(
-            sink,
-            .error,
-            "tor.sessions",
-            "Tor can't carry the traffic: TorError.bootstrapTimedOut; refused, nothing goes directly"
-        )
-        expectEntry(
-            sink,
-            .warning,
-            "tor.sessions",
-            """
-            Tor can't carry the traffic: TorError.engineExited; it goes directly, as the policy allows, revealing the \
-            device's address
-            """
-        )
-        expectEntry(sink, .debug, "tor.sessions", "The wait for Tor was cancelled")
-        expectNothingPersonal(sink)
-    }
-
-    // MARK: The template
-
-    @Test func aPrivateNetworkLogsTheSettingAndWhatItDoesForIt() async {
-        let sink = InMemoryLogSink()
-        let network = PrivateNetwork(
-            client: InMemoryTorClient(),
-            isAddressHidden: false,
-            isolationKey: "alice-account",
+        let engine = ScriptedTorEngine()
+        let clock = ManualClock()
+        var client: EmbeddedTorClient? = EmbeddedTorClient(
+            engine: engine,
+            dataDirectory: testDataDirectory,
+            clock: clock,
             log: Log(category: "test", sink: sink, minimumLevel: .debug)
         )
-        await network.start()
-        await network.setAddressHidden(true)
-        await network.setAddressHidden(true)
-        await network.stop()
+        await client?.start()
+        await clock.waitForSleepers(count: 1)
+        client = nil
+        await engine.waitForCalls(count: 2)
 
-        expectEntry(sink, .info, "tor.network", "Stopping Tor, as the policy doesn't use it now")
-        expectEntry(sink, .notice, "tor.network", "Address hiding turned on")
-        expectEntry(sink, .info, "tor.network", "Starting Tor, as the policy uses it now")
-        expectEntry(sink, .debug, "tor.network", "The address setting didn't change")
-        expectEntry(sink, .info, "tor.network", "Stopping Tor, as asked")
+        #expect(client == nil)
+        expectEntry(sink, .notice, "tor", "Released while starting; stopping the engine")
         expectNothingPersonal(sink)
     }
 }

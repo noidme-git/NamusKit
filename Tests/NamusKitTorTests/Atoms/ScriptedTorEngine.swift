@@ -11,7 +11,7 @@ final class ScriptedTorEngine: TorEngine {
     }
 
     private struct State {
-        var status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, socksPort: nil)
+        var status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil)
         var calls: [Call] = []
         var startErrors: [TorError] = []
         var heldStarts: [CheckedContinuation<Void, Never>] = []
@@ -34,7 +34,7 @@ final class ScriptedTorEngine: TorEngine {
             if !state.startErrors.isEmpty {
                 return state.startErrors.removeFirst()
             }
-            state.status = TorEngineStatus(isRunning: true, bootstrapPercent: 0, socksPort: nil)
+            state.status = TorEngineStatus(isRunning: true, bootstrapPercent: 0, proxy: nil)
             return nil
         }
         if let error {
@@ -48,7 +48,7 @@ final class ScriptedTorEngine: TorEngine {
 
     func stop() async {
         record(.stop)
-        state.withLock { $0.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, socksPort: nil) }
+        state.withLock { $0.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil) }
     }
 
     // MARK: What the test reads
@@ -79,22 +79,22 @@ final class ScriptedTorEngine: TorEngine {
         state.withLock { $0.status.bootstrapPercent = percent }
     }
 
-    /// Finishes the bootstrap, with the proxy listening on `port`.
-    func finishBootstrap(port: UInt16) {
+    /// Finishes the bootstrap, with the proxy listening at `proxy`.
+    func finishBootstrap(on proxy: SOCKSProxy) {
         state.withLock { state in
             state.status.bootstrapPercent = 100
-            state.status.socksPort = port
+            state.status.proxy = proxy
         }
     }
 
-    /// Moves the proxy to `port`, or closes it with nil.
-    func listen(on port: UInt16?) {
-        state.withLock { $0.status.socksPort = port }
+    /// Moves the proxy to `proxy`, or closes it with nil.
+    func listen(on proxy: SOCKSProxy?) {
+        state.withLock { $0.status.proxy = proxy }
     }
 
     /// Ends the engine's run on its own, as a crash or a failed bootstrap does.
     func exit() {
-        state.withLock { $0.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, socksPort: nil) }
+        state.withLock { $0.status = TorEngineStatus(isRunning: false, bootstrapPercent: 0, proxy: nil) }
     }
 
     /// Makes the next starts fail with `errors`, one each.

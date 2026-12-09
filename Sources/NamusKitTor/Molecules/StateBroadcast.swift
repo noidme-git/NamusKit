@@ -10,6 +10,8 @@ final class StateBroadcast<Value: Sendable & Equatable>: Sendable {
         var value: Value
         var watchers: [UInt64: AsyncStream<Value>.Continuation] = [:]
         var lastID: UInt64 = 0
+        /// The tasks waiting for a number of streams, and the number each waits for.
+        var watcherWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     }
 
     /// How many values a stream keeps for a reader that falls behind: older ones are dropped, the newest kept.
@@ -22,8 +24,11 @@ final class StateBroadcast<Value: Sendable & Equatable>: Sendable {
     }
 
     deinit {
-        let watchers = storage.withLock { Array($0.watchers.values) }
+        let (watchers, waiters) = storage.withLock { storage in
+            (Array(storage.watchers.values), storage.watcherWaiters.map(\.continuation))
+        }
         watchers.forEach { $0.finish() }
+        waiters.forEach { $0.resume() }
     }
 
     /// The current value.
@@ -44,6 +49,26 @@ final class StateBroadcast<Value: Sendable & Equatable>: Sendable {
         }
     }
 
+    /// How many streams are open now.
+    var watcherCount: Int {
+        storage.withLock { $0.watchers.count }
+    }
+
+    /// Returns once at least `count` streams are open, so a test knows a reader is waiting before it changes the
+    /// value.
+    func waitForWatchers(count: Int) async {
+        await withCheckedContinuation { continuation in
+            let isDone = storage.withLock { storage in
+                guard storage.watchers.count < count else { return true }
+                storage.watcherWaiters.append((count, continuation))
+                return false
+            }
+            if isDone {
+                continuation.resume()
+            }
+        }
+    }
+
     /// A stream of the current value and each change after it, until it's dropped.
     func makeStream() -> AsyncStream<Value> {
         let (stream, continuation) = AsyncStream.makeStream(
@@ -59,10 +84,15 @@ final class StateBroadcast<Value: Sendable & Equatable>: Sendable {
                 _ = storage.watchers.removeValue(forKey: id)
             }
         }
-        storage.withLock { storage in
+        let ready = storage.withLock { storage in
             continuation.yield(storage.value)
             storage.watchers[id] = continuation
+            let count = storage.watchers.count
+            let ready = storage.watcherWaiters.filter { $0.count <= count }.map(\.continuation)
+            storage.watcherWaiters.removeAll { $0.count <= count }
+            return ready
         }
+        ready.forEach { $0.resume() }
         return stream
     }
 }
