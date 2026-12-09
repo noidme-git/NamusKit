@@ -1,7 +1,7 @@
 # ``NamusKitCore``
 
-The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe, and
-diagnostics.
+The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe,
+diagnostics, and a stopwatch on an injected clock.
 
 ## Overview
 
@@ -21,6 +21,8 @@ app's defaults or the disk.
 - **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
   past its time limit, and at the next launch runs again only the steps that hadn't finished.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
+- **Time.** ``Stopwatch`` reads an injected clock as the time since it started, so code can keep, compare and wait
+  for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand.
 
 ## Getting started
 
@@ -131,6 +133,10 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 - ``FileStore``
 - ``DiskFileStore``
 - ``InMemoryFileStore``
+
+### Time
+
+- ``Stopwatch``
 
 ### Composing an app
 

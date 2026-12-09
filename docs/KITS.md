@@ -24,7 +24,7 @@ it provides doubles for, and nothing imports Testing except test targets.
 
 | # | Kit (product) | Layer | What it gives an app | Wave |
 |---|---|---|---|---|
-| 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics | 1 |
+| 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics, a stopwatch on an injected clock (`Stopwatch`) | 1 |
 | 2 | NamusKitWire | Base | encoding: binary fields and framing, TLV records, versioned formats, strict and canonical JSON, base64url and hex | 1 |
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
