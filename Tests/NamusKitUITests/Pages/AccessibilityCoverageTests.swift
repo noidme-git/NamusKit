@@ -97,7 +97,7 @@ struct AccessibilityCoverageTests {
     @Test("Every sample, as drawn, applies what its reading says: each label's source, traits and tap area")
     func everySampleAppliesItsReading() {
         for sample in ComponentSample.allCases {
-            let applied = AppliedAccessibilityReading.values(in: ComponentSampleView(sample: sample))
+            let applied = AppliedAccessibilityReading.values(in: Self.drawn(sample))
                 .map(AccessibilityStructure.init)
             for expected in Self.reading(of: sample).applied.map(AccessibilityStructure.init) {
                 #expect(applied.contains(expected), "\(sample) doesn't apply \(expected); it applies \(applied)")
@@ -117,9 +117,9 @@ struct AccessibilityCoverageTests {
         }
     }
 
-    /// An icon button, as the gallery's are.
-    private static var iconButton: IconButton {
-        IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {}
+    /// An icon button named `name`, as the gallery's are.
+    private static func iconButton(_ name: String) -> IconButton {
+        IconButton(Text(verbatim: name), systemImage: "square.and.arrow.up") {}
     }
 
     /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
@@ -135,8 +135,10 @@ struct AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the base components' samples.
     static func baseReading(of sample: BaseSample) -> Reading {
         switch sample {
-        case .avatar, .avatarSymbol:
+        case .avatar:
             .element(AvatarLook.accessibility(name: "Ada Lovelace"))
+        case .avatarSymbol:
+            .element(AvatarLook.accessibility(name: "Design team"))
         case .avatarWithoutName:
             .hidden(AvatarLook.accessibility(name: ""))
         case .badgeCount, .badgeMuted:
@@ -155,9 +157,14 @@ struct AccessibilityCoverageTests {
             .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
-        case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
-             .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
-            .control(name: iconButton.accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonBorderless, .iconButtonFloating:
+            .control(name: iconButton("Share").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonPrimary, .iconButtonWithTokens:
+            .control(name: iconButton("Add").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonSecondaryDestructive, .iconButtonOverMedia:
+            .control(name: iconButton("Delete").accessibility, target: ButtonChromeLook.labelAccessibility)
+        case .iconButtonFloatingDisabled:
+            .control(name: iconButton("Close").accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)
         case .banner, .bannerPlain:
@@ -193,8 +200,10 @@ struct AccessibilityCoverageTests {
             .element(PriceText.accessibility)
         case .originalPriceText, .originalPriceTextCaption:
             .element(OriginalPriceText.accessibility)
-        case .countText, .countTextCompact, .countTextNoun:
+        case .countText, .countTextCompact:
             .element(CountText.accessibility(1_204, noun: nil))
+        case .countTextNoun:
+            .element(CountText.accessibility(14) { _ in Text(verbatim: "bids") })
         case .countdown:
             countdown(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
@@ -223,8 +232,10 @@ struct AccessibilityCoverageTests {
             .hidden(IndicatorDot.accessibility)
         case .selectionMarkSingle, .selectionMarkMultiple:
             .hidden(SelectionMark.accessibility)
-        case .verificationBadge, .verificationBadgeCaptioned:
+        case .verificationBadge:
             .element(VerificationKind.photo.badgeAccessibility)
+        case .verificationBadgeCaptioned:
+            .element(VerificationKind.purchase.badgeAccessibility)
         case .stepMarker, .stepMarkerPlain:
             .hidden(StepMarker.accessibility)
         case .stepConnector, .stepConnectorVertical:
@@ -239,48 +250,6 @@ struct AccessibilityCoverageTests {
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
         case .cardSurfaceButton, .cardSurfaceButtonDisabled:
             .system("A card button is read as the system reads a button: one element, by its content")
-        }
-    }
-
-    /// What VoiceOver gets from one of the controls' samples.
-    static func controlReading(of sample: ControlSample) -> Reading {
-        switch sample {
-        case .legibilityScrim:
-            .hidden(LegibilityScrimLook.accessibility)
-        case .concealed, .concealedText:
-            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Visible once you accept")))
-        case .flowStack, .flowStackCentered:
-            .addsNothing("A flow only lays out its views, which read themselves in order")
-        case .sliderThumb:
-            .controlPart(SliderThumbLook.accessibility)
-        case .filledTrack, .slider:
-            .hidden(TrackLook.accessibility)
-        case .swatch, .swatchDisabled, .swatchPattern:
-            .controlPart(Swatch<Color>.accessibility)
-        case .symbolToggle, .symbolToggleDisabled:
-            .control(name: SymbolToggleLook.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
-        case .capacityGauge, .ringGauge:
-            .element(GaugeLook.accessibility(value: 0.6))
-        case .codeCharacterBox:
-            .hidden(CodeCharacterBoxLook.accessibility)
-        case .segmentedRing, .segmentedRingDifferentiated:
-            .hidden(SegmentedRingLook.accessibility)
-        case .ringProgress:
-            .element(RingProgressLook.accessibility(fraction: 0.4))
-        case .ringProgressIndeterminate:
-            .element(RingProgressLook.accessibility(fraction: nil))
-        case .ringProgressDisabled:
-            .element(RingProgressLook.accessibility(fraction: 0.6))
-        case .selectionMarkToggle:
-            .control(
-                name: SelectionMarkToggleLook.accessibility(isOn: true),
-                target: ButtonChromeLook.labelAccessibility
-            )
-        case .selectionMarkToggleDisabled:
-            .control(
-                name: SelectionMarkToggleLook.accessibility(isOn: false),
-                target: ButtonChromeLook.labelAccessibility
-            )
         }
     }
     // swiftlint:enable cyclomatic_complexity

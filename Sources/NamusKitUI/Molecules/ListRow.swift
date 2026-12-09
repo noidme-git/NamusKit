@@ -12,10 +12,19 @@ import SwiftUI
 /// ListRow("Version", trailing: { Text(appVersion) })
 /// ```
 ///
-/// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing.
-/// VoiceOver reads it as one element: the title, the subtitle, then the trailing content. The leading content is
-/// treated as decoration, since the title already names the row. At accessibility text sizes the trailing content
-/// moves under the title, where it has room.
+/// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing, and
+/// keeps the smallest of it above and below its content, so the marks Devanagari, Tamil and Telugu draw above and below
+/// the line stay inside the row when its words fill it.
+/// VoiceOver reads it as one element. The row asks for the title, the subtitle and the trailing content first, then
+/// what the leading content says, so the row's name comes first and a state after it, as in "Family, Muted": it gives
+/// the leading content a lower sort priority within the row. That's the intended order, not a proven one: the tests
+/// check the priority the row applies, but SwiftUI on the Mac builds no accessibility tree for a view off screen, so
+/// they can't read the combined label it makes, and need an app on a device for that. An ``Avatar`` at the leading edge
+/// is skipped, since the title already says its name, and so is an ``Icon`` without a name, which is decoration;
+/// anything else there is read, such as an icon named for a state ("Muted", "Pinned"). That includes a bare
+/// `Image(systemName:)`, which VoiceOver reads by its symbol's name, such as "bell slash": give the leading slot an
+/// ``Icon`` named for what it means, or one without a name where it's decoration. At accessibility text sizes the
+/// trailing content moves under the title, where it has room.
 ///
 /// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
 /// label, as in `Toggle(isOn: $isOn) { ListRow("Wi-Fi") }`.
@@ -95,6 +104,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         let layout = theme.sideBySideLayout(spacing: spacing.medium, stackedSpacing: spacing.xSmall)
         HStack(spacing: spacing.medium) {
             leading
+                .environment(\.avatarsNamedAround, true)
                 .viewAccessibility(Self.leadingAccessibility)
             layout {
                 VStack(alignment: .leading, spacing: spacing.xxSmall) {
@@ -109,17 +119,20 @@ public struct ListRow<Leading: View, Trailing: View>: View {
                 trailing
             }
         }
+        .padding(.vertical, spacing.xxSmall)
         .frame(minHeight: theme.density.minimumRowHeight)
         .viewAccessibility(Self.accessibility)
     }
 
-    /// What VoiceOver hears of a row: one element, its title, subtitle and trailing content in turn.
+    /// What VoiceOver hears of a row: one element, its leading content where it says something the title doesn't,
+    /// then its title, subtitle and trailing content in turn.
     nonisolated static var accessibility: ViewAccessibility {
         ViewAccessibility(element: .combined)
     }
 
-    /// What VoiceOver hears of the leading content: nothing, since an avatar or a symbol there repeats the title.
+    /// What VoiceOver hears of the leading content: what it says, asked for after the row's words, which name the row,
+    /// by a lower sort priority within the row's one element.
     nonisolated static var leadingAccessibility: ViewAccessibility {
-        .hidden
+        ViewAccessibility(sortPriority: -1)
     }
 }
