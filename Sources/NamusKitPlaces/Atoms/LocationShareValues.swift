@@ -6,6 +6,9 @@ extension LocationShare {
     /// Updates are numbered from the share's first sequence number, one more for each, the end included, so the
     /// receiving side can drop one that arrives after a newer one. Each carries the date the share ends by itself, so
     /// the receiving side can stop showing it then even if the end never arrives.
+    ///
+    /// An update encodes to a flat, versioned form that any platform can read, whatever the encoder's settings
+    /// (``formatVersion``): see `LocationShare+UpdateCoding.swift`.
     public struct Update: Sendable, Hashable, Codable {
         /// The update's place in the share: one more than the update before it.
         public var sequence: Int
@@ -32,7 +35,7 @@ extension LocationShare {
     }
 
     /// What a share's update says.
-    public enum Content: Sendable, Hashable, Codable {
+    public enum Content: Sendable, Hashable {
         /// Where the person is, as precise as the share's precision allows.
         case location(Location)
         /// The share is over, and why.

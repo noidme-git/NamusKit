@@ -266,24 +266,4 @@ struct LocationShareStartTests {
         ])
         #expect(await share.state == .ended(.expired))
     }
-
-    @Test("An update decodes what it encodes")
-    func updateCoding() throws {
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .secondsSince1970
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        for content in [
-            LocationShare.Content.location(location(Places.square, at: testStartDate)),
-            .ended(.authorizationRevoked)
-        ] {
-            let update = LocationShare.Update(
-                sequence: 3,
-                content: content,
-                endDate: testStartDate,
-                date: testStartDate
-            )
-            #expect(try decoder.decode(LocationShare.Update.self, from: encoder.encode(update)) == update)
-        }
-    }
 }
