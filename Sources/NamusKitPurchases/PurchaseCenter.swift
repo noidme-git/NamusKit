@@ -31,9 +31,10 @@ import NamusKitCore
 /// - **Handled, then finished.** Each verified purchase goes to the `handle` closure as a ``PurchaseEvent`` before
 ///   the marketplace is told it's finished: ``PurchaseEvent/purchased(_:)`` when bought or renewed, and
 ///   ``PurchaseEvent/revoked(_:)`` when refunded or revoked. When `handle` throws, the purchase stays unfinished and
-///   is handled again at the next ``start()`` or ``restore()``. Each event goes to `handle` once while this object
-///   lives, even when the marketplace reports the purchase twice at once; over the app's life it can go again, as
-///   after a crash between handling and finishing it, so key what `handle` does by ``Purchase/id``.
+///   is handled again at the next ``start()`` or ``restore()``, or when the marketplace reports it again, even if
+///   that comes while the failing attempt is still running. Once `handle` succeeds, the event isn't sent again while
+///   this object lives, even when the marketplace reports the purchase twice at once; over the app's life it can go
+///   again, as after a crash between handling and finishing it, so key what `handle` does by ``Purchase/id``.
 /// - **Listening starts once.** ``start()`` listens for purchases that arrive outside a call to
 ///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device; calling it again does
 ///   nothing until ``stop()``.
@@ -285,12 +286,14 @@ public actor PurchaseCenter {
     }
 
     /// Sends a verified purchase's event to `handle`, then finishes it. A purchase whose event is being handled now
-    /// waits for that to end; one whose event was already handled is skipped.
+    /// waits for that to end, and tries again when it ended unhandled; one whose event was already handled is
+    /// skipped.
     private func handleAndFinish(_ purchase: Purchase) async {
         let key = EventKey(purchase)
-        if let running = handling[key] {
+        // An attempt that fails leaves the event for the next report, and this report may be that one: a restore
+        // that arrives while `handle` is throwing must not end without its own attempt.
+        while let running = handling[key] {
             await running.value
-            return
         }
         guard !handled.contains(key) else { return }
         // A task of its own, so a second report of the purchase can wait for it, and a caller's cancellation can't
@@ -298,10 +301,12 @@ public actor PurchaseCenter {
         let running = Task { await self.runHandling(purchase, key: key) }
         handling[key] = running
         await running.value
-        handling[key] = nil
     }
 
+    /// Handles and finishes one event, then clears its entry in `handling` before the task ends, so whoever waited
+    /// for it finds either the event handled or nothing running, never an attempt that has already ended.
     private func runHandling(_ purchase: Purchase, key: EventKey) async {
+        defer { handling[key] = nil }
         if let event = PurchaseEvent(purchase) {
             do {
                 try await handle(event)
