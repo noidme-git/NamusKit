@@ -210,13 +210,9 @@ struct SearchIndexFileTests {
     @Test func aDamagedFileIsReplacedWithAnEmptyIndex() async throws {
         try await withStore { store in
             try store.save(Data(repeating: 0x41, count: 4_096), to: "index.sqlite")
-            let sink = InMemoryLogSink()
-            let index = SearchIndex(
-                storage: .file(path: "index.sqlite", files: store),
-                log: Log(category: "search", sink: sink, minimumLevel: .notice, now: { start })
-            )
+            // What the index logs about the damaged file is LogCoverageTests' to check.
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             await #expect(throws: SearchError.unreadableIndex) { try await index.results(for: "gate") }
-            #expect(sink.entries.map(\.level) == [.warning])
             #expect(try await index.count() == 0)
             try await index.save(message("a", "the gate"))
             #expect(try await index.ids(for: "gate") == ["a"])
