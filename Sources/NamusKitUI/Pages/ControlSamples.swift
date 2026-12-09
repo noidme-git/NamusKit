@@ -121,7 +121,7 @@ struct ControlSampleView: View {
                 Gauge(value: 0.67) {
                     Text(verbatim: "5 stars")
                 } currentValueLabel: {
-                    Text(verbatim: "812")
+                    Text(verbatim: "67%")
                 }
                 .gaugeStyle(.capacity)
                 Gauge(value: 0.85) {

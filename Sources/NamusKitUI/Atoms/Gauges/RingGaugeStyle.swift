@@ -22,7 +22,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the gauge as one element: its label, and its value as a whole percentage, rounded down so it says
-/// "100 percent" only when it's full. It writes nothing to the log; the view that sets its value writes the change.
+/// "100 percent" only when it's full. It doesn't read the current value's label, so give one that says the same
+/// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
+/// to the log; the view that sets its value writes the change.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
 
