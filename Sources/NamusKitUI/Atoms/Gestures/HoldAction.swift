@@ -27,9 +27,11 @@ extension View {
     ///     }
     /// ```
     ///
-    /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, `label`, among the view's actions,
-    /// and VoiceOver's hint says "Actions available", so someone whose double tap does nothing hears where the action
-    /// is: choosing it there is the deliberate step that holding is for touch, so a plain double tap doesn't act.
+    /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, `label`, among the view's actions:
+    /// choosing it there is the deliberate step that holding is for touch, so a plain double tap doesn't act. VoiceOver
+    /// already says a view has actions; its hint, "Choose it from the actions; a double tap does nothing", says the
+    /// rest. With Voice Control, people say "Show actions" and then the action's name, as for any view with actions;
+    /// saying "Tap" and the view's label does nothing, so name the view for what it does.
     /// Choosing it runs the action at once, as completing the hold does; it shows no confirmation of its own. Where an
     /// action must be confirmed in words first, that's the job of the control built on this modifier, such as a
     /// hold-to-confirm button, which asks before it acts. Name what it does, never the gesture: not "Hold to send", and
@@ -256,25 +258,27 @@ enum HoldLook {
     }
 
     /// The action offered by name, `label`, in place of the hold, while the view is enabled, which tells the action
-    /// it came from there, with a hint that says actions are available; the view keeps its own label, and takes taps
+    /// it came from there, with a hint that says to choose it there; the view keeps its own label, and takes taps
     /// over the minimum area. Activating the view, as a double tap does, isn't the action: choosing it by name is the
     /// deliberate step, and it runs at once, with no confirmation of its own.
     static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
         ViewAccessibility(
-            hint: isEnabled ? .kit(actionsAvailable) : nil,
+            hint: isEnabled ? .kit(chooseFromActions) : nil,
             actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [],
             minimumHitSide: HitArea.minimumSize
         )
     }
 
-    /// The hint that tells VoiceOver users the action is among the view's actions, since a double tap doesn't act.
-    static var actionsAvailable: LocalizedStringResource {
+    /// The hint that tells VoiceOver users to choose the action from the view's actions, since a double tap doesn't
+    /// act. VoiceOver says the view has actions itself, so the hint doesn't repeat it.
+    static var chooseFromActions: LocalizedStringResource {
         LocalizedStringResource(
-            "Actions available",
+            "Choose it from the actions; a double tap does nothing",
             bundle: #bundle,
             comment: """
-                VoiceOver's hint on a control people press and hold: what holding does is offered among its \
-                actions, which VoiceOver lists when you swipe up or down, since a double tap doesn't act.
+                VoiceOver's hint on a control people press and hold, read after VoiceOver says it has actions: what \
+                holding does is offered among its actions, which VoiceOver lists when you swipe up or down, and a \
+                double tap on the control deliberately does nothing. "It" is that action.
                 """
         )
     }
