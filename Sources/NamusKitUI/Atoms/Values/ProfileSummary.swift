@@ -18,7 +18,9 @@ import SwiftUI
 ///         .concealed(id: "second", preview: nil)
 ///     ],
 ///     verifications: [.photo],
-///     isOnline: true
+///     highlights: [Highlight(Text("Profile created by her father"), systemImage: "person.2")],
+///     distance: Measurement(value: 3, unit: .kilometers),
+///     presence: .recentlyActive
 /// )
 /// ```
 public struct ProfileSummary: Sendable, Equatable, Identifiable {
@@ -57,8 +59,14 @@ public struct ProfileSummary: Sendable, Equatable, Identifiable {
     public var tags: [Text]
     /// Labelled details, such as height or education, in order.
     public var facts: [Fact]
-    /// Whether the person is online now.
-    public var isOnline: Bool
+    /// Short highlights about the profile, such as who manages it, "Liked you" or "New here", in order.
+    public var highlights: [Highlight]
+    /// How far away the person is; nil to show no distance. The app passes no more than the person viewing may know:
+    /// the kit's views show it in whole units with a floor, but an exact distance on the phone can still be worked
+    /// back to a place.
+    public var distance: Measurement<UnitLength>?
+    /// Whether the person is around, in the words a conversation uses too.
+    public var presence: Presence
 
     /// Creates a profile summary.
     ///
@@ -71,7 +79,9 @@ public struct ProfileSummary: Sendable, Equatable, Identifiable {
     ///   - verifications: What has been checked about the person; none by default.
     ///   - tags: Short words about the person; none by default.
     ///   - facts: Labelled details; none by default.
-    ///   - isOnline: Whether the person is online now; false by default.
+    ///   - highlights: Short highlights about the profile; none by default.
+    ///   - distance: How far away the person is; none by default.
+    ///   - presence: Whether the person is around; nothing shown by default.
     public init(
         id: String,
         name: String,
@@ -81,7 +91,9 @@ public struct ProfileSummary: Sendable, Equatable, Identifiable {
         verifications: [VerificationKind] = [],
         tags: [Text] = [],
         facts: [Fact] = [],
-        isOnline: Bool = false
+        highlights: [Highlight] = [],
+        distance: Measurement<UnitLength>? = nil,
+        presence: Presence = .hidden
     ) {
         self.id = id
         self.name = name
@@ -91,6 +103,8 @@ public struct ProfileSummary: Sendable, Equatable, Identifiable {
         self.verifications = verifications
         self.tags = tags
         self.facts = facts
-        self.isOnline = isOnline
+        self.highlights = highlights
+        self.distance = distance
+        self.presence = presence
     }
 }

@@ -1,7 +1,7 @@
 # Values
 
-Pass the kit's views the data they show as plain values: prices, ratings, images, steps, facts, filters, products
-and profiles.
+Pass the kit's views the data they show as plain values: prices, ratings, images, steps, facts, filters, products,
+profiles, conversations, calls, links and places.
 
 ## Overview
 
@@ -16,7 +16,10 @@ and no pricing, ranking or matching rules of its own.
 Words people read are `Text`, as the components' own further words are, so an app passes its localised wording,
 formatted values (`Text(date, style: .relative)`) and its data shown as it is (`Text(verbatim: product.name)`) the
 same way. A field is a `String` only where the kit works with its characters: a profile's ``ProfileSummary/name``,
-which it makes initials from, a ``PostalAddress``, which a form edits, and a ``Promotion/code``, which people copy.
+a conversation's ``ThreadSummary/title`` and a call's ``CallSummary/name``, which it makes initials from, a
+``PostalAddress``, which a form edits, a ``Promotion/code``, which people copy, and a reaction's emoji, which it keys
+the reaction by. Someone else's words, such as a message, a link's title or a question, are passed with
+`Text(verbatim:)`, so they're never looked up as a key in a string table.
 An address carries its country as an ISO 3166-1 code, ``PostalAddress/countryCode``, kept in upper case as a price's
 currency code is, so the views can follow that country's conventions.
 
@@ -24,7 +27,40 @@ Values shown in lists or acted on are `Identifiable` by an identifier the app ch
 redacted, so a list never keys its rows by position: a profile's ``ProfileSummary/Photo`` keeps its identifier whether
 it's visible or concealed, and a ``VerificationKind`` is identified by a fixed identifier for the kit's own kinds and
 by the app's for its custom ones. Words shown together in one place, such as a profile's tags or a delivery's notes,
-are arrays of `Text` in the order they're shown.
+are arrays of `Text` in the order they're shown, and a short highlight on a card, a product's "Bestseller" or a
+profile's "Liked you", is one ``Highlight`` for both.
+
+### Conversations and calls
+
+A list of conversations takes one ``ThreadSummary`` for each row, and a list of calls one ``CallSummary``: plain
+`Equatable` values the app makes again when anything in them changes, presence and composing included, so one
+person typing redraws one row, not the list. A ``Presence`` says whether someone is around in the same words on a
+profile, a conversation's title and a row. A sent item's marks show its ``DeliveryStatus``; its bubble joins its
+neighbours by its ``RunPosition``, which the app works out from what breaks a run. Under an item, the app passes its
+tallies as ``ReactionSummary`` and ``PollOption`` values; above a reply, a ``QuoteSummary``; and a ``ContentKind``
+names any item with an icon and a word. A clip's player shows its ``PlaybackState``, and a file on its way its
+``TransferState``.
+
+Some of these ideas have a value in a domain kit too, under another name, so an app that imports both never meets two
+types with one name; the app maps one into the other, and NamusKitUI imports neither:
+
+| Domain kit | Its value | NamusKitUI's |
+|---|---|---|
+| NamusKitSync | `DeliveryState` | ``DeliveryStatus``: `queued` and `sending` are pending, `accepted` is sent |
+| NamusKitMessaging | `ConversationSummary` | ``ThreadSummary`` |
+| NamusKitMessaging | `Reaction`, one per person | ``ReactionSummary``, one per emoji, with a count |
+| NamusKitMedia | `MediaKind` | ``ContentKind`` |
+| NamusKitCalls | `Call`, once it has ended | ``CallSummary``, with the same direction and `hasVideo`; its outcome comes from the call's `connectedDate` and `CallEndReason`, as ``CallSummary`` maps them: connected is answered, and an incoming call nobody answered is missed, an outgoing one unanswered |
+| NamusKitNotifications | `NotificationAuthorization` | ``PermissionStatus``: `provisional` is limited |
+
+### Links
+
+A link in someone else's words opens only through a ``LinkDestination``: only `http` and `https` with a host make one,
+and it names the host a browser would really reach, in lower case and in its "xn--" form when it's written in another
+alphabet, an IPv4 address as its dotted quad however it's written, and never a user name before an "@". Its
+``LinkDestination/displayString`` is plain ASCII, so no right-to-left mark can reorder it, and its cut never splits an
+escape. A ``LinkSummary`` is a link's preview as the app built it; the host it shows always comes from its
+destination, never from the page.
 
 ### Money
 
@@ -55,10 +91,11 @@ WindowGroup {
 Some values carry the rules of an honest interface in their shape. ``ProductSummary`` has no default for
 ``ProductSummary/isSponsored``, so no paid placement goes unlabelled by accident. ``StockStatus`` and
 ``AuctionState`` show only the counts and dates the app passes in, and an auction the app's server closed has ended
-whatever the phone's clock says. A ``ProfileSummary/Photo`` or a ``Fact`` the person may not see yet is concealed by
-the app, and a concealed value can't hold what it hides: the photo, or the fact's value, stays off the phone until
-it's allowed. A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when
-they change.
+whatever the phone's clock says. A ``Quota`` and a ``TimeSlot`` show only the allowance and the availability the app
+counted, and a ``Highlight`` only what the app says is true. A ``ProfileSummary/Photo`` or a ``Fact`` the person may
+not see yet is concealed by the app, and a concealed value can't hold what it hides: the photo, or the fact's value,
+stays off the phone until it's allowed. A distance, on a profile or a place, is only as exact as the app makes it.
+A ``FilterSelection`` keeps only choices that fit the facets the app shows, and fits them again when they change.
 
 ## Topics
 
@@ -89,12 +126,40 @@ they change.
 ### Products
 
 - ``ProductSummary``
+- ``Highlight``
 - ``StockStatus``
 - ``DeliveryEstimate``
 - ``PostalAddress``
 - ``AuctionState``
+- ``QuestionSummary``
+- ``TimeSlot``
 
 ### Profiles
 
 - ``ProfileSummary``
 - ``VerificationKind``
+- ``Presence``
+- ``Quota``
+
+### Conversations
+
+- ``ThreadSummary``
+- ``DeliveryStatus``
+- ``RunPosition``
+- ``QuoteSummary``
+- ``ReactionSummary``
+- ``PollOption``
+- ``ContentKind``
+
+### Calls and media
+
+- ``CallSummary``
+- ``PlaybackState``
+- ``TransferState``
+
+### Links and places
+
+- ``LinkDestination``
+- ``LinkSummary``
+- ``PlaceSummary``
+- ``PermissionStatus``
