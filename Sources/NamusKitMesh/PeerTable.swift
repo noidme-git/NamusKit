@@ -8,11 +8,13 @@ import NamusKitIdentity
 /// device holds, and an old announce arriving late can't move a peer back to an ID it left. An ID a peer leaves stays
 /// its own for a while, so packets it sent just before it changed are still known as its.
 ///
-/// The table holds at most `capacity` peers, and shares that room fairly among the links announces come over: hop
-/// counts are the announcer's word, and identities cost nothing to make, so one device in range could otherwise fill
-/// the table with peers that look closer than every real one. When it's full, a new peer is refused when its own link
-/// already holds its share, the capacity divided by the open links, of the peers that aren't protected. Otherwise it
-/// takes the place of a peer from the link that holds the most: the one heard longest ago, the farthest among equals.
+/// The table holds at most `capacity` peers, and shares that room fairly among the neighbours announces come through:
+/// hop counts are the announcer's word, and identities cost nothing to make, so one device in range could otherwise
+/// fill the table with peers that look closer than every real one. A peer counts against the neighbour at the other
+/// end of the link its announce came over, so a device linked twice, as Bluetooth devices often are, still has one
+/// share. When the table is full, a new peer is refused when its neighbour already holds its share, the capacity
+/// divided by the neighbours, of the peers not linked directly. Otherwise it takes the place of a peer from the
+/// neighbour holding the most: the one heard longest ago, the farthest among equals.
 struct PeerTable: Sendable {
     struct Record: Sendable, Hashable {
         var identity: PublicIdentity
@@ -26,7 +28,8 @@ struct PeerTable: Sendable {
         var lastHeard: Duration
         /// The latest announce's timestamp, in milliseconds since 1970.
         var announcedAt: UInt64
-        /// The link the announce that set ``hopCount`` came over, which the peer counts against when room is shared.
+        /// The link the announce that set ``hopCount`` came over: the peer counts against the neighbour at its other
+        /// end when room is shared.
         var ingress: Mesh.LinkID
     }
 
@@ -34,14 +37,6 @@ struct PeerTable: Sendable {
     struct Route: Sendable, Hashable {
         var link: Mesh.LinkID
         var hopCount: Int
-    }
-
-    /// The device's links as they stand when an announce is taken.
-    struct Neighborhood: Sendable {
-        /// How many links are open; each has an equal share of the room.
-        var openLinkCount: Int
-        /// The peers linked directly, which are never removed to make room and don't count against any link.
-        var protected: Set<Fingerprint>
     }
 
     enum Outcome: Sendable, Hashable {
@@ -91,7 +86,8 @@ struct PeerTable: Sendable {
         return retiredID.fingerprint
     }
 
-    /// Takes a checked announce that came by `route`.
+    /// Takes a checked announce that came by `route`. The peers linked directly in `neighborhood` are never removed to
+    /// make room, and don't count against any neighbour's share.
     mutating func accept(
         _ content: AnnounceContent,
         timestamp: UInt64,
@@ -172,13 +168,13 @@ struct PeerTable: Sendable {
         at now: Duration
     ) -> Bool {
         guard records.count >= capacity else { return true }
-        let byLink = Dictionary(
-            grouping: records.values.filter { !neighborhood.protected.contains($0.identity.fingerprint) },
-            by: \.ingress
+        let byNeighbor = Dictionary(
+            grouping: records.values.filter { !neighborhood.peers.contains($0.identity.fingerprint) },
+            by: { neighborhood.neighbor(over: $0.ingress) }
         )
-        let share = max(1, capacity / max(1, neighborhood.openLinkCount))
-        guard byLink[link, default: []].count < share else { return false }
-        let evicted = byLink.values
+        let share = max(1, capacity / max(1, neighborhood.count))
+        guard byNeighbor[neighborhood.neighbor(over: link), default: []].count < share else { return false }
+        let evicted = byNeighbor.values
             .compactMap { peers in peers.max(by: Self.staysLonger).map { (count: peers.count, peer: $0) } }
             .max { lhs, rhs in
                 lhs.count != rhs.count ? lhs.count < rhs.count : Self.staysLonger(lhs.peer, rhs.peer)

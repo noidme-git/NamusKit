@@ -146,6 +146,19 @@ import Testing
             try aliceNode.setAnnouncement(.pattern(count: 513), at: moment())
         }
     }
+
+    @Test func aDeviceLinkedTwiceIsOneNeighbour() {
+        var (aliceNode, bobNode) = linkedPair()
+        // A second link between the two, as when each takes the other Bluetooth role as well.
+        let (aliceSecond, bobSecond) = (Mesh.LinkID.random(), Mesh.LinkID.random())
+        aliceNode.openLink(aliceSecond, maximumDatagramLength: 512, at: moment())
+        bobNode.openLink(bobSecond, maximumDatagramLength: 512, at: moment())
+        exchange(&aliceNode, aliceSecond, &bobNode, bobSecond, at: moment())
+        bobNode.openLink(Mesh.LinkID.random(), maximumDatagramLength: 512, at: moment())
+        #expect(bobNode.links.count == 3)
+        #expect(bobNode.neighborhood.peers == [alice.fingerprint])
+        #expect(bobNode.neighborCount == 2, "Alice over both her links, and a link that hasn't proved anyone")
+    }
 }
 
 /// How a node changes its peer ID, and how peers follow.

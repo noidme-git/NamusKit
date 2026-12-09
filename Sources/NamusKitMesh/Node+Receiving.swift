@@ -117,14 +117,14 @@ extension Node {
             content,
             timestamp: packet.timestamp,
             route: PeerTable.Route(link: link, hopCount: Int(packet.hopCount) + 1),
-            neighborhood: PeerTable.Neighborhood(openLinkCount: links.count, protected: boundPeers),
+            neighborhood: neighborhood,
             at: now.elapsed
         )
         switch outcome {
         case .stale:
             return
         case .refused:
-            log.notice("Left out a peer: its link holds its share of the peers known")
+            log.notice("Left out a peer: its neighbour holds its share of the peers known")
             return
         case .added, .changed:
             outputs.peersChanged = true

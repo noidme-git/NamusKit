@@ -45,15 +45,20 @@ extension Node {
         }
     }
 
+    /// The devices linked to this one, as its open links stand.
+    var neighborhood: Neighborhood {
+        Neighborhood(links: links.mapValues(\.peer))
+    }
+
     /// The identities linked directly to this device.
     var boundPeers: Set<Fingerprint> {
-        Set(links.values.compactMap(\.peer))
+        neighborhood.peers
     }
 
     /// How many devices this one is linked to: one for each identity bound to a link, and one for each link not
     /// bound yet.
     var neighborCount: Int {
-        boundPeers.count + links.values.filter { $0.peer == nil }.count
+        neighborhood.count
     }
 
     func orderedLinkIDs() -> [Mesh.LinkID] {
