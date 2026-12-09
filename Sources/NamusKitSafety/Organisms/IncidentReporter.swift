@@ -69,6 +69,8 @@ final class IncidentReporter {
     private var needsLocation = false
     /// Whether the person lets the app have their location, as far as the source has said.
     private var isLocationAllowed = true
+    /// Whether the source stopped giving locations for good.
+    private var haveLocationsEnded = false
 
     /// Creates a reporter, which does nothing until its owner calls ``resume()`` or ``prepare()``.
     ///
@@ -146,6 +148,7 @@ final class IncidentReporter {
         sentLocation = nil
         needsLocation = false
         isLocationAllowed = true
+        haveLocationsEnded = false
         incident = nil
         log.debug("Following the location for an incident about to be raised")
         follow()
@@ -167,7 +170,10 @@ final class IncidentReporter {
             log.debug("Raising \(public: kind.rawValue) \(redacted: id) with the location it has")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else if !isLocationAllowed {
-            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a location: it isn't allowed")
+            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: it isn't allowed")
+            raiseNow(id: id, kind: kind, recipients: recipients)
+        } else if haveLocationsEnded {
+            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: the source has stopped")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else if stopwatch.elapsed >= deadline {
             log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: none came in time")
@@ -345,6 +351,7 @@ final class IncidentReporter {
 
     private func locationsEnded() {
         following = nil
+        haveLocationsEnded = true
         log.notice("The location source stopped giving locations")
         if let pending {
             raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)

@@ -243,8 +243,8 @@ public final class CheckInTimer {
         case .escalated(let due):
             lastCheckInDate = date
             log.info("Checked in after the missed check-in went: sending the all-clear")
-            reporter.end()
             advance(afterCheckInAt: date, answering: due)
+            reporter.end()
         }
     }
 
