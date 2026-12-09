@@ -1,0 +1,247 @@
+import SwiftUI
+
+/// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it,
+/// which is also the name Voice Control answers to, and, for a control, the least area it takes taps over.
+///
+/// The one seam between the kit's views and VoiceOver, as a view's events are between it and the log. Each view works
+/// out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, the one place the
+/// kit's accessibility modifiers are written. Its words are ``Words``, kept as what they're made of, so a test reads
+/// them in any language without a screen reader. The tests check the value each view works out, and, through
+/// ``AppliedAccessibility``, that the view drawn applies it, as they check what the view writes to the log.
+///
+/// ```swift
+/// static func accessibility(for status: DeliveryStatus) -> ViewAccessibility {
+///     ViewAccessibility(element: .ignoringParts, label: .words(.kit(status.spokenName)))
+/// }
+///
+/// var body: some View {
+///     mark.viewAccessibility(Self.accessibility(for: status))
+/// }
+/// ```
+struct ViewAccessibility: Equatable, Sendable {
+    /// Words VoiceOver reads, kept as what they're made of, so a test can read them in any language.
+    enum Words: Equatable, Sendable {
+        /// The kit's own words, from its String Catalog, with any values in them written in the reader's locale.
+        case kit(LocalizedStringResource)
+        /// Words as a `Text`, read as they are: the app's own, or the kit's around the app's, such as a count and
+        /// the noun the app gave for it.
+        case given(Text)
+        /// Characters read one at a time, such as a code's digits.
+        case characters(String)
+        /// A value written by its format style in the reader's locale: a count, a percentage, an amount, a length of
+        /// time or a date. Make one with ``formatted(_:format:)``.
+        case formatted(FormattedValue)
+
+        /// `value` written by `style` in the reader's locale, such as "4 minutes, 32 seconds", "67%", "499.50 Indian
+        /// rupees" or "Friday, 4 December 2026 at 2:05 PM".
+        static func formatted<Style: FormatStyle & Sendable>(_ value: Style.FormatInput, format style: Style) -> Words
+        where Style.FormatInput: Hashable & Sendable, Style.FormatOutput == String {
+            .formatted(FormattedValue(value, format: style))
+        }
+
+        /// The words as a `Text`, in `locale`: the kit's words looked up in its String Catalog for that locale, and a
+        /// value written as that locale writes it.
+        func text(in locale: Locale) -> Text {
+            switch self {
+            case .kit(var resource):
+                resource.locale = locale
+                return Text(resource)
+            case .given(let text):
+                return text
+            case .characters(let characters):
+                return Text(verbatim: characters).speechSpellsOutCharacters()
+            case .formatted(let formatted):
+                return Text(verbatim: formatted.string(in: locale))
+            }
+        }
+    }
+
+    /// A value and the format style that writes it, compared by both.
+    struct FormattedValue: Equatable, Sendable {
+        private let value: any Hashable & Sendable
+        private let style: any Hashable & Sendable
+        private let write: @Sendable (Locale) -> String
+
+        /// `value`, written by `style`.
+        init<Style: FormatStyle & Sendable>(_ value: Style.FormatInput, format style: Style)
+        where Style.FormatInput: Hashable & Sendable, Style.FormatOutput == String {
+            self.value = value
+            self.style = style
+            write = { style.locale($0).format(value) }
+        }
+
+        /// The value as `locale` writes it.
+        func string(in locale: Locale) -> String {
+            write(locale)
+        }
+
+        /// Whether two are the same value written by the same style.
+        static func == (lhs: FormattedValue, rhs: FormattedValue) -> Bool {
+            AnyHashable(lhs.value) == AnyHashable(rhs.value) && AnyHashable(lhs.style) == AnyHashable(rhs.style)
+        }
+    }
+
+    /// Where the label VoiceOver reads comes from.
+    enum Label: Equatable, Sendable {
+        /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
+        case own
+        /// These words, in place of the view's own.
+        case words(Words)
+        /// The label a style is given in its configuration, such as a toggle's or a gauge's, which the style reads in.
+        case configuration
+
+        /// The words given in place of the view's own; nil where the label is the view's or the configuration's.
+        var words: Words? {
+            if case .words(let words) = self { words } else { nil }
+        }
+    }
+
+    /// How the view's parts make up what VoiceOver reads.
+    enum Element: Equatable, Sendable {
+        /// As SwiftUI makes them: the view's parts, each read on its own.
+        case asDrawn
+        /// One element, whose label joins its parts' labels.
+        case combined
+        /// One element, read only by the label given here, its parts left out.
+        case ignoringParts
+        /// A group whose parts keep their own labels and traits.
+        case container
+    }
+
+    /// Whether VoiceOver skips the view: decoration, or a part that the view around it reads.
+    var isHidden = false
+    /// How the view's parts make up what VoiceOver reads.
+    var element = Element.asDrawn
+    /// What VoiceOver reads first: what the view is.
+    var label = Label.own
+    /// What VoiceOver reads after the label: the view's value, such as a percentage or the time left; nil for none.
+    var value: Words?
+    /// What VoiceOver says the view does when it's activated; nil for none.
+    var hint: Words?
+    /// The traits VoiceOver hears besides the view's own, such as selected, or a toggle.
+    var traits: AccessibilityTraits = []
+    /// For a control, the least it takes taps over in each direction, ``HitArea/minimumSize``; nil for a view people
+    /// don't act on, which takes taps only where it draws.
+    var minimumHitSide: CGFloat?
+    /// Whether a long press at the largest text sizes shows the view large, for a view that doesn't grow with the
+    /// text, as a tab bar's items don't.
+    var showsLargeContentViewer = false
+
+    /// Decoration, or a part the view around it reads: VoiceOver skips it.
+    static let hidden = ViewAccessibility(isHidden: true)
+
+    /// The label of a control whose label and traits are the system control's own, such as a button in one of the
+    /// kit's styles: VoiceOver reads it as the system does, and it takes taps over at least ``HitArea/minimumSize``.
+    /// Give it to what a `Button` shows, its label, which is where SwiftUI looks for the area it takes taps over.
+    static let control = ViewAccessibility(minimumHitSide: HitArea.minimumSize)
+
+    /// A part people act on through a control around it, such as a swatch in a picker's button or a slider's thumb:
+    /// VoiceOver skips it, since the control names it, and it takes taps over at least ``HitArea/minimumSize``.
+    static let controlPart = ViewAccessibility(isHidden: true, minimumHitSide: HitArea.minimumSize)
+
+    /// A `Button` drawn as a toggle by one of the kit's toggle styles: read by `label`, as a toggle, and as selected
+    /// while it's on. Its label takes taps as a ``control`` does.
+    static func toggle(isOn: Bool, label: Label = .own) -> ViewAccessibility {
+        ViewAccessibility(label: label, traits: isOn ? [.isToggle, .isSelected] : .isToggle)
+    }
+
+    /// One element read only by `words`, its parts left out, with `traits`: a mark, a symbol or a formatted text that
+    /// says one thing.
+    static func reading(_ words: Words, value: Words? = nil, traits: AccessibilityTraits = []) -> ViewAccessibility {
+        ViewAccessibility(element: .ignoringParts, label: .words(words), value: value, traits: traits)
+    }
+
+    /// Whether people act on the view: it takes taps over a minimum area.
+    var isControl: Bool {
+        minimumHitSide != nil
+    }
+}
+
+/// The ``ViewAccessibility`` values applied in a part of the view tree: each value a view there gave
+/// `viewAccessibility(_:)`, inner views first.
+///
+/// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
+/// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
+/// its label, traits or tap area fails there.
+struct AppliedAccessibility: PreferenceKey {
+    static let defaultValue: [ViewAccessibility] = []
+
+    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
+        value += nextValue()
+    }
+}
+
+extension View {
+    /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
+    /// accessibility.
+    func viewAccessibility(_ accessibility: ViewAccessibility) -> some View {
+        modifier(ViewAccessibilityModifier(accessibility: accessibility, configurationLabel: EmptyView()))
+    }
+
+    /// Gives VoiceOver, Voice Control and touch what `accessibility` says, reading `configurationLabel`, a style's
+    /// label, where its label is ``ViewAccessibility/Label/configuration``.
+    func viewAccessibility(_ accessibility: ViewAccessibility, configurationLabel: some View) -> some View {
+        modifier(ViewAccessibilityModifier(accessibility: accessibility, configurationLabel: configurationLabel))
+    }
+}
+
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its element, label source, tap area
+/// and large content viewer are fixed for each kind of view, so the branches below never change for a view while
+/// it's shown, and it keeps its identity.
+private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
+    let accessibility: ViewAccessibility
+    let configurationLabel: ConfigurationLabel
+
+    @Environment(\.locale) private var locale
+
+    func body(content: Content) -> some View {
+        let accessibility = accessibility
+        let label = accessibility.label.words?.text(in: locale)
+        let value = accessibility.value?.text(in: locale)
+        let hint = accessibility.hint?.text(in: locale)
+        return largeContent(hitArea(labelled(element(content))))
+            .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
+            .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
+            .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
+            .accessibilityAddTraits(accessibility.traits)
+            .accessibilityHidden(accessibility.isHidden)
+            .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
+    }
+
+    @ViewBuilder
+    private func element(_ content: Content) -> some View {
+        switch accessibility.element {
+        case .asDrawn: content
+        case .combined: content.accessibilityElement(children: .combine)
+        case .ignoringParts: content.accessibilityElement(children: .ignore)
+        case .container: content.accessibilityElement(children: .contain)
+        }
+    }
+
+    @ViewBuilder
+    private func labelled(_ content: some View) -> some View {
+        if accessibility.label == .configuration {
+            content.accessibilityLabel { _ in configurationLabel }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private func hitArea(_ content: some View) -> some View {
+        if let side = accessibility.minimumHitSide {
+            content.minimumHitArea(side)
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private func largeContent(_ content: some View) -> some View {
+        if accessibility.showsLargeContentViewer {
+            content.accessibilityShowsLargeContentViewer()
+        } else {
+            content
+        }
+    }
+}

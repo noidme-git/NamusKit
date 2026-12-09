@@ -10,6 +10,12 @@ import SwiftUI
 /// ```swift
 /// StockStatusText(product.stock)
 /// ```
+///
+/// VoiceOver reads its words, which say the status, so its colour adds to them and never stands alone. Don't use it for
+/// where an order is: that's the app's step bar or its own words.
+///
+/// - Made of: the status's words in a text role and its tone's colour.
+/// - Used by: an app's products.
 public struct StockStatusText: View {
     private let status: StockStatus
 

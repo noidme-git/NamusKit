@@ -6,26 +6,30 @@ struct ThemeFamilyTests {
     typealias SurfaceMaterial = Theme.SurfaceMaterial
 
     /// What each family draws for each role, in the order of `SurfaceRole.allCases`: background, card, field, chip,
-    /// bar, floating control, sheet, menu, over media.
+    /// bar, floating control, sheet, menu, over media, outgoing bubble, incoming bubble.
     static let materials: [ThemeFamily: [SurfaceMaterial]] = [
         .glass: [
             .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
-            .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear)
+            .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear),
+            .tinted(.accent), .solid(elevation: 0)
         ],
-        .solid: Array(repeating: .solid(elevation: 0), count: 9),
+        .solid: Array(repeating: .solid(elevation: 0), count: 9) + [.tinted(.accent), .solid(elevation: 0)],
         .elevated: [
             .solid(elevation: 0), .solid(elevation: 1), .solid(elevation: 0), .solid(elevation: 0),
-            .solid(elevation: 2), .solid(elevation: 3), .solid(elevation: 3), .solid(elevation: 4), .solid(elevation: 3)
+            .solid(elevation: 2), .solid(elevation: 3), .solid(elevation: 3), .solid(elevation: 4),
+            .solid(elevation: 3), .tinted(.accent), .solid(elevation: 1)
         ],
         .outlined: [
             .solid(elevation: 0), .clear, .clear, .clear,
-            .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0)
+            .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
+            .solid(elevation: 0), .clear, .clear
         ],
         .immersive: [
             .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
-            .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear)
+            .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear),
+            .tinted(.accent), .solid(elevation: 0)
         ],
-        .highContrast: Array(repeating: .solid(elevation: 0), count: 9)
+        .highContrast: Array(repeating: .solid(elevation: 0), count: 9) + [.tinted(.accent), .solid(elevation: 0)]
     ]
 
     @Test("Each family maps every role to its material", arguments: ThemeFamily.allCases)

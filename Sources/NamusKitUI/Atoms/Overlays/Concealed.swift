@@ -21,11 +21,14 @@ extension View {
     ///     .concealed(!isConnected, label: Text("Shared after you connect"))
     /// ```
     ///
-    /// It only hides what's on the screen. Keep what the person may not see off the device until they may, and
-    /// conceal a placeholder or a blurred preview made on the server meanwhile.
+    /// Don't rely on it to keep anything private: it only hides what's on the screen. Keep what the person may not see
+    /// off the device until they may, and conceal a placeholder or a blurred preview made on the server meanwhile.
     ///
     /// It writes to the log under "ui.concealed", at debug, each time the view is hidden or shown again; never the
     /// label.
+    ///
+    /// - Made of: a blur, an ``Icon`` of a lock and the app's label on the theme's floating-control surface.
+    /// - Used by: an app's photos and details shared only once allowed.
     ///
     /// - Parameters:
     ///   - isConcealed: Whether the view is hidden.
@@ -48,7 +51,7 @@ private struct ConcealedModifier: ViewModifier {
                 effect.blur(radius: ConcealedLook.blurRadius(isConcealed: isConcealed, size: proxy.size))
             }
             .allowsHitTesting(!isConcealed)
-            .accessibilityHidden(isConcealed)
+            .viewAccessibility(ConcealedLook.contentAccessibility(isConcealed: isConcealed))
             .overlay {
                 if isConcealed {
                     ConcealedCover(label: label)
@@ -84,14 +87,12 @@ private struct ConcealedCover: View {
             lock(.neutral)
         }
         .textLook(ConcealedLook.text)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .viewAccessibility(ConcealedLook.coverAccessibility(label: label))
     }
 
-    /// The lock a hidden image's placeholder shows, in `coloring`: the surface's colour on the panel, the colour for
-    /// marks by itself.
+    /// The lock, in `coloring`: the surface's colour on the panel, the colour for marks by itself.
     private func lock(_ coloring: Icon.Coloring) -> some View {
-        Icon(systemImage: ImagePlaceholder.Reason.concealed.systemImage, coloring: coloring)
+        Icon(systemImage: ConcealedLook.symbol, coloring: coloring)
     }
 
     private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -115,8 +116,22 @@ struct ConcealedClip: Shape {
     }
 }
 
-/// What hidden content looks like.
+/// What hidden content looks like, and what VoiceOver hears of it.
 enum ConcealedLook {
+    /// What VoiceOver hears of the content: nothing while it's hidden, never what's hidden; itself once it's shown.
+    static func contentAccessibility(isConcealed: Bool) -> ViewAccessibility {
+        ViewAccessibility(isHidden: isConcealed)
+    }
+
+    /// What VoiceOver hears of the cover over hidden content: one element, the app's label, such as when it will show.
+    static func coverAccessibility(label: Text) -> ViewAccessibility {
+        .reading(.given(label))
+    }
+
+    /// The symbol for anything hidden until the person may see it: a lock. The one place it's decided; a hidden
+    /// image's placeholder shows it too.
+    static let symbol = "lock.fill"
+
     /// The cover's type: the footnote style, semibold, in the colour of what it sits on.
     static let text = TextLook(.footnote, weight: .semibold, coloring: .inherited)
 
@@ -136,9 +151,12 @@ enum ConcealedLook {
 struct ConcealedEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.concealed"
+
     /// Events written to `log`, under the concealed content's category.
     init(log: Log) {
-        self.log = log.component(.concealed)
+        self.log = log.component(Self.category)
     }
 
     /// The content went from hidden or shown to the other.

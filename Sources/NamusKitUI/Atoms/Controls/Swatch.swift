@@ -1,42 +1,51 @@
-import NamusKitCore
 import SwiftUI
 
 /// One colour or pattern something comes in, as a choice in a picker.
 ///
-/// The swatch is the colour, or the pattern's image loaded through the app's ``ImageLoader``, in the shape of the
-/// theme's square controls: a circle where controls are capsules. An edge in the palette's outline colour keeps a
-/// white swatch visible on a white screen. Selected, a ring in the accent's colour surrounds it, with a gap, so
-/// selection shows by shape as well as colour; the ring's room is kept either way, so selecting one doesn't move the
-/// others. Unavailable, such as sold out in that colour, it's struck through, with a halo that keeps the line visible
-/// on any colour. Disabled, as `.disabled(true)` makes it, it fades. Its colour's size follows the control size and
-/// the theme's density, 28 points across at the regular ones; it grows with Dynamic Type, up to half as large again,
-/// and takes taps over at least ``HitArea/minimumSize`` when it's a button's label.
+/// The swatch draws the colour, or the face, it's given, in the shape of the theme's square controls: a circle where
+/// controls are capsules. An edge in the palette's outline colour keeps a white swatch visible on a white screen.
+/// Selected, a ring in the accent's colour surrounds it, with a gap, so selection shows by shape as well as colour; the
+/// ring's room is kept either way, so selecting one doesn't move the others. Unavailable, such as sold out in that
+/// colour, it's struck through, with a halo that keeps the line visible on any colour. Disabled, as `.disabled(true)`
+/// makes it, it fades. Its colour's size follows the control size and the theme's density, 28 points across at the
+/// regular ones; it grows with Dynamic Type, up to half as large again, and takes taps over at least
+/// ``HitArea/minimumSize`` when it's a button's label.
 ///
 /// ```swift
 /// Button { colour = option } label: {
-///     Swatch(option.fill, isSelected: colour == option, isAvailable: option.inStock)
+///     Swatch(option.color, isSelected: colour == option, isAvailable: option.inStock)
 /// }
 /// .accessibilityLabel(option.name)
 /// .accessibilityAddTraits(colour == option ? .isSelected : [])
+///
+/// Swatch(isSelected: pattern == chosen) {
+///     pattern.image.resizable().scaledToFill()
+/// }
 /// ```
 ///
+/// It never loads anything: a pattern's image arrives already loaded, from the view that loads images through the
+/// app's ``ImageLoader``, so a picker shows a pattern's loading and failure its own way. Don't use it as a control by
+/// itself; put it in a `Button`, which names the colour and takes the tap.
+///
 /// VoiceOver skips the swatch: the control around it names the colour and says whether it's selected or unavailable.
-/// A pattern shows the palette's fill until its image loads, and if it can't; its image's loads are written to the log
-/// under "ui.swatch": loaded at debug, failed at warning with the error's summary, and no loader in the environment at
-/// notice. Never the image's reference, as ``ImageLoader`` promises.
-public struct Swatch: View {
-    private let fill: SwatchFill
+/// It only draws, and writes nothing to the log; the picker around it writes the choice.
+///
+/// - Made of: the theme's square-control shape, with a ring, an edge and a strike in the palette's colours.
+/// - Used by: an app's colour and pattern pickers.
+public struct Swatch<Face: View>: View {
+    private let face: Face
     private let isSelected: Bool
     private let isAvailable: Bool
 
-    /// Creates a swatch.
+    /// Creates a swatch that shows `face`, such as a pattern's image, filling the swatch's shape.
     ///
     /// - Parameters:
-    ///   - fill: The colour or the pattern.
     ///   - isSelected: Whether it's the chosen one: ringed in the accent.
     ///   - isAvailable: Whether it can be chosen now; struck through when it can't.
-    public init(_ fill: SwatchFill, isSelected: Bool = false, isAvailable: Bool = true) {
-        self.fill = fill
+    ///   - face: What the swatch shows, already loaded. It's framed to the swatch's size and clipped to its shape, so
+    ///     an image should be resizable and fill.
+    public init(isSelected: Bool = false, isAvailable: Bool = true, @ViewBuilder face: () -> Face) {
+        self.face = face()
         self.isSelected = isSelected
         self.isAvailable = isAvailable
     }
@@ -58,9 +67,10 @@ public struct Swatch: View {
         )
         let look = SwatchLook(isEnabled: isEnabled, in: theme.palette)
         let shape = theme.corners.squareControl
-        let face = shape.inset(by: metrics.ringInset)
+        let faceShape = shape.inset(by: metrics.ringInset)
         ZStack {
-            SwatchFace(fill: fill, pixelSide: metrics.faceSide * displayScale)
+            face
+                .frame(width: metrics.faceSide, height: metrics.faceSide)
                 .overlay {
                     if !isAvailable {
                         SwatchStrike()
@@ -69,8 +79,8 @@ public struct Swatch: View {
                             .stroke(look.strike, lineWidth: metrics.strikeWidth)
                     }
                 }
-                .clipShape(face)
-                .overlay(face.strokeBorder(look.edge, lineWidth: metrics.edgeWidth))
+                .clipShape(faceShape)
+                .overlay(faceShape.strokeBorder(look.edge, lineWidth: metrics.edgeWidth))
                 .opacity(SurfaceContent(role: nil, isEnabled: isEnabled).opacity)
             shape
                 .strokeBorder(look.ring, lineWidth: metrics.ringWidth)
@@ -78,8 +88,25 @@ public struct Swatch: View {
         }
         .frame(width: metrics.side, height: metrics.side)
         .animation(theme.motion.animation(.quick), value: isSelected)
-        .minimumHitArea()
-        .accessibilityHidden(true)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver and touch get from a swatch: VoiceOver skips it, since the button around it names the colour
+    /// and says whether it's chosen, and it takes taps over at least ``HitArea/minimumSize`` as that button's label.
+    nonisolated static var accessibility: ViewAccessibility {
+        .controlPart
+    }
+}
+
+extension Swatch where Face == Color {
+    /// Creates a swatch of one colour.
+    ///
+    /// - Parameters:
+    ///   - color: The colour something comes in.
+    ///   - isSelected: Whether it's the chosen one: ringed in the accent.
+    ///   - isAvailable: Whether it can be chosen now; struck through when it can't.
+    public init(_ color: Color, isSelected: Bool = false, isAvailable: Bool = true) {
+        self.init(isSelected: isSelected, isAvailable: isAvailable) { color }
     }
 }
 
@@ -145,8 +172,9 @@ struct SwatchMetrics: Hashable {
     }
 }
 
-/// A line from the bottom-leading corner to the top-trailing one.
-private struct SwatchStrike: Shape {
+/// A line from the bottom-left corner to the top-right one, as a slash is drawn: the same in either direction of
+/// reading, since it points nowhere.
+struct SwatchStrike: Shape {
     nonisolated func path(in rect: CGRect) -> Path {
         Path { path in
             path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
@@ -155,88 +183,14 @@ private struct SwatchStrike: Shape {
     }
 }
 
-/// The colour, or the pattern's image.
-private struct SwatchFace: View {
-    let fill: SwatchFill
-    let pixelSide: CGFloat
-
-    var body: some View {
-        switch fill {
-        case .color(let color):
-            Rectangle().fill(color)
-        case .image(let reference):
-            SwatchImage(reference: reference, pixelSide: pixelSide)
-        }
-    }
-}
-
-/// A pattern's image, loaded through the app's loader, on the palette's fill until it's there.
-private struct SwatchImage: View {
-    let reference: ImageReference
-    let pixelSide: CGFloat
-
-    @Environment(\.resolvedTheme) private var theme
-    @Environment(\.imageLoader) private var loader
-    @EnvironmentLog private var log
-    @State private var image: Image?
-
-    var body: some View {
-        Rectangle()
-            .fill(theme.palette.fill)
-            .overlay {
-                if let image {
-                    image
-                        .resizable()
-                        .scaledToFill()
-                }
-            }
-            .task(id: reference.id) {
-                image = nil
-                let result = await ImageLoadResult.load(
-                    reference,
-                    pixelSize: CGSize(width: pixelSide, height: pixelSide),
-                    with: loader
-                )
-                image = SwatchEvents(log: log).finished(result)
-            }
-    }
-}
-
-/// What a swatch writes to the log, under "ui.swatch": how its pattern's image load ended, through ``finished(_:)``,
-/// never what the image was.
-struct SwatchEvents {
-    private let log: Log
-
-    /// Events written to `log`, under the swatch's category.
-    init(log: Log) {
-        self.log = log.component(.swatch)
-    }
-
-    /// Writes how loading the pattern's image ended, and returns the image to show, if there's one. A cancelled load
-    /// writes nothing: the swatch went, or asked for another image.
-    func finished(_ result: ImageLoadResult) -> Image? {
-        switch result {
-        case .loaded(let image):
-            log.debug("imageLoaded")
-            return image
-        case .failed(let error):
-            log.warning("imageLoadFailed error=\(error)")
-            return nil
-        case .cancelled:
-            return nil
-        case .noLoader:
-            log.notice("imageLoaderMissing")
-            return nil
-        }
-    }
-}
-
 #Preview("Swatch") {
     ThemesPreview {
-        Swatch(.color(Color(red: 0.11, green: 0.2, blue: 0.45)), isSelected: true)
-        Swatch(.color(.white))
-        Swatch(.color(Color(red: 0.42, green: 0.45, blue: 0.2)), isAvailable: false)
-        Swatch(.color(Color(red: 0.6, green: 0.1, blue: 0.15))).disabled(true)
-        Swatch(.image(ImageReference(id: "pattern")))
+        Swatch(Color(red: 0.11, green: 0.2, blue: 0.45), isSelected: true)
+        Swatch(.white)
+        Swatch(Color(red: 0.42, green: 0.45, blue: 0.2), isAvailable: false)
+        Swatch(Color(red: 0.6, green: 0.1, blue: 0.15)).disabled(true)
+        Swatch(isSelected: true) {
+            LinearGradient(colors: [.indigo, .teal], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
     }
 }

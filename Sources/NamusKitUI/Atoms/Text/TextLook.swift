@@ -84,6 +84,6 @@ private struct TextLookModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(look.font(in: theme.typography))
-            .foregroundStyle(look.color(in: theme.palette).map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
+            .foregroundStyle(orInherited: look.color(in: theme.palette))
     }
 }

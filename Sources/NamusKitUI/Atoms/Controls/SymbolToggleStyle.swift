@@ -23,6 +23,11 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.symbol-toggle": each tap at info, and each change of its value, by a person or by
 /// the app, at debug. Never its label or its symbol.
+///
+/// Don't use it for an action that isn't on or off, such as Share: that's an ``IconButton``.
+///
+/// - Made of: a `Button` labelled by an ``Icon``, filled while on, with the theme's selection haptic.
+/// - Used by: an app's wishlists, bookmarks and shortlists.
 public struct SymbolToggleStyle: ToggleStyle {
     private let systemImage: String
     private let tone: Tone
@@ -56,6 +61,9 @@ struct SymbolToggle: View {
     let systemImage: String
     let tone: Tone
 
+    /// The category its entries carry; a constant, read from anywhere.
+    nonisolated static let category = "ui.symbol-toggle"
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
@@ -64,28 +72,38 @@ struct SymbolToggle: View {
         let isOn = configuration.isOn
         let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
         Button {
-            ToggleEvents(log: log, component: .symbolToggle).toggle(configuration.$isOn)
+            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
-                .symbolVariant(isOn ? .fill : .none)
+                .symbolVariant(SymbolToggleLook.variant(isOn: isOn))
                 .symbolEffect(.bounce, value: isOn)
                 .symbolEffectsRemoved(theme.motion.fadesTransitions)
                 .imageScale(.large)
                 .foregroundStyle(SymbolToggleLook.disabledColor(in: theme.palette))
         }
         .buttonStyle(MarkButtonStyle())
-        .accessibilityLabel { _ in configuration.label }
-        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
+        .viewAccessibility(SymbolToggleLook.accessibility(isOn: isOn), configurationLabel: configuration.label)
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
-            ToggleEvents(log: log, component: .symbolToggle).changed(isOn: isOn)
+            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
     }
 }
 
 /// How a symbol toggle is coloured: the icon's colouring while it's enabled, and the kit's disabled colour, which the
-/// toggle gives what's around the icon, while it isn't.
+/// toggle gives what's around the icon, while it isn't; and what VoiceOver hears of it.
 enum SymbolToggleLook {
+    /// What VoiceOver hears of the toggle: the label it was given, which doesn't show, as a toggle, selected while it's
+    /// on. Voice Control answers to the same label.
+    static func accessibility(isOn: Bool) -> ViewAccessibility {
+        .toggle(isOn: isOn, label: .configuration)
+    }
+
+    /// The symbol's form: filled while on and its outline while off, so the two differ by shape as well as colour.
+    static func variant(isOn: Bool) -> SymbolVariants {
+        isOn ? .fill : .none
+    }
+
     /// The symbol's colouring: the tone's while on, the colour for marks while off, each of which shows on every
     /// surface; while disabled, what's around it, which is ``disabledColor(in:)``.
     static func coloring(isOn: Bool, isEnabled: Bool, tone: Tone) -> Icon.Coloring {
