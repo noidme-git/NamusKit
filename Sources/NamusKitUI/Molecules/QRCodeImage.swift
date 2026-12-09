@@ -24,6 +24,10 @@ import SwiftUI
 /// Don't put a secret in a code people show in public. It writes to the log under "ui.qr-code": at debug when it's
 /// drawn, a warning when the string is too long and an error when drawing fails, each once for each string, and never
 /// the string or its length.
+///
+/// - Made of: a light tile of the code's modules, drawn from the string, in the theme's medium corners, and an
+///   ``ImagePlaceholder`` for a string it can't draw.
+/// - Used by: an app's share and pairing screens.
 public struct QRCodeImage: View {
     private let payload: String
     private let label: Text

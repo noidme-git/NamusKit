@@ -21,6 +21,9 @@ import SwiftUI
 ///
 /// VoiceOver skips the dots: the view around them says who is typing. Don't show them when nobody is; the app knows
 /// when someone stops. They only draw, and write nothing to the log.
+///
+/// - Made of: three dots on one canvas, in the palette's colour for marks, moved by the theme's pulse.
+/// - Used by: an app's typing bubbles, on a ``BubbleShape``.
 public struct TypingDots: View {
     /// Creates the dots.
     public init() {}

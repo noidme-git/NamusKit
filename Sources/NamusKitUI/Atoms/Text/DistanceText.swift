@@ -17,6 +17,9 @@ import SwiftUI
 /// The font and colour are the text's around it; give it a role with `textRole(_:)`. Don't pass a distance the app
 /// may not show: rounding hides the exact figure, not the fact. It only draws, and writes nothing to the log: a
 /// distance is never logged.
+///
+/// - Made of: `Text` formatting the distance in whole units of the locale, rounded down.
+/// - Used by: an app's people and places nearby.
 public struct DistanceText: View {
     private let distance: Measurement<UnitLength>?
     private let floor: Measurement<UnitLength>

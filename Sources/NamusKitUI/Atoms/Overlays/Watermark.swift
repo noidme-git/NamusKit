@@ -19,6 +19,10 @@ extension View {
     /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
     /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
+    /// - Made of: rows of the text in the theme's caption type, in the watermark's ink and edge, on a `Canvas` over
+    ///   the view.
+    /// - Used by: an app's photos and documents shown to one person.
+    ///
     /// - Parameter text: What to mark the view with, such as the viewer's member ID; nil for no mark.
     public func watermark(_ text: Text?) -> some View {
         modifier(WatermarkModifier(text: text))

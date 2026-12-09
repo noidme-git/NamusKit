@@ -19,6 +19,9 @@ import SwiftUI
 ///
 /// Don't use it for a countdown to an end; ``CountdownText`` counts down and says when it ends. It only draws, and
 /// writes nothing to the log: a length is never logged.
+///
+/// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
+/// - Used by: an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent
 

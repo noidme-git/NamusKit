@@ -18,6 +18,9 @@ import SwiftUI
 /// VoiceOver reads the words and skips the icon, which says the same thing. Don't use it for something people tap;
 /// put the label in a button, which gives it a tap area and a press response. It only draws, and writes nothing to
 /// the log.
+///
+/// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
+/// - Used by: an app's message, review and post captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.
     let tone: Tone?

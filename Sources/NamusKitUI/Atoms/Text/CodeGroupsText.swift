@@ -22,6 +22,9 @@ import SwiftUI
 ///
 /// Don't put a secret on screen longer than the person needs it. It only draws, and writes nothing to the log: a
 /// code is never logged.
+///
+/// - Made of: `Text` of each group in a `Grid`, in the body text role with every character one width.
+/// - Used by: an app's safety numbers, pairing codes and recovery codes.
 public struct CodeGroupsText: View {
     private let groups: [String]
     private let maximumGroupsPerRow: Int

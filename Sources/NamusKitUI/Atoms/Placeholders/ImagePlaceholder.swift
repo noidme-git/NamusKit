@@ -25,7 +25,7 @@ import SwiftUI
 ///
 /// - Made of: the theme's card surface and an ``Icon`` of the reason's symbol, fitted to the space, in the palette's
 ///   colour for marks.
-/// - Used by: an app's images while they load, fail or stay hidden.
+/// - Used by: ``QRCodeImage`` for a code it can't draw, and an app's images while they load, fail or stay hidden.
 public struct ImagePlaceholder: View {
     /// Why there's no image.
     public enum Reason: Sendable, Hashable, CaseIterable {

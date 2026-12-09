@@ -21,6 +21,10 @@ import SwiftUI
 /// Show ``DeliveryStatus/read`` only when the recipient shares read receipts. Don't use the mark for anything but
 /// what the person sent; another person's messages have no status to show. It only draws, and writes nothing to the
 /// log: the code that delivers messages logs their delivery.
+///
+/// - Made of: an ``Icon`` of the status's symbol, single or doubled, in the palette's colour for marks, the
+///   accent's once read, or danger's once sending failed.
+/// - Used by: an app's outgoing bubbles and media overlays, beside the time.
 public struct DeliveryMark: View {
     private let status: DeliveryStatus
     private let isOnMedia: Bool
