@@ -15,8 +15,6 @@ import Testing
 ///   runner has one, and a test mustn't remove the runner's own defaults.
 /// - ``DiskFileStore``'s debug line for a protection class set after the write: only for a class the write options
 ///   don't name, which the Mac doesn't apply.
-/// - ``DiskFileStore``'s error for a directory it can't list while removing everything: file permissions don't stop
-///   a test run as root.
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: testSalt)
@@ -180,6 +178,19 @@ struct LogCoverageTests {
         expectEntry(.error, category, "Couldn't remove 1 of 2 items, the first with CoreError.permissionDenied")
         expectEntry(.info, category, "Removed every item: 1")
         expectNothingPersonal(also: [directory.path(percentEncoded: false)])
+    }
+
+    @Test func removingEverythingFromADirectoryItCannotListIsAnError() throws {
+        // A file where the store's directory should be can't be listed, and isn't missing either.
+        let notADirectory = FileManager.default.temporaryDirectory
+            .appending(path: "NamusKitCoreTests-\(UUID().uuidString)", directoryHint: .notDirectory)
+        try Data("alice".utf8).write(to: notADirectory)
+        defer { try? FileManager.default.removeItem(at: notADirectory) }
+        let store = DiskFileStore(directory: notADirectory, log: log)
+        #expect(throws: CoreError.self) { try store.removeAll() }
+
+        expectEntry(.error, "core.disk-files", "Couldn't list the store's directory to remove everything")
+        expectNothingPersonal(also: [notADirectory.path(percentEncoded: false)])
     }
 
     // MARK: The keychain
