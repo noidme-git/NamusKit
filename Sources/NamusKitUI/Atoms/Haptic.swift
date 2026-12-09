@@ -4,10 +4,12 @@ extension View {
     /// Plays the theme's haptic for `event` each time `trigger` changes: what ``Theme/Haptics`` gives the event, or
     /// nothing when the theme's haptics are off. The system's own haptics setting always wins.
     ///
+    /// The kit's selection controls, such as ``ChipToggleStyle``, play the selection haptic themselves. Buttons, as
+    /// the system's do, play none: mark what an action did instead.
+    ///
     /// ```swift
-    /// Toggle("Unread", isOn: $showsUnreadOnly)
-    ///     .toggleStyle(.chip)
-    ///     .haptic(.selection, trigger: showsUnreadOnly)
+    /// Button("Add to List") { list.add(item) }
+    ///     .haptic(.success, trigger: list.count)
     /// ```
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
         modifier(HapticModifier(event: event, trigger: trigger))

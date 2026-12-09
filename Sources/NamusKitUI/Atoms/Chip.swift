@@ -49,7 +49,7 @@ public struct Chip: View {
 }
 
 /// A toggle drawn as a chip: selected, with a checkmark, while it's on. VoiceOver reports it as a toggle, and as
-/// selected while on.
+/// selected while on. Each change of its value plays the theme's selection haptic.
 ///
 /// It writes to the log under "ui.chip": each tap at info, and each change of its value, by a person or by the app,
 /// at debug. Never its label.
@@ -63,16 +63,15 @@ public struct ChipToggleStyle: ToggleStyle {
     }
 }
 
-/// A toggle's chip, and what it writes to the log.
-private struct ChipToggle: View {
+/// A toggle's chip, its haptic, and what it writes to the log.
+struct ChipToggle: View {
     let configuration: ToggleStyleConfiguration
 
     @EnvironmentLog private var log
 
     var body: some View {
         Button {
-            ChipToggleEvents(log: log).toggled(isOn: !configuration.isOn)
-            configuration.isOn.toggle()
+            Self.toggle(configuration.$isOn, events: ChipToggleEvents(log: log))
         } label: {
             ChipChrome(isSelected: configuration.isOn, isInteractive: true, systemImage: nil) {
                 configuration.label
@@ -81,9 +80,16 @@ private struct ChipToggle: View {
         }
         .buttonStyle(ChipPressStyle())
         .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : .isToggle)
+        .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
             ChipToggleEvents(log: log).changed(isOn: isOn)
         }
+    }
+
+    /// What a tap does: writes it to `events`, then turns `isOn` over.
+    static func toggle(_ isOn: Binding<Bool>, events: ChipToggleEvents) {
+        events.toggled(isOn: !isOn.wrappedValue)
+        isOn.wrappedValue.toggle()
     }
 }
 

@@ -16,6 +16,8 @@ import SwiftUI
 /// IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { favourite() }
 /// ```
 ///
+/// Like the system's buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`.
+///
 /// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
 /// or its symbol, which the app chose.
 public struct IconButton: View {
