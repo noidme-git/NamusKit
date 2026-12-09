@@ -83,6 +83,24 @@ extension Outbox {
         let route = transportIndices(for: candidate.reason).filter { index in
             pausedUntil[index].map { $0 <= mark } ?? true
         }
+        switch candidate.reason {
+        case .first:
+            break
+        case .fallback:
+            log.notice("""
+                No receipt for \(redacted: candidate.key.id) for \(redacted: candidate.key.destination) from the \
+                link that took it: falling back to a transport that keeps it
+                """)
+        case .redelivery:
+            log.notice("""
+                No receipt for \(redacted: candidate.key.id) for \(redacted: candidate.key.destination) for long: \
+                sending it once more
+                """)
+        case .resend:
+            log.debug("""
+                Sending \(redacted: candidate.key.id) for \(redacted: candidate.key.destination) again, as asked
+                """)
+        }
         sendTasks[sendID] = Task { [weak self] in
             await self?.attempt(sendID: sendID, candidate: candidate, route: route)
         }
@@ -115,7 +133,7 @@ extension Outbox {
                 report.acceptedBy = index
             case .refused:
                 report.wasRefused = true
-                log.debug("\(public: transportName) refused \(redacted: key.id)")
+                log.warning("\(public: transportName) refused \(redacted: key.id) for \(redacted: key.destination)")
             case .unavailable:
                 report.wasUnavailable = true
                 log.debug("\(public: transportName) couldn't send \(redacted: key.id) now")
@@ -201,7 +219,7 @@ extension Outbox {
             }
             entries[key] = entry
             save(entry)
-            log.debug("\(public: transportNames[index]) accepted \(redacted: key.id) for \(redacted: key.destination)")
+            log.info("\(public: transportNames[index]) accepted \(redacted: key.id) for \(redacted: key.destination)")
             if !wasAccepted {
                 publish(update(key, .accepted))
             }
@@ -228,10 +246,15 @@ extension Outbox {
                 fail(key, .refused)
                 return
             }
-            entry.retryMark = mark + retryDelay(beforeRetry: entry.attempts + entry.missedTries)
+            let delay = retryDelay(beforeRetry: entry.attempts + entry.missedTries)
+            entry.retryMark = mark + delay
             entry.isBackingOffAfterRefusal = true
             entries[key] = entry
             save(entry)
+            log.debug("""
+                Trying \(redacted: key.id) for \(redacted: key.destination) again in \(delay), after \(entry.attempts) \
+                refusal(s)
+                """)
             return
         }
         // No transport could carry it or send it just then, or the try stopped early: wait, and look again.
@@ -244,6 +267,9 @@ extension Outbox {
         }
         if !report.hasSent, !report.isAbandoned {
             log.debug("No transport can carry \(redacted: key.id) for \(redacted: key.destination) now")
+        }
+        if let retryMark = entry.retryMark {
+            log.debug("Trying \(redacted: key.id) for \(redacted: key.destination) again in \(retryMark - mark)")
         }
     }
 
@@ -306,7 +332,7 @@ extension Outbox {
     private func pause(_ index: Int, for retryAfter: Duration?, at mark: Duration) {
         let wait = max(.zero, retryAfter ?? policy.backoff.initialDelay)
         pausedUntil[index] = max(pausedUntil[index] ?? mark, mark + wait)
-        log.notice("\(public: transportNames[index]) is rate limited for \(wait)")
+        log.warning("\(public: transportNames[index]) is rate limited for \(wait)")
     }
 
     /// The wait before retry number `retry` of an item, never shorter than a millisecond, so an item that no
