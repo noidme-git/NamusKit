@@ -78,6 +78,11 @@ Kits ready on `main`:
 - **NamusKitSync** (Network): an outbox that sends each item once over transports tried in order, retries with
   backoff until one accepts it, follows delivery and read receipts through typed delivery states, sends urgent items
   first, picks up after a relaunch from a Core file store, and a filter that drops items received twice.
+- **NamusKitTor** (Network): a private route through Tor for the API kit's clients and the Realtime kit's sockets,
+  with no Tor code of its own: a Tor library built separately plugs in through a small engine seam, and a client
+  starts it, follows its bootstrap under a policy (a timeout, restarts with backoff) and reports its state as a value
+  and a stream. Its route waits while Tor starts and fails rather than go directly while Tor can't carry traffic; a
+  ready-made wiring starts and stops Tor as the app's private switch changes. An in-memory client stands in for tests.
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.
