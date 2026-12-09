@@ -74,9 +74,12 @@ public struct VerificationBadge: View {
 struct VerificationBadgeEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.verification-badge"
+
     /// Events written to `log`, under the badge's category.
     init(log: Log) {
-        self.log = log.component(.verificationBadge)
+        self.log = log.component(Self.category)
     }
 
     /// A person tapped the badge to learn what was checked: the kit's name of its own kinds, and only the redacted

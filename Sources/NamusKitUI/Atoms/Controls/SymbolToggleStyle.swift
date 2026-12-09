@@ -56,6 +56,9 @@ struct SymbolToggle: View {
     let systemImage: String
     let tone: Tone
 
+    /// The category its entries carry; a constant, read from anywhere.
+    nonisolated static let category = "ui.symbol-toggle"
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
@@ -64,7 +67,7 @@ struct SymbolToggle: View {
         let isOn = configuration.isOn
         let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
         Button {
-            ToggleEvents(log: log, component: .symbolToggle).toggle(configuration.$isOn)
+            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
                 .symbolVariant(isOn ? .fill : .none)
@@ -78,7 +81,7 @@ struct SymbolToggle: View {
         .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
-            ToggleEvents(log: log, component: .symbolToggle).changed(isOn: isOn)
+            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
     }
 }

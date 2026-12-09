@@ -155,9 +155,12 @@ public struct IconButton: View {
 struct IconButtonEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.icon-button"
+
     /// Events written to `log`, under the icon button's category.
     init(log: Log) {
-        self.log = log.component(.iconButton)
+        self.log = log.component(Self.category)
     }
 
     /// A person tapped the button.

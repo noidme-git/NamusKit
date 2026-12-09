@@ -67,11 +67,14 @@ public struct ChipToggleStyle: ToggleStyle {
 struct ChipToggle: View {
     let configuration: ToggleStyleConfiguration
 
+    /// The category its entries carry; a constant, read from anywhere.
+    nonisolated static let category = "ui.chip"
+
     @EnvironmentLog private var log
 
     var body: some View {
         Button {
-            ToggleEvents(log: log, component: .chip).toggle(configuration.$isOn)
+            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             ChipChrome(isSelected: configuration.isOn, isInteractive: true, systemImage: nil) {
                 configuration.label
@@ -82,7 +85,7 @@ struct ChipToggle: View {
         .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : .isToggle)
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
-            ToggleEvents(log: log, component: .chip).changed(isOn: isOn)
+            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
     }
 }

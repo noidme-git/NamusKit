@@ -60,9 +60,12 @@ private struct FieldSurfaceModifier: ViewModifier {
 struct FieldEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.field"
+
     /// Events written to `log`, under the field's category.
     init(log: Log) {
-        self.log = log.component(.field)
+        self.log = log.component(Self.category)
     }
 
     /// The field gained or lost focus.

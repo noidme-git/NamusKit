@@ -202,9 +202,12 @@ private struct CountdownFace: View {
 struct CountdownEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.countdown"
+
     /// Events written to `log`, under the countdown's category.
     init(log: Log) {
-        self.log = log.component(.countdown)
+        self.log = log.component(Self.category)
     }
 
     /// The countdown appeared in `phase`.

@@ -183,9 +183,12 @@ struct BannerSummary: Equatable {
 struct BannerEvents: PresenceEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.banner"
+
     /// Events written to `log`, under the banner's category.
     init(log: Log) {
-        self.log = log.component(.banner)
+        self.log = log.component(Self.category)
     }
 
     /// The banner appeared.

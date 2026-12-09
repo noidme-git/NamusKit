@@ -22,9 +22,9 @@ struct LogCoverageTests {
 
     @Test(
         "Each event is written at its level, under its component's category, with no text the app gave",
-        arguments: LoggingComponent.allCases
+        arguments: LoggedComponent.allCases
     )
-    func eachEvent(component: LoggingComponent) {
+    func eachEvent(component: LoggedComponent) {
         let sink = InMemoryLogSink()
         let expected = Self.drive(component, into: Log(category: "app", sink: sink, minimumLevel: .debug))
         // The gallery draws every other component too, so only its own entries are compared.
@@ -38,7 +38,7 @@ struct LogCoverageTests {
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
     func everySampleIsAccountedFor() {
         let duties = ComponentSample.allCases.map(Self.duty)
-        var writers = Set<LoggingComponent>()
+        var writers = Set<LoggedComponent>()
         var silent = Set<SilentComponent>()
         for duty in duties {
             switch duty {
@@ -48,7 +48,7 @@ struct LogCoverageTests {
         }
         // The theme wraps every sample and the gallery is the page itself: neither is a sample of its own.
         writers.formUnion([.theme, .gallery])
-        #expect(writers == Set(LoggingComponent.allCases))
+        #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
             #expect(!component.reason.isEmpty, "\(component)")
@@ -79,7 +79,7 @@ struct LogCoverageTests {
     // swiftlint:disable cyclomatic_complexity
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
+    static func drive(_ component: LoggedComponent, into log: Log) -> [Written] {
         switch component {
         case .theme: driveTheme(log)
         case .chip: driveChip(log)
@@ -117,7 +117,7 @@ struct LogCoverageTests {
         let stage = Stage(chip(isOn: false))
         stage.show(chip(isOn: true))
         stage.show(chip(isOn: false))
-        ToggleEvents(log: log, component: .chip).toggle(.constant(false))
+        ToggleEvents(log: log, category: ChipToggle.category).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
@@ -220,7 +220,7 @@ extension LogCoverageTests {
     /// Whether a sample's component writes to the log.
     enum Duty {
         /// It writes as this component.
-        case writes(LoggingComponent)
+        case writes(LoggedComponent)
         /// It writes nothing, for the component's reason.
         case silent(SilentComponent)
     }

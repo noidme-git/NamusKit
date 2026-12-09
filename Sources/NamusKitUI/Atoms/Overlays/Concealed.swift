@@ -136,9 +136,12 @@ enum ConcealedLook {
 struct ConcealedEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.concealed"
+
     /// Events written to `log`, under the concealed content's category.
     init(log: Log) {
-        self.log = log.component(.concealed)
+        self.log = log.component(Self.category)
     }
 
     /// The content went from hidden or shown to the other.

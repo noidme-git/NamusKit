@@ -113,9 +113,12 @@ struct EmptyStateSummary: Equatable {
 struct EmptyStateEvents: PresenceEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.empty-state"
+
     /// Events written to `log`, under the empty state's category.
     init(log: Log) {
-        self.log = log.component(.emptyState)
+        self.log = log.component(Self.category)
     }
 
     /// The empty state appeared.

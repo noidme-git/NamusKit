@@ -308,9 +308,12 @@ struct GallerySummary: Equatable {
 struct GalleryEvents: PresenceEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.gallery"
+
     /// Events written to `log`, under the gallery's category.
     init(log: Log) {
-        self.log = log.component(.gallery)
+        self.log = log.component(Self.category)
     }
 
     /// The gallery appeared, showing `summary`'s samples.
