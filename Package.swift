@@ -28,6 +28,8 @@ let package = Package(
         .library(name: "NamusKitContacts", targets: ["NamusKitContacts"]),
         .library(name: "NamusKitSearch", targets: ["NamusKitSearch"]),
         .library(name: "NamusKitGroups", targets: ["NamusKitGroups"]),
+        .library(name: "NamusKitTor", targets: ["NamusKitTor"]),
+        .library(name: "NamusKitRTC", targets: ["NamusKitRTC"]),
         .library(name: "NamusKitChatUI", targets: ["NamusKitChatUI"]),
         .library(name: "NamusKitChatsUI", targets: ["NamusKitChatsUI"]),
         .library(name: "NamusKitCallsUI", targets: ["NamusKitCallsUI"]),
@@ -75,6 +77,9 @@ let package = Package(
         .target(name: "NamusKitCallsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts"]),
         .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"], resources: [.process("Resources")]),
         .target(name: "NamusKitMediaUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia"]),
+        // Network: Tor and WebRTC seams (binaries are optional, separate products later)
+        .target(name: "NamusKitTor", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitRTC", dependencies: ["NamusKitCore", "NamusKitCalls"]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
@@ -104,6 +109,8 @@ let package = Package(
         .testTarget(name: "NamusKitMediaUITests", dependencies: ["NamusKitMediaUI", "NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitTesting"]),
         .testTarget(name: "NamusKitPlacesTests", dependencies: ["NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitSafetyTests", dependencies: ["NamusKitSafety", "NamusKitPlaces", "NamusKitNotifications", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitTorTests", dependencies: ["NamusKitTor", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitRTCTests", dependencies: ["NamusKitRTC", "NamusKitCalls", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
