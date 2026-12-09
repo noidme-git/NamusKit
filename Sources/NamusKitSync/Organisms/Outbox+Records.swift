@@ -53,6 +53,24 @@ extension Outbox {
         recentStates[key] = state
     }
 
+    /// A stream of every change in an item's state from now on, in the order they happen.
+    ///
+    /// Each update carries the item's state now, so show the latest: an item added again after it failed starts
+    /// over. Each call makes a stream of its own, so several screens can follow the outbox at once. A stream ends
+    /// when the task iterating it is cancelled, or when the outbox is released.
+    public func updates() -> AsyncStream<Update> {
+        let (stream, continuation) = AsyncStream.makeStream(of: Update.self)
+        lastSubscriberID &+= 1
+        let id = lastSubscriberID
+        subscribers[id] = continuation
+        log.debug("A reader follows the updates: \(subscribers.count) in all")
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            Task { await self.unsubscribe(id) }
+        }
+        return stream
+    }
+
     func update(_ key: Key, _ state: DeliveryState) -> Update {
         Update(id: key.id, destination: key.destination, state: state)
     }

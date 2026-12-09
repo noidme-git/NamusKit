@@ -170,8 +170,8 @@ public actor Outbox {
     /// from where the last run left it, and cancellations, receipts and requests to send again apply to the saved
     /// items too. Calling it while the outbox runs does nothing.
     ///
-    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.deviceLocked` while the device is
-    ///   locked. The outbox doesn't start; call this again later.
+    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.deviceLocked` while the
+    ///   device is locked. The outbox doesn't start; call this again later.
     public func start() throws {
         guard !isRunning else {
             log.debug("Asked to start while running: nothing to do")
@@ -381,56 +381,5 @@ public actor Outbox {
     public func state(of id: String, to destination: String) -> DeliveryState? {
         let key = Key(destination: destination, id: id)
         return entries[key]?.state ?? recentStates[key]
-    }
-
-    /// A stream of every change in an item's state from now on, in the order they happen.
-    ///
-    /// Each update carries the item's state now, so show the latest: an item added again after it failed starts
-    /// over. Each call makes a stream of its own, so several screens can follow the outbox at once. A stream ends
-    /// when the task iterating it is cancelled, or when the outbox is released.
-    public func updates() -> AsyncStream<Update> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Update.self)
-        lastSubscriberID &+= 1
-        let id = lastSubscriberID
-        subscribers[id] = continuation
-        log.debug("A reader follows the updates: \(subscribers.count) in all")
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
-        }
-        return stream
-    }
-
-    /// Erases every item, saved or not, and the outcomes the outbox remembers, as for a data wipe. Sends under way
-    /// are cancelled, and no update reports the items.
-    ///
-    /// - Throws: The store's error when the saved items can't be removed. The items are gone from memory either way,
-    ///   and the saved ones aren't loaded in this run; call this again to remove them.
-    public func removeAll() throws {
-        for task in sendTasks.values {
-            task.cancel()
-        }
-        entries = [:]
-        recentKeys.removeAll()
-        recentStates = [:]
-        requestsBeforeLoading = RequestsBeforeLoading()
-        isLoaded = true
-        defer { step() }
-        do {
-            try files.removeAll()
-        } catch {
-            log.error("Couldn't remove the saved items: \(error)")
-            throw error
-        }
-        log.notice("Removed every item")
-    }
-
-    /// Adds the outbox's step to a data wipe: in the wipe's ``DataWipe/Phase/stop`` phase, since it stops sends as it
-    /// erases the items.
-    ///
-    /// - Parameter registry: The registry the app builds its data wipe from.
-    public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step("outbox:\(directory)", phase: .stop) { try await self.removeAll() })
-        log.debug("Added the step that removes every item to the registry")
     }
 }
