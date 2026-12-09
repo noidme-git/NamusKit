@@ -258,6 +258,45 @@ struct PurchasingTests {
         #expect(await marketplace.unfinishedPurchases().isEmpty)
     }
 
+    @Test func aRestoreThatArrivesWhileAFailingAttemptRunsHandlesTheEventItself() async throws {
+        let base = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = UnfinishedReadCountingMarketplace(base)
+        let gate = Gate()
+        let revocationAttempts = Counter()
+        let recorder = recorder
+        // The first attempt at the revocation waits at the gate, then fails.
+        let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure) { event in
+            if case .revoked = event, revocationAttempts.increment() == 1 {
+                await gate.pass()
+                throw EventRecorder.Failure()
+            }
+            try await recorder.closure(event)
+        }
+        await center.start()
+        guard case .purchased(let coins) = await center.purchase(Sample.coins) else {
+            Issue.record("Expected a purchase")
+            return
+        }
+        var refunded = coins
+        refunded.revocationDate = clock.date
+        await base.send(.verified(refunded))
+        #expect(await eventually { await gate.waiterCount == 1 })
+
+        let reads = marketplace.unfinishedReadCount
+        let restoring = Task { try await center.restore() }
+        // The restore reads the unfinished purchases, finds the revocation being handled, and waits for it.
+        #expect(await eventually { marketplace.unfinishedReadCount > reads })
+        // Lets the restore go on from the read to the wait; it's correct whichever comes first, but before the fix
+        // only this order lost the event.
+        for _ in 0..<100 { await Task.yield() }
+        await gate.open()
+        try await restoring.value
+
+        #expect(revocationAttempts.value == 2)
+        #expect(recorder.revokedIDs == [coins.id])
+        #expect(await base.unfinishedPurchases().isEmpty)
+    }
+
     @Test func aFailureToLoadProductsIsThrown() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
         await marketplace.setError(.marketplaceUnavailable, for: .products)
