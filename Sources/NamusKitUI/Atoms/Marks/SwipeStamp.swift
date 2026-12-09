@@ -77,7 +77,7 @@ public struct SwipeStamp: View {
 
     /// The stamp's opacity at `progress`: the progress kept between 0 and 1, and 0 when it isn't a number.
     nonisolated static func opacity(for progress: Double) -> Double {
-        progress.isNaN ? 0 : min(max(progress, 0), 1)
+        progress.shownFraction ?? 0
     }
 }
 

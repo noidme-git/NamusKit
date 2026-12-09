@@ -55,22 +55,22 @@ struct TextRoleTests {
         "Every role reads as text on every neutral surface, in every theme and appearance",
         arguments: ThemeFamily.allCases, Appearance.allCases
     )
-    func contrast(family: ThemeFamily, appearance: Appearance) {
+    func contrast(family: ThemeFamily, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true)).palette(for: appearance)
-        Self.expectRolesRead(in: ContrastCases.Case(palette: palette, appearance: appearance, name: "\(family)"))
+        try Self.expectRolesRead(in: ContrastCases.Case(palette: palette, appearance: appearance, name: "\(family)"))
     }
 
     @Test("Every role reads as text in palettes made from accents that are hard to read on")
-    func contrastWithHardAccents() {
+    func contrastWithHardAccents() throws {
         for check in ContrastCases.cases {
-            Self.expectRolesRead(in: check)
+            try Self.expectRolesRead(in: check)
         }
     }
 
     /// Checks that every role's colour reads as text on every neutral surface of `check`'s palette.
-    private static func expectRolesRead(in check: ContrastCases.Case) {
+    private static func expectRolesRead(in check: ContrastCases.Case) throws {
         for role in TextRole.allCases {
-            let color = role.look.color(in: check.palette)
+            let color = try #require(role.look.color(in: check.palette), "\(role) has no colour of its own")
             for surface in check.surfaces {
                 #expect(check.text.isMet(by: color.contrastRatio(with: surface)), "\(role) in \(check.name)")
             }

@@ -36,6 +36,30 @@ struct ResolvedThemeTests {
         #expect(borders.width(for: .card, isInteractive: true) >= .thin)
     }
 
+    @Test(
+        "Text reads at AAA with Increase Contrast, or where the theme's palettes are made for it; else at AA",
+        arguments: ThemeFamily.allCases
+    )
+    func textContrast(family: ThemeFamily) {
+        let standard = Self.resolved(family.theme, .standard).textContrast
+        #expect(standard == (family == .highContrast ? .enhancedText : .text))
+        let increased = Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased))
+        #expect(increased.textContrast == .enhancedText)
+    }
+
+    @Test("A palette made by hand whose text reads at 7:1 everywhere counts as made for Increase Contrast")
+    func textContrastOfPalettesMadeByHand() {
+        let generated = Theme.glass
+        let increased = Theme { appearance in
+            generated.palette(for: Appearance(colorScheme: appearance.colorScheme, contrast: .increased))
+        }
+        #expect(increased.textContrast == .enhancedText)
+        let mixed = Theme { appearance in
+            appearance.isDark ? increased.palette(for: appearance) : generated.palette(for: appearance)
+        }
+        #expect(mixed.textContrast == .text)
+    }
+
     @Test("Increase Contrast turns clear glass regular, and gives a solid chip an edge")
     func increaseContrastSurfaces() {
         let increased = Appearance(colorScheme: .light, contrast: .increased)

@@ -71,9 +71,9 @@ extension Theme {
             controls == .capsule ? .capsule : .roundedRectangle(radius: medium)
         }
 
-        /// The shape of an icon button, which is as tall as it's wide: a circle where controls are capsules, else the
-        /// medium radius, as a button's.
-        var iconButton: SurfaceShape {
+        /// The shape of a control as tall as it's wide, such as an icon button, a slider's thumb or a swatch: a circle
+        /// where controls are capsules, else the medium radius, as a button's.
+        var squareControl: SurfaceShape {
             controls == .capsule ? .circle : .roundedRectangle(radius: medium)
         }
     }
