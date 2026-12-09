@@ -22,8 +22,9 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads it as one toggle, by its label, and as selected while it's on; Voice Control and Full Keyboard
-/// Access know it by its label too. The whole row is one button, so a link inside the label doesn't open on its own:
-/// put a link to the terms beside the toggle, where it's an element of its own.
+/// Access know it by its label too. The whole row is one control, as the system's consent toggles are, so a link
+/// inside the label doesn't open on its own: put a link to the terms beside the toggle, where it's an element of its
+/// own and opens with a tap or with VoiceOver.
 ///
 /// Start a consent toggle off, and give one purpose per toggle, so each is a clear choice the person makes. Don't use
 /// it for a setting that acts at once, such as turning a feature on: that's a switch.

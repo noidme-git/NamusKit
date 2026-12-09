@@ -29,9 +29,12 @@ extension View {
     ///
     /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, "Confirm" unless you give `label`,
     /// among the view's actions: choosing it there is the deliberate step that holding is for touch, so a plain
-    /// double tap doesn't act. Name what it does, never the gesture: not "Hold to send". Apply it to a view VoiceOver
-    /// reads as one element, and say in its label what holding does. It writes nothing to the log; `action` is told
-    /// whether the hold or the named action asked for it, so log the action and where it came from there.
+    /// double tap doesn't act. Choosing it runs the action at once, as completing the hold does; it shows no
+    /// confirmation of its own. Where an action must be confirmed in words first, that's the job of the control built
+    /// on this modifier, such as a hold-to-confirm button, which asks before it acts. Name what it does, never the
+    /// gesture: not "Hold to send". Apply it to a view VoiceOver reads as one element, and say in its label what
+    /// holding does. It writes nothing to the log; `action` is told whether the hold or the named action asked for it,
+    /// so log the action and where it came from there.
     ///
     /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake.
     ///
@@ -254,7 +257,8 @@ enum HoldLook {
 
     /// The action offered by name in place of the hold, while the view is enabled, which tells the action it came
     /// from there; the view keeps its own label, and takes taps over the minimum area. Activating the view, as a
-    /// double tap does, isn't the action: choosing it by name is the deliberate step.
+    /// double tap does, isn't the action: choosing it by name is the deliberate step, and it runs at once, with no
+    /// confirmation of its own.
     static func accessibility(label: Text?, isEnabled: Bool) -> ViewAccessibility {
         let name = label.map(ViewAccessibility.Words.given) ?? .kit(confirm)
         return ViewAccessibility(

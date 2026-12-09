@@ -107,7 +107,8 @@ struct HoldActionTests {
     }
 
     /// Choosing the action by name is the deliberate step that holding is for touch, so activating the view, as a
-    /// double tap does, doesn't act; the owner's choice between this and asking to confirm is still open.
+    /// double tap does, doesn't act, and choosing it runs the action at once: asking to confirm belongs to the control
+    /// built on the hold, such as a hold-to-confirm button (the owner's choice, 9 Dec).
     @Test("Assistive technologies offer the action by name, \"Confirm\" or the app's, never while disabled")
     func accessibility() {
         let accessibility = HoldLook.accessibility(label: nil, isEnabled: true)
