@@ -53,6 +53,7 @@ private struct CardSurfaceButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
     @State private var isHovered = false
 
     var body: some View {
@@ -69,6 +70,7 @@ private struct CardSurfaceButtonChrome: View {
                 ),
                 in: shape
             )
+            .focusRing(isFocused: isFocused, in: shape)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: .card))
             .animation(theme.motion.animation(.quick), value: isHovered)
             .onHover { isHovered = $0 }

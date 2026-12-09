@@ -18,8 +18,9 @@ import SwiftUI
 /// It takes a photo that's already loaded, and never loads one: a view that loads images through the app's
 /// ``ImageLoader`` gives it the photo once it arrives, and the initials show until then.
 ///
-/// VoiceOver reads the name, as an image; an avatar without a name is decoration and is hidden from VoiceOver. The
-/// avatar only draws, and writes nothing to the log.
+/// VoiceOver reads the name, as an image; an avatar without a name is decoration and is hidden from VoiceOver, and so
+/// is one whose name the view around it already says, as a ``ListRow``'s title does. The avatar only draws, and writes
+/// nothing to the log.
 ///
 /// Don't use it for something that isn't a person or a group, such as a product: that's a picture, not an avatar.
 ///
@@ -63,6 +64,7 @@ public struct Avatar: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.avatarsNamedAround) private var isNamedAround
     @TextScale(relativeTo: .body) private var textScale
 
     /// The avatar.
@@ -84,13 +86,13 @@ public struct Avatar: View {
             }
         }
         .frame(width: diameter, height: diameter)
-        .viewAccessibility(AvatarLook.accessibility(name: name))
+        .viewAccessibility(AvatarLook.accessibility(name: name, isNamedAround: isNamedAround))
     }
 }
 
 /// The initials or symbol in an avatar's circle, in the brand's type; a person's silhouette when a name has no
 /// initials.
-private struct AvatarMark: View {
+struct AvatarMark: View {
     let initials: String
     let systemImage: String?
     let diameter: CGFloat
@@ -154,6 +156,12 @@ extension Avatar {
     }
 }
 
+extension EnvironmentValues {
+    /// Whether the view around the avatars here already says their names, as a ``ListRow``'s title says the name of
+    /// the avatar before it, so VoiceOver skips them rather than say a name twice.
+    @Entry var avatarsNamedAround = false
+}
+
 /// What an avatar draws inside its circle and what VoiceOver hears of it: its component tokens, its initials, and its
 /// accessibility.
 enum AvatarLook {
@@ -177,11 +185,12 @@ enum AvatarLook {
     /// The symbol for a name without initials: a person's silhouette.
     static let placeholderSymbol = "person.fill"
 
-    /// What VoiceOver hears of an avatar for `name`: one element, the name, as an image; an avatar without a name is
-    /// decoration, which VoiceOver skips.
-    static func accessibility(name: String) -> ViewAccessibility {
+    /// What VoiceOver hears of an avatar for `name`: one element, the name, as an image. An avatar without a name is
+    /// decoration, which VoiceOver skips, and so is one whose name the view around it already says
+    /// (`isNamedAround`), which would say it twice.
+    static func accessibility(name: String, isNamedAround: Bool = false) -> ViewAccessibility {
         ViewAccessibility(
-            isHidden: name.isEmpty,
+            isHidden: name.isEmpty || isNamedAround,
             element: .ignoringParts,
             label: .words(.given(Text(verbatim: name))),
             traits: .isImage

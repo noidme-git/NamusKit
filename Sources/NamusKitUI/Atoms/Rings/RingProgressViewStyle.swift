@@ -4,15 +4,16 @@ import SwiftUI
 /// clockwise from the top, or a quarter arc turning while the task can't say how far it's gone.
 ///
 /// Determinate, the ring fills to the progress view's value and never shows less than a short arc, so a task that has
-/// only started still shows. It eases to each new value in the theme's motion, unless the value changes in an
-/// animation of its own, which it follows: a value set in `withAnimation(_:_:)`, as a hold's progress is, moves as
-/// that animation says. Indeterminate, a quarter of the ring turns once a second, drawn no more often than the theme's
-/// clock-driven views are; where motion is reduced, by Reduce Motion or the theme, it stays still at the top. The whole
-/// ring is the palette's neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every
-/// surface; disabled, as `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a
-/// ``RingGaugeStyle`` ring, by the control size and the theme's density, and grows with Dynamic Type up to half as
-/// large again. The progress view's label sits below it, in the theme's footnote type, and its current value's label
-/// inside it, shrinking to fit or not shown where it can't.
+/// only started still shows. It eases to each new value in the theme's motion, unless the value changes in an animation
+/// of its own, which it follows: a value set in `withAnimation(_:_:)`, as a hold's progress is, moves as that animation
+/// says. Indeterminate, a quarter of the ring turns once a second, drawn no more often than the theme's clock-driven
+/// views are; where motion is reduced, by Reduce Motion or the theme, it stands still as eight short dashes evenly
+/// round the ring, which no value draws, so it's never taken for a quarter done. The whole ring is the palette's
+/// neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every surface; disabled, as
+/// `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a ``RingGaugeStyle`` ring, by
+/// the control size and the theme's density, and grows with Dynamic Type up to half as large again. The progress view's
+/// label sits below it, in the theme's footnote type, and its current value's label inside it, shrinking to fit or not
+/// shown where it can't.
 ///
 /// ```swift
 /// ProgressView(value: upload.fractionCompleted) {
@@ -86,11 +87,11 @@ private struct RingProgress: View {
         )
         VStack(spacing: theme.spacing.xSmall) {
             TimelineView(schedule) { context in
-                let span = RingProgressLook.span(fraction: fraction, at: context.date, motion: motion)
+                let spans = RingProgressLook.spans(fraction: fraction, at: context.date, motion: motion)
                 ZStack {
-                    RingRenderer(track: theme.palette.fill, arcs: [
+                    RingRenderer(track: theme.palette.fill, arcs: spans.map { span in
                         RingRenderer.Arc(start: span.lowerBound, end: span.upperBound, color: color)
-                    ])
+                    })
                     if let currentValueLabel = configuration.currentValueLabel {
                         RingValueLabel(side: side, label: currentValueLabel)
                     }
@@ -117,6 +118,8 @@ enum RingProgressLook {
     static let indeterminateShare = 0.25
     /// How long an indeterminate arc takes to turn once, in seconds.
     static let turnDuration: TimeInterval = 1
+    /// How many dashes a still indeterminate ring shows, evenly round it, where motion is reduced.
+    static let stillDashCount = 8
 
     /// How a change of the ring's value moves, given the change's own `transaction`: in its own animation where it has
     /// one, so a value that moves on a clock, as a hold's does, is followed at its pace rather than eased; not at all
@@ -132,15 +135,24 @@ enum RingProgressLook {
         fraction == nil && motion != .reduced
     }
 
-    /// Where the arc runs at `date`, in turns clockwise from the top: from the top to `fraction`, kept within 0 and 1
-    /// and never shorter than ``minimumVisibleShare``; or, without a fraction, a quarter turning once a
-    /// ``turnDuration``, still at the top where motion is reduced.
-    static func span(fraction: Double?, at date: Date, motion: Theme.MotionStyle) -> ClosedRange<Double> {
+    /// Where the arcs run at `date`, in turns clockwise from the top: one from the top to `fraction`, kept within 0
+    /// and 1 and never shorter than ``minimumVisibleShare``; or, without a fraction, a quarter turning once a
+    /// ``turnDuration``. Where motion is reduced, a ring without a fraction stands still as ``stillDashCount`` dashes,
+    /// each half its share of the ring, evenly round it from the top: a picture no value draws, since a value is one
+    /// arc from the top, so a still ring that can't say how far it's gone is never read as a quarter done.
+    static func spans(fraction: Double?, at date: Date, motion: Theme.MotionStyle) -> [ClosedRange<Double>] {
         if let fraction {
-            return 0...max(TrackLook.share(fraction), minimumVisibleShare)
+            return [0...max(TrackLook.share(fraction), minimumVisibleShare)]
         }
-        let start = isTurning(fraction: nil, motion: motion) ? turn(at: date) : 0
-        return start...(start + indeterminateShare)
+        guard isTurning(fraction: nil, motion: motion) else {
+            let share = 1 / Double(stillDashCount)
+            return (0..<stillDashCount).map { index in
+                let start = Double(index) * share
+                return start...(start + share / 2)
+            }
+        }
+        let start = turn(at: date)
+        return [start...(start + indeterminateShare)]
     }
 
     /// How far round an indeterminate arc has turned at `date`, from 0 at the top to just under 1.

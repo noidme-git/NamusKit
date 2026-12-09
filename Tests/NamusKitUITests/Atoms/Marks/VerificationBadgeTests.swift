@@ -37,12 +37,14 @@ struct VerificationBadgeTests {
         #expect(taps.count == 1)
     }
 
-    @Test("Each of the kit's kinds has a symbol of its own, but the purchase and the seller, which share the seal")
+    /// A verified purchase and a verified seller shared the seal, so without their words a row of badges couldn't
+    /// tell them apart.
+    @Test("Each of the kit's kinds has a symbol of its own: a purchase a sealed receipt, a seller a seal")
     func symbols() {
         let symbols = Self.builtInKinds.map(\.badgeSymbol)
-        #expect(Set(symbols).count == symbols.count - 1)
-        #expect(VerificationKind.purchase.badgeSymbol == VerificationKind.seller.badgeSymbol)
-        #expect(VerificationKind.purchase.badgeSymbol == "checkmark.seal.fill")
+        #expect(Set(symbols).count == symbols.count)
+        #expect(VerificationKind.purchase.badgeSymbol == "checkmark.seal.text.page.fill")
+        #expect(VerificationKind.seller.badgeSymbol == "checkmark.seal.fill")
     }
 
     @Test("A custom kind shows the app's symbol and words")

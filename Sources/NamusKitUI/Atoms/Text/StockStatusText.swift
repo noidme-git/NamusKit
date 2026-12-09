@@ -70,19 +70,31 @@ enum StockPhrase: Hashable {
 
     /// The phrase's words.
     var text: Text {
+        Text(words)
+    }
+
+    /// The phrase's words in the kit's String Catalog, where a count takes the form its language gives that number.
+    var words: LocalizedStringResource {
         switch self {
         case .inStock:
-            Text("In stock", bundle: #bundle, comment: "A product's stock: it can be bought now.")
+            LocalizedStringResource("In stock", bundle: #bundle, comment: "A product's stock: it can be bought now.")
         case .onlyLeft(let remaining):
-            Text(
+            LocalizedStringResource(
                 "Only \(remaining) left",
                 bundle: #bundle,
-                comment: "A product's stock when the shop has only a few left, such as Only 3 left."
+                comment: """
+                    A product's stock when the shop has only a few left, such as Only 3 left. The one form is for a \
+                    single item.
+                    """
             )
         case .outOfStock:
-            Text("Out of stock", bundle: #bundle, comment: "A product's stock: sold out, so it can't be bought now.")
+            LocalizedStringResource(
+                "Out of stock",
+                bundle: #bundle,
+                comment: "A product's stock: sold out, so it can't be bought now."
+            )
         case .unavailableHere:
-            Text(
+            LocalizedStringResource(
                 "Not available here",
                 bundle: #bundle,
                 comment: "A product's stock: it's sold, but not where the person is, such as outside the delivery area."
