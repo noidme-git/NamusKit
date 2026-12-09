@@ -2,6 +2,7 @@
 import AVFoundation
 @preconcurrency import CallKit
 import Foundation
+import NamusKitCore
 
 // MARK: - CallKit's delegate, on the main queue
 
@@ -9,7 +10,7 @@ extension CallKitSystem: CXProviderDelegate {
     /// The system's call service restarted: every call and action is gone.
     public nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
-            log.warning("The system's call service reset")
+            log.warning("The system's call service reset: every call and held Accept is dropped")
             heldAnswers.removeAll().forEach { $0.drop() }
             outgoingCalls.removeAll()
             appCalls.removeAll()
@@ -25,10 +26,12 @@ extension CallKitSystem: CXProviderDelegate {
         MainActor.assumeIsolated {
             let id = action.callUUID
             guard let call = outgoingCalls[id], perform(.start(id)) else {
+                log.warning("CallKit started call \(redacted: id), which the app isn't making: failed")
                 forget(id)
                 action.fail()
                 return
             }
+            log.debug("CallKit started call \(redacted: id)")
             action.fulfill()
             // The screen names the call as the app does, rather than by its handle.
             provider.reportCall(with: id, updated: Self.update(for: call))
@@ -41,6 +44,7 @@ extension CallKitSystem: CXProviderDelegate {
             if perform(.answer(action.callUUID)) {
                 holdAnswer(action)
             } else {
+                log.warning("Failed CallKit's answer of call \(redacted: action.callUUID): the app can't answer it")
                 action.fail()
             }
         }
@@ -50,6 +54,7 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func provider(_ provider: CXProvider, perform action: CXEndCallAction) {
         MainActor.assumeIsolated {
             let id = action.callUUID
+            log.debug("CallKit ends call \(redacted: id)")
             forget(id)
             _ = perform(.end(id))
             action.fulfill()
@@ -69,11 +74,13 @@ extension CallKitSystem: CXProviderDelegate {
                 appCalls: appCalls.union(discardedCalls),
                 observed: observedCalls
             ) {
+                log.info("Call \(redacted: id) is held for a call that isn't the app's")
                 systemHeldCalls.insert(id)
             }
             if isDone {
                 action.fulfill()
             } else {
+                log.warning("Failed CallKit's \(public: action.isOnHold ? "hold" : "resume") of call \(redacted: id)")
                 action.fail()
             }
         }
@@ -85,6 +92,7 @@ extension CallKitSystem: CXProviderDelegate {
             if perform(.setMuted(action.callUUID, isMuted: action.isMuted)) {
                 action.fulfill()
             } else {
+                log.warning("Failed CallKit's mute of call \(redacted: action.callUUID): the app has no such call")
                 action.fail()
             }
         }
@@ -92,11 +100,17 @@ extension CallKitSystem: CXProviderDelegate {
 
     /// Keypad tones aren't supported: refused at once.
     public nonisolated func provider(_ provider: CXProvider, perform action: CXPlayDTMFCallAction) {
+        MainActor.assumeIsolated {
+            log.debug("Refused keypad tones: calls don't take them")
+        }
         action.fail()
     }
 
     /// Merging calls isn't supported: refused at once.
     public nonisolated func provider(_ provider: CXProvider, perform action: CXSetGroupCallAction) {
+        MainActor.assumeIsolated {
+            log.debug("Refused merging calls: calls aren't grouped")
+        }
         action.fail()
     }
 
@@ -107,13 +121,14 @@ extension CallKitSystem: CXProviderDelegate {
             if let answer = action as? CXAnswerCallAction {
                 heldAnswers.release(answer.callUUID)?.drop()
             }
-            log.warning("A system call action timed out")
+            log.warning("CallKit's \(public: String(describing: type(of: action))) timed out")
         }
     }
 
     /// The system activated the app's audio session: call audio can start.
     public nonisolated func provider(_ provider: CXProvider, didActivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
+            log.debug("CallKit activated the audio session")
             _ = perform(.activateAudio)
         }
     }
@@ -121,6 +136,7 @@ extension CallKitSystem: CXProviderDelegate {
     /// The system deactivated the app's audio session: call audio stops.
     public nonisolated func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
         MainActor.assumeIsolated {
+            log.debug("CallKit deactivated the audio session")
             _ = perform(.deactivateAudio)
         }
     }
@@ -135,6 +151,7 @@ extension CallKitSystem: CXCallObserverDelegate {
         let hasEnded = call.hasEnded
         MainActor.assumeIsolated {
             guard !systemHeldCalls.isEmpty, hasEnded, !systemHeldCalls.contains(id) else { return }
+            log.debug("Another call on the device ended: held calls come off hold shortly if none is left")
             Task { [weak self] in
                 do {
                     try await Task.sleep(for: Self.resumeDelay)

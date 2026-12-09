@@ -59,5 +59,24 @@ extension CallCenter {
         /// Rings for a minute out and 45 seconds in, gives a call 45 seconds to connect and 30 to reconnect, and
         /// takes one call at a time.
         public static let standard = Policy()
+
+        /// The policy's time limits and call waiting, for logs.
+        var logDescription: String {
+            """
+            rings \(outgoingRingTimeout) out and \(incomingRingTimeout) in, connects in \(connectTimeout), \
+            reconnects in \(reconnectTimeout), call waiting \(callWaiting.logName)
+            """
+        }
+    }
+}
+
+extension CallCenter.CallWaiting {
+    /// The choice's name, for logs.
+    var logName: String {
+        switch self {
+        case .off: "off"
+        case .holdActiveCall: "holdActiveCall"
+        case .endActiveCall: "endActiveCall"
+        }
     }
 }
