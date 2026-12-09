@@ -35,6 +35,26 @@ extension Theme {
         public var iconButton: IconButtonTokens
         /// How message bubbles are shaped: ``BubbleShape``.
         public var bubble: BubbleTokens
+        /// How price labels look: ``PriceLabel``.
+        public var priceLabel: PriceLabelTokens
+        /// How rating indicators look: ``RatingIndicator``.
+        public var ratingIndicator: RatingIndicatorTokens
+        /// How quantity steppers look: ``QuantityStepper``.
+        public var quantityStepper: QuantityStepperTokens
+        /// How range sliders look: ``RangeSlider``.
+        public var rangeSlider: RangeSliderTokens
+        /// How chip groups lay out their chips: ``ChipGroup``.
+        public var chipGroup: ChipGroupTokens
+        /// How filter tokens look: ``FilterToken``.
+        public var filterToken: FilterTokenTokens
+        /// How sort menus look: ``SortMenu``.
+        public var sortMenu: SortMenuTokens
+        /// How loaded images look: ``LoadedImage``.
+        public var loadedImage: LoadedImageTokens
+        /// How empty states look when something failed: ``EmptyState``.
+        public var emptyState: EmptyStateTokens
+        /// How action bars look: ``ActionBar``.
+        public var actionBar: ActionBarTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -42,14 +62,44 @@ extension Theme {
         ///   - chip: How chips look.
         ///   - iconButton: How icon buttons look.
         ///   - bubble: How message bubbles are shaped.
+        ///   - priceLabel: How price labels look.
+        ///   - ratingIndicator: How rating indicators look.
+        ///   - quantityStepper: How quantity steppers look.
+        ///   - rangeSlider: How range sliders look.
+        ///   - chipGroup: How chip groups lay out their chips.
+        ///   - filterToken: How filter tokens look.
+        ///   - sortMenu: How sort menus look.
+        ///   - loadedImage: How loaded images look.
+        ///   - emptyState: How empty states look when something failed.
+        ///   - actionBar: How action bars look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
-            bubble: BubbleTokens = BubbleTokens()
+            bubble: BubbleTokens = BubbleTokens(),
+            priceLabel: PriceLabelTokens = PriceLabelTokens(),
+            ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
+            quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
+            rangeSlider: RangeSliderTokens = RangeSliderTokens(),
+            chipGroup: ChipGroupTokens = ChipGroupTokens(),
+            filterToken: FilterTokenTokens = FilterTokenTokens(),
+            sortMenu: SortMenuTokens = SortMenuTokens(),
+            loadedImage: LoadedImageTokens = LoadedImageTokens(),
+            emptyState: EmptyStateTokens = EmptyStateTokens(),
+            actionBar: ActionBarTokens = ActionBarTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
             self.bubble = bubble
+            self.priceLabel = priceLabel
+            self.ratingIndicator = ratingIndicator
+            self.quantityStepper = quantityStepper
+            self.rangeSlider = rangeSlider
+            self.chipGroup = chipGroup
+            self.filterToken = filterToken
+            self.sortMenu = sortMenu
+            self.loadedImage = loadedImage
+            self.emptyState = emptyState
+            self.actionBar = actionBar
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -57,12 +107,22 @@ extension Theme {
             Components(
                 chip: chip.overridden(by: overrides.chip),
                 iconButton: iconButton.overridden(by: overrides.iconButton),
-                bubble: bubble.overridden(by: overrides.bubble)
+                bubble: bubble.overridden(by: overrides.bubble),
+                priceLabel: priceLabel.overridden(by: overrides.priceLabel),
+                ratingIndicator: ratingIndicator.overridden(by: overrides.ratingIndicator),
+                quantityStepper: quantityStepper.overridden(by: overrides.quantityStepper),
+                rangeSlider: rangeSlider.overridden(by: overrides.rangeSlider),
+                chipGroup: chipGroup.overridden(by: overrides.chipGroup),
+                filterToken: filterToken.overridden(by: overrides.filterToken),
+                sortMenu: sortMenu.overridden(by: overrides.sortMenu),
+                loadedImage: loadedImage.overridden(by: overrides.loadedImage),
+                emptyState: emptyState.overridden(by: overrides.emptyState),
+                actionBar: actionBar.overridden(by: overrides.actionBar)
             )
         }
 
         /// The names of the components these overrides change, as the log writes them: "chip", "iconButton",
-        /// "bubble".
+        /// "bubble", "priceLabel" and so on.
         var overriddenNames: [String] {
             names(differingFrom: Components())
         }
@@ -72,7 +132,17 @@ extension Theme {
             [
                 ("chip", chip != other.chip),
                 ("iconButton", iconButton != other.iconButton),
-                ("bubble", bubble != other.bubble)
+                ("bubble", bubble != other.bubble),
+                ("priceLabel", priceLabel != other.priceLabel),
+                ("ratingIndicator", ratingIndicator != other.ratingIndicator),
+                ("quantityStepper", quantityStepper != other.quantityStepper),
+                ("rangeSlider", rangeSlider != other.rangeSlider),
+                ("chipGroup", chipGroup != other.chipGroup),
+                ("filterToken", filterToken != other.filterToken),
+                ("sortMenu", sortMenu != other.sortMenu),
+                ("loadedImage", loadedImage != other.loadedImage),
+                ("emptyState", emptyState != other.emptyState),
+                ("actionBar", actionBar != other.actionBar)
             ]
             .filter { $0.1 }
             .map { $0.0 }

@@ -142,6 +142,22 @@ struct ViewAccessibility: Equatable, Sendable {
         }
     }
 
+    /// What swiping up and down with VoiceOver does to a view that's adjusted rather than tapped, such as a slider or a
+    /// stepper: which of the view's actions each runs. VoiceOver reads the view as adjustable, and Voice Control
+    /// answers to "increment" and "decrement" with its name.
+    struct Adjustment: Equatable, Sendable {
+        /// The action a swipe up runs: the next value.
+        let increment: ActionValue
+        /// The action a swipe down runs: the value before.
+        let decrement: ActionValue
+
+        /// The adjustment that runs `increment` on a swipe up and `decrement` on a swipe down.
+        init(increment: some Hashable & Sendable, decrement: some Hashable & Sendable) {
+            self.increment = ActionValue(increment)
+            self.decrement = ActionValue(decrement)
+        }
+    }
+
     /// Where the label VoiceOver reads comes from.
     enum Label: Equatable, Sendable {
         /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
@@ -196,6 +212,8 @@ struct ViewAccessibility: Equatable, Sendable {
     var activation: ActionValue?
     /// The actions offered under a name in place of the view's gestures, in the order they're listed.
     var actions: [NamedAction] = []
+    /// What swiping up and down adjusts, for a view people adjust, such as a slider or a stepper; nil for any other.
+    var adjustment: Adjustment?
     /// The names Voice Control answers to, the first the one it shows over the view; empty to answer to the label
     /// alone. A control that shows only a symbol lists its label first, then any other name people might say for it.
     var inputLabels: [Words] = []
@@ -315,7 +333,7 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         let value = accessibility.value?.text(in: locale)
         let hint = accessibility.hint?.text(in: locale)
         let inputLabels = accessibility.inputLabels.map { $0.text(in: locale) }
-        return activated(largeContent(hitArea(labelled(element(content)))))
+        return adjusted(activated(largeContent(hitArea(labelled(element(content))))))
             .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
             .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
             .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
@@ -353,6 +371,25 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         if let activation = accessibility.activation {
             let perform = perform
             return content.accessibilityAction { perform(activation) }
+        }
+        return content.accessibilityHidden(false, isEnabled: false)
+    }
+
+    /// Makes swiping up and down with VoiceOver run ``perform`` with the adjustment's actions, or leaves the view as it
+    /// is where it has none, with an attachment that adds nothing, of the same type, as ``activated(_:)`` does: a change
+    /// of adjustment never changes the view's structure.
+    private func adjusted<Adjusted: View>(
+        _ content: Adjusted
+    ) -> ModifiedContent<Adjusted, AccessibilityAttachmentModifier> {
+        if let adjustment = accessibility.adjustment {
+            let perform = perform
+            return content.accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: perform(adjustment.increment)
+                case .decrement: perform(adjustment.decrement)
+                @unknown default: break
+                }
+            }
         }
         return content.accessibilityHidden(false, isEnabled: false)
     }
