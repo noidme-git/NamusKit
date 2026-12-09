@@ -45,28 +45,28 @@ import NamusKitCore
 public actor PurchaseCenter {
     let marketplace: any Marketplace
     let log: Log
-    private let now: @Sendable () -> Date
-    private let stopwatch: Stopwatch
+    let now: @Sendable () -> Date
+    let stopwatch: Stopwatch
     private let handle: @Sendable (PurchaseEvent) async throws -> Void
 
     /// Each start's number, so a start that a stop overtook while it waited doesn't start listening.
     private var startCount = 0
-    private var isStarted = false
+    var isStarted = false
     private var listener: Task<Void, Never>?
     /// Waits for the next subscription period to end, then reads the entitlements again.
-    private var expiryWatch: Task<Void, Never>?
+    var expiryWatch: Task<Void, Never>?
 
     /// What the marketplace reported at the last read, and when that read was.
-    private var reported = Entitlements.empty
-    private var readDate = Date.distantPast
+    var reported = Entitlements.empty
+    var readDate = Date.distantPast
     /// The entitlements last sent to subscribers, so they hear only of changes.
-    private var published = Entitlements.empty
+    var published = Entitlements.empty
     /// Each refresh's number, and the number of the latest refresh applied, so a slow read never overwrites a newer
     /// one.
-    private var refreshCount = 0
-    private var appliedRefresh = 0
-    private var subscribers: [Int: AsyncStream<Entitlements>.Continuation] = [:]
-    private var subscriberCount = 0
+    var refreshCount = 0
+    var appliedRefresh = 0
+    var subscribers: [Int: AsyncStream<Entitlements>.Continuation] = [:]
+    var subscriberCount = 0
 
     /// Events being handled now, which a second report of the same purchase waits for, and those handled and
     /// finished since this object was made, which are skipped.
@@ -77,7 +77,8 @@ public actor PurchaseCenter {
     ///
     /// - Parameters:
     ///   - marketplace: Where products are sold: ``AppStoreMarketplace`` in the app, ``InMemoryMarketplace`` in tests.
-    ///   - log: Where to write what happens, under the "purchases" category. Purchase identifiers are redacted.
+    ///   - log: Where to write what happens, under the "purchases" category. Product, purchase and group identifiers
+    ///     are redacted.
     ///   - clock: The clock that waits for a subscription period to end.
     ///   - now: The date now, which decides whether a subscription period has ended.
     ///   - handle: Gives the person what a verified purchase bought, such as credits for a consumable, and takes it
@@ -115,12 +116,18 @@ public actor PurchaseCenter {
     ///
     /// Call it as early as possible at launch, so no purchase waits. Calling it again while started does nothing.
     public func start() async {
-        guard !isStarted else { return }
+        guard !isStarted else {
+            log.debug("Listening for purchases already: the start does nothing")
+            return
+        }
         isStarted = true
         startCount += 1
         let start = startCount
         let updates = await marketplace.updates()
-        guard isStarted, start == startCount else { return }
+        guard isStarted, start == startCount else {
+            log.debug("Stopped while the start waited for the marketplace: not listening")
+            return
+        }
         listener = Task { [weak self] in
             for await update in updates {
                 await self?.receive(update)
@@ -134,7 +141,10 @@ public actor PurchaseCenter {
     /// Stops listening for purchases and watching for subscription periods to end. The entitlements stay as they
     /// were last read, without subscriptions whose period ends meanwhile.
     public func stop() {
-        guard isStarted else { return }
+        guard isStarted else {
+            log.debug("Not listening for purchases: the stop does nothing")
+            return
+        }
         isStarted = false
         listener?.cancel()
         listener = nil
@@ -148,7 +158,11 @@ public actor PurchaseCenter {
     /// Whether the person can make payments on this device. When they can't, such as under Screen Time, hide or
     /// disable the buy buttons instead of letting a purchase fail.
     public var canMakePayments: Bool {
-        get async { await marketplace.canMakePayments }
+        get async {
+            let canMakePayments = await marketplace.canMakePayments
+            log.debug("Payments allowed on this device: \(canMakePayments)")
+            return canMakePayments
+        }
     }
 
     /// The products with the given identifiers, in the order asked for, once each, leaving out those not sold in the
@@ -159,12 +173,23 @@ public actor PurchaseCenter {
     public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
         var seen: Set<String> = []
         let unique = ids.filter { seen.insert($0).inserted }
-        guard !unique.isEmpty else { return [] }
-        let found = try await marketplace.products(for: unique)
+        guard !unique.isEmpty else {
+            log.debug("Asked for no products: none loaded")
+            return []
+        }
+        let found: [MarketplaceProduct]
+        do {
+            found = try await marketplace.products(for: unique)
+        } catch {
+            log.write("Couldn't load \(unique.count) products: \(error)", at: error.logLevel)
+            throw error
+        }
         let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let products = unique.compactMap { byID[$0] }
         if products.count < unique.count {
-            log.notice("Found \(products.count) of \(unique.count) products")
+            log.notice("Found \(products.count) of \(unique.count) products: the rest aren't sold here")
+        } else {
+            log.info("Loaded \(products.count) products")
         }
         return products
     }
@@ -183,82 +208,37 @@ public actor PurchaseCenter {
         _ product: MarketplaceProduct,
         options: PurchaseOptions = PurchaseOptions()
     ) async -> PurchaseOutcome {
-        guard options.quantity >= 1 else { return .failed(.invalidQuantity) }
+        guard options.quantity >= 1 else {
+            log.warning("Turned down buying \(redacted: product.id): a quantity of less than one")
+            return .failed(.invalidQuantity)
+        }
+        log.info("Asked to buy \(redacted: product.id)")
         let response: PurchaseResponse
         do {
             response = try await marketplace.purchase(product.id, options: options)
         } catch .cancelled {
+            log.info("Buying \(redacted: product.id) was cancelled")
             return .cancelled
         } catch {
-            log.error("Couldn't buy \(public: product.id): \(error)")
+            log.write("Couldn't buy \(redacted: product.id): \(error)", at: error.logLevel)
             return .failed(error)
         }
         switch response {
         case .pending:
-            log.info("Purchase of \(public: product.id) is waiting for approval")
+            log.info("Purchase of \(redacted: product.id) is waiting for approval")
             return .pending
         case .cancelled:
+            log.info("Buying \(redacted: product.id) was cancelled")
             return .cancelled
         case .completed(.unverified(let purchase)):
-            log.error("Purchase \(redacted: purchase.id) of \(public: product.id) failed verification")
+            log.error("Purchase \(redacted: purchase.id) of \(redacted: product.id) failed verification")
             return .failed(.verificationFailed)
         case .completed(.verified(let purchase)):
-            log.info("Bought \(public: product.id) as purchase \(redacted: purchase.id)")
+            log.info("Bought \(redacted: product.id) as purchase \(redacted: purchase.id)")
             await handleAndFinish(purchase)
             await refreshEntitlements()
             return .purchased(purchase)
         }
-    }
-
-    // MARK: Entitlements
-
-    /// What the person has access to now: the entitlements last read from the marketplace, without the
-    /// subscriptions whose period has ended since.
-    public var entitlements: Entitlements {
-        reported.removingExpired(readAt: readDate, at: now())
-    }
-
-    /// The entitlements now, then again each time they change, for as long as the caller reads them.
-    ///
-    /// Each call returns a new sequence. A reader that falls behind gets the newest entitlements, skipping those in
-    /// between.
-    public func entitlementUpdates() -> AsyncStream<Entitlements> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Entitlements.self, bufferingPolicy: .bufferingNewest(1))
-        subscriberCount += 1
-        let id = subscriberCount
-        subscribers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeSubscriber(id) }
-        }
-        continuation.yield(entitlements)
-        return stream
-    }
-
-    /// Reads the entitlements from the marketplace again.
-    ///
-    /// They're read at ``start()``, after each purchase and restore, whenever a purchase arrives, and, while
-    /// started, when a subscription period ends. The marketplace alone knows when a billing grace period ends, so
-    /// read them again when the app returns to the foreground.
-    public func refreshEntitlements() async {
-        refreshCount += 1
-        let refresh = refreshCount
-        // Read in a task of its own, so a caller's cancellation can't cut the read short and drop entitlements.
-        let current = await Task { [marketplace] in await marketplace.currentEntitlements() }.value
-        guard refresh > appliedRefresh else { return }
-        appliedRefresh = refresh
-        var verified: [Purchase] = []
-        for entitlement in current {
-            switch entitlement {
-            case .verified(let purchase):
-                verified.append(purchase)
-            case .unverified(let purchase):
-                log.warning("Left out purchase \(redacted: purchase.id) of \(public: purchase.productID): unverified")
-            }
-        }
-        reported = Entitlements(purchases: verified)
-        readDate = now()
-        publish()
-        watchForExpiry()
     }
 
     // MARK: Handling purchases
@@ -266,16 +246,18 @@ public actor PurchaseCenter {
     private func receive(_ update: Verification<Purchase>) async {
         switch update {
         case .verified(let purchase):
-            log.info("Purchase \(redacted: purchase.id) of \(public: purchase.productID) arrived")
+            log.info("Purchase \(redacted: purchase.id) of \(redacted: purchase.productID) arrived")
             await handleAndFinish(purchase)
         case .unverified(let purchase):
-            log.warning("Ignored purchase \(redacted: purchase.id) of \(public: purchase.productID): unverified")
+            log.warning("Ignored purchase \(redacted: purchase.id) of \(redacted: purchase.productID): unverified")
         }
         await refreshEntitlements()
     }
 
     func handleUnfinished() async {
-        for unfinished in await marketplace.unfinishedPurchases() {
+        let purchases = await marketplace.unfinishedPurchases()
+        log.debug("Found \(purchases.count) unfinished purchases")
+        for unfinished in purchases {
             switch unfinished {
             case .verified(let purchase):
                 await handleAndFinish(purchase)
@@ -293,9 +275,13 @@ public actor PurchaseCenter {
         // An attempt that fails leaves the event for the next report, and this report may be that one: a restore
         // that arrives while `handle` is throwing must not end without its own attempt.
         while let running = handling[key] {
+            log.debug("Purchase \(redacted: purchase.id) is being handled already: waiting for that")
             await running.value
         }
-        guard !handled.contains(key) else { return }
+        guard !handled.contains(key) else {
+            log.debug("Purchase \(redacted: purchase.id) was handled already: skipped")
+            return
+        }
         // A task of its own, so a second report of the purchase can wait for it, and a caller's cancellation can't
         // stop it between handling and finishing.
         let running = Task { await self.runHandling(purchase, key: key) }
@@ -314,43 +300,13 @@ public actor PurchaseCenter {
                 log.error("Couldn't handle purchase \(redacted: purchase.id), left unfinished: \(error)")
                 return
             }
+            log.debug("Handled purchase \(redacted: purchase.id): \(public: event.logName)")
+        } else {
+            log.debug("Purchase \(redacted: purchase.id) was upgraded: nothing to handle")
         }
         await marketplace.finish(purchase)
         handled.insert(key)
-    }
-
-    // MARK: Entitlements over time
-
-    private func publish() {
-        let current = entitlements
-        guard current != published else { return }
-        published = current
-        log.info("Entitled to \(current.purchases.count) products")
-        for subscriber in subscribers.values {
-            subscriber.yield(current)
-        }
-    }
-
-    /// While started, waits until the next subscription period that was running at the last read ends, then reads
-    /// the entitlements again: the marketplace says whether the subscription renewed, entered a grace period or
-    /// ended. Replaces the wait set by the read before.
-    private func watchForExpiry() {
-        expiryWatch?.cancel()
-        expiryWatch = nil
-        guard isStarted, let expiration = reported.nextExpiration(after: readDate) else { return }
-        let delay = Duration.seconds(max(0, expiration.timeIntervalSince(now())))
-        expiryWatch = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(for: delay)
-            } catch {
-                return
-            }
-            await self?.refreshEntitlements()
-        }
-    }
-
-    private func removeSubscriber(_ id: Int) {
-        subscribers[id] = nil
+        log.info("Finished purchase \(redacted: purchase.id)")
     }
 }
 

@@ -61,10 +61,11 @@ public actor AppStoreMarketplace: Marketplace {
     ///
     /// - Parameters:
     ///   - sheets: Shows the sheets that need a window: refund requests and offer codes.
-    ///   - log: Where to write why a signature didn't verify, under the "app-store" category.
+    ///   - log: Where to write what StoreKit is asked and answers, and why a signature didn't verify, under the
+    ///     "purchases.app-store" category. Product, transaction and group identifiers are redacted.
     public init(sheets: Sheets = Sheets(), log: Log = .disabled) {
         var log = log
-        log.category = "app-store"
+        log.category = "purchases.app-store"
         self.sheets = sheets
         self.log = log
     }
@@ -82,7 +83,7 @@ public actor AppStoreMarketplace: Marketplace {
         do {
             found = try await Product.products(for: ids)
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) { "Couldn't load \(ids.count) products: \($0), so \($1)" }
         }
         for product in found {
             loadedProducts[product.id] = product
@@ -100,6 +101,10 @@ public actor AppStoreMarketplace: Marketplace {
             }
             return eligible
         }
+        log.debug("""
+            The App Store sells \(found.count) of \(ids.count) products; \(eligibleGroupIDs.count) of \
+            \(groupIDs.count) subscription groups offer an introductory offer
+            """)
         return found.map { product in
             let groupID = product.subscription?.subscriptionGroupID
             return MarketplaceProduct(
@@ -123,23 +128,29 @@ public actor AppStoreMarketplace: Marketplace {
         do {
             result = try await product.purchase(options: storeOptions)
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) { "The App Store couldn't sell \(redacted: productID): \($0), so \($1)" }
         }
         switch result {
         case .success(let verification):
+            log.debug("The App Store sold \(redacted: productID)")
             return .completed(self.verification(of: verification))
         case .pending:
+            log.debug("The App Store holds buying \(redacted: productID) for approval")
             return .pending
         case .userCancelled:
+            log.debug("The person closed the App Store's payment sheet for \(redacted: productID)")
             return .cancelled
         @unknown default:
+            log.error("The App Store answered buying \(redacted: productID) in a way this kit doesn't know")
             throw .unexpected(domain: "StoreKit.Product.PurchaseResult", code: 0)
         }
     }
 
     /// Transactions as StoreKit reports them outside a purchase, including, at launch, those left unfinished.
     public func updates() -> AsyncStream<Verification<Purchase>> {
-        AsyncStream { continuation in
+        log.debug("Listening to StoreKit's transaction updates")
+        let log = log
+        return AsyncStream { continuation in
             let task = Task { [weak self] in
                 for await update in Transaction.updates {
                     guard let self else { break }
@@ -147,7 +158,10 @@ public actor AppStoreMarketplace: Marketplace {
                 }
                 continuation.finish()
             }
-            continuation.onTermination = { _ in task.cancel() }
+            continuation.onTermination = { _ in
+                task.cancel()
+                log.debug("Stopped listening to StoreKit's transaction updates")
+            }
         }
     }
 
@@ -157,6 +171,7 @@ public actor AppStoreMarketplace: Marketplace {
         for await entitlement in Transaction.currentEntitlements {
             entitlements.append(verification(of: entitlement))
         }
+        log.debug("Read \(entitlements.count) current entitlements from StoreKit")
         return entitlements
     }
 
@@ -166,6 +181,7 @@ public actor AppStoreMarketplace: Marketplace {
         for await transaction in Transaction.unfinished {
             unfinished.append(verification(of: transaction))
         }
+        log.debug("Read \(unfinished.count) unfinished transactions from StoreKit")
         return unfinished
     }
 
@@ -178,8 +194,10 @@ public actor AppStoreMarketplace: Marketplace {
         for await unfinished in Transaction.unfinished {
             guard case .verified(let transaction) = unfinished, transaction.id == purchase.id else { continue }
             await transaction.finish()
+            log.debug("Finished transaction \(redacted: purchase.id) in StoreKit")
             return
         }
+        log.debug("StoreKit holds transaction \(redacted: purchase.id) finished already: nothing to finish")
     }
 
     /// Syncs the person's transactions with the App Store, which may ask them to sign in.
@@ -187,8 +205,9 @@ public actor AppStoreMarketplace: Marketplace {
         do {
             try await AppStore.sync()
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) { "Couldn't sync with the App Store: \($0), so \($1)" }
         }
+        log.debug("Synced with the App Store")
     }
 
     /// The person's subscriptions in a subscription group, with their renewal details.
@@ -199,8 +218,11 @@ public actor AppStoreMarketplace: Marketplace {
         do {
             statuses = try await Product.SubscriptionInfo.status(for: groupID)
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) {
+                "Couldn't read the subscriptions in group \(redacted: groupID): \($0), so \($1)"
+            }
         }
+        log.debug("Read \(statuses.count) subscriptions in group \(redacted: groupID) from StoreKit")
         return statuses.map { status in
             let transaction = verification(of: status.transaction)
             let renewal: GroupSubscription.Renewal?
@@ -228,35 +250,70 @@ public actor AppStoreMarketplace: Marketplace {
 
     /// Shows the refund request sheet through ``Sheets/requestRefund``.
     public func requestRefund(for purchase: Purchase) async throws(PurchaseError) -> RefundRequestOutcome {
-        guard let requestRefund = sheets.requestRefund else { throw .unsupported }
+        guard let requestRefund = sheets.requestRefund else {
+            log.error("Can't show the refund sheet: the app supplied none")
+            throw .unsupported
+        }
+        let status: Transaction.RefundRequestStatus
         do {
-            switch try await requestRefund(purchase.id) {
-            case .success: return .submitted
-            case .userCancelled: return .cancelled
-            @unknown default: return .cancelled
-            }
+            status = try await requestRefund(purchase.id)
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) {
+                "The refund sheet for transaction \(redacted: purchase.id) failed: \($0), so \($1)"
+            }
+        }
+        switch status {
+        case .success:
+            log.debug("The refund sheet for transaction \(redacted: purchase.id) sent a request")
+            return .submitted
+        case .userCancelled:
+            log.debug("The refund sheet for transaction \(redacted: purchase.id) was closed")
+            return .cancelled
+        @unknown default:
+            log.notice("The refund sheet ended in a way this kit doesn't know: taken as closed")
+            return .cancelled
         }
     }
 
     /// Shows the offer code sheet through ``Sheets/redeemOfferCode``.
     public func redeemOfferCode() async throws(PurchaseError) {
-        guard let redeemOfferCode = sheets.redeemOfferCode else { throw .unsupported }
+        guard let redeemOfferCode = sheets.redeemOfferCode else {
+            log.error("Can't show the offer code sheet: the app supplied none")
+            throw .unsupported
+        }
         do {
             try await redeemOfferCode()
         } catch {
-            throw PurchaseError(error)
+            throw failure(error) { "The offer code sheet failed: \($0), so \($1)" }
         }
+        log.debug("The offer code sheet closed")
     }
 
     // MARK: Helpers
 
     private func loadedProduct(_ productID: String) async throws(PurchaseError) -> Product {
-        if let product = loadedProducts[productID] { return product }
+        if let product = loadedProducts[productID] {
+            log.debug("Product \(redacted: productID) is loaded already")
+            return product
+        }
+        log.debug("Loading product \(redacted: productID) before buying it")
         _ = try await products(for: [productID])
-        guard let product = loadedProducts[productID] else { throw .productUnavailable }
+        guard let product = loadedProducts[productID] else {
+            log.warning("The App Store doesn't sell \(redacted: productID) here")
+            throw .productUnavailable
+        }
         return product
+    }
+
+    /// The kit's error for StoreKit's `error`, logged by `describe` with StoreKit's own domain and code, which the
+    /// kit's error may not keep, at the kit's error's level.
+    private func failure(
+        _ error: any Error,
+        logging describe: (_ storeKitError: any Error, _ error: PurchaseError) -> LogMessage
+    ) -> PurchaseError {
+        let mapped = PurchaseError(error)
+        log.write(describe(error, mapped), at: mapped.logLevel)
+        return mapped
     }
 
     private func verification(of result: VerificationResult<Transaction>) -> Verification<Purchase> {

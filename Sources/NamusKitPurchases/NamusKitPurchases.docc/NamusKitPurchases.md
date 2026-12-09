@@ -13,8 +13,10 @@ requests starts once, and the person's ``Entitlements`` come from the device's s
 Every failure is a ``PurchaseError`` whose cases say what went wrong, such as payments restricted on the device or an
 offer the person can't use. ``PurchaseError/isRetryable`` says whether trying again later might help.
 
-Give ``PurchaseCenter`` the app's NamusKitCore `Log` to see what happens: it writes under the "purchases" category,
-naming products by identifier and purchases by a redacted token, never by who bought them.
+Give ``PurchaseCenter`` and ``AppStoreMarketplace`` the app's NamusKitCore `Log` to see what happens: the center
+writes under "purchases", and the marketplace what it asks StoreKit and how StoreKit answers under
+"purchases.app-store". Products, purchases and subscription groups appear only as redacted tokens, never with who
+bought them or what they paid.
 
 ## Getting started
 
