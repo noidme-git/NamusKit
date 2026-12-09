@@ -7,10 +7,14 @@ enum GaugeLook {
         value.isNaN ? 0 : min(max(value, 0), 1)
     }
 
+    /// How far below a whole percentage a share may fall from floating-point error and still count as it, so 0.29
+    /// reads "29 percent", though 0.29 × 100 comes to 28.999….
+    static let percentTolerance = 1e-9
+
     /// The share VoiceOver reads, as a whole percentage rounded down: a gauge reads "100 percent" only when it's
     /// full, never for a deal that's 99.6% claimed.
     static func spokenFraction(_ value: Double) -> Double {
-        (fraction(value) * 100).rounded(.down) / 100
+        (fraction(value) * 100 + percentTolerance).rounded(.down) / 100
     }
 
     /// How VoiceOver reads a gauge's value: a whole percentage, in the reader's locale.
