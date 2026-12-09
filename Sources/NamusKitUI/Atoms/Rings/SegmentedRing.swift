@@ -54,7 +54,7 @@ public struct SegmentedRing: View {
                     let width = SegmentedRingLook.thickness(
                         isSeen: isSeen,
                         borders: theme.borders,
-                        differentiatesWithoutColor: theme.settings.differentiatesWithoutColor
+                        differentiatesWithoutColor: theme.differentiatesWithoutColor
                     )
                     return .points(width.points(displayScale: displayScale))
                 }

@@ -191,6 +191,13 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.differentiatesWithoutColor
     }
 
+    /// The exact colours of `colorScheme` at the contrast here, for a view that works out a colour of its own against
+    /// one appearance's palette, such as a glyph on a colour the app chose. Draw with ``palette``, which follows the
+    /// appearance by itself.
+    func palette(for colorScheme: ColorScheme) -> Palette<SRGBColor> {
+        theme.palette(for: Appearance(colorScheme: colorScheme, contrast: settings.contrast))
+    }
+
     /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to
     /// solid, which keeps its tint (``GlassSurface``).
     func material(for role: SurfaceRole) -> Theme.SurfaceMaterial {

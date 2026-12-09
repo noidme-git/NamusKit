@@ -89,11 +89,7 @@ struct WatermarkLook<Value> {
 extension WatermarkLook where Value == SRGBColor {
     /// The colours from `theme`'s palettes, at the contrast it's drawn with.
     init(_ theme: ResolvedTheme) {
-        let contrast = theme.settings.contrast
-        self.init(
-            light: theme.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast)),
-            dark: theme.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
-        )
+        self.init(light: theme.palette(for: .light), dark: theme.palette(for: .dark))
     }
 }
 

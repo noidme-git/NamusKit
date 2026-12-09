@@ -60,7 +60,7 @@ public struct WaveformBars: View {
         let metrics = WaveformMetrics(spacing: theme.spacing, textScale: textScale)
         let look = WaveformLook(
             palette: theme.palette,
-            outlinesUnplayed: theme.settings.differentiatesWithoutColor,
+            outlinesUnplayed: theme.differentiatesWithoutColor,
             outlineWidth: max(theme.borders.interactive, .thin).points(displayScale: displayScale)
         )
         let corners = theme.corners

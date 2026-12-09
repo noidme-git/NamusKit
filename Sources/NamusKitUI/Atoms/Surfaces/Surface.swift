@@ -21,8 +21,12 @@ extension View {
     /// Place neighbouring floating surfaces in one `GlassEffectContainer`: where a theme draws them as glass, they're
     /// drawn together and can blend, since glass can't sample other glass.
     ///
-    /// A surface only draws, and writes nothing to the log. An input people type into takes
+    /// A surface only draws, and writes nothing to the log. It changes nothing VoiceOver reads: what's on it is read as
+    /// it is, and a selected or focused state is the view's to say, as its traits.
+    ///
+    /// Don't draw a text field with this alone: an input people type into takes
     /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
+    /// Don't add a second background under or over it: the surface is the view's one background.
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: every component with a background: chips, fields, buttons, banners, cards.

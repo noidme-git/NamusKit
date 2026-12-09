@@ -2,6 +2,9 @@ import SwiftUI
 
 /// What asking the app's ``ImageLoader`` for an image came to: the one place the kit's views call the loader, so each
 /// view that shows a loaded image treats a missing loader, a cancelled load and a failure alike.
+///
+/// It sits with the molecules because only they load images: atoms take an image that's already loaded, and the
+/// loading molecules (a loaded image, a loaded avatar) are the ones that call it.
 enum ImageLoadResult: Sendable {
     /// The loader gave the image.
     case loaded(Image)

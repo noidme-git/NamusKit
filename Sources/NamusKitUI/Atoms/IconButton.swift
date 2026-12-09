@@ -24,7 +24,8 @@ import SwiftUI
 /// Don't use it for an action that needs words to be understood, such as "Place order": give that a button with a
 /// title.
 ///
-/// - Made of: a `Button` labelled by its name and symbol, in the style's surface or colours from the theme.
+/// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
+///   theme.
 /// - Used by: ``Banner``'s close button, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
@@ -160,7 +161,7 @@ public struct IconButton: View {
             Label {
                 title
             } icon: {
-                Image(systemName: systemImage)
+                Icon(systemImage: systemImage, coloring: .inherited)
             }
             .labelStyle(.iconOnly)
         }
