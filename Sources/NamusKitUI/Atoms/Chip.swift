@@ -223,7 +223,13 @@ struct ChipToggle: View {
     /// The category its entries carry; a constant, read from anywhere.
     nonisolated static let category = "ui.chip"
 
+    @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+
+    /// The shape the toggle's focus ring follows: the chip's own, from its tokens in `theme`.
+    static func focusShape(in theme: ResolvedTheme) -> SurfaceShape {
+        ChipMetrics(theme.components.chip, in: theme).shape
+    }
 
     var body: some View {
         Button {
@@ -235,7 +241,7 @@ struct ChipToggle: View {
                 EmptyView()
             }
         }
-        .buttonStyle(MarkButtonStyle())
+        .buttonStyle(MarkButtonStyle(focusShape: Self.focusShape(in: theme)))
         .viewAccessibility(Self.accessibility(isOn: configuration.isOn))
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
