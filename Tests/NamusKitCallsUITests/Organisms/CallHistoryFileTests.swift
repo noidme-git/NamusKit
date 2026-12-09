@@ -111,7 +111,34 @@ struct CallHistoryFileTests {
         app.files.stopFailing()
         try await app.history.removeAll()
         #expect(app.history.phase == .ready)
+        #expect(app.history.failure == nil)
         #expect(try app.base.load(HistoryHarness.path) == nil)
+    }
+
+    @Test("Clearing a history whose file couldn't be read takes the failure to read it away")
+    func removalClearsLoadFailure() async throws {
+        let app = HistoryHarness()
+        try app.base.save(Data([1]) + Data("damaged".utf8), to: HistoryHarness.path)
+        await app.history.start()
+        #expect(app.history.failure?.operation == .load)
+        try await app.history.removeAll()
+        #expect(app.history.phase == .ready)
+        #expect(app.history.failure == nil)
+        #expect(try app.base.load(HistoryHarness.path) == nil)
+    }
+
+    @Test("Clearing the history leaves a failure to save in place")
+    func removalKeepsSaveFailure() async throws {
+        let app = HistoryHarness()
+        await app.history.start()
+        app.files.fail([.save], with: CoreError.outOfSpace)
+        try await app.miss()
+        #expect(await eventually { app.history.entries.count == 1 })
+        await app.waitForSaves()
+        #expect(app.history.failure?.operation == .save)
+        app.files.stopFailing()
+        try await app.history.removeAll()
+        #expect(app.history.failure?.operation == .save)
     }
 
     @Test("Removing an entry from a file that can't be written fails as a removal")

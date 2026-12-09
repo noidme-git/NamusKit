@@ -90,7 +90,8 @@ extension CallHistoryModel {
     /// The calls go from the entries at once; the file goes after any write before it. A call that ends meanwhile is
     /// kept, and saved after the removal.
     ///
-    /// - Throws: The file store's error, which also stays as the ``failure``; calling it again finishes the job.
+    /// - Throws: The file store's error, which also stays as the ``failure``; calling it again finishes the job, and
+    ///   clears that failure, or one from reading the file.
     public func removeAll() async throws {
         let count = records.count
         records = []
@@ -110,6 +111,11 @@ extension CallHistoryModel {
             isLoadFailureTransient = false
             if phase == .failed {
                 phase = .ready
+            }
+            if let operation = failure?.operation, operation == .load || operation == .remove {
+                failure = nil
+                let failed = operation == .load ? "read" : "removal"
+                log.debug("The history's file is gone: the failed \(public: failed) goes")
             }
             log.info("Removed the history's file")
         case .failure(let error):
