@@ -89,7 +89,8 @@ struct CornersTests {
     func circle() {
         let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
         #expect(SurfaceShape.circle.path(in: rect).boundingRect == CGRect(x: 30, y: 0, width: 40, height: 40))
-        #expect(SurfaceShape.circle.inset(by: 2).path(in: rect).boundingRect == CGRect(x: 32, y: 2, width: 36, height: 36))
+        let inset = SurfaceShape.circle.inset(by: 2).path(in: rect).boundingRect
+        #expect(inset == CGRect(x: 32, y: 2, width: 36, height: 36))
     }
 
     @Test("A rounded surface shape inset for a border keeps its corners concentric")
