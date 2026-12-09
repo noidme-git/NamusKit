@@ -126,6 +126,7 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 - <doc:Themes>
 - <doc:Logging>
+- <doc:Values>
 
 ### Themes
 

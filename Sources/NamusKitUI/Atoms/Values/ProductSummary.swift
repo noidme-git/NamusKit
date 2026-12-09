@@ -1,0 +1,110 @@
+import SwiftUI
+
+/// What a product card shows about a product: in a grid, a list, a cart or a deal.
+///
+/// The app passes in everything as it has it. The kit adds no lines and works out nothing but the discount a badge
+/// shows, so the card never shows a price, a saving or a stock level the app didn't give. Whether a product is a paid
+/// placement has no default: a sponsored product is always labelled.
+///
+/// ```swift
+/// ProductSummary(
+///     id: product.id,
+///     title: Text(verbatim: product.name),
+///     image: ImageReference(id: product.photoURL.absoluteString, accessibilityLabel: Text("Front")),
+///     price: Price(amount: 499, currencyCode: "INR"),
+///     originalPrice: Price(amount: 999, currencyCode: "INR"),
+///     highlights: [.init(Text("Bestseller"))],
+///     stock: .limited(remaining: 3),
+///     isSponsored: false
+/// )
+/// ```
+public struct ProductSummary: Sendable, Equatable, Identifiable {
+    /// A short highlight on a product, such as "Bestseller" or "New", in a tone.
+    public struct Highlight: Sendable, Equatable {
+        /// The highlight's words.
+        public var title: Text
+        /// What the highlight's colour means.
+        public var tone: Tone
+
+        /// Creates a highlight.
+        ///
+        /// - Parameters:
+        ///   - title: The highlight's words.
+        ///   - tone: What its colour means; the accent by default.
+        public init(_ title: Text, tone: Tone = .accent) {
+            self.title = title
+            self.tone = tone
+        }
+    }
+
+    /// The product's identifier. The kit's logs write it only redacted.
+    public var id: String
+    /// The product's name.
+    public var title: Text
+    /// A line under the name, such as the brand or the variant; nil for none.
+    public var subtitle: Text?
+    /// The product's photo; nil to show a placeholder.
+    public var image: ImageReference?
+    /// What it costs now; nil when there's no price to show, such as while it's unavailable.
+    public var price: Price?
+    /// What it cost before, or its list price or MRP, shown struck through; nil for none.
+    public var originalPrice: Price?
+    /// What buyers rated it; nil to show no rating.
+    public var rating: RatingSummary?
+    /// Highlights shown on the card, in order.
+    public var highlights: [Highlight]
+    /// Whether it can be bought now.
+    public var stock: StockStatus
+    /// Whether the product is shown because someone paid for it; a sponsored product is always labelled.
+    public var isSponsored: Bool
+    /// The colours or patterns it comes in, in order.
+    public var swatches: [SwatchFill]
+
+    /// Creates a product summary.
+    ///
+    /// - Parameters:
+    ///   - id: The product's identifier.
+    ///   - title: The product's name.
+    ///   - subtitle: A line under the name; none by default.
+    ///   - image: The product's photo; none by default.
+    ///   - price: What it costs now, or nil for no price.
+    ///   - originalPrice: What it cost before, or its list price; none by default.
+    ///   - rating: What buyers rated it; none by default.
+    ///   - highlights: Highlights shown on the card; none by default.
+    ///   - stock: Whether it can be bought now; in stock by default.
+    ///   - isSponsored: Whether someone paid for it to be shown. It has no default, so no paid placement goes
+    ///     unlabelled by accident.
+    ///   - swatches: The colours or patterns it comes in; none by default.
+    public init(
+        id: String,
+        title: Text,
+        subtitle: Text? = nil,
+        image: ImageReference? = nil,
+        price: Price?,
+        originalPrice: Price? = nil,
+        rating: RatingSummary? = nil,
+        highlights: [Highlight] = [],
+        stock: StockStatus = .inStock,
+        isSponsored: Bool,
+        swatches: [SwatchFill] = []
+    ) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.image = image
+        self.price = price
+        self.originalPrice = originalPrice
+        self.rating = rating
+        self.highlights = highlights
+        self.stock = stock
+        self.isSponsored = isSponsored
+        self.swatches = swatches
+    }
+
+    /// The discount to show, from ``originalPrice`` to ``price``: rounded down to a whole percent, and nil under 1% or
+    /// without both prices. See ``Price/discountFraction(from:)``.
+    public var discountFraction: Decimal? {
+        guard let price, let originalPrice else { return nil }
+        return price.discountFraction(from: originalPrice)
+    }
+}
