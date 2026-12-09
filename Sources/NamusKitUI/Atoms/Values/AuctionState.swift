@@ -1,9 +1,11 @@
 import Foundation
 
-/// Where an auction stands, as the app's server says: the bid to beat, when it ends, and how the person is doing.
+/// Where an auction stands, as the app's server says: the bid to beat, when it ends, whether it's closed, and how the
+/// person is doing.
 ///
 /// The kit runs no auction: increments, proxy bids and closing-time extensions are the app's. Views show this state
-/// and hand a bid to the app's own action.
+/// and hand a bid to the app's own action. Whether bidding is over is the server's word: the end date tells the views
+/// when to stop counting down, but an auction the server closed is over whatever the phone's clock says.
 ///
 /// ```swift
 /// AuctionState(
@@ -42,11 +44,13 @@ public struct AuctionState: Sendable, Hashable {
     public var bidCount: Int
     /// When the auction ends, as the app's server last said.
     public var endDate: Date
+    /// Whether the app's server has closed the auction to bids, at its end or early.
+    public var isClosed: Bool
     /// Whether the reserve is met; nil when the auction has none.
     public var reserve: Reserve?
     /// How the person viewing is doing; nil when they haven't bid.
     public var standing: Standing?
-    /// The least the next bid may be; nil when the auction takes no more bids.
+    /// The least the next bid may be; nil when there's no least bid to show.
     public var minimumNextBid: Price?
 
     /// Creates an auction's state.
@@ -55,13 +59,15 @@ public struct AuctionState: Sendable, Hashable {
     ///   - currentBid: The highest bid; nil before the first.
     ///   - bidCount: How many bids there have been.
     ///   - endDate: When the auction ends.
+    ///   - isClosed: Whether the server has closed it to bids; false, the default, while it's open.
     ///   - reserve: Whether the reserve is met; nil, the default, when there's none.
     ///   - standing: How the person viewing is doing; nil, the default, when they haven't bid.
-    ///   - minimumNextBid: The least the next bid may be; nil when it takes no more bids.
+    ///   - minimumNextBid: The least the next bid may be; nil when there's none to show.
     public init(
         currentBid: Price?,
         bidCount: Int,
         endDate: Date,
+        isClosed: Bool = false,
         reserve: Reserve? = nil,
         standing: Standing? = nil,
         minimumNextBid: Price?
@@ -69,16 +75,19 @@ public struct AuctionState: Sendable, Hashable {
         self.currentBid = currentBid
         self.bidCount = bidCount
         self.endDate = endDate
+        self.isClosed = isClosed
         self.reserve = reserve
         self.standing = standing
         self.minimumNextBid = minimumNextBid
     }
 
-    /// Whether the auction has ended at `date`: its end has passed, or the person has won or lost it.
+    /// Whether the auction has ended at `date`: the server has closed it, its end has passed, or the person has won or
+    /// lost it.
     ///
     /// - Parameter date: The time to check at, from the app's clock.
     public func hasEnded(at date: Date) -> Bool {
-        switch standing {
+        guard !isClosed else { return true }
+        return switch standing {
         case .won, .lost: true
         case .leading, .outbid, nil: date >= endDate
         }
