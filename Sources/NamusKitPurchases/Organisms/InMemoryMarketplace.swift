@@ -72,7 +72,9 @@ public actor InMemoryMarketplace: Marketplace {
     ///   - entitlements: The purchases the person already holds, reported as the current entitlements: the last one
     ///     for each product they bought, the last one for each product shared with them by family, and every one of
     ///     a non-renewing subscription.
-    ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered.
+    ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered. Each is held as it was
+    ///     when it arrived, as the App Store counts a purchase among the current entitlements whether or not it's
+    ///     finished; the `entitlements` are held after them, so each one given is reported whatever came before.
     ///   - now: The clock that dates new purchases and their subscription periods.
     public init(
         products: [MarketplaceProduct] = [],
@@ -84,8 +86,8 @@ public actor InMemoryMarketplace: Marketplace {
         self.unfinished = unfinished
         self.now = now
         var held = HeldEntitlements()
-        for entitlement in entitlements {
-            held.hold(entitlement)
+        for purchase in unfinished + entitlements {
+            held.hold(purchase)
         }
         self.held = held
         let highestID = (entitlements + unfinished).map(\.unsafeValue.id).max() ?? 0
