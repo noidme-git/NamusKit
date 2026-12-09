@@ -4,7 +4,9 @@ import SwiftUI
 /// A button showing only a symbol, with a name for VoiceOver and pointer tooltips.
 ///
 /// The name is required, so the button is never silent to VoiceOver, which reads it as a button, and Voice Control
-/// answers to it. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
+/// answers to it: it's the first of the names Voice Control lists for the button, which is all it shows. To have it
+/// answer to other words people might say for the symbol too, add them after the name with
+/// `accessibilityInputLabels(_:)`. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
 /// theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density, and grows with
 /// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. An app changes its sizes, symbol
 /// and shape for every icon button, or for one part of it, with ``IconButtonTokens``. Its styles use the words of
@@ -76,6 +78,7 @@ public struct IconButton: View {
     private let systemImage: String
     private let style: Style
     private let role: ButtonRole?
+    private let otherNames: [Text]
     private let action: () -> Void
 
     /// Creates an icon button named by a localized string from the app's main bundle.
@@ -138,14 +141,18 @@ public struct IconButton: View {
         self.init(title: title, systemImage: systemImage, style: style, role: role, action: action)
     }
 
-    private init(
+    /// Creates an icon button named by a `Text` that Voice Control also answers to by `otherNames`: for the kit's own
+    /// buttons, whose words for a symbol are its own.
+    init(
         title: Text,
+        otherNames: [Text] = [],
         systemImage: String,
         style: Style,
         role: ButtonRole?,
         action: @escaping () -> Void
     ) {
         self.title = title
+        self.otherNames = otherNames
         self.systemImage = systemImage
         self.style = style
         self.role = role
@@ -172,9 +179,13 @@ public struct IconButton: View {
     }
 
     /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
-    /// name, which pointer tooltips show, since the symbol has no words of its own.
+    /// name, which pointer tooltips show, since the symbol has no words of its own, and to any other names the kit gave
+    /// it, after the name.
     var accessibility: ViewAccessibility {
-        ViewAccessibility(label: .words(.given(title)))
+        ViewAccessibility(
+            label: .words(.given(title)),
+            inputLabels: ([title] + otherNames).map(ViewAccessibility.Words.given)
+        )
     }
 
     /// What a tap does: writes it to `log`, then runs the action.
@@ -248,6 +259,7 @@ private struct IconButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
     @Environment(\.controlSize) private var controlSize
     @TextScale(relativeTo: .body) private var textScale
 
@@ -269,6 +281,7 @@ private struct IconButtonChrome: View {
                     ),
                     in: shape
                 )
+                .focusRing(isFocused: isFocused, in: shape)
                 .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
         case .solid(let emphasis, let tone):
@@ -282,6 +295,7 @@ private struct IconButtonChrome: View {
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: shape)
                 .controlEdge(in: shape, isShown: emphasis != .borderless)
+                .focusRing(isFocused: isFocused, in: shape)
                 .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
