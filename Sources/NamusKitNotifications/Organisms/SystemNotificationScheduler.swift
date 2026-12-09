@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Synchronization
 import UserNotifications
 
@@ -9,17 +10,26 @@ import UserNotifications
 /// the system's delegate then, which it must be by the end of launch for a tap that launched the app to reach it.
 ///
 /// ```swift
-/// let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
+/// let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), mutes: mutes, log: log)
 /// ```
 public final class SystemNotificationScheduler: NotificationScheduler {
     // Apple documents the notification center as safe to use from any thread; it just isn't marked `Sendable`.
     private nonisolated(unsafe) let center: UNUserNotificationCenter
     /// The system holds its delegate weakly, so the scheduler keeps it.
-    private let bridge = DelegateBridge()
+    private let bridge: DelegateBridge
+    private let log: Log
 
     /// Creates a scheduler for the app's notification center.
-    public init() {
+    ///
+    /// - Parameter log: Where the scheduler notes what only it sees, under the "notifications.system" category:
+    ///   becoming the system's delegate, what the system reports while nothing is there to handle it, and scheduled
+    ///   notifications it can't describe. A ``Notifier`` logs everything it asks of the scheduler.
+    public init(log: Log = .disabled) {
+        var log = log
+        log.category = "notifications.system"
         center = .current()
+        bridge = DelegateBridge(log: log)
+        self.log = log
     }
 
     /// Whether the person lets the app show notifications, now.
@@ -69,7 +79,13 @@ public final class SystemNotificationScheduler: NotificationScheduler {
     /// The notifications scheduled and not yet delivered, except any with a trigger this kit doesn't describe, such
     /// as a location's.
     public func pendingRequests() async -> [NotificationRequest] {
-        await center.pendingNotificationRequests().compactMap(NotificationRequest.init)
+        let system = await center.pendingNotificationRequests()
+        let described = system.compactMap(NotificationRequest.init)
+        let leftOut = system.count - described.count
+        if leftOut > 0 {
+            log.debug("Left out \(leftOut) pending notification(s) with triggers it can't describe")
+        }
+        return described
     }
 
     /// The notifications delivered and still showing in Notification Center, oldest first.
@@ -114,6 +130,7 @@ public final class SystemNotificationScheduler: NotificationScheduler {
         bridge.setTarget(delegate)
         if delegate != nil, center.delegate !== bridge {
             center.delegate = bridge
+            log.debug("Became the system's notification delegate")
         }
     }
 }
@@ -122,6 +139,11 @@ public final class SystemNotificationScheduler: NotificationScheduler {
 /// the scheduler's delegate, answering the system once the delegate has.
 private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, Sendable {
     private let target = Mutex(WeakDelegate())
+    private let log: Log
+
+    init(log: Log) {
+        self.log = log
+    }
 
     func setTarget(_ delegate: (any NotificationSchedulerDelegate)?) {
         target.withLock { $0.delegate = delegate }
@@ -137,6 +159,7 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
         guard let delegate else {
+            log.warning("Showed nothing for a notification arriving in the foreground: nothing handles it")
             completionHandler([])
             return
         }
@@ -154,6 +177,7 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
         guard let delegate else {
+            log.error("Dropped a response to a notification: nothing handles it")
             completionHandler()
             return
         }
@@ -166,7 +190,10 @@ private final class DelegateBridge: NSObject, UNUserNotificationCenterDelegate, 
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
-        guard let delegate else { return }
+        guard let delegate else {
+            log.error("Dropped a request for the app's notification settings: nothing handles it")
+            return
+        }
         let event = NotificationEvent.settingsRequested(notification.map(DeliveredNotification.init))
         Task {
             await delegate.handle(event)

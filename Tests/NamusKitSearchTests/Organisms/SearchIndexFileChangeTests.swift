@@ -38,7 +38,7 @@ struct SearchIndexFileChangeTests {
             let sink = InMemoryLogSink()
             let index = SearchIndex(
                 storage: .file(path: "search/index.sqlite", files: store),
-                log: Log(category: "search", sink: sink, now: { start })
+                log: Log(category: "search", sink: sink, minimumLevel: .notice, now: { start })
             )
             try await index.save(message("a", "the north gate"))
             // As an app's wipe deletes the store's directory without asking the index.

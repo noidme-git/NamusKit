@@ -38,31 +38,47 @@ extension GroupStore {
 
     /// Takes a delivery; when it makes you a member again or anew, keeps it only when `accepting`.
     private func receive(_ data: Data, accepting: Bool) throws -> Report {
-        let (contents, sender) = try DeliveryFormat.open(data, with: identity)
+        let opened: (contents: DeliveryFormat.Contents, sender: PublicIdentity)
+        do {
+            opened = try DeliveryFormat.open(data, with: identity)
+        } catch {
+            log.warning("Turned away a delivery that didn't open: \(error)")
+            throw error
+        }
+        do {
+            return try receive(opened.contents, from: opened.sender, in: data, accepting: accepting)
+        } catch {
+            let group = opened.contents.groupID
+            log.write("Couldn't take in a delivery for group \(redacted: group): \(error)", at: Self.level(of: error))
+            throw error
+        }
+    }
+
+    /// Applies what an opened delivery carries.
+    private func receive(
+        _ contents: DeliveryFormat.Contents,
+        from sender: PublicIdentity,
+        in data: Data,
+        accepting: Bool
+    ) throws -> Report {
         let records = try decodeRecords(in: contents)
         let ownID = identity.fingerprint
         let known = try held(contents.groupID)
-        var group: HeldGroup
-        if let known {
-            group = known
-        } else {
-            guard let genesis = records.first(where: { $0.id == RecordID(contents.groupID) }) else {
-                throw GroupsError.groupNotFound
-            }
-            group = HeldGroup(history: try History(genesis: genesis))
-        }
+        var group = try known ?? newGroup(contents.groupID, from: records)
         let membersBefore = known?.fold.roster.memberIDs ?? []
         let appliedBefore = known?.fold.applied ?? []
         group.insert(records, waitingLimit: limits.waitingLimit)
         let membersAfter = group.fold.roster.memberIDs
         guard membersBefore.contains(sender.fingerprint) || membersAfter.contains(sender.fingerprint) else {
-            log.notice("Ignored a delivery from someone outside group \(redacted: contents.groupID)")
             throw GroupsError.senderNotAMember
         }
         guard known != nil || membersAfter.contains(ownID) else { throw GroupsError.notAMember }
         let isJoining = !membersBefore.contains(ownID) && membersAfter.contains(ownID)
         if isJoining {
-            guard accepting else { return try invitation(to: group, in: data) }
+            guard accepting else {
+                log.info("Received an invitation to group \(redacted: contents.groupID)")
+                return try invitation(to: group, in: data)
+            }
             log.info("Joined group \(redacted: contents.groupID)")
         }
         for epochKey in contents.keys {
@@ -79,13 +95,27 @@ extension GroupStore {
             deliveries = rotation.deliveries
         }
         try save(group, isNew: known == nil)
+        let isMissingChanges = !group.history.pending.isEmpty
+        let revoked = effects.revokedChanges.count
+        log.info("Took in \(changes.count) change(s) for group \(redacted: group.id), \(revoked) revoked")
+        if isMissingChanges {
+            log.debug("Group \(redacted: group.id) is missing changes: waiting for them")
+        }
         return Report(
             state: group.state,
             changes: changes,
             revokedChanges: effects.revokedChanges,
             deliveries: deliveries,
-            isMissingChanges: !group.history.pending.isEmpty
+            isMissingChanges: isMissingChanges
         )
+    }
+
+    /// A group the store doesn't hold yet, from the creation among `records`.
+    ///
+    /// - Throws: ``GroupsError/groupNotFound`` when `records` don't hold the group's creation.
+    private func newGroup(_ id: GroupID, from records: [Record]) throws -> HeldGroup {
+        guard let genesis = records.first(where: { $0.id == RecordID(id) }) else { throw GroupsError.groupNotFound }
+        return HeldGroup(history: try History(genesis: genesis))
     }
 
     /// The changes that came into effect in `group` since the records `appliedBefore` were, and those of them no
@@ -164,24 +194,32 @@ extension GroupStore {
     /// - Throws: ``GroupsError/groupNotFound`` if the store holds no such group, ``GroupsError/notAMember`` if you're
     ///   not in it, and ``GroupsError/memberNotFound`` if they're not in it.
     public func makeHistoryDelivery(of id: GroupID, to member: Fingerprint) throws -> Delivery {
-        guard var group = try held(id) else { throw GroupsError.groupNotFound }
-        guard group.fold.roster.memberIDs.contains(identity.fingerprint) else { throw GroupsError.notAMember }
-        guard group.fold.roster.memberIDs.contains(member), let recipient = group.history.identity(of: member) else {
-            throw GroupsError.memberNotFound
+        do {
+            guard var group = try held(id) else { throw GroupsError.groupNotFound }
+            guard group.fold.roster.memberIDs.contains(identity.fingerprint) else { throw GroupsError.notAMember }
+            guard group.fold.roster.memberIDs.contains(member),
+                  let recipient = group.history.identity(of: member) else {
+                throw GroupsError.memberNotFound
+            }
+            var keys: [EpochKey] = []
+            let newestFirst = group.fold.rotations.values.sorted { $0.isNewer(than: $1) }
+            for rotation in newestFirst where keys.count < DeliveryFormat.maximumKeyCount {
+                guard let key = group.keyRing.key(for: rotation.id), group.recipients(of: rotation.id).contains(member)
+                else { continue }
+                keys.append(EpochKey(rotation: rotation.id, key: key))
+            }
+            let contents = DeliveryFormat.Contents(
+                groupID: id,
+                records: group.history.orderedRecords.map(\.bytes),
+                keys: keys
+            )
+            cache[id] = group
+            let delivery = try DeliveryFormat.seal(contents, from: identity, to: recipient)
+            log.info("Made a history delivery of group \(redacted: id) for \(redacted: member)")
+            return delivery
+        } catch {
+            log.write("Couldn't make a history delivery of group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
         }
-        var keys: [EpochKey] = []
-        let newestFirst = group.fold.rotations.values.sorted { $0.isNewer(than: $1) }
-        for rotation in newestFirst where keys.count < DeliveryFormat.maximumKeyCount {
-            guard let key = group.keyRing.key(for: rotation.id), group.recipients(of: rotation.id).contains(member)
-            else { continue }
-            keys.append(EpochKey(rotation: rotation.id, key: key))
-        }
-        let contents = DeliveryFormat.Contents(
-            groupID: id,
-            records: group.history.orderedRecords.map(\.bytes),
-            keys: keys
-        )
-        cache[id] = group
-        return try DeliveryFormat.seal(contents, from: identity, to: recipient)
     }
 }

@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import UserNotifications
 
 /// What went wrong with a notification.
@@ -12,6 +13,18 @@ public enum NotificationError: Error, Equatable, Sendable {
     case emptyContent
     /// The system failed in a way this kit doesn't recognise. The domain and code say how, as an `NSError` would.
     case unexpected(domain: String, code: Int)
+}
+
+extension NotificationError: LoggableError {
+    /// The case, and for an error the kit doesn't recognise, the system's domain and code.
+    public var logDescription: String {
+        switch self {
+        case .notAllowed: "NotificationError.notAllowed"
+        case .invalidTrigger: "NotificationError.invalidTrigger"
+        case .emptyContent: "NotificationError.emptyContent"
+        case .unexpected(let domain, let code): "NotificationError.unexpected \(domain) \(code)"
+        }
+    }
 }
 
 extension NotificationError {
