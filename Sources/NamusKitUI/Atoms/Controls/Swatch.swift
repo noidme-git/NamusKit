@@ -71,7 +71,7 @@ public struct Swatch: View {
                 }
                 .clipShape(face)
                 .overlay(face.strokeBorder(look.edge, lineWidth: metrics.edgeWidth))
-                .opacity(isEnabled ? 1 : SwatchLook<Color>.disabledOpacity)
+                .opacity(SurfaceContent(role: nil, isEnabled: isEnabled).opacity)
             shape
                 .strokeBorder(look.ring, lineWidth: metrics.ringWidth)
                 .opacity(isSelected ? 1 : 0)
@@ -94,11 +94,6 @@ struct SwatchLook<Value> {
     let strike: Value
     /// The halo either side of the line: the background, so the line shows on any colour.
     let strikeHalo: Value
-
-    /// How far a disabled swatch fades: as far as a disabled control's label on glass.
-    static var disabledOpacity: Double {
-        GlassSurfaceColors<Value>.disabledOpacity
-    }
 
     /// The colours of a swatch, enabled or not, in `palette`.
     init(isEnabled: Bool, in palette: Palette<Value>) {

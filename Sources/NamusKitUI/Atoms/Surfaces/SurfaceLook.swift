@@ -111,7 +111,7 @@ struct SurfaceLook<Value> {
         case .systemMaterial(let thickness) where request.tone == nil:
             self.init(foreground: request.content == .destructive
                 ? .palette(palette.danger.text)
-                : .own(opacity: request.content == .disabled ? GlassSurfaceColors<Value>.disabledOpacity : 1))
+                : .own(opacity: request.content.opacity))
             fill = .material(thickness)
         case .clear where request.tone == nil:
             self.init(foreground: .palette(request.content.text(in: palette)))

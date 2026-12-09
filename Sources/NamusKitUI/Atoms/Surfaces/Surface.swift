@@ -152,6 +152,13 @@ enum SurfaceContent: Hashable, CaseIterable, Sendable {
         }
     }
 
+    /// How opaque this content is drawn where it keeps colours of its own, as on glass, a system material or a
+    /// swatch: a disabled control's at half, which fades it on any background; any other at full. Where the content
+    /// takes a palette colour instead, the disabled one is ``text(in:)``'s.
+    var opacity: Double {
+        self == .disabled ? 0.5 : 1
+    }
+
     /// The text colour of this content on the palette's neutral surfaces.
     func text<Value>(in palette: Palette<Value>) -> Value {
         switch self {
