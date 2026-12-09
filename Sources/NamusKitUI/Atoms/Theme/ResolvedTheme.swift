@@ -125,6 +125,13 @@ public struct ResolvedTheme: Equatable, Sendable {
         theme.borders.resolved(for: settings)
     }
 
+    /// The contrast text reads at here: AAA (7:1) with Increase Contrast, or where the theme's palettes are made for it,
+    /// as the high-contrast family's are; else AA (4.5:1). Text the kit draws on what isn't the palette's, such as
+    /// white over a picture, is made to read at it too.
+    var textContrast: ContrastRequirement {
+        settings.increasesContrast ? .enhancedText : theme.textContrast
+    }
+
     /// Whether layouts that sit side by side should stack, because text is at an accessibility size.
     public var stacksContent: Bool {
         settings.usesAccessibilityTextSize

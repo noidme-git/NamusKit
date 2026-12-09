@@ -5,7 +5,8 @@ extension View {
     /// read on any picture, and draws them in white, as clear glass draws what's on it.
     ///
     /// The scrim is at its strongest from `edge` across the whole view: dark enough there for white text to read at
-    /// WCAG AA (4.5:1) on the brightest picture, or AAA (7:1) with Increase Contrast. Past the view's other side it
+    /// WCAG AA (4.5:1) on the brightest picture, or AAA (7:1) where the theme's text does: with Increase Contrast,
+    /// or in a theme made for it, such as ``Theme/highContrast``. Past the view's other side it
     /// fades out over the theme's extra-large spacing, so it has no hard line. A theme whose surface over media dims
     /// what's behind it more (``GlassSurface/dimmed(_:)`` on its ``SurfaceRole/overlayOnMedia`` surface) darkens the
     /// scrim to match. Content that sets its own colour keeps it.
@@ -89,17 +90,17 @@ enum LegibilityScrimLook {
     static let opacityStep = 0.01
 
     /// The opacity of black at the scrim's strongest in `theme`: enough for white text to reach the contrast the
-    /// settings there ask for on a white picture, or the dimming the theme gives its surface over media, whichever is
-    /// more.
+    /// theme's text reads at there on a white picture, or the dimming the theme gives its surface over media,
+    /// whichever is more.
     static func opacity(in theme: ResolvedTheme) -> Double {
-        let readable = theme.settings.increasesContrast ? enhancedOpacity : standardOpacity
+        let readable = theme.textContrast >= .enhancedText ? enhancedOpacity : standardOpacity
         return max(readable, overlayDimming(of: theme.material(for: .overlayOnMedia)))
     }
 
     /// The least opacity for white text to read at AA, 4.5:1, on white.
     static let standardOpacity = minimumOpacity(reaching: .text)
 
-    /// The least opacity for white text to read at AAA, 7:1, on white: the scrim with Increase Contrast.
+    /// The least opacity for white text to read at AAA, 7:1, on white: the scrim where the theme's text reads at it.
     static let enhancedOpacity = minimumOpacity(reaching: .enhancedText)
 
     /// The least opacity of black, in whole percents, over a white picture under which white text reaches

@@ -55,11 +55,13 @@ public struct Theme: Sendable, Equatable {
         let clearGlassTint: ToneValues<Color>
         let raisedSurfaces: AppearanceValues<[SRGBColor]>
         let raisedSurface: [Color]
+        let textContrast: ContrastRequirement
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
             self.palettes = palettes
             palette = Palette(adapting: palettes)
+            textContrast = Storage.textContrast(of: palettes)
             bodyFont = typography.font(.body)
             let clearGlassTints = AppearanceValues { appearance in
                 ToneValues { GlassSurface.clearTint(from: palettes[appearance][$0].fill, in: appearance) }
@@ -77,6 +79,16 @@ public struct Theme: Sendable, Equatable {
             raisedSurface = Elevation.levels.map { level in
                 Color(AdaptiveColor(values: AppearanceValues { raisedSurfaces[$0][level] }))
             }
+        }
+
+        /// AAA (7:1) where, in every appearance, every text colour reads at it on every surface, as palettes made for
+        /// Increase Contrast do; else AA (4.5:1), which every palette meets.
+        static func textContrast(of palettes: AppearanceValues<Palette<SRGBColor>>) -> ContrastRequirement {
+            let readsEnhanced = Appearance.allCases.allSatisfy { appearance in
+                let increased = Appearance(colorScheme: appearance.colorScheme, contrast: .increased)
+                return !palettes[appearance].contrastFailures(in: increased).contains { $0.requirement == .enhancedText }
+            }
+            return readsEnhanced ? .enhancedText : .text
         }
 
         /// The surface at `level`: the palette's surface in a light appearance, where height shows as a shadow; in a
@@ -225,6 +237,12 @@ public struct Theme: Sendable, Equatable {
     /// loosens a compact density at accessibility text sizes.
     public var spacing: Spacing {
         density.spacing
+    }
+
+    /// The contrast the theme's text reads at in every appearance, before any setting: AAA (7:1) where its palettes
+    /// are made for it, as the high-contrast family's are, else AA (4.5:1).
+    var textContrast: ContrastRequirement {
+        storage.textContrast
     }
 
     /// The body font, made once so the root hands down the same value every time.
