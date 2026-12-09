@@ -8,7 +8,8 @@ import Testing
 /// payload.
 ///
 /// Each test sends items whose IDs, destinations and payloads name "alice", and checks that no message shows them.
-/// The tests drive the outbox, so they sit with the organisms.
+/// The tests drive the outbox, so they sit with the organisms. What no test can bring about is listed in
+/// ``LogCoverage/undriven``.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -99,6 +100,19 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aResendTheAppAsksForIsLogged() async throws {
+        let outbox = makeOutbox([FakeTransport()])
+        try await outbox.start()
+        await outbox.add(Self.message)
+        await outbox.settle()
+        await outbox.resend(to: "alice")
+        await outbox.settle()
+
+        expectEntry(.info, "Sending again what's undelivered for \(alice)")
+        expectEntry(.debug, "Sending \(id) for \(alice) again, as asked")
+        expectNothingPersonal()
+    }
+
     // MARK: Transports
 
     @Test func refusalsRateLimitsAndUnavailableTransportsAreLogged() async throws {
@@ -148,7 +162,10 @@ struct LogCoverageTests {
         clock.advance(by: .seconds(3 * 86_400))
         await outbox.settle()
 
-        expectEntry(.notice, "No receipt for \(id) for \(alice) from the link that took it: falling back")
+        expectEntry(
+            .notice,
+            "No receipt for \(id) for \(alice) from the link that took it: falling back to a transport that keeps it"
+        )
         expectEntry(.notice, "No receipt for \(id) for \(alice) for long: sending it once more")
         expectNothingPersonal()
     }
@@ -223,6 +240,16 @@ struct LogCoverageTests {
         expectEntry(.warning, "Removed a saved item that can't be read:")
         expectEntry(.notice, "Kept a saved item of version 2, newer than this outbox reads")
         expectEntry(.info, "Loaded 1 saved items")
+        expectNothingPersonal()
+    }
+
+    @Test func aSavedItemTheStoreWontRemoveIsAnError() async throws {
+        let store = UnremovableFileStore()
+        try store.save(Data([0x01, 0x05]), to: "\(outboxDirectory)/damaged")
+        try await makeOutbox([FakeTransport()], store: store).start()
+
+        expectEntry(.warning, "Removed a saved item that can't be read:")
+        expectEntry(.error, "Couldn't remove a saved item: CoreError.permissionDenied")
         expectNothingPersonal()
     }
 }

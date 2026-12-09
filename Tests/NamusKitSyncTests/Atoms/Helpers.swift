@@ -133,6 +133,31 @@ final class LockableFileStore: FileStore {
     }
 }
 
+/// A file store whose files can be read and written but not removed, as on a disk that refuses deletions.
+final class UnremovableFileStore: FileStore {
+    private let base = InMemoryFileStore()
+
+    func load(_ path: String) throws -> Data? {
+        try base.load(path)
+    }
+
+    func save(_ data: Data, to path: String) throws {
+        try base.save(data, to: path)
+    }
+
+    func remove(_ path: String) throws {
+        throw CoreError.permissionDenied
+    }
+
+    func contentsOfDirectory(at path: String) throws -> [String] {
+        try base.contentsOfDirectory(at: path)
+    }
+
+    func removeAll() throws {
+        throw CoreError.permissionDenied
+    }
+}
+
 /// A date a test sets by hand, which can go back as a device's clock can when it's set.
 final class ManualDate: Sendable {
     private let date = Mutex(testStartDate)
