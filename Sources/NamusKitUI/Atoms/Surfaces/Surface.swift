@@ -107,6 +107,9 @@ struct SurfaceRequest: Hashable, Sendable {
     var isInteractive = false
     /// What the surface carries, such as a destructive or disabled control's label.
     var content = SurfaceContent.standard
+    /// How many levels the surface rises above the height its theme gives its role, as a card that's a button does
+    /// under a pointer. It shows only where the theme shows height, and never above the highest level.
+    var raise = 0
 
     /// The tone the surface is coloured in: its tint, or the accent while selected; none for a disabled control,
     /// which is neutral.
