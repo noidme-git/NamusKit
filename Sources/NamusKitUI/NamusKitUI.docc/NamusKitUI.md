@@ -54,8 +54,8 @@ struct Summary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-            Text("Storage").textStyle(.headline)
-            Text("12 GB of 64 GB used").foregroundStyle(theme.palette.secondaryText)
+            Text("Storage").textRole(.headline)
+            Text("12 GB of 64 GB used").textRole(.secondary)
         }
         .padding(theme.spacing.large)
         .surface(.card)

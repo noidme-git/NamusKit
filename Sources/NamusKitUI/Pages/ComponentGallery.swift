@@ -244,7 +244,13 @@ struct BaseSampleView: View {
                 .padding(theme.spacing.medium)
                 .surface(.floatingControl, in: Circle(), isSelected: true, isInteractive: true)
         case .textStyle:
-            Text(verbatim: "Title").textStyle(.title)
+            // Font only: the surface over the picture colours the words.
+            MediaBackdrop {
+                Text(verbatim: "Title")
+                    .textStyle(.title)
+                    .padding(theme.spacing.small)
+                    .surface(.overlayOnMedia)
+            }
         case .motion:
             Text(verbatim: "Moves")
                 .motion(.emphasized, value: 1)
@@ -295,8 +301,7 @@ struct ComponentGallery: View {
                 ForEach(ComponentSample.allCases) { sample in
                     VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
                         Text(verbatim: sample.name)
-                            .textStyle(.caption)
-                            .foregroundStyle(theme.palette.secondaryText)
+                            .textRole(.caption)
                         ComponentSampleView(sample: sample)
                     }
                 }
