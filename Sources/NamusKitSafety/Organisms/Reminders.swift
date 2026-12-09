@@ -5,29 +5,29 @@ import NamusKitNotifications
 /// scheduled through the app's ``Notifier`` and kept apart from its other notifications.
 ///
 /// Every reminder's identifier is given a prefix of its own on the way to the notifier, so ``removeAll()`` and
-/// ``reminders()`` see only the kit's reminders, whatever else the app schedules. The system keeps scheduled
+/// ``pending()`` see only the kit's reminders, whatever else the app schedules. The system keeps scheduled
 /// notifications while the app isn't running, so a reminder shows even if the app was closed.
 ///
 /// ```swift
-/// let reminders = ReminderSchedule(notifier: notifier, log: log)
+/// let reminders = Reminders(notifier: notifier, log: log)
 /// var content = NotificationContent(title: "Leaving soon?", body: "Share your route with your family.")
 /// content.interruptionLevel = .timeSensitive
 /// try await reminders.schedule(content, id: "share-route", trigger: .calendar(matching: DateComponents(hour: 18)))
 /// ```
 ///
 /// A reminder's text shows on the lock screen: keep it general, and let the app open the details once unlocked.
-public struct ReminderSchedule: Sendable {
+public struct Reminders: Sendable {
     private let notifier: Notifier
     private let prefix: String
     private let log: Log
 
-    /// Creates a reminder schedule.
+    /// Creates the reminders' service.
     ///
     /// - Parameters:
     ///   - notifier: The app's notifier, which schedules the notifications.
     ///   - prefix: What the kit puts before each reminder's identifier, to keep its reminders apart from the app's
     ///     other notifications; "safety." by default.
-    ///   - log: Where the schedule writes each reminder scheduled, held back, refused or removed, under
+    ///   - log: Where the reminders' service writes each reminder scheduled, held back, refused or removed, under
     ///     "safety.reminders". Identifiers are redacted, and no text is ever written.
     public init(notifier: Notifier, prefix: String = "safety.", log: Log = .disabled) {
         var log = log
@@ -89,7 +89,7 @@ public struct ReminderSchedule: Sendable {
 
     /// The reminders scheduled and not yet delivered, with the identifiers they were scheduled with, as the system
     /// reads them back, which loses some detail: see ``NotificationScheduler/pendingRequests()``.
-    public func reminders() async -> [NotificationRequest] {
+    public func pending() async -> [NotificationRequest] {
         let reminders = await notifier.pendingRequests().compactMap { request -> NotificationRequest? in
             guard request.id.hasPrefix(prefix) else { return nil }
             var reminder = request

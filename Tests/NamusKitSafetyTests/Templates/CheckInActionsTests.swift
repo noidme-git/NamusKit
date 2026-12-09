@@ -38,7 +38,7 @@ struct CheckInActionsTests {
             sender: sender,
             locator: Locator(source: source, clock: clock, now: { clock.date }),
             prompts: actions.prompts(
-                reminders: ReminderSchedule(notifier: notifier),
+                reminders: Reminders(notifier: notifier),
                 due: NotificationContent(title: "Time to check in"),
                 warning: NotificationContent(title: "Check in now")
             ),
@@ -57,10 +57,18 @@ struct CheckInActionsTests {
         testStartDate.addingTimeInterval(seconds)
     }
 
+    /// The identifier the timer's due prompt is scheduled under.
+    let duePrompt = "safety.check-ins.due"
+
     /// Shows the prompt that's due now, as the system would at its date.
     func showDuePrompt() async {
-        #expect(await eventually { scheduler.pending.contains { $0.id == "safety.check-in.due" } })
-        scheduler.deliver("safety.check-in.due")
+        #expect(await eventually { scheduler.pending.contains { $0.id == duePrompt } })
+        scheduler.deliver(duePrompt)
+    }
+
+    /// Shows `prompt` again, as the system keeps a notification the person hasn't answered.
+    func showAgain(_ prompt: DeliveredNotification) {
+        scheduler.receivePush(prompt.content, id: prompt.id)
     }
 
     @Test func theCategoryOffersBothButtonsAndBothNeedTheDeviceUnlocked() {
@@ -84,22 +92,24 @@ struct CheckInActionsTests {
         let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "Later", log: log)
         let timer = await makeTimer(with: actions)
         try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
+        // The prompts are scheduled ahead, before the check-in falls due.
+        #expect(await eventually { scheduler.pending.count == 2 })
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(3600))
         #expect(await eventually { timer.state == .due(since: at(3600), escalatesAt: at(4200)) })
 
         await showDuePrompt()
-        #expect(await scheduler.chooseAction(CheckInActions.snoozeActionID, on: "safety.check-in.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.snoozeActionID, on: duePrompt))
         #expect(timer.state == .waiting(due: at(3600 + 600)))
 
         await showDuePrompt()
-        #expect(await scheduler.chooseAction(CheckInActions.checkInActionID, on: "safety.check-in.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.checkInActionID, on: duePrompt))
         #expect(timer.state == .waiting(due: at(3600 + 3600)))
         #expect(timer.lastCheckInDate == at(3600))
         await settle()
         #expect(sender.attempts.isEmpty)
 
-        expectEntry(.info, "The person snoozed a check-in from a prompt for 600.0 seconds")
+        expectEntry(.info, "The person snoozed a check-in from a prompt")
         expectEntry(.info, "The person checked in from a prompt")
         expectNothingPersonal()
     }
@@ -112,11 +122,15 @@ struct CheckInActionsTests {
         let timer = await makeTimer(with: actions)
         try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
         await showDuePrompt()
+        let prompt = try #require(scheduler.delivered.first { $0.id == duePrompt })
 
-        #expect(await scheduler.open("safety.check-in.due"))
-        #expect(opened.ids == ["safety.check-in.due"])
-        #expect(await scheduler.dismiss("safety.check-in.due"))
-        #expect(await scheduler.chooseAction("something-else", on: "safety.check-in.due"))
+        // Answering a prompt takes it down, so it's shown again before each answer.
+        #expect(await scheduler.open(duePrompt))
+        #expect(opened.ids == [duePrompt])
+        showAgain(prompt)
+        #expect(await scheduler.dismiss(duePrompt))
+        showAgain(prompt)
+        #expect(await scheduler.chooseAction("something-else", on: duePrompt))
         #expect(timer.state == .waiting(due: at(3600)))
 
         expectEntry(.info, "The person opened a check-in prompt")
@@ -130,7 +144,7 @@ struct CheckInActionsTests {
         try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
         await showDuePrompt()
 
-        #expect(await scheduler.chooseAction(CheckInActions.snoozeActionID, on: "safety.check-in.due"))
+        #expect(await scheduler.chooseAction(CheckInActions.snoozeActionID, on: duePrompt))
         #expect(timer.state == .waiting(due: at(3600)))
         expectEntry(.warning, "Couldn't snooze from a prompt: SafetyError.invalidDuration")
         expectNothingPersonal()
@@ -154,7 +168,7 @@ extension CheckInActionsTests {
         for entry in entries {
             #expect(entry.category == "safety.check-in-actions", sourceLocation: sourceLocation)
             let message = entry.message.lowercased()
-            for personal in ["time to check in", "check in now", "safety.check-in.due", "i'm safe"] {
+            for personal in ["time to check in", "check in now", "check-ins.due", "i'm safe", "600.0 seconds"] {
                 #expect(message.contains(personal) == false, "\(entry.message)", sourceLocation: sourceLocation)
             }
         }

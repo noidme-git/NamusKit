@@ -6,9 +6,9 @@ extension SOS {
     /// ```
     /// idle ── start ──▶ countingDown ── countdown ends ──▶ active ── stop ──▶ ended
     ///   ▲                    │ cancel                        │ ▲
-    ///   └────────────────────┘                  reached nobody │ │ retry
+    ///   └────────────────────┘                 failed everyone │ │ retry
     ///                                                          ▼ │
-    ///                                             failed(.notDelivered)
+    ///                                                 failed(.notSent)
     /// ```
     ///
     /// A start with no one to alert fails with ``Failure/noRecipients`` instead. A new start from ``ended(_:)`` or
@@ -29,15 +29,15 @@ extension SOS {
         /// The incident the SOS raised, ongoing or ended; nil while there's none.
         public var incident: Incident? {
             switch self {
-            case .active(let incident), .ended(let incident), .failed(.notDelivered(let incident)): incident
+            case .active(let incident), .ended(let incident), .failed(.notSent(let incident)): incident
             case .idle, .countingDown, .failed(.noRecipients): nil
             }
         }
 
-        /// Whether the SOS is on: counting down, or going until the person says they're safe.
-        public var isOn: Bool {
+        /// Whether the SOS is ongoing: counting down, or going until the person says they're safe.
+        public var isOngoing: Bool {
             switch self {
-            case .countingDown, .active, .failed(.notDelivered): true
+            case .countingDown, .active, .failed(.notSent): true
             case .idle, .ended, .failed(.noRecipients): false
             }
         }
@@ -50,7 +50,7 @@ extension SOS {
             case .active: "active"
             case .ended: "ended"
             case .failed(.noRecipients): "failed(noRecipients)"
-            case .failed(.notDelivered): "failed(notDelivered)"
+            case .failed(.notSent): "failed(notSent)"
             }
         }
     }
@@ -59,8 +59,8 @@ extension SOS {
     public enum Failure: Sendable, Hashable {
         /// There was no one to alert.
         case noRecipients
-        /// The SOS reached nobody, and the retry policy gave up on every recipient. It's still on: ``SOS/retry()``
-        /// tries again, and ``SOS/stop()`` ends it.
-        case notDelivered(Incident)
+        /// The SOS couldn't be sent to anyone: the retry policy gave up on every recipient before the sender accepted
+        /// it for any. It's still ongoing: ``SOS/retry()`` tries again, and ``SOS/stop()`` ends it.
+        case notSent(Incident)
     }
 }

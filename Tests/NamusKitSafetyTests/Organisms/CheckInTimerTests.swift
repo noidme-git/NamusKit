@@ -14,15 +14,17 @@ struct CheckInTimerTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
     let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
-    let store = InMemoryKeyValueStore()
+    let store = InMemoryFileStore()
 
     /// A check-in every hour, with ten minutes' grace.
     static let hourly = CheckInTimer.Plan(schedule: .every(.seconds(3600)), gracePeriod: .seconds(600))
 
     func makeTimer(
-        policy: CheckInTimer.Policy = .standard,
+        policy: AlertPolicy = .testing,
         prompts: CheckInTimer.Prompts? = nil,
-        store: (any KeyValueStore)? = nil,
+        escalations: (any EscalationScheduler)? = nil,
+        store: (any FileStore)? = nil,
+        path: String = "check-ins",
         sender: FakeAlertSender? = nil,
         log: Log = .disabled
     ) -> CheckInTimer {
@@ -32,7 +34,9 @@ struct CheckInTimerTests {
             locator: Locator(source: source, clock: clock, now: { clock.date }),
             policy: policy,
             prompts: prompts,
+            escalations: escalations,
             store: store,
+            path: path,
             clock: clock,
             now: { clock.date },
             calendar: CheckInPlanTests.utc,
@@ -58,7 +62,9 @@ struct CheckInTimerTests {
         #expect(await eventually { timer.state == .due(since: at(3600), escalatesAt: at(4200)) })
         source.report(sampleLocation(at: at(4200)))
         await pass(600)
-        #expect(await eventually { sender.delivered.count == recipients.count })
+        // Accepted, as the timer knows: a launch after this sends nothing again.
+        #expect(await eventually { timer.incident?.deliveries.allSatisfy(\.status.isAccepted) == true })
+        #expect(sender.delivered.count == recipients.count)
     }
 }
 
@@ -108,6 +114,45 @@ extension CheckInTimerTests {
         #expect(sender.attempts.isEmpty)
     }
 
+    @Test func checkingInAsTheCheckInFallsDueCountsForItAndNothingGoes() async throws {
+        let timer = makeTimer()
+        try timer.start(Self.hourly, alerting: [.sam])
+        await clock.waitForSleepers(count: 1)
+
+        // The check-in falls due, and the person checks in before the timer can act on it.
+        clock.advance(by: .seconds(3600))
+        timer.checkIn()
+        #expect(timer.state == .waiting(due: at(7200)))
+        await settle()
+        #expect(timer.state == .waiting(due: at(7200)))
+
+        // The next one falls due an interval later, with its full grace, and nothing went before.
+        await pass(3600)
+        #expect(await eventually { timer.state == .due(since: at(7200), escalatesAt: at(7800)) })
+        await settle()
+        #expect(sender.attempts.isEmpty)
+    }
+
+    @Test func checkingInAfterTheMissedOneWasRaisedSendsItAndThenTheAllClear() async throws {
+        sender.failAlways(.sam)
+        let timer = makeTimer()
+        try timer.start(Self.hourly, alerting: [.sam])
+        await pass(3600)
+        source.report(sampleLocation(at: at(4200)))
+        await pass(600)
+        #expect(await eventually {
+            guard case .retrying? = timer.incident?.deliveries.first?.status else { return false }
+            return true
+        })
+
+        // The person checks in while the missed check-in waits to be tried again: it goes, then the all-clear.
+        sender.recover(.sam)
+        timer.checkIn()
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(2))
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.missedCheckIn, .allClear] })
+    }
+
     @Test func checkingInEarlyPutsTheNextOneOff() async throws {
         let timer = makeTimer()
         try timer.start(Self.hourly, alerting: [.sam])
@@ -145,7 +190,7 @@ extension CheckInTimerTests {
             sender.kinds(deliveredTo: .sam) == [.missedCheckIn, .allClear]
                 && sender.kinds(deliveredTo: .ana) == [.missedCheckIn, .allClear]
         })
-        #expect(await eventually { timer.incident?.deliveries.allSatisfy { $0.alert == .allClear } == true })
+        #expect(await eventually { timer.incident?.deliveries.allSatisfy { $0.alertKind == .allClear } == true })
         #expect(sender.alerts(deliveredTo: .sam).allSatisfy { $0.incidentID == missed.id })
     }
 

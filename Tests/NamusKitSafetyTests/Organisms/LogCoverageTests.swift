@@ -12,8 +12,8 @@ import Testing
 /// recipient, a place, a reminder's identifier or text, or an incident's or alert's identifier in the clear.
 ///
 /// The tests' recipients and reminders are called "zebra", and their places sit at 48.858 north, 2.294 east; no
-/// message may show either. They drive ``SOS``, ``CheckInTimer`` and ``ReminderSchedule`` with fakes, so they sit
-/// with the organisms.
+/// message may show either. They drive ``SOS``, ``CheckInTimer`` and ``Reminders`` with fakes, so they sit with the
+/// organisms.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -22,7 +22,7 @@ struct LogCoverageTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
     let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
-    let store = InMemoryKeyValueStore()
+    let store = InMemoryFileStore()
 
     /// The log every logged part is given: every level, and the test's redactor.
     var log: Log {
@@ -37,7 +37,7 @@ struct LogCoverageTests {
 
     func makeSOS(
         _ policy: SOS.Policy = .testing,
-        store: (any KeyValueStore)? = nil,
+        store: (any FileStore)? = nil,
         source: ScriptedLocationSource? = nil
     ) -> SOS {
         let clock = clock
@@ -53,9 +53,10 @@ struct LogCoverageTests {
     }
 
     func makeTimer(
-        policy: CheckInTimer.Policy = .standard,
+        policy: AlertPolicy = .testing,
         prompts: CheckInTimer.Prompts? = nil,
-        store: (any KeyValueStore)? = nil
+        escalations: (any EscalationScheduler)? = nil,
+        store: (any FileStore)? = nil
     ) -> CheckInTimer {
         let clock = clock
         return CheckInTimer(
@@ -63,6 +64,7 @@ struct LogCoverageTests {
             locator: makeLocator(),
             policy: policy,
             prompts: prompts,
+            escalations: escalations,
             store: store,
             clock: clock,
             now: { clock.date },
@@ -76,7 +78,7 @@ struct LogCoverageTests {
         let clock = clock
         let notifier = Notifier(scheduler: scheduler, clock: clock, now: { clock.date })
         return CheckInTimer.Prompts(
-            reminders: ReminderSchedule(notifier: notifier, log: log),
+            reminders: Reminders(notifier: notifier, log: log),
             due: NotificationContent(title: "Time to check in"),
             warning: NotificationContent(title: "Check in now")
         )
@@ -114,18 +116,18 @@ extension LogCoverageTests {
         try sos.start(alerting: [.sam, .ana])
         try sos.start(alerting: [.sam])
         try await startAndCountDown(sos, alerting: [.sam], at: here)
-        #expect(await eventually { sos.state.incident?.deliveries.allSatisfy(\.status.isDelivered) == true })
+        #expect(await eventually { sos.state.incident?.deliveries.allSatisfy(\.status.isAccepted) == true })
         sos.cancel()
         sos.skipCountdown()
         sos.retry()
         sos.stop()
         #expect(await eventually { sender.kinds(deliveredTo: .ana) == [.sos, .allClear] })
-        #expect(await eventually { store.load("safety.sos") == nil })
+        #expect(await eventually { (try? store.load("sos")) == nil })
         sos.stop()
 
         let category = "safety.sos"
         expectEntry(.info, category, "Started the SOS for 2 recipient(s), going in 5.0 seconds")
-        expectEntry(.debug, category, "The SOS is on already: the start does nothing")
+        expectEntry(.debug, category, "The SOS is ongoing already: the start does nothing")
         expectEntry(.debug, category, "Looking for the location for an incident about to be raised")
         expectEntry(.debug, category, "The SOS went from idle to countingDown")
         expectEntry(.debug, category, "Found the location")
@@ -142,18 +144,18 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "No alert to try again")
         expectEntry(.info, category, "Stopping the SOS: the person is safe")
         expectEntry(.info, category, ": sending the all-clear")
-        expectEntry(.info, category, "Delivered allClear")
+        expectEntry(.info, category, "Sent allClear")
         expectEntry(.debug, category, "The SOS went from active to ended")
-        expectEntry(.debug, category, "Forgot the kept SOS: nothing is left to send")
-        expectEntry(.debug, category, "No SOS on: the stop does nothing")
+        expectEntry(.debug, category, "Forgot the kept SOS: nothing is left to do")
+        expectEntry(.debug, category, "No SOS ongoing: the stop does nothing")
         expectNothingPersonal()
     }
 
     @Test func anSOSLogsFailuresRetriesAndWhatThePersonCancels() async throws {
-        let sos = makeSOS(SOS.Policy(
+        let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(
             locationUpdateInterval: nil,
-            retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(1), maximumAttempts: 2)
-        ))
+            retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(1), jitter: 0, maximumAttempts: 2)
+        )))
         #expect(throws: SafetyError.noRecipients) { try sos.start(alerting: []) }
         try sos.start(alerting: [.sam])
         await source.waitForLocationWatchers(count: 1)
@@ -171,7 +173,7 @@ extension LogCoverageTests {
             return true
         })
         await pass(1)
-        #expect(await eventually { sos.state.logName == "failed(notDelivered)" })
+        #expect(await eventually { sos.state.logName == "failed(notSent)" })
         sender.recover(.sam)
         sos.retry()
         #expect(await eventually { sender.delivered.count == 1 })
@@ -187,9 +189,9 @@ extension LogCoverageTests {
         expectEntry(.warning, category, ", failure 1: FakeAlertSender.Failure.offline")
         expectEntry(.debug, category, "again in 1.0 seconds")
         expectEntry(.error, category, "after 2 failure(s): FakeAlertSender.Failure.offline")
-        expectEntry(.debug, category, "The SOS went from active to failed(notDelivered)")
-        expectEntry(.info, category, "Trying 1 alert(s) again")
-        expectEntry(.debug, category, "The SOS went from failed(notDelivered) to active")
+        expectEntry(.debug, category, "The SOS went from active to failed(notSent)")
+        expectEntry(.info, category, "Trying 1 alert(s) again now")
+        expectEntry(.debug, category, "The SOS went from failed(notSent) to active")
         expectEntry(.notice, category, "The SOS policy changed: countdown 3.0 seconds")
         expectEntry(.notice, category, "location exact within 10.0 seconds")
         expectEntry(.notice, category, "updates none, attempts 2")
@@ -198,7 +200,7 @@ extension LogCoverageTests {
     }
 
     @Test func anSOSLogsHowItLooksForItsLocationAndWhenItGoesWithout() async throws {
-        let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(60)))
+        let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(locationUpdateInterval: .seconds(60), retry: .exact)))
         try await startAndCountDown(sos, alerting: [.sam])
         await clock.waitForSleepers(count: 2)
         clock.advance(by: .seconds(5))
@@ -247,7 +249,7 @@ extension LogCoverageTests {
     }
 
     @Test func anSOSLogsWhenAnUpdateFindsItStillLooking() async throws {
-        let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(1)))
+        let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(locationUpdateInterval: .seconds(1), retry: .exact)))
         try sos.start(alerting: [.sam])
         await source.waitForLocationWatchers(count: 1)
         sos.skipCountdown()
@@ -261,12 +263,12 @@ extension LogCoverageTests {
     }
 
     @Test func anSOSLogsWhatItKeepsPicksUpAndForgets() async throws {
-        store.save(Data("not an SOS".utf8), to: "safety.sos")
+        try store.save(Data("not an SOS".utf8), to: "sos")
         _ = makeSOS(store: store)
         sender.failAlways(.ana)
         var first: SOS? = makeSOS(store: store)
         try await startAndCountDown(try #require(first), alerting: [.sam, .ana], at: here)
-        #expect(await eventually { sender.delivered.count == 1 && sender.attemptCount(for: .ana) == 1 })
+        #expect(await eventually { first?.state.incident?.deliveries.map(\.status.isRetrying) == [false, true] })
         first = nil
 
         let second = makeSOS(store: store)
@@ -275,12 +277,41 @@ extension LogCoverageTests {
         _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
 
         let category = "safety.sos"
-        expectEntry(.error, category, "Couldn't read the SOS kept from before, so it's forgotten: ")
+        expectEntry(.error, category, "Couldn't read what was kept for the SOS, so it's forgotten: ")
         expectEntry(.notice, category, "Picked up the SOS kept from before: active")
         expectEntry(.notice, category, "Resumed ongoing sos")
         expectEntry(.notice, category, "Resumed 1 alert(s) on their way to 1 recipient(s)")
         expectEntry(.info, category, "Forgot the SOS for a data wipe, without sending anything more")
         expectEntry(.debug, category, "The SOS went from active to idle")
+        expectNothingPersonal()
+    }
+
+    @Test func anSOSLogsWhatItsStoreCantDo() async throws {
+        let files = FaultInjectingFileStore(store)
+        var first: SOS? = makeSOS(store: files)
+        try await startAndCountDown(try #require(first), alerting: [.sam])
+        // It waits for a location as the app stops, and the next launch can't read what was kept at first.
+        await clock.waitForSleepers(count: 2)
+        #expect(await eventually { (try? store.load("sos")) != nil })
+        first = nil
+        files.fail([.load], with: CoreError.deviceLocked)
+        _ = makeSOS(store: files)
+        files.stopFailing()
+        let second = makeSOS(store: files)
+        #expect(await eventually { sender.delivered.count == 1 })
+
+        files.fail([.save, .remove], with: CoreError.outOfSpace)
+        second.stop()
+        var registry = Registry()
+        second.register(into: &registry)
+        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+
+        let category = "safety.sos"
+        expectEntry(.error, category, "Couldn't read what was kept for the SOS now; it stays for a later launch: ")
+        expectEntry(.notice, category, "Raising sos")
+        expectEntry(.notice, category, "at once: it was waiting for a location when the app stopped")
+        expectEntry(.error, category, "Couldn't keep the SOS for the next launch: CoreError.outOfSpace")
+        expectEntry(.error, category, "Couldn't forget the kept SOS for a data wipe: CoreError.outOfSpace")
         expectNothingPersonal()
     }
 }
@@ -319,7 +350,7 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "SOS": "safety.sos",
         "CheckInTimer": "safety.check-ins",
-        "ReminderSchedule": "safety.reminders",
+        "Reminders": "safety.reminders",
         "CheckInActions": "safety.check-in-actions"
     ]
 
@@ -329,6 +360,8 @@ enum LogCoverage {
         "SafetyAlert": "A value: the services log each alert by its kind and identifier, redacted, never its place.",
         "Incident": "A value: the services log each incident by its kind and its identifier, redacted.",
         "SafetyError": "A value: the error this kit throws, which the services log by its case where they throw it.",
-        "AlertSender": "A protocol: the seam the services log every send, retry and failure through."
+        "AlertPolicy": "A value: the services log it by its times and limits, without the person's details.",
+        "AlertSender": "A protocol: the seam the services log every send, retry and failure through.",
+        "EscalationScheduler": "A protocol: the check-in timer logs each missed check-in it hands over, and failures."
     ]
 }

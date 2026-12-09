@@ -49,7 +49,7 @@ extension IncidentReporter {
             latestLocation = location
             log.debug("Found the location")
             if let pending {
-                raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
+                raiseNow(pending)
             } else {
                 sendLocationUpdate()
             }
@@ -60,24 +60,20 @@ extension IncidentReporter {
             log.debug("Stopped looking for the location")
         case .failure(let error):
             log.notice("Couldn't find the location: \(error)")
-            raisePendingWithoutLocation()
             searchAgainLater()
+            raisePendingWithoutLocation()
         }
     }
 
-    /// Looks for the location again after the time a search may take, at least a second, while the incident is
-    /// ongoing and no location has gone with it: an emergency keeps looking until the location is found.
+    /// Looks for the location again after the time a search may take, at least a second, while an incident is being
+    /// prepared or is ongoing and no location has gone with it: an emergency keeps looking until the location is
+    /// found, from before it's raised.
     private func searchAgainLater() {
-        guard incident?.isOngoing == true, sentLocation == nil, nextSearch == nil else { return }
+        guard isPreparing || pending != nil || incident?.isOngoing == true,
+              sentLocation == nil, nextSearch == nil else { return }
         let wait = max(locationSettings.timeLimit, .seconds(1))
-        let deadline = stopwatch.elapsed + wait
         log.debug("Looking for the location again in \(wait)")
-        nextSearch = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
+        nextSearch = TimedStep(at: stopwatch.elapsed + wait, on: stopwatch) { [weak self] in
             self?.nextSearch = nil
             self?.startSearch()
         }
@@ -86,7 +82,7 @@ extension IncidentReporter {
     /// Raises the incident waiting for a location without one, as no search will find it now.
     private func raisePendingWithoutLocation() {
         guard let pending else { return }
-        raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
+        raiseNow(pending)
     }
 
     /// Looks for the location again every update interval while the incident is ongoing; nothing without an interval.
@@ -94,18 +90,14 @@ extension IncidentReporter {
         updates?.cancel()
         updates = nil
         guard let interval = locationSettings.updateInterval, interval > .zero else { return }
-        let first = stopwatch.elapsed + interval
-        updates = Task { [weak self, stopwatch] in
-            var next = first
-            while !Task.isCancelled {
-                do {
-                    try await stopwatch.sleep(until: next)
-                } catch {
-                    return
-                }
-                next += interval
-                self?.startSearch()
-            }
+        scheduleUpdate(at: stopwatch.elapsed + interval, every: interval)
+    }
+
+    /// Starts a search at `reading`, and sets the next one an `interval` later.
+    private func scheduleUpdate(at reading: Duration, every interval: Duration) {
+        updates = TimedStep(at: reading, on: stopwatch) { [weak self] in
+            self?.scheduleUpdate(at: reading + interval, every: interval)
+            self?.startSearch()
         }
     }
 

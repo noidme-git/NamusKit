@@ -17,11 +17,12 @@ extension CheckInTimer {
         move(to: .waiting(due: next))
     }
 
-    /// Moves to `newPhase`: arms its timer, schedules its prompts, keeps it, and shows it.
+    /// Moves to `newPhase`: arms its timer, schedules its prompts and its escalation, keeps it, and shows it.
     func move(to newPhase: Phase) {
         phase = newPhase
         armTimer()
         updatePrompts()
+        updateEscalation()
         save()
         publishState()
     }
@@ -37,14 +38,8 @@ extension CheckInTimer {
         case .idle, .escalated: return
         }
         let wait = Duration.seconds(max(target.timeIntervalSince(now()), 0))
-        log.debug("The check-ins' next step, from \(public: phase.logName), is in \(wait)")
-        let deadline = stopwatch.elapsed + wait
-        timer = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
+        log.debug("Waiting for the check-ins' next step, from \(public: phase.logName)")
+        timer = TimedStep(at: stopwatch.elapsed + wait, on: stopwatch) { [weak self] in
             self?.timerFired()
         }
     }
@@ -64,7 +59,8 @@ extension CheckInTimer {
         }
     }
 
-    /// Tells the recipients about the missed check-in, with where the person is.
+    /// Tells the recipients about the missed check-in, with where the person is, as the alert the escalation scheduler
+    /// was given, if any.
     func escalate() {
         log.info("Missed a check-in: telling \(recipients.count) recipient(s)")
         reporter.locationSettings = policy.locationSettings
@@ -72,6 +68,8 @@ extension CheckInTimer {
         reporter.prepare()
         reporter.raise(
             .missedCheckIn,
+            id: nextMissedCheckIn.incident,
+            alertID: nextMissedCheckIn.alert,
             alerting: recipients,
             locationDeadline: stopwatch.elapsed + policy.locationTimeLimit
         )
@@ -82,8 +80,9 @@ extension CheckInTimer {
         if let current = reporter.incident {
             incident = current
             if case .due(let since, _) = phase, current.isOngoing {
-                // The missed check-in went.
+                // The missed check-in went: the next one goes with identifiers of its own.
                 phase = .escalated(due: since)
+                nextMissedCheckIn = MissedCheckInIDs()
                 armTimer()
                 updatePrompts()
             }
@@ -115,34 +114,21 @@ extension CheckInTimer {
         }
     }
 
-    /// Keeps what the next launch needs, or forgets it when nothing is left: no plan, no open missed check-in, and no
-    /// alert on its way.
+    /// Keeps what the next launch needs, or forgets it when nothing is left: no plan, no open missed check-in, no
+    /// alert on its way, and nothing with the escalation scheduler.
     func save() {
-        guard let saved else { return }
         let record = Record(
             plan: plan,
             recipients: recipients,
             phase: phase,
             lastCheckInDate: lastCheckInDate,
-            reporter: reporter.record
+            reporter: reporter.record,
+            nextMissedCheckIn: nextMissedCheckIn,
+            scheduledEscalation: scheduledEscalation
         )
-        guard plan != nil || phase != .idle || !record.reporter.queue.isEmpty else {
-            if isSaved {
-                saved.remove()
-                isSaved = false
-                log.debug("Forgot the kept check-ins: nothing is left to do")
-            }
-            return
-        }
-        do {
-            try saved.save(record)
-            if !isSaved {
-                isSaved = true
-                log.debug("Kept the check-ins for the next launch")
-            }
-        } catch {
-            log.error("Couldn't keep the check-ins for the next launch: \(error)")
-        }
+        let isWorthKeeping = plan != nil || phase != .idle || record.reporter.pending != nil
+            || !record.reporter.queue.isEmpty || scheduledEscalation != nil
+        saved?.keep(isWorthKeeping ? record : nil)
     }
 }
 
@@ -166,6 +152,23 @@ extension CheckInTimer {
         }
     }
 
+    /// The identifiers a missed check-in goes with, chosen ahead, so the alert the escalation scheduler holds and the
+    /// one the timer sends itself are one alert.
+    struct MissedCheckInIDs: Sendable, Hashable, Codable {
+        /// Identifies the incident the missed check-in opens.
+        var incident = UUID()
+        /// Identifies its alert.
+        var alert = UUID()
+    }
+
+    /// A missed check-in handed to the escalation scheduler: the alert, dated when it goes, and who to.
+    struct Escalation: Sendable, Hashable, Codable {
+        /// The alert.
+        var alert: SafetyAlert
+        /// Who it goes to.
+        var recipients: [Recipient]
+    }
+
     /// What the timer keeps between launches.
     struct Record: Sendable, Hashable, Codable {
         var plan: Plan?
@@ -173,17 +176,7 @@ extension CheckInTimer {
         var phase: Phase
         var lastCheckInDate: Date?
         var reporter: IncidentReporter.Record
-    }
-}
-
-extension CheckInTimer.Policy {
-    /// How the timer's reporter uses locations.
-    var locationSettings: IncidentReporter.LocationSettings {
-        IncidentReporter.LocationSettings(
-            precision: locationPrecision,
-            timeLimit: locationTimeLimit,
-            maximumAge: maximumLocationAge,
-            updateInterval: locationUpdateInterval
-        )
+        var nextMissedCheckIn: MissedCheckInIDs
+        var scheduledEscalation: Escalation?
     }
 }

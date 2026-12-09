@@ -7,7 +7,7 @@ import Foundation
 /// ```swift
 /// if case .active(let incident) = sos.state {
 ///     for delivery in incident.deliveries {
-///         row(for: delivery.recipient, reached: delivery.reachedDate, status: delivery.status)
+///         row(for: delivery.recipient, sent: delivery.acceptedDate, status: delivery.status)
 ///     }
 /// }
 /// ```
@@ -68,10 +68,11 @@ public struct Incident: Sendable, Hashable, Codable, Identifiable {
         endDate == nil
     }
 
-    /// Whether it reached nobody: no recipient has had its first alert, and the kit has given up on every one of them.
-    public var hasReachedNobody: Bool {
+    /// Whether its alerts failed everyone: the sender has accepted its first alert for no recipient, and the kit has
+    /// given up on every one of them.
+    public var hasFailedEveryone: Bool {
         !deliveries.isEmpty && deliveries.allSatisfy { delivery in
-            guard delivery.reachedDate == nil, case .failed = delivery.status else { return false }
+            guard delivery.acceptedDate == nil, case .failed = delivery.status else { return false }
             return true
         }
     }
@@ -82,36 +83,45 @@ extension Incident {
     public struct Delivery: Sendable, Hashable, Codable {
         /// Who they're for.
         public var recipient: Recipient
-        /// The latest alert for them: the one the status is about.
-        public var alert: SafetyAlert.Kind
+        /// The kind of the latest alert for them: the one the status is about.
+        public var alertKind: SafetyAlert.Kind
         /// How that alert is getting on.
         public var status: DeliveryStatus
-        /// When the incident's first alert, the SOS or the missed check-in, reached them, or nil while it hasn't.
-        public var reachedDate: Date?
+        /// When the sender accepted the incident's first alert for them, the SOS or the missed check-in: when it was
+        /// handed off for good, as ``AlertSender`` says. Nil while it hasn't been.
+        public var acceptedDate: Date?
 
         /// Creates a delivery, as a preview or a test shows one.
         ///
         /// - Parameters:
         ///   - recipient: Who the alerts are for.
-        ///   - alert: The latest alert for them.
+        ///   - alertKind: The kind of the latest alert for them.
         ///   - status: How that alert is getting on.
-        ///   - reachedDate: When the incident's first alert reached them, or nil.
-        public init(recipient: Recipient, alert: SafetyAlert.Kind, status: DeliveryStatus, reachedDate: Date? = nil) {
+        ///   - acceptedDate: When the sender accepted the incident's first alert for them, or nil.
+        public init(
+            recipient: Recipient,
+            alertKind: SafetyAlert.Kind,
+            status: DeliveryStatus,
+            acceptedDate: Date? = nil
+        ) {
             self.recipient = recipient
-            self.alert = alert
+            self.alertKind = alertKind
             self.status = status
-            self.reachedDate = reachedDate
+            self.acceptedDate = acceptedDate
         }
     }
 
     /// How an alert is getting on with its recipient.
+    ///
+    /// The kit knows only what the app's ``AlertSender`` tells it: ``accepted(_:)`` means the sender took the alert
+    /// for good, such as a server that keeps it until it's delivered, not that the recipient has seen it.
     public enum DeliveryStatus: Sendable, Hashable, Codable {
         /// Not tried yet: just raised, or behind an earlier alert to the same person.
         case waiting
         /// With the sender now.
         case sending
-        /// The sender took it, at this date.
-        case delivered(Date)
+        /// The sender accepted it, at this date: it's on its way for good.
+        case accepted(Date)
         /// It didn't go `failures` times, and goes again at `nextAttempt`.
         case retrying(failures: Int, nextAttempt: Date)
         /// It didn't go `failures` times, as many as the retry policy allows, and isn't tried again unless asked.
@@ -125,7 +135,7 @@ extension Incident.DeliveryStatus {
         switch self {
         case .waiting: "waiting"
         case .sending: "sending"
-        case .delivered: "delivered"
+        case .accepted: "accepted"
         case .retrying: "retrying"
         case .failed: "failed"
         }

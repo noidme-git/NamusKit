@@ -1,15 +1,22 @@
-/// The alerts on their way to each recipient, in the order they go, and the rules for what a new alert makes out of
+import Foundation
+
+/// The alerts on their way to each recipient, in the order they go, and the rules for what a newer alert makes out of
 /// date.
 ///
-/// Each recipient has a line of their own: the first alert in it goes first, and the others wait behind it, so an SOS
-/// always reaches someone before its updates and its all-clear. A new alert takes out of the line what it makes out of
-/// date, unless it's being sent:
+/// Each recipient has a line of their own: the first alert in it goes first, and the others wait behind it, so a
+/// recipient always hears of an SOS or a missed check-in before its updates and its all-clear. A newer alert takes out
+/// of the line what it makes out of date, unless it's being sent:
 ///
 /// - A location update takes out the older updates about its incident: only the newest place matters.
-/// - An all-clear takes out everything still waiting about its incident: the person is safe, so an SOS, a missed
-///   check-in or a place that hasn't gone yet would only alarm.
-/// - The first alert of a new incident takes out the alerts the kit gave up on about earlier ones, which would
-///   otherwise hold it back.
+/// - An all-clear takes out the updates about its incident still waiting: the person is safe, so where they were no
+///   longer matters. The incident's first alert stays and goes first, so nobody hears the all-clear of an emergency
+///   they never heard of.
+/// - The first alert of a new incident takes out the alerts the kit gave up on about earlier incidents, which would
+///   otherwise hold it back, and all that's left of an earlier incident whose own first alert was given up on: its
+///   updates and its all-clear would only puzzle someone who never heard of it.
+///
+/// The rules apply again when the first alert in a line fails (``removeOutOfDate(for:)``), so an alert kept while it
+/// was being sent doesn't go again in place of a newer one.
 ///
 /// A value, so its owner can save it and pick up where it was.
 struct AlertQueue: Sendable, Hashable, Codable {
@@ -20,7 +27,7 @@ struct AlertQueue: Sendable, Hashable, Codable {
         /// How many times it didn't go.
         var failures = 0
         /// Whether the kit gave up on it, after as many failures as the retry policy allows: it holds back the
-        /// alerts behind it about its incident until it's tried again.
+        /// alerts behind it until it's tried again.
         var isGivenUp = false
     }
 
@@ -58,18 +65,26 @@ struct AlertQueue: Sendable, Hashable, Codable {
     @discardableResult
     mutating func add(_ alert: SafetyAlert, for recipient: Recipient, keepingHead keepsHead: Bool) -> [SafetyAlert] {
         var line = lines[recipient] ?? []
-        var removed: [SafetyAlert] = []
-        var kept: [Entry] = []
-        for (index, entry) in line.enumerated() {
-            if (keepsHead && index == 0) || !alert.makesOutOfDate(entry) {
-                kept.append(entry)
-            } else {
-                removed.append(entry.alert)
-            }
-        }
-        line = kept
+        let removed = Self.removeEntries(in: &line, madeOutOfDateBy: alert, sparingFirst: keepsHead)
         line.append(Entry(alert: alert))
         lines[recipient] = line
+        return removed
+    }
+
+    /// Applies the rules again to `recipient`'s line, each alert in it against the ones before it, as once its first
+    /// alert has failed and is no longer being sent.
+    ///
+    /// - Returns: The alerts taken out, first to last.
+    @discardableResult
+    mutating func removeOutOfDate(for recipient: Recipient) -> [SafetyAlert] {
+        guard let line = lines[recipient] else { return [] }
+        var rebuilt: [Entry] = []
+        var removed: [SafetyAlert] = []
+        for entry in line {
+            removed += Self.removeEntries(in: &rebuilt, madeOutOfDateBy: entry.alert, sparingFirst: false)
+            rebuilt.append(entry)
+        }
+        lines[recipient] = rebuilt
         return removed
     }
 
@@ -118,17 +133,45 @@ struct AlertQueue: Sendable, Hashable, Codable {
     mutating func removeAll() {
         lines = [:]
     }
+
+    /// Takes out of `line` the entries that `alert`, newer than all of them, makes out of date, the first excepted
+    /// when `sparesFirst` is true.
+    ///
+    /// - Returns: The alerts taken out, first to last.
+    private static func removeEntries(
+        in line: inout [Entry],
+        madeOutOfDateBy alert: SafetyAlert,
+        sparingFirst sparesFirst: Bool
+    ) -> [SafetyAlert] {
+        // Earlier incidents whose first alert the kit gave up on: a new incident takes out all that's left of them.
+        let abandoned: Set<UUID> = alert.kind.opensIncident
+            ? Set(line.lazy.filter { entry in
+                entry.isGivenUp && entry.alert.kind.opensIncident && entry.alert.incidentID != alert.incidentID
+            }.map(\.alert.incidentID))
+            : []
+        var kept: [Entry] = []
+        var removed: [SafetyAlert] = []
+        for (index, entry) in line.enumerated() {
+            let isOutOfDate = alert.makesOutOfDate(entry) || abandoned.contains(entry.alert.incidentID)
+            if isOutOfDate && !(sparesFirst && index == 0) {
+                removed.append(entry.alert)
+            } else {
+                kept.append(entry)
+            }
+        }
+        line = kept
+        return removed
+    }
 }
 
 extension SafetyAlert {
-    /// Whether this alert, newly raised, makes `entry` out of date, as ``AlertQueue`` describes.
+    /// Whether this alert, newer than `entry`, makes it out of date on its own, as ``AlertQueue`` describes.
     func makesOutOfDate(_ entry: AlertQueue.Entry) -> Bool {
         guard entry.alert.incidentID == incidentID else {
             return kind.opensIncident && entry.isGivenUp
         }
         switch kind {
-        case .locationUpdate: return entry.alert.kind == .locationUpdate
-        case .allClear: return entry.alert.kind != .allClear
+        case .locationUpdate, .allClear: return entry.alert.kind == .locationUpdate
         case .sos, .missedCheckIn: return false
         }
     }

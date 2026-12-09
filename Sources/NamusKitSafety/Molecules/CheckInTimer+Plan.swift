@@ -46,7 +46,8 @@ extension CheckInTimer {
         /// early puts the next one off.
         case every(Duration)
         /// A check-in due whenever the date and time match `components` in the timer's calendar, such as every day at
-        /// 9:30, as an alarm clock goes.
+        /// 9:30, as an alarm clock goes: in the calendar's time zone, which by default follows the device's, and on a
+        /// day the time doesn't exist, as when the clocks go forward, at the next time that does.
         case calendar(matching: DateComponents)
     }
 }
@@ -100,11 +101,12 @@ extension CheckInTimer.Plan {
         }
     }
 
-    /// The plan, for logs: its kind and times, never its dates.
+    /// The plan, for logs: its kind and its grace period, never a time that tells when the person checks in, which a
+    /// one-off wait or an interval would, read with the entry's date.
     var logDescription: String {
         let schedule = switch schedule {
-        case .once(let after): "once after \(after)"
-        case .every(let interval): "every \(interval)"
+        case .once: "once"
+        case .every: "repeating"
         case .calendar: "on a calendar"
         }
         return "\(schedule), grace \(gracePeriod)"

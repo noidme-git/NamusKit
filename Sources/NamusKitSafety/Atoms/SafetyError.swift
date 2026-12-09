@@ -5,13 +5,14 @@
 public enum SafetyError: Error, Equatable, Sendable, CaseIterable {
     /// There's no one to alert: the list of recipients is empty.
     case noRecipients
-    /// A time that must be positive isn't: a countdown, grace period or snooze below zero, or a check-in interval of
-    /// zero or less.
+    /// A time that must be positive isn't: a grace period, early check-in window or one-off check-in below zero, a
+    /// snooze or a check-in interval of zero or less.
     case invalidDuration
     /// A check-in schedule that never falls due, such as date components that name no part of a date.
     case invalidSchedule
     /// Check-ins aren't running, so there's nothing to snooze.
     case notRunning
-    /// The missed check-in has gone to the recipients already, so it can't be snoozed: check in instead.
+    /// The missed check-in has gone to the recipients already, so it can't be snoozed or replaced by a new plan:
+    /// check in first.
     case alreadyEscalated
 }

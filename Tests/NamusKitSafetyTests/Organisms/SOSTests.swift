@@ -14,11 +14,11 @@ struct SOSTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
     let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
-    let store = InMemoryKeyValueStore()
+    let store = InMemoryFileStore()
 
     func makeSOS(
         _ policy: SOS.Policy = .testing,
-        store: (any KeyValueStore)? = nil,
+        store: (any FileStore)? = nil,
         sender: FakeAlertSender? = nil,
         source: ScriptedLocationSource? = nil,
         log: Log = .disabled
@@ -60,15 +60,9 @@ struct SOSTests {
 }
 
 extension SOS.Policy {
-    /// The standard policy without location updates, so the only timers are the ones a test is about.
-    static let testing = SOS.Policy(locationUpdateInterval: nil)
-}
-
-extension Incident.DeliveryStatus {
-    /// Whether it's delivered.
-    var isDelivered: Bool {
-        if case .delivered = self { true } else { false }
-    }
+    /// The standard countdown, without location updates and with exact retries, so the only timers are the ones a test
+    /// is about.
+    static let testing = SOS.Policy(alerts: .testing)
 }
 
 // MARK: - Countdown
@@ -86,7 +80,7 @@ extension SOSTests {
         #expect(sender.attempts.isEmpty)
         clock.advance(by: .seconds(5))
 
-        #expect(await eventually { sos.state.incident?.deliveries.allSatisfy(\.status.isDelivered) == true })
+        #expect(await eventually { sos.state.incident?.deliveries.allSatisfy(\.status.isAccepted) == true })
         let alerts = sender.delivered.map(\.alert)
         #expect(alerts.count == 2)
         #expect(Set(alerts.map(\.id)).count == 1)
@@ -100,8 +94,8 @@ extension SOSTests {
         #expect(incident.startDate == clock.date)
         #expect(incident.lastLocationDate == clock.date)
         #expect(incident.deliveries == [
-            delivery(.sam, .sos, .delivered(clock.date), reached: clock.date),
-            delivery(.ana, .sos, .delivered(clock.date), reached: clock.date)
+            delivery(.sam, .sos, .accepted(clock.date), accepted: clock.date),
+            delivery(.ana, .sos, .accepted(clock.date), accepted: clock.date)
         ])
     }
 
@@ -159,7 +153,7 @@ extension SOSTests {
         #expect(sender.delivered[0].alert.location == location)
         sos.skipCountdown()
         sos.cancel()
-        #expect(sos.state.isOn)
+        #expect(sos.state.isOngoing)
     }
 
     @Test func skippingSendsWithoutWaitingForALocationAndOneFollows() async throws {
@@ -192,7 +186,7 @@ extension SOSTests {
     @Test func aCountdownOfZeroSendsAtOnce() async throws {
         let location = here
         source.report(location)
-        let sos = makeSOS(SOS.Policy(countdown: .zero, locationUpdateInterval: nil))
+        let sos = makeSOS(SOS.Policy(countdown: .zero, alerts: .testing))
         try sos.start(alerting: [.sam])
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == location)
@@ -253,17 +247,25 @@ extension SOSTests {
         #expect(denied.permissionRequests.isEmpty)
     }
 
-    @Test func whenTheSourceStopsGivingLocationsItGoesWithoutWaiting() async throws {
+    @Test func whenTheSourceStopsGivingLocationsItGoesWithoutWaitingAndLooksAgainSoon() async throws {
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
         await source.waitForLocationWatchers(count: 1)
         source.finishLocationUpdates()
         await source.waitForLocationWatchers(count: 0)
         await settle()
-        await clock.waitForSleepers(count: 1)
+        // The countdown, and the next search, 10 seconds after the one that failed.
+        await clock.waitForSleepers(count: 2)
         clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == nil)
+
+        // The search it set before the SOS went finds where the person is, within the location's time limit.
+        let location = here
+        source.report(location)
+        clock.advance(by: .seconds(5))
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
+        #expect(sender.alerts(deliveredTo: .sam)[1].location == location)
     }
 
     @Test func anOldLocationIsLeftOutAndAFreshOneFollows() async throws {
@@ -284,7 +286,7 @@ extension SOSTests {
     }
 
     @Test func newerLocationsFollowEveryIntervalWhileItsOn() async throws {
-        let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(60)))
+        let sos = makeSOS(SOS.Policy(alerts: AlertPolicy(locationUpdateInterval: .seconds(60), retry: .exact)))
         try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually { sender.delivered.count == 1 })
 
@@ -335,12 +337,44 @@ extension SOSTests {
 
     @Test func aPolicyChangeAppliesFromTheNextStart() async throws {
         let sos = makeSOS()
-        sos.policy.countdown = .seconds(2)
         try sos.start(alerting: [.sam])
-        #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(2)))
+        sos.policy.countdown = .seconds(2)
+        #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(5)))
         await find(here)
         await clock.waitForSleepers(count: 1)
+
+        // The SOS counting down keeps the countdown it started with.
         clock.advance(by: .seconds(2))
+        await settle()
+        #expect(sender.attempts.isEmpty)
+        clock.advance(by: .seconds(3))
         #expect(await eventually { sender.delivered.count == 1 })
+
+        // The next one counts down for the new time.
+        sos.stop()
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
+        try sos.start(alerting: [.sam])
+        #expect(sos.state == .countingDown(until: clock.date.addingTimeInterval(2)))
+    }
+
+    @Test func aCountdownWhoseWaitEndsAsItsCancelledNeverRaisesTheNextOne() async throws {
+        let sos = makeSOS()
+        try sos.start(alerting: [.sam])
+        await find(here)
+        await clock.waitForSleepers(count: 1)
+
+        // The countdown's wait ends, and before it can act, the person cancels and starts again.
+        clock.advance(by: .seconds(5))
+        sos.cancel()
+        try sos.start(alerting: [.ana])
+        let restarted = clock.date
+        await settle()
+        #expect(sos.state == .countingDown(until: restarted.addingTimeInterval(5)))
+        #expect(sender.attempts.isEmpty)
+
+        // The new one counts down its whole time.
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(5))
+        #expect(await eventually { sender.delivered.map(\.recipient) == [.ana] })
     }
 }

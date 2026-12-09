@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import NamusKitSafety
 
-/// An incident says who it alerts and whether it's ongoing, and reached nobody only when every recipient is failed
+/// An incident says who it alerts and whether it's ongoing, and failed everyone only when every recipient is failed
 /// without having had its first alert.
 struct IncidentTests {
     func incident(_ deliveries: [Incident.Delivery], ended: Date? = nil) -> Incident {
@@ -16,26 +16,26 @@ struct IncidentTests {
         #expect(incident([], ended: testStartDate).isOngoing == false)
     }
 
-    @Test func itReachedNobodyOnlyWhenEveryoneFailedBeforeTheirFirstAlert() {
+    @Test func itFailedEveryoneOnlyWhenEveryoneFailedBeforeTheirFirstAlertWasAccepted() {
         let allFailed = incident([
             delivery(.sam, .sos, .failed(failures: 3)),
             delivery(.ana, .sos, .failed(failures: 3))
         ])
-        #expect(allFailed.hasReachedNobody)
+        #expect(allFailed.hasFailedEveryone)
 
         let oneRetrying = incident([
             delivery(.sam, .sos, .failed(failures: 3)),
             delivery(.ana, .sos, .retrying(failures: 1, nextAttempt: testStartDate))
         ])
-        #expect(oneRetrying.hasReachedNobody == false)
+        #expect(oneRetrying.hasFailedEveryone == false)
 
-        let reachedThenFailed = incident([
-            delivery(.sam, .locationUpdate, .failed(failures: 3), reached: testStartDate),
+        let acceptedThenFailed = incident([
+            delivery(.sam, .locationUpdate, .failed(failures: 3), accepted: testStartDate),
             delivery(.ana, .sos, .failed(failures: 3))
         ])
-        #expect(reachedThenFailed.hasReachedNobody == false)
+        #expect(acceptedThenFailed.hasFailedEveryone == false)
 
-        #expect(incident([]).hasReachedNobody == false)
+        #expect(incident([]).hasFailedEveryone == false)
     }
 }
 
@@ -47,23 +47,23 @@ struct RecipientTests {
     }
 }
 
-/// The states say whether an SOS is on and which incident they show.
+/// The states say whether an SOS is ongoing and which incident they show.
 struct StateTests {
     let incident = Incident(id: UUID(), kind: .sos, startDate: testStartDate, deliveries: [])
 
-    @Test func anSOSIsOnFromItsCountdownUntilItEnds() {
-        #expect(SOS.State.idle.isOn == false)
-        #expect(SOS.State.countingDown(until: testStartDate).isOn)
-        #expect(SOS.State.active(incident).isOn)
-        #expect(SOS.State.failed(.notDelivered(incident)).isOn)
-        #expect(SOS.State.ended(incident).isOn == false)
-        #expect(SOS.State.failed(.noRecipients).isOn == false)
+    @Test func anSOSIsOngoingFromItsCountdownUntilItEnds() {
+        #expect(SOS.State.idle.isOngoing == false)
+        #expect(SOS.State.countingDown(until: testStartDate).isOngoing)
+        #expect(SOS.State.active(incident).isOngoing)
+        #expect(SOS.State.failed(.notSent(incident)).isOngoing)
+        #expect(SOS.State.ended(incident).isOngoing == false)
+        #expect(SOS.State.failed(.noRecipients).isOngoing == false)
     }
 
     @Test func eachSOSStateShowsItsIncident() {
         #expect(SOS.State.active(incident).incident == incident)
         #expect(SOS.State.ended(incident).incident == incident)
-        #expect(SOS.State.failed(.notDelivered(incident)).incident == incident)
+        #expect(SOS.State.failed(.notSent(incident)).incident == incident)
         #expect(SOS.State.idle.incident == nil)
         #expect(SOS.State.countingDown(until: testStartDate).incident == nil)
         #expect(SOS.State.failed(.noRecipients).incident == nil)
@@ -71,7 +71,7 @@ struct StateTests {
 
     @Test func stateNamesForLogsCarryNoDetails() {
         #expect(SOS.State.countingDown(until: testStartDate).logName == "countingDown")
-        #expect(SOS.State.failed(.notDelivered(incident)).logName == "failed(notDelivered)")
+        #expect(SOS.State.failed(.notSent(incident)).logName == "failed(notSent)")
         #expect(CheckInTimer.State.due(since: testStartDate, escalatesAt: testStartDate).logName == "due")
         #expect(CheckInTimer.State.escalated(incident).logName == "escalated")
     }

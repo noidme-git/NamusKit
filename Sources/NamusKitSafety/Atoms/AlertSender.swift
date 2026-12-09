@@ -1,8 +1,8 @@
 /// Sends the kit's alerts the app's own way: through its messaging, a server that sends texts, push notifications, or
 /// anything else that reaches the people it chose.
 ///
-/// The kit calls it once for each alert and recipient, never twice at once for one recipient, and in the order the
-/// alerts were raised. It turns each alert into the app's own words, in the person's language, and sends them.
+/// The kit hands it one alert at a time for each recipient, in the order the alerts were raised, and the same alert
+/// again after a failure. It turns each alert into the app's own words, in the person's language, and sends them.
 ///
 /// ```swift
 /// struct MessagingAlertSender: AlertSender {

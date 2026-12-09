@@ -36,20 +36,20 @@ extension LogCoverageTests {
         timer.checkIn()
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.missedCheckIn, .allClear] })
         timer.stop()
-        #expect(await eventually { store.load("safety.check-ins") == nil })
+        #expect(await eventually { (try? store.load("check-ins")) == nil })
         await expectEntryEventually(.debug, "safety.check-ins", "Removed 2 check-in prompt(s)")
 
         let category = "safety.check-ins"
-        expectEntry(.info, category, "Started check-ins for 1 recipient(s), every 3600.0 seconds, grace 600.0 seconds")
-        expectEntry(.info, category, "the first is due in 3600.0 seconds")
-        expectEntry(.debug, category, "The check-ins' next step, from waiting, is in 3600.0 seconds")
+        expectEntry(.info, category, "Started check-ins for 1 recipient(s), repeating, grace 600.0 seconds")
+        expectEntry(.debug, category, "Waiting for the check-ins' next step, from waiting")
+        expectEntry(.debug, category, "Waiting for the check-ins' next step, from due")
         expectEntry(.debug, category, "Kept the check-ins for the next launch")
         expectEntry(.debug, category, "The check-ins went from idle to waiting")
         expectEntry(.debug, category, "Scheduled a check-in prompt")
-        expectEntry(.info, category, "Snoozed the next check-in for 60.0 seconds")
+        expectEntry(.info, category, "Snoozed the next check-in")
         expectEntry(.info, category, "Checked in before the check-in fell due")
         expectEntry(.info, category, "A check-in fell due: it goes to the recipients in 600.0 seconds")
-        expectEntry(.info, category, "Snoozed the check-in due for 60.0 seconds")
+        expectEntry(.info, category, "Snoozed the check-in due")
         expectEntry(.info, category, "Checked in")
         expectEntry(.info, category, "Missed a check-in: telling 1 recipient(s)")
         expectEntry(.info, category, "Checked in as the missed check-in waited for a location: it won't go")
@@ -59,10 +59,13 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Checked in after the missed check-in went: sending the all-clear")
         expectEntry(.info, category, "Ended missedCheckIn")
         expectEntry(.info, category, "Stopped check-ins")
-        expectEntry(.info, category, "Delivered allClear")
+        expectEntry(.info, category, "Sent allClear")
         expectEntry(.debug, category, "Forgot the kept check-ins: nothing is left to do")
-        expectEntry(.info, "safety.reminders", "Scheduled reminder \(token("check-in.due"))")
+        expectEntry(.info, "safety.reminders", "Scheduled reminder \(token("check-ins.due"))")
         expectNothingPersonal()
+        // Neither the plan's interval nor the wait to a step, which with an entry's date tell when the person checks
+        // in, is ever written.
+        #expect(sink.entries.allSatisfy { !$0.message.contains("3600.0") && !$0.message.contains("60.0 seconds") })
     }
 
     @Test func checkInsLogWhatTheyTurnDown() async throws {
@@ -114,13 +117,13 @@ extension LogCoverageTests {
     }
 
     @Test func checkInsLogWhatTheyKeepPickUpRetryAndForget() async throws {
-        store.save(Data("not check-ins".utf8), to: "safety.check-ins")
+        try store.save(Data("not check-ins".utf8), to: "check-ins")
         _ = makeTimer(store: store)
         let scheduler = InMemoryNotificationScheduler(now: { [clock] in clock.date })
         scheduler.failure = .notAllowed
         sender.failAlways(.sam)
         var first: CheckInTimer? = makeTimer(
-            policy: CheckInTimer.Policy(retry: SafetyAlert.RetryPolicy(maximumAttempts: 1)),
+            policy: .oneTry,
             prompts: makePrompts(scheduler),
             store: store
         )
@@ -130,8 +133,7 @@ extension LogCoverageTests {
 
         clock.advance(by: .seconds(3 * 3600))
         source.report(here)
-        let oneTry = CheckInTimer.Policy(retry: SafetyAlert.RetryPolicy(maximumAttempts: 1))
-        let second = makeTimer(policy: oneTry, store: store)
+        let second = makeTimer(policy: .oneTry, store: store)
         #expect(await eventually { second.incident?.deliveries.first?.status == .failed(failures: 1) })
         sender.recover(.sam)
         second.retry()
@@ -142,19 +144,61 @@ extension LogCoverageTests {
         _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
 
         let category = "safety.check-ins"
-        expectEntry(.error, category, "Couldn't read the check-ins kept from before, so they're forgotten: ")
+        expectEntry(.error, category, "Couldn't read what was kept for the check-ins, so it's forgotten: ")
         expectEntry(
             .warning,
             category,
             "Couldn't schedule a check-in prompt, so the person may not be asked: NotificationError.notAllowed"
         )
-        let reminder = token("check-in.due")
+        let reminder = token("check-ins.due")
         expectEntry(.error, "safety.reminders", "Couldn't schedule reminder \(reminder): NotificationError.notAllowed")
         expectEntry(.notice, category, "Picked up the check-ins kept from before: waiting")
-        expectEntry(.debug, category, "The check-ins' next step, from waiting, is in 0.0 seconds")
+        expectEntry(.debug, category, "Waiting for the check-ins' next step, from waiting")
         expectEntry(.error, category, "after 1 failure(s): FakeAlertSender.Failure.offline")
-        expectEntry(.info, category, "Trying 1 alert(s) again")
+        expectEntry(.info, category, "Trying 1 alert(s) again now")
         expectEntry(.info, category, "Forgot the check-ins for a data wipe, without sending anything more")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - The escalation scheduler
+
+extension LogCoverageTests {
+    @Test func checkInsLogWhatTheyHandToTheEscalationScheduler() async throws {
+        let server = FakeEscalationScheduler()
+        server.fail(times: 1)
+        let timer = makeTimer(escalations: server, store: store)
+        try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
+        await expectEntryEventually(.debug, "safety.check-ins", "Trying the escalation scheduler again in 2.0 seconds")
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(2))
+        #expect(await eventually { server.held.count == 1 })
+        timer.stop()
+        #expect(await eventually { server.held.isEmpty })
+
+        // A scheduler that never answers is given up on as the retry policy says.
+        let unreachable = FakeEscalationScheduler()
+        unreachable.fail(times: 2)
+        let other = makeTimer(policy: .oneTry, escalations: unreachable)
+        try other.start(CheckInTimerTests.hourly, alerting: [.sam])
+        await expectEntryEventually(.error, "safety.check-ins", "Gave up handing the missed check-in")
+
+        // A data wipe removes what the scheduler holds, and says when it can't.
+        let wiped = makeTimer(escalations: server)
+        try wiped.start(CheckInTimerTests.hourly, alerting: [.sam])
+        #expect(await eventually { server.held.count == 1 })
+        server.fail(times: 1)
+        var registry = Registry()
+        wiped.register(into: &registry)
+        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+
+        let category = "safety.check-ins"
+        expectEntry(.warning, category, "Couldn't update the escalation scheduler, failure 1: FakeEscalationScheduler")
+        expectEntry(.info, category, "Gave the escalation scheduler the next missed check-in")
+        expectEntry(.info, category, "for 1 recipient(s)")
+        expectEntry(.info, category, "Removed the missed check-in the escalation scheduler held: it won't go")
+        expectEntry(.error, category, "after 1 failure(s), so it goes only while the app runs")
+        expectEntry(.error, category, "Couldn't remove the missed check-in the escalation scheduler holds, for a data")
         expectNothingPersonal()
     }
 }
@@ -170,7 +214,7 @@ extension LogCoverageTests {
         try mutes.mute("zebra-thread")
         let scheduler = InMemoryNotificationScheduler(now: { clock.date })
         let notifier = Notifier(scheduler: scheduler, mutes: mutes, clock: clock, now: { clock.date })
-        let reminders = ReminderSchedule(notifier: notifier, log: log)
+        let reminders = Reminders(notifier: notifier, log: log)
         let later = NotificationTrigger.date(clock.date.addingTimeInterval(3600))
 
         try await reminders.schedule(NotificationContent(title: "Leaving soon?"), id: "zebra-route", trigger: later)
@@ -185,7 +229,7 @@ extension LogCoverageTests {
         await #expect(throws: NotificationError.emptyContent) {
             try await reminders.schedule(NotificationContent(), id: "zebra-empty")
         }
-        _ = await reminders.reminders()
+        _ = await reminders.pending()
         await reminders.remove(["zebra-route"])
         await reminders.removeAll()
 
@@ -200,4 +244,12 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Removed every reminder: 1")
         expectNothingPersonal()
     }
+}
+
+extension AlertPolicy {
+    /// One try for each alert and each call to the escalation scheduler, and no location updates.
+    static let oneTry = AlertPolicy(
+        locationUpdateInterval: nil,
+        retry: SafetyAlert.RetryPolicy(jitter: 0, maximumAttempts: 1)
+    )
 }

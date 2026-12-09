@@ -28,17 +28,27 @@ final class AlertCourier {
     private let sender: any AlertSender
     private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
+    private let randomUnit: @Sendable () -> Double
     private let log: Log
     /// The work under way for each recipient with alerts waiting.
     private var workers: [Recipient: Worker] = [:]
     private var lastWorkerID = 0
 
+    /// Where the work for one recipient stands.
+    private enum WorkerStep {
+        /// About to try the first alert in the line.
+        case starting
+        /// The first alert in the line is with the sender now.
+        case sending
+        /// The first alert in the line failed, and waits to be tried again.
+        case waitingToRetry
+    }
+
     /// The work of taking one recipient's alerts to them.
     private struct Worker {
         let id: Int
         let task: Task<Void, Never>
-        /// Whether the first alert in the line is with the sender now, rather than waiting to be tried again.
-        var isSending = false
+        var step = WorkerStep.starting
     }
 
     /// Creates a courier, which sends nothing until it's asked to or resumed.
@@ -49,6 +59,7 @@ final class AlertCourier {
     ///   - retry: When an alert that didn't go is tried again.
     ///   - stopwatch: Times the waits between tries.
     ///   - now: The date of each step.
+    ///   - randomUnit: A random number from 0 up to 1 for each wait's jitter; the system's by default.
     ///   - log: Where each step is written, under the caller's category.
     init(
         queue: AlertQueue = AlertQueue(),
@@ -56,6 +67,7 @@ final class AlertCourier {
         retry: SafetyAlert.RetryPolicy,
         stopwatch: Stopwatch,
         now: @escaping @Sendable () -> Date,
+        randomUnit: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) },
         log: Log
     ) {
         self.queue = queue
@@ -63,6 +75,7 @@ final class AlertCourier {
         self.retry = retry
         self.stopwatch = stopwatch
         self.now = now
+        self.randomUnit = randomUnit
         self.log = log
     }
 
@@ -72,13 +85,15 @@ final class AlertCourier {
     }
 
     /// Sends `alert` to each of `recipients`, after what's already on its way to them, and takes out of their lines
-    /// what it makes out of date.
+    /// what it makes out of date. The first alert of an incident doesn't wait for a retry ahead of it: what's ahead
+    /// is tried again at once.
     func send(_ alert: SafetyAlert, to recipients: [Recipient]) {
-        log.debug("Queued \(public: alert.kind.rawValue) \(redacted: alert.id) for \(recipients.count) recipient(s)")
+        let kind = alert.kind.rawValue
+        log.debug("Queued \(public: kind) \(redacted: alert.id) for \(recipients.count) recipient(s)")
         for recipient in recipients {
-            let worker = workers[recipient]
+            let step = workers[recipient]?.step
             let previousHead = queue.head(for: recipient)?.alert.id
-            let removed = queue.add(alert, for: recipient, keepingHead: worker?.isSending == true)
+            let removed = queue.add(alert, for: recipient, keepingHead: step == .sending)
             if !removed.isEmpty {
                 log.debug("Dropped \(removed.count) alert(s) to \(redacted: recipient.id) that are out of date now")
             }
@@ -86,9 +101,13 @@ final class AlertCourier {
             if head?.alert.id == alert.id {
                 onReport(Report(recipient: recipient, alert: alert, status: .waiting))
             }
-            if worker == nil || (worker?.isSending == false && head?.alert.id != previousHead) {
-                // Nothing's under way for them, or what was waiting to be tried again was taken out: start on the new
-                // first alert at once.
+            if step == nil {
+                startWorker(for: recipient)
+            } else if step != .sending, head?.alert.id != previousHead {
+                // What was about to go, or waiting to be tried again, was taken out: start on the new first alert.
+                startWorker(for: recipient)
+            } else if step == .waitingToRetry, alert.kind.opensIncident {
+                log.debug("Trying what's ahead of \(public: kind) to \(redacted: recipient.id) now, without waiting")
                 startWorker(for: recipient)
             }
         }
@@ -107,20 +126,22 @@ final class AlertCourier {
         }
     }
 
-    /// Tries again every alert the courier gave up on, from the first try.
+    /// Tries again now every alert waiting to be tried again, and every alert the courier gave up on, from the first
+    /// try, as from a Try Again button.
     ///
-    /// - Returns: How many alerts go again.
+    /// - Returns: How many alerts are tried again.
     @discardableResult
-    func retryGivenUp() -> Int {
-        let revived = queue.revive().sorted { $0.id < $1.id }
-        for recipient in revived {
+    func retryNow() -> Int {
+        let revived = Set(queue.revive())
+        let waiting = workers.filter { $0.value.step == .waitingToRetry }.keys
+        let recipients = revived.union(waiting).sorted { $0.id < $1.id }
+        for recipient in recipients {
             if let head = queue.head(for: recipient) {
                 onReport(Report(recipient: recipient, alert: head.alert, status: .waiting))
             }
-            workers[recipient]?.task.cancel()
             startWorker(for: recipient)
         }
-        return revived.count
+        return recipients.count
     }
 
     /// Stops all work, sends under way included, and keeps the alerts on their way.
@@ -160,11 +181,12 @@ final class AlertCourier {
         while !Task.isCancelled, isCurrent(id, for: recipient),
               let entry = queue.head(for: recipient), !entry.isGivenUp {
             let alert = entry.alert
-            // What the log names: the alert's kind, and its identifier and recipient, redacted.
-            let (kind, alertID, who) = (alert.kind.rawValue, alert.id, recipient.id)
-            workers[recipient]?.isSending = true
+            workers[recipient]?.step = .sending
             onReport(Report(recipient: recipient, alert: alert, status: .sending))
-            log.debug("Sending \(public: kind) \(redacted: alertID) to \(redacted: who), try \(entry.failures + 1)")
+            log.debug("""
+                Sending \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id), \
+                try \(entry.failures + 1)
+                """)
             let failure: (any Error)?
             do {
                 try await sender.send(alert, to: recipient)
@@ -174,32 +196,16 @@ final class AlertCourier {
             }
             // Stopped while sending: what came of it no longer counts.
             guard isCurrent(id, for: recipient), !Task.isCancelled else { return }
-            workers[recipient]?.isSending = false
+            workers[recipient]?.step = .starting
             guard let failure else {
                 queue.removeHead(for: recipient)
-                log.info("Delivered \(public: kind) \(redacted: alertID) to \(redacted: who)")
-                onReport(Report(recipient: recipient, alert: alert, status: .delivered(now())))
+                log.info("Sent \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id)")
+                onReport(Report(recipient: recipient, alert: alert, status: .accepted(now())))
                 continue
             }
-            let failures = queue.recordFailure(for: recipient)
-            guard retry.allowsRetry(afterFailures: failures) else {
-                queue.giveUp(for: recipient)
-                log.error("""
-                    Gave up sending \(public: kind) \(redacted: alertID) to \(redacted: who) \
-                    after \(failures) failure(s): \(failure)
-                    """)
-                onReport(Report(recipient: recipient, alert: alert, status: .failed(failures: failures)))
-                break
-            }
-            let delay = retry.delay(afterFailures: failures)
-            log.warning("""
-                Couldn't send \(public: kind) \(redacted: alertID) to \(redacted: who), \
-                failure \(failures): \(failure)
-                """)
-            log.debug("Trying \(public: kind) \(redacted: alertID) to \(redacted: who) again in \(delay)")
-            let nextAttempt = now().addingTimeInterval(delay.seconds)
-            let status = Incident.DeliveryStatus.retrying(failures: failures, nextAttempt: nextAttempt)
-            onReport(Report(recipient: recipient, alert: alert, status: status))
+            // Dropped or given up on: the line moves on, or stops at what was given up on.
+            guard let delay = handleFailure(of: alert, to: recipient, failure: failure) else { continue }
+            workers[recipient]?.step = .waitingToRetry
             do {
                 try await stopwatch.sleep(for: delay)
             } catch {
@@ -210,5 +216,45 @@ final class AlertCourier {
         if isCurrent(id, for: recipient) {
             workers[recipient] = nil
         }
+    }
+
+    /// Counts a failure of `alert`, the first in `recipient`'s line, and decides what comes next: it's dropped for a
+    /// newer alert behind it, given up on, or tried again.
+    ///
+    /// - Returns: The wait before it's tried again, or nil when it isn't: it was dropped or given up on.
+    private func handleFailure(of alert: SafetyAlert, to recipient: Recipient, failure: any Error) -> Duration? {
+        let (kind, alertID, who) = (alert.kind.rawValue, alert.id, recipient.id)
+        let failures = queue.recordFailure(for: recipient)
+        let givesUp = !retry.allowsRetry(afterFailures: failures)
+        if givesUp {
+            queue.giveUp(for: recipient)
+        }
+        // It was kept while it was with the sender; now it isn't, a newer alert may make it out of date.
+        let dropped = queue.removeOutOfDate(for: recipient)
+        if dropped.contains(alert) {
+            log.warning("Couldn't send \(public: kind) \(redacted: alertID) to \(redacted: who): \(failure)")
+            log.debug("Dropped \(dropped.count) alert(s) to \(redacted: who) after the failure: newer ones replace it")
+            if let head = queue.head(for: recipient), !head.isGivenUp {
+                onReport(Report(recipient: recipient, alert: head.alert, status: .waiting))
+            }
+            return nil
+        }
+        guard !givesUp else {
+            log.error("""
+                Gave up sending \(public: kind) \(redacted: alertID) to \(redacted: who) after \(failures) failure(s): \
+                \(failure)
+                """)
+            onReport(Report(recipient: recipient, alert: alert, status: .failed(failures: failures)))
+            return nil
+        }
+        let delay = retry.delay(afterFailures: failures, randomUnit: randomUnit())
+        log.warning("""
+            Couldn't send \(public: kind) \(redacted: alertID) to \(redacted: who), failure \(failures): \(failure)
+            """)
+        log.debug("Trying \(public: kind) \(redacted: alertID) to \(redacted: who) again in \(delay)")
+        let nextAttempt = now().addingTimeInterval(delay.seconds)
+        let status = Incident.DeliveryStatus.retrying(failures: failures, nextAttempt: nextAttempt)
+        onReport(Report(recipient: recipient, alert: alert, status: status))
+        return delay
     }
 }

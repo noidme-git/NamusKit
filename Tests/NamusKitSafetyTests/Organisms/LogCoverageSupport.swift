@@ -18,9 +18,10 @@ extension LogCoverageTests {
         let found = sink.entries.contains { entry in
             entry.level == level && entry.category == category && entry.message.contains(fragment)
         }
+        let written = sink.entries.filter { $0.category == category }.map { "\($0.level): \($0.message)" }
         #expect(
             found,
-            "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"",
+            "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"; it has: \(written)",
             sourceLocation: sourceLocation
         )
     }

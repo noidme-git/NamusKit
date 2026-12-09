@@ -6,18 +6,18 @@ import Testing
 
 /// Reminders go through the app's notifier under a prefix of their own, so the kit sees, replaces and removes only its
 /// own.
-struct ReminderScheduleTests {
+struct RemindersTests {
     let clock: ManualClock
     let scheduler: InMemoryNotificationScheduler
     let notifier: Notifier
-    let reminders: ReminderSchedule
+    let reminders: Reminders
 
     init() {
         let clock = ManualClock()
         self.clock = clock
         scheduler = InMemoryNotificationScheduler(now: { clock.date })
         notifier = Notifier(scheduler: scheduler, clock: clock, now: { clock.date })
-        reminders = ReminderSchedule(notifier: notifier)
+        reminders = Reminders(notifier: notifier)
     }
 
     let later = NotificationTrigger.date(Date(timeIntervalSince1970: 1_767_225_600 + 3600))
@@ -28,7 +28,7 @@ struct ReminderScheduleTests {
         #expect(outcome == .scheduled)
         #expect(scheduler.pending.map(\.id) == ["safety.charge"])
 
-        let read = await reminders.reminders()
+        let read = await reminders.pending()
         #expect(read.map(\.id) == ["charge"])
         #expect(read.first?.content.title == "Charge your phone")
         #expect(read.first?.trigger == later)
@@ -37,7 +37,7 @@ struct ReminderScheduleTests {
     @Test func schedulingTheSameIdentifierAgainReplacesIt() async throws {
         try await reminders.schedule(NotificationContent(title: "One"), id: "route", trigger: later)
         try await reminders.schedule(NotificationContent(title: "Two"), id: "route", trigger: later)
-        #expect(await reminders.reminders().map(\.content.title) == ["Two"])
+        #expect(await reminders.pending().map(\.content.title) == ["Two"])
     }
 
     @Test func removingTakesDownOnlyTheKitsReminders() async throws {
@@ -53,7 +53,7 @@ struct ReminderScheduleTests {
         await reminders.removeAll()
         #expect(scheduler.pending.map(\.id) == ["chat-7"])
         #expect(scheduler.delivered.map(\.id) == ["delivered-chat"])
-        #expect(await reminders.reminders().isEmpty)
+        #expect(await reminders.pending().isEmpty)
         await reminders.remove([])
     }
 
@@ -68,10 +68,10 @@ struct ReminderScheduleTests {
     }
 
     @Test func aPrefixOfTheAppsOwnKeepsItsRemindersApart() async throws {
-        let mine = ReminderSchedule(notifier: notifier, prefix: "walk.")
+        let mine = Reminders(notifier: notifier, prefix: "walk.")
         try await mine.schedule(NotificationContent(title: "Home yet?"), id: "home", trigger: later)
         try await reminders.schedule(NotificationContent(title: "Check in"), id: "check-in.due", trigger: later)
-        #expect(await mine.reminders().map(\.id) == ["home"])
+        #expect(await mine.pending().map(\.id) == ["home"])
         await mine.removeAll()
         #expect(scheduler.pending.map(\.id) == ["safety.check-in.due"])
     }

@@ -50,7 +50,8 @@ public struct CheckInActions: Sendable {
     ///   - checkInTitle: The title of the button that checks in.
     ///   - snoozeTitle: The title of the button that snoozes.
     ///   - snoozeDuration: How long the snooze button puts the check-in off; 10 minutes by default.
-    ///   - log: Where the actions write what the person did with a prompt, under "safety.check-in-actions".
+    ///   - log: Where the actions write what the person did with a prompt, under "safety.check-in-actions": never the
+    ///     prompt's text, or when it was due.
     ///   - opened: What the app does when the person taps a prompt itself, such as show its check-ins; it returns once
     ///     that's done.
     public init(
@@ -87,7 +88,7 @@ public struct CheckInActions: Sendable {
     ///   - warning: Shown a little before a missed check-in goes; nil for none.
     ///   - warningLead: How long before it goes the warning shows; 5 minutes by default.
     public func prompts(
-        reminders: ReminderSchedule,
+        reminders: Reminders,
         due: NotificationContent,
         warning: NotificationContent? = nil,
         warningLead: Duration = .seconds(5 * 60)
@@ -115,7 +116,7 @@ public struct CheckInActions: Sendable {
         case .action(Self.snoozeActionID, _, _):
             do {
                 try await timer.snooze(for: snoozeDuration)
-                log.info("The person snoozed a check-in from a prompt for \(snoozeDuration)")
+                log.info("The person snoozed a check-in from a prompt")
             } catch {
                 log.warning("Couldn't snooze from a prompt: \(error)")
             }

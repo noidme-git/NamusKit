@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitTesting
 import Testing
 @testable import NamusKitSafety
 
@@ -105,29 +106,67 @@ struct CheckInPlanTests {
         }
     }
 
-    @Test func aPlanForLogsSaysItsKindAndTimesButNoDate() {
+    @Test func onADayTheTimeDoesntExistTheCheckInFallsDueAtTheNextTimeThatDoes() throws {
+        var london = Calendar(identifier: .gregorian)
+        london.timeZone = try #require(TimeZone(identifier: "Europe/London"))
+        func date(day: Int, hour: Int, minute: Int = 0) throws -> Date {
+            try #require(london.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute)))
+        }
+        // The clocks go forward from 01:00 to 02:00 on 29 March 2026, so that day has no 01:30.
+        let plan = CheckInTimer.Plan(schedule: .calendar(matching: DateComponents(hour: 1, minute: 30)))
+        let due = plan.firstDue(startingAt: try date(day: 28, hour: 12), in: london)
+        #expect(due == (try date(day: 29, hour: 2)))
+        // The day after has its 01:30 again.
+        let next = plan.nextDue(afterCheckInAt: try date(day: 29, hour: 2), answering: try #require(due), in: london)
+        #expect(next == (try date(day: 30, hour: 1, minute: 30)))
+    }
+
+    @Test func aPlanForLogsSaysItsKindAndGraceButNoTimeOfDay() {
         let plan = CheckInTimer.Plan(schedule: .calendar(matching: DateComponents(hour: 9)), gracePeriod: .seconds(60))
         #expect(plan.logDescription == "on a calendar, grace 60.0 seconds")
         #expect(CheckInTimer.Plan(schedule: .every(.seconds(5)), gracePeriod: .zero).logDescription
-            == "every 5.0 seconds, grace 0.0 seconds")
+            == "repeating, grace 0.0 seconds")
+        #expect(CheckInTimer.Plan(schedule: .once(after: .seconds(1800))).logDescription == "once, grace 900.0 seconds")
     }
 }
 
-/// A value kept in a store reads back as it was, and one that can't be read throws.
+/// A value kept in a file reads back as it was; one that can never be read is forgotten, and one that can't be read
+/// now stays.
 struct SavedValueTests {
-    @Test func aValueKeptReadsBackAndRemovingForgetsIt() throws {
-        let store = InMemoryKeyValueStore()
-        let saved = SavedValue<[Recipient]>(store: store, key: "people")
-        #expect(try saved.load() == nil)
-        try saved.save([.sam, .ana])
-        #expect(try saved.load() == [.sam, .ana])
-        saved.remove()
-        #expect(try saved.load() == nil)
+    let store = InMemoryFileStore()
+
+    func saved(in store: any FileStore) -> SavedValue<[Recipient]> {
+        SavedValue(store: store, path: "people", name: "people", log: .disabled)
     }
 
-    @Test func somethingThatIsntTheValueThrows() {
-        let store = InMemoryKeyValueStore()
-        store.save(Data("not json".utf8), to: "people")
-        #expect(throws: DecodingError.self) { try SavedValue<[Recipient]>(store: store, key: "people").load() }
+    @Test func aValueKeptReadsBackAndKeepingNothingForgetsIt() throws {
+        var people = saved(in: store)
+        #expect(people.loadKept() == nil)
+        people.keep([.sam, .ana])
+        #expect(people.isKept)
+        var later = saved(in: store)
+        #expect(later.loadKept() == [.sam, .ana])
+        later.keep(nil)
+        #expect(try store.load("people") == nil)
+        #expect(later.isKept == false)
+    }
+
+    @Test func somethingThatIsntTheValueIsForgotten() throws {
+        try store.save(Data("not json".utf8), to: "people")
+        var people = saved(in: store)
+        #expect(people.loadKept() == nil)
+        #expect(try store.load("people") == nil)
+    }
+
+    @Test func aFileThatCantBeReadNowStays() throws {
+        try store.save(Data("[]".utf8), to: "people")
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        var people = saved(in: locked)
+        #expect(people.loadKept() == nil)
+        #expect(try store.load("people") != nil)
+        // Keeping nothing then leaves the file alone, as this launch never read it.
+        people.keep(nil)
+        #expect(try store.load("people") != nil)
     }
 }

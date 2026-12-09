@@ -4,16 +4,16 @@ import NamusKitPlaces
 import Observation
 
 /// The person's SOS: a countdown they can cancel, then an alert with where they are to the people the app chose,
-/// newer locations while it's on, and an all-clear when they say they're safe.
+/// newer locations while it's ongoing, and an all-clear when they say they're safe.
 ///
 /// The app keeps its contacts and its way of reaching them: it chooses the ``Recipient``s, and its ``AlertSender``
 /// sends each ``SafetyAlert`` in its own words. The SOS looks for the person's location with NamusKitPlaces'
 /// `Locator` from the start of the countdown, so the alert usually carries it, and sends each step to each recipient
-/// one at a time, in order, trying again whatever doesn't go. Every step shows in ``state``, so nothing fails silently.
+/// one at a time, in order, trying again whatever doesn't go. Every step shows in ``state``.
 ///
 /// ```swift
-/// let locator = Locator(source: SystemLocationSource(log: log), log: log)
-/// let sos = SOS(sender: sender, locator: locator, store: settings, log: log)
+/// let source = SystemLocationSource(updatesInBackground: true, log: log)
+/// let sos = SOS(sender: sender, locator: Locator(source: source, log: log), store: safetyFiles, log: log)
 ///
 /// try sos.start(alerting: family)   // counts down 5 seconds
 /// sos.cancel()                      // a mistake: nothing goes
@@ -23,9 +23,20 @@ import Observation
 /// sos.stop()                        // safe now: the all-clear goes
 /// ```
 ///
-/// Given a store, the SOS keeps what it needs to pick up where it was: an SOS that's on, and alerts still on their
+/// Given a store, the SOS keeps what it needs to pick up where it was: an SOS that's ongoing, and alerts still on their
 /// way, carry on at the next launch, so a person whose app was closed can still say they're safe. Starting it again
-/// while it's on does nothing, so a button pressed twice raises one SOS.
+/// while it's ongoing does nothing, so a button pressed twice raises one SOS.
+///
+/// ## Limits
+///
+/// The SOS works while the app runs. Once the app is suspended, nothing is sent, tried again or followed until it runs
+/// again, so:
+///
+/// - Return from the ``AlertSender`` only once a server holds the alert, and let the server deliver it: what the
+///   sender has accepted goes on without the app.
+/// - For newer locations while the phone is locked in a pocket, give the locator a `SystemLocationSource` made with
+///   `updatesInBackground: true`, and turn on the location background mode: the app then keeps running while it
+///   follows the location, with the system's location indicator showing.
 @MainActor
 @Observable
 public final class SOS {
@@ -37,36 +48,38 @@ public final class SOS {
     public var policy: Policy {
         didSet {
             guard policy != oldValue else { return }
-            reporter.retry = policy.retry
+            reporter.retry = policy.alerts.retry
             log.notice("The SOS policy changed: \(public: policy.logDescription)")
         }
     }
 
     @ObservationIgnored private let reporter: IncidentReporter
-    @ObservationIgnored private let saved: SavedValue<IncidentReporter.Record>?
+    @ObservationIgnored private var saved: SavedValue<IncidentReporter.Record>?
     @ObservationIgnored private let stopwatch: Stopwatch
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let log: Log
     /// The countdown under way.
-    @ObservationIgnored private var countdown: Task<Void, Never>?
+    @ObservationIgnored private var countdown: TimedStep?
     /// The people the SOS under way alerts.
     @ObservationIgnored private var recipients: [Recipient] = []
     /// The latest the SOS under way waits for a location, as a reading of the stopwatch.
     @ObservationIgnored private var locationDeadline: Duration = .zero
-    /// Whether something is kept in the store now.
-    @ObservationIgnored private var isSaved = false
     @ObservationIgnored private var subscribers: [UInt64: AsyncStream<State>.Continuation] = [:]
     @ObservationIgnored private var lastSubscriberID: UInt64 = 0
 
-    /// Creates an SOS, which picks up the one kept in `store`, if any: an SOS that was on goes on, and alerts on their
-    /// way go again.
+    /// Creates an SOS, which picks up the one kept in `store`, if any: an SOS that was ongoing goes on, one that was
+    /// waiting for a location goes at once, and alerts on their way go again.
     ///
     /// - Parameters:
     ///   - sender: The app's way of sending alerts.
     ///   - locator: Finds where the person is. It asks the person for while-in-use access if the app hasn't yet.
-    ///   - policy: The countdown, the location's precision, time limit and updates, and the retries.
-    ///   - store: Where the SOS keeps what it needs at the next launch; nil keeps nothing.
-    ///   - key: The key it keeps it under.
+    ///   - policy: The countdown, and how the alerts go: the location's precision, time limit and updates, and the
+    ///     retries.
+    ///   - store: Where the SOS keeps what it needs at the next launch; nil keeps nothing. What it keeps is personal:
+    ///     the people it alerts, by the app's identifiers, and the person's location in the alerts on their way. Give
+    ///     it a store that only the app can read, such as a `DiskFileStore` with data protection that's left out of
+    ///     backups.
+    ///   - path: The file it keeps it in, within `store`; "sos" by default.
     ///   - clock: The clock that times the countdown, the waits for a location and the retries.
     ///   - now: The date alerts and incidents carry.
     ///   - log: Where the SOS writes each step, under "safety.sos": starts, countdowns, alerts raised, sent, retried
@@ -76,29 +89,23 @@ public final class SOS {
         sender: any AlertSender,
         locator: Locator,
         policy: Policy = .standard,
-        store: (any KeyValueStore)? = nil,
-        key: String = "safety.sos",
+        store: (any FileStore)? = nil,
+        path: String = "sos",
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         log: Log = .disabled
     ) {
         var log = log
         log.category = "safety.sos"
-        let saved = store.map { SavedValue<IncidentReporter.Record>(store: $0, key: key) }
-        var record: IncidentReporter.Record?
-        do {
-            record = try saved?.load()
-        } catch {
-            log.error("Couldn't read the SOS kept from before, so it's forgotten: \(error)")
-            saved?.remove()
-        }
+        var saved = store.map { SavedValue<IncidentReporter.Record>(store: $0, path: path, name: "SOS", log: log) }
+        let record = saved?.loadKept()
         let stopwatch = Stopwatch(clock)
         reporter = IncidentReporter(
             record: record,
             sender: sender,
             locator: locator,
-            locationSettings: policy.locationSettings,
-            retry: policy.retry,
+            locationSettings: policy.alerts.locationSettings,
+            retry: policy.alerts.retry,
             stopwatch: stopwatch,
             now: now,
             log: log
@@ -108,7 +115,6 @@ public final class SOS {
         self.stopwatch = stopwatch
         self.now = now
         self.log = log
-        isSaved = record != nil
         state = Self.state(showing: record?.incident)
         reporter.onChange = { [weak self] in
             self?.reporterChanged()
@@ -150,14 +156,14 @@ public final class SOS {
     /// where the person is.
     ///
     /// The location is looked for from now, so the alert usually carries it. If it isn't found by the policy's time
-    /// limit, the SOS goes without it, and the location follows as soon as it's found. While the SOS is on, starting
-    /// it again does nothing.
+    /// limit, the SOS goes without it, and the location follows as soon as it's found. While the SOS is ongoing,
+    /// starting it again does nothing.
     ///
     /// - Parameter recipients: The people to alert, in the order to show them; repeats count once.
     /// - Throws: ``SafetyError/noRecipients`` when there's no one to alert; the state then says so too.
     public func start(alerting recipients: [Recipient]) throws(SafetyError) {
-        guard !state.isOn else {
-            log.debug("The SOS is on already: the start does nothing")
+        guard !state.isOngoing else {
+            log.debug("The SOS is ongoing already: the start does nothing")
             return
         }
         let recipients = recipients.withoutRepeats
@@ -169,9 +175,9 @@ public final class SOS {
         self.recipients = recipients
         let started = stopwatch.elapsed
         let countdown = max(policy.countdown, .zero)
-        locationDeadline = started + policy.locationTimeLimit
-        reporter.locationSettings = policy.locationSettings
-        reporter.retry = policy.retry
+        locationDeadline = started + policy.alerts.locationTimeLimit
+        reporter.locationSettings = policy.alerts.locationSettings
+        reporter.retry = policy.alerts.retry
         reporter.prepare()
         log.info("Started the SOS for \(recipients.count) recipient(s), going in \(countdown)")
         set(.countingDown(until: now().addingTimeInterval(countdown.seconds)))
@@ -179,12 +185,7 @@ public final class SOS {
             countdownEnded()
             return
         }
-        self.countdown = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(until: started + countdown)
-            } catch {
-                return
-            }
+        self.countdown = TimedStep(at: started + countdown, on: stopwatch) { [weak self] in
             self?.countdownEnded()
         }
     }
@@ -221,27 +222,28 @@ public final class SOS {
         set(.idle)
     }
 
-    /// The person is safe: ends the SOS, and the all-clear goes to everyone it alerted, in place of the alerts about
-    /// it that haven't gone yet. While it counts down, this cancels it instead, and nothing goes.
+    /// The person is safe: ends the SOS, and the all-clear goes to everyone it alerted, after the SOS and in place of
+    /// the location updates that haven't gone yet. While it counts down, this cancels it instead, and nothing goes.
     public func stop() {
         switch state {
         case .countingDown:
             cancel()
-        case .active, .failed(.notDelivered):
+        case .active, .failed(.notSent):
             log.info("Stopping the SOS: the person is safe")
             reporter.end()
         case .idle, .ended, .failed(.noRecipients):
-            log.debug("No SOS on: the stop does nothing")
+            log.debug("No SOS ongoing: the stop does nothing")
         }
     }
 
-    /// Tries again every alert the SOS gave up on after as many failures as its retry policy allows.
+    /// Tries again now every alert of the SOS that's waiting to be tried again, or that it gave up on after as many
+    /// failures as its retry policy allows, as from a Try Again button.
     public func retry() {
-        let count = reporter.retryGivenUp()
+        let count = reporter.retryNow()
         if count == 0 {
             log.debug("No alert to try again")
         } else {
-            log.info("Trying \(count) alert(s) again")
+            log.info("Trying \(count) alert(s) again now")
         }
     }
 
@@ -252,18 +254,22 @@ public final class SOS {
     /// safe.
     public nonisolated func register(into registry: inout Registry) {
         registry.add(DataWipe.Step("safety.sos", phase: .stop) { [self] in
-            await forgetForWipe()
+            try await forgetForWipe()
         })
     }
 
-    private func forgetForWipe() {
+    private func forgetForWipe() throws {
         countdown?.cancel()
         countdown = nil
         reporter.discard()
-        saved?.remove()
-        isSaved = false
-        log.info("Forgot the SOS for a data wipe, without sending anything more")
         set(.idle)
+        do {
+            try saved?.forget()
+        } catch {
+            log.error("Couldn't forget the kept SOS for a data wipe: \(error)")
+            throw error
+        }
+        log.info("Forgot the SOS for a data wipe, without sending anything more")
     }
 
     // MARK: Steps
@@ -276,17 +282,22 @@ public final class SOS {
     }
 
     private func reporterChanged() {
-        save()
+        saved?.keep(Self.isWorthKeeping(reporter.record) ? reporter.record : nil)
         // While the SOS counts down, the reporter shows no incident yet, though an earlier one's alerts may be going.
         guard let incident = reporter.incident else { return }
         set(Self.state(showing: incident))
+    }
+
+    /// Whether `record` holds anything for the next launch: an SOS ongoing or about to go, or an alert on its way.
+    private static func isWorthKeeping(_ record: IncidentReporter.Record) -> Bool {
+        record.incident?.isOngoing == true || record.pending != nil || !record.queue.isEmpty
     }
 
     /// The state that shows `incident`, or idle for none.
     private static func state(showing incident: Incident?) -> State {
         guard let incident else { return .idle }
         guard incident.isOngoing else { return .ended(incident) }
-        return incident.hasReachedNobody ? .failed(.notDelivered(incident)) : .active(incident)
+        return incident.hasFailedEveryone ? .failed(.notSent(incident)) : .active(incident)
     }
 
     private func set(_ newState: State) {
@@ -298,40 +309,5 @@ public final class SOS {
         for continuation in subscribers.values {
             continuation.yield(newState)
         }
-    }
-
-    /// Keeps what the next launch needs, or forgets it when nothing is left: no SOS on, and no alert on its way.
-    private func save() {
-        guard let saved else { return }
-        let record = reporter.record
-        guard record.incident?.isOngoing == true || !record.queue.isEmpty else {
-            if isSaved {
-                saved.remove()
-                isSaved = false
-                log.debug("Forgot the kept SOS: nothing is left to send")
-            }
-            return
-        }
-        do {
-            try saved.save(record)
-            if !isSaved {
-                isSaved = true
-                log.debug("Kept the SOS for the next launch")
-            }
-        } catch {
-            log.error("Couldn't keep the SOS for the next launch: \(error)")
-        }
-    }
-}
-
-extension SOS.Policy {
-    /// How the SOS's reporter uses locations.
-    var locationSettings: IncidentReporter.LocationSettings {
-        IncidentReporter.LocationSettings(
-            precision: locationPrecision,
-            timeLimit: locationTimeLimit,
-            maximumAge: maximumLocationAge,
-            updateInterval: locationUpdateInterval
-        )
     }
 }

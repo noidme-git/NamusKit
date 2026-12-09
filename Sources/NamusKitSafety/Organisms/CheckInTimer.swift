@@ -15,7 +15,8 @@ import Observation
 ///     sender: sender,
 ///     locator: Locator(source: SystemLocationSource(log: log), log: log),
 ///     prompts: CheckInTimer.Prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
-///     store: settings,
+///     escalations: serverEscalations,
+///     store: safetyFiles,
 ///     log: log
 /// )
 /// try checkIns.start(CheckInTimer.Plan(schedule: .every(.seconds(2 * 3600))), alerting: family)
@@ -23,10 +24,17 @@ import Observation
 /// try checkIns.snooze(for: .seconds(600))    // not now: ask again in 10 minutes
 /// ```
 ///
-/// The timer runs while the app does. Given ``Prompts``, it schedules local notifications ahead of time, so the person
-/// is asked to check in even while the app isn't running. Given a store, it keeps its plan and where it stands, and
-/// picks up at the next launch: a check-in that fell due, or ran out of grace, while the app wasn't running is caught
-/// up at once.
+/// Given ``Prompts``, it schedules local notifications ahead of time, so the person is asked to check in even while
+/// the app isn't running. Given a store, it keeps its plan and where it stands, and picks up at the next launch.
+///
+/// ## Limits
+///
+/// The timer runs while the app does. While the app is suspended or closed, no check-in falls due, no missed check-in
+/// goes to the recipients, and no alert is tried again: a check-in missed meanwhile is caught up only when the app runs
+/// again. The prompts still show, as the system shows them on its own, but a missed check-in happens to exactly the
+/// person who can't open the app. For a check-in the recipients can rely on, give the timer an
+/// ``EscalationScheduler``: it hands each missed check-in to the app's server ahead of time, which sends it unless the
+/// person checks in first.
 @MainActor
 @Observable
 public final class CheckInTimer {
@@ -45,31 +53,41 @@ public final class CheckInTimer {
 
     /// How a missed check-in goes. A change applies from the next one; a change to its retry policy applies from the
     /// next failure.
-    public var policy: Policy {
+    public var policy: AlertPolicy {
         didSet {
             guard policy != oldValue else { return }
             reporter.retry = policy.retry
             log.notice("The check-in policy changed: \(public: policy.logDescription)")
+            updateEscalation()
         }
     }
 
     @ObservationIgnored let reporter: IncidentReporter
     @ObservationIgnored let prompts: Prompts?
-    @ObservationIgnored let saved: SavedValue<Record>?
+    @ObservationIgnored let escalations: (any EscalationScheduler)?
+    @ObservationIgnored var saved: SavedValue<Record>?
+    @ObservationIgnored let path: String
     @ObservationIgnored let stopwatch: Stopwatch
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored let calendar: Calendar
     @ObservationIgnored let log: Log
     /// Where the timer stands, with the due date a missed check-in was for.
     @ObservationIgnored var phase = Phase.idle
+    /// The identifiers the next missed check-in goes with.
+    @ObservationIgnored var nextMissedCheckIn = MissedCheckInIDs()
     /// Waits for the next step: a check-in falling due, or its grace running out.
-    @ObservationIgnored var timer: Task<Void, Never>?
+    @ObservationIgnored var timer: TimedStep?
     /// The prompts' latest change, which the next waits for, so they reach the notifier in order.
     @ObservationIgnored var promptChange: Task<Void, Never>?
-    /// The prompts scheduled now, as the identifiers and dates they were scheduled with.
+    /// The prompts that may be scheduled now, by identifier, with the dates they were scheduled for. At launch it holds
+    /// both of the timer's, for no date, as a run before may have left them.
     @ObservationIgnored var scheduledPrompts: [String: Date] = [:]
-    /// Whether something is kept in the store now.
-    @ObservationIgnored var isSaved = false
+    /// The missed check-in the escalation scheduler should hold, or nil for none.
+    @ObservationIgnored var escalationTarget: Escalation?
+    /// The missed check-in the escalation scheduler holds, as far as the timer knows, or nil for none.
+    @ObservationIgnored var scheduledEscalation: Escalation?
+    /// Brings the escalation scheduler to the target.
+    @ObservationIgnored var escalationSync: Task<Void, Never>?
     @ObservationIgnored var subscribers: [UInt64: AsyncStream<State>.Continuation] = [:]
     @ObservationIgnored var lastSubscriberID: UInt64 = 0
 
@@ -78,38 +96,43 @@ public final class CheckInTimer {
     /// - Parameters:
     ///   - sender: The app's way of sending alerts.
     ///   - locator: Finds where the person is. It asks the person for while-in-use access if the app hasn't yet.
-    ///   - policy: How a missed check-in goes: its location's time limit and updates, and the retries.
+    ///   - policy: How a missed check-in goes: its location's time limit, and the retries. No newer locations follow it
+    ///     by default, as a missed check-in is often a forgotten one.
     ///   - prompts: The notifications that ask the person to check in; nil for none.
-    ///   - store: Where the timer keeps its plan and where it stands, for the next launch; nil keeps nothing.
-    ///   - key: The key it keeps them under.
+    ///   - escalations: Sends each missed check-in from outside the app if the app can't, such as from the app's
+    ///     server; nil for none. See ``EscalationScheduler``.
+    ///   - store: Where the timer keeps its plan and where it stands, for the next launch; nil keeps nothing. What it
+    ///     keeps is personal: when the person checks in, the people a missed check-in goes to, by the app's
+    ///     identifiers, and the person's location in alerts on their way. Give it a store that only the app can read,
+    ///     such as a `DiskFileStore` with data protection that's left out of backups.
+    ///   - path: The file it keeps them in, within `store`, and the start of its prompts' identifiers, "<path>.due" and
+    ///     "<path>.warning"; "check-ins" by default. Give each timer a path of its own, so timers keep their prompts
+    ///     apart.
     ///   - clock: The clock that times check-ins, grace periods, waits for a location and retries.
     ///   - now: The date check-ins fall due by, and alerts and incidents carry.
-    ///   - calendar: The calendar and time zone a ``Schedule/calendar(matching:)`` schedule follows.
+    ///   - calendar: The calendar and time zone a ``Schedule/calendar(matching:)`` schedule follows. The default
+    ///     follows the device's, so check-ins at 9:00 stay at 9:00 in a new time zone.
     ///   - log: Where the timer writes each step, under "safety.check-ins": plans started and stopped, check-ins
-    ///     falling due, made, snoozed and missed, alerts raised, sent, retried and given up on, and prompts. Recipients
-    ///     and incidents are redacted, and no date, location, name or text is ever written.
+    ///     falling due, made, snoozed and missed, alerts raised, sent, retried and given up on, missed check-ins handed
+    ///     to the escalation scheduler, and prompts. Recipients and incidents are redacted, and no date, time of day,
+    ///     location, name or text is ever written: of a plan, only its kind and grace period.
     public init(
         sender: any AlertSender,
         locator: Locator,
-        policy: Policy = .standard,
+        policy: AlertPolicy = AlertPolicy(locationUpdateInterval: nil),
         prompts: Prompts? = nil,
-        store: (any KeyValueStore)? = nil,
-        key: String = "safety.check-ins",
+        escalations: (any EscalationScheduler)? = nil,
+        store: (any FileStore)? = nil,
+        path: String = "check-ins",
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         log: Log = .disabled
     ) {
         var log = log
         log.category = "safety.check-ins"
-        let saved = store.map { SavedValue<Record>(store: $0, key: key) }
-        var record: Record?
-        do {
-            record = try saved?.load()
-        } catch {
-            log.error("Couldn't read the check-ins kept from before, so they're forgotten: \(error)")
-            saved?.remove()
-        }
+        var saved = store.map { SavedValue<Record>(store: $0, path: path, name: "check-ins", log: log) }
+        let record = saved?.loadKept()
         let stopwatch = Stopwatch(clock)
         reporter = IncidentReporter(
             record: record?.reporter,
@@ -123,7 +146,9 @@ public final class CheckInTimer {
         )
         self.policy = policy
         self.prompts = prompts
+        self.escalations = escalations
         self.saved = saved
+        self.path = path
         self.stopwatch = stopwatch
         self.now = now
         self.calendar = calendar
@@ -134,22 +159,25 @@ public final class CheckInTimer {
             lastCheckInDate = record.lastCheckInDate
             phase = record.phase
             incident = record.reporter.incident
-            isSaved = true
+            nextMissedCheckIn = record.nextMissedCheckIn
+            scheduledEscalation = record.scheduledEscalation
+            escalationTarget = record.scheduledEscalation
             log.notice("Picked up the check-ins kept from before: \(public: record.phase.logName)")
         }
+        scheduledPrompts = [promptIDs.due: .distantPast, promptIDs.warning: .distantPast]
         state = currentState
         reporter.onChange = { [weak self] in
             self?.reporterChanged()
         }
         reporter.resume()
         armTimer()
-        if record != nil {
-            updatePrompts()
-        }
+        updatePrompts()
+        updateEscalation()
     }
 
     isolated deinit {
         timer?.cancel()
+        escalationSync?.cancel()
         reporter.stop()
         for continuation in subscribers.values {
             continuation.finish()
@@ -205,11 +233,7 @@ public final class CheckInTimer {
         reporter.cancel()
         self.plan = plan
         self.recipients = recipients
-        let wait = Duration.seconds(due.timeIntervalSince(date))
-        log.info("""
-            Started check-ins for \(recipients.count) recipient(s), \(public: plan.logDescription): \
-            the first is due in \(wait)
-            """)
+        log.info("Started check-ins for \(recipients.count) recipient(s), \(public: plan.logDescription)")
         move(to: .waiting(due: due))
     }
 
@@ -267,11 +291,11 @@ public final class CheckInTimer {
             log.warning("Didn't snooze: the missed check-in has gone")
             throw .alreadyEscalated
         case .waiting(let due):
-            log.info("Snoozed the next check-in for \(duration)")
+            log.info("Snoozed the next check-in")
             move(to: .waiting(due: due.addingTimeInterval(duration.seconds)))
         case .due:
             reporter.cancel()
-            log.info("Snoozed the check-in due for \(duration)")
+            log.info("Snoozed the check-in due")
             move(to: .waiting(due: now().addingTimeInterval(duration.seconds)))
         }
     }
@@ -294,13 +318,14 @@ public final class CheckInTimer {
         move(to: .idle)
     }
 
-    /// Tries again every alert the timer gave up on after as many failures as its retry policy allows.
+    /// Tries again now every alert of the timer's that's waiting to be tried again, or that it gave up on after as
+    /// many failures as its retry policy allows, as from a Try Again button.
     public func retry() {
-        let count = reporter.retryGivenUp()
+        let count = reporter.retryNow()
         if count == 0 {
             log.debug("No alert to try again")
         } else {
-            log.info("Trying \(count) alert(s) again")
+            log.info("Trying \(count) alert(s) again now")
         }
     }
 }
