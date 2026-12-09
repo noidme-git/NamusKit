@@ -50,6 +50,19 @@ def words(name: str) -> str:
     return spaced[:1].upper() + spaced[1:].lower()
 
 
+def built_kits(site: Path) -> set[str]:
+    """The folders in `site` that hold a kit's DocC documentation, at <kit>/documentation/<kit>/."""
+    return {
+        folder.name for folder in site.iterdir() if (folder / "documentation" / folder.name).is_dir()
+    }
+
+
+def unlisted(built: set[str], products: list[str]) -> list[str]:
+    """The built kits' folders that no product in the kit map names, which the landing page would never link."""
+    listed = {product.lower() for product in products}
+    return sorted(built - listed)
+
+
 def page(title: str, description: str, stylesheet: str, body: str) -> str:
     """A whole HTML page."""
     return f"""<!doctype html>
@@ -80,6 +93,12 @@ def landing(root: Path, site: Path, repo: str) -> None:
     ).replace("\n", " ")
     layers = [row[0] for row in table_rows(kits_md, "Layers")]
     kits = table_rows(kits_md, "The kits")
+    missing = unlisted(built_kits(site), [row[1] for row in kits])
+    if missing:
+        sys.exit(
+            "pages.py: documentation was built for kits docs/KITS.md doesn't list, so the landing page wouldn't "
+            f"link them: {', '.join(missing)}"
+        )
     sections = []
     built = 0
     for layer in layers:
@@ -194,7 +213,7 @@ def gallery(site: Path, repo: str) -> None:
                 f'alt="{html.escape(alt)}">'
                 for image in images.get(sample["id"], [])
             )
-            heard = f'<p class="heard">VoiceOver: {html.escape(spoken)}</p>' if spoken else ""
+            heard = f'<p class="heard">Words: {html.escape(spoken)}</p>' if spoken else ""
             figures.append(
                 f'<li><figure>{shots}<figcaption><span class="name">{html.escape(sample["name"])}</span>'
                 f'{heard}</figcaption></figure></li>'
@@ -210,7 +229,8 @@ def gallery(site: Path, repo: str) -> None:
 <p class="lede">Every public NamusKitUI component, in each built-in theme, light and dark.</p>
 <p>The kit's own tests draw these images from the list of samples they check, so the gallery shows exactly what the
 tests cover. Liquid Glass can't be drawn off screen, so glass surfaces show here as Reduce Transparency draws them.
-Each image's description is what VoiceOver hears of the component, where the component gives the words.</p>
+Each image's description, shown under it, is the words the sample puts in it and the labels its components give
+VoiceOver.</p>
 <form class="switches" aria-label="What the gallery shows">{controls}</form>
 <nav aria-label="Levels">{" ".join(nav)}</nav>
 </header>

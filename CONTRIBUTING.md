@@ -38,8 +38,12 @@ It takes three steps, all with Xcode's own tools and no package plugin:
    elsewhere.
 
 `Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders,
-`--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and `--no-gallery`. It refuses to
-empty a folder it didn't build, and stops if the site names the machine it was built on.
+taken from where you run it, `--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and
+`--no-gallery`. It refuses to empty a folder it didn't build. Before building it runs the site scripts' own tests
+(`python3 -I -m unittest discover -s Tools/docs -p 'test_*.py'`), and it stops if a kit's documentation is built but
+`docs/KITS.md` doesn't list it, or if `Tools/docs/guard.py` finds that the site names the machine it was built on (a
+path, its long names, or the checkout folder's name in a kit's identifier) or has an email address at a domain not
+kept for examples (`example.com`, `.example`, `.invalid`, `.test`). Clone into a folder of any name.
 
 To look at the site before it's published, serve the folder under the path it's built for:
 
@@ -48,9 +52,9 @@ mkdir -p /tmp/site-preview && ln -sfn "$PWD/build/site" /tmp/site-preview/NamusK
 python3 -m http.server --directory /tmp/site-preview 8000   # then open http://localhost:8000/NamusKit/
 ```
 
-A new sample in NamusKitUI's gallery shows on the website once
-`Tests/NamusKitUITests/Pages/WebsiteGallery+Levels.swift` names the level of its components; the tests don't compile
-until it does. The built site isn't committed: maintainers publish it to GitHub Pages.
+The gallery files each sample under the highest level among the components it shows, read from the folders under
+`Sources/NamusKitUI/`, so a new sample, or a component that moves level, needs nothing listed by hand. The built site
+isn't committed: maintainers publish it to GitHub Pages.
 
 ## Cross-check NamusKitNostr with nostr-tools
 
