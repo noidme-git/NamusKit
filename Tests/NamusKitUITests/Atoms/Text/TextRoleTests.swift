@@ -15,29 +15,29 @@ struct TextRoleTests {
         (.danger, .subheadline)
     ])
     func textStyle(role: TextRole, style: Font.TextStyle) {
-        #expect(role.textStyle == style)
+        #expect(role.look.textStyle == style)
     }
 
     @Test("Titles, emphasis and prices are semibold; every other role keeps its style's weight")
     func weights() {
         let heavier: Set<TextRole> = [.title, .emphasis, .price]
         for role in TextRole.allCases {
-            #expect(role.weight == (heavier.contains(role) ? .semibold : nil), "\(role)")
+            #expect(role.look.weight == (heavier.contains(role) ? .semibold : nil), "\(role)")
         }
     }
 
     @Test("Only a price's digits are all one width")
     func monospacedDigits() {
-        #expect(TextRole.allCases.filter(\.usesMonospacedDigits) == [.price])
+        #expect(TextRole.allCases.filter(\.look.usesMonospacedDigits) == [.price])
     }
 
     @Test("A role's font is the theme's own, for a custom family too")
     func fontFollowsTypography() {
         let family = Typography(fontFamily: "Inter")
-        #expect(TextRole.body.font(in: family) == family.font(.body))
-        #expect(TextRole.headline.font(in: .standard) == Typography.standard.font(.headline))
+        #expect(TextRole.body.look.font(in: family) == family.font(.body))
+        #expect(TextRole.headline.look.font(in: .standard) == Typography.standard.font(.headline))
         let price = Typography.standard.font(.body).weight(.semibold).monospacedDigit()
-        #expect(TextRole.price.font(in: .standard) == price)
+        #expect(TextRole.price.look.font(in: .standard) == price)
     }
 
     @Test("Each role's colour is a palette text colour", arguments: TextRole.allCases)
@@ -48,7 +48,7 @@ struct TextRoleTests {
         case .caption, .footnote, .secondary: palette.secondaryText
         case .danger: palette.danger.text
         }
-        #expect(role.color(in: palette) == expected)
+        #expect(role.look.color(in: palette) == expected)
     }
 
     @Test(
@@ -70,7 +70,7 @@ struct TextRoleTests {
     /// Checks that every role's colour reads as text on every neutral surface of `check`'s palette.
     private static func expectRolesRead(in check: MarkContrast.Case) {
         for role in TextRole.allCases {
-            let color = role.color(in: check.palette)
+            let color = role.look.color(in: check.palette)
             for surface in check.surfaces {
                 #expect(check.text.isMet(by: color.contrastRatio(with: surface)), "\(role) in \(check.name)")
             }

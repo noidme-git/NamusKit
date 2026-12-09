@@ -225,11 +225,11 @@ private struct BannerWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             title
-                .textAppearance(.subheadline, weight: .semibold, color: theme.palette.primaryText)
+                .textLook(TextLook(.subheadline, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
             if let message {
                 message
-                    .textAppearance(.subheadline, color: theme.palette.primaryText)
+                    .textLook(TextLook(.subheadline))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -35,44 +35,18 @@ public enum TextRole: Sendable, Hashable, CaseIterable {
     /// colour alone doesn't tell everyone.
     case danger
 
-    /// The system text style the role's font is sized by.
-    var textStyle: Font.TextStyle {
+    /// How text in the role looks: its text style, weight, digits and colour.
+    var look: TextLook {
         switch self {
-        case .title: .title2
-        case .headline: .headline
-        case .body, .emphasis, .price: .body
-        case .caption: .caption
-        case .footnote: .footnote
-        case .secondary, .danger: .subheadline
-        }
-    }
-
-    /// The weight the role sets, or nil to keep the weight the text style has.
-    var weight: Font.Weight? {
-        switch self {
-        case .title, .emphasis, .price: .semibold
-        case .headline, .body, .caption, .footnote, .secondary, .danger: nil
-        }
-    }
-
-    /// Whether the role's digits are all one width, so amounts in a column line up.
-    var usesMonospacedDigits: Bool {
-        self == .price
-    }
-
-    /// The role's font in `typography`.
-    func font(in typography: Typography) -> Font {
-        let font = typography.font(textStyle)
-        let weighted = weight.map { font.weight($0) } ?? font
-        return usesMonospacedDigits ? weighted.monospacedDigit() : weighted
-    }
-
-    /// The role's colour in `palette`: always one of the palette's text colours.
-    func color<Value>(in palette: Palette<Value>) -> Value {
-        switch self {
-        case .title, .headline, .body, .emphasis, .price: palette.primaryText
-        case .caption, .footnote, .secondary: palette.secondaryText
-        case .danger: palette.danger.text
+        case .title: TextLook(.title2, weight: .semibold)
+        case .headline: TextLook(.headline)
+        case .body: TextLook(.body)
+        case .caption: TextLook(.caption, coloring: .secondary)
+        case .footnote: TextLook(.footnote, coloring: .secondary)
+        case .secondary: TextLook(.subheadline, coloring: .secondary)
+        case .emphasis: TextLook(.body, weight: .semibold)
+        case .price: TextLook(.body, weight: .semibold, usesMonospacedDigits: true)
+        case .danger: TextLook(.subheadline, coloring: .tone(.danger))
         }
     }
 }
@@ -87,19 +61,7 @@ extension View {
     /// Text("Delivered by Friday").textRole(.secondary)
     /// ```
     public func textRole(_ role: TextRole) -> some View {
-        modifier(TextRoleModifier(role: role))
-    }
-}
-
-private struct TextRoleModifier: ViewModifier {
-    let role: TextRole
-
-    @Environment(\.resolvedTheme) private var theme
-
-    func body(content: Content) -> some View {
-        content
-            .font(role.font(in: theme.typography))
-            .foregroundStyle(role.color(in: theme.palette))
+        textLook(role.look)
     }
 }
 
