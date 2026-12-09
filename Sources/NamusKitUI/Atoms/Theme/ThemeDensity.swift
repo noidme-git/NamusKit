@@ -34,7 +34,8 @@ extension Theme {
             max(HitArea.minimumSize, (HitArea.minimumSize * scale).rounded())
         }
 
-        /// The space inside a button or a chip of `size`, on the 2-point grid.
+        /// The space inside a button or a chip of `size`, in whole points, so each size keeps more than the one
+        /// below it at every density.
         func controlPadding(_ size: ControlSize) -> ControlPadding {
             let regular: ControlPadding = switch size {
             case .mini: ControlPadding(vertical: 4, horizontal: 8)
@@ -45,8 +46,8 @@ extension Theme {
             @unknown default: ControlPadding(vertical: 10, horizontal: 16)
             }
             return ControlPadding(
-                vertical: Spacing.onGrid(regular.vertical * scale),
-                horizontal: Spacing.onGrid(regular.horizontal * scale)
+                vertical: (regular.vertical * scale).rounded(),
+                horizontal: (regular.horizontal * scale).rounded()
             )
         }
 
