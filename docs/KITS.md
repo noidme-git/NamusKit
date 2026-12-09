@@ -88,13 +88,77 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 
 - **No app inside a kit.** No server addresses, keys, product names or product rules. An app passes them in.
 - **No globals, no singletons.** Kits get what they need through their initialisers; seams are protocols
-  (see `Sources/NamusKitCore/Contracts.swift`).
+  (see `Sources/NamusKitCore/Atoms/Contracts.swift`).
 - **Swift 6, strict concurrency.** Public types are `Sendable`; shared state lives in actors; UI state uses `@Observable`.
 - **Below Design, no UIKit or SwiftUI.** Domain and Network kits build and test on the Mac without a simulator.
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
-- **Private by default.** Logs never carry secrets or personal data. Code that logs takes a `Log`
-  (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error summaries.
+- **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)).
 - **Accessible and localised (UI).** Dynamic Type, VoiceOver labels, and strings in the kit's own String Catalog.
 - **Platforms.** iOS 26 and macOS 26 or later, one code path, no `#available` checks for older systems.
+
+## Folder structure
+
+Each kit keeps the same five folders, in `Sources/<Kit>/` and again in its tests, `Tests/<Kit>Tests/`: `Atoms`,
+`Molecules`, `Organisms`, `Templates` and `Pages`. Beside them sit only the kit's DocC catalogue and its `Resources`;
+inside a level, files may be grouped in folders of their own (`Atoms/Theme`). A level with no code yet holds an empty
+`.gitkeep` (SwiftPM ignores hidden files), and only while it's empty. NamusKitCore's `PackageLayoutTests` checks
+all of this on every test run; a kit whose move into the levels hasn't merged yet is listed there until it has.
+
+| Level | In NamusKitUI | In every other kit |
+|---|---|---|
+| Atoms | the smallest views, modifiers and styles, and the values under them: theme, tokens, colour maths, surfaces | the smallest types: values, IDs, errors, protocols and seams |
+| Molecules | views made only of atoms | small compositions of atoms: codecs, policies, small helpers |
+| Organisms | views made of molecules and atoms | the services an app uses |
+| Templates | screen layouts | ready-made wirings of organisms |
+| Pages | templates wired to state and logs | runnable examples |
+
+- **New code goes in at its level.** One file sits at one level; a file that holds more than one level sits at the
+  highest it holds.
+- **Code uses its own level and those below.** An atom never uses a molecule, and a molecule never uses an organism.
+  A nested type's namespace doesn't count: `GroupStore.Limits`, declared with the molecules, is a molecule although
+  `GroupStore` is an organism.
+- **Extensions sit with what they add.** A file that only adds a nested value, error or protocol to a type sits where
+  that nested type belongs; a file that adds behaviour to a service sits with the service.
+- **A seam's implementations are organisms.** The system one (keychain, disk, network, a system framework) and its
+  in-memory or scripted stand-in for tests and previews both sit in `Organisms`; the protocol stays in `Atoms`.
+- **Tests mirror sources.** A test file sits at the level of the code it drives, and a test of several levels at the
+  highest: a test that goes through a service sits with the organisms, whatever it checks. Shared fixtures and
+  support files sit in `Atoms`, unless only one level uses them.
+
+## Logging
+
+Code at every level, atoms to pages, logs what it does, except pure value code (see below), and all of it goes
+through one type: NamusKitCore's `Log`.
+
+These are the rules each kit meets. The kits are being brought to them one at a time: until a kit's logging pass
+merges, some of its categories and levels differ from these, and it may have no `LogCoverageTests` yet.
+
+- **Injected.** A type that logs takes `log: Log = .disabled` in its initialiser and keeps a copy under its own
+  category. NamusKitUI's views read the log from the SwiftUI environment. Never a `LogSink`, a global or a logger of
+  the kit's own: the `Log` is what redacts identifiers, summarises errors, skips levels below its minimum and dates
+  entries by the app's clock.
+- **Categories.** `"<kit>"` or `"<kit>.<part>"`, in lower case. `<kit>` is the kit's name without `NamusKit`
+  (NamusKitAPI writes under `"api"`, NamusKitAI under `"ai"`), and a part of several words joins them with hyphens:
+  `"sync"`, `"notifications.mutes"`, `"notifications.push-registration"`, `"ui.chip"`.
+- **Levels.**
+
+  | Level | For |
+  |---|---|
+  | `debug` | state and value changes, and the branches taken |
+  | `info` | actions a person or the app takes |
+  | `notice` | screens and sections appearing, navigation, settings changed, fallbacks used |
+  | `warning` | problems recovered from, such as a retry or a rejected input |
+  | `error` | failures |
+
+- **No personal data.** Identifiers go through `redacted:`; other text only through `public:`, once it's known to be
+  safe. Never names, message text, labels the app passed in, queries, addresses, amounts or codes. An error is
+  interpolated as it is: the log writes only its type and case, or its domain and code, or, for a `LoggableError`,
+  its own summary with only safe details such as a status code.
+- **Not in a SwiftUI body.** A view logs from its actions, tasks and change handlers, never while its body is built.
+- **Pure value code doesn't log.** Encoders, maths and value types stay silent; the code that calls them logs.
+  NamusKitTesting's fakes don't log either.
+- **Covered by tests.** Each kit keeps a `LogCoverageTests` suite: it drives the kit's types with a `Log` over an
+  in-memory sink and checks the entries they write, their categories and levels, and that no personal data gets
+  through.
