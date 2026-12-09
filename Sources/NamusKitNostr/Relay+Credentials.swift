@@ -3,10 +3,36 @@ import NamusKitRealtime
 
 /// A refusal for want of credentials (`auth-required`), held while a verdict that could lift it may still come.
 struct HeldRefusal {
-    /// The relay's refusal, delivered if no key is accepted.
+    /// What becomes of a held refusal when the relay gives verdicts on the socket's credentials.
+    enum Release: Equatable {
+        /// A verdict that could lift it may still come.
+        case hold
+        /// A key accepted since lifts it: what it refused goes again.
+        case sendAgain
+        /// No key accepted since, and no verdict to come: the refusal is final.
+        case refuse
+        /// It came on an older socket; what it refused has been sent again since, so it no longer counts.
+        case forget
+    }
+
+    /// The relay's refusal, delivered if no key that could lift it is accepted.
     let reason: RelayReason
-    /// The socket it came on: on a newer one, the subscription or event has been sent again, so it no longer counts.
+    /// The socket it came on.
     let socket: UInt64
+    /// The keys the relay had accepted on the socket when it refused: only a key accepted since can lift the refusal.
+    let acceptedKeys: Set<PublicKey>
+
+    /// What becomes of the refusal now that the relay has accepted `accepted` on `socket`; `isFinal` once the
+    /// relay is done with the socket's credentials, or no longer waited for.
+    func release(on socket: UInt64, accepted: Set<PublicKey>, isFinal: Bool) -> Release {
+        if self.socket != socket {
+            .forget
+        } else if !accepted.isSubset(of: acceptedKeys) {
+            .sendAgain
+        } else {
+            isFinal ? .refuse : .hold
+        }
+    }
 }
 
 /// The timer that ends a relay's wait on one socket's credentials.
@@ -22,9 +48,9 @@ extension Relay {
     /// Holds `reason`, a refusal for want of credentials, when a verdict that could lift it may still come on this
     /// socket, and returns it held; returns `nil` when the refusal is final.
     ///
-    /// It's held while the relay is answering the credentials, and, on a socket the relay hasn't challenged yet,
-    /// for at most ``Configuration/credentialTimeout``. Once the relay has given its verdicts, or that time has
-    /// passed, or without credentials, it's final.
+    /// It's held while the relay hasn't challenged the socket yet, or is still answering the credentials, and for
+    /// at most ``Configuration/credentialTimeout`` either way. Once the relay has given its verdicts, or that time
+    /// has passed, or without credentials, it's final.
     func holdCredentialRefusal(_ reason: RelayReason) -> HeldRefusal? {
         let (socket, phase, hasCredentials) = session.withState { state in
             (state.socket, state.credentialPhase, !state.credentials.isEmpty)
@@ -37,7 +63,7 @@ extension Relay {
             if credentialDeadline?.socket != socket {
                 startCredentialDeadline(on: socket)
             }
-            return HeldRefusal(reason: reason, socket: socket)
+            return HeldRefusal(reason: reason, socket: socket, acceptedKeys: phase.acceptedKeys)
         }
     }
 
@@ -64,7 +90,8 @@ extension Relay {
     }
 
     /// Settles the socket's credentials when the relay hasn't finished with them in time: keys it gave no verdict
-    /// on count as refused, and a socket it never challenged has none accepted. What waited for a key is refused.
+    /// on count as refused, and a socket it never challenged has none accepted. Then no refusal held on the socket
+    /// waits any longer: what a key accepted since lifts goes again, and the rest is refused.
     private func credentialDeadlinePassed(token: UInt64) {
         guard let deadline = credentialDeadline, deadline.token == token else { return }
         credentialDeadline = nil
@@ -72,14 +99,18 @@ extension Relay {
             state.socket == deadline.socket ? state.settle() : nil
         }
         switch ended {
-        case nil, .settled:
+        case nil:
             return
         case .notAsked:
             log.notice("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
         case .answering(let pending, _):
             log.notice("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+        case .settled:
+            // Settled by a new socket's setup, whose verdicts this actor doesn't see: a refusal from the socket before
+            // it, read once the setup had begun, counts as the new socket's and still waits.
+            break
         }
-        failHeldRefusals()
+        releaseHeldRefusals(isFinal: true)
     }
 
     /// Answers the relay's challenge with one response for each key (NIP-42), and waits at most
@@ -101,7 +132,7 @@ extension Relay {
         }
         guard !responses.isEmpty else {
             stopCredentialDeadline()
-            failHeldRefusals()
+            releaseHeldRefusals(isFinal: true)
             return
         }
         startCredentialDeadline(on: socket)
@@ -127,58 +158,63 @@ extension Relay {
         guard let verdict else { return false }
         if isAccepted {
             log.info("\(redacted: url.absoluteString) accepted \(redacted: verdict.key.hexEncodedString())")
-            sendAgainWithCredentials()
         } else {
             log.notice("\(redacted: url.absoluteString) refused a credential: \(public: reason)")
         }
         if verdict.isSettled {
             stopCredentialDeadline()
-            failHeldRefusals()
+        }
+        if isAccepted || verdict.isSettled {
+            releaseHeldRefusals(isFinal: verdict.isSettled)
         }
         return true
     }
 
-    /// Sends again what the relay refused for want of credentials on this socket, now that it accepted a key.
-    private func sendAgainWithCredentials() {
-        let socket = session.withState { $0.socket }
+    /// Takes the refusals held for want of credentials, as the relay's verdicts on this socket stand: sends again
+    /// what a key accepted since lifts, and once no verdict is to come (`isFinal`), ends the rest with the relay's
+    /// refusal. Refusals held on an older socket are forgotten.
+    private func releaseHeldRefusals(isFinal: Bool) {
+        let (socket, accepted) = session.withState { ($0.socket, $0.acceptedKeys) }
+        releaseHeldSubscriptions { $0.release(on: socket, accepted: accepted, isFinal: isFinal) }
+        releaseHeldPublications { $0.release(on: socket, accepted: accepted, isFinal: isFinal) }
+    }
+
+    /// Does with each subscription holding a refusal what `release` decides.
+    private func releaseHeldSubscriptions(_ release: (HeldRefusal) -> HeldRefusal.Release) {
         for (id, channel) in channels {
             guard let held = channel.heldRefusal else { continue }
-            channels[id]?.heldRefusal = nil
-            if held.socket == socket {
+            switch release(held) {
+            case .hold:
+                continue
+            case .forget:
+                channels[id]?.heldRefusal = nil
+            case .sendAgain:
+                channels[id]?.heldRefusal = nil
                 sendControl(.request(subscriptionID: id, filters: channel.filters))
-            }
-        }
-        for (id, publication) in publications {
-            guard let held = publication.heldRefusal else { continue }
-            publications[id]?.heldRefusal = nil
-            if held.socket == socket {
-                sendControl(.event(publication.event))
+            case .refuse:
+                channels[id] = nil
+                session.removeRequest(id)
+                channel.continuation.yield(.closed(held.reason, relay: url))
+                channel.continuation.finish()
             }
         }
     }
 
-    /// Ends with the relay's refusal what waited on this socket for a key the relay didn't accept. Refusals held on
-    /// an older socket are forgotten: what they refused has been sent again since.
-    private func failHeldRefusals() {
-        let socket = session.withState { $0.socket }
-        for (id, channel) in channels {
-            guard let held = channel.heldRefusal else { continue }
-            guard held.socket == socket else {
-                channels[id]?.heldRefusal = nil
-                continue
-            }
-            channels[id] = nil
-            session.removeRequest(id)
-            channel.continuation.yield(.closed(held.reason, relay: url))
-            channel.continuation.finish()
-        }
+    /// Does with each event holding a refusal what `release` decides.
+    private func releaseHeldPublications(_ release: (HeldRefusal) -> HeldRefusal.Release) {
         for (id, publication) in publications {
             guard let held = publication.heldRefusal else { continue }
-            guard held.socket == socket else {
-                publications[id]?.heldRefusal = nil
+            switch release(held) {
+            case .hold:
                 continue
+            case .forget:
+                publications[id]?.heldRefusal = nil
+            case .sendAgain:
+                publications[id]?.heldRefusal = nil
+                sendControl(.event(publication.event))
+            case .refuse:
+                resolveAll(id, with: .refused(held.reason))
             }
-            resolveAll(id, with: .refused(held.reason))
         }
     }
 

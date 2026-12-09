@@ -125,6 +125,74 @@ struct RelayCredentialTimeoutTests {
         #expect(await updates.next() == .event(event, relay: relayURL))
         #expect(await harness.relay.acceptedKeys == [alice.publicKey])
     }
+
+    @Test func aRefusalAfterOneKeyWasAcceptedIsFinalWhenTheOtherKeyIsRefused() async throws {
+        let harness = RelayHarness(credentials: [alice, bob])
+        let socket = try await harness.open()
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
+        _ = try await socket.nextClientMessage()
+        socket.deliver(.challenge("challenge-1"))
+        let aliceResponse = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
+        let bobResponse = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: bob)
+        socket.acknowledge(aliceResponse)
+        await waitUntil { await harness.relay.acceptedKeys == [alice.publicKey] }
+
+        // Refused with alice's key accepted: only bob's could lift it, and the relay refuses that one.
+        let refusal = RelayReason("auth-required: members only")
+        socket.deliver(.closed(subscriptionID: "all", reason: refusal))
+        await waitUntil { await harness.relay.isHoldingRefusal(of: "all") }
+        socket.deliver(.eventResult(eventID: bobResponse.id, isAccepted: false, reason: RelayReason("blocked: no")))
+
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .closed(refusal, relay: relayURL))
+        #expect(await updates.next() == nil)
+    }
+
+    @Test func aRefusalReadWhileANewSocketIsSetUpGoesAgainOnceThatSocketAcceptsAKey() async throws {
+        let network = ScriptedNetworkMonitor(path: NetworkPath(interface: .wifi))
+        let harness = RelayHarness(
+            credentials: [alice],
+            configuration: Relay.Configuration(
+                connection: WebSocketConnection.Configuration(pingInterval: nil),
+                challengeTimeout: .seconds(5)
+            ),
+            networkMonitor: network
+        )
+        // The first socket's relay sends no challenge.
+        await harness.relay.start()
+        let first = try await harness.server.nextSocket()
+        first.accept()
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+        harness.clock.advance(by: .seconds(5))
+        await harness.relay.waitUntil { $0 == .open }
+
+        // The device moves to another network: a second socket is set up while the first carries the traffic.
+        network.setPath(NetworkPath(interface: .cellular))
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(1)) }
+        harness.clock.advance(by: .seconds(1))
+        let second = try await harness.server.nextSocket()
+        second.accept()
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(5)) }
+
+        // A subscription made meanwhile goes out on the first socket, whose relay refuses it for want of credentials.
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "late")
+        #expect(try await first.nextClientMessage() == .request(subscriptionID: "late", filters: [Filter()]))
+        let refusal = RelayReason("auth-required: log in")
+        first.deliver(.closed(subscriptionID: "late", reason: refusal))
+        await waitUntil { await harness.relay.isHoldingRefusal(of: "late") }
+
+        // The second socket's relay challenges as it opens and accepts the key; then the traffic moves to it.
+        second.deliver(.challenge("challenge-2"))
+        second.acknowledge(try await readChallengeResponse(on: second, challenge: "challenge-2", key: alice))
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(2)) }
+        harness.clock.advance(by: .seconds(10))
+
+        #expect(try await second.nextClientMessage() == .request(subscriptionID: "late", filters: [Filter()]))
+        let event = try makeEvent()
+        second.deliver(.event(subscriptionID: "late", event))
+        var updates = subscription.makeAsyncIterator()
+        #expect(await updates.next() == .event(event, relay: relayURL))
+    }
 }
 
 extension Relay {
