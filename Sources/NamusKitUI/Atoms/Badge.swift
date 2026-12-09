@@ -13,6 +13,14 @@ import SwiftUI
 /// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
 /// ```
+///
+/// VoiceOver reads its count or words; a count above the maximum as "More than 99", and a discount as "50 percent
+/// off". The badge only draws, and writes nothing to the log: the app writes the change that sets it.
+///
+/// Don't put a sentence in it: it holds a count or a word or two. Say more with a ``Banner`` or text beside it.
+///
+/// - Made of: the count or words in the caption style, on the tone's fill in the theme's small-control shape.
+/// - Used by: ``ListRow``'s trailing content, and an app's counts and labels.
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)
@@ -68,9 +76,15 @@ public struct Badge: View {
         self.tone = tone
     }
 
+    /// Creates a badge with a short label in a `Text` you have formatted or styled.
+    public init(_ title: Text, tone: Tone = .accent) {
+        content = .label(title)
+        self.tone = tone
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
-    @ScaledMetric(relativeTo: .caption) private var minimumSide: CGFloat = 18
+    @ScaledMetric(relativeTo: .caption) private var minimumSide = BadgeMetrics.minimumSide
 
     /// The badge.
     public var body: some View {
@@ -142,6 +156,13 @@ public struct Badge: View {
             .frame(minWidth: minimumSide, minHeight: minimumSide)
             .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
     }
+}
+
+/// A badge's size.
+enum BadgeMetrics {
+    /// The side a badge is at least, at the default text size, so a one-digit count sits in a circle where the theme's
+    /// controls are capsules. It grows with the caption's text size, as the badge's words do.
+    static let minimumSide: CGFloat = 18
 }
 
 /// What a count badge shows.

@@ -64,3 +64,10 @@ struct BadgeTests {
         #expect(BadgeCount(count: 2, maximum: -5) == .overflow(maximum: 1))
     }
 }
+
+struct BadgeMetricsTests {
+    @Test("A badge is at least as tall as a line of caption text, so a one-digit count sits in a circle")
+    func minimumSide() {
+        #expect(BadgeMetrics.minimumSide >= Typography.pointSize(of: .caption))
+    }
+}

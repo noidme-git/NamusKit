@@ -251,3 +251,18 @@ private struct Tap {
 private final class TapCounter {
     var taps = 0
 }
+
+@MainActor
+struct IconButtonTitleTests {
+    @Test("A button named by a Text runs its action and writes its tap as any other, never its name")
+    func textTitle() {
+        let sink = InMemoryLogSink()
+        var taps = 0
+        let button = IconButton(Text(verbatim: "Kq3 Close"), systemImage: "xmark", style: .borderless(.warning)) {
+            taps += 1
+        }
+        button.tap(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        #expect(taps == 1)
+        #expect(sink.entries.map(\.message) == ["tapped style=borderless role=none"])
+    }
+}

@@ -20,6 +20,12 @@ import SwiftUI
 ///
 /// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
 /// or its symbol, which the app chose.
+///
+/// Don't use it for an action that needs words to be understood, such as "Place order": give that a button with a
+/// title.
+///
+/// - Made of: a `Button` labelled by its name and symbol, in the style's surface or colours from the theme.
+/// - Used by: ``Banner``'s close button, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.
@@ -110,6 +116,24 @@ public struct IconButton: View {
         action: @escaping () -> Void
     ) {
         self.init(title: Text(title), systemImage: systemImage, style: style, role: role, action: action)
+    }
+
+    /// Creates an icon button named by a `Text`, such as a formatted one or one from the kit's own strings.
+    ///
+    /// - Parameters:
+    ///   - title: The button's name, for VoiceOver and tooltips.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - style: How the button is drawn.
+    ///   - role: The button's role; a destructive role draws any style in danger.
+    ///   - action: What the button does.
+    public init(
+        _ title: Text,
+        systemImage: String,
+        style: Style = .borderless,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(title: title, systemImage: systemImage, style: style, role: role, action: action)
     }
 
     private init(
