@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// Selected, the mark is filled (a dot in its ring, or a check in its box) in the accent's colour; unselected, it's
 /// the empty ring or box in the palette's outline colour, which people can see at 3:1, so selection shows by shape as
-/// well as colour. Disabled, as `.disabled(true)` makes it, it's drawn in the palette's separator colour. It changes in
-/// the theme's quick motion, and fades where motion is reduced.
+/// well as colour. Disabled, as `.disabled(true)` makes it, it's drawn in the palette's secondary text colour, the
+/// kit's colour for what's out of use, as on its disabled buttons. It changes in the theme's quick motion, and fades
+/// where motion is reduced.
 ///
 /// ```swift
 /// HStack {
@@ -73,9 +74,10 @@ enum SelectionMarkLook {
     }
 
     /// The colour of a mark: the accent's text colour while selected and the outline's while not, both of which
-    /// people can see on every surface; the separator's while disabled, which people can tell is out of use.
+    /// people can see on every surface; while disabled, the secondary text colour that the kit's disabled controls
+    /// take, which still reads on every surface.
     static func color<Value>(isSelected: Bool, isEnabled: Bool, in palette: Palette<Value>) -> Value {
-        guard isEnabled else { return palette.separator }
+        guard isEnabled else { return SurfaceContent.disabled.text(in: palette) }
         return isSelected ? palette.accent.text : palette.outline
     }
 }

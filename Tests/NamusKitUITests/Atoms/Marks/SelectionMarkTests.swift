@@ -17,13 +17,31 @@ struct SelectionMarkTests {
         #expect(SelectionMarkLook.symbol(style, isSelected: true) != SelectionMarkLook.symbol(style, isSelected: false))
     }
 
-    @Test("A mark is the accent's text colour while selected, the outline while not, and the separator while disabled")
+    @Test("A mark is the accent's text colour while selected, the outline while not, and disabled as buttons are")
     func colours() {
         let palette = Theme.glass.palette(for: .dark)
+        let disabledButton = ButtonColors.colors(.borderless, tone: .accent, isEnabled: false, in: palette).label
         #expect(SelectionMarkLook.color(isSelected: true, isEnabled: true, in: palette) == palette.accent.text)
         #expect(SelectionMarkLook.color(isSelected: false, isEnabled: true, in: palette) == palette.outline)
-        #expect(SelectionMarkLook.color(isSelected: true, isEnabled: false, in: palette) == palette.separator)
-        #expect(SelectionMarkLook.color(isSelected: false, isEnabled: false, in: palette) == palette.separator)
+        #expect(SelectionMarkLook.color(isSelected: true, isEnabled: false, in: palette) == disabledButton)
+        #expect(SelectionMarkLook.color(isSelected: false, isEnabled: false, in: palette) == disabledButton)
+    }
+
+    /// The separator, which disabled marks used to take, is often near 1.2:1, which hid a disabled selected choice.
+    @Test("A disabled mark still shows on every surface, selected or not, for every brand and appearance")
+    func disabledMarksShow() {
+        for testCase in MarkContrast.cases {
+            for isSelected in [true, false] {
+                let colour = SelectionMarkLook.color(isSelected: isSelected, isEnabled: false, in: testCase.palette)
+                for surface in testCase.surfaces {
+                    let ratio = colour.contrastRatio(with: surface)
+                    #expect(
+                        testCase.nonText.isMet(by: ratio),
+                        "\(testCase.name), selected: \(isSelected), on \(surface): \(ratio)"
+                    )
+                }
+            }
+        }
     }
 
     @Test("An enabled mark shows on every surface, selected or not, for every brand and appearance")
