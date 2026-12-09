@@ -13,7 +13,7 @@ import SwiftUI
 /// ```
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
-/// below read it from the environment:
+/// below draw with it as ``ResolvedTheme``, with the accessibility settings where they're drawn applied:
 ///
 /// ```swift
 /// @main
@@ -28,7 +28,7 @@ import SwiftUI
 /// }
 ///
 /// struct Caption: View {
-///     @Environment(\.theme) private var theme
+///     @Environment(\.resolvedTheme) private var theme
 ///
 ///     var body: some View {
 ///         Text("Updated just now").foregroundStyle(theme.palette.secondaryText)
@@ -38,6 +38,8 @@ import SwiftUI
 ///
 /// The kit's views apply the accessibility settings to the theme where they're drawn, so every family follows
 /// Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type the same way.
+/// Draw your own views with `\.resolvedTheme` too: a theme's ``motion``, ``spacing`` and ``borders`` are the values
+/// as made, before any setting.
 ///
 /// Generating the palettes takes a little work, so build a theme once (a `static let`, or `@State`) rather than in a
 /// view's `body`. A theme keeps its palettes behind a single reference: copying and storing it is cheap, and two
@@ -219,7 +221,8 @@ public struct Theme: Sendable, Equatable {
         storage.typography
     }
 
-    /// The space between things at the theme's density.
+    /// The space between things at the theme's density, as made. To draw, use ``ResolvedTheme/spacing``, which
+    /// loosens a compact density at accessibility text sizes.
     public var spacing: Spacing {
         density.spacing
     }
@@ -282,7 +285,9 @@ public struct Theme: Sendable, Equatable {
 // MARK: - The environment
 
 extension EnvironmentValues {
-    /// The theme installed above this view with `.theme(_:)`, or ``Theme/glass``.
+    /// The theme installed above this view with `.theme(_:)`, as the app made it, or ``Theme/glass``.
+    ///
+    /// To draw, read ``resolvedTheme`` instead, which applies the accessibility settings here.
     public internal(set) var theme: Theme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }

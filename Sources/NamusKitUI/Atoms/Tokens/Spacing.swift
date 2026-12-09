@@ -2,10 +2,11 @@ import CoreGraphics
 
 /// The space between things: padding, stack spacing and insets, as a scale of eight steps.
 ///
-/// A theme's density sets the scale, so read it from the theme rather than using numbers:
+/// A theme's density sets the scale, loosened at accessibility text sizes, so read it from the resolved theme
+/// rather than using numbers:
 ///
 /// ```swift
-/// @Environment(\.theme) private var theme
+/// @Environment(\.resolvedTheme) private var theme
 ///
 /// VStack(spacing: theme.spacing.small) { ... }
 ///     .padding(theme.spacing.large)

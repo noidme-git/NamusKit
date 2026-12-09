@@ -73,6 +73,48 @@ struct ThemeEnvironmentTests {
         #expect(first.font == theme.bodyFont)
     }
 
+    /// The documented way to animate: `withAnimation(theme.motion.animation(.standard))` on the resolved theme.
+    @Test("With Reduce Motion on, the resolved theme an app reads moves in the reduced style")
+    func resolvedMotion() throws {
+        let probe = Probe()
+        render(ProbeView(probe: probe).theme(.immersive).environment(\._accessibilityReduceMotion, true))
+        let resolved = try #require(probe.resolved)
+        #expect(resolved.theme.motion == .expressive)
+        #expect(resolved.motion == .reduced)
+        #expect(resolved.motion.animation(.standard) == Theme.MotionStyle.reduced.animation(.standard))
+    }
+
+    @Test("At an accessibility text size with Increase Contrast, the resolved theme loosens space and adds edges")
+    func resolvedSpacingAndEdges() throws {
+        var theme = Theme.glass
+        theme.density = .compact
+        let probe = Probe()
+        render(
+            ProbeView(probe: probe)
+                .theme(theme)
+                .environment(\.dynamicTypeSize, .accessibility1)
+                .environment(\._colorSchemeContrast, .increased)
+        )
+        let resolved = try #require(probe.resolved)
+        #expect(resolved.density == .regular)
+        #expect(resolved.spacing == Theme.Density.regular.spacing)
+        #expect(resolved.spacing != theme.spacing)
+        #expect(resolved.borders.interactive >= .thin)
+        #expect(resolved.borders.outlinesSelection)
+        #expect(resolved.stacksContent)
+    }
+
+    @Test("With no setting on, the resolved theme an app reads is the theme as made")
+    func resolvedDefaults() throws {
+        let probe = Probe()
+        render(ProbeView(probe: probe).theme(.outlined))
+        let resolved = try #require(probe.resolved)
+        #expect(resolved.theme == Theme.outlined)
+        #expect(resolved.motion == Theme.outlined.motion)
+        #expect(resolved.spacing == Theme.outlined.spacing)
+        #expect(resolved.borders == Theme.outlined.borders)
+    }
+
     private func render(_ view: some View) {
         let renderer = ImageRenderer(content: view)
         _ = renderer.cgImage
@@ -83,6 +125,7 @@ struct ThemeEnvironmentTests {
 @MainActor
 private final class Probe {
     var theme: Theme?
+    var resolved: ResolvedTheme?
     var font: Font?
 }
 
@@ -90,6 +133,7 @@ private struct ProbeView: View {
     let probe: Probe
 
     @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var resolved
     @Environment(\.font) private var font
 
     var body: some View {
@@ -99,6 +143,7 @@ private struct ProbeView: View {
     /// Records what the view was given, and returns its text.
     private func record() -> String {
         probe.theme = theme
+        probe.resolved = resolved
         probe.font = font
         return "Probe"
     }

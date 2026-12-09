@@ -44,11 +44,12 @@ struct ExampleApp: App {
 }
 ```
 
-Draw with the theme's palette, spacing and surfaces. The palette's colours follow the appearance they're drawn in:
+Draw with the resolved theme's palette, spacing, motion and surfaces: ``ResolvedTheme`` is the theme with the
+accessibility settings where it's drawn applied, and the palette's colours follow the appearance they're drawn in:
 
 ```swift
 struct Summary: View {
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
@@ -114,9 +115,9 @@ String Catalog, in English, Hindi, Tamil and Telugu. To add a language, add it t
 
 A theme is one reference to palettes and fonts made once, plus a few small values for its parts, and two themes that
 draw the same are equal (the same parts, the same type and the same colours in every appearance, as two themes from
-equal brands have), so a root that updates often hands down equal values and nothing below it is drawn again. Build a theme once (a `static let` or
-`@State`), not in a view's `body`. Views read it through the single environment value `\.theme`, which only
-`.theme(_:)` sets.
+equal brands have), so a root that updates often hands down equal values and nothing below it is drawn again. Build a
+theme once (a `static let` or `@State`), not in a view's `body`. Views read it through `\.resolvedTheme`, made from
+`\.theme`, which only `.theme(_:)` sets, and the accessibility settings; it stays equal while neither changes.
 
 ## Topics
 
@@ -128,6 +129,7 @@ equal brands have), so a root that updates often hands down equal values and not
 ### Themes
 
 - ``Theme``
+- ``ResolvedTheme``
 - ``Brand``
 - ``Typography``
 - ``Palette``

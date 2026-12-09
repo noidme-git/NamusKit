@@ -5,9 +5,12 @@ extension Theme {
     /// every theme moves as ``reduced`` does.
     ///
     /// The kit's `motion(_:value:)` and `motionTransition(_:)` modifiers, and its controls, move as the theme says.
-    /// For an explicit animation of your own, ask the style for it:
+    /// For an explicit animation of your own, ask the resolved theme's style, which is already ``reduced`` where
+    /// Reduce Motion is on:
     ///
     /// ```swift
+    /// @Environment(\.resolvedTheme) private var theme
+    ///
     /// withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
     /// ```
     public enum MotionStyle: Sendable, Hashable, CaseIterable {

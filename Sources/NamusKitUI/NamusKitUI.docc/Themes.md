@@ -118,3 +118,12 @@ The kit's views apply the system's settings to the theme in one place, so every 
   that sit side by side stack.
 
 The system's own haptics setting always wins over ``Theme/Haptics``.
+
+Draw your own views with the same values: read ``ResolvedTheme`` from the environment, whose motion, spacing, density
+and edges already follow these settings, rather than the theme as made.
+
+```swift
+@Environment(\.resolvedTheme) private var theme
+
+withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
+```
