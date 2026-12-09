@@ -6,25 +6,27 @@ import Testing
 @testable import NamusKitSafety
 
 /// The SOS counts down, goes to everyone with the location, keeps sending newer locations, tries again what fails,
-/// ends with an all-clear, and picks up where it was at the next launch. Every wait runs on a clock the tests move.
+/// ends with an all-clear, and picks up where it was at the next launch. Every wait runs on a clock the tests move, and
+/// the location comes from NamusKitPlaces' locator over its scripted source.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct SOSTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let locations = FakeLocationSource()
+    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
     let store = InMemoryKeyValueStore()
 
     func makeSOS(
         _ policy: SOS.Policy = .testing,
         store: (any KeyValueStore)? = nil,
         sender: FakeAlertSender? = nil,
+        source: ScriptedLocationSource? = nil,
         log: Log = .disabled
     ) -> SOS {
         let clock = clock
         return SOS(
             sender: sender ?? self.sender,
-            locations: locations,
+            locator: Locator(source: source ?? self.source, clock: clock, now: { clock.date }),
             policy: policy,
             store: store,
             clock: clock,
@@ -38,12 +40,21 @@ struct SOSTests {
         sampleLocation(at: clock.date)
     }
 
-    /// Starts `sos` for `recipients`, lets it take in what the location source has, and lets the countdown run out.
-    func startAndCountDown(_ sos: SOS, alerting recipients: [Recipient]) async throws {
-        try sos.start(alerting: recipients)
-        await clock.waitForSleepers(count: 1)
-        #expect(await eventually { locations.followerCount == 1 })
+    /// Once a search for the location watches the source, reports `location`, if any, and waits until it's found.
+    func find(_ location: Location?) async {
+        await source.waitForLocationWatchers(count: 1)
+        guard let location else { return }
+        source.report(location)
+        await source.waitForLocationWatchers(count: 0)
         await settle()
+    }
+
+    /// Starts `sos` for `recipients`, lets it find `location`, if any, and lets the countdown run out.
+    func startAndCountDown(_ sos: SOS, alerting recipients: [Recipient], at location: Location? = nil) async throws {
+        try sos.start(alerting: recipients)
+        await find(location)
+        // The countdown, and without a location, the search's time limit.
+        await clock.waitForSleepers(count: location == nil ? 2 : 1)
         clock.advance(by: .seconds(5))
     }
 }
@@ -65,11 +76,11 @@ extension Incident.DeliveryStatus {
 extension SOSTests {
     @Test func theSOSGoesToEveryoneWithTheLocationWhenTheCountdownEnds() async throws {
         let location = here
-        locations.setInitialUpdates([.location(location)])
         let sos = makeSOS()
 
         try sos.start(alerting: [.sam, .ana])
         #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(5)))
+        await find(location)
         await clock.waitForSleepers(count: 1)
         await settle()
         #expect(sender.attempts.isEmpty)
@@ -94,24 +105,24 @@ extension SOSTests {
         ])
     }
 
-    @Test func cancellingTheCountdownSendsNothingAndStopsFollowingTheLocation() async throws {
+    @Test func cancellingTheCountdownSendsNothingAndStopsLookingForTheLocation() async throws {
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
-        #expect(await eventually { locations.followerCount == 1 })
+        await source.waitForLocationWatchers(count: 1)
 
         sos.cancel()
         #expect(sos.state == .idle)
+        await source.waitForLocationWatchers(count: 0)
         clock.advance(by: .seconds(60))
         await settle()
         #expect(sender.attempts.isEmpty)
-        #expect(await eventually { locations.followerCount == 0 })
     }
 
     @Test func startingAgainWhileOnRaisesOneSOS() async throws {
-        locations.setInitialUpdates([.location(here)])
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
         try sos.start(alerting: [.sam, .ana])
+        await find(here)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
 
@@ -119,33 +130,30 @@ extension SOSTests {
         try sos.start(alerting: [.ana])
         await settle()
         #expect(sender.attempts.map(\.recipient) == [.sam])
-        #expect(locations.openedCount == 1)
+        #expect(source.locationWatcherCount == 0)
     }
 
     @Test func withNoOneToAlertItFailsAndSaysWhy() async throws {
         let sos = makeSOS()
         #expect(throws: SafetyError.noRecipients) { try sos.start(alerting: []) }
         #expect(sos.state == .failed(.noRecipients))
-        #expect(locations.openedCount == 0)
+        await settle()
+        #expect(source.locationWatcherCount == 0)
 
         // Choosing someone then works, and a repeat counts once.
-        locations.setInitialUpdates([.location(here)])
         try sos.start(alerting: [.sam, .sam])
-        #expect(await eventually { locations.followerCount == 1 })
-        await settle()
+        await find(here)
         sos.skipCountdown()
         #expect(await eventually { sender.delivered.count == 1 })
         await settle()
         #expect(sender.attempts.count == 1)
     }
 
-    @Test func skippingTheCountdownSendsTheSOSAtOnceWithTheLocationItHas() async throws {
+    @Test func skippingTheCountdownSendsTheSOSAtOnceWithTheLocationFound() async throws {
         let location = here
-        locations.setInitialUpdates([.location(location)])
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
-        #expect(await eventually { locations.followerCount == 1 })
-        await settle()
+        await find(location)
         sos.skipCountdown()
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == location)
@@ -157,13 +165,13 @@ extension SOSTests {
     @Test func skippingSendsWithoutWaitingForALocationAndOneFollows() async throws {
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
+        await source.waitForLocationWatchers(count: 1)
         sos.skipCountdown()
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == nil)
 
         let location = here
-        #expect(await eventually { locations.followerCount == 1 })
-        locations.send(.location(location))
+        source.report(location)
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
         #expect(sender.alerts(deliveredTo: .sam)[1].location == location)
     }
@@ -171,7 +179,8 @@ extension SOSTests {
     @Test func skippingOnceTheCountdownEndedStopsTheWaitForALocation() async throws {
         let sos = makeSOS()
         try await startAndCountDown(sos, alerting: [.sam])
-        await clock.waitForSleepers(count: 1)
+        // It waits, as the search does, until 10 seconds from the start.
+        await clock.waitForSleepers(count: 2)
         await settle()
         #expect(sender.attempts.isEmpty)
 
@@ -181,21 +190,22 @@ extension SOSTests {
     }
 
     @Test func aCountdownOfZeroSendsAtOnce() async throws {
-        locations.setInitialUpdates([.location(here)])
+        let location = here
+        source.report(location)
         let sos = makeSOS(SOS.Policy(countdown: .zero, locationUpdateInterval: nil))
         try sos.start(alerting: [.sam])
         #expect(await eventually { sender.delivered.count == 1 })
+        #expect(sender.delivered[0].alert.location == location)
     }
 }
 
 // MARK: - Location
 
 extension SOSTests {
-    @Test func withoutALocationItWaitsUntilTheTimeLimitAndALateOneFollows() async throws {
+    @Test func withoutALocationItWaitsUntilTheTimeLimitAndOneFoundLaterFollows() async throws {
         let sos = makeSOS()
         try await startAndCountDown(sos, alerting: [.sam])
-        // The countdown is over; it waits up to 10 seconds from the start for a location.
-        await clock.waitForSleepers(count: 1)
+        await clock.waitForSleepers(count: 2)
         await settle()
         #expect(sender.attempts.isEmpty)
         #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(5)))
@@ -205,8 +215,11 @@ extension SOSTests {
         #expect(sender.delivered[0].alert.location == nil)
         #expect(sos.state.incident?.lastLocationDate == nil)
 
+        // It looks again 10 seconds later, and finds where the device is by then.
         let late = here
-        locations.send(.location(late))
+        source.report(late)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(10))
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
         let update = sender.alerts(deliveredTo: .sam)[1]
         #expect(update.location == late)
@@ -214,14 +227,14 @@ extension SOSTests {
         #expect(await eventually { sos.state.incident?.lastLocationDate == clock.date })
     }
 
-    @Test func aLocationThatComesWhileItWaitsSendsTheSOSAtOnce() async throws {
+    @Test func aLocationFoundWhileItWaitsSendsTheSOSAtOnce() async throws {
         let sos = makeSOS()
         try await startAndCountDown(sos, alerting: [.sam])
-        await clock.waitForSleepers(count: 1)
+        await clock.waitForSleepers(count: 2)
 
         clock.advance(by: .seconds(2))
         let location = here
-        locations.send(.location(location))
+        source.report(location)
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == location)
         await settle()
@@ -229,70 +242,105 @@ extension SOSTests {
     }
 
     @Test func withLocationNotAllowedItGoesWithoutWaiting() async throws {
-        locations.setInitialUpdates([.permissionChanged(LocationPermission(access: .denied))])
-        let sos = makeSOS()
-        try await startAndCountDown(sos, alerting: [.sam])
+        let denied = ScriptedLocationSource(permission: LocationPermission(access: .denied))
+        let sos = makeSOS(source: denied)
+        try sos.start(alerting: [.sam])
+        await clock.waitForSleepers(count: 1)
+        await settle()
+        clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == nil)
+        #expect(denied.permissionRequests.isEmpty)
     }
 
     @Test func whenTheSourceStopsGivingLocationsItGoesWithoutWaiting() async throws {
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
-        #expect(await eventually { locations.followerCount == 1 })
-        locations.finishAll()
+        await source.waitForLocationWatchers(count: 1)
+        source.finishLocationUpdates()
+        await source.waitForLocationWatchers(count: 0)
         await settle()
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
+        #expect(sender.delivered[0].alert.location == nil)
     }
 
-    @Test func anOldLocationGoesOnlyWhenNoFreshOneComesAndAFreshOneFollows() async throws {
-        let old = sampleLocation(at: testStartDate.addingTimeInterval(-600))
-        locations.setInitialUpdates([.location(old)])
+    @Test func anOldLocationIsLeftOutAndAFreshOneFollows() async throws {
+        source.report(sampleLocation(at: testStartDate.addingTimeInterval(-600)))
         let sos = makeSOS()
         try await startAndCountDown(sos, alerting: [.sam])
-        await clock.waitForSleepers(count: 1)
-        await settle()
-        #expect(sender.attempts.isEmpty)
-
+        await clock.waitForSleepers(count: 2)
         clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
-        #expect(sender.delivered[0].alert.location == old)
+        #expect(sender.delivered[0].alert.location == nil)
 
         let fresh = here
-        locations.send(.location(fresh))
+        source.report(fresh)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(10))
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
         #expect(sender.alerts(deliveredTo: .sam)[1].location == fresh)
     }
 
     @Test func newerLocationsFollowEveryIntervalWhileItsOn() async throws {
-        locations.setInitialUpdates([.location(here)])
         let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(60)))
-        try await startAndCountDown(sos, alerting: [.sam])
+        try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually { sender.delivered.count == 1 })
 
+        // The next search is a minute after the SOS went; the device has moved by then.
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(30))
         let newer = sampleLocation(at: clock.date, latitude: 48.86)
-        locations.send(.location(newer))
-        await settle()
+        source.report(newer)
         clock.advance(by: .seconds(30))
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
         #expect(sender.alerts(deliveredTo: .sam)[1].location == newer)
 
-        // Nothing newer: no update.
+        // Nothing newer a minute later: the search finds nothing fresh, and no update goes.
+        await source.waitForLocationWatchers(count: 0)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(60))
+        await source.waitForLocationWatchers(count: 1)
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(10))
+        await source.waitForLocationWatchers(count: 0)
         await settle()
         #expect(sender.delivered.count == 2)
 
-        // Once it ends, no more updates.
+        // Once it ends, no more searches or updates.
         sos.stop()
         #expect(await eventually { sender.kinds(deliveredTo: .sam).last == .allClear })
         clock.advance(by: .seconds(600))
-        locations.send(.location(sampleLocation(at: clock.date)))
+        source.report(sampleLocation(at: clock.date))
         await settle()
         #expect(sender.delivered.count == 3)
+        #expect(source.locationWatcherCount == 0)
+    }
+}
+
+// MARK: - Watching
+
+extension SOSTests {
+    @Test func updatesStartWithThePresentStateAndFollowEachChange() async throws {
+        let sos = makeSOS()
+        var states = sos.updates().makeAsyncIterator()
+        #expect(await states.next() == .idle)
+
+        try sos.start(alerting: [.sam])
+        #expect(await states.next() == .countingDown(until: testStartDate.addingTimeInterval(5)))
+        sos.cancel()
+        #expect(await states.next() == .idle)
+    }
+
+    @Test func aPolicyChangeAppliesFromTheNextStart() async throws {
+        let sos = makeSOS()
+        sos.policy.countdown = .seconds(2)
+        try sos.start(alerting: [.sam])
+        #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(2)))
+        await find(here)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(2))
+        #expect(await eventually { sender.delivered.count == 1 })
     }
 }

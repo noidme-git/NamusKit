@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitNotifications
+import NamusKitPlaces
 import NamusKitTesting
 import Testing
 @testable import NamusKitSafety
@@ -12,7 +13,7 @@ import Testing
 struct CheckInTimerTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let locations = FakeLocationSource()
+    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
     let store = InMemoryKeyValueStore()
 
     /// A check-in every hour, with ten minutes' grace.
@@ -28,7 +29,7 @@ struct CheckInTimerTests {
         let clock = clock
         return CheckInTimer(
             sender: sender ?? self.sender,
-            locations: locations,
+            locator: Locator(source: source, clock: clock, now: { clock.date }),
             policy: policy,
             prompts: prompts,
             store: store,
@@ -55,7 +56,7 @@ struct CheckInTimerTests {
         try timer.start(Self.hourly, alerting: recipients)
         await pass(3600)
         #expect(await eventually { timer.state == .due(since: at(3600), escalatesAt: at(4200)) })
-        locations.setInitialUpdates([.location(sampleLocation(at: at(4200)))])
+        source.report(sampleLocation(at: at(4200)))
         await pass(600)
         #expect(await eventually { sender.delivered.count == recipients.count })
     }
@@ -80,7 +81,7 @@ extension CheckInTimerTests {
         #expect(sender.attempts.isEmpty)
 
         let location = sampleLocation(at: at(4200))
-        locations.setInitialUpdates([.location(location)])
+        source.report(location)
         await pass(600)
         #expect(await eventually { sender.delivered.count == 2 })
         #expect(sender.delivered.allSatisfy { $0.alert.kind == .missedCheckIn && $0.alert.location == location })
@@ -158,7 +159,7 @@ extension CheckInTimerTests {
         timer.checkIn()
         #expect(timer.state == .waiting(due: at(4200 + 3600)))
         clock.advance(by: .seconds(10))
-        locations.send(.location(sampleLocation(at: clock.date)))
+        source.report(sampleLocation(at: clock.date))
         await settle()
         #expect(sender.attempts.isEmpty)
     }

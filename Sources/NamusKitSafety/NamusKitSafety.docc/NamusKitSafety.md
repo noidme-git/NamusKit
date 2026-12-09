@@ -10,8 +10,8 @@ The kit keeps no contacts and no network. The app chooses who to alert, as ``Rec
 says what happened, never words, so the sender writes it in the app's voice and the person's language.
 
 - **SOS.** An ``SOS`` counts down for a few seconds the person can cancel, then alerts everyone with where they are,
-  from NamusKitPlaces' `LocationSource`. It follows the location from the start of the countdown, waits a little for
-  a fresh one, goes without it if none comes in time, and sends one as soon as it does. While it's on, newer locations
+  found with NamusKitPlaces' `Locator`. It looks for the location from the start of the countdown, waits a little
+  for it, goes without it if it isn't found in time, and sends it as soon as it is. While it's on, newer locations
   follow; when the person stops it, an all-clear takes the place of whatever hasn't gone yet.
 - **Check-ins.** A ``CheckInTimer`` asks the person to check in on a plan: once, such as for a walk home, every few
   hours, or at set times. A check-in they miss, once its grace period runs out too, goes to the recipients the same
@@ -50,7 +50,8 @@ struct MessagingAlertSender: AlertSender {
 Create the SOS once, where the app starts, and start it from a button:
 
 ```swift
-let sos = SOS(sender: sender, locations: SystemLocationSource(), store: settings, log: log)
+let locator = Locator(source: SystemLocationSource(log: log), log: log)
+let sos = SOS(sender: sender, locator: locator, store: settings, log: log)
 
 try sos.start(alerting: family.map { Recipient(id: $0.id) })   // counts down 5 seconds
 sos.cancel()                                                 // a mistake: nothing goes
@@ -67,7 +68,7 @@ let reminders = ReminderSchedule(notifier: notifier, log: log)
 let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "In 10 minutes", log: log)
 let checkIns = CheckInTimer(
     sender: sender,
-    locations: SystemLocationSource(),
+    locator: locator,
     prompts: actions.prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
     store: settings,
     log: log

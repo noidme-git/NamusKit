@@ -13,7 +13,7 @@ import NamusKitNotifications
 /// }
 /// let checkIns = CheckInTimer(
 ///     sender: sender,
-///     locations: locations,
+///     locator: locator,
 ///     prompts: actions.prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
 ///     store: settings
 /// )

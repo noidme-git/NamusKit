@@ -21,7 +21,7 @@ struct LogCoverageTests {
     let redactor = Redactor(salt: Data(0..<32))
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let locations = FakeLocationSource()
+    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
     let store = InMemoryKeyValueStore()
 
     /// The log every logged part is given: every level, and the test's redactor.
@@ -29,11 +29,21 @@ struct LogCoverageTests {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
     }
 
-    func makeSOS(_ policy: SOS.Policy = .testing, store: (any KeyValueStore)? = nil) -> SOS {
+    /// A locator over `source`, or the test's, which writes nothing to the test's log: its lines are NamusKitPlaces'.
+    func makeLocator(_ source: ScriptedLocationSource? = nil) -> Locator {
+        let clock = clock
+        return Locator(source: source ?? self.source, clock: clock, now: { clock.date })
+    }
+
+    func makeSOS(
+        _ policy: SOS.Policy = .testing,
+        store: (any KeyValueStore)? = nil,
+        source: ScriptedLocationSource? = nil
+    ) -> SOS {
         let clock = clock
         return SOS(
             sender: sender,
-            locations: locations,
+            locator: makeLocator(source),
             policy: policy,
             store: store,
             clock: clock,
@@ -50,7 +60,7 @@ struct LogCoverageTests {
         let clock = clock
         return CheckInTimer(
             sender: sender,
-            locations: locations,
+            locator: makeLocator(),
             policy: policy,
             prompts: prompts,
             store: store,
@@ -82,12 +92,16 @@ struct LogCoverageTests {
         clock.advance(by: .seconds(seconds))
     }
 
-    /// Starts `sos`, lets it take in what the location source has, and lets the countdown run out.
-    func startAndCountDown(_ sos: SOS, alerting recipients: [Recipient]) async throws {
+    /// Starts `sos`, lets it find `location`, if any, and lets the countdown run out.
+    func startAndCountDown(_ sos: SOS, alerting recipients: [Recipient], at location: Location? = nil) async throws {
         try sos.start(alerting: recipients)
-        await clock.waitForSleepers(count: 1)
-        #expect(await eventually { locations.followerCount == 1 })
-        await settle()
+        await source.waitForLocationWatchers(count: 1)
+        if let location {
+            source.report(location)
+            await source.waitForLocationWatchers(count: 0)
+            await settle()
+        }
+        await clock.waitForSleepers(count: location == nil ? 2 : 1)
         clock.advance(by: .seconds(5))
     }
 }
@@ -96,11 +110,10 @@ struct LogCoverageTests {
 
 extension LogCoverageTests {
     @Test func anSOSLogsEachStepFromItsStartToItsAllClear() async throws {
-        locations.setInitialUpdates([.location(here)])
         let sos = makeSOS(store: store)
         try sos.start(alerting: [.sam, .ana])
         try sos.start(alerting: [.sam])
-        try await startAndCountDown(sos, alerting: [.sam])
+        try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually { sos.state.incident?.deliveries.allSatisfy(\.status.isDelivered) == true })
         sos.cancel()
         sos.skipCountdown()
@@ -113,11 +126,11 @@ extension LogCoverageTests {
         let category = "safety.sos"
         expectEntry(.info, category, "Started the SOS for 2 recipient(s), going in 5.0 seconds")
         expectEntry(.debug, category, "The SOS is on already: the start does nothing")
-        expectEntry(.debug, category, "Following the location for an incident about to be raised")
+        expectEntry(.debug, category, "Looking for the location for an incident about to be raised")
         expectEntry(.debug, category, "The SOS went from idle to countingDown")
-        expectEntry(.debug, category, "Got a location, fresh: true")
+        expectEntry(.debug, category, "Found the location")
         expectEntry(.info, category, "The SOS countdown ended: raising it")
-        expectEntry(.debug, category, "with the location it has")
+        expectEntry(.debug, category, "with the location found")
         expectEntry(.info, category, "for 2 recipient(s), with a location: true")
         expectEntry(.debug, category, "for 2 recipient(s)")
         expectEntry(.debug, category, "to \(token(Recipient.sam.id)), try 1")
@@ -143,11 +156,14 @@ extension LogCoverageTests {
         ))
         #expect(throws: SafetyError.noRecipients) { try sos.start(alerting: []) }
         try sos.start(alerting: [.sam])
+        await source.waitForLocationWatchers(count: 1)
         sos.cancel()
-        locations.setInitialUpdates([.location(here)])
+        await source.waitForLocationWatchers(count: 0)
         sender.failAlways(.sam)
         try sos.start(alerting: [.sam])
-        #expect(await eventually { locations.followerCount == 1 })
+        await source.waitForLocationWatchers(count: 1)
+        source.report(here)
+        await source.waitForLocationWatchers(count: 0)
         await settle()
         sos.skipCountdown()
         #expect(await eventually {
@@ -174,85 +190,82 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "The SOS went from active to failed(notDelivered)")
         expectEntry(.info, category, "Trying 1 alert(s) again")
         expectEntry(.debug, category, "The SOS went from failed(notDelivered) to active")
-        expectEntry(
-            .notice,
-            category,
-            "The SOS policy changed: countdown 3.0 seconds, location within 10.0 seconds, updates none, attempts 2"
-        )
+        expectEntry(.notice, category, "The SOS policy changed: countdown 3.0 seconds")
+        expectEntry(.notice, category, "location exact within 10.0 seconds")
+        expectEntry(.notice, category, "updates none, attempts 2")
         #expect(sink.entries.filter { $0.message.hasPrefix("The SOS policy changed") }.count == 1)
         expectNothingPersonal()
     }
 
-    @Test func anSOSLogsHowItGetsItsLocationAndWhenItGoesWithout() async throws {
+    @Test func anSOSLogsHowItLooksForItsLocationAndWhenItGoesWithout() async throws {
         let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(60)))
         try await startAndCountDown(sos, alerting: [.sam])
-        await pass(5)
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
-        locations.send(.unavailable)
-        locations.send(.location(here))
+        await expectEntryEventually(.debug, "safety.sos", "Looking for the location again in 10.0 seconds")
+
+        // Found on the next look: it goes at once.
+        source.report(here)
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(10))
         await expectEntryEventually(.info, "safety.sos", "Sending a location update for")
-        await pass(60)
+
+        // The update a minute after the SOS went finds the same location: nothing newer goes.
+        await source.waitForLocationWatchers(count: 0)
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(50))
         await expectEntryEventually(.debug, "safety.sos", "No newer location for an update of")
-        await pass(60)
-        await expectEntryEventually(.debug, "safety.sos", "No fresh location for an update of")
-        locations.send(.permissionChanged(LocationPermission(access: .granted(.always))))
-        locations.send(.permissionChanged(LocationPermission(access: .denied)))
-        await expectEntryEventually(.notice, "safety.sos", "Location isn't allowed: alerts go without it")
-        locations.finishAll()
-        await expectEntryEventually(.notice, "safety.sos", "The location source stopped giving locations")
         sos.stop()
 
         let category = "safety.sos"
         expectEntry(.debug, category, "Waiting up to 5.0 seconds for a location before raising sos")
-        expectEntry(.notice, category, "No fresh location came in time for sos")
+        expectEntry(.notice, category, "Couldn't find the location: PlacesError.locationUnavailable")
         expectEntry(.info, category, "for 1 recipient(s), with a location: false")
-        expectEntry(.debug, category, "The location is unavailable for now")
-        expectEntry(.debug, category, "Got a location, fresh: true")
         expectEntry(.debug, category, "Queued locationUpdate")
-        expectEntry(.debug, category, "Location is allowed")
         expectNothingPersonal()
     }
 
     @Test func anSOSLogsWhyItGoesWithoutALocationAtOnce() async throws {
-        locations.setInitialUpdates([.permissionChanged(LocationPermission(access: .denied))])
-        let denied = makeSOS()
-        try await startAndCountDown(denied, alerting: [.sam])
+        let denied = makeSOS(source: ScriptedLocationSource(permission: LocationPermission(access: .denied)))
+        try denied.start(alerting: [.sam])
+        await expectEntryEventually(.notice, "safety.sos", "Location isn't allowed: alerts go without it")
+        await pass(5)
         #expect(await eventually { sender.delivered.count == 1 })
         denied.stop()
 
-        locations.setInitialUpdates([.location(sampleLocation(at: clock.date.addingTimeInterval(-3600)))])
-        let stale = makeSOS()
-        try stale.start(alerting: [.sam])
-        #expect(await eventually { locations.followerCount == 1 })
-        await settle()
-        locations.finishAll()
-        await expectEntryEventually(.notice, "safety.sos", "The location source stopped giving locations")
-        await pass(5)
-        #expect(await eventually { sender.kinds(deliveredTo: .sam).last == .sos })
-        stale.stop()
-
-        locations.setInitialUpdates([])
         let skipped = makeSOS()
         try await startAndCountDown(skipped, alerting: [.sam])
-        await clock.waitForSleepers(count: 1)
+        await clock.waitForSleepers(count: 2)
         skipped.skipCountdown()
         #expect(await eventually { sender.kinds(deliveredTo: .sam).last == .sos })
 
         let category = "safety.sos"
+        expectEntry(.notice, category, "without a location: none was found")
         expectEntry(.notice, category, "without waiting for a location")
-        expectEntry(.notice, category, "without a fresh location: it isn't allowed")
-        expectEntry(.debug, category, "Got a location, fresh: false")
-        expectEntry(.notice, category, "without a fresh location: the source stopped")
+        expectNothingPersonal()
+    }
+
+    @Test func anSOSLogsWhenAnUpdateFindsItStillLooking() async throws {
+        let sos = makeSOS(SOS.Policy(locationUpdateInterval: .seconds(1)))
+        try sos.start(alerting: [.sam])
+        await source.waitForLocationWatchers(count: 1)
+        sos.skipCountdown()
+        #expect(await eventually { sender.delivered.count == 1 })
+        // The first search, for up to 10 seconds, and the update a second after the SOS went.
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(1))
+        await expectEntryEventually(.debug, "safety.sos", "Still looking for the location: no new search")
+        sos.stop()
         expectNothingPersonal()
     }
 
     @Test func anSOSLogsWhatItKeepsPicksUpAndForgets() async throws {
         store.save(Data("not an SOS".utf8), to: "safety.sos")
         _ = makeSOS(store: store)
-        locations.setInitialUpdates([.location(here)])
         sender.failAlways(.ana)
         var first: SOS? = makeSOS(store: store)
-        try await startAndCountDown(try #require(first), alerting: [.sam, .ana])
+        try await startAndCountDown(try #require(first), alerting: [.sam, .ana], at: here)
         #expect(await eventually { sender.delivered.count == 1 && sender.attemptCount(for: .ana) == 1 })
         first = nil
 

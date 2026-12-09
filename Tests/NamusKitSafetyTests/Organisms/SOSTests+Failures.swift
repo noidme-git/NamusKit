@@ -7,10 +7,9 @@ import Testing
 
 extension SOSTests {
     @Test func aFailedSendIsTriedAgainLaterEachTimeAndShows() async throws {
-        locations.setInitialUpdates([.location(here)])
         sender.fail(.sam, times: 2)
         let sos = makeSOS()
-        try await startAndCountDown(sos, alerting: [.sam])
+        try await startAndCountDown(sos, alerting: [.sam], at: here)
 
         let raised = clock.date
         #expect(await eventually {
@@ -33,10 +32,9 @@ extension SOSTests {
     }
 
     @Test func stoppingSendsTheAllClearInPlaceOfWhatHasntGone() async throws {
-        locations.setInitialUpdates([.location(here)])
         sender.failAlways(.ana)
         let sos = makeSOS()
-        try await startAndCountDown(sos, alerting: [.sam, .ana])
+        try await startAndCountDown(sos, alerting: [.sam, .ana], at: here)
         #expect(await eventually {
             guard let deliveries = sos.state.incident?.deliveries, deliveries.count == 2 else { return false }
             guard case .retrying = deliveries[1].status else { return false }
@@ -76,13 +74,12 @@ extension SOSTests {
     }
 
     @Test func reachingNobodyFailsUntilItsTriedAgain() async throws {
-        locations.setInitialUpdates([.location(here)])
         sender.failAlways(.sam)
         let sos = makeSOS(SOS.Policy(
             locationUpdateInterval: nil,
             retry: SafetyAlert.RetryPolicy(initialDelay: .seconds(1), maximumAttempts: 2)
         ))
-        try await startAndCountDown(sos, alerting: [.sam])
+        try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually {
             guard case .retrying? = sos.state.incident?.deliveries.first?.status else { return false }
             return true

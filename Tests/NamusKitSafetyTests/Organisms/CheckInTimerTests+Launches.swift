@@ -64,7 +64,7 @@ extension CheckInTimerTests {
         first = nil
 
         clock.advance(by: .seconds(2 * 3600))
-        locations.setInitialUpdates([.location(sampleLocation(at: clock.date))])
+        source.report(sampleLocation(at: clock.date))
         let second = makeTimer(store: store)
         #expect(second.plan == Self.hourly)
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.missedCheckIn] })
@@ -82,13 +82,14 @@ extension CheckInTimerTests {
         }
         first = nil
 
-        locations.setInitialUpdates([])
+        // The device's last location is old by the next launch, so no update goes before the check-in.
+        clock.advance(by: .seconds(120))
         let second = makeTimer(store: store)
         #expect(second.state.logName == "escalated")
         #expect(second.incident?.id == missedID)
         second.checkIn()
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.missedCheckIn, .allClear] })
-        #expect(second.state == .waiting(due: at(4200 + 3600)))
+        #expect(second.state == .waiting(due: at(4320 + 3600)))
     }
 
     @Test func nothingIsKeptOnceThePlanIsOverAndEverythingWent() async throws {

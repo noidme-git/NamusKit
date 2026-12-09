@@ -38,9 +38,10 @@ extension CheckInTimer {
         }
         let wait = Duration.seconds(max(target.timeIntervalSince(now()), 0))
         log.debug("The check-ins' next step, from \(public: phase.logName), is in \(wait)")
+        let deadline = stopwatch.elapsed + wait
         timer = Task { [weak self, stopwatch] in
             do {
-                try await stopwatch.sleep(for: wait)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }
@@ -179,6 +180,7 @@ extension CheckInTimer.Policy {
     /// How the timer's reporter uses locations.
     var locationSettings: IncidentReporter.LocationSettings {
         IncidentReporter.LocationSettings(
+            precision: locationPrecision,
             timeLimit: locationTimeLimit,
             maximumAge: maximumLocationAge,
             updateInterval: locationUpdateInterval

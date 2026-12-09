@@ -30,7 +30,7 @@ extension LogCoverageTests {
 
         // Missed, and gone.
         await pass(3600)
-        locations.setInitialUpdates([.location(sampleLocation(at: clock.date.addingTimeInterval(600)))])
+        source.report(sampleLocation(at: clock.date.addingTimeInterval(600)))
         await pass(600)
         #expect(await eventually { timer.state.logName == "escalated" })
         timer.checkIn()
@@ -84,7 +84,7 @@ extension LogCoverageTests {
         try timer.start(CheckInTimer.Plan(schedule: .once(after: .seconds(60))), alerting: [.sam])
         timer.checkIn()
 
-        locations.setInitialUpdates([.location(sampleLocation(at: clock.date.addingTimeInterval(4200)))])
+        source.report(sampleLocation(at: clock.date.addingTimeInterval(4200)))
         try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
         await pass(3600)
         await pass(600)
@@ -101,7 +101,7 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "No check-ins running: the check-in does nothing")
         expectEntry(.debug, category, "No check-ins running: the stop does nothing")
         expectEntry(.debug, category, "No alert to try again")
-        expectEntry(.notice, category, "The check-in policy changed: location within 10.0 seconds")
+        expectEntry(.notice, category, "The check-in policy changed: location exact within 10.0 seconds")
         expectEntry(.notice, category, "updates none, attempts 3")
         expectEntry(.info, category, "Started check-ins for 1 recipient(s), on a calendar, grace 900.0 seconds")
         expectEntry(.info, category, "Checked in too early to count for the next check-in")
@@ -129,7 +129,7 @@ extension LogCoverageTests {
         first = nil
 
         clock.advance(by: .seconds(3 * 3600))
-        locations.setInitialUpdates([.location(here)])
+        source.report(here)
         let oneTry = CheckInTimer.Policy(retry: SafetyAlert.RetryPolicy(maximumAttempts: 1))
         let second = makeTimer(policy: oneTry, store: store)
         #expect(await eventually { second.incident?.deliveries.first?.status == .failed(failures: 1) })

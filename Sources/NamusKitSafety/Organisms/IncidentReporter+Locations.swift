@@ -4,104 +4,121 @@ import NamusKitPlaces
 // MARK: Locations
 
 extension IncidentReporter {
-    /// Follows the device's location until ``stopFollowing()``, taking in each update the source gives.
-    func follow() {
-        following?.cancel()
-        following = Task { [weak self, locations] in
-            for await update in locations.locationUpdates() {
-                guard let self, !Task.isCancelled else { return }
-                self.take(update)
+    /// Starts looking for the person's location with the locator, unless a search is under way already. What it finds
+    /// raises the incident waiting for it, or goes to the recipients of the ongoing one if it's newer than what went.
+    func startSearch() {
+        guard search == nil else {
+            log.debug("Still looking for the location: no new search")
+            return
+        }
+        searchNumber += 1
+        let number = searchNumber
+        let settings = locationSettings
+        search = Task { [weak self, locator] in
+            let result: Result<Location, PlacesError>
+            do throws(PlacesError) {
+                result = .success(try await locator.currentLocation(
+                    precision: settings.precision,
+                    timeout: settings.timeLimit,
+                    maximumAge: settings.maximumAge
+                ))
+            } catch {
+                result = .failure(error)
             }
-            guard !Task.isCancelled else { return }
-            self?.locationsEnded()
+            self?.finishSearch(number, with: result)
         }
     }
 
-    /// Stops following the location, and the updates that send it.
-    func stopFollowing() {
-        following?.cancel()
-        following = nil
+    /// Stops looking for the location, and the updates and searches that look again.
+    func stopLocating() {
+        search?.cancel()
+        search = nil
+        searchNumber += 1
         updates?.cancel()
         updates = nil
+        nextSearch?.cancel()
+        nextSearch = nil
     }
 
-    /// Takes in one update from the location source: a location, which may raise the incident waiting for one or
-    /// follow one that went without it, a change of permission, or a moment without a location.
-    func take(_ update: LocationUpdate) {
-        switch update {
-        case .location(let location):
+    /// Takes in what search number `number` found, unless a newer search, or none, has taken its place.
+    func finishSearch(_ number: Int, with result: Result<Location, PlacesError>) {
+        guard number == searchNumber else { return }
+        search = nil
+        switch result {
+        case .success(let location):
             latestLocation = location
-            isLocationAllowed = true
-            let isFresh = isFresh(location)
-            log.debug("Got a location, fresh: \(isFresh)")
-            guard isFresh else { return }
+            log.debug("Found the location")
             if let pending {
-                log.debug("Raising \(public: pending.kind.rawValue) \(redacted: pending.id): a fresh location came")
                 raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-            } else if needsLocation {
+            } else {
                 sendLocationUpdate()
             }
-        case .permissionChanged(let permission):
-            isLocationAllowed = permission.allowsUpdates
-            guard !permission.allowsUpdates else {
-                log.debug("Location is allowed")
+        case .failure(.notPermitted):
+            log.notice("Location isn't allowed: alerts go without it")
+            raisePendingWithoutLocation()
+        case .failure(.cancelled):
+            log.debug("Stopped looking for the location")
+        case .failure(let error):
+            log.notice("Couldn't find the location: \(error)")
+            raisePendingWithoutLocation()
+            searchAgainLater()
+        }
+    }
+
+    /// Looks for the location again after the time a search may take, at least a second, while the incident is
+    /// ongoing and no location has gone with it: an emergency keeps looking until the location is found.
+    private func searchAgainLater() {
+        guard incident?.isOngoing == true, sentLocation == nil, nextSearch == nil else { return }
+        let wait = max(locationSettings.timeLimit, .seconds(1))
+        let deadline = stopwatch.elapsed + wait
+        log.debug("Looking for the location again in \(wait)")
+        nextSearch = Task { [weak self, stopwatch] in
+            do {
+                try await stopwatch.sleep(until: deadline)
+            } catch {
                 return
             }
-            log.notice("Location isn't allowed: alerts go without it")
-            if let pending {
-                raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-            }
-        case .unavailable:
-            log.debug("The location is unavailable for now")
+            self?.nextSearch = nil
+            self?.startSearch()
         }
     }
 
-    /// Notes that the source stopped giving locations for good, and raises the incident waiting for one.
-    func locationsEnded() {
-        following = nil
-        haveLocationsEnded = true
-        log.notice("The location source stopped giving locations")
-        if let pending {
-            raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-        }
+    /// Raises the incident waiting for a location without one, as no search will find it now.
+    private func raisePendingWithoutLocation() {
+        guard let pending else { return }
+        raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
     }
 
-    /// Whether `location` is recent enough to count as where the person is now.
-    func isFresh(_ location: Location) -> Bool {
-        now().timeIntervalSince(location.date) <= locationSettings.maximumAge.seconds
-    }
-
-    /// Sends a newer location every update interval while the incident is ongoing; nothing without an interval.
+    /// Looks for the location again every update interval while the incident is ongoing; nothing without an interval.
     func startUpdates() {
         updates?.cancel()
         updates = nil
         guard let interval = locationSettings.updateInterval, interval > .zero else { return }
+        let first = stopwatch.elapsed + interval
         updates = Task { [weak self, stopwatch] in
+            var next = first
             while !Task.isCancelled {
                 do {
-                    try await stopwatch.sleep(for: interval)
+                    try await stopwatch.sleep(until: next)
                 } catch {
                     return
                 }
-                self?.sendLocationUpdate()
+                next += interval
+                self?.startSearch()
             }
         }
     }
 
-    /// Sends the latest location to the recipients, if it's newer than the one that went last.
+    /// Sends the latest location found to the recipients of the ongoing incident, if it's newer than the one that went
+    /// last.
     func sendLocationUpdate() {
-        guard var incident, incident.isOngoing else { return }
-        guard let location = latestLocation, isFresh(location) else {
-            log.debug("No fresh location for an update of \(redacted: incident.id)")
-            return
-        }
+        guard var incident, incident.isOngoing, let location = latestLocation else { return }
         if let sentLocation, sentLocation.date >= location.date {
             log.debug("No newer location for an update of \(redacted: incident.id)")
             return
         }
         let date = now()
         sentLocation = location
-        needsLocation = false
         incident.lastLocationDate = date
         self.incident = incident
         log.info("Sending a location update for \(redacted: incident.id)")

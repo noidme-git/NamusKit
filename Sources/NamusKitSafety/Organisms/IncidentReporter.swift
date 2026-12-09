@@ -5,10 +5,10 @@ import NamusKitPlaces
 /// Tells the people the app chose about one incident at a time: raises it with the person's location, keeps sending
 /// where they are while it's ongoing, and ends it with an all-clear.
 ///
-/// The SOS and the check-in timer each own one. It follows the device's location from ``prepare()``, so the first
-/// alert can carry a fresh location, and waits for one only until the deadline its owner gives: an alert that goes
-/// without one is followed by an update as soon as a location comes. Its ``AlertCourier`` takes each alert to each
-/// recipient, and it keeps the ``incident`` up to date with how they're getting on.
+/// The SOS and the check-in timer each own one. It looks for the person's location with NamusKitPlaces' ``Locator``
+/// from ``prepare()``, so the first alert can carry it, and waits for it only until the deadline its owner gives: an
+/// alert that goes without one is followed by an update as soon as the location is found. Its ``AlertCourier`` takes
+/// each alert to each recipient, and it keeps the ``incident`` up to date with how they're getting on.
 @MainActor
 final class IncidentReporter {
     /// What a reporter keeps between launches: the incident it last raised, and the alerts on their way.
@@ -19,9 +19,11 @@ final class IncidentReporter {
         var queue: AlertQueue
     }
 
-    /// How the reporter uses locations.
+    /// How the reporter looks for locations.
     struct LocationSettings: Sendable, Hashable {
-        /// How long, from when it's prepared, the first alert waits for a location.
+        /// How precise the locations that go out are.
+        var precision: LocationPrecision
+        /// How long a search for the location may take, and how long, from when it's prepared, the first alert waits.
         var timeLimit: Duration
         /// How old a location may be and still count as where the person is now.
         var maximumAge: Duration
@@ -40,7 +42,7 @@ final class IncidentReporter {
     /// The incident raised last: ongoing, or ended with its all-clear on its way or delivered. Nil before one is
     /// raised, and from ``prepare()`` until the next one is.
     var incident: Incident?
-    /// How the reporter uses locations. A change applies from the next incident.
+    /// How the reporter looks for locations. A change applies from the next search.
     var locationSettings: LocationSettings
     /// When an alert that didn't go is tried again.
     var retry: SafetyAlert.RetryPolicy {
@@ -51,34 +53,33 @@ final class IncidentReporter {
     var onChange: () -> Void = {}
 
     let courier: AlertCourier
-    let locations: any LocationSource
+    let locator: Locator
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let log: Log
 
+    /// The incident waiting for a location, if any.
     var pending: PendingIncident?
-    /// Follows the device's location while an incident is prepared, waiting or ongoing.
-    var following: Task<Void, Never>?
-    /// Sends a newer location every update interval while the incident is ongoing.
+    /// The search for the location under way, if any.
+    var search: Task<Void, Never>?
+    /// Counts searches, so the result of one that's been superseded is left out.
+    var searchNumber = 0
+    /// Starts a search every update interval while the incident is ongoing.
     var updates: Task<Void, Never>?
-    /// The latest location the source gave since the incident was prepared.
+    /// Starts another search a while after one that found nothing, while no location has gone with the incident.
+    var nextSearch: Task<Void, Never>?
+    /// The latest location found since the incident was prepared.
     var latestLocation: Location?
     /// The latest location that went out with an alert about the incident.
     var sentLocation: Location?
-    /// Whether the incident's alerts haven't carried a location fresh enough yet: the next fresh one goes at once.
-    var needsLocation = false
-    /// Whether the person lets the app have their location, as far as the source has said.
-    var isLocationAllowed = true
-    /// Whether the source stopped giving locations for good.
-    var haveLocationsEnded = false
 
     /// Creates a reporter, which does nothing until its owner calls ``resume()`` or ``prepare()``.
     ///
     /// - Parameters:
     ///   - record: What the reporter kept at the last launch, or nil for nothing.
     ///   - sender: The app's way of sending alerts.
-    ///   - locations: Where the device's location comes from.
-    ///   - locationSettings: How the reporter uses locations.
+    ///   - locator: Finds where the person is.
+    ///   - locationSettings: How the reporter looks for locations.
     ///   - retry: When an alert that didn't go is tried again.
     ///   - stopwatch: Times the waits.
     ///   - now: Dates alerts and incidents.
@@ -86,7 +87,7 @@ final class IncidentReporter {
     init(
         record: Record?,
         sender: any AlertSender,
-        locations: any LocationSource,
+        locator: Locator,
         locationSettings: LocationSettings,
         retry: SafetyAlert.RetryPolicy,
         stopwatch: Stopwatch,
@@ -102,7 +103,7 @@ final class IncidentReporter {
             log: log
         )
         incident = record?.incident
-        self.locations = locations
+        self.locator = locator
         self.locationSettings = locationSettings
         self.stopwatch = stopwatch
         self.now = now
@@ -124,34 +125,30 @@ final class IncidentReporter {
 
     // MARK: Raising and ending
 
-    /// Picks up where the last launch left off: the alerts on their way go on, and an ongoing incident follows the
-    /// location again and sends a fresh one as soon as it comes.
+    /// Picks up where the last launch left off: the alerts on their way go on, and an ongoing incident looks for the
+    /// location again, sends it as soon as it's found, and goes on sending newer ones.
     func resume() {
         courier.resume()
         guard let incident, incident.isOngoing else { return }
         log.notice("Resumed ongoing \(public: incident.kind.rawValue) \(redacted: incident.id)")
-        needsLocation = true
-        follow()
+        startSearch()
         startUpdates()
     }
 
-    /// Starts following the device's location for an incident about to be raised, so its first alert can carry where
-    /// the person is. The incident raised before is no longer shown, though its alerts still on their way go on.
+    /// Starts looking for the person's location for an incident about to be raised, so its first alert can carry it.
+    /// The incident raised before is no longer shown, though its alerts still on their way go on.
     func prepare() {
-        stopFollowing()
+        stopLocating()
         latestLocation = nil
         sentLocation = nil
-        needsLocation = false
-        isLocationAllowed = true
-        haveLocationsEnded = false
         incident = nil
-        log.debug("Following the location for an incident about to be raised")
-        follow()
+        log.debug("Looking for the location for an incident about to be raised")
+        startSearch()
         onChange()
     }
 
-    /// Raises an incident: its first alert goes to `recipients` with a fresh location, as soon as there's one or the
-    /// deadline passes, whichever comes first.
+    /// Raises an incident: its first alert goes to `recipients` with the location, as soon as it's found, the search
+    /// ends without it, or the deadline passes, whichever comes first.
     ///
     /// - Parameters:
     ///   - kind: What kind of emergency it is.
@@ -161,17 +158,14 @@ final class IncidentReporter {
         pending?.deadline.cancel()
         pending = nil
         let id = UUID()
-        if let location = latestLocation, isFresh(location) {
-            log.debug("Raising \(public: kind.rawValue) \(redacted: id) with the location it has")
+        if latestLocation != nil {
+            log.debug("Raising \(public: kind.rawValue) \(redacted: id) with the location found")
             raiseNow(id: id, kind: kind, recipients: recipients)
-        } else if !isLocationAllowed {
-            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: it isn't allowed")
-            raiseNow(id: id, kind: kind, recipients: recipients)
-        } else if haveLocationsEnded {
-            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: the source stopped")
+        } else if search == nil {
+            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a location: none was found")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else if stopwatch.elapsed >= deadline {
-            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: none came in time")
+            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a location: none came in time")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else {
             let wait = deadline - stopwatch.elapsed
@@ -188,16 +182,16 @@ final class IncidentReporter {
         }
     }
 
-    /// Raises the incident waiting for a location now, with the location it has, if any; a fresh one follows when it
-    /// comes. Does nothing when none is waiting.
+    /// Raises the incident waiting for a location now, without one; the location follows as soon as it's found. Does
+    /// nothing when none is waiting.
     func raiseWithoutWaiting() {
         guard let pending else { return }
         log.notice("Raising \(public: pending.kind.rawValue) \(redacted: pending.id) without waiting for a location")
         raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
     }
 
-    /// Gives up on the incident being prepared, or waiting for a location, which then never goes, and stops following
-    /// the location unless an incident is ongoing.
+    /// Gives up on the incident being prepared, or waiting for a location, which then never goes, and stops looking
+    /// for the location unless an incident is ongoing.
     func cancel() {
         if let pending {
             pending.deadline.cancel()
@@ -205,7 +199,7 @@ final class IncidentReporter {
             log.debug("Dropped \(public: pending.kind.rawValue) \(redacted: pending.id) before it went")
         }
         if incident?.isOngoing != true {
-            stopFollowing()
+            stopLocating()
         }
     }
 
@@ -216,7 +210,7 @@ final class IncidentReporter {
         let date = now()
         incident.endDate = date
         self.incident = incident
-        stopFollowing()
+        stopLocating()
         log.info("Ended \(public: incident.kind.rawValue) \(redacted: incident.id): sending the all-clear")
         courier.send(
             SafetyAlert(incidentID: incident.id, kind: .allClear, date: date),
@@ -239,7 +233,7 @@ final class IncidentReporter {
     func discard() {
         pending?.deadline.cancel()
         pending = nil
-        stopFollowing()
+        stopLocating()
         courier.removeAll()
         incident = nil
         latestLocation = nil
@@ -251,7 +245,7 @@ final class IncidentReporter {
     func stop() {
         pending?.deadline.cancel()
         pending = nil
-        stopFollowing()
+        stopLocating()
         courier.stop()
     }
 
@@ -260,10 +254,11 @@ final class IncidentReporter {
     private func deadlinePassed(for id: UUID) {
         guard let pending, pending.id == id else { return }
         let kind = pending.kind.rawValue
-        log.notice("No fresh location came in time for \(public: kind) \(redacted: id): raising it without one")
+        log.notice("No location came in time for \(public: kind) \(redacted: id): raising it without one")
         raiseNow(id: id, kind: pending.kind, recipients: pending.recipients)
     }
 
+    /// Raises the incident now, with the latest location found, if any.
     func raiseNow(id: UUID, kind: Incident.Kind, recipients: [Recipient]) {
         pending?.deadline.cancel()
         pending = nil
@@ -278,7 +273,6 @@ final class IncidentReporter {
             lastLocationDate: location == nil ? nil : date
         )
         sentLocation = location
-        needsLocation = location.map { !isFresh($0) } ?? true
         let hasLocation = location != nil
         log.info("""
             Raised \(public: kind.rawValue) \(redacted: id) for \(recipients.count) recipient(s), \

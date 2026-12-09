@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitNotifications
+import NamusKitPlaces
 import NamusKitTesting
 import Synchronization
 import Testing
@@ -13,7 +14,7 @@ import Testing
 struct CheckInActionsTests {
     let clock: ManualClock
     let sender = FakeAlertSender()
-    let locations = FakeLocationSource()
+    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
     let scheduler: InMemoryNotificationScheduler
@@ -35,7 +36,7 @@ struct CheckInActionsTests {
         let clock = clock
         let timer = CheckInTimer(
             sender: sender,
-            locations: locations,
+            locator: Locator(source: source, clock: clock, now: { clock.date }),
             prompts: actions.prompts(
                 reminders: ReminderSchedule(notifier: notifier),
                 due: NotificationContent(title: "Time to check in"),

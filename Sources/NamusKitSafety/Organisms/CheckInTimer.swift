@@ -13,7 +13,7 @@ import Observation
 /// ```swift
 /// let checkIns = CheckInTimer(
 ///     sender: sender,
-///     locations: SystemLocationSource(),
+///     locator: Locator(source: SystemLocationSource(log: log), log: log),
 ///     prompts: CheckInTimer.Prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
 ///     store: settings,
 ///     log: log
@@ -77,7 +77,7 @@ public final class CheckInTimer {
     ///
     /// - Parameters:
     ///   - sender: The app's way of sending alerts.
-    ///   - locations: Where the device's location comes from.
+    ///   - locator: Finds where the person is. It asks the person for while-in-use access if the app hasn't yet.
     ///   - policy: How a missed check-in goes: its location's time limit and updates, and the retries.
     ///   - prompts: The notifications that ask the person to check in; nil for none.
     ///   - store: Where the timer keeps its plan and where it stands, for the next launch; nil keeps nothing.
@@ -90,7 +90,7 @@ public final class CheckInTimer {
     ///     and incidents are redacted, and no date, location, name or text is ever written.
     public init(
         sender: any AlertSender,
-        locations: any LocationSource,
+        locator: Locator,
         policy: Policy = .standard,
         prompts: Prompts? = nil,
         store: (any KeyValueStore)? = nil,
@@ -114,7 +114,7 @@ public final class CheckInTimer {
         reporter = IncidentReporter(
             record: record?.reporter,
             sender: sender,
-            locations: locations,
+            locator: locator,
             locationSettings: policy.locationSettings,
             retry: policy.retry,
             stopwatch: stopwatch,

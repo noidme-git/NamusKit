@@ -1,7 +1,5 @@
 import Foundation
 import NamusKitCore
-import NamusKitNotifications
-import NamusKitPlaces
 import NamusKitTesting
 import Testing
 @testable import NamusKitSafety
@@ -9,32 +7,37 @@ import Testing
 // MARK: - The next launch, and a data wipe
 
 extension SOSTests {
-    @Test func anSOSThatsOnIsPickedUpAtTheNextLaunchAndCanBeStopped() async throws {
-        locations.setInitialUpdates([.location(here)])
+    @Test func anSOSThatsOnIsPickedUpAtTheNextLaunchSendsWhereThePersonIsAndCanBeStopped() async throws {
         var first: SOS? = makeSOS(store: store)
-        try await startAndCountDown(try #require(first), alerting: [.sam])
+        try await startAndCountDown(try #require(first), alerting: [.sam], at: here)
         #expect(await eventually { first?.state.incident?.deliveries.first?.status.isDelivered == true })
         let incident = try #require(first?.state.incident)
         first = nil
 
-        locations.setInitialUpdates([])
+        // By the next launch the person has moved: where they are now goes at once.
+        clock.advance(by: .seconds(300))
+        let moved = sampleLocation(at: clock.date, latitude: 48.86)
+        source.report(moved)
         let second = makeSOS(store: store)
         #expect(second.state.incident?.id == incident.id)
         #expect(second.state.isOn)
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
+        #expect(sender.alerts(deliveredTo: .sam)[1].location == moved)
+
         second.stop()
-        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate, .allClear] })
         #expect(await eventually { store.load("safety.sos") == nil })
     }
 
     @Test func alertsStillOnTheirWayGoAgainAtTheNextLaunch() async throws {
-        locations.setInitialUpdates([.location(here)])
         sender.failAlways(.ana)
         var first: SOS? = makeSOS(store: store)
-        try await startAndCountDown(try #require(first), alerting: [.sam, .ana])
+        try await startAndCountDown(try #require(first), alerting: [.sam, .ana], at: here)
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos] && sender.attemptCount(for: .ana) == 1 })
         first = nil
 
-        locations.setInitialUpdates([])
+        // The device's last location is old by the next launch, so only what was on its way goes.
+        clock.advance(by: .seconds(300))
         let relaunched = FakeAlertSender()
         let second = makeSOS(store: store, sender: relaunched)
         #expect(await eventually { relaunched.kinds(deliveredTo: .ana) == [.sos] })
@@ -50,9 +53,8 @@ extension SOSTests {
     }
 
     @Test func nothingIsKeptOnceTheAllClearHasGone() async throws {
-        locations.setInitialUpdates([.location(here)])
         let sos = makeSOS(store: store)
-        try await startAndCountDown(sos, alerting: [.sam])
+        try await startAndCountDown(sos, alerting: [.sam], at: here)
         #expect(await eventually { store.load("safety.sos") != nil })
         sos.stop()
         #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
@@ -61,10 +63,9 @@ extension SOSTests {
     }
 
     @Test func aDataWipeForgetsTheSOSWithoutSendingTheAllClear() async throws {
-        locations.setInitialUpdates([.location(here)])
         sender.failAlways(.ana)
         let sos = makeSOS(store: store)
-        try await startAndCountDown(sos, alerting: [.sam, .ana])
+        try await startAndCountDown(sos, alerting: [.sam, .ana], at: here)
         #expect(await eventually { sender.delivered.count == 1 })
 
         var registry = Registry()
@@ -79,32 +80,6 @@ extension SOSTests {
         clock.advance(by: .seconds(600))
         await settle()
         #expect(sender.delivered.map(\.alert.kind) == [.sos])
-        #expect(await eventually { locations.followerCount == 0 })
-    }
-}
-
-// MARK: - Watching
-
-extension SOSTests {
-    @Test func updatesStartWithThePresentStateAndFollowEachChange() async throws {
-        let sos = makeSOS()
-        var states = sos.updates().makeAsyncIterator()
-        #expect(await states.next() == .idle)
-
-        try sos.start(alerting: [.sam])
-        #expect(await states.next() == .countingDown(until: testStartDate.addingTimeInterval(5)))
-        sos.cancel()
-        #expect(await states.next() == .idle)
-    }
-
-    @Test func aPolicyChangeAppliesFromTheNextStart() async throws {
-        locations.setInitialUpdates([.location(here)])
-        let sos = makeSOS()
-        sos.policy.countdown = .seconds(2)
-        try sos.start(alerting: [.sam])
-        #expect(sos.state == .countingDown(until: testStartDate.addingTimeInterval(2)))
-        await clock.waitForSleepers(count: 1)
-        clock.advance(by: .seconds(2))
-        #expect(await eventually { sender.delivered.count == 1 })
+        #expect(source.locationWatcherCount == 0)
     }
 }

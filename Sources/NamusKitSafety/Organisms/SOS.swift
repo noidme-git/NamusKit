@@ -7,12 +7,13 @@ import Observation
 /// newer locations while it's on, and an all-clear when they say they're safe.
 ///
 /// The app keeps its contacts and its way of reaching them: it chooses the ``Recipient``s, and its ``AlertSender``
-/// sends each ``SafetyAlert`` in its own words. The SOS follows the device's location from the start of the countdown,
-/// so the alert usually carries a fresh one, and sends each step to each recipient one at a time, in order, trying
-/// again whatever doesn't go. Every step shows in ``state``, so nothing fails silently.
+/// sends each ``SafetyAlert`` in its own words. The SOS looks for the person's location with NamusKitPlaces'
+/// `Locator` from the start of the countdown, so the alert usually carries it, and sends each step to each recipient
+/// one at a time, in order, trying again whatever doesn't go. Every step shows in ``state``, so nothing fails silently.
 ///
 /// ```swift
-/// let sos = SOS(sender: sender, locations: SystemLocationSource(), store: settings, log: log)
+/// let locator = Locator(source: SystemLocationSource(log: log), log: log)
+/// let sos = SOS(sender: sender, locator: locator, store: settings, log: log)
 ///
 /// try sos.start(alerting: family)   // counts down 5 seconds
 /// sos.cancel()                      // a mistake: nothing goes
@@ -62,8 +63,8 @@ public final class SOS {
     ///
     /// - Parameters:
     ///   - sender: The app's way of sending alerts.
-    ///   - locations: Where the device's location comes from.
-    ///   - policy: The countdown, the location's time limit and updates, and the retries.
+    ///   - locator: Finds where the person is. It asks the person for while-in-use access if the app hasn't yet.
+    ///   - policy: The countdown, the location's precision, time limit and updates, and the retries.
     ///   - store: Where the SOS keeps what it needs at the next launch; nil keeps nothing.
     ///   - key: The key it keeps it under.
     ///   - clock: The clock that times the countdown, the waits for a location and the retries.
@@ -73,7 +74,7 @@ public final class SOS {
     ///     no location, name or text is ever written.
     public init(
         sender: any AlertSender,
-        locations: any LocationSource,
+        locator: Locator,
         policy: Policy = .standard,
         store: (any KeyValueStore)? = nil,
         key: String = "safety.sos",
@@ -95,7 +96,7 @@ public final class SOS {
         reporter = IncidentReporter(
             record: record,
             sender: sender,
-            locations: locations,
+            locator: locator,
             locationSettings: policy.locationSettings,
             retry: policy.retry,
             stopwatch: stopwatch,
@@ -148,8 +149,8 @@ public final class SOS {
     /// Starts an SOS for `recipients`: it counts down for the policy's countdown, then goes to each of them with
     /// where the person is.
     ///
-    /// The location is followed from now, so the alert usually carries a fresh one. If none comes by the policy's
-    /// time limit, the SOS goes without it, and a location follows as soon as one comes. While the SOS is on, starting
+    /// The location is looked for from now, so the alert usually carries it. If it isn't found by the policy's time
+    /// limit, the SOS goes without it, and the location follows as soon as it's found. While the SOS is on, starting
     /// it again does nothing.
     ///
     /// - Parameter recipients: The people to alert, in the order to show them; repeats count once.
@@ -327,6 +328,7 @@ extension SOS.Policy {
     /// How the SOS's reporter uses locations.
     var locationSettings: IncidentReporter.LocationSettings {
         IncidentReporter.LocationSettings(
+            precision: locationPrecision,
             timeLimit: locationTimeLimit,
             maximumAge: maximumLocationAge,
             updateInterval: locationUpdateInterval

@@ -1,5 +1,4 @@
 import Foundation
-import NamusKitPlaces
 import NamusKitSafety
 import Synchronization
 
@@ -117,92 +116,6 @@ final class FakeAlertSender: AlertSender {
         if fails {
             throw Failure.offline
         }
-    }
-}
-
-/// Stands in for the device's location: a test says where the device is, and every stream being followed hears it.
-final class FakeLocationSource: LocationSource {
-    private struct State {
-        var streams: [Int: AsyncStream<LocationUpdate>.Continuation] = [:]
-        var lastID = 0
-        var opened = 0
-        var initialUpdates: [LocationUpdate] = []
-    }
-
-    private let state = Mutex(State())
-
-    /// Creates a source whose new streams each start with `initialUpdates`, such as a location the device has already.
-    init(initialUpdates: [LocationUpdate] = []) {
-        state.withLock { $0.initialUpdates = initialUpdates }
-    }
-
-    /// Sets what each new stream starts with.
-    func setInitialUpdates(_ updates: [LocationUpdate]) {
-        state.withLock { $0.initialUpdates = updates }
-    }
-
-    /// How many streams are being followed now.
-    var followerCount: Int {
-        state.withLock { $0.streams.count }
-    }
-
-    /// How many streams were ever asked for.
-    var openedCount: Int {
-        state.withLock { $0.opened }
-    }
-
-    /// Sends `update` to every stream being followed.
-    func send(_ update: LocationUpdate) {
-        let streams = state.withLock { Array($0.streams.values) }
-        streams.forEach { $0.yield(update) }
-    }
-
-    /// Ends every stream, as when the system stops giving locations for good.
-    func finishAll() {
-        let streams = state.withLock { state in
-            defer { state.streams = [:] }
-            return Array(state.streams.values)
-        }
-        streams.forEach { $0.finish() }
-    }
-
-    var permission: LocationPermission {
-        get async { LocationPermission(access: .granted(.whileInUse)) }
-    }
-
-    func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission {
-        LocationPermission(access: .granted(scope))
-    }
-
-    func permissionUpdates() -> AsyncStream<LocationPermission> {
-        AsyncStream { $0.yield(LocationPermission(access: .granted(.whileInUse))) }
-    }
-
-    func locationUpdates() -> AsyncStream<LocationUpdate> {
-        let (stream, continuation) = AsyncStream.makeStream(of: LocationUpdate.self)
-        let (id, initialUpdates) = state.withLock { state in
-            state.lastID += 1
-            state.opened += 1
-            state.streams[state.lastID] = continuation
-            return (state.lastID, state.initialUpdates)
-        }
-        continuation.onTermination = { [weak self] _ in
-            self?.state.withLock { _ = $0.streams.removeValue(forKey: id) }
-        }
-        initialUpdates.forEach { continuation.yield($0) }
-        return stream
-    }
-
-    func startMonitoring(_ region: Region, identifier: String) async {}
-
-    func stopMonitoring(_ identifier: String) async {}
-
-    var monitoredIdentifiers: Set<String> {
-        get async { [] }
-    }
-
-    func regionUpdates() -> AsyncStream<RegionUpdate> {
-        AsyncStream { $0.finish() }
     }
 }
 
