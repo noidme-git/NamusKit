@@ -29,6 +29,12 @@ extension View {
     ///
     /// The scrim is decoration: it takes no taps, and VoiceOver reads only the words. It writes nothing to the log.
     ///
+    /// Don't apply it to the picture, or under words already on a surface over media, which reads on any picture by
+    /// itself.
+    ///
+    /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
+    /// - Used by: an app's words over photos.
+    ///
     /// - Parameter edge: The picture's edge the words sit along, where the scrim is darkest.
     public func legibilityScrim(edge: VerticalEdge) -> some View {
         modifier(LegibilityScrimModifier(edge: edge))
@@ -80,12 +86,16 @@ private struct LegibilityScrim: View {
         }
         .padding(edge == .bottom ? .top : .bottom, -fade)
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .viewAccessibility(LegibilityScrimLook.accessibility)
     }
 }
 
-/// How dark a legibility scrim is, worked out from the contrast white text needs on the brightest picture.
+/// How dark a legibility scrim is, worked out from the contrast white text needs on the brightest picture, and what
+/// VoiceOver hears of it.
 enum LegibilityScrimLook {
+    /// What VoiceOver hears of the scrim: nothing, since it's decoration; the words on it are read as they are.
+    static let accessibility = ViewAccessibility.hidden
+
     /// How finely the opacity is searched: whole percents.
     static let opacityStep = 0.01
 

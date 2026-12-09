@@ -18,7 +18,9 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 | Base | Core, Wire |
 
 UI depends only on Core, for its `Log`, so any app can use the look with Core alone. Testing may import any kit
-it provides doubles for, and nothing imports Testing except test targets.
+it provides doubles, seed keys or sample data for, and nothing imports Testing except test targets. A test target that
+links Testing builds those kits too: today they include Nostr, and with it Realtime and the secp256k1 library, for
+`PrivateKey(testSeed:)`.
 
 ## The kits
 
@@ -78,6 +80,8 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
+- **A screen kit's errors** are one per kit when its models fail in the same ways (`ContactsUIError`, shared by the
+  contact list, profile and invite models), and one per model when they don't (`InboxError`, `ConversationError`).
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
   (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.surface(_:)`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).

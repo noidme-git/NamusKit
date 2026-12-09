@@ -12,13 +12,19 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case text(TextSample)
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
-    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
-    /// swatches, the symbol toggle, the gauges and the code box.
+    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts
+    /// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings and the checkbox
+    /// toggle.
     case control(ControlSample)
+    /// A sample of the shapes, marks and text a conversation shows.
+    case conversation(ConversationSample)
+    /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
+    case gesture(GestureSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
-            + ControlSample.allCases.map(Self.control)
+            + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
+            + GestureSample.allCases.map(Self.gesture)
     }
 
     var id: Self {
@@ -32,55 +38,10 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
         case .control(let sample): sample.rawValue
+        case .conversation(let sample): sample.rawValue
+        case .gesture(let sample): sample.rawValue
         }
     }
-}
-
-/// The samples of the kit's base components.
-enum BaseSample: String, CaseIterable {
-    case avatar
-    case avatarSymbol
-    case avatarWithoutName
-    case badgeCount
-    case badgeOverflow
-    case badgeLabel
-    case badgeMuted
-    case badgeDiscount
-    case chip
-    case chipSelected
-    case chipToggle
-    case primaryButton
-    case destructivePrimaryButton
-    case secondaryButton
-    case floatingButton
-    case floatingButtonOverMedia
-    case iconButtonBorderless
-    case iconButtonPrimary
-    case iconButtonSecondaryDestructive
-    case iconButtonFloating
-    case iconButtonFloatingDisabled
-    case iconButtonOverMedia
-    case listRow
-    case listRowPlain
-    case banner
-    case bannerPlain
-    case emptyState
-    case field
-    case fieldFocused
-    case fieldInvalid
-    case surfaceBackground
-    case surfaceCard
-    case surfaceField
-    case surfaceChip
-    case surfaceBar
-    case surfaceFloatingControl
-    case surfaceSheet
-    case surfaceMenu
-    case surfaceOverlayOnMedia
-    case surfaceInShape
-    case textStyle
-    case motion
-    case haptic
 }
 
 /// One sample, drawn with the theme above it.
@@ -93,165 +54,9 @@ struct ComponentSampleView: View {
         case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
         case .control(let sample): ControlSampleView(sample: sample)
+        case .conversation(let sample): ConversationSampleView(sample: sample)
+        case .gesture(let sample): GestureSampleView(sample: sample)
         }
-    }
-}
-
-/// One of the base components' samples, drawn with the theme above it.
-struct BaseSampleView: View {
-    let sample: BaseSample
-
-    @Environment(\.theme) private var theme
-
-    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let name = "Ada Lovelace"
-    private static let team = "Design team"
-    private static let design = "Design"
-    private static let unread = "Unread"
-    private static let new = "New"
-    private static let share = "Share"
-    private static let add = "Add"
-    private static let delete = "Delete"
-    private static let close = "Close"
-
-    var body: some View {
-        switch sample {
-        case .avatar:
-            Avatar(Self.name)
-        case .avatarSymbol:
-            Avatar(Self.team, systemImage: "person.3.fill", size: .large)
-        case .avatarWithoutName:
-            Avatar("", size: .small)
-        case .badgeCount:
-            Badge(count: 7)
-        case .badgeOverflow:
-            Badge(count: 1_000)
-        case .badgeLabel:
-            Badge(Self.new, tone: .success)
-        case .badgeMuted:
-            Badge(count: 3).badgeProminence(.decreased)
-        case .badgeDiscount:
-            Badge(discount: Decimal(string: "0.5"))
-        case .chip:
-            Chip(Self.design, systemImage: "paintbrush")
-        case .chipSelected:
-            Chip(Self.design, isSelected: true)
-        case .chipToggle:
-            Toggle(isOn: .constant(true)) { Text(verbatim: Self.unread) }
-                .toggleStyle(.chip)
-        case .primaryButton:
-            Button { } label: { Text(verbatim: "Continue") }
-                .buttonStyle(.primary)
-        case .destructivePrimaryButton:
-            Button(role: .destructive) { } label: { Text(verbatim: Self.delete) }
-                .buttonStyle(.primary)
-        case .secondaryButton:
-            Button { } label: { Text(verbatim: "Later") }
-                .buttonStyle(.secondary)
-        case .floatingButton:
-            Button { } label: { Text(verbatim: "Done") }
-                .buttonStyle(.floating(tint: .accent))
-        case .floatingButtonOverMedia:
-            MediaBackdrop {
-                Button { } label: { Text(verbatim: "Retake") }
-                    .buttonStyle(.floating(over: .media))
-            }
-        case .iconButtonBorderless:
-            IconButton(Self.share, systemImage: "square.and.arrow.up") { }
-        case .iconButtonPrimary:
-            IconButton(Self.add, systemImage: "plus", style: .primary) { }
-        case .iconButtonSecondaryDestructive:
-            IconButton(Self.delete, systemImage: "trash", style: .secondary, role: .destructive) { }
-        case .iconButtonFloating:
-            IconButton(Self.share, systemImage: "square.and.arrow.up", style: .floating) { }
-        case .iconButtonFloatingDisabled:
-            IconButton(Self.close, systemImage: "xmark", style: .floating(tint: .accent)) { }
-                .disabled(true)
-        case .iconButtonOverMedia:
-            MediaBackdrop {
-                IconButton(Self.delete, systemImage: "trash", style: .floating(over: .media), role: .destructive) { }
-            }
-        case .listRow:
-            ListRow(Text(verbatim: Self.name), subtitle: Text(verbatim: "Online")) {
-                Avatar(Self.name)
-            } trailing: {
-                Badge(count: 2)
-            }
-        case .listRowPlain:
-            ListRow(Text(verbatim: "Wi-Fi"))
-        case .banner:
-            Banner(
-                Text(verbatim: "You're offline"),
-                message: Text(verbatim: "Messages send when you're back online."),
-                systemImage: "wifi.slash",
-                tone: .warning,
-                isPresented: .constant(true)
-            ) {
-                Button { } label: { Text(verbatim: "Settings") }
-            }
-        case .bannerPlain:
-            Banner(Text(verbatim: "Saved"), systemImage: "checkmark.circle", tone: .success)
-        case .emptyState:
-            EmptyState(
-                Text(verbatim: "No Messages"),
-                systemImage: "tray",
-                description: Text(verbatim: "New messages appear here.")
-            ) {
-                Button { } label: { Text(verbatim: "Start") }
-                    .buttonStyle(.primary)
-            }
-        case .field:
-            TextField(text: .constant("")) { Text(verbatim: "Email") }
-                .fieldSurface()
-        case .fieldFocused:
-            TextField(text: .constant("ada@example.com")) { Text(verbatim: "Email") }
-                .fieldSurface(isFocused: true)
-        case .fieldInvalid:
-            TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
-                .fieldSurface(isInvalid: true)
-        case .surfaceBackground:
-            surfaceSample(.background)
-        case .surfaceCard:
-            surfaceSample(.card)
-        case .surfaceField:
-            surfaceSample(.field)
-        case .surfaceChip:
-            surfaceSample(.chip)
-        case .surfaceBar:
-            surfaceSample(.bar)
-        case .surfaceFloatingControl:
-            surfaceSample(.floatingControl)
-        case .surfaceSheet:
-            surfaceSample(.sheet)
-        case .surfaceMenu:
-            surfaceSample(.menu)
-        case .surfaceOverlayOnMedia:
-            MediaBackdrop {
-                surfaceSample(.overlayOnMedia)
-            }
-        case .surfaceInShape:
-            Image(systemName: "heart.fill")
-                .padding(theme.spacing.medium)
-                .surface(.floatingControl, in: Circle(), isSelected: true, isInteractive: true)
-        case .textStyle:
-            Text(verbatim: "Title").textStyle(.title)
-        case .motion:
-            Text(verbatim: "Moves")
-                .motion(.emphasized, value: 1)
-                .motionTransition(.move(edge: .bottom))
-                .minimumHitArea()
-        case .haptic:
-            Text(verbatim: "Selected")
-                .haptic(.selection, trigger: 1)
-        }
-    }
-
-    /// The role's name on its surface.
-    private func surfaceSample(_ role: SurfaceRole) -> some View {
-        Text(verbatim: "\(role)")
-            .padding(.horizontal, theme.spacing.large)
-            .padding(.vertical, theme.spacing.medium)
-            .surface(role)
     }
 }
 
@@ -285,8 +90,7 @@ struct ComponentGallery: View {
                 ForEach(ComponentSample.allCases) { sample in
                     VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
                         Text(verbatim: sample.name)
-                            .textStyle(.caption)
-                            .foregroundStyle(theme.palette.secondaryText)
+                            .textRole(.caption)
                         ComponentSampleView(sample: sample)
                     }
                 }
@@ -308,9 +112,12 @@ struct GallerySummary: Equatable {
 struct GalleryEvents: ShowingEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.gallery"
+
     /// Events written to `log`, under the gallery's category.
     init(log: Log) {
-        self.log = log.component(.gallery)
+        self.log = log.component(Self.category)
     }
 
     /// The gallery appeared, showing `summary`'s samples.

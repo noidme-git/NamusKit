@@ -54,26 +54,35 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 | `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
-| `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`; never the image's reference |
+| `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`; once for each string, never the string or its length |
+| `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
 roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
-(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
-(`legibilityScrim(edge:)`, ``FlowStack``, ``SliderThumb``, ``SliderTrack``, ``CapacityGaugeStyle``,
-``RingGaugeStyle`` and ``DigitBox``). The app, or the view that owns the action, writes the change. None of them
-writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was typed.
+(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls and layouts that only draw
+(`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``), the rings
+(``RingProgressViewStyle`` and ``SegmentedRing``) and the gesture modifiers
+(`edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `selectableRow(isSelecting:isSelected:)`,
+`snapsToCorners(allowed:corner:)` and `holdAction(duration:progress:label:perform:)`), which run the app's action,
+telling it the ``ActionSource`` so it can write whether the gesture or the named action asked, or change the binding
+it gives. The app, or the view that owns the action, writes the change. None of them writes an amount of money, and
+``MatchHighlightText`` never writes the text it highlights.
+
+The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
+``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.
+None of them writes a length, a distance, a code or a watermark's text.
 
 ### Levels
 
 | Level | What the kit writes |
 |---|---|
-| debug | Changes of state: a chip's value, a field's focus, a field valid again, a countdown's phase, content hidden or shown, an image loaded |
+| debug | Changes of state: a chip's value, a field's focus, a field valid again, a countdown's phase, content hidden or shown, a QR code drawn |
 | info | What people do: a tap, a toggle, closing a banner, asking what a verification badge means |
-| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed; a fallback used, such as no image loader |
-| warning | Problems the view recovers from: a field that's invalid, an image that didn't load |
-| error | Failures: an action the app gave a view that failed (no view takes one yet) |
+| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed; a fallback used |
+| warning | Problems the view recovers from: a field that's invalid, a string too long for a QR code |
+| error | Failures: an action the app gave a view that failed, or a QR code Core Image couldn't draw |
 
 ### What entries never carry
 

@@ -55,8 +55,9 @@ struct VerificationBadgeTests {
 
     @Test("A badge that explains tells VoiceOver what activating it does, apart from what it reads as its label")
     func hint() {
+        #expect(VerificationBadge.explainHint.english == "Shows what was checked")
         for kind in Self.builtInKinds {
-            #expect(VerificationBadge.explainHint != kind.badgeTitle, "\(kind)")
+            #expect(kind.badgeTitle != Text.kit("Shows what was checked"), "\(kind)")
         }
     }
 
@@ -73,4 +74,29 @@ struct VerificationBadgeTests {
 @MainActor
 private final class TapCount {
     var count = 0
+}
+
+@MainActor
+struct VerificationBadgeAccessibilityTests {
+    @Test("VoiceOver reads a badge as one element, by its kind's words, whether or not they show")
+    func words() {
+        let expected: [(VerificationKind, Text)] = [
+            (.identity, .kit("Identity verified")), (.photo, .kit("Photo verified")), (.phone, .kit("Phone verified")),
+            (.email, .kit("Email verified")), (.purchase, .kit("Verified purchase")),
+            (.seller, .kit("Verified seller")),
+            (.custom(id: "background", title: Text(verbatim: "Background checked"), systemImage: "shield"),
+             Text(verbatim: "Background checked"))
+        ]
+        for (kind, words) in expected {
+            #expect(kind.badgeAccessibility.element == .ignoringParts)
+            #expect(kind.badgeAccessibility.label == .words(.given(words)))
+        }
+    }
+
+    @Test("A badge that explains is a button VoiceOver says shows what was checked, named by the badge's words")
+    func explains() {
+        #expect(VerificationBadge.explainAccessibility.englishHint == "Shows what was checked")
+        #expect(VerificationBadge.explainAccessibility.label == .own)
+        #expect(!VerificationBadge.explainAccessibility.isHidden)
+    }
 }

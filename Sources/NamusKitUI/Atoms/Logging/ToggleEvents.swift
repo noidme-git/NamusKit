@@ -6,9 +6,9 @@ import SwiftUI
 struct ToggleEvents {
     private let log: Log
 
-    /// Events written to `log`, under `component`'s category, such as the chip's or the symbol toggle's.
-    init(log: Log, component: LoggingComponent) {
-        self.log = log.component(component)
+    /// Events written to `log`, under `category`: the toggle style's own, such as the chip's or the symbol toggle's.
+    init(log: Log, category: String) {
+        self.log = log.component(category)
     }
 
     /// What a tap does: writes the value it turns to, then turns `isOn` over.

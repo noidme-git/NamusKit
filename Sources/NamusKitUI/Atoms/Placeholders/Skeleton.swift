@@ -23,6 +23,11 @@ import SwiftUI
 ///
 /// VoiceOver skips a block of its own. It writes nothing to the log: the view that loads the content writes its
 /// loads.
+///
+/// Don't show blocks without `skeleton(_:)` around them: alone, they tell VoiceOver nothing is loading.
+///
+/// - Made of: a shape in the palette's fill and the theme's corners.
+/// - Used by: `skeleton(_:)` containers, in an app's loading rows and cards.
 public struct SkeletonBlock: View {
     /// The shape of a block.
     public enum Kind: Sendable, Hashable, CaseIterable {
@@ -69,7 +74,34 @@ public struct SkeletonBlock: View {
             .fill(theme.palette.fill)
             .frame(width: size.width, height: size.height)
             .frame(maxWidth: size.width == nil ? .infinity : nil)
-            .accessibilityHidden(true)
+            .viewAccessibility(SkeletonAccessibility.block)
+    }
+}
+
+/// What VoiceOver hears of placeholders: a block of its own is skipped, and a view shown as placeholders is one
+/// "Loading" element in place of its parts.
+struct SkeletonAccessibility: Equatable {
+    /// A ``SkeletonBlock`` of its own: skipped, since it stands for nothing yet.
+    static let block = ViewAccessibility.hidden
+
+    /// The view's own parts: skipped while they're placeholders, and read as they are once loaded.
+    let content: ViewAccessibility
+    /// The one "Loading" element read in the view's place while it loads; nil once it's loaded.
+    let loading: ViewAccessibility?
+
+    /// What VoiceOver hears of a view that's loading, or not.
+    init(isLoading: Bool) {
+        content = ViewAccessibility(isHidden: isLoading)
+        loading = isLoading ? .reading(Self.label) : nil
+    }
+
+    /// "Loading": what VoiceOver reads for a view shown as placeholders.
+    static var label: ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
+            "Loading",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of content shown as placeholders while it loads."
+        ))
     }
 }
 
@@ -120,6 +152,12 @@ extension View {
     /// ```
     ///
     /// It writes nothing to the log: the view that loads the content writes its loads.
+    ///
+    /// Don't use it for content that may not arrive: once it's known there's none, or it failed, show that, such as
+    /// with an ``EmptyState``.
+    ///
+    /// - Made of: SwiftUI's placeholder redaction, the theme's pulse, and one "Loading" element for VoiceOver.
+    /// - Used by: an app's rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }
@@ -133,8 +171,9 @@ private struct SkeletonModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let pulse = isLoading ? theme.motion.pulse : nil
+        let accessibility = SkeletonAccessibility(isLoading: isLoading)
         let schedule = AnimationTimelineSchedule(
-            minimumInterval: Theme.MotionStyle.Pulse.frameInterval,
+            minimumInterval: Theme.MotionStyle.frameInterval,
             paused: pulse == nil
         )
         TimelineView(schedule) { context in
@@ -143,18 +182,11 @@ private struct SkeletonModifier: ViewModifier {
                 .opacity(pulse?.opacity(at: context.date) ?? 1)
         }
         .allowsHitTesting(!isLoading)
-        .accessibilityHidden(isLoading)
+        .viewAccessibility(accessibility.content)
         .overlay {
-            if isLoading {
+            if let loading = accessibility.loading {
                 Color.clear
-                    .accessibilityElement()
-                    .accessibilityLabel(
-                        Text(
-                            "Loading",
-                            bundle: #bundle,
-                            comment: "VoiceOver's reading of content shown as placeholders while it loads."
-                        )
-                    )
+                    .viewAccessibility(loading)
             }
         }
     }

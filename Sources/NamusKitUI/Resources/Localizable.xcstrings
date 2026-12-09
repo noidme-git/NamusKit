@@ -30,6 +30,35 @@
         }
       }
     },
+    "%@ away" : {
+      "comment" : "How far away someone or something is, in whole units: 3 km away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ away"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ दूर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ தொலைவில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ దూరంలో"
+          }
+        }
+      }
+    },
     "%@ off" : {
       "comment" : "A badge's discount, such as 50% off. The percent is already written as the language writes one.",
       "localizations" : {
@@ -233,6 +262,35 @@
         }
       }
     },
+    "Confirm" : {
+      "comment" : "The name of an accessibility action, offered by VoiceOver and Voice Control, that does what pressing and holding the control does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पुष्टि करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உறுதிசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిర్ధారించు"
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {
@@ -378,6 +436,35 @@
         }
       }
     },
+    "In progress" : {
+      "comment" : "VoiceOver's value for a progress ring whose task can't say how far it has gone yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जारी है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நடந்துகொண்டிருக்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జరుగుతోంది"
+          }
+        }
+      }
+    },
     "In stock" : {
       "comment" : "A product's stock: it can be bought now.",
       "localizations" : {
@@ -403,6 +490,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "స్టాక్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "Less than %@ away" : {
+      "comment" : "How far away someone or something is, under the least distance shown: Less than 1 km away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than %@ away"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ से कम दूर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@க்கும் குறைவான தொலைவில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కంటే తక్కువ దూరంలో"
           }
         }
       }
@@ -490,6 +606,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%lld కంటే ఎక్కువ"
+          }
+        }
+      }
+    },
+    "Move to bottom left" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the bottom left corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to bottom left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नीचे बाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கீழ் இடது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కింది ఎడమ మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to bottom right" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the bottom right corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to bottom right"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नीचे दाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கீழ் வலது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కింది కుడి మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to top left" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the top left corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to top left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऊपर बाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேல் இடது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పై ఎడమ మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to top right" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the top right corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to top right"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऊपर दाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேல் வலது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పై కుడి మూలకు జరుపు"
           }
         }
       }
@@ -726,6 +958,35 @@
         }
       }
     },
+    "Today" : {
+      "comment" : "A day notice in a conversation, or a list row's date, for something from today.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आज"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈరోజు"
+          }
+        }
+      }
+    },
     "Verified purchase" : {
       "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
       "localizations" : {
@@ -780,6 +1041,296 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధృవీకరించబడిన విక్రేత"
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "comment" : "A day notice in a conversation, or a list row's date, for something from yesterday.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిన్న"
+          }
+        }
+      }
+    },
+    "delivery-status.delivered" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that reached the recipient's device.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहुँच गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சென்றடைந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చేరింది"
+          }
+        }
+      }
+    },
+    "delivery-status.failed" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that failed to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नहीं भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడలేదు"
+          }
+        }
+      }
+    },
+    "delivery-status.pending" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that is still being sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा जा रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపుతోంది"
+          }
+        }
+      }
+    },
+    "delivery-status.read" : {
+      "comment" : "VoiceOver's reading of the mark beside a message the recipient has read.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पढ़ लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చదివారు"
+          }
+        }
+      }
+    },
+    "delivery-status.sent" : {
+      "comment" : "VoiceOver's reading of the mark beside a message a server or a nearby device has taken.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడింది"
+          }
+        }
+      }
+    },
+    "last seen %@" : {
+      "comment" : "A line under a person's name: when they were last around, more than a week ago. The date is already written as the language writes one, such as 4 Dec.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार %@ को देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది %@"
+          }
+        }
+      }
+    },
+    "last seen %@ at %@" : {
+      "comment" : "A line under a person's name: when they were last around, within the last week. The first value is the weekday, such as Monday; the second the time, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen %@ at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार %1$@ को %2$@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது %1$@ %2$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది %1$@ %2$@కి"
+          }
+        }
+      }
+    },
+    "last seen today at %@" : {
+      "comment" : "A line under a person's name: when they were last around, today. The time is already written as the language writes one, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen today at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार आज %@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது இன்று %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది ఈరోజు %@కి"
+          }
+        }
+      }
+    },
+    "last seen yesterday at %@" : {
+      "comment" : "A line under a person's name: when they were last around, yesterday. The time is already written as the language writes one, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen yesterday at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार कल %@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது நேற்று %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది నిన్న %@కి"
           }
         }
       }

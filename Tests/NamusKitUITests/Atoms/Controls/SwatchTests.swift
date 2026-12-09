@@ -1,4 +1,3 @@
-import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -78,27 +77,15 @@ struct SwatchTests {
         }
     }
 
-    /// The entries carried the image's identifier redacted, though the loader seam promises views never log it.
-    @Test("A pattern's load is written by how it ended, never with its image; a cancelled one writes nothing")
-    func loadEvents() {
-        let sink = InMemoryLogSink()
-        let events = SwatchEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        #expect(events.finished(.loaded(Image(systemName: "photo"))) != nil)
-        #expect(events.finished(.failed(LoaderFailure.offline)) == nil)
-        #expect(events.finished(.cancelled) == nil)
-        #expect(events.finished(.noLoader) == nil)
-        #expect(sink.entries.allSatisfy { $0.category == "ui.swatch" })
-        // Each entry is its event, and a failure the error's summary: no field names the image.
-        #expect(sink.entries.map { "\($0.level) \($0.message.prefix { $0 != " " })" } == [
-            "debug imageLoaded", "warning imageLoadFailed", "notice imageLoaderMissing"
-        ])
-        #expect(sink.entries.map { $0.message.split(separator: " ").dropFirst().map { $0.prefix { $0 != "=" } } } == [
-            [], ["error"], []
-        ])
+    @Test("The strike runs from the bottom-left corner to the top-right one, as a slash does")
+    func strikeDirection() {
+        var points: [CGPoint] = []
+        SwatchStrike().path(in: CGRect(x: 0, y: 0, width: 10, height: 10)).forEach { element in
+            switch element {
+            case .move(let point), .line(let point): points.append(point)
+            default: Issue.record("The strike is one straight line")
+            }
+        }
+        #expect(points == [CGPoint(x: 0, y: 10), CGPoint(x: 10, y: 0)])
     }
-}
-
-/// A loader's failure.
-private enum LoaderFailure: Error {
-    case offline
 }

@@ -19,8 +19,10 @@ import Foundation
 /// // rumor.author is the sender, checked against the seal's signature.
 /// ```
 ///
-/// Each layer is encrypted with NIP-44 version 2, whose 65,535-byte limit applies to the seal's JSON, so a rumor's
-/// content can be roughly 32 KB at most.
+/// Each layer is encrypted with NIP-44 version 2, within ``limits``, this kit's own. By default it seals at most
+/// 65,535 bytes a layer, which every version 2 reader opens; the outer layer holds the seal's JSON, which takes about
+/// four thirds of the rumor's, so a rumor can be roughly 40 KB. It opens layers up to 1 MiB by default, so it unwraps
+/// the larger gift wraps newer clients seal with NIP-44's six-byte length.
 public struct GiftWrapping: Sendable {
     /// How far into the past the seal's and the wrap's dates may be set, each at random; two days by default, as
     /// NIP-59 suggests.
@@ -33,14 +35,26 @@ public struct GiftWrapping: Sendable {
     /// ephemeral kind that relays pass on without keeping, if the other side unwraps that kind too.
     public var wrapKind: Event.Kind
 
+    /// How long a text each layer may be, sealed and opened: 65,535 bytes sealed and 1 MiB opened by default.
+    ///
+    /// Raise its ``ConversationKey/Limits/maximumSealedLength`` to wrap larger rumors, for recipients whose clients
+    /// open NIP-44's six-byte length.
+    public var limits: ConversationKey.Limits
+
     /// Creates a gift wrapping.
     ///
     /// - Parameters:
     ///   - dateSpread: How far into the past the outer layers' dates may be set; two days by default.
     ///   - wrapKind: The kind of the outermost layer; 1059 by default.
-    public init(dateSpread: Duration = .seconds(2 * 24 * 60 * 60), wrapKind: Event.Kind = .giftWrap) {
+    ///   - limits: How long a text each layer may be; 65,535 bytes sealed and 1 MiB opened by default.
+    public init(
+        dateSpread: Duration = .seconds(2 * 24 * 60 * 60),
+        wrapKind: Event.Kind = .giftWrap,
+        limits: ConversationKey.Limits = ConversationKey.Limits()
+    ) {
         self.dateSpread = dateSpread
         self.wrapKind = wrapKind
+        self.limits = limits
     }
 
     /// Wraps `rumor` for `recipient`: seals it with the sender's key, then wraps the seal under a new one-time key.
@@ -53,7 +67,7 @@ public struct GiftWrapping: Sendable {
     ///   - now: The current date, from which the outer layers' dates are set back.
     /// - Returns: The wrap: an event signed by a one-time key, ready to publish.
     /// - Throws: ``NostrError/authorMismatch`` if the rumor's author isn't `sender`, and
-    ///   ``NostrError/invalidPlaintextLength`` if the rumor is too large to seal.
+    ///   ``NostrError/invalidPlaintextLength`` if a layer is longer than ``limits`` lets it seal.
     public func wrap(
         _ rumor: UnsignedEvent,
         for recipient: PublicKey,
@@ -66,7 +80,7 @@ public struct GiftWrapping: Sendable {
         let seal = try UnsignedEvent(
             author: sender.publicKey,
             kind: .seal,
-            content: ConversationKey(privateKey: sender, publicKey: recipient).seal(rumorJSON),
+            content: ConversationKey(privateKey: sender, publicKey: recipient, limits: limits).seal(rumorJSON),
             createdAt: randomDate(before: now)
         ).signed(with: sender)
 
@@ -76,7 +90,7 @@ public struct GiftWrapping: Sendable {
             author: wrapKey.publicKey,
             kind: wrapKind,
             tags: [.publicKey(recipient)] + tags,
-            content: ConversationKey(privateKey: wrapKey, publicKey: recipient).seal(sealJSON),
+            content: ConversationKey(privateKey: wrapKey, publicKey: recipient, limits: limits).seal(sealJSON),
             createdAt: randomDate(before: now)
         ).signed(with: wrapKey)
     }
@@ -86,16 +100,19 @@ public struct GiftWrapping: Sendable {
     ///
     /// - Throws: ``NostrError/unexpectedKind(_:)`` when the wrap isn't of ``wrapKind`` or the seal isn't kind 13;
     ///   ``NostrError/authenticationFailed`` when it wasn't wrapped for `recipient`, or was changed;
+    ///   ``NostrError/invalidPlaintextLength`` when a layer is longer than ``limits`` lets it open;
     ///   ``NostrError/malformedEvent`` when a layer isn't an event, or the seal has tags; what
     ///   ``Event/init(parsing:)`` throws when the seal isn't authentic; and ``NostrError/senderMismatch`` when the
     ///   rumor names an author other than the seal's signer.
     public func unwrap(_ giftWrap: Event, with recipient: PrivateKey) throws(NostrError) -> UnsignedEvent {
         guard giftWrap.kind == wrapKind else { throw .unexpectedKind(giftWrap.kind) }
-        let sealJSON = try ConversationKey(privateKey: recipient, publicKey: giftWrap.author).open(giftWrap.content)
+        let sealJSON = try ConversationKey(privateKey: recipient, publicKey: giftWrap.author, limits: limits)
+            .open(giftWrap.content)
         let seal = try Event(parsing: Data(sealJSON.utf8))
         guard seal.kind == .seal else { throw .unexpectedKind(seal.kind) }
         guard seal.tags.isEmpty else { throw .malformedEvent }
-        let rumorJSON = try ConversationKey(privateKey: recipient, publicKey: seal.author).open(seal.content)
+        let rumorJSON = try ConversationKey(privateKey: recipient, publicKey: seal.author, limits: limits)
+            .open(seal.content)
         let rumor = try UnsignedEvent(parsing: Data(rumorJSON.utf8))
         guard rumor.author == seal.author else { throw .senderMismatch }
         return rumor

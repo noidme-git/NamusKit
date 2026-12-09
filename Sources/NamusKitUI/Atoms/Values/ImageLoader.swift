@@ -52,6 +52,9 @@ extension View {
     /// Until an app gives one, the views show placeholders. Apply it once, at the root of each scene, and again where a
     /// part of the app loads its images from somewhere else.
     ///
+    /// - Made of: an environment value holding the loader.
+    /// - Used by: the views below that load the images they show, through `\.imageLoader`.
+    ///
     /// - Parameter loader: The loader, made once and kept; see ``ImageLoader``.
     public func imageLoader(_ loader: any ImageLoader) -> some View {
         environment(\.imageLoader, loader)

@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the samples of the controls, layout and overlays writes, as ``duty(of:)`` asks; the gallery draws
     /// these samples with `ControlSampleView`.
-    static func controlDuty(of sample: ControlSample) -> Duty {
+    static func controlDuty(of sample: ControlSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .legibilityScrim:
             .silent(.legibilityScrim)
@@ -15,18 +15,24 @@ extension LogCoverageTests {
             .silent(.flowStack)
         case .sliderThumb:
             .silent(.sliderThumb)
-        case .sliderTrack, .slider:
-            .silent(.sliderTrack)
+        case .filledTrack, .slider:
+            .silent(.filledTrack)
         case .swatch, .swatchDisabled, .swatchPattern:
-            .writes(.swatch)
+            .silent(.swatch)
         case .symbolToggle, .symbolToggleDisabled:
             .writes(.symbolToggle)
         case .capacityGauge:
             .silent(.capacityGauge)
         case .ringGauge:
             .silent(.ringGauge)
-        case .digitBox:
-            .silent(.digitBox)
+        case .codeCharacterBox:
+            .silent(.codeCharacterBox)
+        case .segmentedRing, .segmentedRingDifferentiated:
+            .silent(.segmentedRing)
+        case .ringProgress, .ringProgressIndeterminate, .ringProgressDisabled:
+            .silent(.ringProgress)
+        case .selectionMarkToggle, .selectionMarkToggleDisabled:
+            .writes(.selectionMarkToggle)
         }
     }
 }
@@ -58,7 +64,7 @@ extension LogCoverageTests {
         let stage = Stage(toggle(isOn: false))
         stage.show(toggle(isOn: true))
         stage.show(toggle(isOn: false))
-        ToggleEvents(log: log, component: .symbolToggle).toggle(.constant(false))
+        ToggleEvents(log: log, category: SymbolToggle.category).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
@@ -66,25 +72,20 @@ extension LogCoverageTests {
         ]
     }
 
-    static func driveSwatch(_ log: Log) -> [Written] {
-        // Drawing a colour writes nothing; a pattern's load ends through the seam its task calls.
-        _ = Stage(Swatch(.color(.blue), isSelected: true, isAvailable: false).log(log))
-        let events = SwatchEvents(log: log)
-        _ = events.finished(.loaded(Image(systemName: "photo")))
-        _ = events.finished(.failed(UnavailableImage()))
-        _ = events.finished(.cancelled)
-        _ = events.finished(.noLoader)
-        return [
-            Written(.debug, "imageLoaded"),
-            Written(.warning, "imageLoadFailed error=unavailable"),
-            Written(.notice, "imageLoaderMissing")
-        ]
-    }
-
-    /// A loader's failure whose summary is one word, as an entry's field is.
-    private struct UnavailableImage: LoggableError {
-        var logDescription: String {
-            "unavailable"
+    static func driveSelectionMarkToggle(_ log: Log) -> [Written] {
+        func toggle(isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: appText) }
+                .toggleStyle(.selectionMark)
+                .log(log)
         }
+        let stage = Stage(toggle(isOn: false))
+        stage.show(toggle(isOn: true))
+        stage.show(toggle(isOn: false))
+        ToggleEvents(log: log, category: SelectionMarkToggle.category).toggle(.constant(true))
+        return [
+            Written(.debug, "changed isOn=true"),
+            Written(.debug, "changed isOn=false"),
+            Written(.info, "toggled isOn=false")
+        ]
     }
 }

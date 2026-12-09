@@ -22,14 +22,22 @@ import SwiftUI
 /// ```
 ///
 /// Given `isPresented`, the banner has a close button that sets it to `false`, and draws nothing while it's `false`;
-/// watch the binding to act when people close it. The close button is named "Close" in the kit's own strings and
-/// takes taps over at least ``HitArea/minimumSize``.
+/// watch the binding to act when people close it. The close button is the kit's borderless ``IconButton`` at the
+/// small control size, about 30 points across at the regular density and text size, so it looks, grows and answers
+/// taps as the kit's other icon buttons do: it's named "Close" in the kit's own strings and takes taps over at least
+/// ``HitArea/minimumSize``. That's the banner's one close button, not a smaller glyph in the secondary text colour.
 ///
-/// The symbol is in the tone's text colour and the words in the theme's text colour, all of which read on the tone's
-/// surface. VoiceOver reads the banner's words, then its actions and the close button.
+/// The symbol and the close button are in the tone's text colour and the words in the theme's text colour, all of
+/// which read on the tone's surface. VoiceOver reads the banner's words, then its actions and the close button.
 ///
 /// The banner writes to the log under "ui.banner": at notice when it appears, when its tone or parts change and when
 /// it goes, and at info when people close it. It writes its tone and which parts it has, never its words or symbol.
+///
+/// Don't use it for a message people must answer before going on: that's an alert.
+///
+/// - Made of: an ``Icon`` in the tone, the title and message, the actions, and an ``IconButton`` to close it, on the
+///   theme's card surface in the tone.
+/// - Used by: an app's screens, above their content.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?
@@ -140,9 +148,7 @@ public struct Banner<Actions: View>: View {
             let colors = theme.palette[tone]
             HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
                 if let systemImage {
-                    Image(systemName: systemImage)
-                        .foregroundStyle(colors.text)
-                        .accessibilityHidden(true)
+                    Icon(systemImage: systemImage, coloring: .tone(tone))
                 }
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
                     BannerWords(title: title, message: message)
@@ -153,7 +159,7 @@ public struct Banner<Actions: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let isPresented {
-                    BannerCloseButton(isPresented: isPresented, color: theme.palette.secondaryText)
+                    BannerCloseButton(isPresented: isPresented, tone: tone)
                 }
             }
             .padding(theme.spacing.medium)
@@ -161,9 +167,17 @@ public struct Banner<Actions: View>: View {
                 SurfaceRequest(role: .card, tint: tone),
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
-            .accessibilityElement(children: .contain)
+            .viewAccessibility(Self.accessibility)
             .logsShowing(summary, as: BannerEvents.self)
         }
+    }
+
+    /// What VoiceOver hears of a banner: a group whose parts keep their own elements, so its title and message are
+    /// read in turn and its actions and close button stay buttons. The group has no label of its own, which VoiceOver
+    /// would read before the title and so say the title twice. Its symbol is decoration, since the words say what it
+    /// means.
+    static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .container)
     }
 }
 
@@ -183,9 +197,12 @@ struct BannerSummary: Equatable {
 struct BannerEvents: ShowingEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.banner"
+
     /// Events written to `log`, under the banner's category.
     init(log: Log) {
-        self.log = log.component(.banner)
+        self.log = log.component(Self.category)
     }
 
     /// The banner appeared.
@@ -236,28 +253,25 @@ private struct BannerWords: View {
     }
 }
 
-/// The X that closes a banner. The banner goes in the theme's standard motion, or fades with reduced motion.
+/// The X that closes a banner: the kit's borderless ``IconButton``, small, in the banner's tone, which reads on its
+/// surface. The banner goes in the theme's standard motion, or fades with reduced motion.
 struct BannerCloseButton: View {
     let isPresented: Binding<Bool>
-    let color: Color
+    let tone: Tone
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 13
 
     var body: some View {
-        Button {
+        IconButton(
+            Text("Close", bundle: #bundle, comment: "The spoken name of the X button that closes a banner."),
+            systemImage: "xmark",
+            style: .borderless(tone),
+            role: .close
+        ) {
             Self.close(isPresented, motion: theme.motion, events: BannerEvents(log: log))
-        } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: symbolSize, weight: .semibold))
-                .foregroundStyle(color)
-                .minimumHitArea()
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(
-            Text("Close", bundle: #bundle, comment: "The spoken name of the X button that closes a banner.")
-        )
+        .controlSize(.small)
     }
 
     /// What the button does: writes that a person closed the banner to `events`, and sets `isPresented` to `false`,

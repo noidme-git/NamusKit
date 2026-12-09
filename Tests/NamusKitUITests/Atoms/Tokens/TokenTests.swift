@@ -70,7 +70,7 @@ struct CornersTests {
         let expected: SurfaceShape = switch role {
         case .background: .rectangle
         case .card, .menu: .roundedRectangle(radius: rounded.large)
-        case .field: .roundedRectangle(radius: rounded.medium)
+        case .field, .outgoingBubble, .incomingBubble: .roundedRectangle(radius: rounded.medium)
         case .sheet: .roundedRectangle(radius: rounded.extraLarge)
         case .chip, .bar, .floatingControl, .overlayOnMedia: .capsule
         }
@@ -183,9 +183,9 @@ struct MotionTests {
         }
     }
 
-    @Test("A pulse's opacity is worked out at most 30 times a second, below the display's full rate")
-    func pulseFrames() {
-        #expect(Theme.MotionStyle.Pulse.frameInterval >= 1.0 / 30)
+    @Test("What the clock moves is drawn at most 30 times a second, below the display's full rate")
+    func clockFrames() {
+        #expect(Theme.MotionStyle.frameInterval >= 1.0 / 30)
     }
 }
 
