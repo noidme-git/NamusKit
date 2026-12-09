@@ -65,6 +65,28 @@ struct PriceTests {
         #expect(Price.shownDiscount(exact) == shown)
     }
 
+    /// `Decimal(0.57)` is 0.5699999999999998976: rounded down as it is, a badge given the literal 0.57 showed 56%.
+    @Test("A fraction written as a floating-point literal shows the percent it was written as", arguments: [
+        (0.57, "0.57"),
+        (0.29, "0.29"),
+        (0.07, "0.07"),
+        (0.5, "0.5"),
+        (0.01, "0.01"),
+        (0.009, nil)
+    ])
+    func floatingPointLiteral(fraction: Double, shown: String?) throws {
+        let shown = try shown.map { try #require(Decimal(string: $0)) }
+        #expect(Price.shownDiscount(Decimal(fraction)) == shown)
+    }
+
+    @Test("Settling a fraction never lifts a real saving into the next percent")
+    func settlingKeepsRealSavings() throws {
+        // 56.99999999% off: as close under 57% as two prices in paise of up to ₹10 crore can come.
+        let price = try Self.rupees("43000000.01")
+        let original = try Self.rupees("100000000")
+        #expect(price.discountFraction(from: original) == Decimal(string: "0.56"))
+    }
+
     @Test("A currency code is kept in upper case, so its case never hides a discount")
     func currencyCodeCase() {
         var price = Price(amount: 499, currencyCode: "inr")

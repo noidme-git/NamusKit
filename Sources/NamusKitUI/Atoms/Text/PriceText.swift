@@ -1,0 +1,165 @@
+import SwiftUI
+
+/// The amount to pay, in the person's locale, with the unit price after it when there's one: "₹1,00,000",
+/// "₹249 ₹99/100 g". An amount of zero reads "Free".
+///
+/// The amount is formatted, never worked out: the view shows the ``Price`` it's given, grouped and with the currency
+/// symbol of the environment's locale, so ₹100000 reads "₹1,00,000" in India. A whole amount shows no minor units
+/// (₹499, $5) and any other shows them all (₹499.50), so a price is never rounded. VoiceOver reads the currency's
+/// full name, such as "499 Indian rupees". The view only draws, and writes nothing to the log.
+///
+/// ```swift
+/// PriceText(product.price)
+/// PriceText(product.price, emphasis: .prominent)
+/// PriceText(pack.price, unitPrice: PriceText.UnitPrice(pack.pricePer100Grams, per: Text("100 g")))
+/// ```
+public struct PriceText: View {
+    /// How much a price stands out.
+    public enum Emphasis: Sendable, Hashable, CaseIterable {
+        /// As a price in a list, a row or a card: ``TextRole/price``.
+        case regular
+        /// As the main price on a product's page or a summary: the title's size and weight, digits of one width.
+        case prominent
+
+        /// The role the amount is drawn in.
+        var role: TextRole {
+            switch self {
+            case .regular: .price
+            case .prominent: .title
+            }
+        }
+    }
+
+    /// The price of one unit of what's sold, such as ₹99 for 100 g, shown after the amount to pay so people can
+    /// compare packs of different sizes.
+    public struct UnitPrice: Sendable, Equatable {
+        /// The price of one unit.
+        public var price: Price
+        /// The unit, in the app's words, such as "100 g", "1 kg" or "wash".
+        public var unit: Text
+
+        /// Creates a unit price.
+        ///
+        /// - Parameters:
+        ///   - price: The price of one unit.
+        ///   - unit: The unit, in the app's words, such as "100 g"; a measurement can be formatted for the locale
+        ///     with `Text(measurement, format: .measurement(width: .abbreviated))`.
+        public init(_ price: Price, per unit: Text) {
+            self.price = price
+            self.unit = unit
+        }
+    }
+
+    private let price: Price
+    private let emphasis: Emphasis
+    private let unitPrice: UnitPrice?
+
+    /// Creates the text of a price.
+    ///
+    /// - Parameters:
+    ///   - price: What to pay.
+    ///   - emphasis: How much the price stands out; regular by default.
+    ///   - unitPrice: The price of one unit, shown after it; none by default.
+    public init(_ price: Price, emphasis: Emphasis = .regular, unitPrice: UnitPrice? = nil) {
+        self.price = price
+        self.emphasis = emphasis
+        self.unitPrice = unitPrice
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The price.
+    public var body: some View {
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall))
+        layout {
+            amount
+            if let unitPrice {
+                PriceFormat.unitPriceText(unitPrice)
+                    .textRole(.secondary)
+                    .accessibilityLabel(PriceFormat.spokenUnitPrice(unitPrice))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var amount: some View {
+        if PriceFormat.isFree(price) {
+            PriceFormat.free
+                .foregroundStyle(theme.palette.success.text)
+                .textRole(emphasis.role)
+        } else {
+            Text(price.amount, format: PriceFormat.shownStyle(for: price))
+                .monospacedDigit()
+                .textRole(emphasis.role)
+                .accessibilityLabel(Text(price.amount, format: PriceFormat.spokenStyle(for: price)))
+        }
+    }
+}
+
+/// How the kit writes an amount of money: the one owner of the rule, for every view that shows a ``Price``.
+enum PriceFormat {
+    /// The style an amount is shown in: the currency's symbol, grouped as the locale groups numbers, with no minor
+    /// units for a whole amount and all of them otherwise. SwiftUI gives it the environment's locale.
+    static func shownStyle(for price: Price) -> Decimal.FormatStyle.Currency {
+        let style = Decimal.FormatStyle.Currency(code: price.currencyCode)
+        return isWhole(price.amount) ? style.precision(.fractionLength(0)) : style
+    }
+
+    /// The style VoiceOver reads an amount in: the same digits, with the currency's full name, such as
+    /// "499 Indian rupees".
+    static func spokenStyle(for price: Price) -> Decimal.FormatStyle.Currency {
+        shownStyle(for: price).presentation(.fullName)
+    }
+
+    /// Whether `price` costs nothing, and reads "Free".
+    static func isFree(_ price: Price) -> Bool {
+        price.amount == 0
+    }
+
+    /// Whether `amount` has no fractional part.
+    static func isWhole(_ amount: Decimal) -> Bool {
+        var exact = amount
+        var whole = Decimal()
+        NSDecimalRound(&whole, &exact, 0, .down)
+        return whole == amount
+    }
+
+    /// "Free", for an amount of zero.
+    static var free: Text {
+        Text("Free", bundle: #bundle, comment: "A price of zero: what costs nothing.")
+    }
+
+    /// "₹99/100 g": a unit price as it's shown.
+    static func unitPriceText(_ unitPrice: PriceText.UnitPrice) -> Text {
+        Text(
+            "\(unitPrice.price.amount, format: shownStyle(for: unitPrice.price))/\(unitPrice.unit)",
+            bundle: #bundle,
+            comment: "A unit price shown after a price: one unit's price, a slash, then the unit: ₹99/100 g."
+        )
+    }
+
+    /// "99 Indian rupees per 100 g": a unit price as VoiceOver reads it.
+    static func spokenUnitPrice(_ unitPrice: PriceText.UnitPrice) -> Text {
+        Text(
+            "\(unitPrice.price.amount, format: spokenStyle(for: unitPrice.price)) per \(unitPrice.unit)",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g."
+        )
+    }
+}
+
+#Preview {
+    EveryThemePreview {
+        VStack(alignment: .leading) {
+            PriceText(Price(amount: 100_000, currencyCode: "INR"))
+            PriceText(Price(amount: Decimal(49_950) / 100, currencyCode: "INR"), emphasis: .prominent)
+            PriceText(Price(amount: 0, currencyCode: "INR"))
+            PriceText(
+                Price(amount: 249, currencyCode: "INR"),
+                unitPrice: PriceText.UnitPrice(Price(amount: 99, currencyCode: "INR"), per: Text(verbatim: "100 g"))
+            )
+        }
+    }
+}

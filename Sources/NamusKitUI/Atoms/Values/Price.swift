@@ -58,13 +58,24 @@ public struct Price: Sendable, Hashable {
 
     /// The discount a badge shows for an exact `fraction`: rounded down to a whole percent, and nil under 1% or above
     /// 100%. The one owner of that rule, for ``discountFraction(from:)`` and the views that show a discount.
+    ///
+    /// The fraction is first settled to ``settledPlaces`` decimal places, which takes away the error a floating-point
+    /// literal brings into a `Decimal` (`0.57` arrives as 0.5699999999999998976, which would show as 56%). Two prices
+    /// in a currency's minor units can't make a saving that close below a whole percent, so settling never lifts a
+    /// real saving into the next percent.
     static func shownDiscount(_ fraction: Decimal) -> Decimal? {
         guard fraction <= 1 else { return nil }
         var exact = fraction
+        var settled = Decimal()
+        NSDecimalRound(&settled, &exact, settledPlaces, .plain)
         var wholePercents = Decimal()
-        NSDecimalRound(&wholePercents, &exact, 2, .down)
+        NSDecimalRound(&wholePercents, &settled, 2, .down)
         return wholePercents >= onePercent ? wholePercents : nil
     }
+
+    /// The decimal places a discount's fraction is settled to before it's rounded down: far finer than any saving
+    /// between real prices, far coarser than a `Double`'s error.
+    static let settledPlaces = 12
 
     /// 0.01, exactly.
     private static let onePercent = Decimal(sign: .plus, exponent: -2, significand: 1)

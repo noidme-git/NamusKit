@@ -4,18 +4,20 @@ import SwiftUI
 /// where the theme's controls are.
 ///
 /// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
-/// The badge is drawn in its tone's fill, or in neutral colours where `badgeProminence` is decreased (for example,
-/// a muted conversation).
+/// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. The badge is drawn in its
+/// tone's fill, or in neutral colours where `badgeProminence` is decreased (for example, a muted conversation).
 ///
 /// ```swift
 /// Badge(count: unread)
 /// Badge("New", tone: .success)
+/// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
 /// ```
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)
         case label(Text)
+        case discount(percent: Int?)
     }
 
     private let content: Content
@@ -29,6 +31,20 @@ public struct Badge: View {
     ///   - tone: The tone the badge is drawn in.
     public init(count: Int, maximum: Int = 99, tone: Tone = .accent) {
         content = .count(BadgeCount(count: count, maximum: maximum))
+        self.tone = tone
+    }
+
+    /// Creates a badge with a discount, such as "50% off": rounded down to a whole percent, so it never promises more
+    /// than the saving, and showing nothing under 1% or above 100%, or for nil.
+    ///
+    /// Pass ``Price/discountFraction(from:)``, which gives nil when there's no discount to show. To say a discount
+    /// another way, such as "Flat ₹100 off", give the badge your own words instead.
+    ///
+    /// - Parameters:
+    ///   - discount: The saving as a fraction of the price before it: 0.5 is "50% off".
+    ///   - tone: The tone the badge is drawn in; success by default.
+    public init(discount: Decimal?, tone: Tone = .success) {
+        content = .discount(percent: Self.discountPercent(discount))
         self.tone = tone
     }
 
@@ -68,7 +84,37 @@ public struct Badge: View {
                 .accessibilityLabel(Self.spokenOverflow(maximum))
         case .label(let label):
             capsule(label)
+        case .discount(percent: nil):
+            EmptyView()
+        case .discount(percent: let percent?):
+            capsule(Self.discount(percent))
+                .accessibilityLabel(Self.spokenDiscount(percent))
         }
+    }
+
+    /// The whole percent a discount badge shows for `fraction`, by ``Price``'s one rule: rounded down, and nil under
+    /// 1%, above 100% or for no fraction.
+    nonisolated static func discountPercent(_ fraction: Decimal?) -> Int? {
+        guard let fraction, let shown = Price.shownDiscount(fraction) else { return nil }
+        return NSDecimalNumber(decimal: shown * 100).intValue
+    }
+
+    /// "50% off": a discount, with the percent written as the locale writes one.
+    private static func discount(_ percent: Int) -> Text {
+        Text(
+            "\(Decimal(percent) / 100, format: .percent) off",
+            bundle: #bundle,
+            comment: "A badge's discount, such as 50% off. The percent is already written as the language writes one."
+        )
+    }
+
+    /// "50 percent off": the same for VoiceOver.
+    private static func spokenDiscount(_ percent: Int) -> Text {
+        Text(
+            "\(percent) percent off",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of a badge's discount, such as 50 percent off."
+        )
     }
 
     /// "99+": the largest count the badge shows, with a plus sign.
@@ -116,6 +162,18 @@ enum BadgeCount: Hashable {
             self = .overflow(maximum: maximum)
         } else {
             self = .exact(count)
+        }
+    }
+}
+
+#Preview {
+    EveryThemePreview {
+        HStack {
+            Badge(count: 7)
+            Badge(count: 1_000)
+            Badge(discount: Decimal(string: "0.5"))
+            Badge(discount: Decimal(string: "0.339"), tone: .danger)
+            Badge(count: 3).badgeProminence(.decreased)
         }
     }
 }
