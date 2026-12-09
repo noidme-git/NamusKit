@@ -85,7 +85,20 @@ extension View {
 /// toggle or a chip toggle: no chrome of its own, taps over the minimum area, and a dimmed press that doesn't settle.
 struct MarkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        MarkButtonChrome(configuration: configuration)
+    }
+}
+
+/// A mark button's label, its press, and the theme's focus ring around it in the small controls' corners.
+private struct MarkButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
         configuration.label
+            .focusRing(isFocused: isFocused, in: theme.corners.smallControl)
             .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
@@ -115,6 +128,7 @@ struct SolidButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
@@ -130,6 +144,7 @@ struct SolidButtonChrome: View {
             .padding(.horizontal, metrics.horizontalPadding(in: shape))
             .background(colors.fill ?? .clear, in: shape)
             .controlEdge(in: shape)
+            .focusRing(isFocused: isFocused, in: shape)
             .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed)
     }
@@ -147,6 +162,7 @@ struct FloatingButtonChrome: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
@@ -166,6 +182,7 @@ struct FloatingButtonChrome: View {
                 ),
                 in: shape
             )
+            .focusRing(isFocused: isFocused, in: shape)
             .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
     }

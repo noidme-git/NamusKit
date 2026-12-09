@@ -551,6 +551,35 @@
         }
       }
     },
+    "Dismiss" : {
+      "comment" : "Another name Voice Control answers to for the X button that closes a banner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हटाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அகற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తీసివేయి"
+          }
+        }
+      }
+    },
     "Email verified" : {
       "comment" : "A verification badge's words: the person's email address was checked.",
       "localizations" : {

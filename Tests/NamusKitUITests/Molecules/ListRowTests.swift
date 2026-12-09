@@ -23,7 +23,8 @@ struct ListRowAccessibilityTests {
         })
         #expect(withIcon.contains(Icon(muted, systemImage: "bell.slash").accessibility))
         #expect(!Icon(muted, systemImage: "bell.slash").accessibility.isHidden)
-        #expect(!withIcon.contains(where: \.isHidden), "nothing the row holds is hidden")
+        let hidden = withIcon.filter(\.isHidden)
+        #expect(hidden.isEmpty, "nothing the row holds is hidden")
     }
 
     @Test("An avatar outside a row reads its name; inside one, or without a name, VoiceOver skips it")
