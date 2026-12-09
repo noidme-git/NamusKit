@@ -121,6 +121,14 @@ extension Theme {
             return isInteractive || role.isInteractive ? max(width, interactive) : width
         }
 
+        /// How wide a mark is drawn where its width, not only its colour, tells two states apart, as a segmented
+        /// ring's new and seen arcs do with Differentiate Without Color: the ``emphasized`` edge, at least thick,
+        /// where it's `isMarked`, and a hairline where it isn't. The two are at least a point apart on any screen,
+        /// where the emphasized edge at its thinnest is half a point from a hairline at 2x.
+        func stateWidth(isMarked: Bool) -> BorderWidth {
+            isMarked ? max(emphasized, .thick) : .hairline
+        }
+
         /// These edges as they are drawn with `settings`.
         func resolved(for settings: AccessibilityPreferences) -> Borders {
             var borders = self
