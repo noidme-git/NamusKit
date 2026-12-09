@@ -2,9 +2,10 @@
 /// couldn't be sent, an edit that couldn't be saved, history that couldn't be read.
 ///
 /// A ``ConversationModel`` keeps its latest failure in ``ConversationModel/failure`` until the screen dismisses it.
-/// The error says why: NamusKitMessaging's `MessagingError` for a message too large to send or one that can't be
-/// changed any more, and the service's own errors otherwise. Its description may hold details that aren't for the
-/// person to read; word the message from the operation and the error's case.
+/// The error says why: a ``ConversationError`` when the model turned the action down itself, as for an edit whose
+/// window closed while the person typed; otherwise what the service threw, such as NamusKitMessaging's
+/// `MessagingError` for a message too large to send. Its description may hold details that aren't for the person to
+/// read; word the message from the operation and the error's case.
 public struct ConversationFailure: Sendable, Identifiable, Equatable {
     /// What didn't happen.
     public enum Operation: Sendable, Hashable, CaseIterable {

@@ -6,7 +6,7 @@ import NamusKitUI
 import Testing
 
 /// Reacting, retrying, deleting and removing go through the service as each message allows, and what isn't allowed
-/// any more leaves a failure in the messaging kit's words.
+/// leaves a failure that says which action was turned down.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct ConversationModelActionsTests {
@@ -83,7 +83,7 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.expired))])
         await model.react(to: id("a"), with: "👍")
         #expect(model.failure?.operation == .react)
-        #expect(model.failure?.error as? MessagingError == .notEditable)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.react))
         #expect(await service.calls.allSatisfy { if case .react = $0 { false } else { true } })
     }
 
@@ -101,7 +101,7 @@ struct ConversationModelActionsTests {
         let (model, _) = await open([])
         await model.react(to: id("gone"), with: "👍")
         #expect(model.failure?.operation == .react)
-        #expect(model.failure?.error as? MessagingError == .messageNotFound)
+        #expect(model.failure?.error as? ConversationError == .messageNotShown)
     }
 
     // MARK: Retry, delete, remove
@@ -121,6 +121,7 @@ struct ConversationModelActionsTests {
         await model.retry(id("a"))
         #expect(await service.calls.allSatisfy { if case .resend = $0 { false } else { true } })
         #expect(model.failure?.operation == .retry)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.retry))
     }
 
     @Test("A retry that fails leaves a failure")
@@ -147,7 +148,7 @@ struct ConversationModelActionsTests {
         let (model, service) = await open([incoming("Theirs", id: "a", at: 1, isRead: true)])
         await model.delete(id("a"))
         #expect(model.failure?.operation == .delete)
-        #expect(model.failure?.error as? MessagingError == .notEditable)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.delete))
         #expect(await service.calls.allSatisfy { if case .delete = $0 { false } else { true } })
     }
 

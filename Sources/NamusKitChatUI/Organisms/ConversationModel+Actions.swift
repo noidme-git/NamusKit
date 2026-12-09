@@ -72,12 +72,23 @@ extension ConversationModel {
 
     // MARK: Sending
 
+    /// Whether the composer can send now: the conversation is open and takes messages from the person, so not while
+    /// it's a request they haven't accepted, unless the ``MessageActionPolicy`` allows answering requests.
+    ///
+    /// Bind the composer's send controls to it; it doesn't look at the draft. A send while it's false sends nothing,
+    /// and in a request leaves a ``failure``.
+    public var canSend: Bool {
+        guard phase == .ready, let conversation else { return false }
+        return actionPolicy.allowsSending(in: conversation)
+    }
+
     /// Sends the draft, with white space and line breaks at its ends trimmed: as a reply when replying, and as the
     /// message's new words when editing.
     ///
     /// The composer empties at once. If the message can't be sent, the draft and the reply come back, unless the
     /// person has started typing something else, and ``failure`` says why. An empty draft sends nothing, and the
-    /// unread line goes once the person sends.
+    /// unread line goes once the person sends. If the edit is turned down, as when its window closed while the person
+    /// typed, the composer keeps the new words and goes on editing, with a ``failure``.
     public func send() async {
         if case .edit(let id, _) = composerMode {
             await saveEdit(of: id)
@@ -103,8 +114,9 @@ extension ConversationModel {
             log.warning("Not open: nothing sent")
             return
         }
-        guard !conversation.isRequest else {
+        guard actionPolicy.allowsSending(in: conversation) else {
             log.warning("Conversation \(redacted: conversationID) is a request: accept it before sending")
+            report(.send, ConversationError.requestNotAccepted)
             return
         }
         guard !body.isEmpty else {
@@ -150,7 +162,7 @@ extension ConversationModel {
             return
         }
         guard let original = allowedMessage(id, for: .edit, operation: .edit) else {
-            endReplyOrEdit()
+            // Still editing, so the new words stay in the composer; cancelling gives back the draft from before.
             return
         }
         endReplyOrEdit()
@@ -231,9 +243,9 @@ extension ConversationModel {
     }
 
     /// The message shown with `id` when the policy allows `action` on it now; otherwise nil, after a warning, and,
-    /// for an `operation` the person was told would happen, a failure in NamusKitMessaging's words:
-    /// `messageNotFound` for a message no longer shown, and `notEditable` for one that no longer allows it, as when
-    /// its edit window closed while the menu was open.
+    /// for an `operation` the person was told would happen, a ``ConversationError`` failure: `messageNotShown` for a
+    /// message no longer shown, and `notAllowed(action)` for one that doesn't allow it, as when its edit window closed
+    /// while the menu was open.
     private func allowedMessage(
         _ id: Message.ID,
         for action: MessageAction,
@@ -246,14 +258,14 @@ extension ConversationModel {
         guard let message = message(id) else {
             log.warning("Message \(redacted: id): turned down \(public: action.logName), it isn't shown")
             if let operation {
-                report(operation, MessagingError.messageNotFound)
+                report(operation, ConversationError.messageNotShown)
             }
             return nil
         }
         guard actionPolicy.allows(action, for: message, in: conversation, at: now()) else {
             log.warning("Message \(redacted: id): turned down \(public: action.logName), it doesn't allow it now")
             if let operation {
-                report(operation, MessagingError.notEditable)
+                report(operation, ConversationError.notAllowed(action))
             }
             return nil
         }

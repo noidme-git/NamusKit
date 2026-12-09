@@ -16,7 +16,7 @@ views take, and carries out what they ask.
   `ReactionSummary.summaries(of:isYours:)`.
 - **Policies.** A ``RunPolicy`` says when messages from one author run together, and a ``MessageActionPolicy`` which
   ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, deletion for everyone
-  of the person's own, nothing that would answer a stranger in a request.
+  of the person's own, and nothing that would answer a stranger in a request, unless the app allows it.
 - **The model.** A ``ConversationModel`` reads the conversation through a ``ConversationService``, pages older
   messages, follows changes, keeps the composer's draft, reply and edit, sends, retries, reacts, deletes, marks read,
   and shows who's typing, timing them out on an injected clock.
@@ -87,9 +87,9 @@ struct ConversationScreen: View {
 ```
 
 As messages come into view, call ``ConversationModel/markRead(through:)``; as the person scrolls to the top,
-``ConversationModel/loadOlderMessages()``. Bind the composer to ``ConversationModel/draft`` and send with
-``ConversationModel/send()``. When the app's transport hears someone typing, pass it to
-``ConversationModel/updateComposing(_:by:)``.
+``ConversationModel/loadOlderMessages()``. Bind the composer to ``ConversationModel/draft``, enable its send button
+by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``. When the app's transport hears someone
+typing, pass it to ``ConversationModel/updateComposing(_:by:)``.
 
 ## Topics
 
@@ -99,6 +99,7 @@ As messages come into view, call ``ConversationModel/markRead(through:)``; as th
 - ``ConversationService``
 - ``MessengerConversationService``
 - ``ConversationFailure``
+- ``ConversationError``
 
 ### What the app knows
 

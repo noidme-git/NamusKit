@@ -49,6 +49,7 @@ enum LogCoverage {
         "ComposerMode": "A value: the model logs a reply or an edit as it starts, ends or is saved.",
         "ComposingAuthor": "A value: the model logs who starts and stops composing, redacted.",
         "ConversationFailure": "A value: the model logs each failure, by the error's case, as it keeps it.",
+        "ConversationError": "An error: the model logs each refusal as a warning, naming the action, as it reports it.",
         "MessageAction": "A value: the model logs an action it carries out, or turns down.",
         "RunPolicy": "Pure value code that decides runs while the timeline is laid out; nothing to recover from.",
         "MessageActionPolicy": "Pure value code: the model logs what it allows, and every action it turns down."

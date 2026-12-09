@@ -10,8 +10,9 @@ import NamusKitUI
 ///   since it was sent lasts, when it has words; info; retry, once it failed; and delete for everyone, while the
 ///   ``deletionWindow`` lasts.
 /// - **A deleted message**: remove from this device, and nothing else.
-/// - **In a request**, a conversation someone the person doesn't know started: copy, forward and remove only. Replying
-///   or reacting would tell the stranger this identity is in use before the person accepts them.
+/// - **In a request**, a conversation someone the person doesn't know started: copy, forward and remove only, and no
+///   sending, unless ``allowsAnsweringRequests``. Replying, reacting or sending would tell the stranger this identity
+///   is in use before the person accepts them.
 ///
 /// ```swift
 /// let policy = MessageActionPolicy(editWindow: .seconds(15 * 60), deletionWindow: .seconds(48 * 60 * 60))
@@ -22,6 +23,9 @@ public struct MessageActionPolicy: Sendable, Hashable {
     public var editWindow: Duration?
     /// How long after sending a message the person may delete it for everyone, or nil, the default, for no limit.
     public var deletionWindow: Duration?
+    /// Whether the person may answer a request before accepting it, by sending, replying or reacting, as in an app
+    /// where anyone may write to anyone; false by default.
+    public var allowsAnsweringRequests: Bool
 
     /// Creates a policy.
     ///
@@ -30,9 +34,21 @@ public struct MessageActionPolicy: Sendable, Hashable {
     ///     default.
     ///   - deletionWindow: How long after sending a message the person may delete it for everyone, or nil, the
     ///     default, for no limit.
-    public init(editWindow: Duration? = .seconds(15 * 60), deletionWindow: Duration? = nil) {
+    ///   - allowsAnsweringRequests: Whether the person may answer a request before accepting it; false by default.
+    public init(
+        editWindow: Duration? = .seconds(15 * 60),
+        deletionWindow: Duration? = nil,
+        allowsAnsweringRequests: Bool = false
+    ) {
         self.editWindow = editWindow
         self.deletionWindow = deletionWindow
+        self.allowsAnsweringRequests = allowsAnsweringRequests
+    }
+
+    /// Whether the person may send messages in `conversation`: in any conversation but a request they haven't
+    /// accepted, unless the policy ``allowsAnsweringRequests``.
+    public func allowsSending(in conversation: Conversation) -> Bool {
+        !conversation.isRequest || allowsAnsweringRequests
     }
 
     /// The actions `message` allows at `date`, in the order a menu lists them.
@@ -61,7 +77,7 @@ public struct MessageActionPolicy: Sendable, Hashable {
     ) -> Bool {
         if action == .remove { return true }
         guard !message.isDeleted else { return false }
-        if conversation.isRequest {
+        if !allowsSending(in: conversation) {
             return (action == .copy || action == .forward) && Self.allowsAnyone(action, for: message)
         }
         if message.direction == .outgoing, let own = ownAction(action, for: message, at: date) {

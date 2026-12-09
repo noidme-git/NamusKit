@@ -86,15 +86,44 @@ struct ConversationModelComposerTests {
         #expect(model.composerMode == .newMessage)
     }
 
-    @Test("Nothing is sent in a request, before the person accepts it")
+    @Test("Nothing is sent in a request, before the person accepts it, and a failure says why")
     func requestRefusesSending() async {
         let request = Conversation(with: asha.publicIdentity, isRequest: true)
         let service = ScriptedConversationService(conversation: request)
         let model = await openModel(service)
+        #expect(!model.canSend)
         model.draft = "Hello?"
         await model.send()
         #expect(model.draft == "Hello?")
         #expect(await service.calls.allSatisfy { if case .send = $0 { false } else { true } })
+        #expect(model.failure?.operation == .send)
+        #expect(model.failure?.error as? ConversationError == .requestNotAccepted)
+    }
+
+    @Test("A policy that allows answering requests sends in one")
+    func requestAnswered() async {
+        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let service = ScriptedConversationService(conversation: request)
+        let model = makeModel(service, actionPolicy: MessageActionPolicy(allowsAnsweringRequests: true))
+        await model.start()
+        #expect(model.canSend)
+        model.draft = "Hello"
+        await model.send()
+        #expect(await service.calls.contains(.send(text: "Hello", attachmentCount: 0, inReplyTo: nil)))
+    }
+
+    @Test("The composer can send once the conversation is open, and once a request is accepted")
+    func canSend() async {
+        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        let service = ScriptedConversationService(conversation: request)
+        let model = makeModel(service)
+        #expect(!model.canSend)
+        await model.start()
+        #expect(!model.canSend)
+        await service.save(chat)
+        #expect(await eventually { model.canSend })
+        model.stop()
+        #expect(!model.canSend)
     }
 
     @Test("Nothing is sent before the model opens")
@@ -234,7 +263,7 @@ struct ConversationModelComposerTests {
         #expect(model.draft.isEmpty)
     }
 
-    @Test("An edit window that closes while editing leaves a failure, and the draft from before")
+    @Test("An edit window that closes while editing leaves a failure, and keeps the new words, still editing")
     func editWindowCloses() async {
         let clock = ManualClock(startDate: at(950))
         let service = ScriptedConversationService(messages: [outgoing("Words", id: "a", at: 900)])
@@ -246,9 +275,13 @@ struct ConversationModelComposerTests {
         clock.adjustDate(by: .seconds(15 * 60 + 1 - 50))
         await model.send()
         #expect(model.failure?.operation == .edit)
-        #expect(model.failure?.error as? MessagingError == .notEditable)
-        #expect(model.composerMode == .newMessage)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.edit))
+        #expect(model.composerMode.messageID == id("a"))
+        #expect(model.draft == "Too late")
+        #expect(await service.calls.allSatisfy { if case .edit = $0 { false } else { true } })
+        model.cancelReplyOrEdit()
         #expect(model.draft == "Before")
+        #expect(model.composerMode == .newMessage)
     }
 
     @Test("An edit that can't be saved comes back to the composer, with a failure")

@@ -104,6 +104,16 @@ struct MessageActionPolicyTests {
         let request = Conversation(with: asha.publicIdentity, isRequest: true)
         #expect(policy.actions(for: incoming("Hi"), in: request, at: at(0)) == [.copy, .forward, .remove])
         #expect(policy.actions(for: incoming("", attachments: [photo]), in: request, at: at(0)) == [.forward, .remove])
+        #expect(!policy.allowsSending(in: request))
+        #expect(policy.allowsSending(in: chat))
+    }
+
+    @Test("A policy that allows answering requests treats a request as any conversation")
+    func answeringRequests() {
+        let open = MessageActionPolicy(allowsAnsweringRequests: true)
+        let request = Conversation(with: asha.publicIdentity, isRequest: true)
+        #expect(open.allowsSending(in: request))
+        #expect(open.actions(for: incoming("Hi"), in: request, at: at(0)) == [.reply, .react, .copy, .forward, .remove])
     }
 
     @Test("The actions come in the order a menu lists them")
