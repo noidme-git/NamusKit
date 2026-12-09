@@ -17,6 +17,15 @@ extension LogCoverageTests {
             #expect(category.wholeMatch(of: /mesh(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
         }
     }
+
+    @Test("Every branch no test drives still logs, as the sources say")
+    func everyUndrivenBranchIsStillInTheSources() throws {
+        let sources = try PublicTypes.sourceText(ofKit: "NamusKitMesh")
+        for (fragment, reason) in LogCoverage.undriven {
+            #expect(sources.contains(fragment), "No longer in the sources: \(fragment)")
+            #expect(reason.isEmpty == false, "\(fragment) has no reason")
+        }
+    }
 }
 
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
@@ -34,27 +43,12 @@ enum LogCoverage {
         "InMemoryRadio": "A stand-in for tests and previews: fakes don't log."
     ]
 
-    /// Branches that log but that no test here brings about. The Bluetooth radio's need Core Bluetooth and a device
-    /// in range. A failed write and a writer stopped by a closing link race the radio's own task. A full queue, relays
-    /// dropped to make room, more relays or held messages than the node keeps, a relay left to others by chance, an
-    /// older announce and a peer left out for its neighbour's share are driven by the node's own tests of those limits
-    /// and choices, which run without a log. Signing fails only with a broken key, and a link leads back to this device
-    /// or carries its own announce only when the radio links the device to itself.
-    static let undriven = [
-        "mesh.bluetooth: every entry",
-        "mesh: A write to <link> failed",
-        "mesh: Stopped writing to <link>",
-        "mesh: The queue on <link> is full: turned away a frame of this device's own",
-        "mesh: Dropped relays waiting on <link>, to make room for a more urgent frame",
-        "mesh: Dropped a relay: <count> wait already",
-        "mesh: Dropped a relay on <count> full link(s)",
-        "mesh: Dropped the oldest held message: more than <count> were held",
-        "mesh: Left a relay to the other <count> neighbours, by chance",
-        "mesh: Dropped an announce from <peer> older than the last one taken",
-        "mesh: Left out a peer: its neighbour holds its share of the peers known",
-        "mesh: Couldn't answer a link's challenge",
-        "mesh: Couldn't sign an announce",
-        "mesh: <link> leads back to this device",
-        "mesh: Dropped this device's own announce, under an earlier peer ID"
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason.
+    static let undriven: [String: String] = [
+        #"log.category = "mesh.bluetooth""#: "Every Bluetooth radio entry needs Core Bluetooth and a device in range.",
+        #"A write to \(redacted: link) failed"#: "A write fails only on a radio whose link drops while it writes.",
+        #"Stopped writing to \(redacted: link)"#: "A writer stops so only when its link closes as it writes.",
+        #"Couldn't answer a link's challenge"#: "Answering signs with the device's key, which fails only when broken.",
+        #"Couldn't sign an announce"#: "Signing fails only with a broken key."
     ]
 }

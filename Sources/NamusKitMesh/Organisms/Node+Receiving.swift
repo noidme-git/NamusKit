@@ -15,8 +15,17 @@ extension Node {
                 receiveFrame(bytes, over: link, at: now)
             }
         case nil:
-            log.warning("Dropped a datagram that doesn't parse, from \(redacted: link)")
+            reject("Dropped a datagram that doesn't parse, from \(redacted: link)", from: link)
         }
+    }
+
+    /// Logs a frame from `link` that failed its checks, without letting a device in range fill the log: the first
+    /// since the last report is a warning, and the rest are debug lines, counted for the report the next announce
+    /// brings (see ``reportRejectedFrames()``).
+    mutating func reject(_ message: @autoclosure () -> LogMessage, from link: Mesh.LinkID) {
+        let count = rejectedFrames[link, default: 0] + 1
+        rejectedFrames[link] = count
+        log.write(message(), at: count == 1 ? .warning : .debug)
     }
 
     /// Takes a whole frame: a challenge or proof for the link, or a packet.
@@ -35,8 +44,16 @@ extension Node {
 
     /// Answers the first challenge that comes over a link with this device's proof.
     mutating func answerChallenge(_ bytes: Data, over link: Mesh.LinkID) {
-        guard let challenge = LinkChallenge(decoding: bytes), links[link]?.hasAnsweredChallenge == false else {
-            log.debug("Ignored a challenge on \(redacted: link): it's answered already, or doesn't parse")
+        guard let current = links[link] else {
+            log.debug("Ignored a challenge on \(redacted: link), which isn't open")
+            return
+        }
+        guard let challenge = LinkChallenge(decoding: bytes) else {
+            reject("Dropped a challenge that doesn't parse, from \(redacted: link)", from: link)
+            return
+        }
+        guard !current.hasAnsweredChallenge else {
+            log.debug("Ignored a challenge on \(redacted: link): it's answered already")
             return
         }
         links[link]?.hasAnsweredChallenge = true
@@ -51,10 +68,20 @@ extension Node {
 
     /// Ties a link to the identity that answered the challenge sent on it.
     mutating func checkProof(_ bytes: Data, over link: Mesh.LinkID) {
-        guard let current = links[link], current.peer == nil,
-              let proof = LinkProof(decoding: bytes), proof.answers(current.challenge)
-        else {
-            log.warning("Dropped a link proof on \(redacted: link) that doesn't answer its challenge")
+        guard let current = links[link] else {
+            log.debug("Ignored a link proof on \(redacted: link), which isn't open")
+            return
+        }
+        guard current.peer == nil else {
+            log.debug("Ignored a link proof on \(redacted: link): the link has proved where it leads already")
+            return
+        }
+        guard let proof = LinkProof(decoding: bytes) else {
+            reject("Dropped a link proof that doesn't parse, from \(redacted: link)", from: link)
+            return
+        }
+        guard proof.answers(current.challenge) else {
+            reject("Dropped a link proof on \(redacted: link) that doesn't answer its challenge", from: link)
             return
         }
         let peer = proof.identity.fingerprint
@@ -71,7 +98,7 @@ extension Node {
 
     mutating func receivePacket(_ bytes: Data, over link: Mesh.LinkID, at now: Moment) {
         guard bytes.count <= policy.maximumPacketLength, var packet = Packet(decoding: bytes) else {
-            log.warning("Dropped a packet that doesn't parse, from \(redacted: link)")
+            reject("Dropped a packet that doesn't parse, from \(redacted: link)", from: link)
             return
         }
         guard !isOwn(packet.sender, at: now) else {
@@ -120,7 +147,7 @@ extension Node {
               content.peerID == packet.sender,
               packet.isSigned(by: content.identity.verifyingKey)
         else {
-            log.warning("Dropped an announce that doesn't check, from \(redacted: link)")
+            reject("Dropped an announce that doesn't check, from \(redacted: link)", from: link)
             return
         }
         let peer = content.identity.fingerprint
@@ -163,7 +190,7 @@ extension Node {
         guard let payload = MessageContent.payload(decoding: packet.content),
               payload.count <= policy.maximumMessageLength
         else {
-            log.warning("Dropped a message that doesn't parse, from \(redacted: link)")
+            reject("Dropped a message that doesn't parse, from \(redacted: link)", from: link)
             return
         }
         guard let sender = peerTable.fingerprint(holding: packet.sender, at: now.elapsed),
@@ -173,7 +200,10 @@ extension Node {
             return
         }
         guard packet.isSigned(by: record.identity.verifyingKey) else {
-            log.warning("Dropped a message whose signature doesn't match \(redacted: sender.rawRepresentation)")
+            reject(
+                "Dropped a message whose signature doesn't match \(redacted: sender.rawRepresentation)",
+                from: link
+            )
             return
         }
         take(packet, payload: payload, from: record.identity, over: link, at: now)
@@ -239,9 +269,10 @@ extension Node {
         held.removeAll { $0.packet.sender == sender }
         for message in released where !seen.contains(message.packet.key, at: now.elapsed) {
             guard message.packet.isSigned(by: record.identity.verifyingKey) else {
-                log.warning("""
-                    Dropped a held message whose signature doesn't match \(redacted: fingerprint.rawRepresentation)
-                    """)
+                reject(
+                    "Dropped a held message whose signature doesn't match \(redacted: fingerprint.rawRepresentation)",
+                    from: message.ingress
+                )
                 continue
             }
             take(message.packet, payload: message.payload, from: record.identity, over: message.ingress, at: now)

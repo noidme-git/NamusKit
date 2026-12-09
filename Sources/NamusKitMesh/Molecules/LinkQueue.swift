@@ -32,6 +32,14 @@ struct LinkQueue: Sendable {
         }
     }
 
+    /// What became of datagrams offered to the queue.
+    enum Outcome: Equatable, Sendable {
+        /// Queued, after dropping `droppedRelays` relays that hadn't started, to make room.
+        case queued(droppedRelays: Int)
+        /// Refused: they don't fit, even once every relay this urgency may drop is dropped.
+        case refused
+    }
+
     private var units: [Unit] = []
     /// The bytes waiting, across every unit.
     private(set) var byteCount = 0
@@ -45,11 +53,11 @@ struct LinkQueue: Sendable {
         units.isEmpty
     }
 
-    /// Queues `datagrams` together; returns false when they don't fit even after dropping the relays that haven't
-    /// started, when what's queued is more urgent than a relay.
-    mutating func enqueue(_ datagrams: [Data], urgency: Urgency) -> Bool {
+    /// Queues `datagrams` together, dropping relays that haven't started to make room when what's queued is more
+    /// urgent than a relay; refuses them when they don't fit even so.
+    mutating func enqueue(_ datagrams: [Data], urgency: Urgency) -> Outcome {
         let size = datagrams.reduce(0) { $0 + $1.count }
-        guard !datagrams.isEmpty, size <= capacity else { return false }
+        guard !datagrams.isEmpty, size <= capacity else { return .refused }
         let floor = units.first?.hasStarted == true ? 1 : 0
         let insertion = max(floor, units.lastIndex { $0.urgency <= urgency }.map { $0 + 1 } ?? 0)
         var freed = 0
@@ -61,7 +69,7 @@ struct LinkQueue: Sendable {
                 freed += units[index].byteCount
                 if byteCount - freed + size <= capacity { break }
             }
-            guard byteCount - freed + size <= capacity else { return false }
+            guard byteCount - freed + size <= capacity else { return .refused }
         }
         // Victims run from the back and all sit after the insertion point, so the indices stay valid.
         for index in victims {
@@ -70,7 +78,7 @@ struct LinkQueue: Sendable {
         byteCount -= freed
         units.insert(Unit(urgency: urgency, datagrams: datagrams, byteCount: size), at: insertion)
         byteCount += size
-        return true
+        return .queued(droppedRelays: victims.count)
     }
 
     /// Takes the next datagram to write.

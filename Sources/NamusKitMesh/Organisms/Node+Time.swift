@@ -32,8 +32,7 @@ extension Node {
             rotatePeerID(at: now)
         }
         if let announceTime = nextAnnounce, announceTime <= time {
-            announce(on: orderedLinkIDs(), at: now)
-            nextAnnounce = time + jitteredAnnounceInterval()
+            announceOnEveryLink(at: now)
         }
         let due = relays.filter { $0.value.due <= time }.sorted { $0.value.due < $1.value.due }
         for (key, relay) in due {
@@ -66,8 +65,15 @@ extension Node {
         takeNewPeerID()
         log.info("Changed the peer ID, as the policy asks, and announcing the new one")
         nextRotation = policy.peerIDLifetime.map { now.elapsed + $0 }
+        announceOnEveryLink(at: now)
+    }
+
+    /// Announces on every link, and sets the next announce about an interval from now. It's the announce tick, so it
+    /// also reports the frames that failed their checks since the last one.
+    mutating func announceOnEveryLink(at now: Moment) {
         announce(on: orderedLinkIDs(), at: now)
         nextAnnounce = now.elapsed + jitteredAnnounceInterval()
+        reportRejectedFrames()
     }
 
     mutating func announce(on targets: [Mesh.LinkID], at now: Moment) {
@@ -96,7 +102,17 @@ extension Node {
         } while id == peerID || retiredPeerIDs[id] != nil
         peerID = id
         peerIDNonce = nonce
-        log.debug("Took the peer ID \(redacted: id.rawValue)")
+        log.debug("Took the peer ID \(redacted: id)")
+    }
+
+    /// Reports, for each link, how many frames failed their checks after the first, which was logged as a warning,
+    /// and starts counting again: a device in range that sends junk writes at most two warnings per link for each
+    /// announce interval.
+    mutating func reportRejectedFrames() {
+        for (link, count) in rejectedFrames where count > 1 {
+            log.warning("Dropped \(count - 1) more frame(s) from \(redacted: link) that failed their checks")
+        }
+        rejectedFrames.removeAll()
     }
 
     mutating func jitteredAnnounceInterval() -> Duration {

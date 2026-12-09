@@ -117,17 +117,21 @@ extension Node {
     mutating func enqueue(_ frame: Data, on link: Mesh.LinkID, urgency: LinkQueue.Urgency) -> Bool {
         guard let length = links[link]?.maximumDatagramLength,
               let datagrams = Datagram.split(frame, maximumLength: length, setID: random.next()),
-              let queuedBefore = links[link]?.queue.byteCount
+              let outcome = links[link]?.queue.enqueue(datagrams, urgency: urgency)
         else { return false }
-        guard links[link]?.queue.enqueue(datagrams, urgency: urgency) == true else {
+        switch outcome {
+        case .refused:
             if urgency < .relayed {
-                log.warning("The queue on \(redacted: link) is full: turned away a frame of this device's own")
+                log.warning("The queue on \(redacted: link) has no room: turned away a frame of this device's own")
             }
             return false
-        }
-        let size = datagrams.reduce(0) { $0 + $1.count }
-        if let queuedAfter = links[link]?.queue.byteCount, queuedAfter < queuedBefore + size {
-            log.warning("Dropped relays waiting on \(redacted: link), to make room for a more urgent frame")
+        case .queued(let droppedRelays):
+            if droppedRelays > 0 {
+                log.warning("""
+                    Dropped \(droppedRelays) relay(s) waiting on \(redacted: link), to make room for a more urgent \
+                    frame
+                    """)
+            }
         }
         if !outputs.readyLinks.contains(link) {
             outputs.readyLinks.append(link)

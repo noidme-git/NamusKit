@@ -98,9 +98,13 @@ struct Node: Sendable {
     var reassembly: Reassembly
     var relays: [Packet.Key: ScheduledRelay] = [:]
     var held: [HeldMessage] = []
+    /// For each link, how many frames that came over it failed their checks since the last report: the first was
+    /// logged as a warning, the rest wait for the report the next announce brings.
+    var rejectedFrames: [Mesh.LinkID: Int] = [:]
     var outputs = Outputs()
 
-    /// Creates a node; its policy is held to the bounds the policy documents.
+    /// Creates a node; its policy is held to the bounds the policy documents. It logs under its mesh's category,
+    /// "mesh".
     init(
         identity: Identity,
         announcement: Data,
@@ -114,6 +118,8 @@ struct Node: Sendable {
         self.policy = policy
         self.announcement = announcement
         self.random = random
+        var log = log
+        log.category = "mesh"
         self.log = log
         peerID = PeerID(rawValue: 0)
         peerIDNonce = Data()
@@ -141,6 +147,7 @@ struct Node: Sendable {
     mutating func stop() {
         guard isRunning else { return }
         isRunning = false
+        reportRejectedFrames()
         if !peerTable.isEmpty {
             outputs.peersChanged = true
         }
@@ -167,8 +174,7 @@ struct Node: Sendable {
         announcement = data
         log.notice("Changed the announcement\(public: isRunning ? ": announcing it now" : "")")
         guard isRunning else { return }
-        announce(on: orderedLinkIDs(), at: now)
-        nextAnnounce = now.elapsed + jitteredAnnounceInterval()
+        announceOnEveryLink(at: now)
     }
 
     // MARK: Links
@@ -248,8 +254,11 @@ struct Node: Sendable {
             } else {
                 log.info("Queued a broadcast on \(linkCount) link(s)")
             }
+        } catch .payloadTooLarge(let length, let maximum) {
+            log.warning("Refused a \(public: kind) of \(length) bytes, over the \(maximum) allowed")
+            throw .payloadTooLarge(length: length, maximum: maximum)
         } catch {
-            log.warning("Couldn't send a \(public: kind): \(error)")
+            log.error("Couldn't send a \(public: kind): \(error)")
             throw error
         }
     }
