@@ -70,8 +70,9 @@ public struct FilterSelection: Sendable, Hashable {
     ///
     /// In a facet that takes one option, choosing an option replaces the one chosen before. A disabled option can be
     /// unchosen but not chosen, and an option the facet doesn't have, or a facet without options, changes nothing.
-    /// Options chosen before that the facet no longer has are dropped. A toggle facet has no options: turn it on and
-    /// off with ``set(_:for:)``.
+    /// The options left chosen are fitted to the facet as ``set(_:for:)`` fits them, so options the facet no longer
+    /// has are dropped, and a facet that now takes one option keeps only the first of them in its order. A toggle
+    /// facet has no options: turn it on and off with ``set(_:for:)``.
     ///
     /// - Parameters:
     ///   - optionID: The identifier of one of the facet's options.
@@ -85,7 +86,7 @@ public struct FilterSelection: Sendable, Hashable {
         else { return false }
         var chosen: Set<String> = []
         if case .options(let ids) = choices[facet.id] {
-            chosen = ids.intersection(options.map(\.id))
+            chosen = ids
         }
         if chosen.contains(optionID) {
             chosen.remove(optionID)
@@ -96,7 +97,7 @@ public struct FilterSelection: Sendable, Hashable {
         } else {
             chosen = [optionID]
         }
-        choices[facet.id] = chosen.isEmpty ? nil : .options(chosen)
+        choices[facet.id] = facet.fitted(.options(chosen))
         return true
     }
 

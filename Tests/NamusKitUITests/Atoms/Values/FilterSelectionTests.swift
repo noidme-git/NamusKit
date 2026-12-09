@@ -228,6 +228,24 @@ struct FilterSelectionTests {
         #expect(selection.choice(for: refreshed) == .options(["red"]))
     }
 
+    @Test("Toggling an option in a facet that now takes one option keeps one: the first left in the facet's order")
+    func toggleInFacetNowSingleChoice() {
+        let sizes = FilterFacet(id: "size", title: Text("Size"), kind: .options([
+            .init(id: "s", title: Text("S")),
+            .init(id: "m", title: Text("M")),
+            .init(id: "l", title: Text("L"))
+        ], allowsMultiple: true))
+        var selection = FilterSelection()
+        selection.toggleOption("s", in: sizes)
+        selection.toggleOption("m", in: sizes)
+        selection.toggleOption("l", in: sizes)
+        #expect(selection.choice(for: sizes) == .options(["s", "m", "l"]))
+
+        let changed = selection.toggleOption("s", in: size)
+        #expect(changed)
+        #expect(selection.choice(for: size) == .options(["m"]))
+    }
+
     @Test("Fitting to new facets drops removed options and facets, and follows new bounds")
     func fitToNewFacets() {
         var selection = FilterSelection()
