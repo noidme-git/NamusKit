@@ -51,3 +51,13 @@ public enum RefundRequestOutcome: Sendable, Hashable, CaseIterable {
     /// The person closed the sheet without sending a request.
     case cancelled
 }
+
+extension RefundRequestOutcome {
+    /// The outcome's name, for logs.
+    var logName: String {
+        switch self {
+        case .submitted: "submitted"
+        case .cancelled: "cancelled"
+        }
+    }
+}

@@ -24,6 +24,10 @@ to the system at once, and stops waking an app that doesn't, so the receiver rep
 can't read included. It hands the device's VoIP push token to a `PushRegistration` from NamusKitNotifications, which
 uploads it to the app's server when it changes.
 
+Give each part the app's NamusKitCore `Log` to see what happens to calls: the center writes under "calls", the
+system's call screen under "calls.callkit" or "calls.in-app", and VoIP pushes under "calls.voip-push" and
+"calls.pushkit". Calls appear only as redacted identifiers, never with a handle, a name or a push token.
+
 ## Getting started
 
 Implement the media engine with the app's own audio and video:
@@ -57,7 +61,7 @@ configuration.maximumCallsPerCallGroup = 1
 configuration.supportedHandleTypes = [.generic]
 
 let center = CallCenter(
-    system: CallKitSystem(configuration: configuration),
+    system: CallKitSystem(configuration: configuration, log: log),
     media: PeerConnectionEngine(connections: connections),
     log: log
 )
@@ -100,12 +104,13 @@ let registration = PushRegistration(store: settings, key: "voip-push-token") { t
 }
 let receiver = VoIPPushReceiver(
     center: center,
-    source: PushKitSource(),
+    source: PushKitSource(log: log),
     registration: registration,
     decodePush: { payload in
         let push = try CallPushPayload.decode(payload)
         return push.isCancel ? .end(push.callID, reason: .remoteHungUp) : .ring(push.incomingCall)
-    }
+    },
+    log: log
 )
 receiver.start()
 ```

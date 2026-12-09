@@ -10,18 +10,21 @@ enum Schema {
 
     /// Sets the database up: its settings, then its tables, made or checked.
     ///
+    /// - Returns: Whether the tables were made: false for a database that had them already.
     /// - Throws: ``MessagingError/unsupportedVersion`` for a database a newer version of the kit wrote.
-    static func prepare(_ database: Database, isFile: Bool) throws {
+    @discardableResult
+    static func prepare(_ database: Database, isFile: Bool) throws -> Bool {
         if isFile {
             try database.execute("PRAGMA journal_mode = WAL")
         }
         try database.execute("PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON")
         let current = try database.integer("PRAGMA user_version") ?? 0
         guard current <= version else { throw MessagingError.unsupportedVersion }
-        guard current < version else { return }
+        guard current < version else { return false }
         try database.transaction {
             try database.execute(tables + "PRAGMA user_version = \(version);")
         }
+        return true
     }
 
     /// The tables and indexes of the current version.

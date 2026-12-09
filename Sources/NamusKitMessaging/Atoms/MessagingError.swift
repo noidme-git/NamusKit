@@ -38,3 +38,18 @@ extension MessagingError: LoggableError {
         }
     }
 }
+
+extension MessagingError {
+    /// The level a log writes `error` at: a warning for a request or received data this kit turned down, and an
+    /// error for anything else, such as a history store that failed.
+    static func logLevel(of error: any Error) -> LogLevel {
+        guard let error = error as? MessagingError else { return .error }
+        switch error {
+        case .conversationNotFound, .messageNotFound, .invalidConversation, .emptyMessage, .invalidReaction, .tooLarge,
+             .notEditable, .unsupportedVersion, .malformedPayload:
+            return .warning
+        case .storageFailed:
+            return .error
+        }
+    }
+}

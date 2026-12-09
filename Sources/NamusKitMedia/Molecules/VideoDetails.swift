@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NamusKitCore
 
 /// What a video file holds: how long it runs, its picture's size, whether it has sound, and how large it is.
 public struct VideoDetails: Sendable, Hashable {
@@ -23,17 +24,32 @@ public struct VideoDetails: Sendable, Hashable {
 
     /// The details of the video file at `url`, read from its header.
     ///
+    /// - Parameters:
+    ///   - url: The video.
+    ///   - log: Where to write what was read, or why it couldn't be, under "media.videos": its length, size and sound,
+    ///     never the file's name or a frame.
     /// - Throws: ``MediaError/unreadable`` when it isn't a video with a picture, and ``MediaError/fileAccessFailed``
     ///   when the file can't be read.
-    public init(contentsOf url: URL) async throws(MediaError) {
-        let byteCount = try FileReading.byteCount(of: url)
-        let tracks = try await VideoTracks(AVURLAsset(url: url))
-        self.init(
-            duration: tracks.duration,
-            pixelSize: tracks.uprightSize,
-            hasAudio: tracks.audio != nil,
-            byteCount: byteCount
-        )
+    public init(contentsOf url: URL, log: Log = .disabled) async throws(MediaError) {
+        var log = log
+        log.category = "media.videos"
+        do throws(MediaError) {
+            let byteCount = try FileReading.byteCount(of: url)
+            let tracks = try await VideoTracks(AVURLAsset(url: url))
+            self = VideoDetails(
+                duration: tracks.duration,
+                pixelSize: tracks.uprightSize,
+                hasAudio: tracks.audio != nil,
+                byteCount: byteCount
+            )
+        } catch {
+            log.write("Couldn't read a video's details: \(error)", at: error.logLevel)
+            throw error
+        }
+        log.debug("""
+            Read the details of a video of \(public: pixelSize), \(duration.wholeMilliseconds) ms, \(byteCount) \
+            bytes, with sound \(hasAudio)
+            """)
     }
 }
 

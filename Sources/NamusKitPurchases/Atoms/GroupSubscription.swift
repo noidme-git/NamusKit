@@ -127,3 +127,16 @@ public struct GroupSubscription: Sendable, Hashable {
         return latestPurchase.outlasts(other.latestPurchase)
     }
 }
+
+extension GroupSubscription.State {
+    /// The state's name, for logs.
+    var logName: String {
+        switch self {
+        case .subscribed: "subscribed"
+        case .inGracePeriod: "inGracePeriod"
+        case .inBillingRetry: "inBillingRetry"
+        case .expired: "expired"
+        case .revoked: "revoked"
+        }
+    }
+}

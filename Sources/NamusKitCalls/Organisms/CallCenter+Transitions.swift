@@ -35,7 +35,12 @@ extension CallCenter {
         if after != before {
             record.timeout?.task.cancel()
             record.timeout = armTimeout(for: after, of: id)
-            log.info("Call \(redacted: id): \(public: before.logName) to \(public: after.logName)")
+            log.debug("""
+                Call \(redacted: id): \(public: before.logName) to \(public: after.logName) on \
+                \(public: event.logName)
+                """)
+        } else {
+            log.debug("Call \(redacted: id) stays \(public: after.logName) on \(public: event.logName)")
         }
         if after.isLive {
             records[id] = record
@@ -59,6 +64,7 @@ extension CallCenter {
     func end(_ id: UUID, reason: CallEndReason, system notice: SystemNotice) {
         let wasMediaStarted = records[id]?.isMediaStarted ?? false
         guard let call = try? transition(id, .ended(reason)), let date = call.endedDate else { return }
+        log.info("Call \(redacted: id) ended: \(public: reason.logName)")
         let system = system
         switch notice {
         case .request:
@@ -69,6 +75,7 @@ extension CallCenter {
             break
         }
         if wasMediaStarted {
+            log.debug("Stopping the media of call \(redacted: id)")
             let media = media
             mediaCommands.enqueue { await media.stop(call) }
         }
@@ -105,10 +112,15 @@ extension CallCenter {
     /// Sets whether a call is muted; returns whether that changed anything.
     @discardableResult
     func mute(_ id: UUID, _ isMuted: Bool) -> Bool {
-        guard var record = records[id], record.call.isMuted != isMuted else { return false }
+        guard var record = records[id] else { return false }
+        guard record.call.isMuted != isMuted else {
+            log.debug("Call \(redacted: id) is \(public: isMuted ? "muted" : "unmuted") already")
+            return false
+        }
         record.call.isMuted = isMuted
         records[id] = record
         publish(record.call)
+        log.debug("Call \(redacted: id) muted: \(isMuted)")
         if record.isMediaStarted {
             let media = media
             let call = record.call
@@ -117,17 +129,22 @@ extension CallCenter {
         return true
     }
 
-    /// Changes what the system's screen shows of a call.
-    func update(_ id: UUID, _ change: (inout Call) -> Void) throws(CallError) {
+    /// Changes what the system's screen shows of a call; returns whether that changed anything.
+    @discardableResult
+    func update(_ id: UUID, _ change: (inout Call) -> Void) throws(CallError) -> Bool {
         guard var record = records[id] else { throw missingCallError(id) }
         let before = record.call
         change(&record.call)
-        guard record.call != before else { return }
+        guard record.call != before else {
+            log.debug("Call \(redacted: id) shows that already: nothing changed")
+            return false
+        }
         records[id] = record
         publish(record.call)
         let system = system
         let call = record.call
         systemRequests.enqueue { @MainActor in system.reportUpdated(call) }
+        return true
     }
 
     // MARK: Several calls
@@ -152,11 +169,14 @@ extension CallCenter {
                 guard other.state != .held else { continue }
                 do throws(CallError) {
                     try hold(other.id, requestingSystem: true)
+                    log.info("Put call \(redacted: other.id) on hold for call \(redacted: id)")
                 } catch {
                     // A call that can't be held yet, still ringing, ends instead.
+                    log.notice("Call \(redacted: other.id) can't be held yet: ended for call \(redacted: id)")
                     end(other.id, reason: Self.localEndReason(for: other), system: .request)
                 }
             case .off, .endActiveCall:
+                log.info("Ending call \(redacted: other.id) for call \(redacted: id)")
                 end(other.id, reason: Self.localEndReason(for: other), system: .request)
             }
         }
@@ -180,14 +200,17 @@ extension CallCenter {
         publish(call)
         log.notice("Call \(redacted: incoming.id) turned away: busy in another")
         guard reportingToSystem else { return }
+        log.debug("Telling the system call \(redacted: incoming.id) ended as busy")
         let system = system
         systemRequests.enqueue { @MainActor in system.reportEnded(incoming.id, reason: .busy, at: date) }
     }
 
     /// The system won't ring a call that came in: it ends, and the system isn't told, as it never had it.
     func systemDidNotShow(_ id: UUID, _ error: CallError) {
-        log.notice("The system didn't ring call \(redacted: id): \(error)")
-        end(id, reason: error.endReasonForUnshownCall, system: .none)
+        let reason = error.endReasonForUnshownCall
+        // A call silenced by a Focus is a branch taken, which the end logs as its outcome; any other is a failure.
+        log.write("The system didn't ring call \(redacted: id): \(error)", at: reason == .silenced ? .debug : .error)
+        end(id, reason: reason, system: .none)
     }
 
     /// How a call ends when the person on this device ends it: declined while it rings here, hung up otherwise.
@@ -216,6 +239,7 @@ extension CallCenter {
         lastTimeoutID &+= 1
         let timeoutID = lastTimeoutID
         let deadline = stopwatch.elapsed + limit
+        log.debug("Call \(redacted: id) has \(limit) while \(public: state.logName)")
         let stopwatch = stopwatch
         let task = Task { [weak self] in
             do {
@@ -230,8 +254,14 @@ extension CallCenter {
 
     func timeoutRanOut(_ timeoutID: UInt64, of id: UUID, reason: CallEndReason) {
         // A timeout replaced since, by the call moving on, has nothing to end.
-        guard records[id]?.timeout?.id == timeoutID else { return }
-        log.notice("Call \(redacted: id) ran out of time: \(public: reason.logName)")
+        guard records[id]?.timeout?.id == timeoutID else {
+            log.debug("A time limit of call \(redacted: id) ran out after it was replaced: ignored")
+            return
+        }
+        // Nobody answering is how a call often ends, a branch taken, which the end logs as its outcome; a call that
+        // can't connect, or get its connection back, failed.
+        let level: LogLevel = reason == .unanswered ? .debug : .error
+        log.write("Call \(redacted: id) ran out of time: \(public: reason.logName)", at: level)
         end(id, reason: reason, system: .report)
     }
 
@@ -246,6 +276,7 @@ extension CallCenter {
         guard var record = records[id], !record.isMediaStarted else { return }
         record.isMediaStarted = true
         records[id] = record
+        log.debug("Starting the media of call \(redacted: id)")
         let media = media
         let call = record.call
         mediaCommands.enqueue { [weak self] in
@@ -264,6 +295,7 @@ extension CallCenter {
 
     func setMediaHeld(_ isOnHold: Bool, _ call: Call) {
         guard records[call.id]?.isMediaStarted == true else { return }
+        log.debug("The media of call \(redacted: call.id) held: \(isOnHold)")
         let media = media
         mediaCommands.enqueue { await media.setHeld(isOnHold, for: call) }
     }
@@ -271,17 +303,25 @@ extension CallCenter {
     // MARK: Bookkeeping
 
     /// Asks the system for `request` after what's asked and reported already, without waiting for it to be done:
-    /// a refusal is logged, and `completion` hears how it went.
+    /// `completion` hears how it went, and logs a refusal as it decides what follows; with no `completion`, the
+    /// refusal is logged here.
     func request(
         _ request: CallSystemRequest,
         completion: (@MainActor @Sendable (Result<Void, CallError>) -> Void)? = nil
     ) {
         let system = system
         let log = log
+        let refusalLevel: LogLevel = completion == nil ? .warning : .debug
+        log.debug("Asking the system to \(public: request.logName) call \(redacted: request.callID)")
         systemRequests.enqueue { @MainActor in
             system.request(request) { result in
-                if case .failure(let error) = result {
-                    log.warning("The system refused to \(public: request.logName): \(error)")
+                switch result {
+                case .success:
+                    log.debug("The system did \(public: request.logName) call \(redacted: request.callID)")
+                case .failure(let error):
+                    log.write("""
+                        The system refused to \(public: request.logName) call \(redacted: request.callID): \(error)
+                        """, at: refusalLevel)
                 }
                 completion?(result)
             }

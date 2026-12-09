@@ -61,3 +61,19 @@ extension PurchaseError: LoggableError {
         }
     }
 }
+
+extension PurchaseError {
+    /// The level a log writes this error at: info when the person closed a sheet, a warning when the request was
+    /// turned down for a reason the app can show, and an error when the marketplace or the system failed.
+    var logLevel: LogLevel {
+        switch self {
+        case .cancelled:
+            .info
+        case .productUnavailable, .paymentsNotAllowed, .offerUnavailable, .invalidQuantity, .refundAlreadyRequested,
+             .refundNotAllowed:
+            .warning
+        case .verificationFailed, .networkUnavailable, .marketplaceUnavailable, .unsupported, .unexpected:
+            .error
+        }
+    }
+}

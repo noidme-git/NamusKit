@@ -73,25 +73,33 @@ public actor MessageStore {
     /// - Parameters:
     ///   - location: Where the database is: a file, or memory.
     ///   - now: The clock removals are dated by, to forget them once copies can't arrive any more.
-    ///   - log: Where the store writes what goes wrong, under its own category, with identifiers redacted.
+    ///   - log: Where the store writes what it reads, keeps and removes, and what goes wrong, under
+    ///     "messaging.store", with identifiers redacted and never a message's text or a file's path.
     /// - Throws: ``MessagingError/storageFailed(code:)`` when the database can't be opened or set up, and
     ///   ``MessagingError/unsupportedVersion`` when a newer version of this kit wrote it.
     public init(location: Location, now: @escaping @Sendable () -> Date = { Date() }, log: Log = .disabled) throws {
         var log = log
-        log.category = "messages"
+        log.category = "messaging.store"
         self.log = log
         self.now = now
         queue = DispatchSerialQueue(label: "messages")
-        switch location {
-        case .file(let url, let protection):
-            let path = url.standardizedFileURL.path(percentEncoded: false)
-            database = try Database(path: path, protection: protection)
-            wipeID = "messages:\(path)"
-        case .inMemory:
-            database = try Database(path: ":memory:")
-            wipeID = "messages:memory:\(UUID().uuidString)"
+        let place = location == .inMemory ? "memory" : "a file"
+        do {
+            switch location {
+            case .file(let url, let protection):
+                let path = url.standardizedFileURL.path(percentEncoded: false)
+                database = try Database(path: path, protection: protection)
+                wipeID = "messages:\(path)"
+            case .inMemory:
+                database = try Database(path: ":memory:")
+                wipeID = "messages:memory:\(UUID().uuidString)"
+            }
+            let isNew = try Schema.prepare(database, isFile: location != .inMemory)
+            log.info("Opened \(public: isNew ? "a new" : "the") history in \(public: place)")
+        } catch {
+            log.error("Couldn't open the history in \(public: place): \(error)")
+            throw error
         }
-        try Schema.prepare(database, isFile: location != .inMemory)
     }
 
     // MARK: Conversations
@@ -102,25 +110,35 @@ public actor MessageStore {
     ///   must hold exactly that person, and a group's needs a valid identifier, no participant twice, and can't be a
     ///   request.
     public func save(_ conversation: Conversation) throws {
-        guard conversation.isValid else { throw MessagingError.invalidConversation }
-        try database.run(
-            """
-            INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET participants = excluded.participants, title = excluded.title,
-                is_muted = excluded.is_muted, is_archived = excluded.is_archived, is_request = excluded.is_request
-            """,
-            Rows.values(of: conversation)
-        )
+        try log.recordingFailure(to: "save conversation", conversation.id) {
+            guard conversation.isValid else { throw MessagingError.invalidConversation }
+            try database.run(
+                """
+                INSERT INTO conversations (\(Rows.conversationColumns)) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET participants = excluded.participants, title = excluded.title,
+                    is_muted = excluded.is_muted, is_archived = excluded.is_archived, is_request = excluded.is_request
+                """,
+                Rows.values(of: conversation)
+            )
+        }
+        log.debug("""
+            Saved conversation \(redacted: conversation.id): \(conversation.participants.count) participants, muted \
+            \(conversation.isMuted), archived \(conversation.isArchived), a request \(conversation.isRequest)
+            """)
         publish([.conversationSaved(conversation)])
     }
 
     /// The conversation with `id`, or nil when the store holds none.
     public func loadConversation(_ id: Conversation.ID) throws -> Conversation? {
-        try database.query(
-            "SELECT \(Rows.conversationColumns) FROM conversations WHERE id = ?",
-            [.text(id.description)],
-            Rows.conversation
-        ).first
+        let conversation = try log.recordingFailure(to: "load conversation", id) {
+            try database.query(
+                "SELECT \(Rows.conversationColumns) FROM conversations WHERE id = ?",
+                [.text(id.description)],
+                Rows.conversation
+            ).first
+        }
+        log.debug("Loaded conversation \(redacted: id): found \(conversation != nil)")
+        return conversation
     }
 
     /// Every conversation as a list shows it, the most recently active first: by the sent date of each one's latest
@@ -128,6 +146,15 @@ public actor MessageStore {
     ///
     /// - Parameter includingArchived: Whether to list archived conversations too; true by default.
     public func loadSummaries(includingArchived: Bool = true) throws -> [ConversationSummary] {
+        let summaries = try log.recordingFailure(to: "list conversations") {
+            try querySummaries(includingArchived: includingArchived)
+        }
+        log.debug("Listed \(summaries.count) conversations, archived ones too \(includingArchived)")
+        return summaries
+    }
+
+    /// Every conversation as a list shows it, read in one query.
+    private func querySummaries(includingArchived: Bool) throws -> [ConversationSummary] {
         // One query: each conversation's latest message comes from the history index, its unread count from the
         // index of unread messages.
         let conversationColumns = Rows.conversationColumns
@@ -169,11 +196,18 @@ public actor MessageStore {
     /// messages sent from here that haven't reached everyone still go; ``Messenger/removeConversation(_:)`` takes
     /// those out too.
     public func removeConversation(_ id: Conversation.ID) throws {
-        let removed = try database.transaction {
-            let ids = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
-            try database.run("DELETE FROM messages WHERE conversation_id = ?", [.text(id.description)])
-            try database.run("DELETE FROM conversations WHERE id = ?", [.text(id.description)])
-            return (ids.map(\.id), database.changeCount > 0)
+        let removed = try log.recordingFailure(to: "remove conversation", id) {
+            try database.transaction {
+                let ids = try remember(removalsWhere: "conversation_id = ?", [.text(id.description)])
+                try database.run("DELETE FROM messages WHERE conversation_id = ?", [.text(id.description)])
+                try database.run("DELETE FROM conversations WHERE id = ?", [.text(id.description)])
+                return (ids.map(\.id), database.changeCount > 0)
+            }
+        }
+        if removed.1 {
+            log.info("Removed conversation \(redacted: id) and its \(removed.0.count) messages")
+        } else {
+            log.debug("Held no conversation \(redacted: id): removed \(removed.0.count) messages")
         }
         var changes: [Change] = []
         if !removed.0.isEmpty {
@@ -195,17 +229,30 @@ public actor MessageStore {
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no conversation for it.
     @discardableResult
     public func add(_ message: Message) throws -> Bool {
-        try requireConversation(message.conversationID)
-        guard try !wasRemoved(message) else { return false }
-        try database.run(
-            """
-            INSERT INTO messages (\(Rows.messageColumns)) VALUES (\(Rows.messagePlaceholders))
-            ON CONFLICT(conversation_id, author, id) DO NOTHING
-            """,
-            Rows.values(of: message)
-        )
-        guard database.changeCount > 0 else { return false }
-        publish([.messagesSaved([message], in: message.conversationID)])
+        let id = message.id
+        let conversationID = message.conversationID
+        let isAdded = try log.recordingFailure(to: "add message", id) {
+            try requireConversation(conversationID)
+            guard try !wasRemoved(message) else {
+                log.debug("Message \(redacted: id) was removed here, or is past retention: it stays out")
+                return false
+            }
+            try database.run(
+                """
+                INSERT INTO messages (\(Rows.messageColumns)) VALUES (\(Rows.messagePlaceholders))
+                ON CONFLICT(conversation_id, author, id) DO NOTHING
+                """,
+                Rows.values(of: message)
+            )
+            guard database.changeCount > 0 else {
+                log.debug("Message \(redacted: id) is here already: the copy is dropped")
+                return false
+            }
+            return true
+        }
+        guard isAdded else { return false }
+        log.debug("Added message \(redacted: id) to \(redacted: conversationID)")
+        publish([.messagesSaved([message], in: conversationID)])
         return true
     }
 
@@ -214,8 +261,11 @@ public actor MessageStore {
     ///
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no conversation for it.
     public func save(_ message: Message) throws {
-        try requireConversation(message.conversationID)
-        try write(message)
+        try log.recordingFailure(to: "save message", message.id) {
+            try requireConversation(message.conversationID)
+            try write(message)
+        }
+        log.debug("Saved message \(redacted: message.id) in \(redacted: message.conversationID)")
         publish([.messagesSaved([message], in: message.conversationID)])
     }
 
@@ -223,19 +273,27 @@ public actor MessageStore {
     ///
     /// When more than one author used `id`, it's this device's own message, or else the one stored first.
     public func loadMessage(_ id: Message.ID) throws -> Message? {
-        try loadMessage(id, in: nil, by: nil)
+        let message = try log.recordingFailure(to: "load message", id) {
+            try loadMessage(id, in: nil, by: nil)
+        }
+        log.debug("Loaded message \(redacted: id): found \(message != nil)")
+        return message
     }
 
     /// The messages with these IDs that the store holds, in history order, as for the results of a search.
     public func loadMessages(_ ids: some Sequence<Message.ID>) throws -> [Message] {
+        let wanted = Set(ids)
         var found: [(sequence: Int64, message: Message)] = []
-        for id in Set(ids) {
-            let rows = try database.query(
-                "SELECT \(Rows.messageColumns), seq FROM messages WHERE id = ?",
-                [.text(id.rawValue)]
-            ) { (sequence: $0.integer(Int32(Rows.messageColumnCount)), message: try Rows.message($0)) }
-            found += rows
+        try log.recordingFailure(to: "load messages") {
+            for id in wanted {
+                let rows = try database.query(
+                    "SELECT \(Rows.messageColumns), seq FROM messages WHERE id = ?",
+                    [.text(id.rawValue)]
+                ) { (sequence: $0.integer(Int32(Rows.messageColumnCount)), message: try Rows.message($0)) }
+                found += rows
+            }
         }
+        log.debug("Loaded \(found.count) messages for \(wanted.count) identifiers")
         return found.sorted { lhs, rhs in
             lhs.message.sentDate != rhs.message.sentDate
                 ? lhs.message.sentDate < rhs.message.sentDate
@@ -250,8 +308,14 @@ public actor MessageStore {
     /// from here that hasn't reached everyone still goes; ``Messenger/removeMessage(_:)`` takes it out too. To
     /// delete a message for everyone, use ``Messenger/delete(_:)``.
     public func removeMessage(_ id: Message.ID) throws {
-        guard let message = try loadMessage(id) else { return }
-        try removeMessage(message)
+        guard let message = try loadMessage(id) else {
+            log.debug("Held no message \(redacted: id): nothing removed")
+            return
+        }
+        try log.recordingFailure(to: "remove message", id) {
+            try removeMessage(message)
+        }
+        log.info("Removed message \(redacted: id) from \(redacted: message.conversationID)")
     }
 
     // MARK: Internals

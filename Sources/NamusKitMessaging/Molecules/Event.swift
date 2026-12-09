@@ -259,3 +259,17 @@ extension Event {
         return id
     }
 }
+
+extension Event.Content {
+    /// The kind of content, without what it holds, for logs.
+    var logName: String {
+        switch self {
+        case .message: "message"
+        case .edit: "edit"
+        case .deletion: "deletion"
+        case .reaction: "reaction"
+        case .receipt: "receipt"
+        case .unknown: "unknown"
+        }
+    }
+}

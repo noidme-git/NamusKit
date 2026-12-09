@@ -90,6 +90,14 @@ public enum CallSystemRequest: Sendable, Hashable {
         case .setMuted(_, let isMuted): isMuted ? "mute" : "unmute"
         }
     }
+
+    /// The call the request is about.
+    var callID: UUID {
+        switch self {
+        case .start(let call): call.id
+        case .answer(let id), .end(let id), .setHeld(let id, _), .setMuted(let id, _): id
+        }
+    }
 }
 
 /// What the system's call screen performs, from the person's taps there or its own decisions.

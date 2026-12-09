@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NamusKitCore
 import NamusKitWire
 
 /// The SHA-256 of some bytes: what a receiver checks media against, and what names it in a cache.
@@ -23,16 +24,30 @@ public struct ContentHash: Sendable, Hashable, CustomStringConvertible {
     /// The file is read off the caller's actor, so hashing a large file from the main actor keeps the interface
     /// responsive.
     ///
+    /// - Parameters:
+    ///   - url: The file.
+    ///   - log: Where to write how many bytes were hashed, or why they couldn't be, under "media.hashes"; never the
+    ///     file's name or its hash.
     /// - Throws: ``MediaError/fileAccessFailed`` when the file can't be read, or ``MediaError/cancelled`` when the
     ///   task is cancelled while it's read.
     @concurrent
-    public init(contentsOf url: URL) async throws(MediaError) {
+    public init(contentsOf url: URL, log: Log = .disabled) async throws(MediaError) {
+        var log = log
+        log.category = "media.hashes"
         var hasher = SHA256()
-        try FileReading.forEachBlock(of: url) { block throws(MediaError) in
-            try MediaError.checkCancellation()
-            hasher.update(data: block)
+        var byteCount = 0
+        do throws(MediaError) {
+            try FileReading.forEachBlock(of: url) { block throws(MediaError) in
+                try MediaError.checkCancellation()
+                hasher.update(data: block)
+                byteCount += block.count
+            }
+        } catch {
+            log.write("Couldn't hash a file: \(error)", at: error.logLevel)
+            throw error
         }
         rawRepresentation = Data(hasher.finalize())
+        log.debug("Hashed a file of \(byteCount) bytes")
     }
 
     /// The hash whose 32 bytes are `rawRepresentation`.
