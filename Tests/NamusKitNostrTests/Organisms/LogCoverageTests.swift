@@ -140,7 +140,11 @@ struct LogCoverageTests {
             if case .waitingToRetry = state { true } else { false }
         }
         await harness.relay.respond(toChallenge: "alice-challenge")
-        expectEntry(.debug, "nostr.relay", "Held back AUTH while waiting to retry")
+        expectEntry(
+            .debug,
+            "nostr.relay",
+            "Held back AUTH while waiting to retry: the next socket's setup sends what's still needed"
+        )
         expectNothingPersonal()
     }
 
@@ -164,6 +168,21 @@ struct LogCoverageTests {
         expectEntry(.error, "nostr.relay", "\(relay) refused a credential: restricted")
         expectEntry(.notice, "nostr.relay", "Credentials for \(relay) changed: 1 key(s)")
         expectNothingPersonal(revealing: [first, second])
+    }
+
+    @Test func aChallengeWithNoCredentialsToPresentIsLogged() async throws {
+        let harness = RelayHarness(log: log)
+        let socket = try await harness.open()
+        socket.deliver(.challenge("alice-challenge"))
+        await waitUntil { !entries(saying: "sent a challenge").isEmpty }
+
+        expectEntry(
+            .debug,
+            "nostr.relay",
+            "\(token(relayURL)) sent a challenge, and there are no credentials to present"
+        )
+        #expect(socket.sentMessages.isEmpty)
+        expectNothingPersonal()
     }
 
     @Test func aRefusalForWantOfCredentialsIsHeldAndLoggedWhenItEnds() async throws {
@@ -229,7 +248,11 @@ struct LogCoverageTests {
         let relay = token(relayURL)
         expectEntry(.info, "nostr.relay", "Presenting 1 credentials to \(relay) on a new socket")
         expectEntry(.info, "nostr.relay", "\(relay) accepted \(token(alice.publicKey.hexEncodedString()))")
-        expectEntry(.debug, "nostr.relay", "Restored 1 subscription(s) and sent 0 unanswered event(s) again")
+        expectEntry(
+            .debug,
+            "nostr.relay",
+            "Restored 1 subscription(s) and sent 0 unanswered event(s) again on a new socket"
+        )
         expectEntry(.debug, "nostr.relay", "No challenge came on a new socket within 2.0 seconds")
         expectEntry(.debug, "nostr.relay", "A new socket's first message wasn't a challenge: passing it on")
         expectNothingPersonal()

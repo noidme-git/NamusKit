@@ -26,6 +26,15 @@ extension LogCoverageTests {
             #expect(reason.isEmpty == false, "\(fragment) has no reason")
         }
     }
+
+    @Test("Every log call in the sources is asserted by a log coverage test, or listed as undriven")
+    func everyLogCallIsAssertedOrListed() throws {
+        let asserted = try LogCall.assertedText(ofKit: "NamusKitNostr")
+        for call in try LogCall.all(inKit: "NamusKitNostr") {
+            let isListed = LogCoverage.undriven.keys.contains { $0.contains(call.fragment) }
+            #expect(asserted.contains(call.fragment) || isListed, "Neither asserted nor listed as undriven: \(call)")
+        }
+    }
 }
 
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
@@ -59,8 +68,9 @@ enum LogCoverage {
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 
-    /// The logging lines that no test brings about, as they're written in the sources, each with the reason.
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
+    /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
     static let undriven: [String: String] = [
-        #"challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
+        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
     ]
 }
