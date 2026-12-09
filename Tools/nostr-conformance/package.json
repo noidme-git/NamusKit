@@ -1,0 +1,16 @@
+{
+  "name": "nostr-conformance",
+  "private": true,
+  "description": "Checks NamusKitNostr's output with an independent Nostr implementation, nostr-tools, and writes nostr-tools' output back for the Swift tests to check.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "nostr-tools": "2.26.1"
+  }
+}

@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitIdentity
+import NamusKitNostr
 import NamusKitTesting
 import Testing
 
@@ -12,6 +13,7 @@ import Testing
         )
         #expect(SecretKey(testSeed: "alice").rawRepresentation == SecretKey(testSeed: "alice").rawRepresentation)
         #expect(Identity(testSeed: "alice").fingerprint == Identity(testSeed: "alice").fingerprint)
+        #expect(PrivateKey(testSeed: "alice").rawRepresentation == PrivateKey(testSeed: "alice").rawRepresentation)
     }
 
     @Test func theKeysDontChangeFromOneVersionToTheNext() {
@@ -23,6 +25,14 @@ import Testing
         #expect(
             SecretKey(testSeed: "alice").rawRepresentation.hex
                 == "8f1b3beace410d01c036b9b94a89769313856d70087a5eb30c5e611c631f06ce"
+        )
+        #expect(
+            PrivateKey(testSeed: "alice").rawRepresentation.hex
+                == "8e90b3f88a1637b04271b6f464e128852aaac5676417cf53a6351016239ab2e6"
+        )
+        #expect(
+            PrivateKey(testSeed: "alice").publicKey.hexEncodedString()
+                == "89204eba7be17b1415d13b3a7b6718a2b356d0fea7fd139d1acd46e888f69601"
         )
     }
 
@@ -37,7 +47,21 @@ import Testing
         let signing = SigningKey(testSeed: "alice").rawRepresentation
         let agreement = PrivateAgreementKey(testSeed: "alice").rawRepresentation
         let secret = SecretKey(testSeed: "alice").rawRepresentation
-        #expect(Set([signing, agreement, secret]).count == 3)
+        let nostr = PrivateKey(testSeed: "alice").rawRepresentation
+        #expect(Set([signing, agreement, secret, nostr]).count == 4)
+    }
+
+    @Test func seededNostrKeysSignAndAgreeLikeRandomOnes() throws {
+        let alice = PrivateKey(testSeed: "alice")
+        let bob = PrivateKey(testSeed: "bob")
+        #expect(alice.publicKey != bob.publicKey)
+
+        let note = try UnsignedEvent(author: alice.publicKey, kind: .textNote, content: "hello", createdAt: .now)
+            .signed(with: alice)
+        #expect(note.author == alice.publicKey)
+
+        let payload = try ConversationKey(privateKey: alice, publicKey: bob.publicKey).seal("hello")
+        #expect(try ConversationKey(privateKey: bob, publicKey: alice.publicKey).open(payload) == "hello")
     }
 
     @Test func anEmptySeedStillMakesKeys() {

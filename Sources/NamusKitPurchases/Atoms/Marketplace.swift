@@ -31,10 +31,13 @@ public protocol Marketplace: Sendable {
     /// Each call returns a new sequence, which ends when its task is cancelled.
     func updates() async -> AsyncStream<Verification<Purchase>>
 
-    /// What the person is entitled to now, verified or not: the latest purchase of each non-consumable and
-    /// auto-renewable subscription, and every purchase of a non-renewing subscription.
+    /// What the person is entitled to now, verified or not: of each non-consumable and auto-renewable subscription,
+    /// the latest purchase the person bought and, beside it, the latest shared with them by family; and every
+    /// purchase of a non-renewing subscription that hasn't been refunded or revoked.
     ///
-    /// The marketplace decides: report an auto-renewable subscription while it grants access, including through a
+    /// Report the person's own purchase and a family-shared one of the same product side by side: when the buyer
+    /// stops sharing, the App Store revokes only the shared one, and the person's own must stay. The marketplace
+    /// decides what's current: report an auto-renewable subscription while it grants access, including through a
     /// billing grace period after its expiration date, and leave it out once it has expired. ``PurchaseCenter``
     /// keeps every verified purchase reported here, whatever its expiration date, and drops a subscription by the
     /// clock only when its period ends after the read.
@@ -65,11 +68,29 @@ public protocol Marketplace: Sendable {
 
     /// Shows the marketplace's sheet for redeeming an offer code. A redeemed code arrives through ``updates()``.
     func redeemOfferCode() async throws(PurchaseError)
+
+    /// Changes of the person's subscriptions that come without a purchase, such as a billing grace period ending,
+    /// billing retry starting or stopping, or renewal being turned off, verified or not: each subscription whose state
+    /// or renewal details changed.
+    ///
+    /// Each call returns a new sequence, which ends when its task is cancelled. ``PurchaseCenter`` reads the
+    /// entitlements again on each.
+    func subscriptionUpdates() async -> AsyncStream<Verification<GroupSubscription>>
+
+    /// The person's storefront now, when the marketplace knows it, then again each time it changes.
+    ///
+    /// Each call returns a new sequence, which ends when its task is cancelled. It may report the same storefront more
+    /// than once; ``PurchaseCenter`` passes on only changes. A marketplace that keeps products it loaded, to buy them
+    /// without loading them again, loads again before a purchase a product loaded in another storefront than the
+    /// current one, whose price and availability no longer hold, whether or not anyone reads this sequence.
+    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront>
 }
 
 /// What a marketplace answered when asked for a purchase.
 public enum PurchaseResponse: Sendable, Hashable {
-    /// The marketplace charged for it and signed the purchase, whose signature may or may not verify.
+    /// The marketplace charged for it and signed the purchase, whose signature may or may not verify. For a move to
+    /// another subscription in the group that starts at the next renewal, such as a downgrade, it's the current
+    /// subscription's purchase, as the App Store answers.
     case completed(Verification<Purchase>)
     /// The purchase waits for approval; if approved, it arrives through ``Marketplace/updates()``.
     case pending

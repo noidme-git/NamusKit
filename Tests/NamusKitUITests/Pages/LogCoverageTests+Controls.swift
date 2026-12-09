@@ -5,7 +5,7 @@ import SwiftUI
 extension LogCoverageTests {
     /// What one of the samples of the controls, layout and overlays writes, as ``duty(of:)`` asks; the gallery draws
     /// these samples with `ControlSampleView`.
-    static func controlDuty(of sample: ControlSample) -> Duty {
+    static func controlDuty(of sample: ControlSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .legibilityScrim:
             .silent(.legibilityScrim)
@@ -27,6 +27,12 @@ extension LogCoverageTests {
             .silent(.ringGauge)
         case .codeCharacterBox:
             .silent(.codeCharacterBox)
+        case .segmentedRing, .segmentedRingDifferentiated:
+            .silent(.segmentedRing)
+        case .ringProgress, .ringProgressIndeterminate, .ringProgressDisabled:
+            .silent(.ringProgress)
+        case .selectionMarkToggle, .selectionMarkToggleDisabled:
+            .writes(.selectionMarkToggle)
         }
     }
 }
@@ -63,6 +69,23 @@ extension LogCoverageTests {
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
             Written(.info, "toggled isOn=true")
+        ]
+    }
+
+    static func driveSelectionMarkToggle(_ log: Log) -> [Written] {
+        func toggle(isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: appText) }
+                .toggleStyle(.selectionMark)
+                .log(log)
+        }
+        let stage = Stage(toggle(isOn: false))
+        stage.show(toggle(isOn: true))
+        stage.show(toggle(isOn: false))
+        ToggleEvents(log: log, category: SelectionMarkToggle.category).toggle(.constant(true))
+        return [
+            Written(.debug, "changed isOn=true"),
+            Written(.debug, "changed isOn=false"),
+            Written(.info, "toggled isOn=false")
         ]
     }
 }

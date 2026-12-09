@@ -142,12 +142,14 @@ Kits ready on `main`:
   motion and haptics from the theme, which applies the accessibility settings once for every view; and accessible
   components: avatar, badge, chip, icon and buttons; a conversation's marks (bubble shape, delivery ticks, typing
   dots, waveform, verification badge, swipe stamp) and marks for steps, ratings and selection; text for counts,
-  prices, durations, distances, timestamps, countdowns and search matches; slider, toggle, code box and gauge styles;
-  skeletons, image placeholders, scrims, watermarks and concealed content; and banner, empty state, list row, field
-  and QR code. Each component is drawn right to left, and at the largest accessibility size where its text grows, in
-  its tests; a state it shows by colour also shows by a shape or symbol when Differentiate Without Color is on; what
-  VoiceOver reads of it is a tested value; and it writes what people do with it to Core's log, once the app turns it
-  on, and never the app's text.
+  prices, durations, distances, timestamps, countdowns and search matches; slider, toggle, checkbox, code box, gauge
+  and progress ring styles, and a segmented ring; gestures to swipe an edge, select rows, snap to corners and press and
+  hold, each offered by name to VoiceOver too; skeletons, image placeholders, scrims, watermarks and concealed
+  content; and banner, empty state, list row, field and QR code. Each component is drawn right to left, and at the
+  largest accessibility size where its text grows, in its tests; a state it shows by colour also shows by a shape or
+  symbol when Differentiate Without Color is on; what VoiceOver reads of it, and what it offers in place of a gesture,
+  is a tested value; and it writes what people do with it to Core's log, once the app turns it on, and never the app's
+  text.
 - **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself: it turns a
   conversation's messages into the values NamusKitUI's conversation views take (each message with its run position,
   author, attachments, quote, delivery status, reactions and edits, each day's start and the unread line), pages older
@@ -162,11 +164,32 @@ Kits ready on `main`:
   removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
   which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
   the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitContactsUI** (Screens): the models behind the people screens, drawing nothing themselves: a contact list
+  in sections with the requests waiting either way, the blocked and search; a contact's profile with their safety
+  number, where the person answers a request, verifies, sets a nickname, mutes, blocks, removes or shares them; and
+  invites, the person's own as a link or a code on the screen and someone else's invite or contact card received.
+  Each person is a summary in NamusKitUI's values (name, avatar colour, verification marks, presence), followed as
+  the Contacts kit's store changes. Someone new whose name looks like a contact's, or a contact whose keys changed,
+  carries a safety notice until the person compares safety numbers again; requests and acceptances go out through a
+  delivery the app provides; and the log carries people and invites only redacted, never a name, a link or a search.
+- **NamusKitMediaUI** (Screens): the models behind the screens that show photos and videos, drawing nothing
+  themselves: a full-screen viewer, a gallery grid and a picker. It turns the app's media into items and those into
+  NamusKitUI's media values (an image reference, the kind of content with a clip's length, a download's progress, the
+  reason a picture isn't showing), groups a gallery by day, month or year, decides which media downloads without being
+  asked from what the network costs, pages a viewer through its items while carrying out downloads, saving, sharing and
+  removing through a media service the app provides, keeping the person's place as items change, and keeps a picker's
+  selection in order within the app's limits. Editing, cameras and playback stay in the app, and the log carries media
+  only redacted.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
   route for the API kit's client, identities and keys from a seed, a seeded random number generator, and sample text
   that breaks code assuming one byte per character.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, and how NamusKitNostr is checked against another
+Nostr implementation.
 
 ## Licence
 
