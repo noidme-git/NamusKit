@@ -15,16 +15,32 @@ struct TimestampTextTests {
     static let india = Locale(identifier: "en_IN")
     static let unitedStates = Locale(identifier: "en_US")
 
-    @Test("A relative time says how long ago, in short units", arguments: [
+    @Test("A relative time says how long ago, in short units, and under a minute reads now", arguments: [
         (-7_200.0, "2 hr. ago"),
         (-300, "5 min. ago"),
         (-259_200, "3 days ago"),
+        (-60, "1 min. ago"),
+        (-59, "now"),
+        (-30, "now"),
         (0, "now")
     ])
     func relative(offset: TimeInterval, shown: String) {
         let date = Self.now.addingTimeInterval(offset)
         let style = TimestampFormat.relativeStyle(for: date, now: Self.now, calendar: Self.calendar)
         #expect(Self.now.formatted(style.locale(Self.unitedStates)) == shown)
+    }
+
+    /// A minutely update's first `now` is the start of the current minute, not the moment it starts: with seconds
+    /// allowed, something 40 s old read "15 sec. ago" until the next minute.
+    @Test("Under a minute reads now against the start of the minute a minutely update gives", arguments: [
+        -40.0, // 20 s before the start of the minute
+        0 // after the start of the minute, as a minutely update sees what came in since
+    ])
+    func flooredNow(offset: TimeInterval) throws {
+        let floored = try #require(Self.calendar.dateInterval(of: .minute, for: Self.now)).start
+        let date = Self.now.addingTimeInterval(offset)
+        let style = TimestampFormat.relativeStyle(for: date, now: floored, calendar: Self.calendar)
+        #expect(floored.formatted(style.locale(Self.unitedStates)) == "now")
     }
 
     @Test("A time a little in the future, as a clock running ahead makes, reads now")
@@ -55,6 +71,19 @@ struct TimestampTextTests {
             timeZone: kolkata
         )
         #expect(newYearsEve.formatted(style.locale(Self.india)) == "1 Jan")
+    }
+
+    @Test("A date updates now, then only as each new year starts where it's shown")
+    func newYears() throws {
+        let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        let schedule = TimestampFormat.NewYearSchedule(calendar: Self.calendar, timeZone: kolkata)
+        let dates = Array(schedule.entries(from: Self.now, mode: .normal).prefix(3))
+        // 1 January 2027 and 2028 at midnight in India: 18:30 UTC the day before.
+        #expect(dates == [
+            Self.now,
+            Date(timeIntervalSince1970: 1_798_741_800),
+            Date(timeIntervalSince1970: 1_830_277_800)
+        ])
     }
 
     /// The style of `date` at ``now``, in UTC.
