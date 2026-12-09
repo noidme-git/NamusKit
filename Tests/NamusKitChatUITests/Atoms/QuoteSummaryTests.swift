@@ -35,6 +35,14 @@ struct QuoteSummaryTests {
         #expect(quote.content == .available(kind: .document, excerpt: nil, thumbnail: nil))
     }
 
+    @Test("A photo's description on a drawing gives no thumbnail")
+    func drawingIsNoPicture() throws {
+        let drawing = Attachment(reference: "drawing", contentType: "image/svg+xml")
+        let media = TestMedia(descriptors: ["drawing": try descriptor(.photo)])
+        let quote = QuoteSummary(incoming("", attachments: [drawing]), author: asha.author, media: media)
+        #expect(quote.content == .available(kind: .document, excerpt: nil, thumbnail: nil))
+    }
+
     @Test("A deleted message quotes as deleted, with nothing of it")
     func deleted() {
         let quote = QuoteSummary(incoming("", attachments: [photo], isDeleted: true), author: asha.author)

@@ -80,3 +80,19 @@ struct AttachmentItemTests {
         #expect(AttachmentItem(Attachment(reference: "p", contentType: "image/png")).byteCount == nil)
     }
 }
+
+/// A sender's description can't make a file that isn't a picture reach the image loader as one.
+struct AttachmentItemTrustTests {
+    @Test("A photo's description on a drawing or a document gives no picture", arguments: [
+        "image/svg+xml", "application/pdf", "text/html"
+    ])
+    func photoDescriptionOnOtherFiles(contentType: String) throws {
+        let item = AttachmentItem(
+            Attachment(reference: "f1", contentType: contentType),
+            descriptor: try descriptor(.photo, pixelSize: PixelSize(width: 10, height: 10))
+        )
+        #expect(item.kind == .document)
+        #expect(item.image == nil)
+        #expect(item.aspectRatio == nil)
+    }
+}

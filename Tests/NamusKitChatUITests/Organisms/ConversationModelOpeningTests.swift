@@ -192,7 +192,7 @@ struct ConversationModelOpeningTests {
         ])
         let model = makeModel(service)
         await model.start()
-        #expect(model.item("a")?.kind == .audio)
+        #expect(model.item("a")?.kind == .voice(nil))
         model.media = TestMedia(descriptors: ["clip": try descriptor(.voiceNote, duration: .seconds(2))])
         #expect(model.item("a")?.kind == .voice(.seconds(2)))
         var people = TestPeople()
