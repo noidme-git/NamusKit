@@ -27,6 +27,19 @@ struct ListRowAccessibilityTests {
         #expect(hidden.isEmpty, "nothing the row holds is hidden")
     }
 
+    /// The leading content was read first, so a row with a named state icon read "Muted, Family".
+    @Test("A row reads its title before what its leading content says: its name first, then a state")
+    func titleFirst() {
+        let leading = ListRow<EmptyView, EmptyView>.leadingAccessibility
+        #expect(leading.sortPriority < ViewAccessibility().sortPriority)
+        #expect(!leading.isHidden)
+        #expect(leading.element == .asDrawn, "an icon there keeps its own words")
+        let applied = AppliedAccessibilityReading.values(in: ListRow(Text(verbatim: "Family")) {
+            Icon(Text(verbatim: "Muted"), systemImage: "bell.slash")
+        })
+        #expect(applied.contains(leading))
+    }
+
     @Test("An avatar outside a row reads its name; inside one, or without a name, VoiceOver skips it")
     func avatarNamedAround() {
         #expect(!AvatarLook.accessibility(name: "Ada Lovelace").isHidden)

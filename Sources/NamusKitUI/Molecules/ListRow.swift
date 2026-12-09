@@ -12,11 +12,16 @@ import SwiftUI
 /// ListRow("Version", trailing: { Text(appVersion) })
 /// ```
 ///
-/// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing.
-/// VoiceOver reads it as one element: the leading content, the title, the subtitle, then the trailing content. An
-/// ``Avatar`` at the leading edge is skipped, since the title already says its name, and so is an ``Icon`` without a
-/// name, which is decoration; anything else there, such as an icon named for a state ("Muted", "Pinned"), is read.
-/// At accessibility text sizes the trailing content moves under the title, where it has room.
+/// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing, and
+/// keeps the smallest of it above and below its content, so the marks Devanagari, Tamil and Telugu draw above and below
+/// the line stay inside the row when its words fill it.
+/// VoiceOver reads it as one element: the title, the subtitle and the trailing content, then what the leading content
+/// says, so the row's name comes first and a state after it, as in "Family, Muted". An ``Avatar`` at the leading edge
+/// is skipped, since the title already says its name, and so is an ``Icon`` without a name, which is decoration;
+/// anything else there is read, such as an icon named for a state ("Muted", "Pinned"). That includes a bare
+/// `Image(systemName:)`, which VoiceOver reads by its symbol's name, such as "bell slash": give the leading slot an
+/// ``Icon`` named for what it means, or one without a name where it's decoration. At accessibility text sizes the
+/// trailing content moves under the title, where it has room.
 ///
 /// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
 /// label, as in `Toggle(isOn: $isOn) { ListRow("Wi-Fi") }`.
@@ -97,6 +102,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         HStack(spacing: spacing.medium) {
             leading
                 .environment(\.avatarsNamedAround, true)
+                .viewAccessibility(Self.leadingAccessibility)
             layout {
                 VStack(alignment: .leading, spacing: spacing.xxSmall) {
                     title
@@ -110,6 +116,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
                 trailing
             }
         }
+        .padding(.vertical, spacing.xxSmall)
         .frame(minHeight: theme.density.minimumRowHeight)
         .viewAccessibility(Self.accessibility)
     }
@@ -118,5 +125,10 @@ public struct ListRow<Leading: View, Trailing: View>: View {
     /// then its title, subtitle and trailing content in turn.
     nonisolated static var accessibility: ViewAccessibility {
         ViewAccessibility(element: .combined)
+    }
+
+    /// What VoiceOver hears of the leading content: what it says, after the row's words, which name the row.
+    nonisolated static var leadingAccessibility: ViewAccessibility {
+        ViewAccessibility(sortPriority: -1)
     }
 }
