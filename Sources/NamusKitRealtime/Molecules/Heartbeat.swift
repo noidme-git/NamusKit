@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// Checks an open socket with pings, while its traffic doesn't already show it's alive.
 ///
 /// A ping is due one interval after the socket last showed it's alive, by carrying traffic or answering a ping. A
@@ -13,7 +15,7 @@ enum Heartbeat {
     ///   - activity: The socket's traffic, which stands in for a ping while it's recent.
     ///   - interval: The time between pings, and how long each may wait for its pong.
     ///   - missedLimit: How many pings in a row may be missed; at least 1.
-    ///   - timeline: The clock the pings are timed on.
+    ///   - stopwatch: The clock the pings are timed on.
     /// - Returns: Why the socket counts as dead: ``RealtimeError/timedOut`` after too many missed pings, or how a ping
     ///   failed; `nil` when the task was cancelled first.
     static func run(
@@ -21,20 +23,20 @@ enum Heartbeat {
         activity: SocketActivity,
         every interval: Duration,
         missedLimit: Int,
-        timeline: Timeline
+        stopwatch: Stopwatch
     ) async -> RealtimeError? {
         let limit = max(1, missedLimit)
         // A write may hold the socket up for as long as the pings it delays would take to be missed.
         let writeAllowance = interval * limit
         var missed = 0
-        var checkAt = timeline.now + interval
+        var checkAt = stopwatch.elapsed + interval
         while true {
             do {
-                try await timeline.sleep(until: checkAt)
+                try await stopwatch.sleep(until: checkAt)
             } catch {
                 return nil
             }
-            let now = timeline.now
+            let now = stopwatch.elapsed
             let alive = activity.lastSignOfLife(at: now, writeAllowance: writeAllowance)
             if now - alive < interval {
                 missed = 0
@@ -42,12 +44,12 @@ enum Heartbeat {
                 continue
             }
             do throws(RealtimeError) {
-                try await withDeadline(interval, on: timeline) { () async throws(RealtimeError) in
+                try await withDeadline(interval, on: stopwatch) { () async throws(RealtimeError) in
                     try await socket.ping()
                 }
                 missed = 0
             } catch .timedOut {
-                if activity.lastSignOfLife(at: timeline.now, writeAllowance: writeAllowance) > now {
+                if activity.lastSignOfLife(at: stopwatch.elapsed, writeAllowance: writeAllowance) > now {
                     missed = 0
                 } else {
                     missed += 1
@@ -71,16 +73,16 @@ enum Heartbeat {
         _ socket: any WebSocket,
         activity: SocketActivity,
         within timeout: Duration,
-        timeline: Timeline
+        stopwatch: Stopwatch
     ) async -> RealtimeError? {
-        let sentAt = timeline.now
+        let sentAt = stopwatch.elapsed
         do throws(RealtimeError) {
-            try await withDeadline(timeout, on: timeline) { () async throws(RealtimeError) in
+            try await withDeadline(timeout, on: stopwatch) { () async throws(RealtimeError) in
                 try await socket.ping()
             }
             return nil
         } catch .timedOut {
-            return activity.lastSignOfLife(at: timeline.now, writeAllowance: .zero) > sentAt ? nil : .timedOut
+            return activity.lastSignOfLife(at: stopwatch.elapsed, writeAllowance: .zero) > sentAt ? nil : .timedOut
         } catch {
             return Task.isCancelled ? nil : error
         }

@@ -46,7 +46,7 @@ public actor PurchaseCenter {
     let marketplace: any Marketplace
     let log: Log
     private let now: @Sendable () -> Date
-    private let sleep: @Sendable (Duration) async throws -> Void
+    private let stopwatch: Stopwatch
     private let handle: @Sendable (PurchaseEvent) async throws -> Void
 
     /// Each start's number, so a start that a stop overtook while it waited doesn't start listening.
@@ -96,7 +96,7 @@ public actor PurchaseCenter {
         self.marketplace = marketplace
         self.log = log
         self.now = now
-        self.sleep = { try await clock.sleep(for: $0) }
+        stopwatch = Stopwatch(clock)
         self.handle = handle
     }
 
@@ -339,9 +339,9 @@ public actor PurchaseCenter {
         expiryWatch = nil
         guard isStarted, let expiration = reported.nextExpiration(after: readDate) else { return }
         let delay = Duration.seconds(max(0, expiration.timeIntervalSince(now())))
-        expiryWatch = Task { [weak self, sleep] in
+        expiryWatch = Task { [weak self, stopwatch] in
             do {
-                try await sleep(delay)
+                try await stopwatch.sleep(for: delay)
             } catch {
                 return
             }

@@ -54,7 +54,8 @@ public actor RelayPool {
     }
 
     private let configuration: Configuration
-    private let sleep: @Sendable (Duration) async throws -> Void
+    /// The pool's clock, started when the pool was made: its waits go through it.
+    private let stopwatch: Stopwatch
     private let log: Log
     private var members: [Relay]
     private var isStarted = false
@@ -85,7 +86,7 @@ public actor RelayPool {
         }
         members = unique
         self.configuration = configuration
-        sleep = { duration in try await clock.sleep(for: duration) }
+        stopwatch = Stopwatch(clock)
         var log = log
         log.category = "nostr"
         self.log = log
@@ -241,8 +242,8 @@ public actor RelayPool {
             return Subscription(id: id, token: token, updates: updates)
         }
         let timeout = configuration.storedEventsTimeout
-        let task = Task { [weak self, sleep] in
-            await merge.run(sources, storedEventsTimeout: timeout, sleep: sleep)
+        let task = Task { [weak self, stopwatch] in
+            await merge.run(sources, storedEventsTimeout: timeout, stopwatch: stopwatch)
             continuation.finish()
             await self?.forgetMerge(id, token: token)
         }
@@ -288,11 +289,11 @@ final class SubscriptionMerge: Sendable {
     }
 
     /// Forwards the sources' updates until every source has ended, or the task is cancelled, and sends the end of
-    /// stored events when `storedEventsTimeout` passes first.
+    /// stored events when `storedEventsTimeout` passes first, on `stopwatch`.
     func run(
         _ sources: [(URL, Subscription)],
         storedEventsTimeout: Duration,
-        sleep: @escaping @Sendable (Duration) async throws -> Void
+        stopwatch: Stopwatch
     ) async {
         await withTaskGroup(of: Bool.self) { group in
             for (url, source) in sources {
@@ -305,7 +306,7 @@ final class SubscriptionMerge: Sendable {
             }
             group.addTask {
                 do {
-                    try await sleep(storedEventsTimeout)
+                    try await stopwatch.sleep(for: storedEventsTimeout)
                     self.endStoredEvents()
                 } catch {}
                 return false

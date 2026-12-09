@@ -34,7 +34,7 @@ public final class APIClient: Sendable {
     private let retryPolicy: RetryPolicy
     private let timeout: Duration?
     private let writeBudget: WriteBudget?
-    private let timeline: Timeline
+    private let stopwatch: Stopwatch
     private let log: Log
 
     /// Creates a client for the API at `baseURL`.
@@ -68,7 +68,7 @@ public final class APIClient: Sendable {
         self.retryPolicy = retryPolicy
         self.timeout = timeout
         self.writeBudget = writeBudget
-        self.timeline = Timeline(clock)
+        self.stopwatch = Stopwatch(clock)
         var log = log
         log.category = "api"
         self.log = log
@@ -89,14 +89,14 @@ public final class APIClient: Sendable {
     ) async throws(APIError) -> Response {
         let request = try preparedRequest(for: endpoint)
         let policy = endpoint.retryPolicy ?? retryPolicy
-        let started = timeline.now
+        let started = stopwatch.elapsed
         var attempts = 0
         while true {
             attempts += 1
             let failure: APIError
             do throws(APIError) {
                 let response = try await attempt(endpoint, request: request, priority: priority, policy: policy)
-                let elapsed = timeline.now - started
+                let elapsed = stopwatch.elapsed - started
                 log.debug("\(public: endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
                 return response
             } catch {
@@ -104,7 +104,7 @@ public final class APIClient: Sendable {
             }
             let wait = try retryDelay(after: failure, attempts: attempts, of: endpoint, under: policy)
             do {
-                try await timeline.sleep(for: wait)
+                try await stopwatch.sleep(for: wait)
             } catch {
                 log.debug("\(public: endpoint.method) cancelled after \(attempts) attempt(s)")
                 throw .cancelled
@@ -205,7 +205,7 @@ public final class APIClient: Sendable {
             guard let timeout else {
                 return try await sendOnRoute()
             }
-            return try await Self.withDeadline(timeout, on: timeline, operation: sendOnRoute)
+            return try await Self.withDeadline(timeout, on: stopwatch, operation: sendOnRoute)
         } catch {
             if transfers.value == 0 {
                 await budget?.refund()
@@ -257,7 +257,7 @@ public final class APIClient: Sendable {
     /// with ``APIError/timedOut``.
     private static func withDeadline<Value: Sendable>(
         _ timeout: Duration,
-        on timeline: Timeline,
+        on stopwatch: Stopwatch,
         operation: @escaping @Sendable () async throws(APIError) -> Value
     ) async throws(APIError) -> Value {
         let result = await withTaskGroup(of: Result<Value, APIError>.self) { group in
@@ -270,7 +270,7 @@ public final class APIClient: Sendable {
             }
             group.addTask {
                 do {
-                    try await timeline.sleep(for: timeout)
+                    try await stopwatch.sleep(for: timeout)
                     return .failure(.timedOut)
                 } catch {
                     return .failure(.cancelled)

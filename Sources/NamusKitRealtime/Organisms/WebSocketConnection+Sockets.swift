@@ -28,7 +28,7 @@ extension WebSocketConnection {
             }
             await self.attemptFinished(id, outcome)
         }
-        return Attempt(id: id, startedAt: timeline.now, task: task)
+        return Attempt(id: id, startedAt: stopwatch.elapsed, task: task)
     }
 
     /// Takes the outcome of an attempt or a handover; one given up on meanwhile only has its socket closed.
@@ -70,7 +70,7 @@ extension WebSocketConnection {
             return
         }
         serverWait = configuration.serverRequestedWait(after: error).map { wait in
-            ServerWait(until: timeline.now + wait, error: error)
+            ServerWait(until: stopwatch.elapsed + wait, error: error)
         }
         guard network.isAvailable else {
             note(.info, "No network: waiting for one")
@@ -85,9 +85,9 @@ extension WebSocketConnection {
         retry?.task.cancel()
         lastID += 1
         let id = lastID
-        let task = Task { [weak self, timeline] in
+        let task = Task { [weak self, stopwatch] in
             do {
-                try await timeline.sleep(for: delay)
+                try await stopwatch.sleep(for: delay)
             } catch {
                 return
             }
@@ -110,7 +110,7 @@ extension WebSocketConnection {
     /// wait the server asked for.
     func retryWithoutBackoff() {
         failures = 0
-        let now = timeline.now
+        let now = stopwatch.elapsed
         if let serverWait, serverWait.until > now {
             note(.info, "Waiting out the server's Retry-After")
             scheduleAttempt(in: serverWait.until - now, after: serverWait.error)
@@ -129,13 +129,13 @@ extension WebSocketConnection {
         lastID += 1
         let id = lastID
         let socket = opened.socket
-        let activity = SocketActivity(openedAt: timeline.now)
-        let receiving = Task { [weak self, inbox, timeline] in
+        let activity = SocketActivity(openedAt: stopwatch.elapsed)
+        let receiving = Task { [weak self, inbox, stopwatch] in
             while true {
                 do throws(RealtimeError) {
                     try await inbox.waitForRoom()
                     let message = try await socket.receive()
-                    activity.messageReceived(at: timeline.now)
+                    activity.messageReceived(at: stopwatch.elapsed)
                     inbox.add(message)
                 } catch {
                     await self?.linkFailed(id, error)
@@ -147,7 +147,7 @@ extension WebSocketConnection {
             id: id,
             socket: socket,
             startedAt: startedAt,
-            openedAt: timeline.now,
+            openedAt: stopwatch.elapsed,
             activity: activity,
             receiving: receiving,
             heartbeat: startHeartbeat(linkID: id, socket: socket, activity: activity)
@@ -160,13 +160,13 @@ extension WebSocketConnection {
             return nil
         }
         let missedLimit = configuration.missedPingLimit
-        return Task { [weak self, timeline] in
+        return Task { [weak self, stopwatch] in
             let failure = await Heartbeat.run(
                 on: socket,
                 activity: activity,
                 every: interval,
                 missedLimit: missedLimit,
-                timeline: timeline
+                stopwatch: stopwatch
             )
             if let failure {
                 await self?.linkFailed(linkID, failure)
@@ -190,7 +190,7 @@ extension WebSocketConnection {
         active = nil
         link.shutDown()
         cancelHandoverRetry()
-        let held = timeline.now - link.openedAt >= configuration.stableConnectionTime
+        let held = stopwatch.elapsed - link.openedAt >= configuration.stableConnectionTime
         failures = held ? 1 : failures + 1
         note(.notice, "The socket failed, \(public: held ? "after holding" : "soon after opening"): \(public: error)")
         if let handover {

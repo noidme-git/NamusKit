@@ -1,3 +1,5 @@
+import NamusKitCore
+
 extension WebSocketConnection {
     /// Puts a message in the queue, or turns it away: closed, cancelled, or over the queue's bound.
     func enqueue(_ item: Outgoing) {
@@ -38,8 +40,8 @@ extension WebSocketConnection {
         write = Write(item: item, linkID: link.id)
         let socket = link.socket
         let activity = link.activity
-        activity.writeStarted(at: timeline.now)
-        Task { [weak self, timeline] in
+        activity.writeStarted(at: stopwatch.elapsed)
+        Task { [weak self, stopwatch] in
             let result: Result<Void, RealtimeError>
             do throws(RealtimeError) {
                 try await socket.send(item.message)
@@ -48,7 +50,7 @@ extension WebSocketConnection {
                 result = .failure(error)
             }
             let wentThrough = if case .success = result { true } else { false }
-            activity.writeEnded(at: timeline.now, wentThrough: wentThrough)
+            activity.writeEnded(at: stopwatch.elapsed, wentThrough: wentThrough)
             guard let self else {
                 item.finish(.failure(.stopped))
                 return

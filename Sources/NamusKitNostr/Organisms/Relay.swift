@@ -45,7 +45,8 @@ public actor Relay {
     nonisolated let configuration: Configuration
     nonisolated let connection: WebSocketConnection
     nonisolated let session: RelaySession
-    let sleep: @Sendable (Duration) async throws -> Void
+    /// The relay's clock, started when the relay was made: every wait and timeout goes through it.
+    let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let log: Log
     let noticeContinuation: AsyncStream<String>.Continuation
@@ -91,12 +92,8 @@ public actor Relay {
         self.url = url
         self.configuration = configuration
         self.now = now
-        let sleep: @Sendable (Duration) async throws -> Void = { duration in
-            try await clock.sleep(for: duration)
-        }
-        self.sleep = sleep
-        let start = clock.now
-        let elapsed: @Sendable () -> Duration = { start.duration(to: clock.now) }
+        let stopwatch = Stopwatch(clock)
+        self.stopwatch = stopwatch
         var log = log
         log.category = "nostr"
         self.log = log
@@ -117,8 +114,7 @@ public actor Relay {
                 relayURL: url,
                 challengeTimeout: configuration.challengeTimeout,
                 verdictTimeout: configuration.credentialTimeout,
-                sleep: sleep,
-                elapsed: elapsed,
+                stopwatch: stopwatch,
                 now: now
             ),
             networkMonitor: networkMonitor,
