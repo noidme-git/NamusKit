@@ -88,10 +88,9 @@ private struct ConcealedCover: View {
         .accessibilityLabel(label)
     }
 
-    /// The lock a hidden image's placeholder shows, in `coloring`: the surface's colour on the panel, the colour for
-    /// marks by itself.
+    /// The lock, in `coloring`: the surface's colour on the panel, the colour for marks by itself.
     private func lock(_ coloring: Icon.Coloring) -> some View {
-        Icon(systemImage: ImagePlaceholder.Reason.concealed.systemImage, coloring: coloring)
+        Icon(systemImage: ConcealedLook.symbol, coloring: coloring)
     }
 
     private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -117,6 +116,10 @@ struct ConcealedClip: Shape {
 
 /// What hidden content looks like.
 enum ConcealedLook {
+    /// The symbol for anything hidden until the person may see it: a lock. The one place it's decided; a hidden
+    /// image's placeholder shows it too.
+    static let symbol = "lock.fill"
+
     /// The cover's type: the footnote style, semibold, in the colour of what it sits on.
     static let text = TextLook(.footnote, weight: .semibold, coloring: .inherited)
 

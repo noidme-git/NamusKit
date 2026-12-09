@@ -8,6 +8,7 @@ struct ImagePlaceholderTests {
         #expect(ImagePlaceholder.Reason.empty.systemImage == "photo")
         #expect(ImagePlaceholder.Reason.failed.systemImage == "photo.badge.exclamationmark")
         #expect(ImagePlaceholder.Reason.concealed.systemImage == "lock.fill")
+        #expect(ImagePlaceholder.Reason.concealed.systemImage == ConcealedLook.symbol)
         let symbols = ImagePlaceholder.Reason.allCases.map(\.systemImage)
         #expect(Set(symbols).count == symbols.count)
     }

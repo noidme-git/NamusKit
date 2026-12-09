@@ -35,7 +35,7 @@ public struct ImagePlaceholder: View {
             switch self {
             case .empty: "photo"
             case .failed: "photo.badge.exclamationmark"
-            case .concealed: "lock.fill"
+            case .concealed: ConcealedLook.symbol
             }
         }
 
