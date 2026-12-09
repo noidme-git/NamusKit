@@ -178,14 +178,26 @@ public actor AppStoreMarketplace: Marketplace {
         }
     }
 
-    /// The latest transaction of each product the person may be entitled to.
+    /// The latest transaction of each product the person may be entitled to, and every standing transaction of a
+    /// non-renewing subscription.
+    ///
+    /// StoreKit's current entitlements hold only the latest transaction of each non-renewing subscription, so the
+    /// earlier ones, which may still run, are read from the transaction history.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         var entitlements: [Verification<Purchase>] = []
         for await entitlement in Transaction.currentEntitlements {
             entitlements.append(verification(of: entitlement))
         }
-        log.debug("Read \(entitlements.count) current entitlements from StoreKit")
-        return entitlements
+        var nonRenewing: [Verification<Purchase>] = []
+        for await transaction in Transaction.all where transaction.unsafePayloadValue.productType == .nonRenewable {
+            nonRenewing.append(verification(of: transaction))
+        }
+        let merged = entitlements.mergingNonRenewingPurchases(from: nonRenewing)
+        log.debug("""
+            Read \(entitlements.count) current entitlements and \(nonRenewing.count) non-renewing transactions from \
+            StoreKit
+            """)
+        return merged
     }
 
     /// Transactions not yet finished.
