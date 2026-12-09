@@ -269,12 +269,42 @@ struct LogCoverageTests {
         await app.model.start()
 
         let id = token(call.id)
-        expectEntry(.debug, screen, "The flipCamera control's last action is still under way: this one is ignored")
+        expectEntry(
+            .debug, screen, "The flipCamera control's last action in call \(id) is still under way: this one is ignored"
+        )
         expectEntry(.debug, screen, "The sound isn't on the speaker: it stays on the receiver")
         expectEntry(.debug, screen, "Call \(id) ended while turning the camera: what it did is dropped")
         expectEntry(.debug, screen, "Call \(id) is over: the camera is off")
         expectEntry(.debug, screen, "Answered video call \(token(ringing.id)) with the camera off")
         expectEntry(.debug, screen, "Forgot 1 calls that ended while the screen was stopped")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - Media failing as a call ends
+
+extension LogCoverageTests {
+    @Test("A route and a flip that fail as their call ends write at debug that they're dropped")
+    func screenMediaFailsAfterEnd() async throws {
+        let service = SuspendingMediaService()
+        let app = await Harness(log: log, service: service)
+        let call = try await app.connectedCall(hasVideo: true)
+        #expect(await app.waitUntilShown(call.id, .connected))
+        app.model.reportCameraOn(true, for: call.id)
+        let moving = Task { await app.model.setSpeakerOn(true) }
+        await service.waitForRequests(1)
+        let flipping = Task { await app.model.flipCamera() }
+        await service.waitForRequests(2)
+        app.center.reportEnded(call.id, reason: .remoteHungUp)
+        service.failAll()
+        await moving.value
+        await flipping.value
+
+        let id = token(call.id)
+        #expect(app.model.failure == nil)
+        expectEntry(.debug, screen, "Call \(id) ended while moving the sound: what it did is dropped")
+        expectEntry(.debug, screen, "Call \(id) ended while switching cameras: what it did is dropped")
+        #expect(sink.entries.contains { $0.message.hasPrefix("Couldn't") } == false)
         expectNothingPersonal()
     }
 }

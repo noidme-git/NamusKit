@@ -3,8 +3,8 @@ import NamusKitCalls
 import NamusKitCore
 
 // The microphone, the sound's route and the camera: what goes to the center, and what waits on the app's
-// CallMediaService. An action that waits keeps its result only while its call is live, and a control's second tap
-// while its first is under way is ignored.
+// CallMediaService. An action that waits keeps its result, or its failure, only while its call is live, and a
+// control's second tap in a call while its first is under way there is ignored.
 extension CallScreenModel {
     // MARK: Microphone, sound and camera
 
@@ -57,12 +57,13 @@ extension CallScreenModel {
             log.debug("The sound goes to the \(public: route.logName) already")
             return
         }
-        guard begin(.speaker) else { return }
-        defer { finish(.speaker) }
+        guard begin(.speaker, in: shown.id) else { return }
+        defer { finish(.speaker, in: shown.id) }
         log.info("Moving the sound of call \(redacted: shown.id) to the \(public: route.logName)")
         do {
             try await service.selectAudioRoute(route)
         } catch {
+            guard isLive(shown.id, after: "moving the sound") else { return }
             fail(.audioRoute, error, call: shown.id)
             return
         }
@@ -92,13 +93,14 @@ extension CallScreenModel {
     /// does nothing, so two quick taps can't both pick the same camera.
     public func flipCamera() async {
         guard let shown = allowedShownCall(for: .flipCamera, operation: .flipCamera) else { return }
-        guard begin(.flipCamera) else { return }
-        defer { finish(.flipCamera) }
+        guard begin(.flipCamera, in: shown.id) else { return }
+        defer { finish(.flipCamera, in: shown.id) }
         let position = cameraPosition.flipped
         log.info("Switching to the \(public: position.logName) camera in call \(redacted: shown.id)")
         do {
             try await service.selectCamera(position)
         } catch {
+            guard isLive(shown.id, after: "switching cameras") else { return }
             fail(.flipCamera, error, call: shown.id)
             return
         }
@@ -107,6 +109,14 @@ extension CallScreenModel {
     }
 
     // MARK: Waiting on the app's media
+
+    /// A control's action that waits on the app's media, in the call it was asked for.
+    struct ControlAction: Hashable {
+        /// The control tapped.
+        var control: CallControl
+        /// The call it was tapped in.
+        var callID: UUID
+    }
 
     /// The route the sound goes to off the speaker: where it went before, if that's still there; else a device the
     /// person connected, else the earpiece.
@@ -130,8 +140,8 @@ extension CallScreenModel {
     /// still live when it's done. A request while another is under way does nothing, and returns false.
     @discardableResult
     func turnCamera(on isOn: Bool, in call: Call) async -> Bool {
-        guard begin(.camera) else { return false }
-        defer { finish(.camera) }
+        guard begin(.camera, in: call.id) else { return false }
+        defer { finish(.camera, in: call.id) }
         do {
             try await service.setCameraOn(isOn, for: call)
         } catch {
@@ -150,18 +160,22 @@ extension CallScreenModel {
         return true
     }
 
-    /// Marks `control`'s action as under way, unless one already is: then it says so and returns false.
-    func begin(_ control: CallControl) -> Bool {
-        guard controlsInFlight.insert(control).inserted else {
-            log.debug("The \(public: control.logName) control's last action is still under way: this one is ignored")
+    /// Marks `control`'s action in call `id` as under way, unless one already is: then it says so and returns false.
+    /// An action still under way in another call, one that ended, doesn't hold this one back.
+    func begin(_ control: CallControl, in id: UUID) -> Bool {
+        guard controlsInFlight.insert(ControlAction(control: control, callID: id)).inserted else {
+            log.debug("""
+                The \(public: control.logName) control's last action in call \(redacted: id) is still under way: \
+                this one is ignored
+                """)
             return false
         }
         return true
     }
 
-    /// Marks `control`'s action as done.
-    func finish(_ control: CallControl) {
-        controlsInFlight.remove(control)
+    /// Marks `control`'s action in call `id` as done.
+    func finish(_ control: CallControl, in id: UUID) {
+        controlsInFlight.remove(ControlAction(control: control, callID: id))
     }
 
     /// Whether call `id` is still live once an action's wait on the app's media is over; if not, the action's result

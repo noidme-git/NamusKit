@@ -114,8 +114,9 @@ public final class CallScreenModel {
     var cameraCallID: UUID?
     /// Where the sound went before it moved to the speaker, for taking it off the speaker; nil when unknown.
     @ObservationIgnored var routeBeforeSpeaker: AudioRoute?
-    /// The controls whose action waits on the app's media now: a second tap on one is ignored until the first is done.
-    @ObservationIgnored var controlsInFlight: Set<CallControl> = []
+    /// The controls whose action waits on the app's media now, each in its call: a second tap on one in the same call
+    /// is ignored until the first is done.
+    @ObservationIgnored var controlsInFlight: Set<ControlAction> = []
 
     /// The live calls, oldest first, as the center's updates have said so far.
     @ObservationIgnored var liveCalls: [Call] = []

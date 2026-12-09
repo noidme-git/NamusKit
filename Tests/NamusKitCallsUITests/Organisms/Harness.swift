@@ -93,7 +93,7 @@ final class SuspendingMediaService: CallMediaService {
 
     private struct State {
         var requests: [Request] = []
-        var waiting: [CheckedContinuation<Void, Never>] = []
+        var waiting: [CheckedContinuation<Void, any Error>] = []
         var arrivals: [CheckedContinuation<Void, Never>] = []
     }
 
@@ -124,33 +124,43 @@ final class SuspendingMediaService: CallMediaService {
 
     /// Lets every request that waits finish, successfully.
     func finishAll() {
-        let waiting = state.withLock { state in
-            defer { state.waiting = [] }
-            return state.waiting
-        }
-        for continuation in waiting {
+        for continuation in takeWaiting() {
             continuation.resume()
         }
     }
 
+    /// Makes every request that waits finish by throwing `error`, as a device's media does when it stops meanwhile.
+    func failAll(with error: some Error = ScriptedMediaService.Failure()) {
+        for continuation in takeWaiting() {
+            continuation.resume(throwing: error)
+        }
+    }
+
+    private func takeWaiting() -> [CheckedContinuation<Void, any Error>] {
+        state.withLock { state in
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+    }
+
     func selectAudioRoute(_ route: AudioRoute) async throws {
-        await hold(.route(route))
+        try await hold(.route(route))
     }
 
     func setCameraOn(_ isOn: Bool, for call: Call) async throws {
-        await hold(.camera(isOn, call.id))
+        try await hold(.camera(isOn, call.id))
     }
 
     func selectCamera(_ position: CameraPosition) async throws {
-        await hold(.selectCamera(position))
+        try await hold(.selectCamera(position))
     }
 
     func addParticipant(_ handle: CallHandle, to call: Call) async throws {
-        await hold(.addParticipant(handle, call.id))
+        try await hold(.addParticipant(handle, call.id))
     }
 
-    private func hold(_ request: Request) async {
-        await withCheckedContinuation { continuation in
+    private func hold(_ request: Request) async throws {
+        try await withCheckedThrowingContinuation { continuation in
             let arrivals = state.withLock { state in
                 state.requests.append(request)
                 state.waiting.append(continuation)

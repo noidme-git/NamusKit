@@ -86,6 +86,47 @@ struct CallScreenWaitingActionTests {
         #expect(app.model.audioRoute == .receiver)
     }
 
+    @Test("A route and a flip that fail as their call ends aren't failures")
+    func mediaFailsAfterEnd() async throws {
+        let service = SuspendingMediaService()
+        let app = await Harness(service: service)
+        let call = try await app.connectedCall(hasVideo: true)
+        #expect(await app.waitUntilShown(call.id, .connected))
+        app.model.reportCameraOn(true, for: call.id)
+        let moving = Task { await app.model.setSpeakerOn(true) }
+        await service.waitForRequests(1)
+        let flipping = Task { await app.model.flipCamera() }
+        await service.waitForRequests(2)
+        app.center.reportEnded(call.id, reason: .remoteHungUp)
+        service.failAll()
+        await moving.value
+        await flipping.value
+        #expect(app.model.failure == nil)
+        #expect(app.model.audioRoute == .receiver)
+        #expect(app.model.cameraPosition == .front)
+    }
+
+    @Test("A camera still starting in a call that ended doesn't hold back the next call's camera")
+    func cameraAcrossCalls() async throws {
+        let service = SuspendingMediaService()
+        let app = await Harness(service: service)
+        let starting = Task { await app.model.startCall(to: sam, hasVideo: true) }
+        await service.waitForRequests(1)
+        let first = try #require(app.center.calls.first)
+        try app.center.end(first.id)
+        #expect(await app.waitUntilEndShows())
+        let next = try await app.ring(hasVideo: true)
+        #expect(await app.waitUntilShown(next.id, .incomingRinging))
+        let answering = Task { await app.model.answer() }
+        await service.waitForRequests(2)
+        #expect(service.requests == [.camera(true, first.id), .camera(true, next.id)])
+        service.finishAll()
+        await starting.value
+        await answering.value
+        #expect(app.model.cameraCallID == next.id)
+        #expect(app.model.isCameraOn)
+    }
+
     @Test("Someone added to a call that ends meanwhile isn't a failure")
     func addAfterEnd() async throws {
         let service = SuspendingMediaService()
