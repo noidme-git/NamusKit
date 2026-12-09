@@ -6,8 +6,10 @@ import SwiftUI
 /// The whole ring is the palette's neutral fill, and the filled arc the style's tone's text colour, which stands out at
 /// 3:1 or more on every surface. The ring is as thick as a tenth of its width, with round ends. Its size follows the
 /// control size and the theme's density, 52 points across at the regular ones, from 32 at `.mini` to 80 at
-/// `.extraLarge`, and grows with Dynamic Type up to half as large again. The gauge's label sits below it in the theme's footnote type and the
-/// secondary text colour, and the current value's label inside it, in the caption type, shrinking to fit.
+/// `.extraLarge`, and grows with Dynamic Type up to half as large again. The gauge's label sits below it in the theme's
+/// footnote type and the secondary text colour, and the current value's label inside it, in the caption type,
+/// shrinking to fit the square inside the ring as far as 60% of its size; where it can't fit even then, as a long
+/// label in a small ring, it doesn't show.
 ///
 /// ```swift
 /// Gauge(value: completeness) {
@@ -68,11 +70,17 @@ private struct RingGauge: View {
                 RingArc(fraction: GaugeLook.fraction(configuration.value))
                     .fill(SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
                 if let currentValueLabel = configuration.currentValueLabel {
-                    currentValueLabel
-                        .textLook(TextLook(.caption, weight: .semibold, usesMonospacedDigits: true))
-                        .lineLimit(1)
-                        .minimumScaleFactor(RingGaugeMetrics.minimumLabelScale)
-                        .padding(theme.spacing.small)
+                    ViewThatFits {
+                        ShrinkingLayout(minimumScale: RingGaugeMetrics.minimumLabelScale) {
+                            currentValueLabel
+                                .textLook(TextLook(.caption, weight: .semibold, usesMonospacedDigits: true))
+                                .lineLimit(1)
+                                .minimumScaleFactor(RingGaugeMetrics.minimumLabelScale)
+                        }
+                        // Nothing, where the label can't fit; VoiceOver still reads the value.
+                        Color.clear.frame(width: 0, height: 0)
+                    }
+                    .frame(width: RingGaugeMetrics.labelSide(side), height: RingGaugeMetrics.labelSide(side))
                 }
             }
             .frame(width: side, height: side)
@@ -92,6 +100,32 @@ enum RingGaugeMetrics {
     /// How far the value inside the ring may shrink to fit it.
     static let minimumLabelScale: CGFloat = 0.6
 
+    /// The side of the square the value's label fits in, inside a ring `side` wide: the largest square inside the
+    /// ring's inner circle, which is the ring's width less its thickness on each side.
+    static func labelSide(_ side: CGFloat) -> CGFloat {
+        max(side * (1 - 2 * thicknessShare), 0) / 2.squareRoot()
+    }
+}
+
+/// Lays out one view that shrinks itself to fit, as far as `minimumScale` of its size, as a `Text` with that minimum
+/// scale factor does: its ideal size is reported at that scale, so a `ViewThatFits` takes it wherever it fits once
+/// shrunk, and it's given the space it's placed in.
+private struct ShrinkingLayout: Layout {
+    let minimumScale: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let subview = subviews.first else { return .zero }
+        let size = subview.sizeThatFits(proposal)
+        return CGSize(
+            width: proposal.width == nil ? size.width * minimumScale : size.width,
+            height: proposal.height == nil ? size.height * minimumScale : size.height
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let centre = CGPoint(x: bounds.midX, y: bounds.midY)
+        subviews.first?.place(at: centre, anchor: .center, proposal: ProposedViewSize(bounds.size))
+    }
 }
 
 /// The part of a ring from the top, clockwise, to `fraction` of the way round, as a filled shape a tenth as thick as

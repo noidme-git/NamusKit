@@ -62,6 +62,30 @@ struct ComponentRenderingTests {
         #expect(!pixels.isVisible(outside: inside))
     }
 
+    /// At the mini size the value had 16 points, padded inside a 32-point ring, and "100%" showed as "1…".
+    @Test("A ring's value shows inside the ring's inner square, and not at all where it can't fit even shrunk")
+    func ringValueFits() throws {
+        let side = Theme.Density.regular.gaugeDiameter(.regular)
+        func drawsInside(_ value: String) throws -> Bool {
+            let view = Gauge(value: 0) {
+                EmptyView()
+            } currentValueLabel: {
+                Text(verbatim: value)
+            }
+            .gaugeStyle(.ring)
+            .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            try #require(image.width % Int(side) == 0, "drawn at a fractional scale: \(image.width) pixels")
+            // The empty ring is drawn only past the inner circle, so inside the square in it only the value draws.
+            let square = Int(RingGaugeMetrics.labelSide(side)) - 4
+            let inset = (Int(side) - square) / 2
+            let frame = PixelFrame(left: inset, top: inset, width: square, height: square)
+            return try #require(Pixels(image)).isVisible(inside: frame.scaled(by: image.width / Int(side)))
+        }
+        #expect(try drawsInside("100%"))
+        #expect(try !drawsInside("100% of the profile is complete"))
+    }
+
     /// The cover chose its layout by each one's ideal width, a label's whole line, so on a photo narrower than that
     /// only the lock showed.
     @Test("A concealed photo about 160 points square shows its label under the lock, wrapped to its width")
