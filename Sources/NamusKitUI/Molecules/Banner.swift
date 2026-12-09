@@ -22,8 +22,10 @@ import SwiftUI
 /// ```
 ///
 /// Given `isPresented`, the banner has a close button that sets it to `false`, and draws nothing while it's `false`;
-/// watch the binding to act when people close it. The close button is named "Close" in the kit's own strings and
-/// takes taps over at least ``HitArea/minimumSize``.
+/// watch the binding to act when people close it. The close button is the kit's borderless ``IconButton`` at the
+/// small control size, about 30 points across at the regular density and text size, so it looks, grows and answers
+/// taps as the kit's other icon buttons do: it's named "Close" in the kit's own strings and takes taps over at least
+/// ``HitArea/minimumSize``. That's the banner's one close button, not a smaller glyph in the secondary text colour.
 ///
 /// The symbol and the close button are in the tone's text colour and the words in the theme's text colour, all of
 /// which read on the tone's surface. VoiceOver reads the banner's words, then its actions and the close button.

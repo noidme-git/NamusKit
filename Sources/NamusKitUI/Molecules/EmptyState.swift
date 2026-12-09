@@ -4,8 +4,9 @@ import SwiftUI
 /// What a screen shows when it has nothing to show: a symbol, a title, a description and actions.
 ///
 /// Built on the system's `ContentUnavailableView`, and called as it is, so it is laid out, sized and read by
-/// VoiceOver as the system's own empty states are. The symbol is in the palette's colour for marks, and the
-/// description takes the theme's secondary text colour, which reads on every surface.
+/// VoiceOver as the system's own empty states are. The symbol is an ``Icon`` in the palette's colour for marks, as
+/// the kit's other marks are, rather than the secondary text colour, and the description takes the theme's secondary
+/// text colour, which reads on every surface.
 ///
 /// ```swift
 /// EmptyState("No Messages", systemImage: "tray", description: Text("New messages appear here.")) {
