@@ -271,7 +271,8 @@ extension LogCoverageTests {
             case .badge:
                 "Badge only draws the count or label it's given; the app writes the change that sets it."
             case .chip:
-                "Chip only draws its title; a chip people toggle is ChipToggleStyle, which writes under ui.chip."
+                "Chip only draws its title and the accessory it's given; a chip people toggle is ChipToggleStyle, "
+                    + "which writes under ui.chip, and an accessory's own controls write their taps."
             case .buttonStyles:
                 "PrimaryButtonStyle, SecondaryButtonStyle and FloatingButtonStyle only draw a button; the action the "
                     + "app or the owning component gives the button writes the tap."
@@ -365,7 +366,7 @@ extension LogCoverageTests {
             .silent(.avatar)
         case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
             .silent(.badge)
-        case .chip, .chipSelected:
+        case .chip, .chipSelected, .chipHighlighted, .chipWithCount:
             .silent(.chip)
         case .chipToggle:
             .writes(.chip)

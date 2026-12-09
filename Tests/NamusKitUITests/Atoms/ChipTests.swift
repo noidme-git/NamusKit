@@ -7,37 +7,69 @@ struct ChipTests {
     /// WCAG 1.4.1 rules out. The checkmark is the cue that isn't colour.
     @Test("A selected chip leads with a checkmark, in place of its own symbol")
     func selectionSymbol() {
-        #expect(ChipLook.symbol(nil, isSelected: false) == nil)
-        #expect(ChipLook.symbol("paintbrush", isSelected: false) == "paintbrush")
-        #expect(ChipLook.symbol(nil, isSelected: true) == "checkmark")
-        #expect(ChipLook.symbol("paintbrush", isSelected: true) == "checkmark")
+        #expect(ChipLook(isSelected: false).symbol(nil) == nil)
+        #expect(ChipLook(isSelected: false).symbol("paintbrush") == "paintbrush")
+        #expect(ChipLook(isSelected: true).symbol(nil) == "checkmark")
+        #expect(ChipLook(isSelected: true).symbol("paintbrush") == "checkmark")
+        #expect(ChipLook(isSelected: false, highlight: .accent).symbol("paintbrush") == "paintbrush")
+    }
+
+    @Test("VoiceOver hears a selected chip as selected, and a highlighted one as neither selected nor a toggle")
+    func traits() {
+        #expect(ChipLook(isSelected: false).traits == [])
+        #expect(ChipLook(isSelected: true).traits == .isSelected)
+        #expect(ChipLook(isSelected: false, highlight: .success).traits == [])
+    }
+
+    @Test("A chip toggle is a toggle, and selected while it's on")
+    func toggleTraits() {
+        #expect(ChipLook.toggleTraits(isOn: false) == .isToggle)
+        #expect(ChipLook.toggleTraits(isOn: true) == [.isToggle, .isSelected])
+    }
+
+    @Test("A highlight tints the chip without selecting it, and selection wins over it", arguments: Tone.allCases)
+    func highlight(tone: Tone) {
+        let highlighted = ChipLook(isSelected: false, highlight: tone).request
+        #expect(highlighted.tone == tone)
+        #expect(!highlighted.isSelected)
+        let selected = ChipLook(isSelected: true, highlight: tone).request
+        #expect(selected.tone == .accent)
+        #expect(selected.isSelected)
     }
 
     @Test("A glass theme's chip is the accent's surface and text while selected, else the neutral fill and text")
     func colours() {
         let palette = Theme.glass.palette(for: .light)
-        let selected = SurfaceLook(SurfaceRequest(role: .chip, isSelected: true), in: Theme.glass, appearance: .light)
+        let selected = SurfaceLook(ChipLook(isSelected: true).request, in: Theme.glass, appearance: .light)
         #expect(selected.fill == .color(palette.accent.surface))
         #expect(selected.foreground == .palette(palette.accent.text))
-        let unselected = SurfaceLook(SurfaceRequest(role: .chip), in: Theme.glass, appearance: .light)
+        let unselected = SurfaceLook(ChipLook(isSelected: false).request, in: Theme.glass, appearance: .light)
         #expect(unselected.fill == .color(palette.fill))
         #expect(unselected.foreground == .palette(palette.primaryText))
+        let highlighted = SurfaceLook(
+            ChipLook(isSelected: false, highlight: .success).request,
+            in: Theme.glass,
+            appearance: .light
+        )
+        #expect(highlighted.fill == .color(palette.success.surface))
+        #expect(highlighted.foreground == .palette(palette.success.text))
     }
 
-    @Test("Selected or not, a chip's words read on its surface", arguments: Appearance.allCases)
+    @Test("Selected, highlighted or neither, a chip's words read on its surface", arguments: Appearance.allCases)
     func wordsRead(appearance: Appearance) {
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
+        let looks = [ChipLook(isSelected: false), ChipLook(isSelected: true)]
+            + Tone.allCases.map { ChipLook(isSelected: false, highlight: $0) }
         for brand in [Brand.standard, Brand(accent: 0xFFD60A, tintsSurfaces: true)] {
             let theme = Theme(brand: brand)
-            for isSelected in [false, true] {
-                let request = SurfaceRequest(role: .chip, isSelected: isSelected)
-                let look = SurfaceLook(request, in: theme, appearance: appearance)
-                guard case .color(let fill)? = look.fill, case .palette(let content) = look.foreground else {
+            for look in looks {
+                let surface = SurfaceLook(look.request, in: theme, appearance: appearance)
+                guard case .color(let fill)? = surface.fill, case .palette(let content) = surface.foreground else {
                     Issue.record("A chip on a solid surface draws a fill and a palette colour")
                     continue
                 }
                 let ratio = content.contrastRatio(with: fill)
-                #expect(requirement.isMet(by: ratio), "\(brand.accent), selected: \(isSelected): \(ratio)")
+                #expect(requirement.isMet(by: ratio), "\(brand.accent), \(look): \(ratio)")
             }
         }
     }

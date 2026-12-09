@@ -48,6 +48,8 @@ enum BaseSample: String, CaseIterable {
     case badgeDiscount
     case chip
     case chipSelected
+    case chipHighlighted
+    case chipWithCount
     case chipToggle
     case primaryButton
     case destructivePrimaryButton
@@ -107,6 +109,8 @@ struct BaseSampleView: View {
     private static let name = "Ada Lovelace"
     private static let team = "Design team"
     private static let design = "Design"
+    private static let hiking = "Hiking"
+    private static let reaction = "👍"
     private static let unread = "Unread"
     private static let new = "New"
     private static let share = "Share"
@@ -136,6 +140,12 @@ struct BaseSampleView: View {
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:
             Chip(Self.design, isSelected: true)
+        case .chipHighlighted:
+            Chip(Self.hiking, systemImage: "person.2", highlight: .accent)
+        case .chipWithCount:
+            Chip(Text(verbatim: Self.reaction), highlight: .accent) {
+                CountText(12)
+            }
         case .chipToggle:
             Toggle(isOn: .constant(true)) { Text(verbatim: Self.unread) }
                 .toggleStyle(.chip)
