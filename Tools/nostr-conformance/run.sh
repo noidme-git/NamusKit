@@ -16,7 +16,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 swift=${SWIFT:-swift}
 
-if ! command -v node >/dev/null 2>&1; then
+# npm ci doesn't hold Node to package.json's "engines", so an older Node, or no npm, is caught here.
+if ! command -v node >/dev/null 2>&1 ||
+    ! command -v npm >/dev/null 2>&1 ||
+    ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' >/dev/null 2>&1; then
     echo "run.sh: the check needs Node.js 20 or later, and npm" >&2
     exit 1
 fi
