@@ -14,7 +14,7 @@ import SwiftUI
 /// ```swift
 /// TypingDots()
 ///     .padding(theme.spacing.medium)
-///     .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, corners: theme.corners))
+///     .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, in: theme))
 ///     .accessibilityElement()
 ///     .accessibilityLabel(Text("Ada is typing"))
 /// ```

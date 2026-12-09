@@ -2,15 +2,20 @@ import SwiftUI
 import Synchronization
 
 /// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
-/// make: the material of each kind of surface, corners, borders, elevation, density, motion and haptics.
+/// make: the material of each kind of surface, corners, borders, elevation, density, the sizes controls share, how
+/// controls fade and settle, motion, haptics, and how each kind of component differs from the standard look.
 ///
-/// Pick one of the built-in families, each made from your ``Brand``, or make your own from the same parts:
+/// Pick one of the built-in families (``Family``), each made from your ``Brand``, or make your own from the same
+/// parts:
 ///
 /// ```swift
 /// let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8))       // Liquid Glass on the floating layer
 /// let flat = Theme.solid(brand: brand)                           // opaque everywhere, sharp corners
 /// let own = Theme(brand: brand, surfaces: .outlined, density: .compact)
 /// ```
+///
+/// A part you leave out is the glass family's: `own` above has glass's corners, borders, motion and the rest. Check a
+/// theme of your own with ``verify()`` in your tests; every built-in family passes it.
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below draw with it as ``ResolvedTheme``, with the accessibility settings where they're drawn applied:
@@ -123,6 +128,8 @@ public struct Theme: Sendable, Equatable {
     public var motion: MotionStyle
     /// How strongly events are answered with haptics.
     public var haptics: Haptics
+    /// How each kind of component looks where it differs from the theme's standard look: none by default.
+    public var components: Components
 
     /// Creates a theme from `brand`, generating its palettes, with the parts you choose. Every part defaults to the
     /// glass family's, today's look.
@@ -138,6 +145,7 @@ public struct Theme: Sendable, Equatable {
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
+    ///   - components: How each kind of component looks where it differs from the theme's standard look.
     public init(
         brand: Brand = .standard,
         surfaces: Surfaces = .glass,
@@ -148,7 +156,8 @@ public struct Theme: Sendable, Equatable {
         sizes: Sizes = .standard,
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
-        haptics: Haptics = .standard
+        haptics: Haptics = .standard,
+        components: Components = Components()
     ) {
         self.init(
             storage: Storage(
@@ -163,7 +172,8 @@ public struct Theme: Sendable, Equatable {
             sizes: sizes,
             opacities: opacities,
             motion: motion,
-            haptics: haptics
+            haptics: haptics,
+            components: components
         )
     }
 
@@ -180,8 +190,10 @@ public struct Theme: Sendable, Equatable {
     ///     palette.groupedBackground = appearance.colorScheme == .dark ? 0x121214 : 0xF4F2EE
     ///     return palette
     /// }
-    /// #expect(theme.contrastFailures().isEmpty)
+    /// #expect(theme.verify().isEmpty)
     /// ```
+    ///
+    /// Every part left out is the glass family's.
     ///
     /// - Parameters:
     ///   - typography: The theme's type. The system font by default.
@@ -194,6 +206,7 @@ public struct Theme: Sendable, Equatable {
     ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
+    ///   - components: How each kind of component looks where it differs from the theme's standard look.
     ///   - palette: The palette of an appearance. It's called once for each of the four.
     public init(
         typography: Typography = .standard,
@@ -206,6 +219,7 @@ public struct Theme: Sendable, Equatable {
         opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
+        components: Components = Components(),
         palette: (Appearance) -> Palette<SRGBColor>
     ) {
         self.init(
@@ -218,7 +232,8 @@ public struct Theme: Sendable, Equatable {
             sizes: sizes,
             opacities: opacities,
             motion: motion,
-            haptics: haptics
+            haptics: haptics,
+            components: components
         )
     }
 
@@ -232,7 +247,8 @@ public struct Theme: Sendable, Equatable {
         sizes: Sizes,
         opacities: Opacities,
         motion: MotionStyle,
-        haptics: Haptics
+        haptics: Haptics,
+        components: Components
     ) {
         self.storage = storage
         self.surfaces = surfaces
@@ -244,6 +260,7 @@ public struct Theme: Sendable, Equatable {
         self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
+        self.components = components
     }
 
     /// The colours to draw with. Each follows the appearance it is drawn in.
@@ -344,6 +361,7 @@ public struct Theme: Sendable, Equatable {
             && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics
+            && lhs.components == rhs.components
             && (lhs.storage === rhs.storage
                 || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes))
     }

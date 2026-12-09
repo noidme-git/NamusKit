@@ -106,17 +106,18 @@ struct BubbleSurfaceTests {
         #expect(disabled.fill == .color(palette.surface), "a disabled surface is neutral")
     }
 
-    @Test("Bubbles take the medium radius; the built-in corners draw tails, and a theme can turn them off")
+    @Test("Bubbles take the medium radius; the built-in families draw tails, and a theme can turn them off")
     func corners() {
         for corners in [Theme.Corners.sharp, .rounded, .round] {
-            #expect(corners.drawsBubbleTails)
             for role in Self.bubbles {
                 #expect(corners.shape(for: role) == .roundedRectangle(radius: corners.medium))
             }
         }
-        var tailless = Theme.Corners.rounded
-        tailless.drawsBubbleTails = false
-        #expect(tailless != .rounded)
+        for family in Theme.Family.allCases {
+            #expect(family.theme.components.bubble.drawsTail == nil, "\(family)")
+        }
+        let tailless = Theme(components: Theme.Components(bubble: BubbleTokens(drawsTail: false)))
+        #expect(tailless != .glass)
     }
 
     /// What a bubble in `role` is drawn on: its fill, or every neutral surface where it has none.

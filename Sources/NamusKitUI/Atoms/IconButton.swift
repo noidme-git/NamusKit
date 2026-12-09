@@ -6,7 +6,8 @@ import SwiftUI
 /// The name is required, so the button is never silent to VoiceOver, which reads it as a button, and Voice Control
 /// answers to it. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
 /// theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density, and grows with
-/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the words of
+/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. An app changes its sizes, symbol
+/// and shape for every icon button, or for one part of it, with ``IconButtonTokens``. Its styles use the words of
 /// SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those styles do.
 ///
 /// ```swift
@@ -232,50 +233,6 @@ enum IconButtonKind: Sendable, Hashable {
     }
 }
 
-/// The button's size: its width, which is also its height.
-enum IconButtonMetrics {
-    /// The button's width at each control size, at the regular density, before Dynamic Type: 36 points at the regular
-    /// size, from 24 at mini to 52 at extra large.
-    static let diameters = ControlSizeValues<CGFloat> { size in
-        switch size {
-        case .mini: 24
-        case .small: 30
-        case .large: 44
-        case .extraLarge: 52
-        default: 36
-        }
-    }
-
-    /// The button's width at `size` and `density`, before Dynamic Type, on the 2-point grid.
-    static func diameter(_ size: ControlSize, density: Theme.Density) -> CGFloat {
-        Spacing.onGrid(diameters[size] * density.scale)
-    }
-
-    /// How far the button grows with Dynamic Type: with the text, up to twice its size.
-    static let growth = DynamicTypeGrowth.twice
-
-    /// A button `diameter` wide while text is drawn at `textScale` times its default size: it grows with larger
-    /// text, up to ``growth``'s maximum, and keeps its size for smaller text.
-    static func diameter(_ diameter: CGFloat, textScale: CGFloat) -> CGFloat {
-        growth.scaled(diameter, textScale: textScale)
-    }
-
-    /// The symbol's size as a share of the button's width: a little under half, so the symbol has room around it on
-    /// every surface, as the system's icon buttons do.
-    static let symbolScale: CGFloat = 0.45
-
-    /// The symbol's size inside a button `diameter` wide: ``symbolScale`` of it, in whole points.
-    static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
-        (diameter * symbolScale).rounded()
-    }
-
-    /// The symbol's look inside a button `diameter` wide: a label's weight at ``symbolSize(forDiameter:)``, in the
-    /// colour the button gives it.
-    static func symbol(forDiameter diameter: CGFloat) -> TextLook {
-        TextLook(.label, pointSize: symbolSize(forDiameter: diameter), coloring: .inherited)
-    }
-}
-
 /// Draws an icon button in its style.
 private struct IconButtonChromeStyle: ButtonStyle {
     let style: IconButton.Style
@@ -295,14 +252,11 @@ private struct IconButtonChrome: View {
     @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let diameter = IconButtonMetrics.diameter(
-            IconButtonMetrics.diameter(controlSize, density: theme.density),
-            textScale: textScale
-        )
-        let shape = theme.corners.squareControl
+        let metrics = IconButtonMetrics(theme.components.iconButton, size: controlSize, in: theme, textScale: textScale)
+        let shape = metrics.shape
         let symbol = configuration.label
-            .textLook(IconButtonMetrics.symbol(forDiameter: diameter))
-            .frame(width: diameter, height: diameter)
+            .textLook(metrics.symbol)
+            .frame(width: metrics.diameter, height: metrics.diameter)
         switch style.kind {
         case .floating(let backdrop, let tint):
             symbol

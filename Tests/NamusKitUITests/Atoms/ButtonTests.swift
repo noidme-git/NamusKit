@@ -152,39 +152,53 @@ struct IconButtonTests {
         #expect(Theme.solid.corners.squareControl != .circle && Theme.outlined.corners.squareControl != .circle)
     }
 
+    /// The metrics of an icon button of `size` in `theme`, at `density`, with text at `textScale` times its size.
+    static func metrics(
+        _ size: ControlSize,
+        density: Theme.Density = .regular,
+        textScale: CGFloat = 1,
+        tokens: IconButtonTokens = IconButtonTokens()
+    ) -> IconButtonMetrics {
+        let theme = ResolvedTheme(theme: Theme(density: density), settings: .standard)
+        return IconButtonMetrics(tokens, size: size, in: theme, textScale: textScale)
+    }
+
     @Test("At the regular density, the button grows with the control size")
     func diameters() {
-        let diameters = ButtonMetricsTests.sizes.map { IconButtonMetrics.diameter($0, density: .regular) }
+        let diameters = ButtonMetricsTests.sizes.map { Self.metrics($0).diameter }
         #expect(diameters == [24, 30, 36, 44, 52])
     }
 
     @Test("Denser themes draw smaller buttons, and each still grows with the control size")
     func diametersByDensity() {
         for size in ButtonMetricsTests.sizes {
-            let compact = IconButtonMetrics.diameter(size, density: .compact)
-            let regular = IconButtonMetrics.diameter(size, density: .regular)
-            let comfortable = IconButtonMetrics.diameter(size, density: .comfortable)
+            let compact = Self.metrics(size, density: .compact).diameter
+            let regular = Self.metrics(size, density: .regular).diameter
+            let comfortable = Self.metrics(size, density: .comfortable).diameter
             #expect(compact < regular && regular < comfortable, "\(size)")
         }
         for density in Theme.Density.allCases {
-            let diameters = ButtonMetricsTests.sizes.map { IconButtonMetrics.diameter($0, density: density) }
+            let diameters = ButtonMetricsTests.sizes.map { Self.metrics($0, density: density).diameter }
             #expect(diameters == diameters.sorted() && Set(diameters).count == diameters.count, "\(density)")
         }
     }
 
-    @Test("The symbol fills a little under half the button, in whole points", arguments: [24, 36, 44, 88] as [CGFloat])
-    func symbolSize(diameter: CGFloat) {
-        let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
-        #expect(size == (diameter * IconButtonMetrics.symbolScale).rounded())
-        #expect(size > diameter * 0.4)
-        #expect(size < diameter * 0.5)
+    @Test("The symbol fills a little under half the button, in whole points, in the label role's weight",
+          arguments: ButtonMetricsTests.sizes)
+    func symbolSize(size: ControlSize) throws {
+        let metrics = Self.metrics(size)
+        let symbol = try #require(metrics.symbol.pointSize)
+        #expect(symbol == (metrics.diameter * IconButtonMetrics.symbolScale).rounded())
+        #expect(symbol > metrics.diameter * 0.4)
+        #expect(symbol < metrics.diameter * 0.5)
+        #expect(metrics.symbol.role == .label && metrics.symbol.coloring == .inherited)
     }
 
     @Test("With Dynamic Type the button grows with the text, to at most twice its size, and never shrinks", arguments: [
         (0.8, 36), (1, 36), (1.25, 45), (1.5, 54), (2, 72), (3.5, 72)
     ] as [(CGFloat, CGFloat)])
     func growsWithText(textScale: CGFloat, diameter: CGFloat) {
-        #expect(IconButtonMetrics.diameter(36, textScale: textScale) == diameter)
+        #expect(Self.metrics(.regular, textScale: textScale).diameter == diameter)
     }
 
     @Test("Styles take the button styles' words: in the accent, or on the floating surface, unless told otherwise")

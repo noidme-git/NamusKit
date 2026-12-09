@@ -77,11 +77,14 @@ public struct ResolvedTheme: Equatable, Sendable {
     public let theme: Theme
     /// The settings it's resolved for.
     let settings: AccessibilityPreferences
+    /// The component overrides of the part of the app it's resolved in, over the theme's own.
+    let overrides: Theme.Components
 
-    /// A theme resolved for `settings`.
-    init(theme: Theme, settings: AccessibilityPreferences) {
+    /// A theme resolved for `settings`, in a part of the app with `overrides`.
+    init(theme: Theme, settings: AccessibilityPreferences, overrides: Theme.Components = Theme.Components()) {
         self.theme = theme
         self.settings = settings
+        self.overrides = overrides
     }
 
     /// The colours to draw with. Each follows the appearance it's drawn in, Increase Contrast included.
@@ -102,6 +105,12 @@ public struct ResolvedTheme: Equatable, Sendable {
     /// The theme's elevation.
     public var elevation: Theme.Elevation {
         theme.elevation
+    }
+
+    /// The component tokens here: the theme's ``Theme/components``, with the overrides of the part of the app it's
+    /// drawn in over them, value by value, the nearest last. A nil value keeps the theme's standard one.
+    public var components: Theme.Components {
+        theme.components.overridden(by: overrides)
     }
 
     /// The theme's haptics. The system's own setting is applied by the system.
@@ -201,7 +210,17 @@ public struct ResolvedTheme: Equatable, Sendable {
     /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to
     /// solid, which keeps its tint (``GlassSurface``).
     func material(for role: SurfaceRole) -> Theme.SurfaceMaterial {
-        let material = theme.surfaces[role]
+        resolved(theme.surfaces[role])
+    }
+
+    /// The material `request` is drawn in: the one its component's tokens give, or its role's, with Reduce
+    /// Transparency applied to either alike, after any override.
+    func material(for request: SurfaceRequest) -> Theme.SurfaceMaterial {
+        resolved(request.material ?? theme.surfaces[request.role])
+    }
+
+    /// `material` with the settings here: a system material turns solid with Reduce Transparency.
+    private func resolved(_ material: Theme.SurfaceMaterial) -> Theme.SurfaceMaterial {
         if settings.reducesTransparency, case .systemMaterial = material {
             return .solid(elevation: 0)
         }
@@ -222,6 +241,6 @@ extension EnvironmentValues {
     /// own views for the same reason. It's equal from one update to the next while neither the theme nor a setting
     /// changes, so reading it doesn't make a view draw again.
     public var resolvedTheme: ResolvedTheme {
-        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self))
+        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self), overrides: componentOverrides)
     }
 }

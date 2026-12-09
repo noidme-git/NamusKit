@@ -98,7 +98,8 @@ extension View {
     }
 }
 
-/// What a view asks of a surface: its role, a tone to colour it in, its state, and what it carries.
+/// What a view asks of a surface: its role, a tone to colour it in, its state, what it carries, and what a
+/// component's tokens change about its role's look.
 struct SurfaceRequest: Hashable, Sendable {
     /// What the surface is for.
     var role: SurfaceRole
@@ -106,6 +107,8 @@ struct SurfaceRequest: Hashable, Sendable {
     var tint: Tone?
     /// Whether the surface is selected.
     var isSelected = false
+    /// The tone a selected surface takes: the accent unless a component's tokens pick another.
+    var selectedTone = Tone.accent
     /// Whether the surface's tint marks a state of what's on it, such as the reaction a person gave, rather than only
     /// colouring it: with Differentiate Without Color on, it's outlined in the tint's colour too, so the state shows
     /// by more than colour.
@@ -125,11 +128,17 @@ struct SurfaceRequest: Hashable, Sendable {
     /// wherever it isn't Liquid Glass, which shows its own, it takes a control's edge in the palette's outline colour,
     /// at least thin, so it stands out at 3:1 on any background, even where the theme draws no edges.
     var showsBoundary = false
+    /// The material a component's tokens draw the surface in, in place of its role's; nil for the role's. The
+    /// accessibility settings apply to it as to the role's (``ResolvedTheme/material(for:)``).
+    var material: Theme.SurfaceMaterial?
+    /// The edge a component's tokens give the surface at rest, in place of its role's; nil for the role's. It never
+    /// drops below the theme's edge for things people act on (``Theme/Borders/width(for:isInteractive:resting:)``).
+    var restingEdge: Theme.BorderWidth?
 
-    /// The tone the surface is coloured in: its tint, or the accent while selected; none for a disabled control,
-    /// which is neutral.
+    /// The tone the surface is coloured in: its tint, or its selected tone while selected; none for a disabled
+    /// control, which is neutral.
     var tone: Tone? {
-        content == .disabled ? nil : tint ?? (isSelected ? .accent : nil)
+        content == .disabled ? nil : tint ?? (isSelected ? selectedTone : nil)
     }
 
     /// Whether the surface's edge is a control's.

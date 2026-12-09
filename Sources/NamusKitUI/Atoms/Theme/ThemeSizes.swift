@@ -38,9 +38,9 @@ extension Theme {
             controlSide: (ControlSize) -> CGFloat,
             ringDiameter: (ControlSize) -> CGFloat
         ) {
-            paddings = ControlSizeValues { controlPadding($0).clamped }
-            sides = ControlSizeValues { max(controlSide($0), 0) }
-            rings = ControlSizeValues { max(ringDiameter($0), 0) }
+            paddings = ControlSizeValues { TokenSafety.padding(controlPadding($0)) }
+            sides = ControlSizeValues { TokenSafety.length(controlSide($0)) }
+            rings = ControlSizeValues { TokenSafety.length(ringDiameter($0)) }
         }
 
         private init(
@@ -130,11 +130,6 @@ extension Theme {
         /// This padding scaled by `scale`, in whole points.
         public func scaled(by scale: CGFloat) -> ControlPadding {
             ControlPadding(vertical: (vertical * scale).rounded(), horizontal: (horizontal * scale).rounded())
-        }
-
-        /// This padding with no negative side.
-        var clamped: ControlPadding {
-            ControlPadding(vertical: max(vertical, 0), horizontal: max(horizontal, 0))
         }
     }
 }

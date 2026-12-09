@@ -113,9 +113,11 @@ extension Theme {
             }
         }
 
-        /// The edge of `role` at rest, at least ``interactive`` when people act on it.
-        func width(for role: SurfaceRole, isInteractive: Bool) -> BorderWidth {
-            isInteractive || role.isInteractive ? max(widths[role], interactive) : widths[role]
+        /// The edge of `role` at rest, or `resting` where a component's tokens give one, at least ``interactive``
+        /// when people act on it: the floor no override drops below, which Increase Contrast raises to thin.
+        func width(for role: SurfaceRole, isInteractive: Bool, resting: BorderWidth? = nil) -> BorderWidth {
+            let width = resting ?? widths[role]
+            return isInteractive || role.isInteractive ? max(width, interactive) : width
         }
 
         /// These edges as they are drawn with `settings`.

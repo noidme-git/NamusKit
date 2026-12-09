@@ -83,8 +83,8 @@ struct SurfaceLook<Value> {
     private var solidGlassOutline: Value?
 
     /// What a surface draws for `request` with the resolved `material`, `borders`, `elevation`, `opacities` and
-    /// `settings`, in `palette`, with `clearTint` giving a tone's tint on clear glass and `raised` the surface colour at
-    /// a height.
+    /// `settings`, in `palette`, with `clearTint` giving a tone's tint on clear glass and `raised` the surface colour
+    /// at a height.
     /// A solid surface stands at its material's height plus the request's raise, which gives it both the shadow and
     /// the lighter tone of that height, where the theme shows height.
     init(
@@ -196,12 +196,12 @@ struct SurfaceLook<Value> {
         solidGlassOutline = colors.outline
     }
 
-    /// The edge of a surface: danger while invalid, the theme's focus tone while focused, and its tone (the accent unless it's
-    /// tinted) while selected, where the theme outlines selection, or while its tint marks a state, where the theme
-    /// outlines those, as it does with Differentiate Without Color; each at the theme's emphasized width. Else the
-    /// role's edge at rest, a control's or a separator, except on Liquid Glass, which draws its own. A surface that
-    /// shows its boundary takes a control's edge, at least thin, wherever it isn't glass; any other glass that turned
-    /// solid keeps its separator outline.
+    /// The edge of a surface: danger while invalid, the theme's focus tone while focused, and its tone (its selected
+    /// tone unless it's tinted) while selected, where the theme outlines selection, or while its tint marks a state,
+    /// where the theme outlines those, as it does with Differentiate Without Color; each at the theme's emphasized
+    /// width. Else the role's edge at rest, or the one its component's tokens give, a control's or a separator, except
+    /// on Liquid Glass, which draws its own. A surface that shows its boundary takes a control's edge, at least thin,
+    /// wherever it isn't glass; any other glass that turned solid keeps its separator outline.
     private static func edge(
         for request: SurfaceRequest,
         borders: Theme.Borders,
@@ -216,12 +216,12 @@ struct SurfaceLook<Value> {
         case .focused:
             return Edge(color: palette[borders.focusTone].text, width: emphasized)
         case .selected where borders.outlinesSelection, .tintedState where borders.outlinesTintedStates:
-            return Edge(color: palette[request.tone ?? .accent].text, width: emphasized)
+            return Edge(color: palette[request.tone ?? request.selectedTone].text, width: emphasized)
         case .selected, .tintedState, .resting:
             break
         }
         guard !isGlass else { return nil }
-        let width = borders.width(for: request.role, isInteractive: request.isInteractive)
+        let width = borders.width(for: request.role, isInteractive: request.isInteractive, resting: request.restingEdge)
         if request.showsBoundary {
             return Edge(color: palette.outline, width: max(width, .thin))
         }
@@ -243,7 +243,7 @@ extension SurfaceLook where Value == Color {
     init(_ request: SurfaceRequest, in theme: ResolvedTheme) {
         self.init(
             request,
-            material: theme.material(for: request.role),
+            material: theme.material(for: request),
             borders: theme.borders,
             elevation: theme.elevation,
             opacities: theme.opacities,
@@ -276,7 +276,7 @@ extension SurfaceLook where Value == SRGBColor {
         let resolved = ResolvedTheme(theme: theme, settings: settings)
         self.init(
             request,
-            material: resolved.material(for: request.role),
+            material: resolved.material(for: request),
             borders: resolved.borders,
             elevation: theme.elevation,
             opacities: theme.opacities,

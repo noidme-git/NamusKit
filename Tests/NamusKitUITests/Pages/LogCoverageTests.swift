@@ -104,9 +104,20 @@ struct LogCoverageTests {
         }
         let stage = Stage(themed(.glass))
         stage.show(themed(.outlined))
+        // A part of the app that draws its chips its own way, then its icon buttons too.
+        func overridden(_ iconButton: IconButtonTokens) -> some View {
+            Text(verbatim: appText)
+                .componentTokens(\.chip, ChipTokens(shape: .roundedRectangle))
+                .componentTokens(\.iconButton, iconButton)
+                .log(log)
+        }
+        let overrides = Stage(overridden(IconButtonTokens()))
+        overrides.show(overridden(IconButtonTokens(symbolScale: 0.5)))
         return [
             Written(.notice, "installed density=regular motion=standard haptics=standard"),
-            Written(.notice, "changed density=comfortable motion=calm haptics=standard")
+            Written(.notice, "changed density=comfortable motion=calm haptics=standard"),
+            Written(.notice, "overridden component=chip"),
+            Written(.notice, "overrideChanged component=iconButton")
         ]
     }
 
