@@ -6,6 +6,10 @@ import Foundation
 /// It decides only; the monitor keeps the time. When ``receive(_:at:)`` starts a new pending side, the monitor waits
 /// out the debounce and then calls ``confirm(_:)`` with the generation it was given; a report in between that goes
 /// back to the confirmed side drops the pending one, and its confirmation then finds nothing to confirm.
+///
+/// A tracker of a region the system kept watching while the app wasn't running counts the first crossing from the
+/// side it started with at once (``Reception/settled(generation:)``): the system's own hysteresis has filtered it,
+/// it's what woke the app, and the app may have only seconds before it's suspended again.
 struct RegionTracker: Sendable {
     /// The side the device is on, as last confirmed: unknown until the first report has lasted, unless the app said
     /// what to assume.
@@ -13,6 +17,8 @@ struct RegionTracker: Sendable {
     /// The side the system reports that hasn't lasted yet.
     private(set) var pending: Pending?
     private var lastGeneration = 0
+    /// Whether the next crossing counts at once, without waiting for the debounce.
+    private var countsNextCrossingAtOnce = false
 
     /// A side reported and not yet confirmed.
     struct Pending: Sendable, Equatable {
@@ -36,6 +42,8 @@ struct RegionTracker: Sendable {
         case alreadyPending
         /// It's a new side: confirm this generation once the debounce has passed.
         case pending(generation: Int)
+        /// It's the first crossing from a side the system kept: confirm this generation now.
+        case settled(generation: Int)
     }
 
     /// What a confirmation did.
@@ -48,9 +56,16 @@ struct RegionTracker: Sendable {
         case stale
     }
 
-    /// Starts tracking with `state` as the confirmed side.
+    /// Starts tracking with `state` as the confirmed side, as the app assumes it.
     init(assuming state: RegionState) {
         confirmed = state
+    }
+
+    /// Starts tracking a region the system kept watching, with `state` as the confirmed side: the side the app was
+    /// last told of, or the one the system kept. The first crossing from it counts at once.
+    init(takenBackAt state: RegionState) {
+        confirmed = state
+        countsNextCrossingAtOnce = true
     }
 
     /// Takes the side the system reports, `state`, first seen at `date`.
@@ -66,6 +81,10 @@ struct RegionTracker: Sendable {
         }
         lastGeneration += 1
         pending = Pending(state: state, date: date, generation: lastGeneration)
+        if countsNextCrossingAtOnce, confirmed != .unknown {
+            countsNextCrossingAtOnce = false
+            return .settled(generation: lastGeneration)
+        }
         return .pending(generation: lastGeneration)
     }
 

@@ -18,9 +18,14 @@ import NamusKitCore
 ///
 /// A share follows the device's location from ``start()`` and hands its sender an ``Update`` for the first location,
 /// then one each time the person moves, as its ``Policy`` paces them, and one when it ends. It never sends over a
-/// network itself. Every location is coarsened to the share's ``precision`` first, a city's by default, and a
+/// network itself. Every location is coarsened to the share's ``precision`` first, a district's by default, and a
 /// coarse share stays in its cell while the person is near its edge, so the cell edges they walk along aren't given
 /// away.
+///
+/// Its sender gets one update at a time, in order. The share keeps following the location while an update is on its
+/// way, so it ends when it should even with a slow sender; a location that comes meanwhile waits, and only the latest
+/// goes. An update that's waiting when the share ends is dropped, and one on its way is cancelled, so the end goes
+/// next.
 ///
 /// It ends when its time runs out, when the app calls ``stop()``, when the person stops letting the app have their
 /// location, or when the system stops giving locations; every end sends an update that says so. A share runs until it
@@ -32,8 +37,11 @@ public actor LocationShare {
     public nonisolated let precision: LocationPrecision
     /// When updates go.
     public nonisolated let policy: Policy
-    /// Where the share is in its life.
-    public internal(set) var state: State = .ready
+
+    /// Where the share is in its life, now.
+    public nonisolated var state: State {
+        broadcast.state
+    }
 
     /// When a share ends by itself.
     enum Ending {
@@ -49,7 +57,10 @@ public actor LocationShare {
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let log: Log
+    nonisolated let broadcast = StateBroadcast<State>(.ready)
 
+    /// Which start the share is in: each start counts one more, and the tasks of an earlier one find they're stale.
+    var attempt = 0
     var nextSequence: Int
     var endDate: Date?
     /// The coarsened location sent last, and when, by the stopwatch.
@@ -57,7 +68,8 @@ public actor LocationShare {
     var lastSentAt = Duration.zero
     /// The latest recent location, as measured.
     var latest: Location?
-    /// The latest location that moved far enough but came too soon after the last update.
+    /// The latest location that moved far enough but came too soon after the last update, or while the first was on
+    /// its way.
     var pending: Location?
     var isSendingFirst = false
     var startResult: Result<Void, PlacesError>?
@@ -66,27 +78,31 @@ public actor LocationShare {
     var firstLocationTimer: Task<Void, Never>?
     var expiry: Task<Void, Never>?
     var updateTimer: Task<Void, Never>?
-    /// The last update handed to the sender: each waits for the one before it.
-    var lastSend: Task<Bool, Never>?
-    var stateWatchers: [UInt64: AsyncStream<State>.Continuation] = [:]
-    var lastWatcherID: UInt64 = 0
+
+    /// The updates waiting for the one on its way, in order.
+    var waiting: [Outgoing] = []
+    /// The update with the sender now.
+    var inFlight: InFlight?
+    /// Whether the end has been handed to the sender and the sender has returned.
+    var isEndDone = false
+    var endWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// Creates a share that runs for `duration` from when it starts.
     ///
     /// - Parameters:
     ///   - duration: How long the share runs once started.
-    ///   - precision: How precise the shared locations are; a city's by default, the coarsest.
+    ///   - precision: How precise the shared locations are; a district's by default, the coarsest.
     ///   - policy: When updates go; ``Policy/standard`` by default.
     ///   - source: Where locations come from: ``SystemLocationSource`` in the app.
     ///   - sender: The app's way of sending each update.
     ///   - clock: The clock the share's timers run on.
     ///   - now: The date, for the end date, the updates' dates and how old a location is.
     ///   - log: Where the share notes what it does, under the "places.sharing" category: starts, ends and why, updates
-    ///     sent and held back, and failures to send. Never where anyone is.
+    ///     sent, held back, replaced and cancelled, and failures to send. Never where anyone is.
     /// - Precondition: `duration` is longer than zero.
     public init(
         duration: Duration,
-        precision: LocationPrecision = .city,
+        precision: LocationPrecision = .district,
         policy: Policy = .standard,
         source: any LocationSource,
         sender: any LocationSender,
@@ -114,7 +130,7 @@ public actor LocationShare {
     /// - Parameters:
     ///   - endDate: When the share ends by itself.
     ///   - sequence: The sequence number of its first update: one more than the last one sent before.
-    ///   - precision: How precise the shared locations are; a city's by default, the coarsest.
+    ///   - precision: How precise the shared locations are; a district's by default, the coarsest.
     ///   - policy: When updates go; ``Policy/standard`` by default.
     ///   - source: Where locations come from.
     ///   - sender: The app's way of sending each update.
@@ -124,7 +140,7 @@ public actor LocationShare {
     public init(
         until endDate: Date,
         startingAt sequence: Int = 0,
-        precision: LocationPrecision = .city,
+        precision: LocationPrecision = .district,
         policy: Policy = .standard,
         source: any LocationSource,
         sender: any LocationSender,
@@ -176,19 +192,29 @@ public actor LocationShare {
     /// When the app hasn't asked yet, it asks the person for while-in-use access first. Then it waits, up to the
     /// policy's ``Policy/firstLocationTimeout``, for a recent location, and hands it to the sender. A start that throws
     /// before handing over its first update leaves the share ``State/ready``, to start again; one stopped meanwhile
-    /// leaves it ended. Once the first update is with the sender, the other side has the share: stopping it then, or
-    /// the person taking permission away, ends it with an end update after the first, and cancelling the task lets the
-    /// first update finish.
+    /// leaves it ended. Once the first update is with the sender, the other side has the share: stopping it then, the
+    /// person taking permission away, or the system stopping its locations ends it with an end update after the
+    /// first, and cancelling the task lets the first update finish. When the end date comes first, as for a share
+    /// carried on after a relaunch, the share sends only its end, and this returns once it has gone.
     ///
-    /// - Throws: ``PlacesError/alreadyStarted`` when the share has started before; ``PlacesError/notPermitted(_:)``
-    ///   when the person doesn't let the app have their location; ``PlacesError/locationUnavailable`` when no recent
-    ///   location came in time; ``PlacesError/sendFailed`` when the sender threw for the first update; and
-    ///   ``PlacesError/cancelled`` when the share was stopped or the task cancelled first.
+    /// - Throws: ``PlacesError/alreadyStarted`` when the share is starting or sharing already;
+    ///   ``PlacesError/ended(_:)`` when it has ended; ``PlacesError/notAuthorized(_:)`` when the person doesn't let the
+    ///   app have their location; ``PlacesError/locationUnavailable`` when no recent location came in time;
+    ///   ``PlacesError/sendFailed`` when the sender threw for the first update; and ``PlacesError/cancelled`` when the
+    ///   share was stopped or the task cancelled first.
     public func start() async throws(PlacesError) {
-        guard state == .ready else {
+        switch state {
+        case .ready:
+            break
+        case .starting, .sharing:
             log.warning("Didn't start the share: it's \(public: state.logName)")
             throw .alreadyStarted
+        case .ended(let reason):
+            log.warning("Didn't start the share: it's \(public: state.logName)")
+            throw .ended(reason)
         }
+        attempt += 1
+        let attempt = self.attempt
         setState(.starting)
         let endDate = switch ending {
         case .after(let duration): now().addingTimeInterval(duration.timeInterval)
@@ -200,25 +226,27 @@ public actor LocationShare {
             await finish(.expired)
             return
         }
-        let permission = await permissionToStart()
+        let authorization = await authorizationToStart()
         guard state == .starting else { throw .cancelled }
-        guard permission.allowsUpdates else {
-            log.warning("Couldn't start the share: permission is \(public: permission.logName)")
+        guard authorization.allowsUpdates else {
+            log.warning("Couldn't start the share: permission is \(public: authorization.logName)")
             setState(.ready)
-            throw .notPermitted(permission.access)
+            throw .notAuthorized(authorization.access)
         }
         log.info("Starting a share for \(remaining(until: endDate)) at \(public: precision.rawValue) precision")
-        startFollowing()
+        startFollowing(attempt: attempt)
         let result = await withTaskCancellationHandler {
             await waitForStart()
         } onCancel: {
-            Task { await self.cancelStart() }
+            Task { await self.cancelStart(attempt: attempt) }
         }
         try result.get()
     }
 
     /// Ends the share, and returns once its end has been handed to the sender. A share that's starting ends without
     /// sending anything, and one made but not started ends at once; stopping one that has ended does nothing.
+    ///
+    /// An update still on its way to the sender is cancelled, and the end goes once the sender has returned from it.
     public func stop() async {
         switch state {
         case .ready:
@@ -226,35 +254,25 @@ public actor LocationShare {
             setState(.ended(.stopped))
         case .starting where isSendingFirst:
             log.info("Stopped the share while its first update was on its way")
-            let end = close(.stopped)
+            close(.stopped)
             finishStart(.failure(.cancelled))
-            _ = await end.value
+            await waitForEnd()
         case .starting:
             log.info("Stopped the share while it was starting")
             tearDown()
             setState(.ended(.stopped))
             finishStart(.failure(.cancelled))
         case .sharing:
-            await end(.stopped)
+            await finish(.stopped)
         case .ended:
             log.debug("Didn't stop the share: it has ended")
         }
     }
 
     /// The share's present state, and then each change, until it ends.
-    public func stateUpdates() -> AsyncStream<State> {
-        let (stream, continuation) = AsyncStream.makeStream(of: State.self)
-        continuation.yield(state)
-        if case .ended = state {
-            continuation.finish()
-            return stream
-        }
-        lastWatcherID += 1
-        let id = lastWatcherID
-        stateWatchers[id] = continuation
-        continuation.onTermination = { _ in
-            Task { await self.removeStateWatcher(id) }
-        }
-        return stream
+    ///
+    /// Each call makes a new stream, so several readers can follow the share at once.
+    public nonisolated func stateUpdates() -> AsyncStream<State> {
+        broadcast.makeStream()
     }
 }

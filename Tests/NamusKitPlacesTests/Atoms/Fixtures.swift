@@ -36,6 +36,19 @@ extension Coordinate {
         let longitude = self.longitude + east / (Earth.metersPerDegree * cos(self.latitude * .pi / 180))
         return coordinate(latitude, remainder(longitude, 360))
     }
+
+    /// The coordinate `meters` from this one along the great circle that sets off at `bearing`, in radians clockwise
+    /// from north: exact on the kit's sphere, near the poles too.
+    func destination(meters: Double, bearing: Double) -> Coordinate {
+        let angle = meters / Earth.meanRadius
+        let latitude1 = latitude * .pi / 180
+        let latitude2 = asin(sin(latitude1) * cos(angle) + cos(latitude1) * sin(angle) * cos(bearing))
+        let longitude2 = longitude * .pi / 180 + atan2(
+            sin(bearing) * sin(angle) * cos(latitude1),
+            cos(angle) - sin(latitude1) * sin(latitude2)
+        )
+        return coordinate(latitude2 * 180 / .pi, remainder(longitude2 * 180 / .pi, 360))
+    }
 }
 
 /// The date every test clock starts at: 1 January 2026, 00:00 UTC, as NamusKitTesting's `ManualClock` has it.

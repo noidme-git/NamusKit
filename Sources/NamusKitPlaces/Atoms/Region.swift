@@ -11,8 +11,9 @@ import Foundation
 public struct Region: Sendable, Hashable, Codable {
     /// The middle of the circle.
     public var center: Coordinate
-    /// How far the circle reaches from its ``center``. Never negative.
-    public var radius: Distance
+    /// How far the circle reaches from its ``center``. Always finite and never negative: it's set only where it's
+    /// checked.
+    public private(set) var radius: Distance
 
     /// Creates a region.
     ///

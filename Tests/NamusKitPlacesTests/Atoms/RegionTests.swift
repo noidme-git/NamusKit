@@ -46,50 +46,51 @@ struct RegionTests {
     // MARK: Permissions
 
     @Test("Only granted access allows updates", arguments: [
-        (LocationPermission.Access.notDetermined, false),
+        (LocationAuthorization.Access.notDetermined, false),
         (.denied, false),
         (.restricted, false),
         (.servicesOff, false),
         (.granted(.whileInUse), true),
         (.granted(.always), true)
     ])
-    func allowsUpdates(access: LocationPermission.Access, allows: Bool) {
-        #expect(LocationPermission(access: access).allowsUpdates == allows)
-        #expect(LocationPermission(access: access, accuracy: .reduced).allowsUpdates == allows)
+    func allowsUpdates(access: LocationAuthorization.Access, allows: Bool) {
+        #expect(LocationAuthorization(access: access).allowsUpdates == allows)
+        #expect(LocationAuthorization(access: access, accuracy: .reduced).allowsUpdates == allows)
     }
 
     @Test("The system can ask until the person answers, and once more to go from while in use to always")
     func canAsk() {
-        let notAsked = LocationPermission.notDetermined
+        let notAsked = LocationAuthorization.notDetermined
         #expect(notAsked.canAsk(for: .whileInUse, hasAskedForAlways: false))
         #expect(notAsked.canAsk(for: .always, hasAskedForAlways: true))
 
-        let whileInUse = LocationPermission(access: .granted(.whileInUse))
+        let whileInUse = LocationAuthorization(access: .granted(.whileInUse))
         #expect(whileInUse.canAsk(for: .whileInUse, hasAskedForAlways: false) == false)
         #expect(whileInUse.canAsk(for: .always, hasAskedForAlways: false))
         #expect(whileInUse.canAsk(for: .always, hasAskedForAlways: true) == false)
 
-        for access in [LocationPermission.Access.denied, .restricted, .servicesOff, .granted(.always)] {
-            for scope in LocationPermission.Scope.allCases {
-                #expect(LocationPermission(access: access).canAsk(for: scope, hasAskedForAlways: false) == false)
+        for access in [LocationAuthorization.Access.denied, .restricted, .servicesOff, .granted(.always)] {
+            for scope in LocationAuthorization.Scope.allCases {
+                #expect(LocationAuthorization(access: access).canAsk(for: scope, hasAskedForAlways: false) == false)
             }
         }
     }
 
     @Test("A permission's log name says its access and a reduced accuracy, nothing else")
     func permissionLogNames() {
-        #expect(LocationPermission.notDetermined.logName == "notDetermined")
-        #expect(LocationPermission(access: .granted(.always)).logName == "always")
-        #expect(LocationPermission(access: .granted(.whileInUse), accuracy: .reduced).logName == "whileInUse, reduced")
-        #expect(LocationPermission(access: .servicesOff).logName == "servicesOff")
+        #expect(LocationAuthorization.notDetermined.logName == "notDetermined")
+        #expect(LocationAuthorization(access: .granted(.always)).logName == "always")
+        let reduced = LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced)
+        #expect(reduced.logName == "whileInUse, reduced")
+        #expect(LocationAuthorization(access: .servicesOff).logName == "servicesOff")
     }
 
     @Test("A permission decodes what it encodes")
     func permissionCoding() throws {
-        for access in [LocationPermission.Access.denied, .granted(.always), .granted(.whileInUse)] {
-            let permission = LocationPermission(access: access, accuracy: .reduced)
-            let data = try JSONEncoder().encode(permission)
-            #expect(try JSONDecoder().decode(LocationPermission.self, from: data) == permission)
+        for access in [LocationAuthorization.Access.denied, .granted(.always), .granted(.whileInUse)] {
+            let authorization = LocationAuthorization(access: access, accuracy: .reduced)
+            let data = try JSONEncoder().encode(authorization)
+            #expect(try JSONDecoder().decode(LocationAuthorization.self, from: data) == authorization)
         }
     }
 
@@ -97,7 +98,7 @@ struct RegionTests {
 
     @Test("An error's log description says its case and only safe details")
     func errorLogDescriptions() {
-        #expect(PlacesError.notPermitted(.servicesOff).logDescription == "PlacesError.notPermitted servicesOff")
+        #expect(PlacesError.notAuthorized(.servicesOff).logDescription == "PlacesError.notAuthorized servicesOff")
         #expect(PlacesError.tooManyGeofences(limit: 20).logDescription == "PlacesError.tooManyGeofences 20")
         #expect(PlacesError.locationUnavailable.logDescription == "PlacesError.locationUnavailable")
         #expect(PlacesError.sendFailed.logDescription == "PlacesError.sendFailed")

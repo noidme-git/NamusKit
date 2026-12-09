@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitTesting
 import Testing
 @testable import NamusKitPlaces
@@ -6,12 +7,13 @@ import Testing
 @Suite("Geofences", .timeLimit(.minutes(1)))
 struct GeofenceMonitorTests {
     let clock = ManualClock(startDate: testStartDate)
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.always)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.always)))
+    let store = InMemoryKeyValueStore()
     let home = Geofence(id: "home", region: Region(center: Places.square, radius: .meters(150)))
     let school = Geofence(id: "school", region: Region(center: Places.square.moved(north: 2_000), radius: .meters(200)))
 
     func makeMonitor(debounce: Duration = .seconds(30), limit: Int = 20) -> GeofenceMonitor {
-        GeofenceMonitor(source: source, debounce: debounce, limit: limit, clock: clock)
+        GeofenceMonitor(source: source, store: store, debounce: debounce, limit: limit, clock: clock)
     }
 
     /// The date `seconds` after the clock's start.
@@ -34,7 +36,7 @@ struct GeofenceMonitorTests {
     func adding() async throws {
         let monitor = makeMonitor()
         try await monitor.add(home)
-        #expect(source.monitoredRegions == ["home": home.region])
+        #expect(await circles(watchedBy: source) == ["home": home.region])
         #expect(await monitor.geofences == [home])
         #expect(await monitor.state(of: "home") == .unknown)
         #expect(source.regionWatcherCount == 1)
@@ -42,7 +44,7 @@ struct GeofenceMonitorTests {
 
     @Test("A monitor made without settings debounces 30 seconds and watches up to 20")
     func defaults() {
-        let monitor = GeofenceMonitor(source: source)
+        let monitor = GeofenceMonitor(source: source, store: store)
         #expect(monitor.debounce == .seconds(30))
         #expect(monitor.limit == 20)
     }
@@ -160,7 +162,7 @@ struct GeofenceMonitorTests {
         let moved = Geofence(id: "home", region: Region(center: Places.station, radius: .meters(300)))
         try await monitor.add(moved)
         #expect(await monitor.geofences == [moved])
-        #expect(source.monitoredRegions == ["home": moved.region])
+        #expect(await circles(watchedBy: source) == ["home": moved.region])
     }
 
     @Test("Removing a geofence stops the system watching it and drops its pending crossing")
@@ -173,7 +175,7 @@ struct GeofenceMonitorTests {
 
         await monitor.remove("home")
         #expect(clock.sleeperCount == 0)
-        #expect(source.monitoredRegions.isEmpty)
+        #expect(await source.monitoredRegions.isEmpty)
         #expect(await monitor.geofences.isEmpty)
         #expect(await monitor.state(of: "home") == .unknown)
         await source.waitForRegionWatchers(count: 0)
@@ -181,23 +183,23 @@ struct GeofenceMonitorTests {
 
     @Test("Removing a region left from an earlier launch asks the system to stop watching it")
     func removingALeftover() async {
-        let source = ScriptedLocationSource(monitored: ["old": home.region])
-        let monitor = GeofenceMonitor(source: source, clock: clock)
+        let source = ScriptedLocationSource(monitored: ["old": MonitoredRegion(region: home.region)])
+        let monitor = GeofenceMonitor(source: source, store: store, clock: clock)
         await monitor.remove("old")
-        #expect(source.monitoredRegions.isEmpty)
+        #expect(await source.monitoredRegions.isEmpty)
     }
 
     @Test("Replacing all stops leftovers and removed ones, adds new ones, and keeps unchanged ones' sides")
     func replacingAll() async throws {
         let leftover = Region(center: Places.station, radius: .meters(500))
-        let source = ScriptedLocationSource(monitored: ["leftover": leftover])
-        let monitor = GeofenceMonitor(source: source, clock: clock)
+        let source = ScriptedLocationSource(monitored: ["leftover": MonitoredRegion(region: leftover)])
+        let monitor = GeofenceMonitor(source: source, store: store, clock: clock)
         let gone = Geofence(id: "gone", region: Region(center: Places.station, radius: .meters(120)))
         try await monitor.add(home, assuming: .inside)
         try await monitor.add(gone)
 
         try await monitor.replaceAll(with: [school, home])
-        #expect(Set(source.monitoredRegions.keys) == ["home", "school"])
+        #expect(Set(await source.monitoredRegions.keys) == ["home", "school"])
         #expect(await monitor.geofences == [home, school])
         #expect(await monitor.state(of: "home") == .inside)
         #expect(await monitor.state(of: "school") == .unknown)
@@ -211,7 +213,7 @@ struct GeofenceMonitorTests {
             try await monitor.replaceAll(with: [home, school])
         }
         #expect(await monitor.geofences == [home])
-        #expect(source.monitoredRegions == ["home": home.region])
+        #expect(await circles(watchedBy: source) == ["home": home.region])
     }
 
     @Test("Of two geofences with one identifier, the later one counts")
@@ -227,7 +229,7 @@ struct GeofenceMonitorTests {
         let monitor = makeMonitor()
         try await monitor.add(home)
         try await monitor.replaceAll(with: [])
-        #expect(source.monitoredRegions.isEmpty)
+        #expect(await source.monitoredRegions.isEmpty)
         await source.waitForRegionWatchers(count: 0)
     }
 }

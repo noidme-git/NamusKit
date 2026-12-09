@@ -2,43 +2,43 @@ import Foundation
 import NamusKitCore
 
 // Following the location while a share starts and while it's on: what each update does, and the timers that send a
-// held move, a heartbeat and the end.
+// held move, a heartbeat and the end. Nothing here waits for the sender: updates go through the queue in
+// LocationShare+Sending.swift, so the share takes the next location, a change of permission or the end of the
+// system's locations while an update is on its way.
 extension LocationShare {
     /// What the person allows, asking for while-in-use access when the app hasn't asked yet.
-    func permissionToStart() async -> LocationPermission {
-        let permission = await source.permission
-        guard permission.access == .notDetermined else { return permission }
+    func authorizationToStart() async -> LocationAuthorization {
+        let authorization = await source.authorization
+        guard authorization.access == .notDetermined else { return authorization }
         log.info("Asking for location permission whileInUse")
-        let answer = await source.requestPermission(.whileInUse)
+        let answer = await source.requestAuthorization(.whileInUse)
         log.notice("Location permission after asking: \(public: answer.logName)")
         return answer
     }
 
-    /// Follows the source's updates, and gives the first location its time limit.
-    func startFollowing() {
+    /// Follows the source's updates for the start `attempt`, gives the first location its time limit, and arms the
+    /// end.
+    func startFollowing(attempt: Int) {
         startResult = nil
         let updates = source.locationUpdates()
         watching = Task {
             for await update in updates {
-                await self.receive(update)
+                self.receive(update, attempt: attempt)
             }
-            await self.sourceEnded()
+            self.sourceEnded(attempt: attempt)
         }
-        let deadline = stopwatch.elapsed + policy.firstLocationTimeout
-        firstLocationTimer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            self.firstLocationTimedOut()
+        firstLocationTimer = timer(after: policy.firstLocationTimeout, firing: .firstLocationTimeout(attempt: attempt))
+        if let endDate {
+            expiry = timer(after: remaining(until: endDate), firing: .expiry(attempt: attempt))
         }
     }
 
-    func receive(_ update: LocationUpdate) async {
+    /// Takes what the source reported for the start `attempt`; a report for an earlier start is stale.
+    func receive(_ update: LocationUpdate, attempt: Int) {
+        guard attempt == self.attempt else { return }
         switch update {
-        case .permissionChanged(let permission):
-            await permissionChanged(to: permission)
+        case .authorizationChanged(let authorization):
+            authorizationChanged(to: authorization)
         case .unavailable:
             log.debug("The location is unavailable for now")
         case .location(let location):
@@ -47,33 +47,42 @@ extension LocationShare {
                 return
             }
             switch state {
-            case .starting: await sendFirst(location)
-            case .sharing: await consider(location)
+            case .starting: sendFirst(location)
+            case .sharing: consider(location)
             case .ready, .ended: break
             }
         }
     }
 
     /// Ends the share, or its start, when the person stops letting the app have their location.
-    func permissionChanged(to permission: LocationPermission) async {
-        log.notice("Location permission changed to \(public: permission.logName)")
-        guard !permission.allowsUpdates else { return }
+    func authorizationChanged(to authorization: LocationAuthorization) {
+        log.notice("Location permission changed to \(public: authorization.logName)")
+        guard !authorization.allowsUpdates else { return }
         switch state {
-        case .starting: failStart(.notPermitted(permission.access), endingAs: .permissionRevoked)
-        case .sharing: await end(.permissionRevoked)
+        case .starting: failStart(.notAuthorized(authorization.access), endingAs: .authorizationRevoked)
+        case .sharing: end(.authorizationRevoked)
         case .ready, .ended: break
         }
     }
 
-    func sendFirst(_ location: Location) async {
+    /// Hands the first location to the sender, or, while the first is on its way, holds the latest for after it.
+    func sendFirst(_ location: Location) {
         guard !isSendingFirst else {
-            // The first update is on its way: this one waits for it.
             pending = location
+            log.debug("Holding a location until the first update has gone")
             return
         }
         isSendingFirst = true
         let shared = precision.coarsen(location, after: nil)
-        let sent = await send(.location(shared), kind: "first").value
+        latest = location
+        lastSent = shared
+        lastSentAt = stopwatch.elapsed
+        enqueue(.location(shared), kind: "first", role: .first(attempt: attempt))
+    }
+
+    /// When the sender has returned from the first update of the start `attempt`: the share is on if it went.
+    func firstUpdateWent(_ sent: Bool, attempt: Int) {
+        guard attempt == self.attempt else { return }
         isSendingFirst = false
         guard state == .starting else { return }
         guard sent else {
@@ -82,22 +91,18 @@ extension LocationShare {
         }
         firstLocationTimer?.cancel()
         firstLocationTimer = nil
-        latest = location
-        lastSent = shared
-        lastSentAt = stopwatch.elapsed
         setState(.sharing)
-        startExpiry()
         scheduleUpdateTimer()
         finishStart(.success(()))
         if let next = pending {
             pending = nil
-            await consider(next)
+            consider(next)
         }
     }
 
     /// Sends `location` if it moved far enough and the minimum interval has passed, holds it if it came too soon, and
     /// leaves it out if it didn't move.
-    func consider(_ location: Location) async {
+    func consider(_ location: Location) {
         guard state == .sharing, let lastSent else { return }
         latest = location
         let candidate = precision.coarsen(location, after: lastSent)
@@ -117,35 +122,35 @@ extension LocationShare {
             }
         case .send:
             pending = nil
-            await sendLocation(candidate, kind: "move")
+            sendLocation(candidate, kind: "move")
         }
     }
 
     /// When the minimum interval after a held move, or the heartbeat, is due.
-    func updateTimerFired() async {
+    func updateTimerFired() {
         guard state == .sharing, let lastSent else { return }
         let elapsed = stopwatch.elapsed
         if let held = pending, elapsed >= lastSentAt + policy.minimumInterval {
             pending = nil
             let candidate = precision.coarsen(held, after: lastSent)
             if policy.step(for: candidate, lastSent: lastSent, lastSentAt: lastSentAt, now: elapsed) == .send {
-                await sendLocation(candidate, kind: "held move")
+                sendLocation(candidate, kind: "held move")
                 return
             }
         }
         if elapsed >= lastSentAt + policy.heartbeatInterval {
             let shared = latest.map { precision.coarsen($0, after: lastSent) } ?? lastSent
-            await sendLocation(shared, kind: "heartbeat")
+            sendLocation(shared, kind: "heartbeat")
             return
         }
         scheduleUpdateTimer()
     }
 
-    func sendLocation(_ shared: Location, kind: StaticString) async {
+    func sendLocation(_ shared: Location, kind: StaticString) {
         lastSent = shared
         lastSentAt = stopwatch.elapsed
         scheduleUpdateTimer()
-        _ = await send(.location(shared), kind: kind).value
+        enqueue(.location(shared), kind: kind, role: .location)
     }
 
     /// Wakes the share when the next held move or heartbeat is due.
@@ -153,26 +158,37 @@ extension LocationShare {
         updateTimer?.cancel()
         let heartbeat = lastSentAt + policy.heartbeatInterval
         let wake = pending == nil ? heartbeat : min(heartbeat, lastSentAt + policy.minimumInterval)
-        updateTimer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: wake)
-            } catch {
-                return
-            }
-            await self.updateTimerFired()
-        }
+        updateTimer = timer(after: wake - stopwatch.elapsed, firing: .update)
     }
 
-    func startExpiry() {
-        guard let endDate else { return }
-        let deadline = stopwatch.elapsed + remaining(until: endDate)
-        expiry = Task { [stopwatch] in
+    /// What a share's timer is for.
+    enum TimerEvent {
+        /// No recent location came in time for the start `attempt`.
+        case firstLocationTimeout(attempt: Int)
+        /// The end date of the start `attempt` has come.
+        case expiry(attempt: Int)
+        /// A held move or a heartbeat is due.
+        case update
+    }
+
+    /// A task that fires `event` once `delay` has passed by the share's stopwatch, unless it's cancelled first.
+    func timer(after delay: Duration, firing event: TimerEvent) -> Task<Void, Never> {
+        let deadline = stopwatch.elapsed + delay
+        return Task { [stopwatch] in
             do {
                 try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }
-            await self.end(.expired)
+            await self.fire(event)
+        }
+    }
+
+    func fire(_ event: TimerEvent) async {
+        switch event {
+        case .firstLocationTimeout(let attempt): firstLocationTimedOut(attempt: attempt)
+        case .expiry(let attempt): await expire(attempt: attempt)
+        case .update: updateTimerFired()
         }
     }
 }

@@ -141,11 +141,56 @@ struct GeohashNeighborTests {
         }
     }
 
+    @Test("Wide circles near the poles are covered too, up to the cells of one character")
+    func coveringWideCirclesFarNorthAndSouth() {
+        var random = SeededRandomNumberGenerator(seed: 22)
+        for _ in 0..<150 {
+            let center = coordinate(.random(in: -85...85, using: &random), .random(in: -180...180, using: &random))
+            let radius = Distance.meters(exp(.random(in: log(1_000)...log(2_500_000), using: &random)))
+            let cells = Geohash.cells(covering: Region(center: center, radius: radius))
+            for _ in 0..<60 {
+                let bearing = Double.random(in: 0..<(2 * .pi), using: &random)
+                let reach = Double.random(in: 0...0.999, using: &random) * radius.meters
+                let point = center.destination(meters: reach, bearing: bearing)
+                #expect(cells.contains { $0.contains(point) }, "\(radius.meters) m at \(center.latitude)")
+            }
+        }
+    }
+
+    @Test("A cell the circle reaches across a meridian edge, poleward of the centre, is among the covering cells")
+    func coveringReachesPolewardOfAnEdge() throws {
+        let center = coordinate(60, 0)
+        let inCell = coordinate(67.79, 45.5)
+        let cell = try #require(Geohash(rawValue: "v"))
+        #expect(cell.contains(inCell))
+        #expect(center.distance(to: inCell) < .kilometers(2_350))
+        #expect(Geohash.cells(covering: Region(center: center, radius: .kilometers(2_350))).contains(cell))
+    }
+
+    @Test("The distance to a cell is the distance to its nearest point, which no point of the cell beats")
+    func distanceIsTheNearestPoints() {
+        var random = SeededRandomNumberGenerator(seed: 23)
+        for _ in 0..<300 {
+            let length = Int.random(in: 1...4, using: &random)
+            let cell = Geohash(GeohashTests.randomCoordinate(using: &random), length: length)
+            let from = coordinate(.random(in: -85...85, using: &random), .random(in: -180...180, using: &random))
+            let distance = cell.distance(from: from)
+            let bounds = cell.bounds
+            for _ in 0..<40 {
+                let point = coordinate(
+                    .random(in: bounds.south...bounds.north, using: &random),
+                    .random(in: bounds.west...bounds.east, using: &random)
+                )
+                #expect(distance <= from.distance(to: point) + .meters(0.01), "\(cell.rawValue)")
+            }
+        }
+    }
+
     @Test("Cells far outside the circle aren't among the covering cells")
     func coveringCellsAreNear() {
         let region = Region(center: Places.square, radius: .meters(500))
         for cell in Geohash.cells(covering: region) {
-            #expect(cell.distance(from: region.center) <= region.radius * 1.01 + .meters(1))
+            #expect(cell.distance(from: region.center) <= region.radius + .meters(1))
         }
     }
 

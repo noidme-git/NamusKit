@@ -17,6 +17,34 @@ struct DecisionTests {
         #expect(policy.firstLocationTimeout == .seconds(15))
     }
 
+    @Test("A policy takes any numbers that make sense, a heartbeat as short as the interval included")
+    func policyBounds() {
+        let tight = LocationShare.Policy(
+            minimumInterval: .zero,
+            minimumDistance: .zero,
+            heartbeatInterval: .milliseconds(1),
+            maximumLocationAge: .zero,
+            firstLocationTimeout: .milliseconds(1)
+        )
+        #expect(tight.heartbeatInterval == .milliseconds(1))
+        let even = LocationShare.Policy(minimumInterval: .seconds(60), heartbeatInterval: .seconds(60))
+        #expect(even.heartbeatInterval == even.minimumInterval)
+    }
+
+    @Test("A policy with no heartbeat, a negative interval, distance or age, or no first wait doesn't make")
+    func policyRejects() async {
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(heartbeatInterval: .zero) }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(heartbeatInterval: .seconds(-5)) }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(minimumInterval: .seconds(-1)) }
+        await #expect(processExitsWith: .failure) {
+            _ = LocationShare.Policy(minimumInterval: .seconds(60), heartbeatInterval: .seconds(30))
+        }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(minimumDistance: .meters(-1)) }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(minimumDistance: .meters(.infinity)) }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(maximumLocationAge: .seconds(-1)) }
+        await #expect(processExitsWith: .failure) { _ = LocationShare.Policy(firstLocationTimeout: .zero) }
+    }
+
     @Test("A location goes only after moving more than the minimum distance")
     func movingFarEnough() {
         let last = location(Places.station, at: testStartDate)
@@ -132,19 +160,19 @@ struct DecisionTests {
         let now = testStartDate
         let fix = location(Places.station, accuracy: 900, at: now)
         var exact = LocationSearch(precision: .exact, maximumAge: .seconds(60))
-        var approximate = LocationSearch(precision: .approximate, maximumAge: .seconds(60))
-        var city = LocationSearch(precision: .city, maximumAge: .seconds(60))
+        var neighborhood = LocationSearch(precision: .neighborhood, maximumAge: .seconds(60))
+        var district = LocationSearch(precision: .district, maximumAge: .seconds(60))
         #expect(exact.receive(.location(fix), now: now) == .rough(isBest: true))
-        #expect(approximate.receive(.location(fix), now: now) == .found(fix))
+        #expect(neighborhood.receive(.location(fix), now: now) == .found(fix))
         let townWide = location(Places.station, accuracy: 4_000, at: now)
-        #expect(city.receive(.location(townWide), now: now) == .found(townWide))
+        #expect(district.receive(.location(townWide), now: now) == .found(townWide))
     }
 
     @Test("The search passes on permission changes and unavailability")
     func searchPassesOnTheRest() {
-        var search = LocationSearch(precision: .city, maximumAge: .seconds(60))
-        let denied = LocationPermission(access: .denied)
-        #expect(search.receive(.permissionChanged(denied), now: testStartDate) == .permissionChanged(denied))
+        var search = LocationSearch(precision: .district, maximumAge: .seconds(60))
+        let denied = LocationAuthorization(access: .denied)
+        #expect(search.receive(.authorizationChanged(denied), now: testStartDate) == .authorizationChanged(denied))
         #expect(search.receive(.unavailable, now: testStartDate) == .unavailable)
     }
 }

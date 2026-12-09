@@ -88,9 +88,8 @@ extension Geohash {
     /// where cells are slivers, at most ``maximumCoveringCells``.
     public static func cells(covering region: Region) -> [Geohash] {
         let start = Geohash(region.center, length: length(covering: region.radius, atLatitude: region.center.latitude))
-        // A cell counts when its nearest point is within the radius, with a little to spare: the nearest point is
-        // worked out on the cell's edges in degrees, which can put it a fraction further than it is.
-        let reach = region.radius * 1.01 + .meters(1)
+        // A cell counts when its nearest point is within the radius, with a metre to spare for rounding.
+        let reach = region.radius + .meters(1)
         var found = [start]
         var seen: Set = [start]
         var next = 0
@@ -105,19 +104,41 @@ extension Geohash {
         return Array(found.prefix(maximumCoveringCells))
     }
 
-    /// How far `coordinate` is from the nearest point of this cell: zero when it's inside.
+    /// How far `coordinate` is from the nearest point of this cell, along the Earth's surface: zero when it's inside.
     func distance(from coordinate: Coordinate) -> Distance {
         let bounds = bounds
-        let latitude = min(max(coordinate.latitude, bounds.south), bounds.north)
-        let longitude: Double
-        if (bounds.west...bounds.east).contains(coordinate.longitude) {
-            longitude = coordinate.longitude
-        } else {
-            let toWest = abs(remainder(coordinate.longitude - bounds.west, 360))
-            let toEast = abs(remainder(coordinate.longitude - bounds.east, 360))
-            longitude = toWest <= toEast ? bounds.west : bounds.east
+        guard !(bounds.west...bounds.east).contains(coordinate.longitude) else {
+            // Due north or south of the cell, or in it: the nearest point is along the coordinate's own meridian.
+            let latitude = min(max(coordinate.latitude, bounds.south), bounds.north)
+            return coordinate.distance(to: Coordinate(checkedLatitude: latitude, longitude: coordinate.longitude))
         }
-        return coordinate.distance(to: Coordinate(checkedLatitude: latitude, longitude: longitude))
+        // To one side: the nearest point is on the western or the eastern edge, a stretch of a meridian, and on a
+        // sphere it can lie poleward of the coordinate's own latitude, so it's worked out on the great circle.
+        return min(
+            Self.distance(from: coordinate, toMeridian: bounds.west, bounds),
+            Self.distance(from: coordinate, toMeridian: bounds.east, bounds)
+        )
+    }
+
+    /// How far `coordinate` is from the nearest point of the meridian `longitude` between the latitudes of `bounds`.
+    ///
+    /// Along a whole meridian circle the distance from `coordinate` is least at the foot of the perpendicular from
+    /// it, the latitude whose tangent is the coordinate's over the cosine of the longitude between them, and grows
+    /// away from there. So on a stretch of the meridian the nearest point is that foot when the stretch holds it, and
+    /// otherwise one of the stretch's ends: whichever is nearer, which on the far side of the Earth needn't be the end
+    /// nearer the foot in latitude.
+    static func distance(from coordinate: Coordinate, toMeridian longitude: Double, _ bounds: Bounds) -> Distance {
+        let latitude = coordinate.latitude * .pi / 180
+        let deltaLongitude = (longitude - coordinate.longitude) * .pi / 180
+        let foot = atan2(sin(latitude), cos(latitude) * cos(deltaLongitude)) * 180 / .pi
+        var nearest = min(
+            coordinate.distance(to: Coordinate(checkedLatitude: bounds.south, longitude: longitude)),
+            coordinate.distance(to: Coordinate(checkedLatitude: bounds.north, longitude: longitude))
+        )
+        if (bounds.south...bounds.north).contains(foot) {
+            nearest = min(nearest, coordinate.distance(to: Coordinate(checkedLatitude: foot, longitude: longitude)))
+        }
+        return nearest
     }
 
     /// Whether `coordinate` is in this cell or near it: within `margin` of a cell's height or width beyond its edges.

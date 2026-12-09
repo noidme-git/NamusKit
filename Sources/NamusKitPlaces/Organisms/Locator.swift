@@ -5,7 +5,7 @@ import NamusKitCore
 ///
 /// ```swift
 /// let locator = Locator(source: SystemLocationSource(log: log), log: log)
-/// let here = try await locator.currentLocation(precision: .approximate)
+/// let here = try await locator.currentLocation(precision: .neighborhood)
 /// let channels = Geohash.cells(covering: Region(center: here.coordinate, radius: .kilometers(2)))
 /// ```
 ///
@@ -42,46 +42,47 @@ public struct Locator: Sendable {
     }
 
     /// What the person lets the app know now.
-    public var permission: LocationPermission {
+    public var authorization: LocationAuthorization {
         get async {
-            await source.permission
+            await source.authorization
         }
     }
 
     /// Asks the person to let the app have their location for `scope`, if the system can still ask, and returns what
-    /// they allow then. See ``LocationSource/requestPermission(_:)``.
-    public func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission {
+    /// they allow then. See ``LocationSource/requestAuthorization(_:)``.
+    public func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
         log.info("Asking for location permission \(public: scope.rawValue)")
-        let permission = await source.requestPermission(scope)
-        log.notice("Location permission after asking: \(public: permission.logName)")
-        return permission
+        let authorization = await source.requestAuthorization(scope)
+        log.notice("Location permission after asking: \(public: authorization.logName)")
+        return authorization
     }
 
     /// Where the person is now, coarsened to `precision`.
     ///
     /// When the app hasn't asked yet, it asks for while-in-use access first. It returns the first location that's
-    /// no older than `maximumAge` and accurate enough for the precision: 100 m when exact, 1 km when approximate,
-    /// 5 km for a city. If none comes within `timeout`, it returns the most accurate recent one that came, if any.
+    /// no older than `maximumAge` and accurate enough for the precision: 100 m when exact, 1 km for a
+    /// neighbourhood, 5 km for a district. If none comes within `timeout`, it returns the most accurate recent one
+    /// that came, if any.
     ///
     /// - Parameters:
-    ///   - precision: How precise the location needs to be; a city's by default, the coarsest.
+    ///   - precision: How precise the location needs to be; a district's by default, the coarsest.
     ///   - timeout: How long to look.
     ///   - maximumAge: The oldest a location may be, by its date, to count.
-    /// - Throws: ``PlacesError/notPermitted(_:)`` when the person doesn't let the app have their location, or stops
+    /// - Throws: ``PlacesError/notAuthorized(_:)`` when the person doesn't let the app have their location, or stops
     ///   letting it while it looks; ``PlacesError/locationUnavailable`` when no recent location came in time, or the
     ///   system stopped giving locations; ``PlacesError/cancelled`` when the task is cancelled.
     public func currentLocation(
-        precision: LocationPrecision = .city,
+        precision: LocationPrecision = .district,
         timeout: Duration = .seconds(15),
         maximumAge: Duration = .seconds(60)
     ) async throws(PlacesError) -> Location {
-        var permission = await source.permission
-        if permission.access == .notDetermined {
-            permission = await requestPermission(.whileInUse)
+        var authorization = await source.authorization
+        if authorization.access == .notDetermined {
+            authorization = await requestAuthorization(.whileInUse)
         }
-        guard permission.allowsUpdates else {
-            log.warning("Can't find the location: permission is \(public: permission.logName)")
-            throw .notPermitted(permission.access)
+        guard authorization.allowsUpdates else {
+            log.warning("Can't find the location: permission is \(public: authorization.logName)")
+            throw .notAuthorized(authorization.access)
         }
         log.info("Finding the location at \(public: precision.rawValue) precision, within \(timeout)")
         let location = try await search(
@@ -100,44 +101,51 @@ public struct Locator: Sendable {
 
     /// Follows the source's updates through `search` until it finds a location, the stopwatch reads `deadline`, or
     /// the search can't go on.
+    ///
+    /// One child task forwards the source's updates and another waits for the deadline, both into one stream of
+    /// events that this task reads; the group cancels both when the search is over, and ends with it.
     private func search(_ search: LocationSearch, until deadline: Duration) async throws(PlacesError) -> Location {
         var search = search
         let (events, continuation) = AsyncStream.makeStream(of: SearchEvent.self)
+        defer { continuation.finish() }
         // Subscribed here, before anything waits, so a location reported meanwhile isn't missed.
         let updates = source.locationUpdates()
-        let forwarding = Task {
-            for await update in updates {
-                continuation.yield(.update(update))
-            }
-            continuation.yield(.sourceEnded)
-        }
-        let timer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-                continuation.yield(.timedOut)
-            } catch {
-                // Cancelled: the search is over.
-            }
-        }
-        defer {
-            forwarding.cancel()
-            timer.cancel()
-            continuation.finish()
-        }
-        for await event in events {
-            switch event {
-            case .update(let update):
-                if let location = try take(search.receive(update, now: now())) {
-                    return location
+        let outcome = await withTaskGroup(of: Void.self) { group -> Result<Location, PlacesError> in
+            group.addTask {
+                for await update in updates {
+                    continuation.yield(.update(update))
                 }
-            case .sourceEnded:
-                return try fallBack(on: search, reason: "the system stopped giving locations")
-            case .timedOut:
-                return try fallBack(on: search, reason: "time ran out")
+                continuation.yield(.sourceEnded)
             }
+            group.addTask { [stopwatch] in
+                do {
+                    try await stopwatch.sleep(until: deadline)
+                    continuation.yield(.timedOut)
+                } catch {
+                    // Cancelled: the search is over.
+                }
+            }
+            defer { group.cancelAll() }
+            for await event in events where !Task.isCancelled {
+                do throws(PlacesError) {
+                    switch event {
+                    case .update(let update):
+                        if let location = try take(search.receive(update, now: now())) {
+                            return .success(location)
+                        }
+                    case .sourceEnded:
+                        return .success(try fallBack(on: search, reason: "the system stopped giving locations"))
+                    case .timedOut:
+                        return .success(try fallBack(on: search, reason: "time ran out"))
+                    }
+                } catch {
+                    return .failure(error)
+                }
+            }
+            log.debug("Stopped looking: the task was cancelled")
+            return .failure(.cancelled)
         }
-        log.debug("Stopped looking: the task was cancelled")
-        throw .cancelled
+        return try outcome.get()
     }
 
     /// The location a search found with `step`, or nil to keep looking.
@@ -152,11 +160,11 @@ public struct Locator: Sendable {
             log.debug("Left out a location older than the maximum age")
         case .unavailable:
             log.debug("The location is unavailable for now")
-        case .permissionChanged(let permission) where !permission.allowsUpdates:
-            log.warning("Stopped looking: permission changed to \(public: permission.logName)")
-            throw .notPermitted(permission.access)
-        case .permissionChanged(let permission):
-            log.notice("Location permission changed to \(public: permission.logName)")
+        case .authorizationChanged(let authorization) where !authorization.allowsUpdates:
+            log.warning("Stopped looking: permission changed to \(public: authorization.logName)")
+            throw .notAuthorized(authorization.access)
+        case .authorizationChanged(let authorization):
+            log.notice("Location permission changed to \(public: authorization.logName)")
         }
         return nil
     }

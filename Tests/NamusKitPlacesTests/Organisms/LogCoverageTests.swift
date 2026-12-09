@@ -9,9 +9,10 @@ import Testing
 /// coordinate, no geohash, and geofence identifiers only redacted.
 ///
 /// The tests drive the locator, the share (LogCoverageTests+Sharing.swift) and the geofence monitor
-/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms.
-/// ``SystemLocationSource`` needs Core Location's permission prompt and live updates, which a test process doesn't
-/// have, so its lines are left to the app.
+/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms. Of
+/// ``SystemLocationSource``, the lines about what the system says on its updates and region events are driven through
+/// the flags they're logged from; the rest need Core Location's prompt, live updates and monitor, which a test process
+/// doesn't have, so they're left to the app.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -47,10 +48,10 @@ struct LogCoverageTests {
         let kept = location(Places.square, at: testStartDate.addingTimeInterval(-600))
         let source = ScriptedLocationSource(location: kept)
         let locator = Locator(source: source, clock: clock, now: { clock.date }, log: log)
-        let finding = Task { try await locator.currentLocation(precision: .approximate) }
+        let finding = Task { try await locator.currentLocation(precision: .neighborhood) }
         await source.waitForLocationWatchers(count: 1)
         source.report(location(Places.square, accuracy: 3_000, at: testStartDate))
-        source.setPermission(LocationPermission(access: .granted(.whileInUse), accuracy: .reduced))
+        source.setAuthorization(LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced))
         source.reportUnavailable()
         source.report(location(Places.square, accuracy: 50, at: testStartDate))
         _ = try await finding.value
@@ -58,7 +59,7 @@ struct LogCoverageTests {
         #expect(sink.entries.map(Written.init) == [
             Written(.info, "places", "Asking for location permission whileInUse"),
             Written(.notice, "places", "Location permission after asking: whileInUse"),
-            Written(.info, "places", "Finding the location at approximate precision, within 15.0 seconds"),
+            Written(.info, "places", "Finding the location at neighborhood precision, within 15.0 seconds"),
             Written(.debug, "places", "Left out a location older than the maximum age"),
             Written(
                 .debug,
@@ -74,8 +75,8 @@ struct LogCoverageTests {
 
     @Test func aLocatorLogsWhenItCantLookOrTimeRunsOut() async throws {
         let clock = ManualClock(startDate: testStartDate)
-        let off = makeLocator(ScriptedLocationSource(permission: LocationPermission(access: .servicesOff)), clock)
-        await #expect(throws: PlacesError.notPermitted(.servicesOff)) { try await off.currentLocation() }
+        let off = makeLocator(ScriptedLocationSource(authorization: LocationAuthorization(access: .servicesOff)), clock)
+        await #expect(throws: PlacesError.notAuthorized(.servicesOff)) { try await off.currentLocation() }
 
         let silent = grantedSource()
         let timingOut = Task { try await makeLocator(silent, clock).currentLocation(timeout: .seconds(5)) }
@@ -116,8 +117,8 @@ struct LogCoverageTests {
         let revoking = grantedSource()
         let revoked = Task { try await makeLocator(revoking, clock).currentLocation() }
         await revoking.waitForLocationWatchers(count: 1)
-        revoking.setPermission(LocationPermission(access: .denied))
-        await #expect(throws: PlacesError.notPermitted(.denied)) { try await revoked.value }
+        revoking.setAuthorization(LocationAuthorization(access: .denied))
+        await #expect(throws: PlacesError.notAuthorized(.denied)) { try await revoked.value }
 
         let waiting = grantedSource()
         let cancelled = Task { try await makeLocator(waiting, clock).currentLocation() }
@@ -138,7 +139,7 @@ struct LogCoverageTests {
 
     /// A source whose person lets the app have their location while in use.
     func grantedSource() -> ScriptedLocationSource {
-        ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+        ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
     }
 
     // MARK: Every type
@@ -178,9 +179,10 @@ enum LogCoverage {
         "Region": "A value whose centre is personal: the monitor logs its geofence by redacted identifier.",
         "RegionState": "A value: the monitor logs the side it confirms.",
         "LocationPrecision": "A value: the services log the precision asked for.",
-        "LocationPermission": "A value: the services log it by its log name.",
+        "LocationAuthorization": "A value: the services log it by its log name.",
         "LocationUpdate": "A value: the services log each update by its kind, never its location.",
         "RegionUpdate": "A value: the monitor logs each report by its side and redacted identifier.",
+        "MonitoredRegion": "A value whose circle is personal: the monitor logs what it takes back, redacted.",
         "LocationSource": "A protocol: its system implementation logs, and the services log what they get from it.",
         "LocationSender": "A protocol the app implements: the share logs each send and its failure.",
         "Geofence": "A value whose identifier can name a place: logged only redacted, by the monitor.",

@@ -10,19 +10,22 @@ extension LocationShare {
     /// When the person hasn't moved, the last location goes again every ``heartbeatInterval``, so the other side knows
     /// the share is still on. Locations older than ``maximumLocationAge`` are left out: the system's first location can
     /// be one it kept from long ago.
+    ///
+    /// A policy is checked once, where it's made, and can't change after: every share that has one paces with numbers
+    /// that make sense.
     public struct Policy: Sendable, Hashable {
         /// The shortest time between two updates. 30 seconds by default.
-        public var minimumInterval: Duration
+        public let minimumInterval: Duration
         /// How far the person moves, after their location is coarsened to the share's precision, before an update goes.
         /// 25 metres by default.
-        public var minimumDistance: Distance
+        public let minimumDistance: Distance
         /// The longest time between two updates while the share is on, however still the person is. 5 minutes by
         /// default.
-        public var heartbeatInterval: Duration
+        public let heartbeatInterval: Duration
         /// The oldest a location may be, by its date, to be shared. 2 minutes by default.
-        public var maximumLocationAge: Duration
+        public let maximumLocationAge: Duration
         /// How long a share waits, as it starts, for a location to send first. 15 seconds by default.
-        public var firstLocationTimeout: Duration
+        public let firstLocationTimeout: Duration
 
         /// Creates a policy.
         ///
@@ -32,6 +35,10 @@ extension LocationShare {
         ///   - heartbeatInterval: The longest time between two updates.
         ///   - maximumLocationAge: The oldest a location may be to be shared.
         ///   - firstLocationTimeout: How long a share waits for its first location.
+        /// - Precondition: `minimumInterval`, `minimumDistance` and `maximumLocationAge` aren't negative, and the
+        ///   distance is finite; `heartbeatInterval` and `firstLocationTimeout` are longer than zero; and
+        ///   `heartbeatInterval` is at least `minimumInterval`. A heartbeat of zero would send without end; a share
+        ///   always has one, so the other side knows it's still on.
         public init(
             minimumInterval: Duration = .seconds(30),
             minimumDistance: Distance = .meters(25),
@@ -39,6 +46,15 @@ extension LocationShare {
             maximumLocationAge: Duration = .seconds(2 * 60),
             firstLocationTimeout: Duration = .seconds(15)
         ) {
+            precondition(minimumInterval >= .zero, "A share's minimum interval isn't negative.")
+            precondition(
+                minimumDistance.meters.isFinite && minimumDistance >= .zero,
+                "A share's minimum distance is finite and not negative."
+            )
+            precondition(heartbeatInterval > .zero, "A share's heartbeat is longer than zero.")
+            precondition(heartbeatInterval >= minimumInterval, "A share's heartbeat is no shorter than its interval.")
+            precondition(maximumLocationAge >= .zero, "A share's maximum location age isn't negative.")
+            precondition(firstLocationTimeout > .zero, "A share waits longer than zero for its first location.")
             self.minimumInterval = minimumInterval
             self.minimumDistance = minimumDistance
             self.heartbeatInterval = heartbeatInterval

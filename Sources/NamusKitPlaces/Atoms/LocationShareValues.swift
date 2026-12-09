@@ -6,6 +6,9 @@ extension LocationShare {
     /// Updates are numbered from the share's first sequence number, one more for each, the end included, so the
     /// receiving side can drop one that arrives after a newer one. Each carries the date the share ends by itself, so
     /// the receiving side can stop showing it then even if the end never arrives.
+    ///
+    /// An update encodes to a flat, versioned form that any platform can read, whatever the encoder's settings
+    /// (``formatVersion``): see `LocationShare+UpdateCoding.swift`.
     public struct Update: Sendable, Hashable, Codable {
         /// The update's place in the share: one more than the update before it.
         public var sequence: Int
@@ -32,7 +35,7 @@ extension LocationShare {
     }
 
     /// What a share's update says.
-    public enum Content: Sendable, Hashable, Codable {
+    public enum Content: Sendable, Hashable {
         /// Where the person is, as precise as the share's precision allows.
         case location(Location)
         /// The share is over, and why.
@@ -46,7 +49,7 @@ extension LocationShare {
         /// The app stopped it, as when the person tapped Stop Sharing.
         case stopped
         /// The person stopped letting the app have their location.
-        case permissionRevoked
+        case authorizationRevoked
         /// The system stopped giving locations for good.
         case locationUnavailable
     }
@@ -62,25 +65,4 @@ extension LocationShare {
         /// Over, and why. A share that ended doesn't start again: make a new one.
         case ended(EndReason)
     }
-}
-
-/// Sends a share's updates to the people it's for: the app's own way of reaching them, such as its messaging.
-///
-/// A ``LocationShare`` never sends over a network itself; it hands each update to its sender, one at a time and in
-/// order, and waits for it to return before handing over the next.
-///
-/// ```swift
-/// struct ChatLocationSender: LocationSender {
-///     let chat: Chat
-///     func send(_ update: LocationShare.Update) async throws {
-///         try await chat.sendControl(try JSONEncoder().encode(update))
-///     }
-/// }
-/// ```
-public protocol LocationSender: Sendable {
-    /// Sends `update`.
-    ///
-    /// - Throws: When the update couldn't go. A share that hasn't started yet doesn't start; one that's on logs it and
-    ///   goes on, as its next update replaces this one.
-    func send(_ update: LocationShare.Update) async throws
 }

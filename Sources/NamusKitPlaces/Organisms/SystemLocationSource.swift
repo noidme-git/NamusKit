@@ -17,7 +17,8 @@ import Synchronization
 /// iPad, as a live share does, turn on the location background mode and pass `updatesInBackground: true`.
 ///
 /// The regions it watches belong to a Core Location monitor named `monitorName`, which the system keeps across
-/// launches: give each source its own name, and make only one source with a name at a time.
+/// launches: give each source its own name, and make only one source with a name at a time. A ``GeofenceMonitor``
+/// owns every region of the source it's given, so give each monitor a source of its own.
 public final class SystemLocationSource: LocationSource {
     /// What the person is doing while the app follows their location, so the system can follow it the best way.
     public enum Activity: String, Sendable, Hashable, CaseIterable {
@@ -44,10 +45,10 @@ public final class SystemLocationSource: LocationSource {
     }
 
     private struct State {
-        var observer: PermissionObserver?
-        var latestPermission: LocationPermission?
+        var observer: AuthorizationObserver?
+        var latestAuthorization: LocationAuthorization?
         var hasAskedForAlways = false
-        var permissionWatchers: [UInt64: AsyncStream<LocationPermission>.Continuation] = [:]
+        var authorizationWatchers: [UInt64: AsyncStream<LocationAuthorization>.Continuation] = [:]
         var regionWatchers: [UInt64: AsyncStream<RegionUpdate>.Continuation] = [:]
         var lastID: UInt64 = 0
 
@@ -64,7 +65,7 @@ public final class SystemLocationSource: LocationSource {
     private let monitors: MonitorHolder
     /// Works out each permission change in order, off the main thread, where asking whether Location Services are on
     /// can stall the interface.
-    private let permissionQueue = DispatchQueue(label: "location-permission", qos: .utility)
+    private let authorizationQueue = DispatchQueue(label: "location-authorization", qos: .utility)
 
     /// Creates a source.
     ///
@@ -96,18 +97,18 @@ public final class SystemLocationSource: LocationSource {
     // MARK: Permission
 
     /// What the person lets the app know now.
-    public var permission: LocationPermission {
+    public var authorization: LocationAuthorization {
         get async {
             let observer = await observer()
             let authorization = await observer.authorization
-            return LocationPermission(authorization, servicesEnabled: CLLocationManager.locationServicesEnabled())
+            return LocationAuthorization(authorization, servicesEnabled: CLLocationManager.locationServicesEnabled())
         }
     }
 
     /// Asks the person for `scope` through Core Location's prompt, if it can still show, and returns what they allow
-    /// once they answer. See ``LocationSource/requestPermission(_:)``.
-    public func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission {
-        let before = await permission
+    /// once they answer. See ``LocationSource/requestAuthorization(_:)``.
+    public func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
+        let before = await authorization
         let canAsk = state.withLock { state in
             guard before.canAsk(for: scope, hasAskedForAlways: state.hasAskedForAlways) else { return false }
             if scope == .always {
@@ -126,27 +127,27 @@ public final class SystemLocationSource: LocationSource {
             await observer.request(scope)
             return before
         }
-        let updates = permissionUpdates()
+        let updates = authorizationUpdates()
         await observer.request(scope)
-        for await permission in updates where permission.access != .notDetermined {
-            return permission
+        for await authorization in updates where authorization.access != .notDetermined {
+            return authorization
         }
-        return await self.permission
+        return await self.authorization
     }
 
     /// The present permission, and then each change, as Core Location reports it.
-    public func permissionUpdates() -> AsyncStream<LocationPermission> {
-        let (stream, continuation) = AsyncStream.makeStream(of: LocationPermission.self)
+    public func authorizationUpdates() -> AsyncStream<LocationAuthorization> {
+        let (stream, continuation) = AsyncStream.makeStream(of: LocationAuthorization.self)
         let id = state.withLock { $0.makeID() }
         continuation.onTermination = { [weak self] _ in
-            self?.state.withLock { _ = $0.permissionWatchers.removeValue(forKey: id) }
+            self?.state.withLock { _ = $0.authorizationWatchers.removeValue(forKey: id) }
         }
         let isKnown = state.withLock { state in
-            state.permissionWatchers[id] = continuation
-            if let latest = state.latestPermission {
+            state.authorizationWatchers[id] = continuation
+            if let latest = state.latestAuthorization {
                 continuation.yield(latest)
             }
-            return state.latestPermission != nil
+            return state.latestAuthorization != nil
         }
         if !isKnown {
             // Core Location reports the permission as soon as its manager is made.
@@ -161,7 +162,7 @@ public final class SystemLocationSource: LocationSource {
     /// each change of permission with it.
     public func locationUpdates() -> AsyncStream<LocationUpdate> {
         let (stream, continuation) = AsyncStream.makeStream(of: LocationUpdate.self)
-        let permissions = permissionUpdates()
+        let authorizations = authorizationUpdates()
         let activity = activity
         let updatesInBackground = updatesInBackground
         let log = log
@@ -169,10 +170,10 @@ public final class SystemLocationSource: LocationSource {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
                     var isPresent = true
-                    for await permission in permissions {
+                    for await authorization in authorizations {
                         // The first is the permission as it is, not a change.
                         if !isPresent {
-                            continuation.yield(.permissionChanged(permission))
+                            continuation.yield(.authorizationChanged(authorization))
                         }
                         isPresent = false
                     }
@@ -189,47 +190,6 @@ public final class SystemLocationSource: LocationSource {
             task.cancel()
         }
         return stream
-    }
-
-    /// Yields the system's live updates into `continuation` until they end or the task is cancelled.
-    private static func follow(
-        _ activity: Activity,
-        inBackground: Bool,
-        into continuation: AsyncStream<LocationUpdate>.Continuation,
-        log: Log
-    ) async {
-        #if os(iOS)
-        let session = CLServiceSession(authorization: .whenInUse)
-        let backgroundSession = inBackground ? CLBackgroundActivitySession() : nil
-        defer {
-            session.invalidate()
-            backgroundSession?.invalidate()
-        }
-        #endif
-        log.info("Following the location: \(public: activity.rawValue), in the background: \(inBackground)")
-        var isUnavailable = false
-        var count = 0
-        do {
-            for try await update in CLLocationUpdate.liveUpdates(activity.configuration) {
-                if let location = update.location.flatMap(Location.init(systemLocation:)) {
-                    continuation.yield(.location(location))
-                    count += 1
-                    isUnavailable = false
-                } else if update.locationUnavailable, !isUnavailable {
-                    continuation.yield(.unavailable)
-                    isUnavailable = true
-                }
-            }
-            if Task.isCancelled {
-                log.info("Stopped following the location after \(count) locations")
-            } else {
-                log.warning("The system stopped giving locations after \(count)")
-            }
-        } catch is CancellationError {
-            log.info("Stopped following the location after \(count) locations")
-        } catch {
-            log.error("The system's location updates failed after \(count) locations: \(error)")
-        }
     }
 
     // MARK: Regions
@@ -252,11 +212,23 @@ public final class SystemLocationSource: LocationSource {
         log.info("The system stopped watching \(redacted: identifier)")
     }
 
-    /// The identifiers in the source's Core Location monitor, which keeps them across launches.
-    public var monitoredIdentifiers: Set<String> {
+    /// The regions in the source's Core Location monitor, which keeps them across launches, each with the state of
+    /// the monitor's last event for it. A condition that isn't a circle, which only another user of the monitor's name
+    /// could have added, is left out.
+    public var monitoredRegions: [String: MonitoredRegion] {
         get async {
             let monitor = await monitors.monitor()
-            return Set(await monitor.identifiers)
+            var regions: [String: MonitoredRegion] = [:]
+            for identifier in await monitor.identifiers {
+                guard let record = await monitor.record(for: identifier) else { continue }
+                guard let region = MonitoredRegion(record) else {
+                    log.warning("Left out \(redacted: identifier): the system doesn't watch it as a circle")
+                    continue
+                }
+                regions[identifier] = region
+            }
+            log.debug("The system is watching \(regions.count) regions for this source")
+            return regions
         }
     }
 
@@ -276,7 +248,7 @@ public final class SystemLocationSource: LocationSource {
     // MARK: Inside
 
     /// The observer of the permission, made on the main actor the first time it's needed.
-    private func observer() async -> PermissionObserver {
+    private func observer() async -> AuthorizationObserver {
         if let observer = state.withLock({ $0.observer }) {
             return observer
         }
@@ -284,7 +256,7 @@ public final class SystemLocationSource: LocationSource {
             if let observer = state.withLock({ $0.observer }) {
                 return observer
             }
-            let observer = PermissionObserver { [weak self] authorization in
+            let observer = AuthorizationObserver { [weak self] authorization in
                 self?.authorizationChanged(authorization)
             }
             state.withLock { $0.observer = observer }
@@ -294,25 +266,25 @@ public final class SystemLocationSource: LocationSource {
 
     /// Takes a permission Core Location reported, and tells every watcher if it changed.
     private func authorizationChanged(_ authorization: SystemAuthorization) {
-        permissionQueue.async { [weak self] in
+        authorizationQueue.async { [weak self] in
             guard let self else { return }
-            let permission = LocationPermission(
+            let authorization = LocationAuthorization(
                 authorization,
                 servicesEnabled: CLLocationManager.locationServicesEnabled()
             )
             let (watchers, isChange) = state.withLock { state in
-                guard state.latestPermission != permission else {
-                    return ([AsyncStream<LocationPermission>.Continuation](), false)
+                guard state.latestAuthorization != authorization else {
+                    return ([AsyncStream<LocationAuthorization>.Continuation](), false)
                 }
-                let isChange = state.latestPermission != nil
-                state.latestPermission = permission
-                return (Array(state.permissionWatchers.values), isChange)
+                let isChange = state.latestAuthorization != nil
+                state.latestAuthorization = authorization
+                return (Array(state.authorizationWatchers.values), isChange)
             }
             if isChange {
-                log.notice("Location permission changed to \(public: permission.logName)")
+                log.notice("Location permission changed to \(public: authorization.logName)")
             }
             for watcher in watchers {
-                watcher.yield(permission)
+                watcher.yield(authorization)
             }
         }
     }
@@ -321,6 +293,74 @@ public final class SystemLocationSource: LocationSource {
         let watchers = state.withLock { Array($0.regionWatchers.values) }
         for watcher in watchers {
             watcher.yield(update)
+        }
+    }
+}
+
+// Following the location: the system's live updates, and what it says about them.
+extension SystemLocationSource {
+    /// Yields the system's live updates into `continuation` until they end or the task is cancelled.
+    private static func follow(
+        _ activity: Activity,
+        inBackground: Bool,
+        into continuation: AsyncStream<LocationUpdate>.Continuation,
+        log: Log
+    ) async {
+        #if os(iOS)
+        let session = CLServiceSession(authorization: .whenInUse)
+        let backgroundSession = inBackground ? CLBackgroundActivitySession() : nil
+        defer {
+            session.invalidate()
+            backgroundSession?.invalidate()
+        }
+        #endif
+        log.info("Following the location: \(public: activity.rawValue), in the background: \(inBackground)")
+        var isUnavailable = false
+        var diagnostics: SystemDiagnostics = []
+        var count = 0
+        do {
+            for try await update in CLLocationUpdate.liveUpdates(activity.configuration) {
+                let latest = SystemDiagnostics(update)
+                Self.note(latest, after: diagnostics, in: log)
+                diagnostics = latest
+                if let location = update.location.flatMap(Location.init(systemLocation:)) {
+                    continuation.yield(.location(location))
+                    count += 1
+                    isUnavailable = false
+                } else if !latest.isDisjoint(with: .blockingUpdates), !isUnavailable {
+                    // No location, and none comes until this changes: as when the device can't tell where it is.
+                    continuation.yield(.unavailable)
+                    isUnavailable = true
+                }
+            }
+            if Task.isCancelled {
+                log.info("Stopped following the location after \(count) locations")
+            } else {
+                log.warning("The system stopped giving locations after \(count)")
+            }
+        } catch is CancellationError {
+            log.info("Stopped following the location after \(count) locations")
+        } catch {
+            log.error("The system's location updates failed after \(count) locations: \(error)")
+        }
+    }
+
+    /// Logs each flag the system set or cleared on its live updates since `previous`: at warning for those that keep
+    /// locations from coming, notice when Precise Location is off, and debug for the rest, such as the device being
+    /// still.
+    static func note(_ diagnostics: SystemDiagnostics, after previous: SystemDiagnostics, in log: Log) {
+        for description in SystemDiagnostics.descriptions {
+            let flag = description.flag
+            if diagnostics.contains(flag), !previous.contains(flag) {
+                let level: LogLevel = if SystemDiagnostics.blockingUpdates.contains(flag) {
+                    flag == .locationUnavailable ? .debug : .warning
+                } else {
+                    flag == .accuracyLimited ? .notice : .debug
+                }
+                log.write("Location updates: \(public: description.name), \(public: description.meaning)", at: level)
+            } else if previous.contains(flag), !diagnostics.contains(flag) {
+                log.debug("Location updates: \(public: description.name) no longer")
+            }
         }
     }
 }

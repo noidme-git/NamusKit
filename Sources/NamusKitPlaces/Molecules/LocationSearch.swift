@@ -23,7 +23,7 @@ struct LocationSearch: Sendable {
         /// The device can't tell where it is for now.
         case unavailable
         /// The person changed the permission.
-        case permissionChanged(LocationPermission)
+        case authorizationChanged(LocationAuthorization)
     }
 
     init(precision: LocationPrecision, maximumAge: Duration) {
@@ -46,8 +46,8 @@ struct LocationSearch: Sendable {
             return .rough(isBest: isBest)
         case .unavailable:
             return .unavailable
-        case .permissionChanged(let permission):
-            return .permissionChanged(permission)
+        case .authorizationChanged(let authorization):
+            return .authorizationChanged(authorization)
         }
     }
 }
