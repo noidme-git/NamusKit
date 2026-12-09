@@ -80,6 +80,8 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
+- **A screen kit's errors** are one per kit when its models fail in the same ways (`ContactsUIError`, shared by the
+  contact list, profile and invite models), and one per model when they don't (`InboxError`, `ConversationError`).
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
   (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.surface(_:)`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).

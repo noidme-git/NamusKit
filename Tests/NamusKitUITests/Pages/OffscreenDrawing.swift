@@ -21,23 +21,53 @@ import AppKit
 @MainActor
 enum OffscreenDrawing {
     /// `view` drawn at its ideal size, or nil when it has no size or can't be drawn.
-    static func image(of view: some View) -> CGImage? {
+    ///
+    /// It's drawn at `scale` pixels to the point, as a Retina display draws at 2, or at the display's own scale when
+    /// `scale` is nil. On the Mac a given scale rounds the size up to whole points first.
+    static func image(of view: some View, scale: Int? = nil) -> CGImage? {
         #if os(macOS)
         let host = NSHostingView(rootView: view)
-        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        let size = host.fittingSize
+        host.frame = CGRect(
+            origin: .zero,
+            size: scale == nil ? size : CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        )
         host.layoutSubtreeIfNeeded()
-        guard !host.bounds.isEmpty,
-            let cache = host.bitmapImageRepForCachingDisplay(in: host.bounds)?.retagging(with: .sRGB)
-        else {
+        guard !host.bounds.isEmpty, let cache = cache(for: host, scale: scale)?.retagging(with: .sRGB) else {
             return nil
         }
+        cache.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: cache)
         return cache.cgImage
         #else
         let renderer = ImageRenderer(content: view)
+        if let scale {
+            renderer.scale = CGFloat(scale)
+        }
         return renderer.cgImage
         #endif
     }
+
+    #if os(macOS)
+    /// A bitmap to draw `host` into: the one AppKit makes for its display, or one with `scale` pixels to the point.
+    private static func cache(for host: NSView, scale: Int?) -> NSBitmapImageRep? {
+        guard let scale else {
+            return host.bitmapImageRepForCachingDisplay(in: host.bounds)
+        }
+        return NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: Int(host.bounds.width) * scale,
+            pixelsHigh: Int(host.bounds.height) * scale,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        )
+    }
+    #endif
 
     /// Whether text drawn here grows with the text size. iOS draws Dynamic Type; the Mac draws every text size the
     /// same, so there a test that a view keeps or changes its size with the text proves nothing.
