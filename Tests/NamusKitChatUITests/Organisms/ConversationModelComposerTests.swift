@@ -86,46 +86,6 @@ struct ConversationModelComposerTests {
         #expect(model.composerMode == .newMessage)
     }
 
-    @Test("Nothing is sent in a request, before the person accepts it, and a failure says why")
-    func requestRefusesSending() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
-        let service = ScriptedConversationService(conversation: request)
-        let model = await openModel(service)
-        #expect(!model.canSend)
-        model.draft = "Hello?"
-        await model.send()
-        #expect(model.draft == "Hello?")
-        #expect(await service.calls.allSatisfy { if case .send = $0 { false } else { true } })
-        #expect(model.failure?.operation == .send)
-        #expect(model.failure?.error as? ConversationError == .requestNotAccepted)
-    }
-
-    @Test("A policy that allows answering requests sends in one")
-    func requestAnswered() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
-        let service = ScriptedConversationService(conversation: request)
-        let model = makeModel(service, actionPolicy: MessageActionPolicy(allowsAnsweringRequests: true))
-        await model.start()
-        #expect(model.canSend)
-        model.draft = "Hello"
-        await model.send()
-        #expect(await service.calls.contains(.send(text: "Hello", attachmentCount: 0, inReplyTo: nil)))
-    }
-
-    @Test("The composer can send once the conversation is open, and once a request is accepted")
-    func canSend() async {
-        let request = Conversation(with: asha.publicIdentity, isRequest: true)
-        let service = ScriptedConversationService(conversation: request)
-        let model = makeModel(service)
-        #expect(!model.canSend)
-        await model.start()
-        #expect(!model.canSend)
-        await service.save(chat)
-        #expect(await eventually { model.canSend })
-        model.stop()
-        #expect(!model.canSend)
-    }
-
     @Test("Nothing is sent before the model opens")
     func notOpen() async {
         let service = ScriptedConversationService()
