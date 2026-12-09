@@ -29,6 +29,13 @@ public struct Promotion: Sendable, Equatable, Identifiable {
         /// It can't be used yet, with the app's reason, and how far the order is towards it from 0 to 1 when the app
         /// measures that, such as the basket's total against the least the offer needs.
         case ineligible(reason: Text, progress: Double? = nil)
+
+        /// The status the views show: an ineligible offer's progress kept inside 0 to 1, and none for a progress that
+        /// isn't a number; the status itself otherwise.
+        var resolved: Status {
+            guard case .ineligible(let reason, let progress?) = self else { return self }
+            return .ineligible(reason: reason, progress: progress.shownFraction)
+        }
     }
 
     /// The offer's identifier. The kit's logs write it only redacted.
@@ -68,12 +75,5 @@ public struct Promotion: Sendable, Equatable, Identifiable {
         self.code = code
         self.terms = terms
         self.status = status
-    }
-
-    /// The status the views show: an ineligible offer's progress kept inside 0 to 1, and none for a progress that
-    /// isn't a number; the status itself otherwise.
-    var shownStatus: Status {
-        guard case .ineligible(let reason, let progress?) = status else { return status }
-        return .ineligible(reason: reason, progress: progress.shownFraction)
     }
 }

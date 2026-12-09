@@ -17,15 +17,14 @@ struct PromotionTests {
     func progress(given: Double, shown: Double?) {
         let reason = Text("Add ₹200 more to use this coupon")
         let status = Promotion.Status.ineligible(reason: reason, progress: given)
-        let offer = Promotion(id: "offer", title: Text("₹200 off"), status: status)
-        #expect(offer.shownStatus == .ineligible(reason: reason, progress: shown))
+        #expect(status.resolved == .ineligible(reason: reason, progress: shown))
     }
 
     @Test("Other statuses show as they are")
     func unchanged() {
         let reason = Text("Not for this card")
         for status in [Promotion.Status.applicable, .applied, .ineligible(reason: reason)] {
-            #expect(Promotion(id: "offer", title: Text("Offer"), status: status).shownStatus == status)
+            #expect(status.resolved == status)
         }
     }
 }
