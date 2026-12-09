@@ -35,7 +35,7 @@ public actor MessageIndexer {
     private var isFollowing = false
     /// Counts starts and stops, so a start that resumes after a stop, or after a stop and another start, drops its
     /// stream.
-    private var run = 0
+    private var runID = 0
     private var followTask: Task<Void, Never>?
 
     /// Creates an indexer. It changes nothing until ``start()`` or ``rebuild()``.
@@ -65,10 +65,10 @@ public actor MessageIndexer {
             return
         }
         isFollowing = true
-        run &+= 1
-        let current = run
+        runID &+= 1
+        let run = runID
         let changes = await store.updates()
-        guard run == current else {
+        guard runID == run else {
             log.debug("Stopped while starting: the stream of changes is dropped")
             return
         }
@@ -89,7 +89,7 @@ public actor MessageIndexer {
             return
         }
         isFollowing = false
-        run &+= 1
+        runID &+= 1
         let task = followTask
         followTask = nil
         task?.cancel()

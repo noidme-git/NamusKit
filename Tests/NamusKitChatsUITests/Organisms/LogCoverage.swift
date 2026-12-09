@@ -32,6 +32,15 @@ extension LogCoverageTests {
         }
     }
 
+    @Test("Every organism either logs or is listed with the reason it doesn't")
+    func everyOrganismIsAccountedFor() throws {
+        for file in try PublicTypes.sourceFiles(inKit: "NamusKitChatsUI", level: "Organisms") {
+            let source = try PublicTypes.sourceText(ofFile: file, inKit: "NamusKitChatsUI")
+            let logs = source.contains(/\b(?:log|[a-z]+Log)\.(debug|info|notice|warning|error|write)\(/)
+            #expect(logs != (LogCoverage.silentOrganisms[file] != nil), "\(file)")
+        }
+    }
+
     @Test("Every public type either logs or is listed with the reason it doesn't")
     func everyPublicTypeIsAccountedFor() throws {
         let declared = try PublicTypes.declared(inKit: "NamusKitChatsUI")
@@ -48,6 +57,12 @@ enum LogCoverage {
         "Organisms/InboxModel.swift": ["chats-ui", "chats-ui.search"],
         "Organisms/PreferenceStore.swift": ["chats-ui.preferences"],
         "Organisms/MessageIndexer.swift": ["chats-ui.indexer"]
+    ]
+
+    /// The organisms, by their files, that don't log, and why.
+    static let silentOrganisms: [String: String] = [
+        "Organisms/MessagingInboxService.swift": "Passes each call to Messaging, whose store and messenger log it.",
+        "Organisms/IndexMessageSearch.swift": "Passes each search to NamusKitSearch's index, which logs it."
     ]
 
     /// The public types that don't log, and why.

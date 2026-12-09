@@ -9,10 +9,11 @@ import NamusKitUI
 /// described, or polls encoded in an attachment:
 ///
 /// ```swift
+/// // descriptors: the NamusKitMedia descriptions the app keeps, by attachment reference.
 /// let inbox = InboxModel(store: store, files: files) { message in
 ///     if let first = message.body.attachments.first,
-///        let descriptor = media.descriptor(for: first), descriptor.kind == .voiceNote {
-///         return MessagePreview(kind: .voice(descriptor.duration), excerpt: nil)
+///        let descriptor = descriptors[first.reference], descriptor.kind == .voiceNote {
+///         return MessagePreview(kind: .voice(descriptor.duration))
 ///     }
 ///     return MessagePreview(message)
 /// }
