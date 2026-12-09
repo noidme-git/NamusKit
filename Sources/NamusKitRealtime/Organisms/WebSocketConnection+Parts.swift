@@ -2,7 +2,7 @@ extension WebSocketConnection {
     /// An attempt to open and authenticate a socket, for a connection connecting or handing over.
     struct Attempt {
         let id: UInt64
-        /// When the attempt started, on the connection's timeline: the network it went out on was the one in use then.
+        /// When the attempt started, on the connection's stopwatch: the network it went out on was the one in use then.
         let startedAt: Duration
         let task: Task<Void, Never>
     }
@@ -50,7 +50,7 @@ extension WebSocketConnection {
 
     /// A wait the server asked for with `Retry-After`, which no shortcut to the next attempt may cut short.
     struct ServerWait {
-        /// When the wait ends, on the connection's timeline.
+        /// When the wait ends, on the connection's stopwatch.
         let until: Duration
         /// The refusal that asked for it.
         let error: RealtimeError

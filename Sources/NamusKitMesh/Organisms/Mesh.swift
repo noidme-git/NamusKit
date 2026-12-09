@@ -42,7 +42,7 @@ public actor Mesh {
 
     private let radio: any Radio
     private var node: Node
-    private let timeline: Timeline
+    private let stopwatch: Stopwatch
     private let now: @Sendable () -> Date
     private let log: Log
 
@@ -112,7 +112,7 @@ public actor Mesh {
         self.radio = radio
         self.log = log
         self.now = now
-        timeline = Timeline(clock)
+        stopwatch = Stopwatch(clock)
         node = Node(identity: identity, announcement: announcement, policy: policy, random: random, log: log)
         stateFanOut = FanOut(
             bufferingNewest: 1,
@@ -324,7 +324,7 @@ extension Mesh {
     // MARK: Time
 
     private var moment: Moment {
-        Moment(elapsed: timeline.now, date: now())
+        Moment(elapsed: stopwatch.elapsed, date: now())
     }
 
     /// Sets one timer for the node's next deadline.
@@ -338,10 +338,10 @@ extension Mesh {
         guard deadline != armedDeadline || timerTask == nil else { return }
         timerTask?.cancel()
         armedDeadline = deadline
-        let timeline = timeline
+        let stopwatch = stopwatch
         timerTask = Task { [weak self] in
             do {
-                try await timeline.sleep(until: deadline)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

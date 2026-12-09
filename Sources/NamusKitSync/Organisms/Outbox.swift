@@ -57,7 +57,7 @@ public actor Outbox {
     let directory: String
     let files: EntryFiles
     let policy: Policy
-    let timeline: Timeline
+    let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     /// A random number from 0 up to 1 for each backoff's jitter.
     let randomUnit: @Sendable () -> Double
@@ -143,7 +143,7 @@ public actor Outbox {
         self.directory = directory
         files = EntryFiles(store: store, directory: directory)
         self.policy = policy
-        timeline = Timeline(clock)
+        stopwatch = Stopwatch(clock)
         self.now = now
         self.randomUnit = randomUnit
         var log = log
