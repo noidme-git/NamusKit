@@ -1,0 +1,83 @@
+import SwiftUI
+
+/// What assistive technologies get from one of the kit's views: whether VoiceOver skips it, the label, value and
+/// traits it reads, the actions it offers in place of gestures, the names Voice Control and Full Keyboard Access know
+/// it by, and the least area it takes taps in.
+///
+/// A view decides it as a value, from its state, and applies it with `accessibleElement(_:perform:)`; the tests read
+/// the same value, so what a person hears and can do is checked, not assumed, as a view's events are through its log.
+///
+/// ```swift
+/// let element = HoldActionLook.element(label: label, isEnabled: isEnabled)
+/// content.accessibleElement(element) { _ in perform() }
+/// ```
+struct AccessibleElement<Action: Hashable>: Equatable {
+    /// An action offered under a name, in place of a gesture: VoiceOver lists it in its Actions rotor, and Voice
+    /// Control and Full Keyboard Access offer it too.
+    struct NamedAction: Equatable {
+        /// What the action does, never how it's done with a gesture: "Reply", not "Swipe to reply".
+        let name: Text
+        /// Which of the view's actions it runs.
+        let action: Action
+    }
+
+    /// Whether VoiceOver skips the view, as part of something that's read as a whole.
+    var isHidden = false
+    /// The words VoiceOver reads as the element's name; nil keeps the view's own, such as a control's label or the
+    /// words inside the element.
+    var label: Text?
+    /// What VoiceOver reads after the name, such as "40 percent"; nil for none.
+    var value: Text?
+    /// What the element is and its state, such as a toggle that's selected.
+    var traits: AccessibilityTraits = []
+    /// The actions offered under a name, in the order they're listed.
+    var actions: [NamedAction] = []
+    /// The names Voice Control knows the element by, besides its label; empty to use only the label.
+    var inputLabels: [Text] = []
+    /// The least width and height of the area the view takes taps or drags in: ``HitArea/minimumSize`` for what people
+    /// act on, 0 for what they don't.
+    var hitSide: CGFloat = 0
+
+    /// An element VoiceOver skips, which takes no taps.
+    static var hidden: AccessibleElement {
+        AccessibleElement(isHidden: true)
+    }
+}
+
+extension View {
+    /// Gives this view what `element` says assistive technologies get: whether it's hidden, its label, value, traits
+    /// and Voice Control names, and its named actions, each of which runs `perform` with the action's value.
+    ///
+    /// It doesn't group what's inside the view into one element; do that first where the view should be read as one.
+    /// Every part is applied whatever its value, so a change of state changes values, never the view's structure.
+    func accessibleElement<Action>(
+        _ element: AccessibleElement<Action>,
+        perform: @escaping (Action) -> Void
+    ) -> some View {
+        accessibilityHidden(element.isHidden)
+            .accessibilityLabel { label in
+                if let name = element.label {
+                    name
+                } else {
+                    label
+                }
+            }
+            .accessibilityValue(element.value ?? Text(verbatim: ""))
+            .accessibilityAddTraits(element.traits)
+            .accessibilityInputLabels(element.inputLabels)
+            .accessibilityActions {
+                ForEach(element.actions, id: \.action) { named in
+                    Button {
+                        perform(named.action)
+                    } label: {
+                        named.name
+                    }
+                }
+            }
+    }
+
+    /// Gives this view what `element` says assistive technologies get, for an element that offers no named actions.
+    func accessibleElement(_ element: AccessibleElement<Never>) -> some View {
+        accessibleElement(element) { _ in }
+    }
+}
