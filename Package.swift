@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "NamusKitContacts", targets: ["NamusKitContacts"]),
         .library(name: "NamusKitSearch", targets: ["NamusKitSearch"]),
         .library(name: "NamusKitGroups", targets: ["NamusKitGroups"]),
+        .library(name: "NamusKitLanguage", targets: ["NamusKitLanguage"]),
         .library(name: "NamusKitSettingsUI", targets: ["NamusKitSettingsUI"]),
         .library(name: "NamusKitOnboardingUI", targets: ["NamusKitOnboardingUI"]),
         .library(name: "NamusKitPlacesUI", targets: ["NamusKitPlacesUI"]),
@@ -90,6 +91,8 @@ let package = Package(
         .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
         .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"]),
+        // The Namus language: parser, validator, formulas (no SwiftUI)
+        .target(name: "NamusKitLanguage", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
@@ -125,6 +128,7 @@ let package = Package(
         .testTarget(name: "NamusKitSettingsUITests", dependencies: ["NamusKitSettingsUI", "NamusKitCore"]),
         .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitLanguageTests", dependencies: ["NamusKitLanguage", "NamusKitCore", "NamusKitWire", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
