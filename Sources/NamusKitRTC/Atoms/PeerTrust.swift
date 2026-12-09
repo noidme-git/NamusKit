@@ -12,7 +12,7 @@ public enum PeerTrust: Sendable, Hashable {
 
 extension PeerTrust {
     /// "contact" or "stranger", for logs.
-    var logName: String {
+    package var logName: String {
         self == .contact ? "contact" : "stranger"
     }
 }

@@ -1,6 +1,6 @@
 /// The system's audio session as a call uses it: its setup, activation, the speaker, its route and its events.
 ///
-/// ``SystemCallAudioSession`` is AVAudioSession's, on iOS; ``InMemoryCallAudioSession`` stands in for tests and the
+/// `SystemCallAudioSession` is AVAudioSession's, on iOS only; ``InMemoryCallAudioSession`` stands in for tests and the
 /// Mac. ``CallAudio`` drives one for a call.
 public protocol CallAudioSession: Sendable {
     /// Sets the session up for a call: its category, mode and options.
@@ -29,23 +29,24 @@ public struct AudioSessionConfiguration: Sendable, Hashable {
 
     /// The session's mode.
     public var mode: Mode
-    /// Whether Bluetooth hands-free headsets may carry the call.
-    public var allowsBluetooth: Bool
-    /// Whether Bluetooth devices that only play, at a higher quality, may carry the sound.
-    public var allowsBluetoothHighQuality: Bool
+    /// Whether Bluetooth hands-free (HFP) headsets may carry the call, both ways.
+    public var allowsBluetoothHandsFree: Bool
+    /// Whether Bluetooth A2DP devices, which only play, may carry the sound out; the microphone then stays the
+    /// device's own.
+    public var allowsBluetoothA2DP: Bool
     /// How much audio the hardware moves at once; WebRTC works in 10 ms blocks, so 10 ms keeps the delay down.
     public var ioBufferDuration: Duration
 
     /// Creates a configuration.
     public init(
         mode: Mode = .voiceChat,
-        allowsBluetooth: Bool = true,
-        allowsBluetoothHighQuality: Bool = true,
+        allowsBluetoothHandsFree: Bool = true,
+        allowsBluetoothA2DP: Bool = true,
         ioBufferDuration: Duration = .milliseconds(10)
     ) {
         self.mode = mode
-        self.allowsBluetooth = allowsBluetooth
-        self.allowsBluetoothHighQuality = allowsBluetoothHighQuality
+        self.allowsBluetoothHandsFree = allowsBluetoothHandsFree
+        self.allowsBluetoothA2DP = allowsBluetoothA2DP
         self.ioBufferDuration = ioBufferDuration
     }
 }
@@ -60,10 +61,10 @@ public enum AudioPort: Sendable, Hashable {
     case builtInMicrophone
     /// Wired headphones or a headset.
     case wiredHeadset
-    /// A Bluetooth hands-free device.
+    /// A Bluetooth hands-free (HFP) device, which plays and records.
     case bluetoothHandsFree
-    /// A Bluetooth device that only plays.
-    case bluetoothHighQuality
+    /// A Bluetooth A2DP device, which only plays.
+    case bluetoothA2DP
     /// A Bluetooth Low Energy device, such as a hearing aid.
     case bluetoothLowEnergy
     /// A car's audio.
@@ -130,7 +131,7 @@ extension AudioPort {
         case .builtInMicrophone: "builtInMicrophone"
         case .wiredHeadset: "wiredHeadset"
         case .bluetoothHandsFree: "bluetoothHandsFree"
-        case .bluetoothHighQuality: "bluetoothHighQuality"
+        case .bluetoothA2DP: "bluetoothA2DP"
         case .bluetoothLowEnergy: "bluetoothLowEnergy"
         case .car: "car"
         case .airPlay: "airPlay"

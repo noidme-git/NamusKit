@@ -3,27 +3,27 @@ import Testing
 
 struct ICEPolicyTests {
     let firstSTUN = ICEServer(urls: ["stun:stun.example.com:3478"])!
-    let fallbackSTUN = ICEServer(urls: ["stun:stun.example.net:3478"])!
+    let secondSTUN = ICEServer(urls: ["stun:stun.example.net:3478"])!
     let turn = ICEServer(urls: ["turn:turn.example.com:3478"], username: "user", credential: "secret")!
 
-    @Test("STUN servers are asked in the order listed, and TURN is off by default")
+    @Test("The STUN servers in use keep the order listed, and TURN is off by default")
     func stunInOrderTurnOff() {
-        let policy = ICEPolicy(servers: [turn, firstSTUN, fallbackSTUN])
+        let policy = ICEPolicy(servers: [turn, firstSTUN, secondSTUN])
         #expect(!policy.usesTURN)
-        #expect(policy.iceServers == [firstSTUN, fallbackSTUN])
+        #expect(policy.serversInUse == [firstSTUN, secondSTUN])
     }
 
     @Test("TURN, once on, comes after every STUN server")
     func turnLast() {
-        let policy = ICEPolicy(servers: [turn, firstSTUN, fallbackSTUN], usesTURN: true)
-        #expect(policy.iceServers == [firstSTUN, fallbackSTUN, turn])
+        let policy = ICEPolicy(servers: [turn, firstSTUN, secondSTUN], usesTURN: true)
+        #expect(policy.serversInUse == [firstSTUN, secondSTUN, turn])
     }
 
     @Test("Without STUN, only TURN, if on, is asked; the direct policy asks no server")
     func withoutSTUN() {
-        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false, usesTURN: true).iceServers == [turn])
-        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false).iceServers.isEmpty)
-        #expect(ICEPolicy.direct.iceServers.isEmpty)
+        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false, usesTURN: true).serversInUse == [turn])
+        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false).serversInUse.isEmpty)
+        #expect(ICEPolicy.direct.serversInUse.isEmpty)
     }
 
     @Test("Only a contact's call gathers while it rings, and none under the never policy")

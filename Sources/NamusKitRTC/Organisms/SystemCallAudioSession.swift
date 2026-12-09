@@ -10,12 +10,16 @@ import Synchronization
 /// A WebRTC build that wraps the audio session in its own type, to lock it while its audio unit runs, can stand in for
 /// this one by implementing ``CallAudioSession`` over that type.
 ///
-/// AVAudioSession is safe to use from any thread, which is what lets this type be shared between tasks. It logs under
-/// "rtc.audio-session", naming devices only by kind.
+/// AVAudioSession is safe to use from any thread, which is what lets this type be shared between tasks. Its calls
+/// that can block for a while, setting the category, turning the session on or off and overriding the output, run on
+/// a serial queue of the session's own, off Swift's cooperative threads. Event streams it handed out finish when it's
+/// released. It logs under "rtc.audio-session", naming devices only by kind.
 public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable {
     private let session: AVAudioSession
     private let notificationCenter: NotificationCenter
     private let log: Log
+    /// Where the session's blocking calls run, one at a time, in the order they're asked for.
+    private let queue = DispatchQueue(label: "call-audio-session", qos: .userInitiated)
     /// The observers of each event stream handed out, by the stream's number.
     private let observers = Mutex<(next: Int, byStream: [Int: Observers])>((0, [:]))
 
@@ -38,25 +42,25 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
     }
 
     deinit {
-        let all = observers.withLock { Observers(tokens: $0.byStream.values.flatMap(\.tokens)) }
-        for observer in all.tokens {
-            notificationCenter.removeObserver(observer)
+        let all = observers.withLock { observers in
+            defer { observers.byStream = [:] }
+            return Array(observers.byStream.values)
+        }
+        for stream in all {
+            stream.remove(from: notificationCenter)
         }
     }
 
     /// Sets the category to play and record, in the configuration's mode, with its options and buffer duration.
     public func configure(_ configuration: AudioSessionConfiguration) async throws(RTCError) {
-        var options: AVAudioSession.CategoryOptions = []
-        if configuration.allowsBluetooth {
-            options.insert(.allowBluetoothHFP)
-        }
-        if configuration.allowsBluetoothHighQuality {
-            options.insert(.allowBluetoothA2DP)
-        }
+        let options: AVAudioSession.CategoryOptions = [
+            configuration.allowsBluetoothHandsFree ? .allowBluetoothHFP : [],
+            configuration.allowsBluetoothA2DP ? .allowBluetoothA2DP : []
+        ]
         let mode: AVAudioSession.Mode = configuration.mode == .videoChat ? .videoChat : .voiceChat
         let seconds = Double(configuration.ioBufferDuration.components.seconds)
             + Double(configuration.ioBufferDuration.components.attoseconds) / 1e18
-        try perform("set up the session") {
+        try await perform("set up the session") { session in
             try session.setCategory(.playAndRecord, mode: mode, options: options)
             try session.setPreferredIOBufferDuration(seconds)
         }
@@ -66,7 +70,7 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
 
     /// Turns the session on, or off telling other apps they may play again.
     public func setActive(_ isActive: Bool) async throws(RTCError) {
-        try perform(isActive ? "turn the session on" : "turn the session off") {
+        try await perform(isActive ? "turn the session on" : "turn the session off") { session in
             try session.setActive(isActive, options: isActive ? [] : .notifyOthersOnDeactivation)
         }
         log.debug("Turned the session \(public: isActive ? "on" : "off")")
@@ -74,7 +78,8 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
 
     /// Overrides the output to the speaker, or takes the override away.
     public func setSpeaker(_ isOn: Bool) async throws(RTCError) {
-        try perform(isOn ? "override the output to the speaker" : "take the output override away") {
+        let action = isOn ? "override the output to the speaker" : "take the output override away"
+        try await perform(action) { session in
             try session.overrideOutputAudioPort(isOn ? .speaker : .none)
         }
         log.debug("The session's output is \(public: Self.route(of: session.currentRoute).logName)")
@@ -108,7 +113,7 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         }
         let number = observers.withLock { observers in
             observers.next += 1
-            observers.byStream[observers.next] = Observers(tokens: tokens)
+            observers.byStream[observers.next] = Observers(tokens: tokens, continuation: continuation)
             return observers.next
         }
         continuation.onTermination = { [weak self] _ in
@@ -144,17 +149,28 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
 
     private func removeObservers(ofStream number: Int) {
         let removed = observers.withLock { $0.byStream.removeValue(forKey: number) }
-        for observer in removed?.tokens ?? [] {
-            notificationCenter.removeObserver(observer)
-        }
+        removed?.remove(from: notificationCenter)
     }
 
-    private func perform(_ action: String, _ body: () throws -> Void) throws(RTCError) {
-        do {
-            try body()
-        } catch {
+    /// Runs `body` with the session on the session's queue, and waits for it without holding a cooperative thread.
+    private func perform(
+        _ action: String,
+        _ body: @escaping @Sendable (AVAudioSession) throws -> Void
+    ) async throws(RTCError) {
+        let session = UncheckedSession(session)
+        let result: Result<Void, NSError> = await withCheckedContinuation { continuation in
+            queue.async {
+                do {
+                    try body(session.value)
+                    continuation.resume(returning: .success(()))
+                } catch {
+                    continuation.resume(returning: .failure(error as NSError))
+                }
+            }
+        }
+        if case .failure(let error) = result {
             log.error("Couldn't \(public: action): \(error)")
-            throw .audioSessionFailed(code: (error as NSError).code)
+            throw .audioSessionFailed(code: error.code)
         }
     }
 
@@ -173,7 +189,7 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
             .headphones: .wiredHeadset,
             .headsetMic: .wiredHeadset,
             .bluetoothHFP: .bluetoothHandsFree,
-            .bluetoothA2DP: .bluetoothHighQuality,
+            .bluetoothA2DP: .bluetoothA2DP,
             .bluetoothLE: .bluetoothLowEnergy,
             .carAudio: .car,
             .airPlay: .airPlay,
@@ -193,9 +209,18 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
     }
 }
 
-/// A stream's notification observers. The center's tokens may be removed from any thread.
+/// A stream's notification observers, and the stream they feed. The center's tokens may be removed from any thread.
 private struct Observers: @unchecked Sendable {
     let tokens: [any NSObjectProtocol]
+    let continuation: AsyncStream<AudioSessionEvent>.Continuation
+
+    /// Stops observing, and finishes the stream.
+    func remove(from center: NotificationCenter) {
+        for token in tokens {
+            center.removeObserver(token)
+        }
+        continuation.finish()
+    }
 }
 
 /// The audio session, carried into a notification's handler: AVAudioSession is safe to read from any thread.

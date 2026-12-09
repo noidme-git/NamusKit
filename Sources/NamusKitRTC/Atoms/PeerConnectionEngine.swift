@@ -40,11 +40,11 @@ public protocol PeerConnection: Sendable {
     var events: AsyncStream<PeerConnectionEvent> { get }
 
     /// Adds a track that sends `kind` from this device: the microphone, or the camera.
-    func addTrack(_ kind: MediaKind) async throws(RTCError)
+    func addTrack(_ kind: TrackKind) async throws(RTCError)
     /// Removes the track that sends `kind`. Does nothing when there's none.
-    func removeTrack(_ kind: MediaKind) async
+    func removeTrack(_ kind: TrackKind) async
     /// Starts or stops sending the track of `kind`, keeping it: muting, or pausing video.
-    func setSending(_ kind: MediaKind, isEnabled: Bool) async
+    func setSending(_ kind: TrackKind, isEnabled: Bool) async
 
     /// Makes an offer.
     ///

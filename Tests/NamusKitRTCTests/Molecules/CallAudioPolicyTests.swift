@@ -11,8 +11,8 @@ struct CallAudioPolicyTests {
         #expect(policy.turnsSpeakerOn(asVideoStartsOn: receiver, isSpeakerOn: false))
         #expect(!policy.turnsSpeakerOn(asVideoStartsOn: headset, isSpeakerOn: false))
         #expect(!policy.turnsSpeakerOn(asVideoStartsOn: receiver, isSpeakerOn: true))
-        let voiceOnly = CallAudio.Policy(videoUsesSpeaker: false)
-        #expect(!voiceOnly.turnsSpeakerOn(asVideoStartsOn: receiver, isSpeakerOn: false))
+        let voice = CallAudio.Policy(videoUsesSpeaker: false)
+        #expect(!voice.turnsSpeakerOn(asVideoStartsOn: receiver, isSpeakerOn: false))
     }
 
     @Test("A video call whose device went away goes to the speaker; a voice call, or another reason, doesn't")

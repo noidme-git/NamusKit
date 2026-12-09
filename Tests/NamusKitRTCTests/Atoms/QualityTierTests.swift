@@ -36,7 +36,7 @@ struct QualityTierTests {
             #expect((lower.video?.bitrate ?? 0) <= (higher.video?.bitrate ?? 0))
             #expect(lower.minimumBandwidth < higher.minimumBandwidth)
         }
-        #expect(QualityTier.voiceOnly.video == nil)
+        #expect(QualityTier.voice.video == nil)
         #expect(QualityTier.veryLow.video != nil)
     }
 
@@ -50,14 +50,14 @@ struct QualityTierTests {
 
     @Test("Deep redundancy is allowed only from the low tier down")
     func deepRedundancyAtLowTiers() {
-        #expect(QualityTier.allCases.filter(\.allowsDeepRedundancy) == [.lowest, .voiceOnly, .veryLow, .low])
+        #expect(QualityTier.allCases.filter(\.allowsDeepRedundancy) == [.lowest, .voice, .veryLow, .low])
     }
 
     @Test("A link's bandwidth picks the highest tier it carries", arguments: [
         (0, QualityTier.lowest),
         (31_999, .lowest),
-        (32_000, .voiceOnly),
-        (99_999, .voiceOnly),
+        (32_000, .voice),
+        (99_999, .voice),
         (100_000, .veryLow),
         (200_000, .low),
         (699_999, .low),

@@ -42,6 +42,12 @@ struct SDPLines {
         lines[index] = (Array(fields.prefix(3)) + types).joined(separator: " ")
     }
 
+    /// The whole-number value of `a=name:` in the section at `range`, or nil when it has none or it isn't a number.
+    func attribute(_ name: String, in range: Range<Int>) -> Int? {
+        let prefix = "a=\(name):"
+        return lines[range].first { $0.hasPrefix(prefix) }.flatMap { Int($0.dropFirst(prefix.count)) }
+    }
+
     /// Sets `a=name:value` in the section at `range` to what `value` makes of the one there (nil when there's none),
     /// adding it at the section's end, before any blank last line.
     mutating func setAttribute(_ name: String, in range: Range<Int>, value: (Int?) -> Int) {
@@ -76,6 +82,13 @@ struct SDPLines {
         } else if let rtpmap = lines.firstIndex(where: { $0.hasPrefix("a=rtpmap:\(type) ") }) {
             lines.insert(line, at: rtpmap + 1)
         }
+    }
+
+    /// The ICE username fragment (`a=ice-ufrag`) the description names first, at its session level or in a media
+    /// section: what tells one ICE generation from the next.
+    var usernameFragment: String? {
+        let prefix = "a=ice-ufrag:"
+        return lines.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }
     }
 
     /// The candidate lines, with the index of the media section each sits in.

@@ -27,6 +27,35 @@ struct ICECandidateTests {
         #expect(try ICECandidate(line: Lines.hidden).addressFamily == nil)
     }
 
+    @Test("Only a real IP address has a family: a host name or a malformed token has none", arguments: [
+        ("192.0.2.10", ICECandidate.AddressFamily.ipv4),
+        ("2001:db8::1", .ipv6),
+        ("fe80::1%en0", .ipv6),
+        ("::ffff:192.0.2.10", .ipv6)
+    ])
+    func familyOfAnIPAddress(address: String, family: ICECandidate.AddressFamily) {
+        #expect(ICECandidate.family(of: address) == family)
+    }
+
+    @Test("A name or token that isn't an IP address has no family", arguments: [
+        "stun.example.com", "garbage", "192.0.2", "192.0.2.300", "1.2.3.4.5", "", "abcd.local", "2001:db8:::1"
+    ])
+    func noFamilyForANonAddress(address: String) {
+        #expect(ICECandidate.family(of: address) == nil)
+    }
+
+    @Test("A host name in place of an address is taken, with no family")
+    func hostNameHasNoFamily() throws {
+        let candidate = try ICECandidate(line: "candidate:1 1 udp 2122262783 host.example.com 50000 typ host")
+        #expect(candidate.addressFamily == nil)
+    }
+
+    @Test("The ICE generation's username fragment is read from the line, when it names one")
+    func readsUsernameFragment() throws {
+        #expect(try ICECandidate(line: Lines.hostIPv6 + " ufrag abcd").usernameFragment == "abcd")
+        #expect(try ICECandidate(line: Lines.hostIPv6).usernameFragment == nil)
+    }
+
     @Test("A TCP candidate says so")
     func readsTCP() throws {
         #expect(try ICECandidate(line: Lines.tcpHost).transport == .tcp)

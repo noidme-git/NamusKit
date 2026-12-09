@@ -1,3 +1,5 @@
+import Foundation
+
 /// One ICE candidate: an address and port the other side may reach this device on, as a candidate line and the media
 /// section it belongs to.
 ///
@@ -51,7 +53,7 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
     public let mediaIndex: Int
     /// How its address was found.
     public let kind: Kind
-    /// Its address's family, or nil when the address is hidden behind an mDNS name.
+    /// Its address's family, or nil when the address is hidden behind an mDNS name or isn't an IP address.
     public let addressFamily: AddressFamily?
     /// The transport it takes.
     public let transport: Transport
@@ -62,6 +64,8 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
     let relatedAddress: String?
     /// The engine's identifier for the network it was gathered on (`network-id`), when it gave one.
     let networkID: String?
+    /// The username fragment of the ICE generation it belongs to (`ufrag`), when the line names one.
+    let usernameFragment: String?
 
     /// Creates a candidate from its line.
     ///
@@ -96,6 +100,7 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
         addressFamily = Self.family(of: address)
         relatedAddress = value(after: "raddr")?.lowercased()
         networkID = value(after: "network-id")
+        usernameFragment = value(after: "ufrag")
     }
 
     /// "ICECandidate(host, IPv6, udp)": never the address or port.
@@ -115,10 +120,19 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
         line.split(separator: " ").prefix(8).joined(separator: " ")
     }
 
-    /// The family of an address, or nil for an mDNS name.
+    /// The family of an address: IPv4 for a dotted quad, IPv6 for an IPv6 address (with or without a zone), and nil
+    /// for anything else, such as an mDNS name, a host name or a malformed token.
     static func family(of address: String) -> AddressFamily? {
-        guard !address.isEmpty, !address.hasSuffix(".local") else { return nil }
-        return address.contains(":") ? .ipv6 : .ipv4
+        var ipv4 = in_addr()
+        if inet_pton(AF_INET, address, &ipv4) == 1 {
+            return .ipv4
+        }
+        let host = address.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        var ipv6 = in6_addr()
+        if inet_pton(AF_INET6, String(host), &ipv6) == 1 {
+            return .ipv6
+        }
+        return nil
     }
 }
 

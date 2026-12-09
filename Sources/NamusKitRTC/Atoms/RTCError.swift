@@ -14,6 +14,8 @@ public enum RTCError: Error, Sendable, Hashable {
     case dataChannelNotOpen
     /// No session is kept for that call.
     case sessionNotFound
+    /// The call isn't accepted yet: a callee's session sends nothing about this device before it is.
+    case notAccepted
     /// The system's audio session refused, with its error code.
     case audioSessionFailed(code: Int)
 }
@@ -28,6 +30,7 @@ extension RTCError: LoggableError {
         case .invalidCandidate: "RTCError.invalidCandidate"
         case .dataChannelNotOpen: "RTCError.dataChannelNotOpen"
         case .sessionNotFound: "RTCError.sessionNotFound"
+        case .notAccepted: "RTCError.notAccepted"
         case .audioSessionFailed(let code): "RTCError.audioSessionFailed \(code)"
         }
     }

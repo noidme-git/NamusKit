@@ -43,7 +43,7 @@ public struct SessionDescription: Sendable, Hashable, CustomStringConvertible {
 
 extension SessionDescription.Kind {
     /// The kind's name, for logs.
-    var logName: String {
+    package var logName: String {
         switch self {
         case .offer: "offer"
         case .provisionalAnswer: "provisional answer"

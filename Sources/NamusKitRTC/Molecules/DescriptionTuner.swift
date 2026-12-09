@@ -11,7 +11,8 @@
 ///
 /// A description from the other side is tuned the same way, without the features, before it's set
 /// (``tunedRemote(_:)``): an engine sends the way the other side's description asks, so this way it sends no more than
-/// this device's tier allows either.
+/// this device's tier allows either. Its `a=maxptime` is only ever lowered, to the tier's most: the other side said it
+/// takes no longer packets, so neither its packet time nor its `minptime` goes past it.
 public struct DescriptionTuner: Sendable, Hashable {
     /// The preferences written into descriptions.
     public var preferences: CodecPreferences
@@ -26,12 +27,12 @@ public struct DescriptionTuner: Sendable, Hashable {
 
     /// This device's own offer or answer, with its preferences and features.
     public func tunedLocal(_ description: SessionDescription) -> SessionDescription {
-        tuned(description, features: preferences.features.map(\.formatParameter).sorted())
+        tuned(description, features: preferences.features.map(\.formatParameter).sorted(), isRemote: false)
     }
 
     /// An offer or answer from the other side, with this device's preferences, before it's set.
     public func tunedRemote(_ description: SessionDescription) -> SessionDescription {
-        tuned(description, features: [])
+        tuned(description, features: [], isRemote: true)
     }
 
     /// The features both sides said: this device's ``CodecPreferences/features`` that the other side's description
@@ -65,11 +66,14 @@ public struct DescriptionTuner: Sendable, Hashable {
         return firstRed < firstOpus
     }
 
-    private func tuned(_ description: SessionDescription, features: [String]) -> SessionDescription {
+    private func tuned(_ description: SessionDescription, features: [String], isRemote: Bool) -> SessionDescription {
         var document = SDPLines(description.sdp)
         let audio = preferences.tier.audio
         let packetTime = Int(audio.packetTime / .milliseconds(1))
-        let longest = Int(audio.maximumPacketTime / .milliseconds(1))
+        let tierLongest = Int(audio.maximumPacketTime / .milliseconds(1))
+        // The other side's own most is a limit too: this side never sends it longer packets than it said it takes.
+        let peerLongest = isRemote ? document.section("audio").flatMap { document.attribute("maxptime", in: $0) } : nil
+        let longest = min(tierLongest, peerLongest ?? tierLongest)
         let wantedPacketTime = packetTime > Self.defaultPacketTime ? packetTime : nil
         var wanted: [String] = []
         if audio.usesInbandFEC {

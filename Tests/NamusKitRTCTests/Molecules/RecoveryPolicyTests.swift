@@ -6,10 +6,10 @@ struct RecoveryPolicyTests {
 
     @Test("A connection still checking pairs renegotiates on its ICE session; one that connected or failed restarts")
     func recoveryWay() {
-        #expect(policy.recovery(hasConnected: false, iceFailed: false) == .renegotiate)
-        #expect(policy.recovery(hasConnected: true, iceFailed: false) == .restartICE)
-        #expect(policy.recovery(hasConnected: false, iceFailed: true) == .restartICE)
-        #expect(policy.recovery(hasConnected: true, iceFailed: true) == .restartICE)
+        #expect(policy.recovery(hasConnected: false, hasICEFailed: false) == .renegotiate)
+        #expect(policy.recovery(hasConnected: true, hasICEFailed: false) == .restartICE)
+        #expect(policy.recovery(hasConnected: false, hasICEFailed: true) == .restartICE)
+        #expect(policy.recovery(hasConnected: true, hasICEFailed: true) == .restartICE)
     }
 
     @Test("Nothing recovers within three seconds of a pair being selected")
@@ -30,7 +30,7 @@ struct RecoveryPolicyTests {
 
     @Test("A longest delay below the first is the first")
     func longestBelowFirst() {
-        let policy = RecoveryPolicy(firstRetryDelay: .seconds(10), longestRetryDelay: .seconds(5))
+        let policy = RecoveryPolicy(initialRetryDelay: .seconds(10), maximumRetryDelay: .seconds(5))
         #expect(policy.retryDelay(afterAttempt: 3) == .seconds(10))
     }
 }

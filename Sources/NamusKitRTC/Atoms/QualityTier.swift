@@ -1,8 +1,9 @@
 /// How much a call sends, from voice alone on the weakest link to a sharp picture: the tiers an app chooses from, by
 /// the person's data setting or the link's measured bandwidth.
 ///
-/// Each tier is an ``AudioEncoding`` and, above the voice tiers, a ``VideoEncoding``. Every picture is 16:9, so a
-/// change of tier never changes its shape on the other side. Tiers compare by how much they send.
+/// Each tier is an ``AudioEncoding`` and, above the two voice tiers (``lowest`` and ``voice``), a ``VideoEncoding``.
+/// Every picture is 16:9, so a change of tier never changes its shape on the other side. Tiers compare by how much
+/// they send.
 ///
 /// ```swift
 /// let tier = QualityTier.highest(fitting: quality.availableOutgoingBitrate ?? 0)
@@ -11,9 +12,10 @@ public enum QualityTier: Int, Sendable, Hashable, CaseIterable, Comparable {
     /// Voice alone, as little as stays clear, for the weakest links: Opus at 6 kbps in 120 ms packets, about 10 kbit/s
     /// with every header, one small packet every 400 ms in silence. No video.
     case lowest
-    /// Clear voice at 12 kbps in 60 ms packets, sent with redundant audio; no video.
-    case voiceOnly
-    /// Voice as ``voiceOnly`` and a tiny picture: 160×90 at 8 frames a second, 50 kbps.
+    /// The second-lowest tier, and the last with no video: clear voice at 12 kbps in 60 ms packets, sent with
+    /// redundant audio.
+    case voice
+    /// Voice as ``voice`` and a tiny picture: 160×90 at 8 frames a second, 50 kbps.
     case veryLow
     /// Voice at 12 kbps in 60 ms packets, repaired by Opus's own FEC, and a small smooth picture: 320×180 at 15
     /// frames a second, 150 kbps.
@@ -38,7 +40,7 @@ public enum QualityTier: Int, Sendable, Hashable, CaseIterable, Comparable {
                 maximumPacketTime: .milliseconds(120),
                 adaptsPacketTime: false
             )
-        case .voiceOnly, .veryLow:
+        case .voice, .veryLow:
             AudioEncoding(bitrate: 12_000, packetTime: .milliseconds(60), sendsRedundantAudio: true)
         case .low:
             AudioEncoding(bitrate: 12_000, packetTime: .milliseconds(60))
@@ -52,7 +54,7 @@ public enum QualityTier: Int, Sendable, Hashable, CaseIterable, Comparable {
     /// The video's encoding, or nil where the tier pauses video.
     public var video: VideoEncoding? {
         switch self {
-        case .lowest, .voiceOnly: nil
+        case .lowest, .voice: nil
         case .veryLow: VideoEncoding(bitrate: 50_000, width: 160, height: 90, framesPerSecond: 8)
         case .low: VideoEncoding(bitrate: 150_000, width: 320, height: 180, framesPerSecond: 15)
         case .normal: VideoEncoding(bitrate: 600_000, width: 640, height: 360, framesPerSecond: 30)
@@ -71,7 +73,7 @@ public enum QualityTier: Int, Sendable, Hashable, CaseIterable, Comparable {
     public var minimumBandwidth: Int {
         switch self {
         case .lowest: 0
-        case .voiceOnly: 32_000
+        case .voice: 32_000
         case .veryLow: 100_000
         case .low: 200_000
         case .normal: 700_000
@@ -90,7 +92,7 @@ extension QualityTier {
     var logName: String {
         switch self {
         case .lowest: "lowest"
-        case .voiceOnly: "voiceOnly"
+        case .voice: "voice"
         case .veryLow: "veryLow"
         case .low: "low"
         case .normal: "normal"

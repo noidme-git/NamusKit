@@ -69,6 +69,25 @@ struct DescriptionTunerTests {
         #expect(SDP.line(startingWith: "a=ptime:", in: tuned) == "a=ptime:60")
     }
 
+    @Test("A remote maxptime lower than the tier's is kept, and ptime and minptime stay under it")
+    func remoteMaximumIsNeverRaised() {
+        let sdp = SDP.voiceOffer.replacingOccurrences(of: "a=fmtp:111", with: "a=maxptime:60\r\na=fmtp:111")
+        let tuned = tuner(.lowest).tunedRemote(offer(sdp)).sdp
+        #expect(SDP.line(startingWith: "a=maxptime:", in: tuned) == "a=maxptime:60")
+        #expect(SDP.line(startingWith: "a=ptime:", in: tuned) == "a=ptime:60")
+        #expect(SDP.line(startingWith: "a=fmtp:111 ", in: tuned)?.contains("minptime=60") == true)
+        #expect(SDP.lines(tuned).filter { $0.hasPrefix("a=maxptime") }.count == 1)
+    }
+
+    @Test("A remote maxptime above the tier's comes down to it; one this device sets is the tier's")
+    func remoteMaximumIsCapped() {
+        let sdp = SDP.voiceOffer.replacingOccurrences(of: "a=fmtp:111", with: "a=maxptime:120\r\na=fmtp:111")
+        let remote = tuner(.normal).tunedRemote(offer(sdp)).sdp
+        #expect(SDP.line(startingWith: "a=maxptime:", in: remote) == "a=maxptime:60")
+        let local = tuner(.lowest).tunedLocal(offer(sdp)).sdp
+        #expect(SDP.line(startingWith: "a=maxptime:", in: local) == "a=maxptime:120")
+    }
+
     @Test("Features go in this device's descriptions only, sorted, on every Opus payload")
     func featuresOnlyInOwnDescriptions() {
         let tuner = tuner(.lowest, features: [dred, enhance])

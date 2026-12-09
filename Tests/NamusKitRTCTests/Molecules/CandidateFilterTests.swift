@@ -49,7 +49,7 @@ struct CandidateFilterTests {
     @Test("A candidate keeps its verdict until the next description, when it's decided afresh")
     func verdictsHoldUntilTheNextDescription() {
         var filter = CandidateFilter()
-        let third = ICECandidate.line(Lines.hostIPv6(3, network: 1))
+        let third = ICECandidate.sample(Lines.hostIPv6(3, network: 1))
         _ = filter.verdict(for: .sample(Lines.hostIPv6(1, network: 1)))
         _ = filter.verdict(for: .sample(Lines.hostIPv6(2, network: 1)))
         #expect(filter.verdict(for: third) == .surplusIPv6)

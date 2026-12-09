@@ -1,15 +1,19 @@
-/// How a call finds its path: which servers ICE asks, in which order candidates go, and what a ringing call may do.
+/// How a call finds its path: which servers ICE asks, the order this device's candidates are signalled in, and what a
+/// ringing call may do.
 ///
-/// The order it keeps is the one that costs least and reveals least: the devices' own addresses first, IPv6 before
-/// IPv4, as IPv6 needs no server to reach a device directly; then public addresses from STUN, from the first STUN
-/// server listed, with the next ones as fallbacks; and a TURN relay last, only when ``usesTURN`` is on. TURN is off
-/// by default: a relay carries the media through a server, so an app turns it on only once it knows direct paths fail
-/// for its people.
+/// ICE asks every server in ``serversInUse`` at once: the list's order is only the order the engine is handed them in,
+/// not a fallback. A second STUN server is a spare that answers alongside the first, at the cost of one more request
+/// for each network. TURN is off by default (``usesTURN``): a relay carries the media through a server, so an app turns
+/// it on only once it knows direct paths fail for its people.
+///
+/// The session signals this device's candidates in the order that reveals least first: its own addresses, IPv6 before
+/// IPv4, as IPv6 needs no server to reach a device directly; then public addresses from STUN; relays last. That order is
+/// only the order they're sent in: ICE checks pairs by each candidate's priority, whatever order they arrive in.
 ///
 /// ```swift
 /// let policy = ICEPolicy(servers: [
-///     ICEServer(urls: ["stun:stun.example.com:3478"])!,     // tried first
-///     ICEServer(urls: ["stun:stun.example.net:3478"])!,     // the fallback
+///     ICEServer(urls: ["stun:stun.example.com:3478"])!,
+///     ICEServer(urls: ["stun:stun.example.net:3478"])!,     // asked alongside the first
 ///     ICEServer(urls: ["turn:turn.example.com:3478"], username: user, credential: password)!,
 /// ])
 /// let configuration = policy.configuration(gathersAhead: false)
@@ -23,8 +27,7 @@ public struct ICEPolicy: Sendable, Hashable {
         case never
     }
 
-    /// The STUN and TURN servers, STUN ones in the order they're preferred: the first is asked first, the rest are
-    /// fallbacks.
+    /// The STUN and TURN servers configured, whether or not ``usesSTUN`` and ``usesTURN`` let a connection ask them.
     public var servers: [ICEServer]
     /// Whether STUN servers are asked for this device's public address.
     public var usesSTUN: Bool
@@ -42,7 +45,7 @@ public struct ICEPolicy: Sendable, Hashable {
     /// Creates a policy.
     ///
     /// - Parameters:
-    ///   - servers: The STUN and TURN servers; STUN ones in the order they're preferred.
+    ///   - servers: The STUN and TURN servers; a connection asks all of those in use at once.
     ///   - usesSTUN: Whether STUN servers are asked; on by default.
     ///   - usesTURN: Whether TURN servers may relay the media; off by default.
     ///   - gatheringWhileRinging: Whether a ringing call may gather before it's accepted; only a contact's by default.
@@ -67,9 +70,9 @@ public struct ICEPolicy: Sendable, Hashable {
     /// The devices' own addresses only: no server hears of the connection.
     public static let direct = ICEPolicy(usesSTUN: false)
 
-    /// The servers a connection asks, in order: the STUN ones while ``usesSTUN`` is on, in the order listed, then the
-    /// TURN ones while ``usesTURN`` is on.
-    public var iceServers: [ICEServer] {
+    /// The servers a connection asks, all at once: the STUN ones while ``usesSTUN`` is on, then the TURN ones while
+    /// ``usesTURN`` is on, each in the order ``servers`` lists them.
+    public var serversInUse: [ICEServer] {
         let stun = usesSTUN ? servers.filter { $0.kind == .stun } : []
         let turn = usesTURN ? servers.filter { $0.kind == .turn } : []
         return stun + turn
@@ -80,7 +83,7 @@ public struct ICEPolicy: Sendable, Hashable {
     /// - Parameter gathersAhead: Whether it gathers before a description is set, as a call that rings here may.
     public func configuration(gathersAhead: Bool) -> PeerConnectionConfiguration {
         PeerConnectionConfiguration(
-            iceServers: iceServers,
+            iceServers: serversInUse,
             candidatePoolSize: gathersAhead ? 1 : 0,
             maximumIPv6Networks: maximumIPv6Networks
         )
@@ -91,10 +94,10 @@ public struct ICEPolicy: Sendable, Hashable {
         gatheringWhileRinging == .contactsOnly && peer == .contact
     }
 
-    /// `candidates` in the order they're offered: the devices' own addresses first, IPv6 before IPv4 and hidden ones
+    /// `candidates` in the order they're signalled: the devices' own addresses first, IPv6 before IPv4 and hidden ones
     /// after both; then those found while checking; then public addresses from STUN, IPv6 first; relays last. UDP
-    /// goes before TCP, and candidates otherwise alike keep their order.
-    public func ordered(_ candidates: [ICECandidate]) -> [ICECandidate] {
+    /// goes before TCP, and candidates otherwise alike keep their order. ICE pairs them by priority, not by this order.
+    func ordered(_ candidates: [ICECandidate]) -> [ICECandidate] {
         candidates.enumerated()
             .sorted { lhs, rhs in
                 let left = Self.rank(of: lhs.element)

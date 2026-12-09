@@ -8,7 +8,7 @@
 ///   media flows.
 ///
 /// A recovery that doesn't bring the connection back is tried again after ``retryDelay(afterAttempt:)``, half as long
-/// again each time, up to ``longestRetryDelay``.
+/// again each time, up to ``maximumRetryDelay``.
 public struct RecoveryPolicy: Sendable, Hashable {
     /// How a connection recovers.
     public enum Recovery: Sendable, Hashable {
@@ -22,19 +22,19 @@ public struct RecoveryPolicy: Sendable, Hashable {
     /// How long after ICE selects a pair no restart comes.
     public var pairSettleTime: Duration
     /// How long the first recovery gets before it's tried again.
-    public var firstRetryDelay: Duration
+    public var initialRetryDelay: Duration
     /// The longest a recovery waits before it's tried again.
-    public var longestRetryDelay: Duration
+    public var maximumRetryDelay: Duration
 
     /// Creates a policy.
     public init(
         pairSettleTime: Duration = .seconds(3),
-        firstRetryDelay: Duration = .seconds(10),
-        longestRetryDelay: Duration = .seconds(30)
+        initialRetryDelay: Duration = .seconds(10),
+        maximumRetryDelay: Duration = .seconds(30)
     ) {
         self.pairSettleTime = pairSettleTime
-        self.firstRetryDelay = firstRetryDelay
-        self.longestRetryDelay = longestRetryDelay
+        self.initialRetryDelay = initialRetryDelay
+        self.maximumRetryDelay = maximumRetryDelay
     }
 
     /// Three seconds for a pair to settle; retries after 10 seconds, then half as long again each time, up to 30.
@@ -42,8 +42,8 @@ public struct RecoveryPolicy: Sendable, Hashable {
 
     /// How a connection recovers: an ICE restart once it had connected, as its network may be gone, or when ICE has
     /// failed, as no pair works; otherwise an offer on the same session, which keeps the pairs being checked.
-    public func recovery(hasConnected: Bool, iceFailed: Bool) -> Recovery {
-        hasConnected || iceFailed ? .restartICE : .renegotiate
+    public func recovery(hasConnected: Bool, hasICEFailed: Bool) -> Recovery {
+        hasConnected || hasICEFailed ? .restartICE : .renegotiate
     }
 
     /// The earliest a recovery due at `due` may run, as times on one stopwatch: no sooner than ``pairSettleTime``
@@ -53,15 +53,15 @@ public struct RecoveryPolicy: Sendable, Hashable {
         return max(due, pairSelected + pairSettleTime)
     }
 
-    /// How long the `attempt`th recovery (1 for the first) waits before the next: ``firstRetryDelay``, then half as
-    /// long again each time, up to ``longestRetryDelay``.
+    /// How long the `attempt`th recovery (1 for the first) waits before the next: ``initialRetryDelay``, then half as
+    /// long again each time, up to ``maximumRetryDelay``.
     public func retryDelay(afterAttempt attempt: Int) -> Duration {
-        var delay = firstRetryDelay
+        var delay = initialRetryDelay
         for _ in 1..<max(attempt, 1) {
             delay += delay / 2
-            if delay >= longestRetryDelay { break }
+            if delay >= maximumRetryDelay { break }
         }
-        return min(delay, max(longestRetryDelay, firstRetryDelay))
+        return min(delay, max(maximumRetryDelay, initialRetryDelay))
     }
 }
 
