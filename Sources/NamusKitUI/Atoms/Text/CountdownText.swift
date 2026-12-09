@@ -1,8 +1,8 @@
 import NamusKitCore
 import SwiftUI
 
-/// The time left until a date the app gives, counting down: "2:14:09", then in the warning's colour in the last
-/// hour, then the app's words for the end, such as "Ended".
+/// The time left until a date the app gives, counting down: "2:14:09", then in the warning's colour once little is
+/// left (the last hour, unless the app says otherwise), then the app's words for the end, such as "Ended".
 ///
 /// The countdown shows only the end it's given: it never makes one up, never restarts, and never moves an end to
 /// hurry anyone. The system counts the seconds without drawing the view again; the view updates once a minute, for
@@ -15,51 +15,63 @@ import SwiftUI
 ///
 /// ```swift
 /// CountdownText(until: sale.end, endedText: Text("Sale ended"))
+/// CountdownText(until: offer.end, endedText: Text("Offer ended"), warningBelow: .seconds(10 * 60))
 /// ```
+///
+/// Don't use it for time that counts up, or for a time of day: ``TimestampText`` shows when something happened.
+///
+/// - Made of: `Text`'s timer, in the emphasis text role and the phase's palette colour; no other component.
+/// - Used by: an app's sale, auction and offer timers.
 public struct CountdownText: View {
     private let end: Date
     private let endedText: Text
+    private let warning: TimeInterval
 
     /// Creates a countdown.
     ///
     /// - Parameters:
     ///   - end: When the time runs out, as the app knows it.
     ///   - endedText: What shows once it has, in the app's words, such as "Ended".
-    public init(until end: Date, endedText: Text) {
+    ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
+    public init(until end: Date, endedText: Text, warningBelow: Duration = .seconds(3_600)) {
         self.end = end
         self.endedText = endedText
+        warning = CountdownPhase.interval(warningBelow)
     }
 
     /// The countdown.
     public var body: some View {
-        TimelineView(CountdownSchedule(end: end)) { context in
-            CountdownFace(now: context.date, end: end, endedText: endedText)
+        TimelineView(CountdownSchedule(end: end, warning: warning)) { context in
+            CountdownFace(now: context.date, end: end, warning: warning, endedText: endedText)
         }
     }
 }
 
 /// Where a countdown is.
 enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
-    /// More than ``endingSoonInterval`` left.
+    /// More time left than the countdown warns below.
     case running
-    /// Less than ``endingSoonInterval`` left, but some.
+    /// At most the time the countdown warns below, but some.
     case endingSoon
     /// No time left.
     case ended
 
-    /// How long before the end a countdown shows it's ending soon.
-    static let endingSoonInterval: TimeInterval = 60 * 60
-
-    /// The phase at `now` of a countdown to `end`.
-    init(now: Date, end: Date) {
+    /// The phase at `now` of a countdown to `end` that warns once `warning` seconds or fewer are left.
+    init(now: Date, end: Date, warning: TimeInterval) {
         let left = end.timeIntervalSince(now)
         if left <= 0 {
             self = .ended
-        } else if left <= Self.endingSoonInterval {
+        } else if left <= warning {
             self = .endingSoon
         } else {
             self = .running
         }
+    }
+
+    /// `duration` in seconds, and never below zero, so a negative threshold never warns.
+    static func interval(_ duration: Duration) -> TimeInterval {
+        let (seconds, attoseconds) = duration.components
+        return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
     }
 
     /// The colour of the time left in `palette`.
@@ -72,25 +84,30 @@ enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
     }
 }
 
-/// When a countdown's view updates: now, then each whole minute before the end, which takes in the start of the last
-/// hour, then the end itself.
+/// When a countdown's view updates: now, then each whole minute before the end, the moment it starts warning, then
+/// the end itself.
 ///
 /// The minutes are counted back from the end, so VoiceOver's minutes left change as the shown time does.
 struct CountdownSchedule: TimelineSchedule {
     /// When the time runs out.
     let end: Date
+    /// How many seconds before the end the countdown starts warning.
+    let warning: TimeInterval
 
     /// The dates from `startDate`.
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        Entries(upcoming: startDate, end: end)
+        Entries(upcoming: startDate, end: end, warning: warning)
     }
 
-    /// The update after `date`, or nil once the end has passed.
-    static func update(after date: Date, end: Date) -> Date? {
+    /// The update after `date`, or nil once the end has passed: the next whole minute before the end, or the moment
+    /// the countdown starts warning, if that comes first.
+    static func update(after date: Date, end: Date, warning: TimeInterval) -> Date? {
         let left = end.timeIntervalSince(date)
         guard left > 0 else { return nil }
         let minutesBeforeEnd = (left / 60).rounded(.up) - 1
-        return end.addingTimeInterval(-minutesBeforeEnd * 60)
+        let nextMinute = end.addingTimeInterval(-minutesBeforeEnd * 60)
+        let warningStarts = end.addingTimeInterval(-warning)
+        return warningStarts > date && warningStarts < nextMinute ? warningStarts : nextMinute
     }
 
     /// The dates a countdown updates at, from a start to its end.
@@ -99,10 +116,12 @@ struct CountdownSchedule: TimelineSchedule {
         var upcoming: Date?
         /// When the time runs out.
         let end: Date
+        /// How many seconds before the end the countdown starts warning.
+        let warning: TimeInterval
 
         mutating func next() -> Date? {
             guard let date = upcoming else { return nil }
-            upcoming = CountdownSchedule.update(after: date, end: end)
+            upcoming = CountdownSchedule.update(after: date, end: end, warning: warning)
             return date
         }
     }
@@ -167,13 +186,14 @@ enum CountdownSpeech {
 private struct CountdownFace: View {
     let now: Date
     let end: Date
+    let warning: TimeInterval
     let endedText: Text
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
     var body: some View {
-        let phase = CountdownPhase(now: now, end: end)
+        let phase = CountdownPhase(now: now, end: end, warning: warning)
         Group {
             if phase == .ended {
                 endedText
@@ -227,6 +247,11 @@ struct CountdownEvents {
         VStack(alignment: .leading) {
             CountdownText(until: start.addingTimeInterval(3 * 60 * 60), endedText: Text(verbatim: "Ended"))
             CountdownText(until: start.addingTimeInterval(30 * 60), endedText: Text(verbatim: "Ended"))
+            CountdownText(
+                until: start.addingTimeInterval(30 * 60),
+                endedText: Text(verbatim: "Ended"),
+                warningBelow: .seconds(10 * 60)
+            )
             CountdownText(until: start.addingTimeInterval(-60), endedText: Text(verbatim: "Ended"))
         }
     }
