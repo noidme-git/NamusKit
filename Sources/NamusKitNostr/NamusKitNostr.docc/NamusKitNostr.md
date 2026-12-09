@@ -22,6 +22,20 @@ sends what to whom, and when (NIP-59), as private messages need (NIP-17).
 Keys, IDs and signatures read and write their protocol forms: hex, and for people `npub`, `nsec` and `note`
 (NIP-19). A ``PrivateKey`` never shows itself in a description or a log.
 
+### Checked against another implementation
+
+Besides the specifications' test vectors, the kit is checked against nostr-tools, an independent Nostr
+implementation in JavaScript, both ways: nostr-tools verifies the events, NIP-44 payloads, gift wraps, filters and
+protocol messages this kit writes, including a ``Relay``'s response to a challenge (NIP-42), and this kit verifies the
+same made by nostr-tools. With Node.js 20 or later installed, run it from the package's root:
+
+```sh
+Tools/nostr-conformance/run.sh
+```
+
+It's a separate step from `swift test`, which needs no Node. Tools/nostr-conformance/README.md says what each step
+checks; nothing from nostr-tools ships in the kit.
+
 ## Topics
 
 ### Essentials

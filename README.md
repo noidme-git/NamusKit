@@ -152,6 +152,11 @@ Kits ready on `main`:
   route for the API kit's client, identities and keys from a seed, a seeded random number generator, and sample text
   that breaks code assuming one byte per character.
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): how to build and test, and how NamusKitNostr is checked against another
+Nostr implementation.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
