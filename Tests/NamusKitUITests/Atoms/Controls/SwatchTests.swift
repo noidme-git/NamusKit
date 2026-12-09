@@ -61,7 +61,7 @@ struct SwatchTests {
 
     @Test("Its ring and edge show on every surface, and its strike reads on its halo, for every brand and appearance")
     func coloursShow() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for isEnabled in [true, false] {
                 let look = SwatchLook(isEnabled: isEnabled, in: testCase.palette)
                 for surface in testCase.surfaces {

@@ -83,7 +83,6 @@ public struct ListRow<Leading: View, Trailing: View>: View {
 
     /// The row.
     public var body: some View {
-        let palette = theme.palette
         let spacing = theme.spacing
         let layout = theme.stacksContent
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing.xSmall))
@@ -94,10 +93,10 @@ public struct ListRow<Leading: View, Trailing: View>: View {
             layout {
                 VStack(alignment: .leading, spacing: spacing.xxSmall) {
                     title
-                        .textAppearance(.body, color: palette.primaryText)
+                        .textRole(.body)
                     if let subtitle {
                         subtitle
-                            .textAppearance(.subheadline, color: palette.secondaryText)
+                            .textRole(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

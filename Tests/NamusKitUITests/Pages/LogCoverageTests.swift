@@ -87,6 +87,7 @@ struct LogCoverageTests {
         case .banner: driveBanner(log)
         case .emptyState: driveEmptyState(log)
         case .gallery: driveGallery(log)
+        case .countdown: driveCountdown(log)
         case .verificationBadge: driveVerificationBadge(log)
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
@@ -210,20 +211,6 @@ struct LogCoverageTests {
             Written(.notice, "disappeared")
         ]
     }
-
-    private static func driveVerificationBadge(_ log: Log) -> [Written] {
-        let custom = VerificationKind.custom(id: appText, title: Text(verbatim: appText), systemImage: appText)
-        let badge = VerificationBadge(custom, showsCaption: true) {}
-        // Drawing it writes nothing; a tap goes through the seam its action calls.
-        _ = Stage(badge.log(log))
-        VerificationBadge(.photo) {}.explain(log: log)
-        badge.explain(log: log)
-        return [
-            Written(.info, "explainTapped kind=photo"),
-            Written(.info, "explainTapped kind=custom id=<redacted>")
-        ]
-    }
-
 }
 
 extension LogCoverageTests {
@@ -248,6 +235,15 @@ extension LogCoverageTests {
         case textStyle
         case motion
         case haptic
+        case textRole
+        case icon
+        case separator
+        case priceText
+        case originalPriceText
+        case countText
+        case timestampText
+        case stockStatusText
+        case matchHighlightText
         case ratingSymbol
         case indicatorDot
         case selectionMark
@@ -288,6 +284,24 @@ extension LogCoverageTests {
             case .haptic:
                 "haptic(_:trigger:) answers a change the control that owns it writes; whether haptics play is the "
                     + "theme's, written when it's installed."
+            case .textRole:
+                "textRole(_:) only sets a font and a colour from the theme."
+            case .icon:
+                "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
+            case .separator:
+                "Separator only draws a line."
+            case .priceText:
+                "PriceText only formats the price it's given; an amount is never logged, and the app writes the change."
+            case .originalPriceText:
+                "OriginalPriceText only formats the price it's given; an amount is never logged."
+            case .countText:
+                "CountText only formats the count it's given; the app writes the change that sets it."
+            case .timestampText:
+                "TimestampText only formats the date it's given; its minutely update is a tick, not an event."
+            case .stockStatusText:
+                "StockStatusText only words the status it's given; the app writes the change that sets it."
+            case .matchHighlightText:
+                "MatchHighlightText only draws a suggestion; it never logs the suggestion or what was typed."
             case .ratingSymbol:
                 "RatingSymbol only draws the share it's given; the rating view around it writes what people rate."
             case .indicatorDot:
@@ -332,6 +346,7 @@ extension LogCoverageTests {
     static func duty(of sample: ComponentSample) -> Duty {
         switch sample {
         case .base(let sample): baseDuty(of: sample)
+        case .text(let sample): textDuty(of: sample)
         case .mark(let sample): markDuty(of: sample)
         case .control(let sample): controlDuty(of: sample)
         }
@@ -342,7 +357,7 @@ extension LogCoverageTests {
         switch sample {
         case .avatar, .avatarSymbol, .avatarWithoutName:
             .silent(.avatar)
-        case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted:
+        case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
             .silent(.badge)
         case .chip, .chipSelected:
             .silent(.chip)

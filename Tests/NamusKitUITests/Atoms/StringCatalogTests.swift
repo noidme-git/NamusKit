@@ -8,6 +8,10 @@ struct StringCatalogTests {
     /// The words the kit's views look up, with English as the key.
     static let kitWords: Set<String> = [
         "Close", "More than %lld", "%lld+",
+        // Text, prices and counts.
+        "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
+        "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // Marks and placeholders.
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
         "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden"
     ]

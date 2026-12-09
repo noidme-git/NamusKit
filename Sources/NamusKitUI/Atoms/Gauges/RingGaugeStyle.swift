@@ -69,8 +69,7 @@ private struct RingGauge: View {
                     .fill(SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
                 if let currentValueLabel = configuration.currentValueLabel {
                     currentValueLabel
-                        .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
-                        .foregroundStyle(theme.palette.primaryText)
+                        .textLook(TextLook(.caption, weight: .semibold, usesMonospacedDigits: true))
                         .lineLimit(1)
                         .minimumScaleFactor(RingGaugeMetrics.minimumLabelScale)
                         .padding(theme.spacing.small)
@@ -78,7 +77,7 @@ private struct RingGauge: View {
             }
             .frame(width: side, height: side)
             configuration.label
-                .textAppearance(.footnote, color: theme.palette.secondaryText)
+                .textRole(.footnote)
         }
         .gaugeAccessibility(configuration)
     }

@@ -23,15 +23,15 @@ extension Theme {
         }
     }
 
-    /// The edges a theme draws: around each surface role at rest, around anything people act on, and around a
-    /// focused, invalid or selected surface.
+    /// The edges a theme draws: around each surface role at rest, around anything people act on, around a
+    /// focused, invalid or selected surface, and the line a ``Separator`` draws between things.
     ///
     /// The edge of something people act on is the palette's ``Palette/outline``, which stands out at 3:1; any other
     /// edge is the ``Palette/separator``. A focused surface's edge is the accent and an invalid one's danger, always,
     /// so focus and errors show in every theme; a selected one's is the accent where ``outlinesSelection`` says so.
-    /// Increase Contrast gives everything people act on at least a thin edge and outlines selection; Differentiate
-    /// Without Color outlines selection. Liquid Glass draws its own edge, so it takes only the focused, invalid and
-    /// selected ones.
+    /// Increase Contrast gives everything people act on and every separator at least a thin edge, and outlines
+    /// selection; Differentiate Without Color outlines selection. Liquid Glass draws its own edge, so it takes only the
+    /// focused, invalid and selected ones.
     public struct Borders: Sendable, Hashable {
         private var widths: RoleValues<BorderWidth>
         /// The least edge of anything people act on: buttons, fields, chips, floating controls, and surfaces marked
@@ -44,6 +44,8 @@ extension Theme {
         /// Whether a selected surface draws an accent edge as well as its accent colour, so selection shows by more
         /// than colour.
         public var outlinesSelection: Bool
+        /// How thick a ``Separator`` is.
+        public var separator: BorderWidth
 
         /// Creates the edges of a theme.
         ///
@@ -51,17 +53,20 @@ extension Theme {
         ///   - interactive: The least edge of anything people act on. None by default.
         ///   - emphasized: The edge of a focused, invalid or outlined selected surface; at least thin.
         ///   - outlinesSelection: Whether a selected surface draws an accent edge.
+        ///   - separator: How thick a separator is; a hairline by default.
         ///   - width: The edge of each role at rest.
         public init(
             interactive: BorderWidth = .none,
             emphasized: BorderWidth = .thick,
             outlinesSelection: Bool = false,
+            separator: BorderWidth = .hairline,
             width: (SurfaceRole) -> BorderWidth
         ) {
             widths = RoleValues(width)
             self.interactive = interactive
             self.emphasized = max(emphasized, .thin)
             self.outlinesSelection = outlinesSelection
+            self.separator = separator
         }
 
         /// The edge of `role` at rest.
@@ -70,10 +75,11 @@ extension Theme {
             set { widths[role] = newValue }
         }
 
-        /// A thin edge on fields, which people find by it, and none elsewhere.
+        /// A thin edge on fields, which people find by it, and none elsewhere; hairline separators.
         public static let standard = Borders { $0 == .field ? .thin : .none }
 
-        /// Thin edges on cards, fields, chips, floating controls, menus and buttons, and on selected surfaces.
+        /// Thin edges on cards, fields, chips, floating controls, menus and buttons, and on selected surfaces; hairline
+        /// separators.
         public static let outlined = Borders(interactive: .thin, outlinesSelection: true) { role in
             switch role {
             case .card, .field, .chip, .floatingControl, .menu: .thin
@@ -81,8 +87,13 @@ extension Theme {
             }
         }
 
-        /// Thick edges on everything people act on, thin ones on cards and menus, and edges on selected surfaces.
-        public static let highContrast = Borders(interactive: .thick, outlinesSelection: true) { role in
+        /// Thick edges on everything people act on, thin ones on cards and menus, edges on selected surfaces, and
+        /// separators a point thick.
+        public static let highContrast = Borders(
+            interactive: .thick,
+            outlinesSelection: true,
+            separator: .thin
+        ) { role in
             switch role {
             case .field, .chip, .floatingControl: .thick
             case .card, .menu, .sheet, .overlayOnMedia: .thin
@@ -100,6 +111,7 @@ extension Theme {
             var borders = self
             if settings.increasesContrast {
                 borders.interactive = max(interactive, .thin)
+                borders.separator = max(separator, .thin)
                 borders.outlinesSelection = true
             }
             if settings.differentiatesWithoutColor {

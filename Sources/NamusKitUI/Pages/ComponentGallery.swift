@@ -8,6 +8,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of the kit's base components: avatars, badges, chips, buttons, rows, banners, fields, surfaces, type,
     /// motion and haptics.
     case base(BaseSample)
+    /// A sample of text, prices and counts.
+    case text(TextSample)
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
     /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
@@ -15,7 +17,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case control(ControlSample)
 
     static var allCases: [ComponentSample] {
-        BaseSample.allCases.map(Self.base) + MarkSample.allCases.map(Self.mark)
+        BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
             + ControlSample.allCases.map(Self.control)
     }
 
@@ -27,6 +29,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     var name: String {
         switch self {
         case .base(let sample): sample.rawValue
+        case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
         case .control(let sample): sample.rawValue
         }
@@ -42,6 +45,7 @@ enum BaseSample: String, CaseIterable {
     case badgeOverflow
     case badgeLabel
     case badgeMuted
+    case badgeDiscount
     case chip
     case chipSelected
     case chipToggle
@@ -86,6 +90,7 @@ struct ComponentSampleView: View {
     var body: some View {
         switch sample {
         case .base(let sample): BaseSampleView(sample: sample)
+        case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
         case .control(let sample): ControlSampleView(sample: sample)
         }
@@ -125,6 +130,8 @@ struct BaseSampleView: View {
             Badge(Self.new, tone: .success)
         case .badgeMuted:
             Badge(count: 3).badgeProminence(.decreased)
+        case .badgeDiscount:
+            Badge(discount: Decimal(string: "0.5"))
         case .chip:
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:

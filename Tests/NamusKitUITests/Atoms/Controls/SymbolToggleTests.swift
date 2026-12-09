@@ -18,7 +18,7 @@ struct SymbolToggleTests {
 
     @Test("On or off, enabled or not, the symbol shows on every surface, for every brand and appearance")
     func symbolShows() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for tone in Tone.allCases {
                 for (isOn, isEnabled) in [(true, true), (false, true), (true, false)] {
                     let colour = SymbolToggleLook.color(

@@ -44,7 +44,7 @@ extension WebSocketConnection {
                 pumpWrites()
             case .failure(let error):
                 failures += 1
-                note(.notice, "Attempt failed, \(failures) in a row: \(public: error)")
+                note(.warning, "Attempt failed, \(failures) in a row: \(public: error)")
                 scheduleRetry(after: error)
             }
         } else if let handover, handover.id == id {
@@ -56,6 +56,7 @@ extension WebSocketConnection {
                 handoverFailed(error)
             }
         } else if case .success(let opened) = outcome {
+            note(.debug, "Closed a socket from an attempt given up on meanwhile")
             opened.socket.close()
         }
     }
@@ -65,7 +66,7 @@ extension WebSocketConnection {
     func scheduleRetry(after error: RealtimeError) {
         let randomUnit = Double.random(in: 0..<1)
         guard let delay = configuration.retryDelay(after: error, failures: failures, randomUnit: randomUnit) else {
-            note(.warning, "Closed after \(failures) failed attempt(s) in a row: \(public: error)")
+            note(.error, "Closed after \(failures) failed attempt(s) in a row: \(public: error)")
             shutDown(error)
             return
         }
@@ -73,7 +74,7 @@ extension WebSocketConnection {
             ServerWait(until: stopwatch.elapsed + wait, error: error)
         }
         guard network.isAvailable else {
-            note(.info, "No network: waiting for one")
+            note(.notice, "No network: waiting for one")
             transition(to: .waitingForNetwork)
             return
         }
@@ -94,7 +95,7 @@ extension WebSocketConnection {
             await self?.retryDue(id)
         }
         retry = Scheduled(id: id, task: task)
-        note(.info, "Retrying in \(delay)")
+        note(.debug, "Retrying in \(delay)")
         transition(to: .waitingToRetry(until: Date.now.addingTimeInterval(delay / .seconds(1)), after: error))
     }
 
@@ -112,7 +113,7 @@ extension WebSocketConnection {
         failures = 0
         let now = stopwatch.elapsed
         if let serverWait, serverWait.until > now {
-            note(.info, "Waiting out the server's Retry-After")
+            note(.notice, "Waiting out the server's Retry-After")
             scheduleAttempt(in: serverWait.until - now, after: serverWait.error)
         } else {
             beginAttempt()
@@ -130,12 +131,13 @@ extension WebSocketConnection {
         let id = lastID
         let socket = opened.socket
         let activity = SocketActivity(openedAt: stopwatch.elapsed)
-        let receiving = Task { [weak self, inbox, stopwatch] in
+        let receiving = Task { [weak self, inbox, stopwatch, log] in
             while true {
                 do throws(RealtimeError) {
                     try await inbox.waitForRoom()
                     let message = try await socket.receive()
                     activity.messageReceived(at: stopwatch.elapsed)
+                    log.debug("Received a \(public: message.kind) message")
                     inbox.add(message)
                 } catch {
                     await self?.linkFailed(id, error)
@@ -152,6 +154,9 @@ extension WebSocketConnection {
             receiving: receiving,
             heartbeat: startHeartbeat(linkID: id, socket: socket, activity: activity)
         )
+        if !opened.forwarded.isEmpty {
+            note(.debug, "The authentication forwarded \(opened.forwarded.count) message(s)")
+        }
     }
 
     /// Pings `socket` while it's quiet, and reports it failed when the pings say it's dead.
@@ -160,13 +165,14 @@ extension WebSocketConnection {
             return nil
         }
         let missedLimit = configuration.missedPingLimit
-        return Task { [weak self, stopwatch] in
+        return Task { [weak self, stopwatch, log] in
             let failure = await Heartbeat.run(
                 on: socket,
                 activity: activity,
                 every: interval,
                 missedLimit: missedLimit,
-                stopwatch: stopwatch
+                stopwatch: stopwatch,
+                log: log
             )
             if let failure {
                 await self?.linkFailed(linkID, failure)
@@ -181,6 +187,7 @@ extension WebSocketConnection {
     /// row; one that held starts the count again.
     func linkFailed(_ id: UInt64, _ error: RealtimeError) {
         if let link = draining.removeValue(forKey: id) {
+            note(.debug, "A draining socket ended: \(public: error)")
             link.shutDown()
             return
         }
@@ -192,8 +199,9 @@ extension WebSocketConnection {
         cancelHandoverRetry()
         let held = stopwatch.elapsed - link.openedAt >= configuration.stableConnectionTime
         failures = held ? 1 : failures + 1
-        note(.notice, "The socket failed, \(public: held ? "after holding" : "soon after opening"): \(public: error)")
+        note(.warning, "The socket failed, \(public: held ? "after holding" : "soon after opening"): \(public: error)")
         if let handover {
+            note(.debug, "The socket opening on the new network carries the connection on")
             self.handover = nil
             attempt = handover
             transition(to: .connecting)
@@ -230,7 +238,11 @@ extension WebSocketConnection {
         serverWait = nil
         lastNetworkChange = nil
         transition(to: .closed(reason))
-        for item in outbox.removeAll() {
+        let waiting = outbox.removeAll()
+        if !waiting.isEmpty {
+            note(.debug, "Failed \(waiting.count) waiting message(s): \(public: reason)")
+        }
+        for item in waiting {
             item.finish(.failure(reason))
         }
     }

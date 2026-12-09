@@ -166,7 +166,7 @@ private struct VerificationBadgeMark: View {
                 .foregroundStyle(theme.palette.accent.text)
             if showsCaption {
                 kind.badgeTitle
-                    .textAppearance(.footnote, weight: .medium, color: theme.palette.secondaryText)
+                    .textLook(TextLook(.footnote, weight: .medium, coloring: .secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

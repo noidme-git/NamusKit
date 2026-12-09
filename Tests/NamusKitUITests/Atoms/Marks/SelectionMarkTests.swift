@@ -30,7 +30,7 @@ struct SelectionMarkTests {
     /// The separator, which disabled marks used to take, is often near 1.2:1, which hid a disabled selected choice.
     @Test("A disabled mark still shows on every surface, selected or not, for every brand and appearance")
     func disabledMarksShow() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for isSelected in [true, false] {
                 let colour = SelectionMarkLook.color(isSelected: isSelected, isEnabled: false, in: testCase.palette)
                 for surface in testCase.surfaces {
@@ -46,7 +46,7 @@ struct SelectionMarkTests {
 
     @Test("An enabled mark shows on every surface, selected or not, for every brand and appearance")
     func marksShow() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for isSelected in [true, false] {
                 let colour = SelectionMarkLook.color(isSelected: isSelected, isEnabled: true, in: testCase.palette)
                 for surface in testCase.surfaces {

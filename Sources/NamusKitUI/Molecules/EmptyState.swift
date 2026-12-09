@@ -92,7 +92,7 @@ public struct EmptyState<Actions: View>: View {
         } description: {
             if let description {
                 description
-                    .textAppearance(.body, color: theme.palette.secondaryText)
+                    .textLook(TextLook(.body, coloring: .secondary))
             }
         } actions: {
             actions

@@ -27,7 +27,7 @@ struct SliderTrackTests {
 
     @Test("The filled part shows on every surface, in every tone, for every brand and appearance")
     func fillShows() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for tone in Tone.allCases {
                 for isEnabled in [true, false] {
                     let colour = SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: testCase.palette)

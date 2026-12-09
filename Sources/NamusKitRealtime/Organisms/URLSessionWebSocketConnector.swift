@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitCore
 import Synchronization
 
 /// Opens sockets with `URLSessionWebSocketTask`, on a network route of the app's choosing.
@@ -18,6 +19,7 @@ import Synchronization
 public struct URLSessionWebSocketConnector: WebSocketConnector {
     private let route: any NetworkRoute
     private let maximumMessageSize: Int
+    private let log: Log
 
     /// Creates a connector.
     ///
@@ -26,9 +28,14 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
     ///   - maximumMessageSize: The largest message a socket takes from the server, in bytes; 1 MiB by default. A larger
     ///     one ends the socket with ``RealtimeError/messageTooLarge``, so a server can't make the app buffer without
     ///     bound.
-    public init(route: some NetworkRoute = DirectRoute(), maximumMessageSize: Int = 1_048_576) {
+    ///   - log: Where the connector logs, under "realtime.connector", requests it refuses, routes that can't carry
+    ///     a socket, redirects it doesn't follow and sockets it closes: never a URL or a header.
+    public init(route: some NetworkRoute = DirectRoute(), maximumMessageSize: Int = 1_048_576, log: Log = .disabled) {
         self.route = route
         self.maximumMessageSize = max(1, maximumMessageSize)
+        var log = log
+        log.category = "realtime.connector"
+        self.log = log
     }
 
     /// Opens a socket for `request`, and returns it once the server has switched to WebSocket and answered a ping.
@@ -39,6 +46,7 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
     public func connect(_ request: URLRequest) async throws(RealtimeError) -> any WebSocket {
         guard let url = request.url, let scheme = url.scheme?.lowercased(), scheme == "ws" || scheme == "wss",
               let host = url.host(), !host.isEmpty else {
+            log.error("Refused to open a socket for a URL that isn't an absolute ws or wss URL")
             throw .invalidURL
         }
         let session: URLSession
@@ -47,11 +55,13 @@ public struct URLSessionWebSocketConnector: WebSocketConnector {
         } catch .cancelled {
             throw .cancelled
         } catch {
+            log.debug("The route can't carry a socket now: \(error)")
             throw .routeUnavailable
         }
         let socket = URLSessionWebSocket(
             task: session.webSocketTask(with: request),
-            maximumMessageSize: maximumMessageSize
+            maximumMessageSize: maximumMessageSize,
+            log: log
         )
         try await socket.open()
         return socket
@@ -65,10 +75,18 @@ final class URLSessionWebSocket: WebSocket {
     private let isClosed = Mutex(false)
     /// Keeps a message the task received for a receive that was cancelled meanwhile, for the next one.
     private let reception: ReceiveBuffer
+    private let log: Log
 
-    init(task: URLSessionWebSocketTask, maximumMessageSize: Int) {
+    /// Wraps `task`, which the socket starts when it opens.
+    ///
+    /// - Parameter log: Where the socket logs, under the connector's category, "realtime.connector": the redirects
+    ///   it doesn't follow, and its closing.
+    init(task: URLSessionWebSocketTask, maximumMessageSize: Int, log: Log = .disabled) {
         task.maximumMessageSize = maximumMessageSize
         self.task = task
+        var log = log
+        log.category = "realtime.connector"
+        self.log = log
         reception = ReceiveBuffer { completion in
             task.receive { result in
                 let outcome: Result<SocketMessage, RealtimeError> = switch result {
@@ -88,7 +106,8 @@ final class URLSessionWebSocket: WebSocket {
         let opening = CompletionSlot<Void>()
         task.delegate = OpeningDelegate(
             opened: { opening.resolve(.success(())) },
-            failed: { [self] error in opening.resolve(.failure(failure(from: error))) }
+            failed: { [self] error in opening.resolve(.failure(failure(from: error))) },
+            log: log
         )
         task.resume()
         task.sendPing { [self] error in
@@ -136,6 +155,7 @@ final class URLSessionWebSocket: WebSocket {
             return isClosed
         }
         if !wasClosed {
+            log.debug("Closing the socket")
             task.cancel(with: .normalClosure, reason: nil)
         }
     }
@@ -167,10 +187,16 @@ final class URLSessionWebSocket: WebSocket {
 private final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Sendable {
     private let opened: @Sendable () -> Void
     private let failed: @Sendable (any Error) -> Void
+    private let log: Log
 
-    init(opened: @escaping @Sendable () -> Void, failed: @escaping @Sendable (any Error) -> Void) {
+    init(
+        opened: @escaping @Sendable () -> Void,
+        failed: @escaping @Sendable (any Error) -> Void,
+        log: Log
+    ) {
         self.opened = opened
         self.failed = failed
+        self.log = log
     }
 
     func urlSession(
@@ -193,7 +219,8 @@ private final class OpeningDelegate: NSObject, URLSessionWebSocketDelegate, Send
         willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
-        nil
+        log.warning("Didn't follow a \(response.statusCode) redirect on a socket's handshake")
+        return nil
     }
 }
 

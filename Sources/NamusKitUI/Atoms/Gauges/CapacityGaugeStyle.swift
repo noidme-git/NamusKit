@@ -57,12 +57,11 @@ private struct CapacityGauge: View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
             HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
                 configuration.label
-                    .textAppearance(.footnote, color: theme.palette.primaryText)
+                    .textLook(TextLook(.footnote))
                 Spacer(minLength: 0)
                 if let currentValueLabel = configuration.currentValueLabel {
                     currentValueLabel
-                        .textAppearance(.footnote, color: theme.palette.secondaryText)
-                        .monospacedDigit()
+                        .textLook(TextLook(.footnote, usesMonospacedDigits: true, coloring: .secondary))
                 }
             }
             SliderTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)
