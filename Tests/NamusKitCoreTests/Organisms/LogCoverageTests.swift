@@ -77,6 +77,25 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func aTimeLimitedStepThatThrowsTimedOutItselfIsLoggedAsFailedNotLeftBehind() async throws {
+        // The clock never moves, so only the step can end the wait: it returns by throwing Core's own timeout error.
+        let wipe = DataWipe(
+            steps: [DataWipe.Step("alice-calls", timeLimit: .seconds(2)) { throw CoreError.timedOut }],
+            journal: InMemoryKeyValueStore(),
+            clock: ManualClock(),
+            log: log
+        )
+        let report = await wipe.run()
+        let failure = try #require(report.failures.first)
+        #expect(failure.stepID == "alice-calls")
+        #expect(failure.error as? CoreError == .timedOut)
+
+        expectEntry(.error, "core.data-wipe", "Step \(token("alice-calls")) failed: CoreError.timedOut")
+        #expect(sink.entries.allSatisfy { $0.message.contains("left it behind") == false })
+        expectNothingPersonal()
+    }
+
     @Test func resumingLogsWhatTheJournalAsksFor() async throws {
         let category = "core.data-wipe"
         let steps = [DataWipe.Step("alice-messages") {}]

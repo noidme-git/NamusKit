@@ -215,19 +215,20 @@ public actor DataWipe {
         var failures: [Failure] = []
         for step in chosen {
             log.debug("Running step \(redacted: step.id) in the \(public: step.phase.name) phase")
-            if let error = await perform(step) {
-                failures.append(Failure(stepID: step.id, error: error))
-                if let timeLimit = step.timeLimit, error as? CoreError == .timedOut {
-                    log.error("Step \(redacted: step.id) ran past its time limit of \(timeLimit): left it behind")
-                } else {
-                    log.error("Step \(redacted: step.id) failed: \(error)")
-                }
-            } else {
+            switch await perform(step) {
+            case .succeeded:
                 log.debug("Step \(redacted: step.id) finished")
                 succeeded.append(step.id)
                 if let index = unfinished.firstIndex(of: step.id) {
                     unfinished.remove(at: index)
                 }
+            case .failed(let error):
+                // Whatever the step threw, CoreError.timedOut included: it returned, so nothing was left behind.
+                failures.append(Failure(stepID: step.id, error: error))
+                log.error("Step \(redacted: step.id) failed: \(error)")
+            case .timedOut(let timeLimit):
+                failures.append(Failure(stepID: step.id, error: CoreError.timedOut))
+                log.error("Step \(redacted: step.id) ran past its time limit of \(timeLimit): left it behind")
             }
             // Noted after every step, as the step may have erased the store that holds the journal.
             note(unfinished)
@@ -271,18 +272,18 @@ public actor DataWipe {
         log.debug("Noted \(unfinished.count) unfinished steps")
     }
 
-    /// Runs `step` until it returns or its time limit passes, and returns what it threw, ``CoreError/timedOut``, or
-    /// nil when it succeeded.
+    /// Runs `step` until it returns or its time limit passes, and says which came first: the step returning, the step
+    /// throwing, or the time limit, when the wipe cancels the step and leaves it behind.
     ///
     /// A step with a time limit runs in a task of its own, not a child task: a task group waits for its children
     /// however long they take, and the wipe must be able to leave behind a step that doesn't stop when cancelled.
-    private func perform(_ step: Step) async -> (any Error)? {
+    private func perform(_ step: Step) async -> StepOutcome {
         guard let timeLimit = step.timeLimit else {
             do {
                 try await step.action()
-                return nil
+                return .succeeded
             } catch {
-                return error
+                return .failed(error)
             }
         }
         let (outcomes, continuation) = AsyncStream.makeStream(
@@ -301,28 +302,23 @@ public actor DataWipe {
         let timer = Task {
             do {
                 try await stopwatch.sleep(for: timeLimit)
-                continuation.yield(.timedOut)
+                continuation.yield(.timedOut(after: timeLimit))
             } catch {
                 // Cancelled: the step finished first.
             }
         }
         // The stream keeps only the first outcome, whichever task sends it.
-        var first = StepOutcome.timedOut
+        var first = StepOutcome.timedOut(after: timeLimit)
         for await outcome in outcomes {
             first = outcome
             break
         }
         continuation.finish()
         timer.cancel()
-        switch first {
-        case .succeeded:
-            return nil
-        case .failed(let error):
-            return error
-        case .timedOut:
+        if case .timedOut = first {
             work.cancel()
-            return CoreError.timedOut
         }
+        return first
     }
 
     /// A wipe under way.
@@ -335,11 +331,14 @@ public actor DataWipe {
         let task: Task<Report, Never>
     }
 
-    /// How a step with a time limit ended.
+    /// How a step ended, as far as the wipe waited for it.
     private enum StepOutcome: Sendable {
+        /// The step returned.
         case succeeded
+        /// The step threw this error, whatever it is: the step returned, so nothing runs on.
         case failed(any Error)
-        case timedOut
+        /// The step's time limit passed first: the wipe cancelled the step and left it behind.
+        case timedOut(after: Duration)
     }
 }
 
