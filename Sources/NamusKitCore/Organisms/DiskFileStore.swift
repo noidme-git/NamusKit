@@ -25,16 +25,28 @@ public struct DiskFileStore: FileStore {
     /// Whether ``directory`` is left out of iCloud and computer backups, so its files stay on this device.
     public let isExcludedFromBackup: Bool
 
+    private let log: Log
+
     /// Creates a store for the files in `directory`.
     ///
     /// - Parameters:
     ///   - directory: Where the files are kept. Nothing is created until the first save.
     ///   - protection: The data protection class for the files, or nil for the system's choice.
     ///   - isExcludedFromBackup: Whether to leave the directory out of backups.
-    public init(directory: URL, protection: FileProtectionType? = nil, isExcludedFromBackup: Bool = false) {
+    ///   - log: Where the store writes what it reads, writes and removes, and what fails, under "core.disk-files".
+    ///     Paths are written redacted, as their names can be personal.
+    public init(
+        directory: URL,
+        protection: FileProtectionType? = nil,
+        isExcludedFromBackup: Bool = false,
+        log: Log = .disabled
+    ) {
         self.directory = directory
         self.protection = protection
         self.isExcludedFromBackup = isExcludedFromBackup
+        var log = log
+        log.category = "core.disk-files"
+        self.log = log
     }
 
     /// The file URL of `path`, for code that reads or writes the file itself, such as a video player.
@@ -42,76 +54,107 @@ public struct DiskFileStore: FileStore {
     ///
     /// - Throws: ``CoreError/invalidPath(_:)``.
     public func url(for path: String) throws -> URL {
-        url(for: try StorePath.names(in: path))
+        try reportingFailure(of: .resolve, at: path) {
+            url(for: try StorePath.names(in: path))
+        }
     }
 
     /// The contents of the file at `path`, or nil when there's no file there.
     public func load(_ path: String) throws -> Data? {
-        let url = try self.url(for: path)
-        do {
-            return try Data(contentsOf: url)
-        } catch {
-            switch Self.kind(of: url) {
-            case .missing: return nil
-            case .directory: throw CoreError.pathConflict(path)
-            case .file: throw Self.coreError(for: error, at: url)
+        let data = try reportingFailure(of: .load, at: path) { () throws -> Data? in
+            let url = url(for: try StorePath.names(in: path))
+            do {
+                return try Data(contentsOf: url)
+            } catch {
+                switch Self.kind(of: url) {
+                case .missing: return nil
+                case .directory: throw CoreError.pathConflict(path)
+                case .file: throw Self.coreError(for: error, at: url)
+                }
             }
         }
+        if let data {
+            log.debug("Loaded \(data.count) bytes from \(redacted: path)")
+        } else {
+            log.debug("No file at \(redacted: path)")
+        }
+        return data
     }
 
     /// Saves `data` to the file at `path` atomically, creating the directories on the way.
     public func save(_ data: Data, to path: String) throws {
-        let names = try StorePath.names(in: path)
-        let url = self.url(for: names)
-        try createDirectories(for: names, path: path)
-        // Checked first: an atomic write must never put a file in a directory's place.
-        if Self.kind(of: url) == .directory {
-            throw CoreError.pathConflict(path)
-        }
-        do {
-            try data.write(to: url, options: writingOptions)
-        } catch {
-            throw Self.coreError(for: error, at: url)
-        }
-        if let protection, Self.writingOption(for: protection) == nil {
-            // A class the write options can't express is set once the file is in place.
+        try reportingFailure(of: .save, at: path) {
+            let names = try StorePath.names(in: path)
+            let url = self.url(for: names)
+            try createDirectories(for: names, path: path)
+            // Checked first: an atomic write must never put a file in a directory's place.
+            if Self.kind(of: url) == .directory {
+                throw CoreError.pathConflict(path)
+            }
             do {
-                try FileManager.default.setAttributes(
-                    [.protectionKey: protection],
-                    ofItemAtPath: url.path(percentEncoded: false)
-                )
+                try data.write(to: url, options: writingOptions)
             } catch {
                 throw Self.coreError(for: error, at: url)
             }
+            if let protection, Self.writingOption(for: protection) == nil {
+                // A class the write options can't express is set once the file is in place.
+                do {
+                    try FileManager.default.setAttributes(
+                        [.protectionKey: protection],
+                        ofItemAtPath: url.path(percentEncoded: false)
+                    )
+                } catch {
+                    throw Self.coreError(for: error, at: url)
+                }
+                log.debug("Set the protection class of \(redacted: path) once the file was in place")
+            }
         }
+        log.debug("Saved \(data.count) bytes to \(redacted: path)")
     }
 
     /// Removes the file or directory at `path`, with everything in it. Does nothing when there's nothing there.
     public func remove(_ path: String) throws {
-        let url = try self.url(for: path)
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch {
-            guard Self.kind(of: url) == .missing else { throw Self.coreError(for: error, at: url) }
+        let removed = try reportingFailure(of: .remove, at: path) {
+            let url = url(for: try StorePath.names(in: path))
+            do {
+                try FileManager.default.removeItem(at: url)
+                return true
+            } catch {
+                guard Self.kind(of: url) == .missing else { throw Self.coreError(for: error, at: url) }
+                return false
+            }
+        }
+        if removed {
+            log.debug("Removed \(redacted: path)")
+        } else {
+            log.debug("Nothing to remove at \(redacted: path)")
         }
     }
 
     /// The names of the files and directories directly inside the directory at `path`, sorted; hidden files are left
     /// out.
     public func contentsOfDirectory(at path: String) throws -> [String] {
-        let url = try path.isEmpty ? directory : self.url(for: path)
-        do {
-            return try FileManager.default
-                .contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-                .map(\.lastPathComponent)
-                .sorted()
-        } catch {
-            switch Self.kind(of: url) {
-            case .missing: return []
-            case .file: throw CoreError.pathConflict(path)
-            case .directory: throw Self.coreError(for: error, at: url)
+        let names = try reportingFailure(of: .list, at: path) { () throws -> [String]? in
+            let url = path.isEmpty ? directory : url(for: try StorePath.names(in: path))
+            do {
+                return try FileManager.default
+                    .contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+                    .map(\.lastPathComponent)
+                    .sorted()
+            } catch {
+                switch Self.kind(of: url) {
+                case .missing: return nil
+                case .file: throw CoreError.pathConflict(path)
+                case .directory: throw Self.coreError(for: error, at: url)
+                }
             }
         }
+        guard let names else {
+            log.debug("No directory at \(redacted: path)")
+            return []
+        }
+        log.debug("Listed \(names.count) items in \(redacted: path)")
+        return names
     }
 
     /// Removes every file and directory in ``directory``, hidden ones included, and keeps the directory itself.
@@ -123,20 +166,62 @@ public struct DiskFileStore: FileStore {
         do {
             items = try fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
         } catch {
-            guard Self.kind(of: directory) == .missing else { throw Self.coreError(for: error, at: directory) }
+            guard Self.kind(of: directory) == .missing else {
+                let failure = Self.coreError(for: error, at: directory)
+                log.error("Couldn't list the store's directory to remove everything: \(failure)")
+                throw failure
+            }
+            log.debug("Nothing to remove: the store's directory isn't there")
             return
         }
+        var failedCount = 0
         var firstFailure: CoreError?
         for item in items {
             do {
                 try fileManager.removeItem(at: item)
             } catch {
-                if firstFailure == nil, Self.kind(of: item) != .missing {
+                guard Self.kind(of: item) != .missing else { continue }
+                failedCount += 1
+                if firstFailure == nil {
                     firstFailure = Self.coreError(for: error, at: item)
                 }
             }
         }
-        if let firstFailure { throw firstFailure }
+        if let firstFailure {
+            log.error("Couldn't remove \(failedCount) of \(items.count) items, the first with \(firstFailure)")
+            throw firstFailure
+        }
+        log.info("Removed every item: \(items.count)")
+    }
+
+    // MARK: - Logging
+
+    /// What the store was doing when it failed, as the log says it.
+    private enum Operation: String {
+        case resolve = "find the URL of"
+        case load
+        case save
+        case remove
+        case list
+    }
+
+    /// Runs `body` and returns what it returns; logs what it throws before throwing it on: a path the store rejects as
+    /// a warning, any other failure as an error.
+    private func reportingFailure<Value>(
+        of operation: Operation,
+        at path: String,
+        _ body: () throws -> Value
+    ) throws -> Value {
+        do {
+            return try body()
+        } catch {
+            let isRejectedPath = if case .invalidPath? = error as? CoreError { true } else { false }
+            log.write(
+                "Couldn't \(public: operation.rawValue) \(redacted: path): \(error)",
+                at: isRejectedPath ? .warning : .error
+            )
+            throw error
+        }
     }
 
     // MARK: - Writing
@@ -191,9 +276,11 @@ public struct DiskFileStore: FileStore {
         default: nil
         }
     }
+}
 
-    // MARK: - Diagnosing failures
+// MARK: - Diagnosing failures
 
+extension DiskFileStore {
     /// What's at a URL.
     enum ItemKind {
         case missing, file, directory

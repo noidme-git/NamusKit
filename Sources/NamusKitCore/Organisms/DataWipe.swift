@@ -107,6 +107,7 @@ public actor DataWipe {
     private let journal: any KeyValueStore
     private let journalKey: String
     private let clock: any Clock<Duration>
+    private let log: Log
     /// The wipe under way, which later calls join or follow.
     private var current: Run?
     /// The number of the last wipe started, which tells a wipe from the ones after it.
@@ -120,11 +121,14 @@ public actor DataWipe {
     ///     store on disk.
     ///   - journalKey: The key the note is saved under.
     ///   - clock: The clock that measures the steps' time limits.
+    ///   - log: Where the wipe writes what it runs and how each step ends, under "core.data-wipe". Step IDs are
+    ///     written redacted.
     public init(
         steps: [Step],
         journal: any KeyValueStore,
         journalKey: String = "data-wipe.pending",
-        clock: some Clock<Duration> = ContinuousClock()
+        clock: some Clock<Duration> = ContinuousClock(),
+        log: Log = .disabled
     ) {
         self.steps = steps.enumerated()
             .sorted { ($0.element.phase, $0.offset) < ($1.element.phase, $1.offset) }
@@ -132,12 +136,17 @@ public actor DataWipe {
         self.journal = journal
         self.journalKey = journalKey
         self.clock = clock
+        var log = log
+        log.category = "core.data-wipe"
+        self.log = log
     }
 
     /// Whether a wipe started and some of its steps haven't finished: the app was closed during it, or a step failed.
     /// Call ``resume()`` before the app starts its usual work.
     public nonisolated var isPending: Bool {
-        journal.load(journalKey) != nil
+        let isPending = journal.load(journalKey) != nil
+        log.debug("Pending: \(isPending)")
+        return isPending
     }
 
     /// Runs every step and reports what happened: the wipe for a person who asks to erase everything.
@@ -165,11 +174,15 @@ public actor DataWipe {
     /// for a resumed wipe under way to end first.
     func start(everyStep: Bool) -> Task<Report, Never> {
         if let current, current.runsEveryStep || !everyStep {
+            log.debug("Joined the wipe under way")
             return current.task
         }
         lastRunNumber += 1
         let number = lastRunNumber
         let earlier = current?.task
+        if earlier != nil {
+            log.debug("Running every step once the resumed wipe under way ends")
+        }
         let task = Task {
             _ = await earlier?.value
             return await self.runSteps(everyStep: everyStep, number: number)
@@ -184,15 +197,32 @@ public actor DataWipe {
                 current = nil
             }
         }
-        let chosen = everyStep ? steps : unfinishedSteps()
+        let chosen: [Step]
+        if everyStep {
+            chosen = steps
+            log.info("Wiping every step: \(chosen.count)")
+        } else if let listed = unfinishedSteps() {
+            chosen = listed
+            log.info("Resuming a wipe: \(chosen.count) steps unfinished")
+        } else {
+            log.debug("No wipe pending: nothing to resume")
+            return Report(succeeded: [], failures: [])
+        }
         var unfinished = chosen.map(\.id)
         note(unfinished)
         var succeeded: [String] = []
         var failures: [Failure] = []
         for step in chosen {
+            log.debug("Running step \(redacted: step.id) in the \(public: step.phase.name) phase")
             if let error = await perform(step) {
                 failures.append(Failure(stepID: step.id, error: error))
+                if let timeLimit = step.timeLimit, error as? CoreError == .timedOut {
+                    log.error("Step \(redacted: step.id) ran past its time limit of \(timeLimit): left it behind")
+                } else {
+                    log.error("Step \(redacted: step.id) failed: \(error)")
+                }
             } else {
+                log.debug("Step \(redacted: step.id) finished")
                 succeeded.append(step.id)
                 if let index = unfinished.firstIndex(of: step.id) {
                     unfinished.remove(at: index)
@@ -201,25 +231,43 @@ public actor DataWipe {
             // Noted after every step, as the step may have erased the store that holds the journal.
             note(unfinished)
         }
+        log.info("Wipe ended: \(succeeded.count) steps finished, \(failures.count) failed")
         return Report(succeeded: succeeded, failures: failures)
     }
 
-    /// The steps the journal's note lists: none without a note, and every step when the note can't be read as a list.
-    private func unfinishedSteps() -> [Step] {
-        guard let note = journal.load(journalKey) else { return [] }
-        guard let listed = try? JSONDecoder().decode([String].self, from: note) else { return steps }
+    /// The steps the journal's note lists, every step when the note can't be read as a list, or nil without a note.
+    private func unfinishedSteps() -> [Step]? {
+        guard let note = journal.load(journalKey) else { return nil }
+        guard let listed = try? JSONDecoder().decode([String].self, from: note) else {
+            log.notice("The journal's note doesn't list its steps: resuming every step")
+            return steps
+        }
         let ids = Set(listed)
-        return steps.filter { ids.contains($0.id) }
+        let unfinished = steps.filter { ids.contains($0.id) }
+        let droppedCount = ids.subtracting(unfinished.map(\.id)).count
+        if droppedCount > 0 {
+            log.debug("Dropped \(droppedCount) steps the journal lists that this wipe no longer has")
+        }
+        return unfinished
     }
 
     /// Notes the IDs of the steps that haven't finished, or removes the note when none is left.
     private func note(_ unfinished: [String]) {
-        if unfinished.isEmpty {
+        guard !unfinished.isEmpty else {
             journal.remove(journalKey)
-        } else {
-            // A note that can't be encoded is saved empty, which still leaves the wipe pending, and resumes every step.
-            journal.save((try? JSONEncoder().encode(unfinished)) ?? Data(), to: journalKey)
+            log.debug("Removed the journal's note: no step is left")
+            return
         }
+        let note: Data
+        do {
+            note = try JSONEncoder().encode(unfinished)
+        } catch {
+            // Saved empty, it still leaves the wipe pending, and a resume runs every step.
+            log.warning("Couldn't encode the journal's note: \(error); saving it empty, so a resume runs every step")
+            note = Data()
+        }
+        journal.save(note, to: journalKey)
+        log.debug("Noted \(unfinished.count) unfinished steps")
     }
 
     /// Runs `step` until it returns or its time limit passes, and returns what it threw, ``CoreError/timedOut``, or
@@ -291,5 +339,16 @@ public actor DataWipe {
         case succeeded
         case failed(any Error)
         case timedOut
+    }
+}
+
+extension DataWipe.Phase {
+    /// The phase's name, for the log.
+    var name: String {
+        switch self {
+        case .stop: "stop"
+        case .erase: "erase"
+        case .finish: "finish"
+        }
     }
 }

@@ -8,7 +8,7 @@ import Foundation
 /// back into its identifier, and can't be matched with a token made under another salt, so logs from two installs
 /// can't be joined up. Whoever has the salt, though, can hash guesses at a phone number or an email address until one
 /// matches, so keep one salt per install with the app's secrets, and never send it anywhere:
-/// ``init(keepingSaltIn:key:)`` makes one and keeps it for you. An app and its extensions get matching tokens only
+/// ``init(keepingSaltIn:key:log:)`` makes one and keeps it for you. An app and its extensions get matching tokens only
 /// from a salt kept in a store they share. Removing the salt makes every identifier's token new.
 ///
 /// A token is six hex digits: short enough to read, and two identifiers in one log rarely share one.
@@ -44,29 +44,6 @@ public struct Redactor: Sendable {
         self.init(salt: Self.makeSalt())
     }
 
-    /// Creates a redactor with the salt kept in `store` under `key`, making and saving a random one the first time.
-    ///
-    /// A kept salt shorter than 16 bytes is replaced with a new one. When the store can't be read, such as before the
-    /// device's first unlock, or can't save a new salt, the redactor hashes with a salt that isn't kept, so its tokens
-    /// match only within its lifetime; a salt already kept stays as it was.
-    public init(keepingSaltIn store: any SecretStore, key: String) {
-        let kept: Data?
-        do {
-            kept = try store.load(key)
-        } catch {
-            self.init()
-            return
-        }
-        if let kept, kept.count >= Self.minimumSaltByteCount {
-            self.init(salt: kept)
-        } else {
-            let salt = Self.makeSalt()
-            // A salt the store can't keep still serves this redactor.
-            try? store.save(salt, to: key)
-            self.init(salt: salt)
-        }
-    }
-
     /// The token for an identifier, hashed from its description.
     ///
     /// Canonically equivalent strings get the same token, as they're equal in Swift: "é" written as one character
@@ -93,7 +70,8 @@ public struct Redactor: Sendable {
         Data(text.precomposedStringWithCanonicalMapping.utf8)
     }
 
-    private static func makeSalt() -> Data {
+    /// A new random salt of ``saltByteCount`` bytes.
+    static func makeSalt() -> Data {
         SymmetricKey(size: SymmetricKeySize(bitCount: saltByteCount * 8)).withUnsafeBytes { Data($0) }
     }
 }
