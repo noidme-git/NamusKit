@@ -112,10 +112,29 @@ struct MessageIndexerTests {
 
         await indexer.stop()
         await indexer.stop()
+        // The stop waited for the follow task to end, so nothing is left to index what comes after it.
         try await world.receive("Unfollowed gate", in: ana, from: Cast.ana, at: 2, id: "u1")
-        try await world.store.removeConversation(ana.id)
-        try await indexer.rebuild()
-        #expect(try await found("gate").isEmpty)
+        #expect(try await found("gate") == ["f1"])
+    }
+
+    @Test func startsAtOnceFollowTheStoreOnceAndIndexEachChangeOnce() async throws {
+        let store = try MessageStore(location: .inMemory, log: world.log)
+        let chat = Conversation(with: Cast.ana)
+        try await store.save(chat)
+        let indexer = MessageIndexer(store: store, index: world.index, log: world.log)
+        async let first: Void = indexer.start()
+        async let second: Void = indexer.start()
+        _ = await (first, second)
+
+        let streams = world.sink.entries.filter {
+            $0.category == "messaging.store" && $0.message.hasPrefix("Started a stream of every change")
+        }
+        #expect(streams.count == 1)
+        try await store.add(Sample.incoming("Once gate", in: chat.id, from: Cast.ana, at: 1, id: "o1"))
+        #expect(await eventually { (try? await found("gate")) == ["o1"] })
+        await indexer.stop()
+        let indexed = world.sink.entries.filter { $0.message.hasPrefix("Indexed 1 messages of") }
+        #expect(indexed.count == 1)
     }
 }
 

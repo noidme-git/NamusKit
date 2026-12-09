@@ -41,6 +41,8 @@ struct World {
         withContacts: Bool = true,
         withGroups: Bool = true,
         withIndex: Bool = true,
+        contacts: ContactStore? = nil,
+        groups: GroupStore? = nil,
         files: (any FileStore)? = nil,
         policy: InboxPolicy = InboxPolicy(),
         preview: @escaping @Sendable (Message) -> MessagePreview = MessagePreview.init
@@ -49,13 +51,12 @@ struct World {
         return InboxModel(
             store: store,
             messenger: messenger,
-            contacts: withContacts ? contacts : nil,
-            groups: withGroups ? groups : nil,
+            contacts: withContacts ? contacts ?? self.contacts : nil,
+            groups: withGroups ? groups ?? self.groups : nil,
             index: withIndex ? index : nil,
             files: files ?? self.files,
             policy: policy,
             clock: clock,
-            now: { clock.date },
             preview: preview,
             log: log
         )

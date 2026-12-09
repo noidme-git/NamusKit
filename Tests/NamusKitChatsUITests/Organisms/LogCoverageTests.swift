@@ -32,14 +32,33 @@ struct LogCoverageTests {
         world.redactor.redact(id)
     }
 
-    /// A contact called Zebra, a conversation with them, a group of zebras, and an inbox started on them.
-    func started(files: (any FileStore)? = nil, policy: InboxPolicy = InboxPolicy()) async throws -> StartedInbox {
+    /// A contact called Zebra, a conversation with them, a group of zebras, and an inbox started on them: on the
+    /// world's stores, or on a scripted service and search over them.
+    func started(
+        files: (any FileStore)? = nil,
+        policy: InboxPolicy = InboxPolicy(),
+        service: ScriptedInboxService? = nil,
+        search: ScriptedMessageSearch? = nil,
+        contacts: ContactStore? = nil,
+        groups: GroupStore? = nil
+    ) async throws -> StartedInbox {
         try await world.addContact(zebra, named: "Zebra Stripe")
         let chat = try await world.direct(with: zebra)
         let herd = try await world.group("zebra-herd", with: [zebra, stripes], title: "Zebra herd")
         try await world.receive("zebra crossing", in: chat, from: zebra, at: 1)
         try await world.receive("zebra news", in: herd, from: stripes, at: 2)
-        let inbox = world.inbox(files: files, policy: policy)
+        let inbox = if let service {
+            world.inbox(
+                service: service,
+                search: search,
+                contacts: contacts,
+                groups: groups,
+                files: files,
+                policy: policy
+            )
+        } else {
+            world.inbox(files: files, policy: policy)
+        }
         await inbox.start()
         return StartedInbox(inbox: inbox, first: chat, second: herd)
     }
@@ -106,6 +125,7 @@ extension LogCoverageTests {
         expectEntry(.debug, "chats-ui", "The list of conversations changed: 2 conversations")
         expectEntry(.debug, "chats-ui", "The contacts changed: 1 contacts")
         expectEntry(.debug, "chats-ui", "Looked for replies to the person in 1 conversations: 1 have them")
+        expectEntry(.debug, "chats-ui", "1 group conversations match no group, so they show by their titles")
         expectEntry(.info, "chats-ui", "Stopped the inbox")
         expectEntry(.debug, "chats-ui", "Not following the stores")
         expectNothingPersonal()
@@ -122,7 +142,7 @@ extension LogCoverageTests {
         await inbox.unpin(chat.id)
         try await inbox.mute(chat.id)
         try await inbox.unmute(chat.id)
-        try await inbox.mute(herd.id, for: .seconds(3_600))
+        try await inbox.pin(herd.id)
         try await inbox.archive(herd.id)
         try await inbox.unarchive(herd.id)
         try await inbox.markRead(chat.id)
@@ -137,11 +157,10 @@ extension LogCoverageTests {
         expectEntry(.debug, "chats-ui", "\(chatToken) is pinned already")
         expectEntry(.info, "chats-ui", "Unpinned \(chatToken)")
         expectEntry(.debug, "chats-ui", "\(chatToken) isn't pinned")
-        expectEntry(.info, "chats-ui", "Muted \(chatToken) until it's unmuted")
+        expectEntry(.info, "chats-ui", "Muted \(chatToken)")
         expectEntry(.info, "chats-ui", "Unmuted \(chatToken)")
-        expectEntry(.info, "chats-ui", "Muted \(herdToken) for 3600.0 seconds")
-        expectEntry(.debug, "chats-ui", "The next mute ends in")
         expectEntry(.info, "chats-ui", "Archived \(herdToken)")
+        expectEntry(.debug, "chats-ui", "Took the pins off 1 archived conversations")
         expectEntry(.info, "chats-ui", "Unarchived \(herdToken)")
         expectEntry(.info, "chats-ui", "Marked \(chatToken) read: 1 messages")
         expectEntry(.info, "chats-ui", "Marked \(chatToken) unread")
@@ -149,6 +168,23 @@ extension LogCoverageTests {
         expectEntry(.info, "chats-ui", "Marked 2 conversations read")
         expectEntry(.info, "chats-ui", "Removed \(herdToken)")
         expectEntry(.debug, "chats-ui.preferences", "Saved revision")
+        expectNothingPersonal()
+    }
+
+    @Test func pinsPastTheLimitAreLoggedAsTheyComeOff() async throws {
+        let scene = try await started(policy: InboxPolicy(maximumPinnedCount: 1))
+        let inbox = scene.inbox
+        try await inbox.pin(scene.first.id)
+        try await world.contacts.block(zebra.fingerprint)
+        await waitUntil { !inbox.rows.contains { $0.id == scene.first.id } }
+        try await inbox.pin(scene.second.id)
+        try await world.contacts.unblock(zebra.fingerprint)
+        await waitUntil { inbox.rows.contains { $0.id == scene.first.id } }
+        try await world.store.removeConversation(scene.second.id)
+        await waitUntil { !inbox.rows.contains { $0.id == scene.second.id } }
+
+        expectEntry(.notice, "chats-ui", "Took the pins off 1 conversations past the limit of 1, keeping the latest")
+        expectEntry(.debug, "chats-ui", "Forgot the preferences of conversations that are gone")
         expectNothingPersonal()
     }
 
@@ -162,6 +198,8 @@ extension LogCoverageTests {
         await #expect(throws: InboxError.conversationNotFound) { try await inbox.pin(.group("zebra-gone")) }
         await #expect(throws: InboxError.conversationNotFound) { try await inbox.markRead(.group("zebra-gone")) }
         await #expect(throws: InboxError.conversationNotFound) { try await inbox.mute(.group("zebra-gone")) }
+        try await inbox.archive(herd.id)
+        try await inbox.pin(herd.id)
         await #expect(throws: InboxError.invalidFolderName) { try await inbox.createFolder(named: " ") }
         await #expect(throws: InboxError.folderNotFound) { try await inbox.removeFolder(UUID()) }
 
@@ -169,6 +207,7 @@ extension LogCoverageTests {
         expectEntry(.warning, "chats-ui", "Couldn't pin \(token(.group("zebra-gone"))): there's no such conversation")
         expectEntry(.warning, "chats-ui", "Couldn't mark \(token(.group("zebra-gone"))) read")
         expectEntry(.warning, "chats-ui", "Couldn't mute \(token(.group("zebra-gone"))): there's no such conversation")
+        expectEntry(.warning, "chats-ui", "Didn't pin \(token(herd.id)): it's archived")
         expectEntry(.warning, "chats-ui", "Didn't make a folder: its name is empty")
         expectEntry(.warning, "chats-ui", "Couldn't remove folder")
         expectNothingPersonal()
@@ -214,25 +253,13 @@ extension LogCoverageTests {
         inbox.setDraft(nil, for: chat.id)
 
         expectEntry(.notice, "chats-ui", "Showing the unread filter")
-        expectEntry(.warning, "chats-ui", "Showing a folder that isn't there")
+        expectEntry(.notice, "chats-ui", "Asked to show a folder that isn't there")
         expectEntry(.notice, "chats-ui", "Opened \(token(chat.id))")
         expectEntry(.debug, "chats-ui", "Took off the unread mark of \(token(chat.id)), as it opened")
         expectEntry(.debug, "chats-ui", "Closed the open conversation")
         expectEntry(.debug, "chats-ui", "The presence shown for \(token(chat.id)) changed")
         expectEntry(.debug, "chats-ui", "Set the draft shown for \(token(chat.id))")
         expectEntry(.debug, "chats-ui", "Cleared the draft shown for \(token(chat.id))")
-        expectNothingPersonal()
-    }
-
-    @Test func mutesThatEndAreLogged() async throws {
-        let scene = try await started()
-        let inbox = scene.inbox
-        let chat = scene.first
-        try await inbox.mute(chat.id, for: .seconds(60))
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(60))
-        await waitUntil { inbox.rows.contains { $0.id == chat.id && !$0.summary.isMuted } }
-        expectEntry(.info, "chats-ui", "The mute of \(token(chat.id)) ended")
         expectNothingPersonal()
     }
 
@@ -279,9 +306,9 @@ extension LogCoverageTests {
 
     @Test func filesThatArentPreferencesAreLogged() async throws {
         let malformed = InMemoryFileStore()
-        try malformed.save(Data("zebra".utf8), to: "inbox")
+        try malformed.save(Data([1]) + Data("zebra".utf8), to: "inbox")
         let newer = InMemoryFileStore()
-        try newer.save(Data(#"{"version":9}"#.utf8), to: "inbox")
+        try newer.save(Data([9]) + Data("{}".utf8), to: "inbox")
         let empty = InMemoryFileStore()
 
         let unread = PreferenceStore(files: empty, path: "inbox", log: world.log)
@@ -320,59 +347,9 @@ extension LogCoverageTests {
             try await PreferenceStore(files: failing, path: "inbox", log: world.log).removeAll()
         }
 
-        expectEntry(.info, "chats-ui", "Forgot the inbox's preferences")
+        expectEntry(.info, "chats-ui", "Forgot the inbox's preferences, and the drafts, presences and search it held")
         expectEntry(.info, "chats-ui.preferences", "Removed the inbox's preferences")
         expectEntry(.error, "chats-ui.preferences", "Couldn't remove the inbox's preferences")
-        expectNothingPersonal()
-    }
-}
-
-// MARK: - The indexer
-
-extension LogCoverageTests {
-    @Test func theIndexerLogsWhatItIndexes() async throws {
-        let scene = try await started()
-        let chat = scene.first
-        let herd = scene.second
-        let indexer = MessageIndexer(store: world.store, index: world.index, log: world.log)
-        await indexer.start()
-        await indexer.start()
-        try await indexer.rebuild()
-        let message = Sample.incoming("zebra", in: chat.id, from: zebra, at: 9)
-        await indexer.apply(.messagesSaved([message], in: chat.id))
-        await indexer.apply(.messagesRemoved([message.id], from: chat.id))
-        await indexer.apply(.conversationRemoved(herd.id))
-        await indexer.apply(.allRemoved)
-        await indexer.stop()
-        await indexer.stop()
-
-        expectEntry(.info, "chats-ui.indexer", "Started indexing messages as they change")
-        expectEntry(.debug, "chats-ui.indexer", "Following the store already")
-        expectEntry(.info, "chats-ui.indexer", "Rebuilt the index: 2 messages in 2 conversations")
-        expectEntry(.debug, "chats-ui.indexer", "Indexed 1 messages of \(token(chat.id))")
-        expectEntry(.debug, "chats-ui.indexer", "Took 1 removed messages of \(token(chat.id)) out of the index")
-        expectEntry(.debug, "chats-ui.indexer", "Took the messages of removed conversation \(token(herd.id))")
-        expectEntry(.info, "chats-ui.indexer", "Took every message out of the index")
-        expectEntry(.info, "chats-ui.indexer", "Stopped indexing messages")
-        expectEntry(.debug, "chats-ui.indexer", "Not following the store")
-        expectNothingPersonal()
-    }
-
-    @Test func anIndexThatFailsIsLoggedAsAnError() async throws {
-        let scene = try await started()
-        let chat = scene.first
-        // A file where the index's directory should be: the index can't be made there.
-        let notADirectory = FileManager.default.temporaryDirectory.appending(path: "chats-ui-\(UUID().uuidString)")
-        try Data().write(to: notADirectory)
-        defer { try? FileManager.default.removeItem(at: notADirectory) }
-        let index = SearchIndex(storage: .file(path: "index.sqlite", files: DiskFileStore(directory: notADirectory)))
-        let indexer = MessageIndexer(store: world.store, index: index, log: world.log)
-
-        await #expect(throws: (any Error).self) { try await indexer.rebuild() }
-        await indexer.apply(.messagesSaved([Sample.incoming("zebra", in: chat.id, from: zebra, at: 9)], in: chat.id))
-
-        expectEntry(.error, "chats-ui.indexer", "Couldn't rebuild the index after 0 messages")
-        expectEntry(.error, "chats-ui.indexer", "Couldn't bring a change to the index")
         expectNothingPersonal()
     }
 }

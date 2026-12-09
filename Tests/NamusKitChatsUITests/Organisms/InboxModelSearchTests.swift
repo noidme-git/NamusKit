@@ -44,7 +44,7 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.messageID.rawValue) == ["b1", "a1"])
+        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b1", "a1"])
         #expect(inbox.searchResults.messages.map(\.row.id) == [ben.id, ana.id])
         #expect(inbox.searchResults.messages.first?.snippet.text == "The gate is shut")
     }
@@ -63,7 +63,7 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.messageID.rawValue) == ["b2"])
+        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b2"])
         #expect(inbox.searchResults.messages.first?.row.id == ben.id)
     }
 
@@ -138,6 +138,6 @@ struct InboxModelSearchTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))
         await waitUntil { !inbox.isSearchingMessages }
-        #expect(inbox.searchResults.messages.map(\.messageID.rawValue) == ["b1"])
+        #expect(inbox.searchResults.messages.map(\.id.messageID.rawValue) == ["b1"])
     }
 }

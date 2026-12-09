@@ -23,8 +23,19 @@ struct InboxContentTests {
         ]))
     }
 
+    /// How the tests make rows: the standard preview, no pictures, and groups by their identifiers' text.
+    func making(
+        preview: @escaping (Message) -> MessagePreview = MessagePreview.init,
+        image: @escaping (Conversation.ID) -> ImageReference? = { _ in nil }
+    ) -> InboxContent.Making {
+        InboxContent.Making(preview: preview, image: image) { id in
+            guard case .group(let key) = id else { return nil }
+            return try? GroupID(hexEncoded: key)
+        }
+    }
+
     func rows(_ content: InboxContent, policy: InboxPolicy = InboxPolicy()) -> [InboxRow] {
-        content.rows(policy: policy, preview: MessagePreview.init, image: { _ in nil })
+        content.rows(policy: policy, making: making())
     }
 
     // MARK: Order
@@ -110,7 +121,7 @@ struct InboxContentTests {
         let state = GroupState(id: id, name: "Climbing", members: [], creator: Cast.user.publicIdentity.fingerprint)
         let climbing = Conversation(group: id.description, participants: [Cast.ana])
         var content = InboxContent()
-        content.groups = InboxContent.groupsByKey([state])
+        content.groups = InboxContent.groupsByID([state])
         content.summaries = [Sample.summary(climbing)]
         #expect(rows(content)[0].summary.title == "Climbing")
     }
@@ -120,11 +131,7 @@ struct InboxContentTests {
         content.summaries = [Sample.summary(anaChat)]
         content.drafts[anaChat.id] = "Half written"
         content.presences[anaChat.id] = .composing(.text)
-        let made = content.rows(
-            policy: InboxPolicy(),
-            preview: MessagePreview.init,
-            image: { ImageReference(id: "photo:\($0)") }
-        )
+        let made = content.rows(policy: InboxPolicy(), making: making(image: { ImageReference(id: "photo:\($0)") }))
         #expect(made[0].summary.draft == Text(verbatim: "Half written"))
         #expect(made[0].summary.presence == .composing(.text))
         #expect(made[0].summary.image == ImageReference(id: "photo:\(anaChat.id)"))
@@ -136,29 +143,61 @@ struct InboxContentTests {
         content.summaries = [Sample.summary(anaChat, last: poll)]
         let made = content.rows(
             policy: InboxPolicy(),
-            preview: { _ in MessagePreview(kind: .poll, excerpt: "Where to?") },
-            image: { _ in nil }
+            making: making(preview: { _ in MessagePreview(kind: .poll, excerpt: "Where to?") })
         )
         #expect(made[0].summary.lastItem?.kind == .poll)
         #expect(made[0].summary.lastItem?.excerpt == Text(verbatim: "Where to?"))
     }
 
-    @Test func marksRepliesAndMuteEndsShowOnlyWhereTheyMean() {
-        var muted = benChat
-        muted.isMuted = true
-        let end = testStart.addingTimeInterval(3_600)
+    @Test func marksAndRepliesShowOnlyWhereTheyMean() {
+        var mutedTeam = team
+        mutedTeam.isMuted = true
         var content = InboxContent()
-        content.summaries = [Sample.summary(anaChat, unread: 0), Sample.summary(muted, unread: 3)]
+        content.summaries = [
+            Sample.summary(anaChat, unread: 0),
+            Sample.summary(mutedTeam, unread: 3),
+            Sample.summary(benChat, unread: 2)
+        ]
         content.preferences.setUnreadMark(true, for: anaChat.id)
-        content.preferences.setMuteEnd(end, for: anaChat.id)
-        content.preferences.setMuteEnd(end, for: muted.id)
-        content.replies = [anaChat.id, muted.id]
+        content.replies = [anaChat.id, mutedTeam.id, benChat.id]
         let made = rows(content)
         #expect(made[0].summary.isMarkedUnread)
         #expect(!made[0].summary.mentionsYou, "Nothing is unread, so no reply is")
-        #expect(made[0].muteEnd == nil, "It isn't muted")
         #expect(made[1].summary.mentionsYou)
-        #expect(made[1].muteEnd == end)
+        #expect(!made[2].summary.mentionsYou, "With one person, every message is to the person")
+    }
+
+    @Test func aStrangersRowIsTitledByTheirFingerprintWithTheNameTheyClaimApart() {
+        var content = InboxContent()
+        content.people = People(ContactStore.Snapshot(
+            contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Mum"), dateAdded: testStart)],
+            requests: [ContactRequest(
+                direction: .incoming,
+                publicIdentity: Cast.cleo,
+                profile: Profile(name: "Mum"),
+                date: testStart
+            )]
+        ))
+        content.summaries = [Sample.summary(anaChat), Sample.summary(cleoChat)]
+        let made = rows(content)
+        #expect(made[0].summary.title == "Mum")
+        #expect(made[0].claimedName == nil)
+        #expect(made[1].summary.title == Cast.cleo.fingerprint.formatted(.short))
+        #expect(made[1].claimedName == "Mum")
+        #expect(!made[1].isContact)
+    }
+
+    @Test func groupConversationsWithoutTheirGroupAreCounted() throws {
+        let id = try GroupID(rawRepresentation: Data(repeating: 2, count: 32))
+        let state = GroupState(id: id, name: "Climbing", members: [], creator: Cast.user.publicIdentity.fingerprint)
+        var content = InboxContent()
+        content.groups = InboxContent.groupsByID([state])
+        content.summaries = [
+            Sample.summary(Conversation(group: id.description, participants: [Cast.ana])),
+            Sample.summary(team),
+            Sample.summary(anaChat)
+        ]
+        #expect(content.groupConversationsWithoutGroups(making()) == 1)
     }
 
     @Test func aNegativeUnreadCountShowsAsNone() {

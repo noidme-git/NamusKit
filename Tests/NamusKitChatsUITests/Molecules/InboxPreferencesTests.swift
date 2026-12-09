@@ -4,7 +4,7 @@ import NamusKitMessaging
 import Testing
 @testable import NamusKitChatsUI
 
-/// The person's pins, unread marks, mute ends and folders, and their stored form.
+/// The person's pins, unread marks and folders, and their stored form.
 struct InboxPreferencesTests {
     let ana = Conversation.ID.direct(Cast.ana.fingerprint)
     let ben = Conversation.ID.direct(Cast.ben.fingerprint)
@@ -23,15 +23,32 @@ struct InboxPreferencesTests {
         #expect(preferences.pins == [ana])
     }
 
-    @Test func marksAndMuteEndsAreSetAndTakenOff() {
+    @Test func marksAreSetAndTakenOff() {
         var preferences = InboxPreferences()
         preferences.setUnreadMark(true, for: ana)
-        preferences.setMuteEnd(testStart, for: ben)
         #expect(preferences.unreadMarks == [ana])
-        #expect(preferences.muteEnds == [ben: testStart])
         preferences.setUnreadMark(false, for: ana)
-        preferences.setMuteEnd(nil, for: ben)
         #expect(preferences == InboxPreferences())
+    }
+
+    @Test func pinsOfSomeConversationsComeOffTogether() {
+        var preferences = filled()
+        preferences.pin(team)
+        let unpinned = preferences.unpin([team, ana])
+        #expect(unpinned == [team, ana])
+        #expect(preferences.pins == [ben])
+        #expect(preferences.unpin([team]).isEmpty)
+    }
+
+    @Test func pinsPastTheLimitAmongThoseShownComeOffTheEarliestFirst() {
+        var preferences = InboxPreferences()
+        preferences.pin(ana)
+        preferences.pin(team)
+        preferences.pin(ben)
+        let trimmed = preferences.keepPins(atMost: 1, among: [ana, ben])
+        #expect(trimmed == [ana])
+        #expect(preferences.pins == [ben, team], "A pin that isn't shown stays")
+        #expect(preferences.keepPins(atMost: -1, among: [ben]) == [ben])
     }
 
     @Test func foldersAreAddedChangedAndRemovedByTheirIDs() {
@@ -55,7 +72,6 @@ struct InboxPreferencesTests {
         preferences.forget(ana)
         #expect(!preferences.pins.contains(ana))
         #expect(!preferences.unreadMarks.contains(ana))
-        #expect(preferences.muteEnds[ana] == nil)
         #expect(preferences.folders.first?.conversations == [ben])
         #expect(preferences.folders.count == 1)
     }
@@ -68,18 +84,11 @@ struct InboxPreferencesTests {
         #expect(forgotAna)
         #expect(preferences.pins == [ben])
         #expect(preferences.unreadMarks.isEmpty)
-        #expect(preferences.muteEnds.isEmpty)
         #expect(preferences.folders.first?.conversations == [ben])
     }
 
-    @Test func muteEndsOfUnmutedConversationsAreForgotten() {
-        var preferences = filled()
-        let forgotOthers = preferences.forgetMuteEnds(of: [ben, team])
-        #expect(!forgotOthers)
-        let forgotAna = preferences.forgetMuteEnds(of: [ana])
-        #expect(forgotAna)
-        #expect(preferences.muteEnds.isEmpty)
-    }
+    /// The ID of the folder ``filled()`` makes: fixed, so its stored form is too.
+    let familyID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1))
 
     /// Preferences with something in each part.
     func filled() -> InboxPreferences {
@@ -87,8 +96,7 @@ struct InboxPreferencesTests {
         preferences.pin(ana)
         preferences.pin(ben)
         preferences.setUnreadMark(true, for: ana)
-        preferences.setMuteEnd(testStart.addingTimeInterval(3_600), for: ana)
-        preferences.add(InboxFolder(name: "Family", conversations: [ana, ben]))
+        preferences.add(InboxFolder(id: familyID, name: "Family", conversations: [ana, ben]))
         return preferences
     }
 
@@ -100,17 +108,34 @@ struct InboxPreferencesTests {
         #expect(decoded == preferences)
     }
 
-    @Test func theStoredFormIsStable() throws {
-        #expect(try filled().encoded() == filled().encoded())
+    @Test func theStoredFormIsTheVersionThenCanonicalJSON() throws {
+        let encoded = try filled().encoded()
+        let golden = """
+            {"folders":[{"conversations":["\(ana)","\(ben)"],"id":"00000000-0000-0000-0000-000000000001",\
+            "name":"Family"}],"pins":["\(ben)","\(ana)"],"unreadMarks":["\(ana)"]}
+            """
+        #expect(encoded.first == 1)
+        #expect(String(bytes: encoded.dropFirst(), encoding: .utf8) == golden)
+        #expect(try filled().encoded() == encoded)
     }
 
-    @Test(arguments: [
+    /// `json` in the stored form's envelope, as `version`.
+    static func envelope(_ json: String, version: UInt8 = 1) -> Data {
+        Data([version]) + Data(json.utf8)
+    }
+
+    /// Data that isn't stored preferences: no envelope, or an envelope of the first version that doesn't hold them.
+    static let malformedData: [Data] = [
         Data(),
-        Data("not json".utf8),
-        Data("[]".utf8),
-        Data(#"{"version":1}"#.utf8),
-        Data(#"{"version":"one","pins":[]}"#.utf8)
-    ])
+        Data([0x80]),
+        envelope(""),
+        envelope("not json"),
+        envelope("[]"),
+        envelope(#"{"pins":[]}"#),
+        envelope(#"{"pins":"one","unreadMarks":[],"folders":[]}"#)
+    ]
+
+    @Test(arguments: malformedData)
     func dataThatIsntPreferencesIsMalformed(data: Data) {
         #expect(throws: InboxPreferences.DecodingFailure.malformed) {
             try InboxPreferences.decoded(from: data)
@@ -119,27 +144,32 @@ struct InboxPreferencesTests {
 
     @Test func aNewerVersionIsRecognisedWhateverElseItHolds() {
         #expect(throws: InboxPreferences.DecodingFailure.newerVersion) {
-            try InboxPreferences.decoded(from: Data(#"{"version":2,"somethingNew":true}"#.utf8))
+            try InboxPreferences.decoded(from: Self.envelope(#"{"somethingNew":true}"#, version: 2))
         }
+        #expect(throws: InboxPreferences.DecodingFailure.newerVersion) {
+            try InboxPreferences.decoded(from: Data("not a version".utf8))
+        }
+    }
+
+    @Test func keysAVersionDoesntKnowAreSkipped() throws {
+        let json = #"{"pins":["\#(ana)"],"unreadMarks":[],"folders":[],"later":{"x":1}}"#
+        #expect(try InboxPreferences.decoded(from: Self.envelope(json)).pins == [ana])
     }
 
     @Test func unreadableAndRepeatedEntriesAreLeftOut() throws {
         let folderID = UUID()
         let json = """
-            {"version": 1,
-             "pins": ["\(ana)", "nonsense", "\(ana)", "group:"],
+            {"pins": ["\(ana)", "nonsense", "\(ana)", "group:"],
              "unreadMarks": ["\(ben)", "direct:00"],
-             "muteEnds": {"\(team)": 0, "bad": 0},
              "folders": [
                 {"id": "\(folderID)", "name": "  Close   friends ", "conversations": ["\(ana)", "\(ana)", "x"]},
                 {"id": "\(folderID)", "name": "Repeated", "conversations": []},
                 {"id": "\(UUID())", "name": "   ", "conversations": ["\(ben)"]}
              ]}
             """
-        let preferences = try InboxPreferences.decoded(from: Data(json.utf8))
+        let preferences = try InboxPreferences.decoded(from: Self.envelope(json))
         #expect(preferences.pins == [ana])
         #expect(preferences.unreadMarks == [ben])
-        #expect(preferences.muteEnds == [team: Date(timeIntervalSinceReferenceDate: 0)])
         #expect(preferences.folders == [InboxFolder(id: folderID, name: "Close friends", conversations: [ana])])
     }
 }

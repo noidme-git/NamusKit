@@ -67,27 +67,38 @@ struct AdapterTests {
         #expect(people.name(of: .direct(Cast.cleo.fingerprint)) == nil)
     }
 
-    @Test func peopleKnowTheNamesInRequestsAndWhoIsBlocked() {
+    @Test func aNameInARequestIsOnlyClaimedAndNamesNoOne() {
         let people = People(snapshot(
             requests: [
-                request(from: Cast.cleo, named: "Cleo"),
+                request(from: Cast.cleo, named: "Mum"),
                 request(from: Cast.dev, named: nil)
             ],
             blocked: [Cast.eve]
         ))
-        #expect(people.name(of: .direct(Cast.cleo.fingerprint)) == "Cleo")
-        #expect(people.name(of: .direct(Cast.dev.fingerprint)) == nil)
+        #expect(people.name(of: .direct(Cast.cleo.fingerprint)) == nil)
+        #expect(people.claimedName(of: .direct(Cast.cleo.fingerprint)) == "Mum")
+        #expect(people.claimedName(of: .direct(Cast.dev.fingerprint)) == nil)
         #expect(people.isBlocked(.direct(Cast.eve.fingerprint)))
         #expect(!people.isBlocked(.direct(Cast.cleo.fingerprint)))
         #expect(people.contacts.isEmpty)
     }
 
-    @Test func aContactNameWinsOverARequestName() {
+    @Test func aContactsNameWinsAndTheirRequestClaimsNothing() {
         let people = People(snapshot(
             contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart)],
             requests: [request(from: Cast.ana, named: "Old")]
         ))
         #expect(people.name(of: .direct(Cast.ana.fingerprint)) == "Ana")
+        #expect(people.claimedName(of: .direct(Cast.ana.fingerprint)) == nil)
+    }
+
+    @Test func someoneWhoCallsThemselvesAContactsNameIsTitledByTheirFingerprint() {
+        let people = People(snapshot(
+            contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Mum"), dateAdded: testStart)],
+            requests: [request(from: Cast.cleo, named: "Mum")]
+        ))
+        let title = ConversationTitle.title(of: Conversation(with: Cast.cleo), people: people, group: nil)
+        #expect(title == Cast.cleo.fingerprint.formatted(.short))
     }
 
     // MARK: Titles
@@ -182,16 +193,23 @@ struct AdapterTests {
         #expect(InboxPolicy() == InboxPolicy(maximumPinnedCount: 3, hidesBlockedPeople: true))
     }
 
+    @Test func aPolicyKeepsItsNumbersSensibleWhenTheyreSetLater() {
+        var policy = InboxPolicy()
+        policy.maximumPinnedCount = -1
+        policy.searchDelay = .seconds(-2)
+        policy.maximumMessageResults = -5
+        #expect(policy.maximumPinnedCount == 0)
+        #expect(policy.searchDelay == .zero)
+        #expect(policy.maximumMessageResults == 0)
+        policy.maximumPinnedCount = 5
+        #expect(policy.maximumPinnedCount == 5)
+    }
+
     @Test func aRowIsUnreadWithMessagesOrAMark() {
         let id = chat.id
         #expect(!InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A")).isUnread)
         #expect(InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A", unreadCount: 2)).isUnread)
         #expect(InboxRow(id: id, summary: ThreadSummary(id: id.description, title: "A", isMarkedUnread: true)).isUnread)
         #expect(InboxRow(id: .group("g"), summary: ThreadSummary(id: "group:g", title: "G")).isGroup)
-    }
-
-    @Test func durationsBecomeSeconds() {
-        #expect(Duration.seconds(90).timeInterval == 90)
-        #expect(Duration.milliseconds(1_500).timeInterval == 1.5)
     }
 }

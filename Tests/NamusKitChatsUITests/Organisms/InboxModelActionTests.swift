@@ -92,11 +92,10 @@ struct InboxModelActionTests {
 
     // MARK: Mutes
 
-    @Test func aMuteUntilUnmutedIsKeptInTheStore() async throws {
+    @Test func aMuteIsKeptInTheStore() async throws {
         let (inbox, chats) = try await started()
         try await inbox.mute(chats[0].id)
         #expect(inbox.rows[0].summary.isMuted)
-        #expect(inbox.rows[0].muteEnd == nil)
         #expect(try await world.store.loadConversation(chats[0].id)?.isMuted == true)
 
         try await inbox.unmute(chats[0].id)
@@ -104,60 +103,17 @@ struct InboxModelActionTests {
         #expect(try await world.store.loadConversation(chats[0].id)?.isMuted == false)
     }
 
-    @Test func aMuteForAWhileEndsWhenTheClockGetsThere() async throws {
+    @Test func aMuteMadeElsewhereShowsAndOutlivesTheModel() async throws {
         let (inbox, chats) = try await started()
-        try await inbox.mute(chats[0].id, for: .seconds(8 * 3_600))
-        #expect(inbox.rows[0].muteEnd == testStart.addingTimeInterval(8 * 3_600))
-        await world.clock.waitForSleepers(count: 1)
-
-        world.clock.advance(by: .seconds(8 * 3_600 - 1))
-        #expect(inbox.rows[0].summary.isMuted)
-        world.clock.advance(by: .seconds(1))
-        await waitUntil { !inbox.rows[0].summary.isMuted }
-        #expect(inbox.rows[0].muteEnd == nil)
-        #expect(try await world.store.loadConversation(chats[0].id)?.isMuted == false)
-    }
-
-    @Test func theEarliestMuteEndsFirstAndTheNextIsWaitedFor() async throws {
-        let (inbox, chats) = try await started()
-        try await inbox.mute(chats[0].id, for: .seconds(600))
-        try await inbox.mute(chats[1].id, for: .seconds(60))
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(60))
-        await waitUntil { !(inbox.rows.first { $0.id == chats[1].id }?.summary.isMuted ?? true) }
-        #expect(inbox.rows.first { $0.id == chats[0].id }?.summary.isMuted == true)
-
-        await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(540))
-        await waitUntil { !(inbox.rows.first { $0.id == chats[0].id }?.summary.isMuted ?? true) }
-    }
-
-    @Test func aMuteThatEndedWhileTheAppWasClosedEndsAsItStarts() async throws {
-        let (inbox, chats) = try await started()
-        try await inbox.mute(chats[0].id, for: .seconds(3_600))
+        var muted = try #require(try await world.store.loadConversation(chats[1].id))
+        muted.isMuted = true
+        try await world.store.save(muted)
+        await waitUntil { inbox.rows.first { $0.id == chats[1].id }?.summary.isMuted == true }
         inbox.stop()
-        world.clock.advance(by: .seconds(7_200))
 
         let next = world.inbox()
         await next.start()
-        #expect(next.rows.first { $0.id == chats[0].id }?.summary.isMuted == false)
-        #expect(try await world.store.loadConversation(chats[0].id)?.isMuted == false)
-    }
-
-    @Test func aMuteOfNoTimeEndsAtOnce() async throws {
-        let (inbox, chats) = try await started()
-        try await inbox.mute(chats[0].id, for: .zero)
-        #expect(!inbox.rows[0].summary.isMuted)
-    }
-
-    @Test func unmutingForgetsTheEndSoAnOldTimerUnmutesNothing() async throws {
-        let (inbox, chats) = try await started()
-        try await inbox.mute(chats[0].id, for: .seconds(60))
-        try await inbox.unmute(chats[0].id)
-        try await inbox.mute(chats[0].id)
-        world.clock.advance(by: .seconds(120))
-        #expect(inbox.rows[0].summary.isMuted)
-        #expect(inbox.rows[0].muteEnd == nil)
+        #expect(next.rows.first { $0.id == chats[1].id }?.summary.isMuted == true)
     }
 
     // MARK: Archive
@@ -177,6 +133,41 @@ struct InboxModelActionTests {
         try await inbox.unarchive(chats[1].id)
         #expect(inbox.rows.first?.id == chats[1].id)
         #expect(inbox.rows.first?.summary.isPinned == false)
+    }
+
+    @Test func archivingElsewhereTakesThePinOffToo() async throws {
+        let (inbox, chats) = try await started()
+        try await inbox.pin(chats[1].id)
+        var archived = try #require(try await world.store.loadConversation(chats[1].id))
+        archived.isArchived = true
+        try await world.store.save(archived)
+        await waitUntil { !inbox.rows.contains { $0.id == chats[1].id } }
+
+        try await inbox.unarchive(chats[1].id)
+        #expect(inbox.rows.first { $0.id == chats[1].id }?.summary.isPinned == false)
+        #expect(try PreferenceFile.pins(in: world.files) == [])
+    }
+
+    @Test func anArchivedConversationIsntPinned() async throws {
+        let (inbox, chats) = try await started()
+        try await inbox.archive(chats[1].id)
+        try await inbox.pin(chats[1].id)
+        try await inbox.unarchive(chats[1].id)
+        #expect(inbox.rows.first { $0.id == chats[1].id }?.summary.isPinned == false)
+    }
+
+    @Test func pinsPastTheLimitOnceSomeoneIsUnblockedComeOffTheEarliestFirst() async throws {
+        let (inbox, chats) = try await started(policy: InboxPolicy(maximumPinnedCount: 2))
+        try await inbox.pin(chats[0].id)
+        try await world.contacts.block(Cast.ana.fingerprint)
+        await waitUntil { !inbox.rows.contains { $0.id == chats[0].id } }
+        try await inbox.pin(chats[1].id)
+        try await inbox.pin(chats[2].id)
+
+        try await world.contacts.unblock(Cast.ana.fingerprint)
+        await waitUntil { inbox.rows.contains { $0.id == chats[0].id } }
+        #expect(inbox.rows.filter(\.summary.isPinned).map(\.id) == [chats[2].id, chats[1].id])
+        #expect(try PreferenceFile.pins(in: world.files) == [chats[2].id, chats[1].id])
     }
 
     // MARK: Read and unread
@@ -204,6 +195,31 @@ struct InboxModelActionTests {
 
         try await inbox.markRead(chats[0].id)
         #expect(!inbox.rows.contains { $0.id == chats[0].id })
+    }
+
+    @Test func markingReadThroughTheMessengerSendsReadReceiptsAsItsPolicyAllows() async throws {
+        for sendsReadReceipts in [true, false] {
+            let world = try World()
+            let outbox = Outbox(transports: [], store: InMemoryFileStore())
+            let messenger = Messenger(
+                identity: Cast.user,
+                store: world.store,
+                outbox: outbox,
+                receiptPolicy: ReceiptPolicy(sendsReadReceipts: sendsReadReceipts),
+                log: world.log
+            )
+            let chat = try await world.direct(with: Cast.ana)
+            try await world.receive("Hello", in: chat, from: Cast.ana, at: 1)
+            let inbox = world.inbox(messenger: messenger)
+            await inbox.start()
+
+            try await inbox.markRead(chat.id)
+            #expect(try await world.store.unreadCount(in: chat.id) == 0)
+            let receipts = world.sink.entries.filter {
+                $0.category == "messaging" && $0.message.hasPrefix("Sent a read receipt for 1 messages")
+            }
+            #expect(receipts.count == (sendsReadReceipts ? 1 : 0))
+        }
     }
 
     @Test func markingAllReadReadsTheMainListButNotTheArchive() async throws {

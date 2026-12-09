@@ -6,7 +6,7 @@ import NamusKitTesting
 import Testing
 @testable import NamusKitChatsUI
 
-/// The person's pins, marks, mute ends and folders are kept in a file that's never written over before it's read.
+/// The person's pins, marks and folders are kept in a file that's never written over before it's read.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PreferencePersistenceTests {
@@ -48,9 +48,48 @@ struct PreferencePersistenceTests {
         #expect(try saved(in: files)?.pins == [cleo.id, ana.id])
     }
 
+    @Test func pinsMadeWhileTheFileCantBeReadJoinThoseItHoldsUpToTheLimitTheLatestFirst() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        let ben = try await world.direct(with: Cast.ben)
+        let cleo = try await world.direct(with: Cast.cleo)
+        let dev = try await world.direct(with: Cast.dev)
+        var before = InboxPreferences()
+        before.pin(ana.id)
+        before.pin(ben.id)
+        before.pin(cleo.id)
+        let files = FaultInjectingFileStore()
+        try files.save(before.encoded(), to: "inbox")
+
+        files.fail([.load], with: CoreError.deviceLocked)
+        let inbox = world.inbox(files: files)
+        await inbox.start()
+        try await inbox.pin(dev.id)
+        #expect(inbox.rows.filter(\.summary.isPinned).map(\.id) == [dev.id])
+
+        files.stopFailing()
+        try await inbox.markUnread(ana.id)
+        #expect(inbox.rows.filter(\.summary.isPinned).map(\.id) == [dev.id, cleo.id, ben.id])
+        #expect(try saved(in: files)?.pins == [dev.id, cleo.id, ben.id])
+    }
+
+    @Test func anActionAfterTheFileCanBeReadSavesEvenWhileAnEarlierReadIsUnderWay() async throws {
+        let ana = try await world.direct(with: Cast.ana)
+        let files = FaultInjectingFileStore()
+        files.fail([.load], with: CoreError.deviceLocked)
+        let inbox = world.inbox(files: files)
+        await inbox.start()
+        // A message makes the inbox read the file again, maybe while the action below asks for it.
+        try await world.receive("Locked", in: ana, from: Cast.ana, at: 1)
+        files.stopFailing()
+        try await inbox.pin(ana.id)
+        #expect(try saved(in: files)?.pins == [ana.id])
+        try await inbox.markUnread(ana.id)
+        #expect(try saved(in: files)?.unreadMarks == [ana.id])
+    }
+
     @Test func aFileANewerVersionWroteIsLeftAsItIs() async throws {
         let ana = try await world.direct(with: Cast.ana)
-        let newer = Data(#"{"version":99,"future":true}"#.utf8)
+        let newer = Data([99]) + Data(#"{"future":true}"#.utf8)
         let files = InMemoryFileStore()
         try files.save(newer, to: "inbox")
         let inbox = world.inbox(files: files)
@@ -63,7 +102,7 @@ struct PreferencePersistenceTests {
     @Test func aFileThatHoldsSomethingElseIsReplaced() async throws {
         let ana = try await world.direct(with: Cast.ana)
         let files = InMemoryFileStore()
-        try files.save(Data("garbage".utf8), to: "inbox")
+        try files.save(Data([1]) + Data("garbage".utf8), to: "inbox")
         let inbox = world.inbox(files: files)
         await inbox.start()
         try await inbox.pin(ana.id)
@@ -126,6 +165,11 @@ struct PreferencePersistenceTests {
         await inbox.start()
         try await inbox.pin(ana.id)
         try await inbox.createFolder(named: "Family", with: [ana.id])
+        inbox.setDraft("Half written", for: ana.id)
+        inbox.setPresence(.composing(.text), for: ana.id)
+        inbox.selection = ana.id
+        inbox.searchText = String(inbox.rows[0].summary.title.prefix(4))
+        #expect(!inbox.searchResults.isEmpty)
 
         var registry = Registry()
         inbox.register(into: &registry)
@@ -135,6 +179,12 @@ struct PreferencePersistenceTests {
         #expect(try world.files.load("inbox") == nil)
         #expect(inbox.folders.isEmpty)
         #expect(inbox.rows.first?.summary.isPinned == false)
+        #expect(inbox.rows.first?.summary.draft == nil)
+        #expect(inbox.rows.first?.summary.presence == .hidden)
+        #expect(inbox.selection == nil)
+        #expect(inbox.searchText.isEmpty)
+        #expect(inbox.searchResults.isEmpty)
+        #expect(!inbox.isSearchingMessages)
 
         try await inbox.markUnread(ana.id)
         #expect(try saved(in: world.files)?.pins == [])
