@@ -18,11 +18,18 @@
 ///
 /// Products that last, such as subscriptions and feature unlocks, need nothing here: they appear in and leave
 /// ``Entitlements`` by themselves.
+///
+/// Events follow a purchase's state: it's granted, then may be revoked, and granted again if the marketplace reverses
+/// the refund. Each change comes once while the purchase center lives, but can come again after a crash, so record
+/// per purchase whether the app has given what it bought, and act only on a change: give on ``purchased(_:)`` what
+/// isn't given yet, and take back on ``revoked(_:)`` only what was given.
 public enum PurchaseEvent: Sendable, Hashable {
-    /// The person bought something, or a subscription renewed: give them what it bought.
+    /// The person bought something, a subscription renewed, or the marketplace reversed a refund: give them what it
+    /// bought.
     case purchased(Purchase)
     /// The marketplace refunded or revoked a purchase, as ``Purchase/revocationDate`` says: take back what it bought,
-    /// if the app gave it. A revocation of a purchase the app never delivered can be ignored.
+    /// if the app gave it, or the share ``Purchase/revocationPercentage`` gives when only part was refunded. A
+    /// revocation of a purchase the app never delivered can be ignored.
     case revoked(Purchase)
 
     /// The purchase the event is about.

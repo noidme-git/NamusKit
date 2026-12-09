@@ -86,6 +86,7 @@ extension Purchase {
             purchaseDate: transaction.purchaseDate,
             expirationDate: transaction.expirationDate,
             revocationDate: transaction.revocationDate,
+            revocationPercentage: transaction.revocationPercentage,
             isUpgraded: transaction.isUpgraded,
             ownership: transaction.ownershipType == .familyShared ? .familyShared : .purchased,
             quantity: transaction.purchasedQuantity,

@@ -29,12 +29,13 @@ import NamusKitCore
 /// - **Only verified purchases grant.** A purchase whose signature didn't verify is never handled, finished or
 ///   counted in ``entitlements``; it's logged and left for the marketplace to report again.
 /// - **Handled, then finished.** Each verified purchase goes to the `handle` closure as a ``PurchaseEvent`` before
-///   the marketplace is told it's finished: ``PurchaseEvent/purchased(_:)`` when bought or renewed, and
-///   ``PurchaseEvent/revoked(_:)`` when refunded or revoked. When `handle` throws, the purchase stays unfinished and
-///   is handled again at the next ``start()`` or ``restore()``, or when the marketplace reports it again, even if
-///   that comes while the failing attempt is still running. Once `handle` succeeds, the event isn't sent again while
-///   this object lives, even when the marketplace reports the purchase twice at once; over the app's life it can go
-///   again, as after a crash between handling and finishing it, so key what `handle` does by ``Purchase/id``.
+///   the marketplace is told it's finished: ``PurchaseEvent/purchased(_:)`` when bought or renewed, or when the
+///   marketplace reverses a refund, and ``PurchaseEvent/revoked(_:)`` when refunded or revoked. When `handle` throws,
+///   the purchase stays unfinished and is handled again at the next ``start()`` or ``restore()``, or when the
+///   marketplace reports it again, even if that comes while the failing attempt is still running. Once `handle`
+///   succeeds, the same state of a purchase isn't sent again while this object lives, even when the marketplace
+///   reports it twice at once; over the app's life it can go again, as after a crash between handling and finishing
+///   it, so key what `handle` does by ``Purchase/id``.
 /// - **Listening starts once.** ``start()`` listens for purchases that arrive outside a call to
 ///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device; calling it again does
 ///   nothing until ``stop()``.
@@ -68,10 +69,11 @@ public actor PurchaseCenter {
     private var subscribers: [Int: AsyncStream<Entitlements>.Continuation] = [:]
     private var subscriberCount = 0
 
-    /// Events being handled now, which a second report of the same purchase waits for, and those handled and
-    /// finished since this object was made, which are skipped.
-    private var handling: [EventKey: Task<Void, Never>] = [:]
-    private var handled: Set<EventKey> = []
+    /// The purchases being handled now, which a later report of the same purchase waits for, and whether the last
+    /// event of each purchase handled and finished since this object was made was a revocation: a report that
+    /// doesn't change that is skipped.
+    private var handling: [UInt64: Task<Void, Never>] = [:]
+    private var handledRevocations: [UInt64: Bool] = [:]
 
     /// Creates a purchase center. Nothing happens until ``start()``.
     ///
@@ -234,32 +236,37 @@ public actor PurchaseCenter {
         }
     }
 
-    /// Sends a verified purchase's event to `handle`, then finishes it. A purchase whose event is being handled now
-    /// waits for that to end, and tries again when it ended unhandled; one whose event was already handled is
-    /// skipped.
+    /// Sends a verified purchase's event to `handle`, then finishes it. A purchase being handled now waits for that
+    /// to end, and tries again when it ended unhandled; one whose state was already handled is skipped, so a refund
+    /// and its reversal each go once.
     private func handleAndFinish(_ purchase: Purchase) async {
-        let key = EventKey(purchase)
+        let isRevocation = purchase.revocationDate != nil
         // An attempt that fails leaves the event for the next report, and this report may be that one: a restore
-        // that arrives while `handle` is throwing must not end without its own attempt.
-        while let running = handling[key] {
+        // that arrives while `handle` is throwing must not end without its own attempt. Reports of one purchase are
+        // handled one at a time, so its refund never overtakes its purchase.
+        while let running = handling[purchase.id] {
             log.debug("Purchase \(redacted: purchase.id) is being handled already: waiting for that")
             await running.value
         }
-        guard !handled.contains(key) else {
+        let lastHandled = handledRevocations[purchase.id]
+        guard lastHandled != isRevocation else {
             log.debug("Purchase \(redacted: purchase.id) was handled already: skipped")
             return
         }
+        if lastHandled == true {
+            log.info("The refund of purchase \(redacted: purchase.id) was reversed")
+        }
         // A task of its own, so a second report of the purchase can wait for it, and a caller's cancellation can't
         // stop it between handling and finishing.
-        let running = Task { await self.runHandling(purchase, key: key) }
-        handling[key] = running
+        let running = Task { await self.runHandling(purchase) }
+        handling[purchase.id] = running
         await running.value
     }
 
     /// Handles and finishes one event, then clears its entry in `handling` before the task ends, so whoever waited
     /// for it finds either the event handled or nothing running, never an attempt that has already ended.
-    private func runHandling(_ purchase: Purchase, key: EventKey) async {
-        defer { handling[key] = nil }
+    private func runHandling(_ purchase: Purchase) async {
+        defer { handling[purchase.id] = nil }
         if let event = PurchaseEvent(purchase) {
             do {
                 try await handle(event)
@@ -272,7 +279,7 @@ public actor PurchaseCenter {
             log.debug("Purchase \(redacted: purchase.id) was upgraded: nothing to handle")
         }
         await marketplace.finish(purchase)
-        handled.insert(key)
+        handledRevocations[purchase.id] = purchase.revocationDate != nil
         log.info("Finished purchase \(redacted: purchase.id)")
     }
 }
@@ -377,16 +384,5 @@ extension PurchaseCenter {
     private func removeSubscriber(_ id: Int) {
         subscribers[id] = nil
         log.debug("A stream of entitlements ended: \(subscribers.count) open")
-    }
-}
-
-/// Which event of which purchase: a purchase's grant and its later revocation are handled once each.
-private struct EventKey: Hashable {
-    let purchaseID: UInt64
-    let isRevocation: Bool
-
-    init(_ purchase: Purchase) {
-        purchaseID = purchase.id
-        isRevocation = purchase.revocationDate != nil
     }
 }

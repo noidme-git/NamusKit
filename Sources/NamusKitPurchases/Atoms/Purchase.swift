@@ -66,8 +66,13 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     /// When an auto-renewable subscription's period ends; nil for other products, including non-renewing
     /// subscriptions, whose length the app decides.
     public var expirationDate: Date?
-    /// When the marketplace refunded or revoked it; nil while it stands.
+    /// When the marketplace refunded or revoked it; nil while it stands, and again after the marketplace reverses a
+    /// refund.
     public var revocationDate: Date?
+    /// How much of the purchase the marketplace refunded, as a percentage from 0 to 100: 100 for a full refund, or
+    /// about 33.3 when one of three bought at once was refunded. Nil while the purchase stands, and for a revocation
+    /// that isn't a refund, such as a purchase no longer shared by family, which takes back all of it.
+    public var revocationPercentage: Decimal?
     /// Whether the person moved to a higher subscription in the same group, which replaces this one.
     public var isUpgraded: Bool
     /// Who owns it.
@@ -93,6 +98,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     ///   - purchaseDate: When the marketplace charged for it.
     ///   - expirationDate: When a subscription period ends.
     ///   - revocationDate: When it was refunded or revoked.
+    ///   - revocationPercentage: How much of it was refunded, from 0 to 100.
     ///   - isUpgraded: Whether a higher subscription in the same group replaced it.
     ///   - ownership: Who owns it.
     ///   - quantity: How many were bought at once.
@@ -108,6 +114,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         purchaseDate: Date,
         expirationDate: Date? = nil,
         revocationDate: Date? = nil,
+        revocationPercentage: Decimal? = nil,
         isUpgraded: Bool = false,
         ownership: Ownership = .purchased,
         quantity: Int = 1,
@@ -123,6 +130,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         self.purchaseDate = purchaseDate
         self.expirationDate = expirationDate
         self.revocationDate = revocationDate
+        self.revocationPercentage = revocationPercentage
         self.isUpgraded = isUpgraded
         self.ownership = ownership
         self.quantity = quantity
