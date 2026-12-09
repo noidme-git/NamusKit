@@ -329,6 +329,35 @@
         }
       }
     },
+    "Actions available" : {
+      "comment" : "VoiceOver's hint on a control people press and hold: what holding does is offered among its actions, which VoiceOver lists when you swipe up or down, since a double tap doesn't act.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions available"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कार्रवाइयाँ उपलब्ध हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "செயல்கள் உள்ளன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చర్యలు అందుబాటులో ఉన్నాయి"
+          }
+        }
+      }
+    },
     "Close" : {
       "comment" : "The spoken name of the X button that closes a banner.",
       "localizations" : {
@@ -354,35 +383,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "మూసివేయి"
-          }
-        }
-      }
-    },
-    "Confirm" : {
-      "comment" : "The name of an accessibility action, offered by VoiceOver and Voice Control, that does what pressing and holding the control does.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirm"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पुष्टि करें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "உறுதிசெய்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "నిర్ధారించు"
           }
         }
       }

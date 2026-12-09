@@ -116,7 +116,7 @@ status or a price of zero, are in its String Catalog, in English, Hindi, Tamil a
 badge's words for the kit's kinds, such as "Photo verified", and its hint, "Shows what was checked", and what
 VoiceOver hears of placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progress ring that can't
 say how far it's gone, "In progress", and the actions offered in place of gestures: "Move to top left" and the other
-corners, and "Confirm". To add a language, add it to every word in
+corners, and the hint on a control people press and hold, "Actions available". To add a language, add it to every word in
 `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages.
 
 ### Keeping views still
@@ -271,7 +271,7 @@ ends with what it's made of and what uses it.
 - ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``
 - ``SwiftUI/View/snapsToCorners(allowed:corner:)``
 - ``ScreenCorner``
-- ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text?,_)``
+- ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text,_)``
 - ``ActionSource``
 
 ### Atoms: layout and overlays

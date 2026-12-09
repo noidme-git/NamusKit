@@ -63,7 +63,7 @@ struct GestureSampleView: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: "Send alert"))
-                .holdAction(duration: .seconds(2), progress: .constant(0.3)) { _ in }
+                .holdAction(duration: .seconds(2), progress: .constant(0.3), label: Text(verbatim: "Send alert")) { _ in }
         }
     }
 
