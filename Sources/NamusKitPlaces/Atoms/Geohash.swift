@@ -169,15 +169,17 @@ public struct Geohash: Sendable, Hashable, RawRepresentable, Codable {
 
     /// The edges of a geohash cell, in degrees. A cell holds its south and west edges, and its north and east edges
     /// only on the North Pole and the 180th meridian.
+    ///
+    /// Only a geohash makes its bounds, so the edges are always a cell's, and its ``center`` always a valid coordinate.
     public struct Bounds: Sendable, Hashable {
         /// The latitude of the southern edge.
-        public var south: Double
+        public let south: Double
         /// The latitude of the northern edge.
-        public var north: Double
+        public let north: Double
         /// The longitude of the western edge.
-        public var west: Double
+        public let west: Double
         /// The longitude of the eastern edge.
-        public var east: Double
+        public let east: Double
 
         /// The middle of the cell.
         public var center: Coordinate {

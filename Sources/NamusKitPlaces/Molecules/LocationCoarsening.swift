@@ -5,7 +5,9 @@ extension Location {
     ///
     /// A coarse precision snaps the coordinate to the centre of its geohash cell
     /// (``LocationPrecision/geohashLength``), so every location in the cell gives the same coordinate, and widens the
-    /// accuracy to cover the whole cell, so the location still says honestly how far off it may be. The date stays.
+    /// accuracy to cover the whole cell, so the location still says honestly how far off it may be. A measured accuracy
+    /// wider than the cell is rounded up to the cell's doubled as often as it takes, so the accuracy shows only how
+    /// many times wider than the cell it was, never the device's own measure. The date stays.
     /// ``LocationPrecision/exact`` gives the location as it is.
     ///
     /// Coarsen a location before it leaves the device: someone who gets many coarse locations of a person who stays
@@ -26,7 +28,21 @@ extension Location {
             center.distance(to: Coordinate(checkedLatitude: bounds.south, longitude: bounds.east))
         )
         let cellAccuracy = halfDiagonal * (1 + 2 * margin)
-        self.init(coordinate: center, accuracy: max(location.accuracy, cellAccuracy), date: location.date)
+        self.init(
+            coordinate: center,
+            accuracy: Self.accuracy(covering: location.accuracy, inStepsOf: cellAccuracy),
+            date: location.date
+        )
+    }
+
+    /// The smallest of `step`, twice `step`, four times `step` and so on that is at least `measured`: a coarse
+    /// accuracy that takes only a few values, whatever the device measured.
+    static func accuracy(covering measured: Distance, inStepsOf step: Distance) -> Distance {
+        var accuracy = step
+        while accuracy < measured {
+            accuracy = accuracy * 2
+        }
+        return accuracy
     }
 }
 

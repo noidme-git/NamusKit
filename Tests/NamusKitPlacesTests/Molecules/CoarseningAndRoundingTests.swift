@@ -48,10 +48,23 @@ struct CoarseningAndRoundingTests {
         #expect(coordinates == [cell.center])
     }
 
-    @Test("A rough location keeps its own accuracy when it's wider than the cell")
-    func roughKeepsItsAccuracy() {
-        let rough = location(Places.square, accuracy: 9_000, at: testStartDate)
-        #expect(rough.coarsened(to: .neighborhood).accuracy == .meters(9_000))
+    @Test("A rough location's accuracy is rounded up to the cell's, doubled, never kept as measured")
+    func roughAccuracyIsRoundedUp() {
+        let cellAccuracy = location(Places.square, accuracy: 1, at: testStartDate).coarsened(to: .neighborhood).accuracy
+        let rough = location(Places.square, accuracy: 6_123.4, at: testStartDate).coarsened(to: .neighborhood)
+        let rougher = location(Places.square, accuracy: 7_000, at: testStartDate).coarsened(to: .neighborhood)
+        #expect(rough.accuracy == rougher.accuracy)
+        #expect(rough.accuracy >= .meters(7_000))
+        #expect(rough.accuracy != .meters(6_123.4))
+        let steps = (0..<12).map { cellAccuracy * Double(1 << $0) }
+        #expect(steps.contains(rough.accuracy))
+    }
+
+    @Test("A coarse accuracy is the step doubled until it covers the measured one", arguments: [
+        (0.0, 100.0), (100, 100), (100.5, 200), (399, 400), (401, 800)
+    ])
+    func accuracySteps(measured: Double, expected: Double) {
+        #expect(Location.accuracy(covering: .meters(measured), inStepsOf: .meters(100)) == .meters(expected))
     }
 
     @Test("Near the edge of the cell shared last, a share stays in that cell; well past it, it moves on")

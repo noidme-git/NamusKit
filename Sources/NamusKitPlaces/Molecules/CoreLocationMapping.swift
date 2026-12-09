@@ -28,9 +28,10 @@ extension LocationAuthorization {
 }
 
 extension Location {
-    /// A location from Core Location's, or nil for one Core Location marks invalid.
+    /// A location from Core Location's, or nil for one that isn't valid: a negative accuracy, which is how Core
+    /// Location marks an invalid location, one that isn't finite, or a coordinate out of range.
     init?(systemLocation location: CLLocation) {
-        guard location.horizontalAccuracy >= 0,
+        guard Location.isAccuracy(.meters(location.horizontalAccuracy)),
               let coordinate = Coordinate(
                   latitude: location.coordinate.latitude,
                   longitude: location.coordinate.longitude

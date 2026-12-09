@@ -10,8 +10,8 @@ public struct Location: Sendable, Hashable, Codable {
     /// Where the device was.
     public var coordinate: Coordinate
     /// How far the device may have been from ``coordinate``: the radius of the circle around it that the device was
-    /// in, as the system reports it. Never negative.
-    public var accuracy: Distance
+    /// in, as the system reports it. Always finite and never negative: it's set only where it's checked.
+    public private(set) var accuracy: Distance
     /// When the device was there.
     public var date: Date
 
