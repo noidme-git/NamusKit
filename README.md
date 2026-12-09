@@ -58,6 +58,15 @@ Kits ready on `main`:
   challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
   deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages.
+- **NamusKitMesh** (Network): a Bluetooth LE mesh: nearby devices link in both roles at once, announce their public
+  identity from the Identity kit with a little data of the app's own, and relay packets for each other until a hop
+  limit runs out, so a message reaches devices out of range of its sender. Announces and messages are signed and
+  count only once checked; peer IDs change on a timer and anyone can check them; a peer is a neighbour only once it
+  signs a challenge on its link; packets longer than a link's datagrams are split and joined; each link has its own
+  write queue (announces, then the device's own messages, then relays); and peers, seen packets and waiting relays
+  are bounded and shared fairly between links, so a flooding device can't take all the room. An in-memory radio
+  simulates many devices in tests. It doesn't keep, acknowledge or encrypt messages: pair it with an outbox and seal
+  private payloads to their recipient.
 - **NamusKitSync** (Network): an outbox that sends each item once over transports tried in order, retries with
   backoff until one accepts it, follows delivery and read receipts through typed delivery states, sends urgent items
   first, picks up after a relaunch from a Core file store, and a filter that drops items received twice.
