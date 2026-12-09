@@ -40,6 +40,23 @@ public enum SearchError: Error, Equatable, Sendable {
     case unexpected(domain: String, code: Int)
 }
 
+extension SearchError: LoggableError {
+    /// The case, and for an error the kit doesn't recognise, its domain and code. Never a path.
+    public var logDescription: String {
+        switch self {
+        case .deviceLocked: "SearchError.deviceLocked"
+        case .permissionDenied: "SearchError.permissionDenied"
+        case .outOfSpace: "SearchError.outOfSpace"
+        case .busy: "SearchError.busy"
+        case .unreadableIndex: "SearchError.unreadableIndex"
+        case .notAnIndex: "SearchError.notAnIndex"
+        case .cancelled: "SearchError.cancelled"
+        case .invalidPath: "SearchError.invalidPath"
+        case .unexpected(let domain, let code): "SearchError.unexpected \(domain) \(code)"
+        }
+    }
+}
+
 extension SearchError {
     /// The domain of the errors SQLite reports itself.
     static let sqliteDomain = "SQLite"

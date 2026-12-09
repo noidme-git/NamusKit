@@ -46,7 +46,7 @@ import NamusKitNotifications
 let settings = UserDefaultsKeyValueStore(suiteName: "group.com.example.app")!
 let files = DiskFileStore(directory: appGroupURL, protection: .completeUntilFirstUserAuthentication)
 let mutes = MuteList(store: files)
-let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
+let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), mutes: mutes, log: log)
 ```
 
 ### Set the categories, then ask for permission

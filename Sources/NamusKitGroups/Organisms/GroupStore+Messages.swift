@@ -15,19 +15,26 @@ extension GroupStore {
     ///   held by you: apply ``Change/Edit/rotateKey``, deliver what it returns, and seal again; and
     ///   ``GroupsError/unsupportedVersion`` while the group's history holds a critical change a newer version made.
     public func seal(_ content: Data, in id: GroupID) throws -> Data {
-        guard var group = try held(id) else { throw GroupsError.groupNotFound }
-        guard group.fold.roster.memberIDs.contains(identity.fingerprint) else { throw GroupsError.notAMember }
-        guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
-        let sealingKey = group.sealingKey()
-        cache[id] = group
-        guard let sealingKey else { throw GroupsError.keyRotationNeeded }
-        return try MessageFormat.seal(
-            content,
-            groupID: id,
-            epoch: sealingKey.rotation.epoch,
-            key: sealingKey.key,
-            signedBy: identity
-        )
+        do {
+            guard var group = try held(id) else { throw GroupsError.groupNotFound }
+            guard group.fold.roster.memberIDs.contains(identity.fingerprint) else { throw GroupsError.notAMember }
+            guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
+            let sealingKey = group.sealingKey()
+            cache[id] = group
+            guard let sealingKey else { throw GroupsError.keyRotationNeeded }
+            let sealed = try MessageFormat.seal(
+                content,
+                groupID: id,
+                epoch: sealingKey.rotation.epoch,
+                key: sealingKey.key,
+                signedBy: identity
+            )
+            log.debug("Sealed a message in group \(redacted: id) at epoch \(sealingKey.rotation.epoch)")
+            return sealed
+        } catch {
+            log.write("Couldn't seal a message in group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// Opens a message of one of the store's groups, and checks who sent it.
@@ -43,7 +50,24 @@ extension GroupStore {
     ///   and hold no key for it; ``GroupsError/unknownEpoch`` if its key may still come; and
     ///   ``GroupsError/epochTooOld`` if it never will.
     public func open(_ data: Data) throws -> GroupMessage {
-        let header = try MessageFormat.header(of: data)
+        let header: MessageFormat.Header
+        do {
+            header = try MessageFormat.header(of: data)
+        } catch {
+            log.warning("Turned away a message that didn't parse: \(error)")
+            throw error
+        }
+        do {
+            return try open(data, header: header)
+        } catch {
+            let group = header.groupID
+            log.write("Couldn't open a message in group \(redacted: group): \(error)", at: Self.level(of: error))
+            throw error
+        }
+    }
+
+    /// Opens a message whose header parsed.
+    private func open(_ data: Data, header: MessageFormat.Header) throws -> GroupMessage {
         guard var group = try held(header.groupID) else { throw GroupsError.groupNotFound }
         defer { cache[header.groupID] = group }
         if let held = group.key(withID: header.keyID, at: header.epoch) {
@@ -53,6 +77,7 @@ extension GroupStore {
                   group.recipients(of: held.rotation.id).contains(opened.sender) else {
                 throw GroupsError.authenticationFailed
             }
+            log.debug("Opened a message in group \(redacted: header.groupID) at epoch \(header.epoch)")
             return GroupMessage(groupID: header.groupID, epoch: header.epoch, sender: sender, content: opened.content)
         }
         if group.keyRing.hasDropped(header.keyID) {
