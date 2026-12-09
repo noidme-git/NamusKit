@@ -8,7 +8,8 @@ An app describes itself in a ``Brand``: an accent colour, its status colours, ne
 type. A ``Theme`` works out the rest: a palette for light and dark, at standard and increased contrast, in which every
 text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A colour that already reads is kept
 exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
-from palettes drawn by hand instead, with ``Theme/init(typography:palette:)``, and checks them with
+from palettes drawn by hand instead, with
+``Theme/init(typography:surfaces:corners:borders:elevation:density:motion:haptics:palette:)``, and checks them with
 ``Theme/contrastFailures()``.
 
 A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque

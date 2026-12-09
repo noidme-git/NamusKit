@@ -19,6 +19,9 @@ import SwiftUI
 ///
 /// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
 /// label, as in `Toggle(isOn: $isOn) { ListRow("Wi-Fi") }`.
+///
+/// The row draws no surface of its own, so it takes the look of what it sits in: a `List`'s rows, or a section of
+/// rows that the section draws on `.surface(.card)`.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?

@@ -45,7 +45,7 @@ it provides doubles for, and nothing imports Testing except test targets.
 | 19 | NamusKitSafety | Domain | SOS, check-ins, reminders | 4 |
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
-| 22 | NamusKitUI | Design | the design system: tokens, themes and brands, Liquid Glass surfaces, atoms, molecules, organisms | 1 |
+| 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
 | 23 | NamusKitChatUI | Screens | a conversation screen's parts: bubbles, composer, reactions, replies | 5 |
 | 24 | NamusKitChatsUI | Screens | an inbox list: rows, filters, search | 5 |
 | 25 | NamusKitCallsUI | Screens | call screens and the call bar | 5 |

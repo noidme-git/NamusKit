@@ -24,6 +24,12 @@ extension View {
 }
 
 /// Hands a log down to the views below, behind one reference for the life of the modifier.
+///
+/// Its `body` puts the newest log in the reference: the kit's one write during a view update, and a sanctioned one.
+/// `Log` can't be compared, since it holds its clock as a closure, so no `onChange` can see a new log arrive, and
+/// the write is a single store into a reference that only actions, `onChange`, `onAppear` and `onDisappear` read
+/// later: it changes nothing a view draws and logs nothing. `@State` makes a throwaway reference each time the
+/// modifier is made; SwiftUI keeps the first, and the rest are a small allocation each.
 private struct LogModifier: ViewModifier {
     let log: Log
 
