@@ -48,11 +48,13 @@ public struct UserDefaultsKeyValueStore: KeyValueStore {
 
     /// The data saved under `key`, or nil when there's none, or when what's there isn't data.
     public func load(_ key: String) -> Data? {
-        if let data = defaults.data(forKey: key) {
+        // One lookup, which also tells the log whether a value that isn't data is there.
+        let value = defaults.object(forKey: key)
+        if let data = value as? Data {
             log.debug("Loaded \(data.count) bytes under \(redacted: key)")
             return data
         }
-        if defaults.object(forKey: key) != nil {
+        if value != nil {
             log.warning("The value under \(redacted: key) isn't data: reading it as none")
         } else {
             log.debug("Nothing under \(redacted: key)")
@@ -69,7 +71,8 @@ public struct UserDefaultsKeyValueStore: KeyValueStore {
     /// Removes the value saved under `key`. Does nothing when there's none.
     public func remove(_ key: String) {
         defaults.removeObject(forKey: key)
-        log.debug("Removed the value under \(redacted: key)")
+        // The defaults don't say whether a value was there, and a lookup only to tell the log isn't worth its cost.
+        log.debug("Removed any value under \(redacted: key)")
     }
 
     /// Removes every value in the suite or, for the standard defaults, every value the app saved in its own domain.

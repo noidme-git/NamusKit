@@ -273,7 +273,7 @@ struct LogCoverageTests {
         let category = "core.user-defaults"
         expectEntry(.debug, category, "Saved 5 bytes under \(token("alice-theme"))")
         expectEntry(.debug, category, "Loaded 5 bytes under \(token("alice-theme"))")
-        expectEntry(.debug, category, "Removed the value under \(token("alice-theme"))")
+        expectEntry(.debug, category, "Removed any value under \(token("alice-theme"))")
         expectEntry(.debug, category, "Nothing under \(token("alice-theme"))")
         expectEntry(.warning, category, "The value under \(token("alice-note")) isn't data: reading it as none")
         expectEntry(.info, category, "Removed every value in the suite")
