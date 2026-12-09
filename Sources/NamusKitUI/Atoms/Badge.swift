@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
 /// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. The badge is drawn in its
-/// tone's fill, or in neutral colours where `badgeProminence` is decreased (for example, a muted conversation).
+/// tone's fill, or in neutral colours where `badgeProminence` is decreased (for example, a muted conversation). Its
+/// words stay on one line, and wrap at the accessibility text sizes rather than being cut short.
 ///
 /// ```swift
 /// Badge(count: unread)
@@ -161,7 +162,7 @@ public struct Badge: View {
         let isMuted = prominence == .decreased
         return text
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
-            .lineLimit(1)
+            .lineLimit(theme.labelLineLimit)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
             .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
             .frame(minWidth: minimumSide, minHeight: minimumSide)

@@ -26,7 +26,7 @@ import SwiftUI
 /// Don't use it for a count: that's a ``Badge``.
 ///
 /// - Made of: a shape in the theme's small-control corners, filled or ringed in the palette's colours, with a number or
-///   a symbol.
+///   an ``Icon`` in the colour that reads on it.
 /// - Used by: an app's step bars and timelines, with ``StepConnector``.
 public struct StepMarker: View {
     private let status: ProgressStep.Status
@@ -55,7 +55,7 @@ public struct StepMarker: View {
         StepMarkerContent(mark: look.mark)
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(StepMarkerMetrics.minimumNumberScale)
             .foregroundStyle(look.content)
             .frame(width: diameter, height: diameter)
             .background(look.fill ?? .clear, in: shape)
@@ -78,6 +78,8 @@ enum StepMarkerMetrics {
     static let diameter: CGFloat = 24
     /// How far a marker grows with Dynamic Type: with the text, up to twice its size, as indicator dots do.
     static let growth = DynamicTypeGrowth.twice
+    /// How far a number shrinks to fit the marker before it's cut: to half its size, room for three digits.
+    static let minimumNumberScale: CGFloat = 0.5
 
     /// The diameter while text is drawn at `textScale` times its default size, in whole points.
     static func diameter(textScale: CGFloat) -> CGFloat {
@@ -87,6 +89,16 @@ enum StepMarkerMetrics {
 
 /// What a step marker shows inside its shape.
 enum StepMarkerMark: Hashable {
+    /// The SF Symbol of a mark that's a symbol: a dot, a checkmark or an exclamation mark; nil for a number or nothing.
+    var systemImage: String? {
+        switch self {
+        case .dot: "circle.fill"
+        case .checkmark: "checkmark"
+        case .exclamationMark: "exclamationmark"
+        case .number, .none: nil
+        }
+    }
+
     /// The step's number: an upcoming or current step with one.
     case number(Int)
     /// A dot: the current step without a number.
@@ -144,18 +156,11 @@ private struct StepMarkerContent: View {
     let mark: StepMarkerMark
 
     var body: some View {
-        switch mark {
-        case .number(let number):
+        if case .number(let number) = mark {
             Text(number, format: .number)
-        case .dot:
-            Image(systemName: "circle.fill")
-                .imageScale(.small)
-        case .checkmark:
-            Image(systemName: "checkmark")
-        case .exclamationMark:
-            Image(systemName: "exclamationmark")
-        case .none:
-            EmptyView()
+        } else if let symbol = mark.systemImage {
+            Icon(systemImage: symbol, coloring: .inherited)
+                .imageScale(mark == .dot ? .small : .medium)
         }
     }
 }

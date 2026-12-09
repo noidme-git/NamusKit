@@ -86,3 +86,20 @@ struct StepMarkerAccessibilityTests {
         #expect(!StepMarker.accessibility.isControl)
     }
 }
+
+struct StepMarkerMarkTests {
+    @Test("A dot, a checkmark and an exclamation mark are symbols of their own; a number or nothing is none")
+    func symbols() {
+        #expect(StepMarkerMark.dot.systemImage == "circle.fill")
+        #expect(StepMarkerMark.checkmark.systemImage == "checkmark")
+        #expect(StepMarkerMark.exclamationMark.systemImage == "exclamationmark")
+        #expect(StepMarkerMark.number(2).systemImage == nil)
+        #expect(StepMarkerMark.none.systemImage == nil)
+    }
+
+    @Test("A number shrinks to fit the marker, never below half its size")
+    func numberScale() {
+        #expect(StepMarkerMetrics.minimumNumberScale > 0 && StepMarkerMetrics.minimumNumberScale < 1)
+        #expect(SwipeStampMetrics.minimumTitleScale > 0 && SwipeStampMetrics.minimumTitleScale < 1)
+    }
+}

@@ -69,7 +69,7 @@ public struct SwipeStamp: View {
         title
             .font(theme.typography.font(.title).weight(.heavy))
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(SwipeStampMetrics.minimumTitleScale)
             .padding(.horizontal, padding.horizontal)
             .padding(.vertical, padding.vertical)
             .overlay(
@@ -87,6 +87,13 @@ public struct SwipeStamp: View {
     nonisolated static func opacity(for progress: Double) -> Double {
         progress.isNaN ? 0 : min(max(progress, 0), 1)
     }
+}
+
+/// A swipe stamp's sizes besides the theme's.
+enum SwipeStampMetrics {
+    /// How far the word shrinks to fit the card before it's cut: to half its size, so a long word in another
+    /// language still shows whole.
+    static let minimumTitleScale: CGFloat = 0.5
 }
 
 #Preview("Swipe stamp") {

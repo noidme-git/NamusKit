@@ -273,7 +273,7 @@ private struct IconButtonChrome: View {
         )
         let shape = theme.corners.squareControl
         let symbol = configuration.label
-            .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
+            .font(theme.typography.font(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
         switch style.kind {
         case .floating(let backdrop, let tint):

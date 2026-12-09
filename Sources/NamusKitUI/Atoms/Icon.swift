@@ -17,8 +17,9 @@ import SwiftUI
 /// Don't make it a button: an action is an ``IconButton``, which names itself to VoiceOver.
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
-/// - Used by: ``Chip``, ``SymbolToggleStyle``, ``Banner``, ``EmptyState``, `concealed(_:label:)`, and an app's rows and
-///   marks.
+/// - Used by: ``Chip``, ``SymbolToggleStyle``, ``VerificationBadge``, ``SelectionMark``, ``StepMarker``,
+///   ``CountdownText``, `fieldSurface(isFocused:isInvalid:)`, ``Banner``, ``EmptyState``, `concealed(_:label:)`, and an
+///   app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {

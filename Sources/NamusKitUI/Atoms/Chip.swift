@@ -327,7 +327,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
             accessory
         }
         .font(theme.typography.font(.subheadline).weight(.medium))
-        .lineLimit(theme.stacksContent ? nil : 1)
+        .lineLimit(theme.labelLineLimit)
         .padding(.horizontal, padding.horizontal)
         .padding(.vertical, padding.vertical)
         .surface(look.request)

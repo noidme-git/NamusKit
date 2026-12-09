@@ -145,6 +145,12 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.usesAccessibilityTextSize
     }
 
+    /// The lines a short label, such as a chip's or a badge's, may take: one, so labels line up, or, at accessibility
+    /// text sizes, as many as its words need, so none is cut short.
+    var labelLineLimit: Int? {
+        stacksContent ? nil : 1
+    }
+
     /// Whether a state shown by colour should show another way too, because Differentiate Without Color is on. The
     /// theme's edges answer it themselves (``borders``); a view that marks a state with a symbol asks here.
     var differentiatesWithoutColor: Bool {

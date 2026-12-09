@@ -26,7 +26,7 @@ import SwiftUI
 /// Don't use it as a control by itself: put it in the row people tap, a `Button`, which takes the tap and carries the
 /// selected trait.
 ///
-/// - Made of: an SF Symbol for its state, in the accent's or the palette's colour for marks.
+/// - Made of: an ``Icon`` of its state's symbol, in the accent's or the palette's outline colour.
 /// - Used by: an app's rows that people choose.
 public struct SelectionMark: View {
     /// Whether a mark is for one choice or several.
@@ -55,9 +55,12 @@ public struct SelectionMark: View {
 
     /// The mark.
     public var body: some View {
-        Image(systemName: SelectionMarkLook.symbol(style, isSelected: isSelected))
+        Icon(
+            systemImage: SelectionMarkLook.symbol(style, isSelected: isSelected),
+            coloring: .inherited,
+            textStyle: .body
+        )
             .foregroundStyle(SelectionMarkLook.color(isSelected: isSelected, isEnabled: isEnabled, in: theme.palette))
-            .font(theme.typography.font(.body))
             .imageScale(.large)
             .contentTransition(theme.motion.fadesTransitions ? .opacity : .symbolEffect(.replace))
             .animation(theme.motion.animation(.quick), value: isSelected)
