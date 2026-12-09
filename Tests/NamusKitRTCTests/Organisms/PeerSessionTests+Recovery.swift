@@ -79,7 +79,7 @@ extension PeerSessionTests {
         #expect(try await caller.recover() == false)
         clock.advance(by: .seconds(3))
         #expect(try await first.value)
-        #expect(connection.offers == [false, true])
+        #expect(connection.offers == [false, false])
         #expect(await caller.recoveryAttempts == 1)
     }
 

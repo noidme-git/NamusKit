@@ -322,8 +322,8 @@ extension PeerSession {
         let family = candidate.addressFamily?.logName ?? "hidden"
         guard verdict == .kept else {
             log.debug("""
-                Session \(redacted: id) left out a \(public: candidate.kind.logName) \(public: family) candidate: \
-                \(public: verdict.logName)
+                Session \(redacted: id) left out a \(public: candidate.kind.logName) \(public: family) candidate \
+                (\(public: verdict.logName))
                 """)
             return
         }

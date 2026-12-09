@@ -73,7 +73,7 @@ struct LogCoverageTests {
         expectEntry(.info, category, "is connected")
         expectEntry(.info, category, "opens a data channel")
         expectEntry(.debug, category, "sent 2 bytes on a data channel")
-        expectEntry(.debug, category, "left out a host IPv6 candidate: link-local")
+        expectEntry(.debug, category, "left out a host IPv6 candidate (link-local)")
         expectEntry(.debug, category, "sends voice at")
         expectEntry(.debug, category, "reads its quality: path direct")
         expectEntry(.debug, category, "added a remote relay IPv4 candidate")
