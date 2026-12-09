@@ -25,6 +25,10 @@ import NamusKitCore
 /// monitor keeps the side it last told the app of in its store, so a crossing made while the app wasn't running is
 /// told once, after the relaunch, however the system hands it over.
 ///
+/// Changes run one at a time, in the order they're asked for: ``add(_:assuming:)``, ``remove(_:)`` and
+/// ``replaceAll(with:)`` each wait for the ones asked for before to finish, so each starts from the geofences the last
+/// one left, and the monitor listens to the system exactly while it watches a geofence.
+///
 /// A monitor owns every region its source watches: ``replaceAll(with:)`` stops any it wasn't given. Give each monitor
 /// a source of its own, such as a ``SystemLocationSource`` with its own `monitorName`, and a store key of its own.
 public actor GeofenceMonitor {
@@ -51,6 +55,10 @@ public actor GeofenceMonitor {
     private var unclaimed: [String: RegionUpdate] = [:]
     /// The side of each geofence the app was last told of, as kept in the store.
     private var told: [String: RegionState]
+    /// Whether an add, a remove or a replacement is under way: they run one at a time.
+    private var isChanging = false
+    /// The changes waiting for the one under way to finish, in the order they were asked for.
+    private var waitingChanges: [CheckedContinuation<Void, Never>] = []
 
     /// The smallest radius the system watches as given; it watches a smaller region as if it were this one.
     static let smallestReliableRadius = Distance.meters(100)
@@ -123,34 +131,34 @@ public actor GeofenceMonitor {
     ///     learned quietly. Pass ``RegionState/outside`` to hear an entry when the device turns out to be inside.
     /// - Throws: ``PlacesError/tooManyGeofences(limit:)`` when the monitor already watches ``limit`` others.
     public func add(_ geofence: Geofence, assuming state: RegionState = .unknown) async throws(PlacesError) {
-        guard watched[geofence.id] != nil || watched.count < limit else {
+        await beginChange()
+        defer { endChange() }
+        let isWatched = watched[geofence.id] != nil
+        guard isWatched || watched.count < limit else {
             log.warning("Didn't watch \(redacted: geofence.id): \(limit) geofences are watched already")
             throw .tooManyGeofences(limit: limit)
         }
         // Listening first, so the reports the system passes on as it's first asked reach the monitor.
         startListening()
-        let kept = watched[geofence.id] == nil ? await source.monitoredRegions[geofence.id] : nil
-        guard watched[geofence.id] != nil || watched.count < limit else {
-            stopListeningIfIdle()
-            log.warning("Didn't watch \(redacted: geofence.id): \(limit) geofences are watched already")
-            throw .tooManyGeofences(limit: limit)
-        }
-        if let kept, kept.region == geofence.region, watched[geofence.id] == nil {
+        if !isWatched, let kept = await source.monitoredRegions[geofence.id], kept.region == geofence.region {
             takeBack(geofence, kept: kept)
-        } else {
-            watch(geofence, assuming: state)
-            await source.startMonitoring(geofence.region, identifier: geofence.id)
+            return
         }
+        watch(geofence, assuming: state)
+        await source.startMonitoring(geofence.region, identifier: geofence.id)
     }
 
-    /// Stops watching the geofence `id`, here and in the system. Does nothing more when it isn't watched.
+    /// Stops watching the geofence `id`, here and in the system. When this monitor doesn't watch it, it only asks the
+    /// system to stop, for a region left from an earlier launch.
     public func remove(_ id: String) async {
+        await beginChange()
+        defer { endChange() }
         if forget(id) {
             log.info("Stopped watching \(redacted: id); \(watched.count) left")
+            stopListeningIfIdle()
         } else {
             log.debug("Asked the system to stop watching \(redacted: id), which this monitor didn't watch")
         }
-        stopListeningIfIdle()
         await source.stopMonitoring(id)
     }
 
@@ -166,6 +174,8 @@ public actor GeofenceMonitor {
             log.warning("Didn't replace the geofences: \(wanted.count) is more than \(limit)")
             throw .tooManyGeofences(limit: limit)
         }
+        await beginChange()
+        defer { endChange() }
         // Listening first, so the reports the system passes on as it's first asked reach the monitor.
         startListening()
         let kept = await source.monitoredRegions
@@ -362,5 +372,27 @@ extension GeofenceMonitor {
             log.warning("Couldn't read the sides of the geofences kept before, so starting without them: \(error)")
             return [:]
         }
+    }
+}
+
+// Changes, one at a time.
+extension GeofenceMonitor {
+    /// Waits for the changes asked for before this one to finish, then holds the turn until ``endChange()``.
+    private func beginChange() async {
+        guard isChanging else {
+            isChanging = true
+            return
+        }
+        log.debug("Waiting for an earlier change to the geofences to finish")
+        await withCheckedContinuation { waitingChanges.append($0) }
+    }
+
+    /// Hands the turn to the change that has waited longest, or frees it when none waits.
+    private func endChange() {
+        guard waitingChanges.isEmpty else {
+            waitingChanges.removeFirst().resume()
+            return
+        }
+        isChanging = false
     }
 }

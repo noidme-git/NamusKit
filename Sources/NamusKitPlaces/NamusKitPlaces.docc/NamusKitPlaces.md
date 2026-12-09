@@ -109,6 +109,9 @@ that woke the app, and takes each geofence the system still watches back with th
 starting it over. That first crossing counts at once, since the app may have only seconds; the monitor keeps the
 side it last told the app of in its store, so a crossing is told once whichever way the system hands it over.
 
+Adding, removing and replacing geofences run one at a time, in the order they're asked for, so a call made while
+another waits on the system starts from the geofences that one leaves.
+
 A monitor owns every region its source watches, and stops any it wasn't given. For two monitors, give each its own
 ``SystemLocationSource`` (with its own `monitorName`) and its own store key.
 

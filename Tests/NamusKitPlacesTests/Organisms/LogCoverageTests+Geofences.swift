@@ -125,6 +125,34 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aGeofenceMonitorLogsAChangeThatWaitsForAnEarlierOne() async throws {
+        let awaited = AwaitedLogSink()
+        let both = Log(
+            category: "app",
+            sink: FanOutLogSink([sink, awaited]),
+            minimumLevel: .debug,
+            redactor: redactor,
+            now: { .distantPast }
+        )
+        let source = HeldRegionsSource(ScriptedLocationSource())
+        let clock = ManualClock(startDate: testStartDate)
+        let monitor = GeofenceMonitor(source: source, store: InMemoryKeyValueStore(), clock: clock, log: both)
+        let home = Geofence(id: "home", region: Region(center: Places.square, radius: .meters(150)))
+
+        source.holdNextRead()
+        let adding = Task { try await monitor.add(home) }
+        await source.waitUntilHeld()
+        let removing = Task { await monitor.remove("home") }
+        await awaited.waitForEntry(containing: "Waiting for an earlier change")
+        source.release()
+        try await adding.value
+        await removing.value
+
+        expectEntry(.debug, "places.geofences", "Waiting for an earlier change to the geofences to finish")
+        expectEntry(.info, "places.geofences", "Stopped watching \(token("home")); 0 left")
+        expectNothingPersonal()
+    }
+
     @Test func theSystemSourceLogsWhatTheSystemSaysAboutItsUpdatesAndRegions() {
         var system = log
         system.category = "places.system"
