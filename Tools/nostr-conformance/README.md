@@ -40,6 +40,20 @@ Every protocol value in a fixture is the exact JSON text its implementation wrot
 would go over the wire. The fixtures' shapes are in `Tests/NamusKitNostrTests/Atoms/Conformance.swift`. Their keys come
 from NamusKitTesting's test seeds; they're public, and must never protect anything.
 
+## Known differences
+
+The two implementations differ where the specifications leave room. The check doesn't cover these cases:
+
+- **NIP-44 text longer than 65,535 bytes.** The current NIP-44 text adds an extended length prefix for longer text,
+  and nostr-tools 2.26.1 seals and opens it. NamusKitNostr refuses text above 65,535 bytes, as the published test
+  vectors (`nip44.vectors.json`) still do, and as the specification allows an implementation's own maximum. So
+  NamusKitNostr can't open a payload, or a gift wrap whose seal is that long, that nostr-tools sealed from longer text.
+- **Empty tags.** nostr-tools accepts a tag with no strings (`[]`). NIP-01 says each tag is an array of one or more
+  strings, and NamusKitNostr refuses such an event.
+- **The relay URL in a challenge response (NIP-42).** nostr-tools writes the relay URL normalized
+  (`wss://relay.example.com/`), and NamusKitNostr writes it as the app gave it. Relays compare them normalized, as
+  NIP-42 suggests, and the check does too.
+
 ## Updating nostr-tools
 
 `package.json` pins one exact version. To move to another, read its changes, then:
