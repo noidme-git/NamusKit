@@ -78,7 +78,8 @@ struct LogCoverageTests {
 
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] { // swiftlint:disable:this cyclomatic_complexity line_length
+    // swiftlint:disable:next cyclomatic_complexity
+    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
         switch component {
         case .theme: driveTheme(log)
         case .chip: driveChip(log)
