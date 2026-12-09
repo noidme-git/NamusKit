@@ -28,13 +28,13 @@ struct IconTests {
     )
     func contrast(family: ThemeFamily, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true)).palette(for: appearance)
-        let marks: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedLargeText : .nonText
-        for surface in TextContrast.neutralSurfaces(of: palette) {
-            let neutral = try #require(Icon.Coloring.neutral.color(in: palette))
-            #expect(marks.isMet(by: neutral.contrastRatio(with: surface)))
+        let check = MarkContrast.Case(palette: palette, appearance: appearance, name: "\(family), \(appearance)")
+        let neutral = try #require(Icon.Coloring.neutral.color(in: palette))
+        for surface in check.surfaces {
+            #expect(check.nonText.isMet(by: neutral.contrastRatio(with: surface)), "\(check.name)")
             for tone in Tone.allCases {
                 let toned = try #require(Icon.Coloring.tone(tone).color(in: palette))
-                #expect(TextContrast.requirement(in: appearance).isMet(by: toned.contrastRatio(with: surface)))
+                #expect(check.text.isMet(by: toned.contrastRatio(with: surface)), "\(tone) in \(check.name)")
             }
         }
     }

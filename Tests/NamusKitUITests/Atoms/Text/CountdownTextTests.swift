@@ -30,11 +30,11 @@ struct CountdownTextTests {
         arguments: ThemeFamily.allCases, Appearance.allCases
     )
     func contrast(family: ThemeFamily, appearance: Appearance) {
-        let palette = family.theme.palette(for: appearance)
+        let check = MarkContrast.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
         for phase in CountdownPhase.allCases {
-            for surface in TextContrast.neutralSurfaces(of: palette) {
-                let ratio = phase.color(in: palette).contrastRatio(with: surface)
-                #expect(TextContrast.requirement(in: appearance).isMet(by: ratio), "\(phase)")
+            for surface in check.surfaces {
+                let ratio = phase.color(in: check.palette).contrastRatio(with: surface)
+                #expect(check.text.isMet(by: ratio), "\(phase)")
             }
         }
     }
