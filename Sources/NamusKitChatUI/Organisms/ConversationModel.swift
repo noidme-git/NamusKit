@@ -1,0 +1,328 @@
+import Foundation
+import NamusKitCore
+import NamusKitMessaging
+import NamusKitUI
+import Observation
+
+/// The brain of a conversation screen: its timeline of messages, its composer, who's typing, and every action people
+/// take on its messages, over a ``ConversationService`` such as NamusKitMessaging's.
+///
+/// The model draws nothing. It turns the conversation's messages into plain values for NamusKitUI's conversation
+/// views (a ``TimelineItem`` for each message, day and unread line, with the bubble's ``MessageItem``) and carries out
+/// what the views ask, through the service:
+///
+/// - **Opening.** ``start()`` reads the latest page of history, with the unread messages before it, places the unread
+///   line above the first of them, and follows the conversation's changes until ``stop()``. ``loadOlderMessages()``
+///   reads the page before, as the person scrolls up.
+/// - **Composing.** The ``draft`` is the composer's text. ``reply(to:)`` and ``startEditing(_:)`` set the
+///   ``composerMode`` and the quote above the composer; ``send()`` sends the draft, as a reply when replying, or saves
+///   the edit when editing.
+/// - **Acting on messages.** ``react(to:with:)``, ``retry(_:)``, ``delete(_:)`` and ``removeMessage(_:)`` act on a
+///   message as its ``actions(for:)`` allow, by the ``MessageActionPolicy``; ``markRead(through:)`` marks what the
+///   person has seen.
+/// - **Typing.** ``updateComposing(_:by:)`` takes what the app's transport hears, and each person shows in
+///   ``composers`` until they stop, send a message, or go quiet for the composing timeout.
+///
+/// What the screen shows comes from the service's stream of changes, never from what an action returns, so it always
+/// matches the store, whichever device or transport made a change. An action that fails, or that the policy no longer
+/// allows when it's taken, leaves a ``failure`` for the screen to tell the person.
+///
+/// ```swift
+/// @State private var model = ConversationModel(
+///     conversationID: chat.id,
+///     service: MessengerConversationService(messenger: messenger, store: store),
+///     people: People(you: identity.fingerprint, contacts: contacts),
+///     log: log
+/// )
+///
+/// var body: some View {
+///     ConversationScreen(model: model)
+///         .task { await model.start() }
+///         .onDisappear { model.stop() }
+/// }
+/// ```
+///
+/// Give it the app's NamusKitCore `Log` to see what happens: it writes each action and what it decided under
+/// "chatui.conversation", with conversations, messages and people only as redacted identifiers, and never a message's
+/// words, a reaction, a name or a file.
+@MainActor
+@Observable
+public final class ConversationModel {
+    /// Where the model is in opening its conversation.
+    public enum Phase: Sendable, Hashable {
+        /// Not started, or stopped.
+        case idle
+        /// Reading the conversation and its latest messages.
+        case loading
+        /// Showing the conversation and following its changes.
+        case ready
+        /// There's no such conversation, or it was removed while it showed.
+        case missing
+        /// The conversation couldn't be read; ``ConversationModel/failure`` says why, and ``ConversationModel/start()``
+        /// tries again.
+        case failed
+    }
+
+    /// The conversation the model shows.
+    public let conversationID: Conversation.ID
+    /// The conversation as the store holds it, kept current while the model follows it; nil until it's read, and once
+    /// it's removed.
+    public internal(set) var conversation: Conversation?
+    /// Where the model is in opening the conversation.
+    public internal(set) var phase: Phase = .idle
+    /// The items to show, oldest first: each message, each day's start, and the unread line.
+    public internal(set) var timeline: [TimelineItem] = []
+    /// Whether the conversation has messages before the oldest shown.
+    public internal(set) var hasOlderMessages = false
+    /// Whether the model is reading older messages now.
+    public internal(set) var isLoadingOlderMessages = false
+    /// The composer's text: what ``send()`` sends, or the new words of the message being edited.
+    public var draft = ""
+    /// What the composer is writing: a new message, a reply, or an edit, with the quote above it.
+    public internal(set) var composerMode: ComposerMode = .newMessage
+    /// The people composing something in the conversation now, in the order they started.
+    public internal(set) var composers: [ComposingAuthor] = []
+    /// The latest action that didn't happen, until ``dismissFailure()``.
+    public internal(set) var failure: ConversationFailure?
+
+    /// How the app shows the conversation's people. Set a new one when a name or a picture changes: the timeline
+    /// shows it at once.
+    public var people: any PeopleDirectory {
+        didSet {
+            rebuildTimeline()
+            log.debug("The people's names and pictures changed: the timeline shows them")
+        }
+    }
+
+    /// Where the app keeps the descriptions of attachments' media, or nil. Set a new one when a description arrives:
+    /// the timeline shows it at once.
+    public var media: (any MediaDirectory)? {
+        didSet {
+            rebuildTimeline()
+            log.debug("The media descriptions changed: the timeline shows them")
+        }
+    }
+
+    // MARK: Settings
+
+    @ObservationIgnored let service: any ConversationService
+    @ObservationIgnored let pageSize: Int
+    @ObservationIgnored let runPolicy: RunPolicy
+    @ObservationIgnored let actionPolicy: MessageActionPolicy
+    @ObservationIgnored let composingTimeout: Duration
+    @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored let stopwatch: Stopwatch
+    @ObservationIgnored let now: @Sendable () -> Date
+    @ObservationIgnored let log: Log
+    @ObservationIgnored let tasks = OwnedTasks<Job>()
+
+    // MARK: State behind the timeline
+
+    /// The messages shown, oldest first, at most one with each identifier.
+    @ObservationIgnored var messages: [Message] = []
+    /// Messages replies quote that are older than those shown, by identifier.
+    @ObservationIgnored var quotedMessages: [Message.ID: Message] = [:]
+    /// Quoted messages being looked up now.
+    @ObservationIgnored var pendingQuotes: Set<Message.ID> = []
+    /// Quoted messages looked up and not found, so they aren't looked up again.
+    @ObservationIgnored var missingQuotes: Set<Message.ID> = []
+    /// Where the unread line goes, as when the conversation opened.
+    @ObservationIgnored var unreadDivider: UnreadDivider?
+    /// The draft as it was before editing began, to give back when the edit ends.
+    @ObservationIgnored var draftBeforeEditing: String?
+    /// When each person composing stops showing, by their identifier, as the stopwatch reads.
+    @ObservationIgnored var composingDeadlines: [String: Duration] = [:]
+    /// Whether a read mark is on its way to the service.
+    @ObservationIgnored var isMarkingRead = false
+    /// The message to mark read through once the read mark on its way is done.
+    @ObservationIgnored var nextReadTarget: Message.ID?
+    /// Counts starts and stops, so work begun before the latest one drops its result.
+    @ObservationIgnored var session = 0
+    /// How many failures there have been, for each one's identifier.
+    @ObservationIgnored var failureCount = 0
+
+    /// The jobs the model runs tasks for.
+    enum Job: Hashable, Sendable {
+        /// Following the conversation's changes.
+        case following
+        /// Waiting for the next person composing to go quiet.
+        case composingExpiry
+    }
+
+    /// The most unread messages read beyond the first page as the conversation opens, so it can open at the first
+    /// one.
+    static let maximumUnreadAtOpen = 450
+
+    /// Creates a model for one conversation. It reads nothing until ``start()``.
+    ///
+    /// - Parameters:
+    ///   - conversationID: The conversation to show.
+    ///   - service: Where the conversation's history and changes come from, and its actions go.
+    ///   - people: How the app shows the conversation's people.
+    ///   - media: Where the app keeps the descriptions of attachments' media; none by default.
+    ///   - pageSize: How many messages a page of history holds; 50 by default. The first page holds the unread
+    ///     messages too, up to 450 more.
+    ///   - runPolicy: When messages from one author run together; by author and day by default.
+    ///   - actionPolicy: Which actions a message allows; edits for 15 minutes by default.
+    ///   - composingTimeout: How long someone shows as composing after the app last heard they were; 7 seconds by
+    ///     default.
+    ///   - calendar: The calendar whose days the timeline starts and runs break at; the person's by default.
+    ///   - clock: The clock composing times out on. Tests pass one they move by hand.
+    ///   - now: The clock the edit and deletion windows are measured by.
+    ///   - log: Where the model writes what it does, under "chatui.conversation".
+    public init(
+        conversationID: Conversation.ID,
+        service: some ConversationService,
+        people: some PeopleDirectory,
+        media: (any MediaDirectory)? = nil,
+        pageSize: Int = 50,
+        runPolicy: RunPolicy = RunPolicy(),
+        actionPolicy: MessageActionPolicy = MessageActionPolicy(),
+        composingTimeout: Duration = .seconds(7),
+        calendar: Calendar = .autoupdatingCurrent,
+        clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) {
+        precondition(pageSize > 0, "A page holds at least one message.")
+        self.conversationID = conversationID
+        self.service = service
+        self.people = people
+        self.media = media
+        self.pageSize = pageSize
+        self.runPolicy = runPolicy
+        self.actionPolicy = actionPolicy
+        self.composingTimeout = composingTimeout
+        self.calendar = calendar
+        stopwatch = Stopwatch(clock)
+        self.now = now
+        var log = log
+        log.category = "chatui.conversation"
+        self.log = log
+    }
+
+    // MARK: Opening and closing
+
+    /// Opens the conversation: reads it, its latest messages and the unread ones before them, places the unread line,
+    /// looks up the messages their replies quote, and follows its changes until ``stop()``.
+    ///
+    /// Calling it while the model is open, or opening, does nothing; after a failure, or once the conversation went
+    /// missing, it tries again.
+    public func start() async {
+        switch phase {
+        case .loading, .ready:
+            log.debug("Open already: the start does nothing")
+            return
+        case .idle, .missing, .failed:
+            break
+        }
+        session += 1
+        let session = session
+        phase = .loading
+        log.debug("Opening \(redacted: conversationID)")
+        // Subscribed before the first read, so no change between the read and the following is missed.
+        let changes = await service.updates(in: conversationID)
+        let opening: Opening?
+        do {
+            opening = try await readLatest()
+        } catch {
+            guard session == self.session else { return }
+            phase = .failed
+            report(.load, error)
+            log.error("Couldn't open \(redacted: conversationID): \(error)")
+            return
+        }
+        guard session == self.session else {
+            log.debug("Stopped while opening \(redacted: conversationID): what was read is dropped")
+            return
+        }
+        guard let opening else {
+            phase = .missing
+            log.warning("There's no conversation \(redacted: conversationID) to open")
+            return
+        }
+        conversation = opening.conversation
+        messages = deduplicated(opening.page)
+        hasOlderMessages = opening.page.count >= opening.limit
+        unreadDivider = UnreadDivider(in: messages, unreadCount: opening.unreadCount)
+        // Looked up before the first timeline, so replies show their quotes from the start.
+        await lookUpQuotes(quotedIDs(in: messages), in: session)
+        guard session == self.session else { return }
+        phase = .ready
+        rebuildTimeline()
+        follow(changes, in: session)
+        log.notice("""
+            Opened \(redacted: conversationID): \(messages.count) messages, \(unreadDivider?.count ?? 0) unread, \
+            older ones \(hasOlderMessages)
+            """)
+    }
+
+    /// Closes the conversation: stops following it and forgets what it showed, keeping the draft and what it replies
+    /// to or edits for the next ``start()``.
+    public func stop() {
+        guard phase != .idle else {
+            log.debug("Not open: the stop does nothing")
+            return
+        }
+        session += 1
+        tasks.cancelAll()
+        phase = .idle
+        conversation = nil
+        messages = []
+        quotedMessages = [:]
+        pendingQuotes = []
+        missingQuotes = []
+        unreadDivider = nil
+        hasOlderMessages = false
+        isLoadingOlderMessages = false
+        isMarkingRead = false
+        nextReadTarget = nil
+        composingDeadlines = [:]
+        composers = []
+        timeline = []
+        log.notice("Closed \(redacted: conversationID)")
+    }
+
+    /// Forgets the latest failure, once the screen has told the person.
+    public func dismissFailure() {
+        guard let failure else { return }
+        self.failure = nil
+        log.debug("Dismissed the failure to \(public: failure.operation.logName)")
+    }
+
+    // MARK: Helpers
+
+    /// The message shown with `id`, or nil.
+    public func message(_ id: Message.ID) -> Message? {
+        messages.first { $0.id == id }
+    }
+
+    /// `page` with each identifier once, the first copy kept, as the store keeps the first a second author's copy
+    /// doesn't replace.
+    func deduplicated(_ page: [Message]) -> [Message] {
+        var seen: Set<Message.ID> = []
+        return page.filter { $0.conversationID == conversationID && seen.insert($0.id).inserted }
+    }
+
+    /// Keeps a failure for the screen to show.
+    func report(_ operation: ConversationFailure.Operation, _ error: any Error) {
+        failureCount += 1
+        failure = ConversationFailure(id: failureCount, operation: operation, error: error)
+    }
+}
+
+extension ConversationFailure.Operation {
+    /// The operation's name, for logs.
+    var logName: String {
+        switch self {
+        case .load: "open the conversation"
+        case .loadOlderMessages: "load older messages"
+        case .send: "send"
+        case .edit: "edit"
+        case .react: "react"
+        case .retry: "send again"
+        case .delete: "delete for everyone"
+        case .removeMessage: "remove from this device"
+        }
+    }
+}
