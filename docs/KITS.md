@@ -99,8 +99,20 @@ and `.highContrast`; an app mixes the same parts into its own theme. Views ask f
 (`.surface(.card)`), never a material, and take corners, spacing, edges and motion from the theme, so no widget
 hard-codes a radius, a colour or a space, and none calls Liquid Glass directly. The theme applies Increase Contrast,
 Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type once, for every view, after every
-override. Every component is checked in every family, light and dark, and `Theme.verify()` checks any theme an app
-makes.
+override. Every component is checked in every family, light and dark, and `Theme.verify(overrides:)` checks any
+theme an app makes, alone or with the overrides one part of the app passes to `.componentTokens(_:_:)`.
+
+Open theme work, each with the step that owns it:
+
+- **Layout** (grid, margins, gutters, columns and the widest readable line, by width class) becomes `Theme.Layout` as
+  the first job of the templates level, before any template lays out a screen.
+- **Hover** colours and pointer effects come with the iPad and Mac pointer work; pressed and focus are already the
+  theme's (`Theme.Opacities`, `Theme.Borders.focusTone`).
+- **The next component tokens**, so no component keeps a size or an opacity of its own: the watermark's opacity
+  first (the last literal opacity in a component), then the badge's least side, the step marker's diameter, the
+  slider track's thickness and the slider's dragging scale, each as tokens of its component in `Theme.Components`.
+- **Loaded images**: the molecules that load an image or an avatar through the app's `ImageLoader` add the one
+  place that asks the loader, with its own tests, when they're built.
 
 ## Rules every kit follows
 
