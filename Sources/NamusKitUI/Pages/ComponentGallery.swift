@@ -11,6 +11,7 @@ enum ComponentSample: String, CaseIterable, Identifiable {
     case badgeOverflow
     case badgeLabel
     case badgeMuted
+    case badgeDiscount
     case chip
     case chipSelected
     case chipToggle
@@ -46,6 +47,32 @@ enum ComponentSample: String, CaseIterable, Identifiable {
     case textStyle
     case motion
     case haptic
+    case textRoles
+    case icon
+    case iconNamed
+    case iconOverMedia
+    case separator
+    case separatorInset
+    case priceText
+    case priceTextProminent
+    case priceTextFree
+    case priceTextUnitPrice
+    case originalPriceText
+    case originalPriceTextCaption
+    case countText
+    case countTextCompact
+    case countTextNoun
+    case countdown
+    case countdownEndingSoon
+    case countdownEnded
+    case timestampRelative
+    case timestampDate
+    case timestampTime
+    case stockInStock
+    case stockLimited
+    case stockOutOfStock
+    case stockUnavailableHere
+    case matchHighlight
 
     var id: Self {
         self
@@ -85,6 +112,8 @@ struct ComponentSampleView: View {
             Badge(Self.new, tone: .success)
         case .badgeMuted:
             Badge(count: 3).badgeProminence(.decreased)
+        case .badgeDiscount:
+            Badge(discount: Decimal(string: "0.5"))
         case .chip:
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:
@@ -196,6 +225,12 @@ struct ComponentSampleView: View {
         case .haptic:
             Text(verbatim: "Selected")
                 .haptic(.selection, trigger: 1)
+        case .textRoles, .icon, .iconNamed, .iconOverMedia, .separator, .separatorInset, .priceText,
+             .priceTextProminent, .priceTextFree, .priceTextUnitPrice, .originalPriceText, .originalPriceTextCaption,
+             .countText, .countTextCompact, .countTextNoun, .countdown, .countdownEndingSoon, .countdownEnded,
+             .timestampRelative, .timestampDate, .timestampTime, .stockInStock, .stockLimited, .stockOutOfStock,
+             .stockUnavailableHere, .matchHighlight:
+            TextSampleView(sample: sample)
         }
     }
 
@@ -209,7 +244,7 @@ struct ComponentSampleView: View {
 }
 
 /// A stand-in for a photo behind controls over media: a gradient of the palette's fills.
-private struct MediaBackdrop<Content: View>: View {
+struct MediaBackdrop<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.theme) private var theme

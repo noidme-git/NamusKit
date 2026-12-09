@@ -1,6 +1,180 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+      "comment" : "A count, already written as the language writes numbers, then the app's noun: 1.2K ratings.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ left" : {
+      "comment" : "VoiceOver's reading of a countdown: the time left in words, such as 2 hours, 14 minutes left.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ बाकी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ மீதமுள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ మిగిలి ఉంది"
+          }
+        }
+      }
+    },
+    "%@ off" : {
+      "comment" : "A badge's discount, such as 50% off. The percent is already written as the language writes one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ की छूट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ தள்ளுபடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ తగ్గింపు"
+          }
+        }
+      }
+    },
+    "%@ per %@" : {
+      "comment" : "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ per %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ प्रति %2$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒவ்வொரு %2$@-க்கும் %1$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రతి %2$@కు %1$@"
+          }
+        }
+      }
+    },
+    "%@/%@" : {
+      "comment" : "A unit price shown after a price: one unit's price, a slash, then the unit: ₹99/100 g.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@/%@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@/%2$@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@/%2$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@/%2$@"
+          }
+        }
+      }
+    },
+    "%lld percent off" : {
+      "comment" : "VoiceOver's reading of a badge's discount, such as 50 percent off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld percent off"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld प्रतिशत की छूट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld சதவீதம் தள்ளுபடி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld శాతం తగ్గింపు"
+          }
+        }
+      }
+    },
     "%lld+" : {
       "comment" : "A badge's count above its maximum, such as 99+.",
       "localizations" : {
@@ -26,6 +200,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%lld+"
+          }
+        }
+      }
+    },
+    "(%@)" : {
+      "comment" : "A count in parentheses, as shown beside a rating, such as (1.2K).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(%@)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(%@)"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(%@)"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "(%@)"
           }
         }
       }
@@ -59,6 +262,93 @@
         }
       }
     },
+    "Free" : {
+      "comment" : "A price of zero: what costs nothing.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुफ़्त"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இலவசம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఉచితం"
+          }
+        }
+      }
+    },
+    "In stock" : {
+      "comment" : "A product's stock: it can be bought now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In stock"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्टॉक में है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கையிருப்பில் உள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్టాక్‌లో ఉంది"
+          }
+        }
+      }
+    },
+    "Less than a minute left" : {
+      "comment" : "VoiceOver's reading of a countdown in its last minute.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than a minute left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एक मिनट से कम बाकी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஒரு நிமிடத்துக்கும் குறைவாக உள்ளது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఒక నిమిషం కంటే తక్కువ మిగిలి ఉంది"
+          }
+        }
+      }
+    },
     "More than %lld" : {
       "comment" : "VoiceOver's reading of a badge's count above its maximum.",
       "localizations" : {
@@ -84,6 +374,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%lld కంటే ఎక్కువ"
+          }
+        }
+      }
+    },
+    "Not available here" : {
+      "comment" : "A product's stock: it's sold, but not where the person is, such as outside the delivery area.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not available here"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यहाँ उपलब्ध नहीं है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இங்கு கிடைக்காது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇక్కడ అందుబాటులో లేదు"
+          }
+        }
+      }
+    },
+    "Only %lld left" : {
+      "comment" : "A product's stock when the shop has only a few left, such as Only 3 left.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %lld left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "केवल %lld बचे हैं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld மட்டுமே உள்ளன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld మాత్రమే మిగిలి ఉన్నాయి"
+          }
+        }
+      }
+    },
+    "Original price %@" : {
+      "comment" : "VoiceOver's reading of a struck-through price before a discount: Original price 999 rupees.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original price %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मूल कीमत %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அசல் விலை %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అసలు ధర %@"
+          }
+        }
+      }
+    },
+    "Out of stock" : {
+      "comment" : "A product's stock: sold out, so it can't be bought now.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of stock"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "स्टॉक में नहीं है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கையிருப்பில் இல்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్టాక్‌లో లేదు"
           }
         }
       }

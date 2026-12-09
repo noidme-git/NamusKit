@@ -112,6 +112,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case emptyState = "empty-state"
     /// The component gallery page: shown.
     case gallery
+    /// ``CountdownText``: its phase as it appears, and each change of phase.
+    case countdown
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

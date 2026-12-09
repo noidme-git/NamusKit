@@ -108,7 +108,7 @@ ListRow(contact.name)                                          // shown as it is
 ListRow(Text(lastSeen, style: .relative))                      // formatted
 ```
 
-The kit's own few words, the name of a banner's close button and a badge's count above its maximum, are in its
+The kit's own few words, such as the name of a banner's close button, a stock status or a price of zero, are in its
 String Catalog, in English, Hindi, Tamil and Telugu. To add a language, add it to every word in
 `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages.
 
@@ -188,3 +188,16 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``ListRow``
 - ``Banner``
 - ``EmptyState``
+
+### Text, prices and counts
+
+- ``TextRole``
+- ``Icon``
+- ``Separator``
+- ``PriceText``
+- ``OriginalPriceText``
+- ``CountText``
+- ``CountdownText``
+- ``TimestampText``
+- ``StockStatusText``
+- ``MatchHighlightText``

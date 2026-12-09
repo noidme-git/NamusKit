@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import NamusKitUI
+
+struct CountdownTextTests {
+    static let end = Date(timeIntervalSince1970: 1_796_000_000)
+
+    @Test("A countdown runs, ends soon in its last hour, and ends when no time is left", arguments: [
+        (7_200.0, CountdownPhase.running),
+        (3_601, .running),
+        (3_600, .endingSoon),
+        (1, .endingSoon),
+        (0, .ended),
+        (-5, .ended)
+    ])
+    func phase(secondsLeft: TimeInterval, phase: CountdownPhase) {
+        #expect(CountdownPhase(now: Self.end.addingTimeInterval(-secondsLeft), end: Self.end) == phase)
+    }
+
+    @Test("Ending soon takes the warning's text colour; running and ended read as text too")
+    func colours() {
+        let palette = Theme.glass.palette(for: .light)
+        #expect(CountdownPhase.running.color(in: palette) == palette.primaryText)
+        #expect(CountdownPhase.endingSoon.color(in: palette) == palette.warning.text)
+        #expect(CountdownPhase.ended.color(in: palette) == palette.secondaryText)
+    }
+
+    @Test(
+        "Every phase's colour reads as text in every theme and appearance",
+        arguments: ThemeFamily.allCases, Appearance.allCases
+    )
+    func contrast(family: ThemeFamily, appearance: Appearance) {
+        let palette = family.theme.palette(for: appearance)
+        for phase in CountdownPhase.allCases {
+            for surface in TextContrast.neutralSurfaces(of: palette) {
+                let ratio = phase.color(in: palette).contrastRatio(with: surface)
+                #expect(TextContrast.requirement(in: appearance).isMet(by: ratio), "\(phase)")
+            }
+        }
+    }
+
+    @Test("The view updates now, at each whole minute counted back from the end, and at the end, then stops")
+    func schedule() {
+        let start = Self.end.addingTimeInterval(-150)
+        let dates = Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal))
+        #expect(dates == [start, Self.end.addingTimeInterval(-120), Self.end.addingTimeInterval(-60), Self.end])
+    }
+
+    @Test("The updates take in the start of the last hour, so the phase changes on time")
+    func lastHour() {
+        let start = Self.end.addingTimeInterval(-3_700)
+        let dates = Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal))
+        #expect(dates.contains(Self.end.addingTimeInterval(-3_600)))
+        #expect(dates.last == Self.end)
+        #expect(dates.count == 63)
+    }
+
+    @Test("A countdown that has ended updates once, and never again")
+    func ended() {
+        let start = Self.end.addingTimeInterval(10)
+        #expect(Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal)) == [start])
+        #expect(Array(CountdownSchedule(end: Self.end).entries(from: Self.end, mode: .normal)) == [Self.end])
+    }
+
+    @Test("VoiceOver hears the time left rounded down to the minute, and nothing under a minute", arguments: [
+        (8_130.0, Duration.seconds(8_100) as Duration?),
+        (60, .seconds(60)),
+        (119, .seconds(60)),
+        (59, nil),
+        (0, nil),
+        (-30, nil)
+    ])
+    func minutesLeft(secondsLeft: TimeInterval, spoken: Duration?) {
+        #expect(CountdownSpeech.minutesLeft(now: Self.end.addingTimeInterval(-secondsLeft), end: Self.end) == spoken)
+    }
+
+    @Test("VoiceOver hears the time left in words, in at most two units", arguments: [
+        (8_100, "2 hours, 15 minutes"),
+        (60, "1 minute"),
+        (3 * 86_400 + 3_600 + 60, "3 days, 1 hour")
+    ])
+    func spokenWords(seconds: Int64, words: String) {
+        let style = CountdownSpeech.style.locale(Locale(identifier: "en_US"))
+        #expect(Duration.seconds(seconds).formatted(style) == words)
+    }
+}

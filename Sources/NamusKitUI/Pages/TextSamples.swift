@@ -1,0 +1,95 @@
+import SwiftUI
+
+/// The gallery's samples of text, prices and counts, drawn with the theme above them.
+struct TextSampleView: View {
+    let sample: ComponentSample
+
+    @Environment(\.theme) private var theme
+
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
+    /// `amount` in rupees.
+    private static func rupees(_ amount: Decimal) -> Price {
+        Price(amount: amount, currencyCode: "INR")
+    }
+
+    var body: some View {
+        switch sample {
+        case .textRoles:
+            VStack(alignment: .leading) {
+                ForEach(TextRole.allCases, id: \.self) { role in
+                    Text(verbatim: "\(role)").textRole(role)
+                }
+            }
+        case .icon:
+            Icon(systemImage: "chevron.right", textStyle: .body)
+        case .iconNamed:
+            Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", tone: .accent, textStyle: .title2)
+        case .iconOverMedia:
+            MediaBackdrop {
+                Icon(systemImage: "play.fill", tone: .inherited, textStyle: .title2)
+                    .padding(theme.spacing.medium)
+                    .surface(.overlayOnMedia, in: Circle())
+            }
+        case .separator:
+            Separator()
+        case .separatorInset:
+            Separator(leadingInset: \.large)
+        case .priceText:
+            PriceText(Self.rupees(100_000))
+        case .priceTextProminent:
+            PriceText(Self.rupees(Decimal(49_950) / 100), emphasis: .prominent)
+        case .priceTextFree:
+            PriceText(Self.rupees(0))
+        case .priceTextUnitPrice:
+            PriceText(Self.rupees(249), unitPrice: PriceText.UnitPrice(Self.rupees(99), per: Text(verbatim: "100 g")))
+        case .originalPriceText:
+            OriginalPriceText(Self.rupees(999))
+        case .originalPriceTextCaption:
+            OriginalPriceText(Self.rupees(1_999), caption: Text(verbatim: "MRP"))
+        case .countText:
+            CountText(1_204)
+        case .countTextCompact:
+            CountText(1_204, notation: .compact, isParenthesized: true)
+        case .countTextNoun:
+            CountText(14, noun: Text(verbatim: "bids"))
+        case .countdown:
+            CountdownSample(secondsLeft: 3 * 60 * 60)
+        case .countdownEndingSoon:
+            CountdownSample(secondsLeft: 30 * 60)
+        case .countdownEnded:
+            CountdownSample(secondsLeft: -60)
+        case .timestampRelative:
+            TimestampText(Self.moment)
+        case .timestampDate:
+            TimestampText(Self.moment, style: .date)
+        case .timestampTime:
+            TimestampText(Self.moment, style: .time)
+        case .stockInStock:
+            StockStatusText(.inStock)
+        case .stockLimited:
+            StockStatusText(.limited(remaining: 3))
+        case .stockOutOfStock:
+            StockStatusText(.outOfStock)
+        case .stockUnavailableHere:
+            StockStatusText(.unavailableHere)
+        case .matchHighlight:
+            MatchHighlightText("Red running shoes", matching: "red sh")
+        default:
+            // ComponentSampleView draws every other sample, and never hands one here.
+            EmptyView()
+        }
+    }
+}
+
+/// A countdown to an end fixed when it first appears, so it counts down rather than starting again at each update.
+private struct CountdownSample: View {
+    let secondsLeft: TimeInterval
+
+    @State private var start = Date.now
+
+    var body: some View {
+        CountdownText(until: start.addingTimeInterval(secondsLeft), endedText: Text(verbatim: "Ended"))
+    }
+}

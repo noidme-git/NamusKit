@@ -87,6 +87,7 @@ struct LogCoverageTests {
         case .banner: driveBanner(log)
         case .emptyState: driveEmptyState(log)
         case .gallery: driveGallery(log)
+        case .countdown: driveCountdown(log)
         }
     }
 
@@ -207,8 +208,26 @@ struct LogCoverageTests {
         ]
     }
 
-    // MARK: - What each sample writes
+    private static func driveCountdown(_ log: Log) -> [Written] {
+        func countdown(until end: Date) -> some View {
+            CountdownText(until: end, endedText: Text(verbatim: appText)).log(log)
+        }
+        // Hours either side of each phase's edge, so the clock that passes while the test draws never moves one.
+        let now = Date.now
+        let stage = Stage(countdown(until: now.addingTimeInterval(3 * 60 * 60)))
+        stage.show(countdown(until: now.addingTimeInterval(30 * 60)))
+        stage.show(countdown(until: now.addingTimeInterval(-60 * 60)))
+        return [
+            Written(.debug, "appeared phase=running"),
+            Written(.debug, "phaseChanged phase=endingSoon"),
+            Written(.debug, "phaseChanged phase=ended")
+        ]
+    }
+}
 
+// MARK: - What each sample writes
+
+extension LogCoverageTests {
     /// Whether a sample's component writes to the log.
     enum Duty {
         /// It writes as this component.
@@ -228,6 +247,15 @@ struct LogCoverageTests {
         case textStyle
         case motion
         case haptic
+        case textRole
+        case icon
+        case separator
+        case priceText
+        case originalPriceText
+        case countText
+        case timestampText
+        case stockStatusText
+        case matchHighlightText
 
         /// Why it writes nothing.
         var reason: String {
@@ -252,17 +280,37 @@ struct LogCoverageTests {
             case .haptic:
                 "haptic(_:trigger:) answers a change the control that owns it writes; whether haptics play is the "
                     + "theme's, written when it's installed."
+            case .textRole:
+                "textRole(_:) only sets a font and a colour from the theme."
+            case .icon:
+                "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
+            case .separator:
+                "Separator only draws a line."
+            case .priceText:
+                "PriceText only formats the price it's given; an amount is never logged, and the app writes the change."
+            case .originalPriceText:
+                "OriginalPriceText only formats the price it's given; an amount is never logged."
+            case .countText:
+                "CountText only formats the count it's given; the app writes the change that sets it."
+            case .timestampText:
+                "TimestampText only formats the date it's given; its minutely update is a tick, not an event."
+            case .stockStatusText:
+                "StockStatusText only words the status it's given; the app writes the change that sets it."
+            case .matchHighlightText:
+                "MatchHighlightText only draws a suggestion; it never logs the suggestion or what was typed."
             }
         }
     }
 
+    // A table that grows with every sample, so its length is no sign it does too much.
+    // swiftlint:disable function_body_length
     /// What `sample` writes, through which component: a switch over every sample, so none can be added without
     /// saying what it writes.
     static func duty(of sample: ComponentSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .avatar, .avatarSymbol, .avatarWithoutName:
             .silent(.avatar)
-        case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted:
+        case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
             .silent(.badge)
         case .chip, .chipSelected:
             .silent(.chip)
@@ -290,8 +338,29 @@ struct LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
+        case .textRoles:
+            .silent(.textRole)
+        case .icon, .iconNamed, .iconOverMedia:
+            .silent(.icon)
+        case .separator, .separatorInset:
+            .silent(.separator)
+        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice:
+            .silent(.priceText)
+        case .originalPriceText, .originalPriceTextCaption:
+            .silent(.originalPriceText)
+        case .countText, .countTextCompact, .countTextNoun:
+            .silent(.countText)
+        case .countdown, .countdownEndingSoon, .countdownEnded:
+            .writes(.countdown)
+        case .timestampRelative, .timestampDate, .timestampTime:
+            .silent(.timestampText)
+        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
+            .silent(.stockStatusText)
+        case .matchHighlight:
+            .silent(.matchHighlightText)
         }
     }
+    // swiftlint:enable function_body_length
 }
 
 /// Draws a view off screen, then draws it again each time its content changes, as one view: each drawing runs the

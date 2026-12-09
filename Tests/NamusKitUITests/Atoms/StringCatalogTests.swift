@@ -6,7 +6,12 @@ import Testing
 /// compiled from it.
 struct StringCatalogTests {
     /// The words the kit's views look up, with English as the key.
-    static let kitWords: Set<String> = ["Close", "More than %lld", "%lld+"]
+    static let kitWords: Set<String> = [
+        "Close", "More than %lld", "%lld+",
+        // Text, prices and counts.
+        "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "%@ left",
+        "Less than a minute left", "In stock", "Only %lld left", "Out of stock", "Not available here"
+    ]
 
     let catalog: StringCatalog
 
