@@ -73,7 +73,10 @@ public actor GroupStore {
     ///     keys, so the store shares both safely with other code: one name of letters, digits, `-` or `_`. `"groups"`
     ///     by default.
     ///   - limits: How many old keys, and waiting changes and keys, the store keeps.
-    ///   - log: Where the store notes what it did, without personal data; nothing by default.
+    ///   - log: Where the store notes what it does, under the "groups" category: groups created, changed, joined and
+    ///     removed, deliveries taken in or turned away, messages sealed and opened, keys rotated and removed, and
+    ///     every failure. Group IDs and members are redacted; names and messages are never written. Nothing by
+    ///     default.
     ///   - now: The clock that dates your changes and decides when old keys go.
     ///   - removesExpiredKeysWhenReading: Whether reading a group, as ``open(_:)`` and ``seal(_:in:)`` do, also removes
     ///     its expired keys from the secret store. Pass `false` for a store that only reads, in a second process beside
