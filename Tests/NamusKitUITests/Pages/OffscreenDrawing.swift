@@ -82,6 +82,16 @@ struct Pixels {
         }
     }
 
+    /// Whether any pixel outside `frame` is not fully transparent.
+    func isVisible(outside frame: PixelFrame) -> Bool {
+        (0..<height).contains { row in
+            (0..<width).contains { column in
+                !(frame.rows.contains(row) && frame.columns.contains(column))
+                    && colour(column: column, row: row).alpha > 0
+            }
+        }
+    }
+
     /// Whether any pixel in the rows just above and just below `frame`, across its middle half, is not fully
     /// transparent: where a shadow shows, and nothing else a surface draws reaches.
     func isVisible(justOutside frame: PixelFrame) -> Bool {

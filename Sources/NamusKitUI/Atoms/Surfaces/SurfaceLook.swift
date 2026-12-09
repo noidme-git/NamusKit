@@ -84,6 +84,8 @@ struct SurfaceLook<Value> {
 
     /// What a surface draws for `request` with the resolved `material`, `borders`, `elevation` and `settings`, in
     /// `palette`, with `clearTint` giving a tone's tint on clear glass and `raised` the surface colour at a height.
+    /// A solid surface stands at its material's height plus the request's raise, which gives it both the shadow and
+    /// the lighter tone of that height, where the theme shows height.
     init(
         _ request: SurfaceRequest,
         material: Theme.SurfaceMaterial,
@@ -98,7 +100,7 @@ struct SurfaceLook<Value> {
         case .glass(let glass):
             self.init(on: glass, for: request, settings: settings, palette: palette, clearTint: clearTint)
         case .solid(let level):
-            let height = elevation == .raised ? Theme.Elevation.clamped(level) : 0
+            let height = elevation == .raised ? Theme.Elevation.clamped(level + request.raise) : 0
             let base = switch request.role {
             case .background: palette.background
             case .field, .chip: palette.fill
@@ -207,6 +209,12 @@ struct SurfaceLook<Value> {
         return glassOutline.map { Edge(color: $0, width: .thin) }
     }
 }
+
+extension SurfaceLook: Equatable where Value: Equatable {}
+
+extension SurfaceLook.LiquidGlass: Equatable where Value: Equatable {}
+
+extension SurfaceLook.Edge: Equatable where Value: Equatable {}
 
 extension SurfaceLook where Value == Color {
     /// What a surface draws for `request` in `theme`.

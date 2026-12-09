@@ -2,8 +2,34 @@ import NamusKitCore
 import SwiftUI
 
 /// Every public component of the kit, in the states worth seeing: what the previews show in each built-in theme, and
-/// what the tests render in each.
-enum ComponentSample: String, CaseIterable, Identifiable {
+/// what the tests render in each. Each group of components lists its own samples, so every switch over a group names
+/// each of its samples, and none can be added without being drawn and accounted for.
+enum ComponentSample: Hashable, CaseIterable, Identifiable {
+    /// A sample of the kit's base components: avatars, badges, chips, buttons, rows, banners, fields, surfaces, type,
+    /// motion and haptics.
+    case base(BaseSample)
+    /// A sample of a mark, a placeholder or the card surface button.
+    case mark(MarkSample)
+
+    static var allCases: [ComponentSample] {
+        BaseSample.allCases.map(Self.base) + MarkSample.allCases.map(Self.mark)
+    }
+
+    var id: Self {
+        self
+    }
+
+    /// The sample's name, shown above it in the gallery.
+    var name: String {
+        switch self {
+        case .base(let sample): sample.rawValue
+        case .mark(let sample): sample.rawValue
+        }
+    }
+}
+
+/// The samples of the kit's base components.
+enum BaseSample: String, CaseIterable {
     case avatar
     case avatarSymbol
     case avatarWithoutName
@@ -46,15 +72,23 @@ enum ComponentSample: String, CaseIterable, Identifiable {
     case textStyle
     case motion
     case haptic
-
-    var id: Self {
-        self
-    }
 }
 
 /// One sample, drawn with the theme above it.
 struct ComponentSampleView: View {
     let sample: ComponentSample
+
+    var body: some View {
+        switch sample {
+        case .base(let sample): BaseSampleView(sample: sample)
+        case .mark(let sample): MarkSampleView(sample: sample)
+        }
+    }
+}
+
+/// One of the base components' samples, drawn with the theme above it.
+struct BaseSampleView: View {
+    let sample: BaseSample
 
     @Environment(\.theme) private var theme
 
@@ -209,7 +243,7 @@ struct ComponentSampleView: View {
 }
 
 /// A stand-in for a photo behind controls over media: a gradient of the palette's fills.
-private struct MediaBackdrop<Content: View>: View {
+struct MediaBackdrop<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.theme) private var theme
@@ -237,7 +271,7 @@ struct ComponentGallery: View {
             VStack(alignment: .leading, spacing: theme.spacing.large) {
                 ForEach(ComponentSample.allCases) { sample in
                     VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-                        Text(verbatim: sample.rawValue)
+                        Text(verbatim: sample.name)
                             .textStyle(.caption)
                             .foregroundStyle(theme.palette.secondaryText)
                         ComponentSampleView(sample: sample)
