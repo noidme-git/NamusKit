@@ -20,11 +20,12 @@ public struct PhotoProcessor: Sendable {
     public let limits: DecodingLimits
     private let log: Log
 
-    /// A processor that decodes images within `limits`, writing what it does to `log`.
+    /// A processor that decodes images within `limits`, writing what it does to `log` under "media.photos", with
+    /// sizes and byte counts but never a file's name or a pixel.
     public init(limits: DecodingLimits = .standard, log: Log = .disabled) {
         self.limits = limits
         var log = log
-        log.category = "media"
+        log.category = "media.photos"
         self.log = log
     }
 
@@ -39,7 +40,27 @@ public struct PhotoProcessor: Sendable {
         _ source: ImageSource,
         settings: PhotoSettings = .standard
     ) async throws(MediaError) -> PreparedPhoto {
+        log.info("""
+            Preparing a photo from \(public: source.logName) as \(public: settings.encoding.format.logName), at most \
+            \(settings.maximumDimension) pixels
+            """)
+        do throws(MediaError) {
+            let photo = try encode(source, settings: settings)
+            log.info("""
+                Prepared a photo of \(public: photo.image.pixelSize), \(photo.image.data.count) bytes, with a \
+                thumbnail \(photo.thumbnail != nil) and a placeholder \(photo.placeholder != nil)
+                """)
+            return photo
+        } catch {
+            log.write("Couldn't prepare a photo: \(error)", at: error.logLevel)
+            throw error
+        }
+    }
+
+    /// The photo in `source` prepared as `settings` say, logging each step down a byte limit takes.
+    private func encode(_ source: ImageSource, settings: PhotoSettings) throws(MediaError) -> PreparedPhoto {
         let reader = try ImageReader(source, limits: limits)
+        log.debug("Read a photo of \(public: reader.pixelSize)")
         let metadata = ImageWriter.metadata(from: reader.properties, keeping: settings.metadata)
         var dimension = min(settings.maximumDimension, reader.pixelSize.longerSide)
         var encoding = settings.encoding
@@ -53,12 +74,17 @@ public struct PhotoProcessor: Sendable {
                 try MediaError.checkCancellation()
                 if encoding.quality > Self.lowestQuality + 0.001 {
                     encoding.quality = max(Self.lowestQuality, encoding.quality - 0.1)
+                    log.debug("""
+                        \(image.data.count) bytes is over \(maximumByteCount): lowering the quality to \
+                        \(Self.percent(encoding.quality))%
+                        """)
                 } else {
                     dimension = dimension * 3 / 4
                     guard dimension >= Self.smallestDimension else {
-                        log.warning("A photo couldn't be made smaller than \(maximumByteCount) bytes")
+                        log.debug("Still over \(maximumByteCount) bytes at the smallest size: giving up")
                         throw .exceedsByteLimit
                     }
+                    log.debug("\(image.data.count) bytes is over \(maximumByteCount): shrinking to \(dimension) pixels")
                     decoded = try reader.image(maximumDimension: dimension)
                 }
                 image = try ImageWriter.encode(decoded, as: encoding, properties: metadata)
@@ -77,7 +103,7 @@ public struct PhotoProcessor: Sendable {
             try MediaError.checkCancellation()
             placeholder = try Placeholder(reader: reader, pixelSize: image.pixelSize)
         }
-        log.debug("Prepared a photo of \(image.data.count) bytes at quality \(encoding.quality)")
+        log.debug("Encoded the photo at \(Self.percent(encoding.quality))% quality")
         return PreparedPhoto(image: image, thumbnail: thumbnail, placeholder: placeholder)
     }
 
@@ -93,9 +119,16 @@ public struct PhotoProcessor: Sendable {
         encoding: ImageEncoding = .jpeg(quality: 0.7)
     ) async throws(MediaError) -> EncodedImage {
         precondition(maximumDimension > 0, "A thumbnail's maximum dimension must be larger than zero")
-        let reader = try ImageReader(source, limits: limits)
-        try MediaError.checkCancellation()
-        return try ImageWriter.encode(reader.image(maximumDimension: maximumDimension), as: encoding)
+        do throws(MediaError) {
+            let reader = try ImageReader(source, limits: limits)
+            try MediaError.checkCancellation()
+            let thumbnail = try ImageWriter.encode(reader.image(maximumDimension: maximumDimension), as: encoding)
+            log.debug("Made a thumbnail of \(public: thumbnail.pixelSize), \(thumbnail.data.count) bytes")
+            return thumbnail
+        } catch {
+            log.write("Couldn't make a thumbnail: \(error)", at: error.logLevel)
+            throw error
+        }
     }
 
     /// A tiny copy of the photo in `source`, for a receiver to show blurred while the photo itself arrives.
@@ -105,9 +138,16 @@ public struct PhotoProcessor: Sendable {
     /// - Throws: ``MediaError/unreadable``, ``MediaError/exceedsDecodingLimits`` or ``MediaError/cancelled``.
     @concurrent
     public func placeholder(of source: ImageSource) async throws(MediaError) -> Placeholder {
-        let reader = try ImageReader(source, limits: limits)
-        try MediaError.checkCancellation()
-        return try Placeholder(reader: reader, pixelSize: reader.pixelSize)
+        do throws(MediaError) {
+            let reader = try ImageReader(source, limits: limits)
+            try MediaError.checkCancellation()
+            let placeholder = try Placeholder(reader: reader, pixelSize: reader.pixelSize)
+            log.debug("Made a placeholder for a photo of \(public: reader.pixelSize)")
+            return placeholder
+        } catch {
+            log.write("Couldn't make a placeholder: \(error)", at: error.logLevel)
+            throw error
+        }
     }
 
     /// The upright size the photo in `source` claims, read from its header without decoding a pixel.
@@ -117,7 +157,14 @@ public struct PhotoProcessor: Sendable {
     /// - Throws: ``MediaError/unreadable`` when `source` isn't an image, and ``MediaError/exceedsDecodingLimits``
     ///   when it's past the ``limits``.
     public func pixelSize(of source: ImageSource) throws(MediaError) -> PixelSize {
-        try ImageReader(source, limits: limits).pixelSize
+        do throws(MediaError) {
+            let size = try ImageReader(source, limits: limits).pixelSize
+            log.debug("Read the size of a photo: \(public: size)")
+            return size
+        } catch {
+            log.write("Couldn't read the size of a photo: \(error)", at: error.logLevel)
+            throw error
+        }
     }
 
     /// The lowest quality a byte limit steps down to before the photo shrinks instead.
@@ -126,4 +173,9 @@ public struct PhotoProcessor: Sendable {
     static let smallestDimension = 64
     /// The quality thumbnails are written at.
     static let thumbnailQuality = 0.7
+
+    /// A quality as a whole percentage, for logs: 0.7 as 70, whatever the sums that reached it left over.
+    static func percent(_ quality: Double) -> Int {
+        Int((quality * 100).rounded())
+    }
 }

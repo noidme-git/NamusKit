@@ -10,3 +10,13 @@ public enum ImageSource: Sendable, Hashable {
     /// A file on this device.
     case file(URL)
 }
+
+extension ImageSource {
+    /// Where the bytes are, without the bytes or the file's name, for logs.
+    var logName: String {
+        switch self {
+        case .data: "memory"
+        case .file: "a file"
+        }
+    }
+}

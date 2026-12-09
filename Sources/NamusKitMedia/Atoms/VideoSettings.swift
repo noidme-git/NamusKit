@@ -117,3 +117,13 @@ public struct VideoSettings: Sendable, Hashable {
         precondition(duration.map { $0 > .zero } ?? true, "A maximum duration must be longer than zero")
     }
 }
+
+extension VideoCodec {
+    /// The codec's name, for logs.
+    var logName: String {
+        switch self {
+        case .h264: "H.264"
+        case .hevc: "HEVC"
+        }
+    }
+}

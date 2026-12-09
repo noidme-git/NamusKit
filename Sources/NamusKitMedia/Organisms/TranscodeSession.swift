@@ -15,6 +15,8 @@ final class TranscodeSession: @unchecked Sendable {
     private let queues: [DispatchQueue]
     private let duration: Double
     private let reporter: ProgressReporter
+    /// Whether the source has sound that can't be written again, so the video is written silent.
+    let dropsSound: Bool
 
     init(
         tracks: VideoTracks,
@@ -35,10 +37,15 @@ final class TranscodeSession: @unchecked Sendable {
         writer.shouldOptimizeForNetworkUse = true
 
         var pairs = [try Self.picture(of: tracks, settings: settings, reader: reader, writer: writer)]
-        if let audio = tracks.audio,
-           let sound = Self.sound(of: audio, bitRate: settings.audioBitRate, reader: reader, writer: writer) {
-            pairs.append(sound)
+        var dropsSound = false
+        if let audio = tracks.audio {
+            if let sound = Self.sound(of: audio, bitRate: settings.audioBitRate, reader: reader, writer: writer) {
+                pairs.append(sound)
+            } else {
+                dropsSound = true
+            }
         }
+        self.dropsSound = dropsSound
         self.reader = reader
         self.writer = writer
         self.pairs = pairs

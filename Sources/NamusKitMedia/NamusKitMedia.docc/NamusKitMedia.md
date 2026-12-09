@@ -27,6 +27,11 @@ decoded or kept.
 Long work, such as a transcode or hashing a large file, is a ``MediaOperation``: its progress is an `AsyncStream`, and
 cancelling it leaves no partial file behind. Every error is a ``MediaError``, which writes nothing personal in a log.
 
+Give each of them the app's NamusKitCore `Log` to see what they do: photos write under "media.photos", videos under
+"media.videos", and chunks under "media.chunker" and "media.assembler". They write sizes, lengths, byte counts and
+chunk numbers, never a file's name, a pixel, a frame or a byte of what's sent. Media that anyone could send and this
+kit turns down is a warning; a failure on the device is an error.
+
 ## Getting started
 
 Prepare a photo and describe it:
@@ -59,14 +64,19 @@ let video = try await operation.output
 Send a large file in chunks, and put it together on the other side:
 
 ```swift
-let chunker = FileChunker()
+let chunker = FileChunker(log: log)
 let manifest = try await chunker.manifest(of: outgoingURL).output
 for index in manifest.chunkIndices(resumingAt: receiverOffset) {
     try await transport.send(chunker.chunk(index, of: outgoingURL, manifest: manifest))
 }
 
 // On the receiving side:
-let assembler = try await ChunkAssembler(manifest: manifest, file: partialURL, maximumByteCount: 500 << 20)
+let assembler = try await ChunkAssembler(
+    manifest: manifest,
+    file: partialURL,
+    maximumByteCount: 500 << 20,
+    log: log
+)
 try await assembler.receive(chunk)
 try await assembler.finish()
 ```

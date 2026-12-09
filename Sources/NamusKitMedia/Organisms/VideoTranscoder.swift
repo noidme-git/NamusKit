@@ -22,11 +22,12 @@ public struct VideoTranscoder: Sendable {
     public let limits: DecodingLimits
     private let log: Log
 
-    /// A transcoder that decodes videos within `limits`, writing what it does to `log`.
+    /// A transcoder that decodes videos within `limits`, writing what it does to `log` under "media.videos", with
+    /// sizes, lengths and byte counts but never a file's name or a frame.
     public init(limits: DecodingLimits = .standard, log: Log = .disabled) {
         self.limits = limits
         var log = log
-        log.category = "media"
+        log.category = "media.videos"
         self.log = log
     }
 
@@ -47,28 +48,58 @@ public struct VideoTranscoder: Sendable {
         to destination: URL,
         settings: VideoSettings = .standard
     ) -> MediaOperation<VideoDetails> {
-        let log = log
-        let limits = limits
-        return MediaOperation { reporter throws(MediaError) in
-            let tracks = try await VideoTracks(AVURLAsset(url: source))
-            try tracks.check(limits)
-            guard !OutputFile.isSameFile(source, destination) else { throw .fileAccessFailed }
-            let output = try OutputFile(replacing: destination)
+        log.info("""
+            Transcoding a video to \(public: settings.codec.logName), at most \(settings.maximumDimension) pixels and \
+            \(settings.videoBitRate) bits a second
+            """)
+        return MediaOperation { [self] reporter throws(MediaError) in
             do throws(MediaError) {
-                let session = try TranscodeSession(
-                    tracks: tracks, settings: settings, destination: output.temporary, reporter: reporter
-                )
-                try await session.run()
-                try MediaError.checkCancellation()
-                let details = try await VideoDetails(contentsOf: output.temporary)
-                try output.moveIntoPlace()
-                log.info("Transcoded a video to \(details.byteCount) bytes, \(details.duration)")
+                let details = try await write(source, to: destination, settings: settings, reporter: reporter)
+                log.info("""
+                    Transcoded a video to \(public: details.pixelSize), \(details.duration), \(details.byteCount) \
+                    bytes, with sound \(details.hasAudio)
+                    """)
                 return details
             } catch {
-                output.discard()
-                log.notice("A video transcode ended without a file: \(error)")
+                log.write("A video transcode ended without a file: \(error)", at: error.logLevel)
                 throw error
             }
+        }
+    }
+
+    /// Writes the video at `source` again at `destination`, leaving nothing behind when it fails.
+    private func write(
+        _ source: URL,
+        to destination: URL,
+        settings: VideoSettings,
+        reporter: ProgressReporter
+    ) async throws(MediaError) -> VideoDetails {
+        let tracks = try await VideoTracks(AVURLAsset(url: source))
+        log.debug("""
+            Read a video of \(public: tracks.uprightSize), \(tracks.duration), with sound \(tracks.audio != nil)
+            """)
+        try tracks.check(limits)
+        guard !OutputFile.isSameFile(source, destination) else {
+            log.warning("Turned down a transcode: the destination is the source itself")
+            throw .fileAccessFailed
+        }
+        let output = try OutputFile(replacing: destination)
+        do throws(MediaError) {
+            let session = try TranscodeSession(
+                tracks: tracks, settings: settings, destination: output.temporary, reporter: reporter
+            )
+            if session.dropsSound {
+                log.notice("The video's sound can't be written again: it's written silent")
+            }
+            try await session.run()
+            try MediaError.checkCancellation()
+            let details = try await VideoDetails(contentsOf: output.temporary)
+            try output.moveIntoPlace()
+            return details
+        } catch {
+            output.discard()
+            log.debug("Discarded the partly written video")
+            throw error
         }
     }
 
@@ -89,6 +120,25 @@ public struct VideoTranscoder: Sendable {
         encoding: ImageEncoding = .jpeg(quality: 0.7)
     ) async throws(MediaError) -> EncodedImage {
         precondition(maximumDimension > 0, "A poster frame's maximum dimension must be larger than zero")
+        do throws(MediaError) {
+            let frame = try await takePosterFrame(
+                of: url, at: time, maximumDimension: maximumDimension, encoding: encoding
+            )
+            log.debug("Took a poster frame of \(public: frame.pixelSize), \(frame.data.count) bytes")
+            return frame
+        } catch {
+            log.write("Couldn't take a poster frame: \(error)", at: error.logLevel)
+            throw error
+        }
+    }
+
+    /// One frame of the video at `url`, as ``posterFrame(of:at:maximumDimension:encoding:)`` describes.
+    private func takePosterFrame(
+        of url: URL,
+        at time: Duration,
+        maximumDimension: Int,
+        encoding: ImageEncoding
+    ) async throws(MediaError) -> EncodedImage {
         let tracks = try await VideoTracks(AVURLAsset(url: url))
         try tracks.check(limits)
         let generator = AVAssetImageGenerator(asset: tracks.asset)

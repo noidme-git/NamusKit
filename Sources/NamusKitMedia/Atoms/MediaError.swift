@@ -65,6 +65,20 @@ public enum MediaError: Error, Sendable, Hashable, LoggableError, CustomStringCo
 }
 
 extension MediaError {
+    /// The level a log writes this error at: info for work that was cancelled, a warning for media or a request this
+    /// kit turned down, as anyone can send media, and an error for a failure on this device.
+    var logLevel: LogLevel {
+        switch self {
+        case .cancelled:
+            .info
+        case .unreadable, .exceedsDecodingLimits, .exceedsByteLimit, .malformedData, .unsupportedVersion,
+             .chunkOutOfRange, .chunkMismatch, .incomplete:
+            .warning
+        case .unsupportedFormat, .encodingFailed, .contentMismatch, .fileAccessFailed:
+            .error
+        }
+    }
+
     /// Throws ``cancelled`` when the current task is cancelled.
     static func checkCancellation() throws(MediaError) {
         if Task.isCancelled { throw .cancelled }
