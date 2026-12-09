@@ -55,7 +55,8 @@ Kits ready on `main`:
 - **NamusKitNostr** (Network): the Nostr protocol: private and public keys with their hex and NIP-19 forms, events
   that are always checked (SHA-256 IDs and BIP-340 Schnorr signatures on secp256k1), filters and subscriptions,
   relays on the Realtime kit's connections that restore subscriptions on every new socket and answer NIP-42
-  challenges, relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
+  challenges (what a relay refused for want of credentials is sent again once it accepts a key, within one
+  deadline), relay pools that publish to the relays you choose and merge subscriptions, typed publish outcomes with
   the relay's reason for a refusal, NIP-44 encryption and NIP-59 gift wraps for private messages.
 - **NamusKitSync** (Network): an outbox that sends each item once over transports tried in order, retries with
   backoff until one accepts it, follows delivery and read receipts through typed delivery states, sends urgent items
