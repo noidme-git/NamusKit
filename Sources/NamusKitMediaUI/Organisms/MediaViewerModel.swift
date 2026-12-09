@@ -8,8 +8,10 @@ import Observation
 ///
 /// The model holds the app's items in the order they page, the one showing, and the state of each download it runs,
 /// as NamusKitUI's `TransferState`. It downloads the item that shows by itself when its ``DownloadPolicy`` allows on
-/// the ``network`` the device is on, and carries out what the person asks through the app's ``MediaService``. It draws
-/// nothing: playing a video, zooming, screenshot protection and editing stay in the app.
+/// the ``network`` the device is on, and stops such a download once the person has swiped more than a page past it, so
+/// flicking through a gallery doesn't spend data on what they only glanced at. It carries out what the person asks
+/// through the app's ``MediaService``. It draws nothing: playing a video, zooming, screenshot protection and editing
+/// stay in the app.
 ///
 /// ```swift
 /// @State private var viewer = MediaViewerModel(items: gallery, showing: tapped.id, service: media, log: log)
@@ -28,11 +30,11 @@ import Observation
 ///
 /// Offer the bars' buttons by ``allows(_:)``: an item that doesn't allow export can't be saved or shared, a concealed
 /// one offers nothing but removing it, and saving and sharing wait for the file to be on the device. Ask before
-/// ``remove()``: it can't be undone. When the item shown goes, the next one shows, or the one before when it was the
-/// last; when none is left, ``items`` is empty, and the screen closes.
+/// ``remove()``: it can't be undone. When the item shown goes, the one after it shows, or the one before when none
+/// follows; when none is left, ``items`` is empty, and the screen closes.
 ///
-/// When the app's media changes while the viewer shows, such as a new photo arriving or one deleted elsewhere, pass
-/// the items again with ``update(_:)``: the same item keeps showing.
+/// When the app's media changes while the viewer shows, such as a new photo arriving, one deleted elsewhere, or one
+/// concealed as the person blocks its sender, pass the items again with ``update(_:)``: the same item keeps showing.
 ///
 /// Give it the app's NamusKitCore `Log` to see what happens: it writes the pages shown, each download and action, and
 /// what it decided, under "media-ui.viewer", with items only as redacted identifiers.
@@ -203,6 +205,7 @@ public final class MediaViewerModel {
         }
         shownID = id
         log.debug("Showing item \(redacted: id), \(public: pageDescription)")
+        stopDistantAutomaticDownloads()
         considerAutomaticDownload()
     }
 
@@ -214,11 +217,13 @@ public final class MediaViewerModel {
 
     // MARK: Items
 
-    /// Takes the app's items again, after they changed: a new item arrived, one went, or one's file came.
+    /// Takes the app's items again, after they changed: a new item arrived, one went, one's file came, or one was
+    /// concealed.
     ///
-    /// The item showing keeps showing. When it's gone, the one that took its place shows, or the last page when it
-    /// was the last; downloads of the items that went stop. An item the viewer downloaded stays on the device, whatever
-    /// `items` says.
+    /// The item showing keeps showing. When it's gone, the first item after it that's still among the pages shows, or,
+    /// when none is, the nearest one before it. Downloads of the items that went, or that are concealed now, stop, and
+    /// a file handed to the share sheet is taken back when its item went, is concealed or no longer allows export. An
+    /// item the viewer downloaded stays on the device, whatever `items` says.
     ///
     /// - Parameter items: The pages, in order. An item whose identifier repeats an earlier one's is left out.
     public func update(_ items: [MediaItem]) {
@@ -232,6 +237,7 @@ public final class MediaViewerModel {
 
     /// Shows `newItems` as the pages, keeping the item showing where it can.
     func replaceItems(with newItems: [MediaItem]) {
+        let previousOrder = items.map(\.id)
         let previousIndex = currentIndex
         let previousID = shownID
         items = newItems.map { item in
@@ -242,26 +248,67 @@ public final class MediaViewerModel {
             return item
         }
         positions = Self.positions(of: items)
-        let gone = downloads.keys.filter { positions[$0] == nil }
-        for id in gone {
-            if downloads[id]?.isRunning == true {
-                tasks.cancel(id)
-                log.debug("Stopped the download of item \(redacted: id): it's no longer among the pages")
-            }
-            downloads[id] = nil
-        }
+        stopDownloadsOfLostItems()
+        endSharingOfLostItem()
         if let previousID, positions[previousID] != nil {
             // The item showing is still among the pages.
         } else if items.isEmpty {
             shownID = nil
             log.notice("No page is left to show")
         } else {
-            let index = min(previousIndex ?? 0, items.count - 1)
-            shownID = items[index].id
-            let id = items[index].id
+            let id = replacement(at: previousIndex, in: previousOrder)
+            shownID = id
             log.debug("Showing item \(redacted: id) in place of the one that went, \(public: pageDescription)")
         }
+        stopDistantAutomaticDownloads()
         considerAutomaticDownload()
+    }
+
+    /// The item to show in place of the one that was at `index` in `previousOrder` and went: the first after it that's
+    /// still among the pages, else the nearest before it that is, else the page at its old place, or the last.
+    private func replacement(at index: Int?, in previousOrder: [MediaItem.ID]) -> MediaItem.ID {
+        guard let index else { return items[0].id }
+        if let later = previousOrder[(index + 1)...].first(where: { positions[$0] != nil }) {
+            return later
+        }
+        if let earlier = previousOrder[..<index].last(where: { positions[$0] != nil }) {
+            return earlier
+        }
+        return items[min(index, items.count - 1)].id
+    }
+
+    /// Stops the downloads of the items that went from the pages, and forgets them; and stops those of items concealed
+    /// now, forgetting them too, so a concealed item's file never finishes arriving.
+    private func stopDownloadsOfLostItems() {
+        for (id, record) in downloads {
+            if let index = positions[id] {
+                guard record.isRunning, items[index].isConcealed else { continue }
+                tasks.cancel(id)
+                downloads[id] = nil
+                log.debug("Stopped the download of item \(redacted: id): it's concealed now")
+            } else {
+                if record.isRunning {
+                    tasks.cancel(id)
+                    log.debug("Stopped the download of item \(redacted: id): it's no longer among the pages")
+                }
+                downloads[id] = nil
+            }
+        }
+    }
+
+    /// Takes back the file handed to the share sheet when its item went, is concealed now, or no longer allows export.
+    private func endSharingOfLostItem() {
+        guard let file = sharingFile, let reason = sharingRefusal(of: file.item.id) else { return }
+        sharingFile = nil
+        log.debug("Stopped sharing item \(redacted: file.item.id): \(public: reason)")
+    }
+
+    /// Why the file of the item with `id` may not be in the share sheet now, for the log; nil when it may.
+    func sharingRefusal(of id: MediaItem.ID) -> String? {
+        guard let index = positions[id] else { return "it's no longer among the pages" }
+        if items[index].isConcealed { return "it's concealed now" }
+        if !items[index].allowsExport { return "it no longer allows export" }
+        return nil
     }
 
     // MARK: State of the items

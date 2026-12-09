@@ -29,7 +29,8 @@ extension MediaViewerModel {
     /// on the device, it allows export, and it isn't concealed.
     ///
     /// Once the file is ready, ``sharingFile`` holds it, for the screen to show the share sheet; when getting it
-    /// fails, ``failure`` says why. A file ready after ``stop()`` isn't handed over.
+    /// fails, ``failure`` says why. A file ready after ``stop()``, or after its item went, was concealed or stopped
+    /// allowing export, isn't handed over.
     public func share() async {
         guard let item = permittedItem(for: .share) else { return }
         log.info("Sharing item \(redacted: item.id)")
@@ -39,6 +40,10 @@ extension MediaViewerModel {
             let url = try await service.fileURL(for: item)
             guard !isStopped else {
                 log.debug("The viewer closed before the file of item \(redacted: item.id) was ready to share")
+                return
+            }
+            if let reason = sharingRefusal(of: item.id) {
+                log.debug("Didn't share item \(redacted: item.id) once its file was ready: \(public: reason)")
                 return
             }
             sharingFile = ShareableFile(item: item, url: url)

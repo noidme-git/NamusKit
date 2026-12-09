@@ -6,13 +6,17 @@ extension MediaViewerModel {
     /// for every few bytes.
     static let progressStep = 0.01
 
+    /// How far, in pages, from the page showing a download the viewer started by itself goes on: the pages beside it,
+    /// which a person swiping back and forth sees again. Farther ones stop, and start again if their page shows.
+    static let automaticDownloadReach = 1
+
     // MARK: Asked for
 
     /// Downloads the file of the item showing, as the person asked, if it allows ``MediaAction/download``: not on the
     /// device, not concealed, and not downloading already.
     ///
-    /// The download goes on while other pages show. Its progress shows in ``transferState(of:)``, and when it fails,
-    /// ``failure`` says why.
+    /// The download goes on while other pages show, however far the person swipes, until the viewer stops. Its
+    /// progress shows in ``transferState(of:)``, and when it fails, ``failure`` says why.
     public func download() {
         guard let item = permittedItem(for: .download) else { return }
         log.info("Downloading item \(redacted: item.id)")
@@ -63,6 +67,21 @@ extension MediaViewerModel {
             startDownload(of: item, isAutomatic: true)
         case .wait(let reason):
             log.debug("Item \(redacted: item.id) doesn't download by itself: \(public: reason.logName)")
+        }
+    }
+
+    /// Stops the downloads the viewer started by itself for pages more than ``automaticDownloadReach`` from the one
+    /// showing, and forgets them, so each starts again, as the policy allows, if its page shows again. Those the person
+    /// asked for go on.
+    func stopDistantAutomaticDownloads() {
+        guard let current = currentIndex else { return }
+        for (id, record) in downloads where record.isAutomatic && record.isRunning {
+            guard let index = positions[id] else { continue }
+            let distance = abs(index - current)
+            guard distance > Self.automaticDownloadReach else { continue }
+            tasks.cancel(id)
+            downloads[id] = nil
+            log.debug("Stopped the automatic download of item \(redacted: id): its page is \(distance) pages away")
         }
     }
 

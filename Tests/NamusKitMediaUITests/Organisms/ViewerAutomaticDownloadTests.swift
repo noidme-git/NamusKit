@@ -19,7 +19,7 @@ struct ViewerAutomaticDownloadTests {
         #expect(await app.waitForDownload(of: photo.id))
     }
 
-    @Test("The page that shows downloads by itself as the policy allows, and the one before goes on downloading")
+    @Test("The page that shows downloads by itself as the policy allows, and the one beside it goes on downloading")
     func automaticOnPaging() async {
         let app = ViewerHarness(items: [photo, video, other], downloadPolicy: .standard, network: .metered)
         let viewer = app.model
@@ -29,11 +29,58 @@ struct ViewerAutomaticDownloadTests {
         viewer.showNext()
         await settle()
         #expect(app.service.downloadCalls == [photo.id])
+        #expect(app.service.isDownloading(photo.id))
         #expect(viewer.transferState(of: video.id) == .notStarted(byteCount: 9_000))
 
         viewer.showNext()
         #expect(await app.waitForDownload(of: other.id))
+        #expect(await eventually { app.service.cancelledDownloads == [photo.id] })
+        #expect(viewer.transferState(of: photo.id) == .notStarted(byteCount: 2_000))
+    }
+
+    @Test("A download started by itself stops two pages away, and starts again when its page shows again")
+    func automaticStopsWhenFar() async {
+        let app = ViewerHarness(items: [photo, video, other], downloadPolicy: .standard, network: .unmetered)
+        let viewer = app.model
+        viewer.start()
+        #expect(await app.waitForDownload(of: photo.id))
+        viewer.currentID = other.id
+        #expect(await app.waitForDownload(of: other.id))
+        #expect(await eventually { app.service.cancelledDownloads == [photo.id] })
+
+        viewer.currentID = photo.id
+        #expect(await app.waitForDownload(of: photo.id))
+        #expect(await eventually { app.service.cancelledDownloads == [photo.id, other.id] })
+        #expect(app.service.downloadCalls == [photo.id, other.id, photo.id])
+        #expect(viewer.transferState(of: photo.id) == .waiting)
+    }
+
+    @Test("A download the person asked for goes on however far they swipe")
+    func askedGoesOnWhenFar() async {
+        let app = ViewerHarness(items: [photo, video, other], downloadPolicy: .manual)
+        let viewer = app.model
+        viewer.start()
+        viewer.download()
+        #expect(await app.waitForDownload(of: photo.id))
+        viewer.currentID = other.id
+        await settle()
+        #expect(app.service.cancelledDownloads.isEmpty)
         #expect(app.service.isDownloading(photo.id))
+        #expect(viewer.transferState(of: photo.id) == .waiting)
+    }
+
+    @Test("An update that moves a page far from the one showing stops the download it started by itself")
+    func automaticStopsWhenMovedFar() async {
+        let app = ViewerHarness(items: [photo, other], downloadPolicy: .standard, network: .metered)
+        app.model.start()
+        #expect(await app.waitForDownload(of: photo.id))
+        app.model.showNext()
+        #expect(await app.waitForDownload(of: other.id))
+        #expect(app.service.isDownloading(photo.id))
+
+        app.model.update([photo, video, other])
+        #expect(await eventually { app.service.cancelledDownloads == [photo.id] })
+        #expect(app.service.isDownloading(other.id))
     }
 
     @Test("A cheaper network starts the download of the item that waited for one")

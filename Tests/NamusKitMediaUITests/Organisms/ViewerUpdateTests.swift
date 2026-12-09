@@ -30,6 +30,32 @@ struct ViewerUpdateTests {
         #expect(viewer.currentIndex == nil)
     }
 
+    @Test("When the item showing goes as one arrives before it, the item after it shows, not the one at its index")
+    func currentGoneWithInsertion() {
+        let newest = makeItem("x")
+        let viewer = ViewerHarness(items: [first, second, third, fourth], showing: third.id).model
+        viewer.update([newest, first, second, fourth])
+        #expect(viewer.currentID == fourth.id)
+        #expect(viewer.currentIndex == 3)
+    }
+
+    @Test("When the item showing and all after it go, the nearest before it that's left shows")
+    func currentGoneWithFollowers() {
+        let newest = makeItem("x")
+        let viewer = ViewerHarness(items: [first, second, third, fourth], showing: second.id).model
+        viewer.update([newest, first])
+        #expect(viewer.currentID == first.id)
+    }
+
+    @Test("When none of the pages is left, the page at the old place shows, or the last")
+    func allPagesReplaced() {
+        let viewer = ViewerHarness(items: [first, second], showing: second.id).model
+        viewer.update([third, fourth, makeItem("x")])
+        #expect(viewer.currentID == fourth.id)
+        viewer.update([makeItem("y")])
+        #expect(viewer.currentID == "zebra-y")
+    }
+
     @Test("Items arriving in an empty viewer show from the first")
     func arriving() {
         let viewer = ViewerHarness(items: []).model
@@ -98,6 +124,60 @@ struct ViewerUpdateTests {
         await settle()
         #expect(app.model.items == [second])
         #expect(app.model.transferState(of: first.id) == .notStarted(byteCount: nil))
+    }
+
+    @Test("A download stops, and is forgotten, when an update conceals its item; ending later changes nothing")
+    func concealedStopsDownload() async {
+        let app = ViewerHarness(items: [first, second])
+        app.service.ignoresCancellation = true
+        app.model.download()
+        #expect(await app.waitForDownload(of: first.id))
+        var hidden = first
+        hidden.isConcealed = true
+        app.model.update([hidden, second])
+        #expect(await eventually { app.service.cancelledDownloads == [first.id] })
+        #expect(app.model.transferState(of: first.id) == .notStarted(byteCount: 1_000))
+        #expect(app.model.isRunning(.download) == false)
+
+        app.service.finishDownload(first.id)
+        await settle()
+        #expect(app.model.currentItem?.isOnDevice == false)
+        #expect(app.model.transferState(of: first.id) == .notStarted(byteCount: 1_000))
+    }
+
+    @Test("The file in the share sheet is taken back when its item goes, is concealed or stops allowing export")
+    func sharingEnds() async {
+        let here = makeItem("a", isOnDevice: true)
+        let other = makeItem("b", isOnDevice: true)
+        var hidden = here
+        hidden.isConcealed = true
+        var keptInApp = here
+        keptInApp.allowsExport = false
+        for change in [[other], [hidden, other], [keptInApp, other]] {
+            let app = ViewerHarness(items: [here, other])
+            await app.model.share()
+            #expect(app.model.sharingFile?.item == here)
+            app.model.update([here, other, third])
+            #expect(app.model.sharingFile?.item == here)
+            app.model.update(change)
+            #expect(app.model.sharingFile == nil)
+        }
+    }
+
+    @Test("A file ready after an update concealed its item isn't handed to the share sheet")
+    func sharingConcealedWhileGetting() async {
+        let here = makeItem("a", isOnDevice: true)
+        let app = ViewerHarness(items: [here])
+        app.service.hold(.share)
+        let sharing = Task { await app.model.share() }
+        #expect(await eventually { app.service.isWaiting(.share) })
+        var hidden = here
+        hidden.isConcealed = true
+        app.model.update([hidden])
+        app.service.release(.share)
+        await sharing.value
+        #expect(app.model.sharingFile == nil)
+        #expect(app.model.failure == nil)
     }
 
     @Test("The item that takes the place of one that went downloads by itself, as the policy allows")
