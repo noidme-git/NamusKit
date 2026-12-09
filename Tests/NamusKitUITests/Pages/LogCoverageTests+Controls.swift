@@ -58,7 +58,7 @@ extension LogCoverageTests {
         let stage = Stage(toggle(isOn: false))
         stage.show(toggle(isOn: true))
         stage.show(toggle(isOn: false))
-        SymbolToggle.toggle(.constant(false), events: SymbolToggleEvents(log: log))
+        ToggleEvents(log: log, component: .symbolToggle).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),

@@ -62,67 +62,40 @@ struct SymbolToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
-        let color = SymbolToggleLook.color(isOn: isOn, isEnabled: isEnabled, tone: tone, in: theme.palette)
+        let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
         Button {
-            Self.toggle(configuration.$isOn, events: SymbolToggleEvents(log: log))
+            ToggleEvents(log: log, component: .symbolToggle).toggle(configuration.$isOn)
         } label: {
-            Label {
-                configuration.label
-            } icon: {
-                Image(systemName: systemImage)
-                    .symbolVariant(isOn ? .fill : .none)
-                    .foregroundStyle(color)
-                    .symbolEffect(.bounce, value: isOn)
-                    .symbolEffectsRemoved(theme.motion.fadesTransitions)
-            }
-            .labelStyle(.iconOnly)
-            .font(theme.typography.font(.body))
-            .imageScale(.large)
+            Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
+                .symbolVariant(isOn ? .fill : .none)
+                .symbolEffect(.bounce, value: isOn)
+                .symbolEffectsRemoved(theme.motion.fadesTransitions)
+                .imageScale(.large)
+                .foregroundStyle(SymbolToggleLook.disabledColor(in: theme.palette))
         }
         .buttonStyle(MarkButtonStyle())
+        .accessibilityLabel { _ in configuration.label }
         .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
-            SymbolToggleEvents(log: log).changed(isOn: isOn)
+            ToggleEvents(log: log, component: .symbolToggle).changed(isOn: isOn)
         }
     }
-
-    /// What a tap does: writes it to `events`, then turns `isOn` over.
-    static func toggle(_ isOn: Binding<Bool>, events: SymbolToggleEvents) {
-        events.toggled(isOn: !isOn.wrappedValue)
-        isOn.wrappedValue.toggle()
-    }
 }
 
-/// The colour of a symbol toggle, from any palette: the view reads it from a `Palette<Color>`, and the tests check it
-/// on a `Palette<SRGBColor>`.
+/// How a symbol toggle is coloured: the icon's colouring while it's enabled, and the kit's disabled colour, which the
+/// toggle gives what's around the icon, while it isn't.
 enum SymbolToggleLook {
-    /// The symbol's colour: the tone's text colour while on, the icon colour while off, and the kit's disabled colour
-    /// while disabled, each of which shows on every surface.
-    static func color<Value>(isOn: Bool, isEnabled: Bool, tone: Tone, in palette: Palette<Value>) -> Value {
-        guard isEnabled else { return SurfaceContent.disabled.text(in: palette) }
-        return isOn ? palette[tone].text : palette.icon
-    }
-}
-
-/// What a symbol toggle writes to the log, under "ui.symbol-toggle": a tap, through
-/// ``SymbolToggle/toggle(_:events:)``, and each change of its value.
-struct SymbolToggleEvents {
-    private let log: Log
-
-    /// Events written to `log`, under the symbol toggle's category.
-    init(log: Log) {
-        self.log = log.component(.symbolToggle)
+    /// The symbol's colouring: the tone's while on, the colour for marks while off, each of which shows on every
+    /// surface; while disabled, what's around it, which is ``disabledColor(in:)``.
+    static func coloring(isOn: Bool, isEnabled: Bool, tone: Tone) -> Icon.Coloring {
+        guard isEnabled else { return .inherited }
+        return isOn ? .tone(tone) : .neutral
     }
 
-    /// A person tapped the toggle, turning it on or off.
-    func toggled(isOn: Bool) {
-        log.info("toggled isOn=\(isOn)")
-    }
-
-    /// The toggle's value changed, by a person or by the app.
-    func changed(isOn: Bool) {
-        log.debug("changed isOn=\(isOn)")
+    /// The colour of a disabled toggle's symbol: the kit's disabled colour, which shows on every surface.
+    static func disabledColor<Value>(in palette: Palette<Value>) -> Value {
+        SurfaceContent.disabled.text(in: palette)
     }
 }
 

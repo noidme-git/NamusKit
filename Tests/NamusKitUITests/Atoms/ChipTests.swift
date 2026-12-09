@@ -1,4 +1,3 @@
-import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -25,17 +24,6 @@ struct ChipTests {
         #expect(unselected.foreground == .palette(palette.primaryText))
     }
 
-    @Test("A tap on a chip toggle writes the value it turns to, at info, then turns it over", arguments: [false, true])
-    @MainActor
-    func toggle(wasOn: Bool) {
-        let sink = InMemoryLogSink()
-        let value = ToggleValue(isOn: wasOn)
-        let isOn = Binding(get: { value.isOn }, set: { value.isOn = $0 })
-        ChipToggle.toggle(isOn, events: ChipToggleEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug)))
-        #expect(value.isOn == !wasOn)
-        #expect(sink.entries.map { "\($0.level) \($0.message)" } == ["info toggled isOn=\(!wasOn)"])
-    }
-
     @Test("Selected or not, a chip's words read on its surface", arguments: Appearance.allCases)
     func wordsRead(appearance: Appearance) {
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
@@ -52,15 +40,5 @@ struct ChipTests {
                 #expect(requirement.isMet(by: ratio), "\(brand.accent), selected: \(isSelected): \(ratio)")
             }
         }
-    }
-}
-
-/// Where a test keeps a toggle's value.
-@MainActor
-private final class ToggleValue {
-    var isOn: Bool
-
-    init(isOn: Bool) {
-        self.isOn = isOn
     }
 }

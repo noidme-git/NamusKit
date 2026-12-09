@@ -1,19 +1,18 @@
-import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 struct SymbolToggleTests {
-    @Test("On, the symbol is the tone's text colour; off, the icon colour; disabled, the kit's disabled colour",
+    @Test("On, the symbol is in the tone; off, the colour for marks; disabled, the kit's disabled colour around it",
           arguments: Tone.allCases)
-    func colours(tone: Tone) {
-        let palette = Theme.glass.palette(for: .light)
-        #expect(SymbolToggleLook.color(isOn: true, isEnabled: true, tone: tone, in: palette) == palette[tone].text)
-        #expect(SymbolToggleLook.color(isOn: false, isEnabled: true, tone: tone, in: palette) == palette.icon)
+    func colouring(tone: Tone) {
+        #expect(SymbolToggleLook.coloring(isOn: true, isEnabled: true, tone: tone) == .tone(tone))
+        #expect(SymbolToggleLook.coloring(isOn: false, isEnabled: true, tone: tone) == .neutral)
         for isOn in [true, false] {
-            let disabled = SymbolToggleLook.color(isOn: isOn, isEnabled: false, tone: tone, in: palette)
-            #expect(disabled == palette.secondaryText)
+            #expect(SymbolToggleLook.coloring(isOn: isOn, isEnabled: false, tone: tone) == .inherited)
         }
+        let palette = Theme.glass.palette(for: .light)
+        #expect(SymbolToggleLook.disabledColor(in: palette) == palette.secondaryText)
     }
 
     @Test("On or off, enabled or not, the symbol shows on every surface, for every brand and appearance")
@@ -21,12 +20,9 @@ struct SymbolToggleTests {
         for testCase in ContrastCases.cases {
             for tone in Tone.allCases {
                 for (isOn, isEnabled) in [(true, true), (false, true), (true, false)] {
-                    let colour = SymbolToggleLook.color(
-                        isOn: isOn,
-                        isEnabled: isEnabled,
-                        tone: tone,
-                        in: testCase.palette
-                    )
+                    let coloring = SymbolToggleLook.coloring(isOn: isOn, isEnabled: isEnabled, tone: tone)
+                    let colour = coloring.color(in: testCase.palette)
+                        ?? SymbolToggleLook.disabledColor(in: testCase.palette)
                     for surface in testCase.surfaces {
                         let ratio = colour.contrastRatio(with: surface)
                         #expect(testCase.nonText.isMet(by: ratio), "\(testCase.name), \(tone), on: \(isOn): \(ratio)")
@@ -34,30 +30,5 @@ struct SymbolToggleTests {
                 }
             }
         }
-    }
-
-    @Test("A tap writes the value it turns to, at info, under the symbol toggle's category, then turns it over",
-          arguments: [false, true])
-    @MainActor
-    func toggle(wasOn: Bool) {
-        let sink = InMemoryLogSink()
-        let value = SymbolToggleValue(isOn: wasOn)
-        let isOn = Binding(get: { value.isOn }, set: { value.isOn = $0 })
-        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
-        SymbolToggle.toggle(isOn, events: SymbolToggleEvents(log: log))
-        #expect(value.isOn == !wasOn)
-        #expect(sink.entries.map { "\($0.category) \($0.level) \($0.message)" } == [
-            "ui.symbol-toggle info toggled isOn=\(!wasOn)"
-        ])
-    }
-}
-
-/// Where a test keeps a toggle's value.
-@MainActor
-private final class SymbolToggleValue {
-    var isOn: Bool
-
-    init(isOn: Bool) {
-        self.isOn = isOn
     }
 }

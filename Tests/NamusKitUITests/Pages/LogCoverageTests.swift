@@ -116,7 +116,7 @@ struct LogCoverageTests {
         let stage = Stage(chip(isOn: false))
         stage.show(chip(isOn: true))
         stage.show(chip(isOn: false))
-        ChipToggle.toggle(.constant(false), events: ChipToggleEvents(log: log))
+        ToggleEvents(log: log, component: .chip).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
