@@ -119,6 +119,13 @@ Kits ready on `main`:
   message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
   whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
   never goes back.
+- **NamusKitPlaces** (Domain): location on Core Location, as coarse as the app allows: a locator that asks for
+  permission and gives back a recent location rounded to a district, a neighbourhood or exact; a live share that runs
+  for a set time, paces its updates by distance and time with a heartbeat, and hands each numbered, versioned update
+  to a sender the app provides, never a network of its own; geofences the system watches across relaunches, each
+  crossing told once after its debounce; geohash cells that encode, decode, find neighbours and cover a region; and
+  distances rounded honestly for display. A scripted source stands in for the device in tests, and the log never
+  carries a coordinate, a geohash or an accuracy.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
