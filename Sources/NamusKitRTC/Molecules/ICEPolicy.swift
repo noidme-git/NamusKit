@@ -7,8 +7,8 @@
 /// it on only once it knows direct paths fail for its people.
 ///
 /// The session signals this device's candidates in the order that reveals least first: its own addresses, IPv6 before
-/// IPv4, as IPv6 needs no server to reach a device directly; then public addresses from STUN; relays last. That order is
-/// only the order they're sent in: ICE checks pairs by each candidate's priority, whatever order they arrive in.
+/// IPv4, as IPv6 needs no server to reach a device directly; then public addresses from STUN; relays last. That order
+/// is only the order they're sent in: ICE checks pairs by each candidate's priority, whatever order they arrive in.
 ///
 /// ```swift
 /// let policy = ICEPolicy(servers: [

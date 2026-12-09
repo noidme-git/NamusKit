@@ -5,9 +5,9 @@ import NamusKitCore
 /// exchange, with no WebRTC binary, network or sound.
 ///
 /// Each side's ``PeerSession/signals`` are carried to the other, in order, as an app's signalling carries them:
-/// descriptions and candidates both ways. The caller offers; the callee rings, answers provisionally as a contact's call
-/// may, and is accepted; a data channel carries a message. Run it to see the kit's logs for a call, or read it as the
-/// shape of an app's signalling code.
+/// descriptions and candidates both ways. The caller offers; the callee rings, answers provisionally as a contact's
+/// call may, and is accepted; a data channel carries a message. Run it to see the kit's logs for a call, or read it as
+/// the shape of an app's signalling code.
 ///
 /// ```swift
 /// let pair = try await LoopbackCall.run(log: log)
