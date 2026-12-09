@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// It runs the full width it's given, or starts a step of the theme's spacing in, as list rows do so the line lines
 /// up with their text. The theme's borders decide how thick it is: one pixel of the screen it's drawn on in most
-/// themes, a point in the high-contrast family and with Increase Contrast. It's decoration, so VoiceOver skips it.
+/// themes, a point in the high-contrast family and with Increase Contrast. It's decoration, so VoiceOver skips it, and
+/// it only draws, writing nothing to the log.
 ///
 /// ```swift
 /// VStack(spacing: 0) {
@@ -13,6 +14,11 @@ import SwiftUI
 ///     row
 /// }
 /// ```
+///
+/// Don't use it to group content that a list or form already separates: their rows draw their own lines.
+///
+/// - Made of: a line in the palette's separator colour, as thick as the theme's separator edge.
+/// - Used by: an app's stacks of rows and sections.
 public struct Separator: View {
     private let leadingInset: KeyPath<Spacing, CGFloat>?
 
@@ -34,8 +40,11 @@ public struct Separator: View {
             .frame(height: Self.thickness(in: theme.borders, displayScale: displayScale))
             .frame(maxWidth: .infinity)
             .padding(.leading, Self.inset(leadingInset, in: theme.spacing))
-            .accessibilityHidden(true)
+            .accessibilityHidden(Self.isAccessibilityHidden)
     }
+
+    /// Whether VoiceOver skips the line: always, since it's decoration.
+    nonisolated static let isAccessibilityHidden = true
 
     /// The line's thickness in points: the separator width of `borders`, on a screen of `displayScale` pixels a point.
     nonisolated static func thickness(in borders: Theme.Borders, displayScale: CGFloat) -> CGFloat {

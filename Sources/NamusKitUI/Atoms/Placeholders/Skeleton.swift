@@ -69,7 +69,34 @@ public struct SkeletonBlock: View {
             .fill(theme.palette.fill)
             .frame(width: size.width, height: size.height)
             .frame(maxWidth: size.width == nil ? .infinity : nil)
-            .accessibilityHidden(true)
+            .accessibilityHidden(SkeletonAccessibility.hidesBlock)
+    }
+}
+
+/// What VoiceOver hears of placeholders: a block of its own is skipped, and a view shown as placeholders is one
+/// "Loading" element in place of its parts.
+struct SkeletonAccessibility: Hashable {
+    /// Whether VoiceOver skips a ``SkeletonBlock`` of its own: always, since it stands for nothing yet.
+    static let hidesBlock = true
+
+    /// Whether VoiceOver skips the view's own parts, which are placeholders while it loads.
+    let hidesContent: Bool
+    /// Whether VoiceOver reads one "Loading" element in the view's place.
+    let readsLoading: Bool
+
+    /// What VoiceOver hears of a view that's loading, or not.
+    init(isLoading: Bool) {
+        hidesContent = isLoading
+        readsLoading = isLoading
+    }
+
+    /// "Loading": what VoiceOver reads for a view shown as placeholders.
+    static var label: Text {
+        Text(
+            "Loading",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of content shown as placeholders while it loads."
+        )
     }
 }
 
@@ -133,6 +160,7 @@ private struct SkeletonModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let pulse = isLoading ? theme.motion.pulse : nil
+        let accessibility = SkeletonAccessibility(isLoading: isLoading)
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.Pulse.frameInterval,
             paused: pulse == nil
@@ -143,18 +171,12 @@ private struct SkeletonModifier: ViewModifier {
                 .opacity(pulse?.opacity(at: context.date) ?? 1)
         }
         .allowsHitTesting(!isLoading)
-        .accessibilityHidden(isLoading)
+        .accessibilityHidden(accessibility.hidesContent)
         .overlay {
-            if isLoading {
+            if accessibility.readsLoading {
                 Color.clear
                     .accessibilityElement()
-                    .accessibilityLabel(
-                        Text(
-                            "Loading",
-                            bundle: #bundle,
-                            comment: "VoiceOver's reading of content shown as placeholders while it loads."
-                        )
-                    )
+                    .accessibilityLabel(SkeletonAccessibility.label)
             }
         }
     }

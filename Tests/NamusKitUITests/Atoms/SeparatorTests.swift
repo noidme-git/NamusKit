@@ -38,3 +38,10 @@ struct SeparatorTests {
         #expect(Separator.inset(\.xxLarge, in: spacing) == spacing.xxLarge)
     }
 }
+
+struct SeparatorAccessibilityTests {
+    @Test("A separator is decoration, so VoiceOver skips it")
+    func hidden() {
+        #expect(Separator.isAccessibilityHidden)
+    }
+}
