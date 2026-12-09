@@ -23,7 +23,8 @@ struct VoiceControlTests {
 
     @Test("A banner's close button answers to Close and to Dismiss, in the kit's words")
     func bannerClose() {
-        let applied = AppliedAccessibilityReading.values(in: BannerCloseButton(isPresented: .constant(true), tone: .warning))
+        let close = BannerCloseButton(isPresented: .constant(true), tone: .warning)
+        let applied = AppliedAccessibilityReading.values(in: close)
         let names = applied.map(\.inputLabels).first { !$0.isEmpty } ?? []
         #expect(Self.spoken(names) == ["Close", "Dismiss"])
     }

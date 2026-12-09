@@ -4,9 +4,11 @@ import SwiftUI
 ///
 /// The box is laid out and drawn as a field is, by `fieldLayout(isFocused:isInvalid:)`: on the theme's
 /// ``SurfaceRole/field`` surface, at rest with the theme's field edge, focused the accent's, and invalid danger's, even
-/// while focused. The character is in the theme's `.title2` type, with digits of one width. Empty and focused, it shows
-/// a caret in the accent's colour, where the next character goes. Every box of a code is as wide as the widest
-/// character its alphabet holds, so boxes line up whatever they hold, and they grow with Dynamic Type.
+/// while focused. With Differentiate Without Color on, an invalid box also shows the field's invalid symbol on its
+/// top trailing corner, since its edge differs from a focused one's only in colour. The character is in the theme's
+/// `.title2` type, with digits of one width. Empty and focused, it shows a caret in the accent's colour, where the next
+/// character goes. Every box of a code is as wide as the widest character its alphabet holds, in Latin and in the
+/// digits of Devanagari, Tamil and Telugu, so boxes line up whatever they hold, and they grow with Dynamic Type.
 ///
 /// ```swift
 /// HStack(spacing: theme.spacing.small) {
@@ -48,23 +50,38 @@ struct CodeCharacterBox: View {
     @Environment(\.displayScale) private var displayScale
 
     var body: some View {
-        Text(verbatim: String(alphabet.widestCharacter))
-            .hidden()
-            .overlay {
-                switch CodeCharacterBoxLook.content(character: character, isFocused: isFocused) {
-                case .character(let character):
-                    Text(verbatim: String(character))
-                case .caret:
-                    Rectangle()
-                        .fill(theme.palette.accent.text)
-                        .frame(width: max(theme.borders.emphasized, .thin).points(displayScale: displayScale))
-                case .empty:
-                    EmptyView()
-                }
+        let symbol = FieldLook.symbol(
+            isInvalid: isInvalid,
+            differentiatesWithoutColor: theme.differentiatesWithoutColor
+        )
+        ZStack {
+            ForEach(alphabet.sizingCharacters, id: \.self) { character in
+                Text(verbatim: String(character))
             }
-            .textLook(TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited))
-            .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
-            .viewAccessibility(CodeCharacterBoxLook.accessibility)
+        }
+        .hidden()
+        .overlay {
+            switch CodeCharacterBoxLook.content(character: character, isFocused: isFocused) {
+            case .character(let character):
+                Text(verbatim: String(character))
+            case .caret:
+                Rectangle()
+                    .fill(theme.palette.accent.text)
+                    .frame(width: max(theme.borders.emphasized, .thin).points(displayScale: displayScale))
+            case .empty:
+                EmptyView()
+            }
+        }
+        .textLook(TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited))
+        .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
+        .overlay(alignment: .topTrailing) {
+            if let symbol {
+                Icon(systemImage: symbol, coloring: .danger, textStyle: .caption)
+                    .alignmentGuide(.top) { $0[VerticalAlignment.center] }
+                    .alignmentGuide(.trailing) { $0[HorizontalAlignment.center] }
+            }
+        }
+        .viewAccessibility(CodeCharacterBoxLook.accessibility)
     }
 }
 
@@ -75,14 +92,18 @@ enum CodeAlphabet: Hashable, CaseIterable {
     /// Letters and digits.
     case alphanumeric
 
-    /// The character every box is sized by, hidden: a digit, all of which are one width in the box's type, or the
-    /// widest capital letter of most typefaces.
-    var widestCharacter: Character {
+    /// The characters every box is sized by, hidden, so it's as wide as the widest: the digits of the scripts the
+    /// kit's languages write numbers in (Latin, Devanagari, Tamil and Telugu), whose widths differ from script to
+    /// script, and for letters too, the widest capital letter of most typefaces.
+    var sizingCharacters: [Character] {
         switch self {
-        case .digits: "0"
-        case .alphanumeric: "W"
+        case .digits: Self.digits
+        case .alphanumeric: ["W"] + Self.digits
         }
     }
+
+    /// The digits 0 to 9 in Latin, Devanagari, Tamil and Telugu.
+    private static let digits = Array("0123456789०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯")
 }
 
 /// What a box shows, by what's typed in it and its focus, and what VoiceOver hears of it.

@@ -4,16 +4,16 @@ import SwiftUI
 /// clockwise from the top, or a quarter arc turning while the task can't say how far it's gone.
 ///
 /// Determinate, the ring fills to the progress view's value and never shows less than a short arc, so a task that has
-/// only started still shows. It eases to each new value in the theme's motion, unless the value changes in an
-/// animation of its own, which it follows: a value set in `withAnimation(_:_:)`, as a hold's progress is, moves as
-/// that animation says. Indeterminate, a quarter of the ring turns once a second, drawn no more often than the theme's
-/// clock-driven views are; where motion is reduced, by Reduce Motion or the theme, it stands still as eight short dashes
-/// evenly round the ring, which no value draws, so it's never taken for a quarter done. The whole
-/// ring is the palette's neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every
-/// surface; disabled, as `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a
-/// ``RingGaugeStyle`` ring, by the control size and the theme's density, and grows with Dynamic Type up to half as
-/// large again. The progress view's label sits below it, in the theme's footnote type, and its current value's label
-/// inside it, shrinking to fit or not shown where it can't.
+/// only started still shows. It eases to each new value in the theme's motion, unless the value changes in an animation
+/// of its own, which it follows: a value set in `withAnimation(_:_:)`, as a hold's progress is, moves as that animation
+/// says. Indeterminate, a quarter of the ring turns once a second, drawn no more often than the theme's clock-driven
+/// views are; where motion is reduced, by Reduce Motion or the theme, it stands still as eight short dashes evenly
+/// round the ring, which no value draws, so it's never taken for a quarter done. The whole ring is the palette's
+/// neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every surface; disabled, as
+/// `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a ``RingGaugeStyle`` ring, by
+/// the control size and the theme's density, and grows with Dynamic Type up to half as large again. The progress view's
+/// label sits below it, in the theme's footnote type, and its current value's label inside it, shrinking to fit or not
+/// shown where it can't.
 ///
 /// ```swift
 /// ProgressView(value: upload.fractionCompleted) {

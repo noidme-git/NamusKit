@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it,
-/// which is also the name Voice Control answers to, with any other names it answers to; what activating it does and the actions it offers by name in
-/// place of a gesture, which Voice Control and Full Keyboard Access offer too; and, for a control, the least area it
-/// takes taps over.
+/// which is also the name Voice Control answers to, with any other names it answers to; what activating it does and the
+/// actions it offers by name in place of a gesture, which Voice Control and Full Keyboard Access offer too; and, for a
+/// control, the least area it takes taps over.
 ///
 /// The one seam between the kit's views and VoiceOver, as a view's events are between it and the log. Each view works
 /// out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, or, where it offers
