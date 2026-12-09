@@ -7,13 +7,17 @@ extension View {
     /// styles and card buttons) shows its focus through it, so Full Keyboard Access and a hardware keyboard always
     /// show where focus is, in every theme.
     ///
-    /// A control passes its focus as the system's `isFocused` gives it, read where the control's style draws it.
+    /// A control passes its focus as the system's `isFocused` gives it, read where the control's style draws it. The
+    /// system's focus effect is turned off only while that focus is `true`, so the ring takes its place: should a
+    /// platform not pass the focus to the style, the ring never draws and the system's effect stays, and a keyboard
+    /// user still sees where focus is. Off screen, where the tests draw, nothing takes keyboard focus, so the tests
+    /// prove the ring's drawing and this rule, not the system passing focus to a style.
     func focusRing(isFocused: Bool, in shape: some InsettableShape) -> some View {
         modifier(FocusRingModifier(isFocused: isFocused, shape: shape))
     }
 }
 
-/// The ring, drawn over the control without changing its size, and the system's focus effect turned off where the
+/// The ring, drawn over the control without changing its size, and the system's focus effect turned off while the
 /// theme's ring takes its place.
 private struct FocusRingModifier<Outline: InsettableShape>: ViewModifier {
     let isFocused: Bool
@@ -30,7 +34,7 @@ private struct FocusRingModifier<Outline: InsettableShape>: ViewModifier {
                     lineWidth: FocusRingLook.width(theme.borders).points(displayScale: displayScale)
                 )
             }
-            .focusEffectDisabled()
+            .focusEffectDisabled(FocusRingLook.replacesSystemEffect(isFocused: isFocused))
     }
 }
 
@@ -40,6 +44,12 @@ enum FocusRingLook {
     /// The ring's colour: the text colour of the theme's focus tone, as a focused field's edge is.
     static func color<Value>(in palette: Palette<Value>, borders: Theme.Borders) -> Value {
         palette[borders.focusTone].text
+    }
+
+    /// Whether the theme's ring replaces the system's focus effect: only while the control knows it's focused and
+    /// draws the ring, so a control that's never told keeps the system's effect.
+    static func replacesSystemEffect(isFocused: Bool) -> Bool {
+        isFocused
     }
 
     /// The ring's width: the theme's emphasized edge, never less than a point.

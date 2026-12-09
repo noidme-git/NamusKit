@@ -38,4 +38,27 @@ struct FocusRingTests {
         let unfocused = try pixels(isFocused: false)
         #expect(!unfocused.hasVisiblePixels)
     }
+
+    /// The system's effect was turned off whatever the focus, so a control whose style was never told it was focused
+    /// showed no focus at all.
+    @Test("The system's focus effect gives way only while the theme's ring draws")
+    func systemEffect() {
+        #expect(FocusRingLook.replacesSystemEffect(isFocused: true))
+        #expect(!FocusRingLook.replacesSystemEffect(isFocused: false))
+    }
+
+    /// The chip toggle's ring was in the small controls' corners, whatever the chip's own shape.
+    @Test(
+        "A chip toggle's ring follows the chip's shape, from the theme or its tokens",
+        arguments: [nil, Theme.ControlShape.capsule, .roundedRectangle]
+    )
+    func chipRing(shape: Theme.ControlShape?) {
+        for family in Theme.Family.allCases {
+            var theme = family.theme
+            theme.components = Theme.Components(chip: ChipTokens(shape: shape))
+            let resolved = ResolvedTheme(theme: theme, settings: .standard)
+            let chip = ChipMetrics(resolved.components.chip, in: resolved)
+            #expect(ChipToggle.focusShape(in: resolved) == chip.shape)
+        }
+    }
 }
