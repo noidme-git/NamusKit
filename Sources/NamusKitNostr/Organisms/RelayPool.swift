@@ -71,7 +71,7 @@ public actor RelayPool {
     ///   - relays: The relays, one per URL: of several with the same URL, the last is kept.
     ///   - configuration: How the pool merges subscriptions.
     ///   - clock: The clock the pool's waits go through.
-    ///   - log: Where the pool logs, under the category "nostr". Silent by default.
+    ///   - log: Where the pool logs, under the category "nostr.pool", with URLs and IDs redacted. Silent by default.
     public init(
         relays: [Relay] = [],
         configuration: Configuration = Configuration(),
@@ -87,7 +87,7 @@ public actor RelayPool {
         self.configuration = configuration
         sleep = { duration in try await clock.sleep(for: duration) }
         var log = log
-        log.category = "nostr"
+        log.category = "nostr.pool"
         self.log = log
     }
 
@@ -106,6 +106,7 @@ public actor RelayPool {
         await beginChange()
         defer { endChange() }
         isStarted = true
+        log.info("Starting \(members.count) relay(s)")
         for relay in members {
             await relay.start()
         }
@@ -116,6 +117,7 @@ public actor RelayPool {
         await beginChange()
         defer { endChange() }
         isStarted = false
+        log.info("Stopping \(members.count) relay(s)")
         for relay in members {
             await relay.stop()
         }
@@ -129,6 +131,7 @@ public actor RelayPool {
         defer { endChange() }
         let replaced = takeMember(relay.url)
         members.append(relay)
+        log.notice("\(public: replaced == nil ? "Added" : "Replaced") the relay \(redacted: relay.url.absoluteString)")
         await replaced?.stop()
         if isStarted {
             await relay.start()
@@ -139,7 +142,12 @@ public actor RelayPool {
     public func remove(_ url: URL) async {
         await beginChange()
         defer { endChange() }
-        await takeMember(url)?.stop()
+        guard let removed = takeMember(url) else {
+            log.debug("No relay \(redacted: url.absoluteString) to remove")
+            return
+        }
+        log.notice("Removed the relay \(redacted: url.absoluteString)")
+        await removed.stop()
     }
 
     /// Removes the relay with `url` from the members, and returns it.
@@ -192,7 +200,14 @@ public actor RelayPool {
             return outcomes
         }
         let accepted = outcomes.values.filter(\.isAccepted).count
-        log.debug("Event \(redacted: event.id.hexEncodedString()) accepted by \(accepted) of \(outcomes.count) relays")
+        let eventID = event.id.hexEncodedString()
+        if outcomes.isEmpty {
+            log.warning("Published \(redacted: eventID) to no relay: none was chosen")
+        } else if accepted == 0 {
+            log.error("Event \(redacted: eventID) accepted by none of \(outcomes.count) relay(s)")
+        } else {
+            log.info("Event \(redacted: eventID) accepted by \(accepted) of \(outcomes.count) relay(s)")
+        }
         return outcomes
     }
 
@@ -214,10 +229,18 @@ public actor RelayPool {
         id: String? = nil
     ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
-        try SubscriptionID.validate(id)
+        do throws(NostrError) {
+            try SubscriptionID.validate(id)
+        } catch {
+            log.warning("Refused a subscription whose ID is empty or too long")
+            throw error
+        }
         await beginChange()
         defer { endChange() }
-        merges.removeValue(forKey: id)?.task.cancel()
+        if let replaced = merges.removeValue(forKey: id) {
+            log.debug("Replaced the merged subscription \(redacted: id)")
+            replaced.task.cancel()
+        }
         lastToken += 1
         let token = lastToken
         let chosen = members.filter { urls?.contains($0.url) ?? true }
@@ -236,10 +259,12 @@ public actor RelayPool {
             log: log
         )
         guard !sources.isEmpty else {
+            log.warning("Subscribed \(redacted: id) on no relay: it ends at once")
             merge.endStoredEvents()
             continuation.finish()
             return Subscription(id: id, token: token, updates: updates)
         }
+        log.info("Subscribing \(redacted: id) on \(sources.count) relay(s), with \(filters.count) filter(s)")
         let timeout = configuration.storedEventsTimeout
         let task = Task { [weak self, sleep] in
             await merge.run(sources, storedEventsTimeout: timeout, sleep: sleep)
@@ -254,7 +279,11 @@ public actor RelayPool {
     /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already
     /// closed, or replaced by a newer one with the same ID.
     public func unsubscribe(_ subscription: Subscription) {
-        guard merges[subscription.id]?.token == subscription.token else { return }
+        guard merges[subscription.id]?.token == subscription.token else {
+            log.debug("\(redacted: subscription.id) is closed already, or was replaced")
+            return
+        }
+        log.info("Unsubscribing \(redacted: subscription.id)")
         merges.removeValue(forKey: subscription.id)?.task.cancel()
     }
 
@@ -306,7 +335,12 @@ final class SubscriptionMerge: Sendable {
             group.addTask {
                 do {
                     try await sleep(storedEventsTimeout)
-                    self.endStoredEvents()
+                    if self.endStoredEvents() {
+                        self.log.notice("""
+                            Not every relay sent the end of stored events within \(storedEventsTimeout): sending \
+                            it anyway
+                            """)
+                    }
                 } catch {}
                 return false
             }
@@ -323,10 +357,11 @@ final class SubscriptionMerge: Sendable {
 
     /// Takes an update from the relay at `url`.
     func receive(_ update: SubscriptionUpdate, from url: URL) {
-        let output: [SubscriptionUpdate] = state.withLock { state in
+        let output: [SubscriptionUpdate]? = state.withLock { state in
             switch update {
             case .event(let event, _):
-                return state.seen.insert(event.id) ? [update] : []
+                // nil for a copy, logged once the lock is let go.
+                return state.seen.insert(event.id) ? [update] : nil
             case .endOfStoredEvents:
                 state.answered.insert(url)
                 return Self.endIfAnswered(&state, relayCount: relayCount)
@@ -335,13 +370,18 @@ final class SubscriptionMerge: Sendable {
                 return [update] + Self.endIfAnswered(&state, relayCount: relayCount)
             }
         }
+        guard let output else {
+            log.debug("Dropped a copy of an event another relay delivered")
+            return
+        }
         for update in output {
             yield(update)
         }
     }
 
-    /// Sends the end of stored events, if it hasn't been sent.
-    func endStoredEvents() {
+    /// Sends the end of stored events, if it hasn't been sent, and returns whether it sent it.
+    @discardableResult
+    func endStoredEvents() -> Bool {
         let isFirst = state.withLock { state in
             defer { state.hasReachedEnd = true }
             return !state.hasReachedEnd
@@ -349,6 +389,7 @@ final class SubscriptionMerge: Sendable {
         if isFirst {
             yield(.endOfStoredEvents)
         }
+        return isFirst
     }
 
     /// Hands `update` to the reader, and logs when its full queue drops older updates to make room.

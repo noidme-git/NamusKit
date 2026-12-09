@@ -102,9 +102,9 @@ extension Relay {
         case nil:
             return
         case .notAsked:
-            log.notice("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
+            log.warning("\(redacted: url.absoluteString) asked for credentials but sent no challenge")
         case .answering(let pending, _):
-            log.notice("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
+            log.warning("\(redacted: url.absoluteString) gave no verdict on \(pending.count) credentials")
         case .settled:
             // Settled by a new socket's setup, whose verdicts this actor doesn't see: a refusal from the socket before
             // it, read once the setup had begun, counts as the new socket's and still waits.
@@ -117,7 +117,10 @@ extension Relay {
     /// ``Configuration/credentialTimeout`` for its verdicts.
     func respond(toChallenge challenge: String) {
         let credentials = session.withState { $0.credentials }
-        guard !credentials.isEmpty else { return }
+        guard !credentials.isEmpty else {
+            log.debug("\(redacted: url.absoluteString) sent a challenge, and there are no credentials to present")
+            return
+        }
         var pending: [Event.ID: PublicKey] = [:]
         var responses: [Event] = []
         for key in credentials {
@@ -131,6 +134,7 @@ extension Relay {
             return state.socket
         }
         guard !responses.isEmpty else {
+            log.error("Couldn't sign a response to \(redacted: url.absoluteString)'s challenge with any credential")
             stopCredentialDeadline()
             releaseHeldRefusals(isFinal: true)
             return
@@ -159,7 +163,7 @@ extension Relay {
         if isAccepted {
             log.info("\(redacted: url.absoluteString) accepted \(redacted: verdict.key.hexEncodedString())")
         } else {
-            log.notice("\(redacted: url.absoluteString) refused a credential: \(public: reason)")
+            log.error("\(redacted: url.absoluteString) refused a credential: \(public: reason)")
         }
         if verdict.isSettled {
             stopCredentialDeadline()
@@ -187,11 +191,14 @@ extension Relay {
             case .hold:
                 continue
             case .forget:
+                log.debug("Forgot the refusal of \(redacted: id) from an earlier socket")
                 channels[id]?.heldRefusal = nil
             case .sendAgain:
+                log.info("Sending \(redacted: id) again, now a credential is accepted")
                 channels[id]?.heldRefusal = nil
                 sendControl(.request(subscriptionID: id, filters: channel.filters))
             case .refuse:
+                log.warning("\(redacted: url.absoluteString) closed \(redacted: id): \(public: held.reason)")
                 channels[id] = nil
                 session.removeRequest(id)
                 channel.continuation.yield(.closed(held.reason, relay: url))
@@ -208,8 +215,10 @@ extension Relay {
             case .hold:
                 continue
             case .forget:
+                log.debug("Forgot the refusal of \(redacted: id.hexEncodedString()) from an earlier socket")
                 publications[id]?.heldRefusal = nil
             case .sendAgain:
+                log.info("Publishing \(redacted: id.hexEncodedString()) again, now a credential is accepted")
                 publications[id]?.heldRefusal = nil
                 sendControl(.event(publication.event))
             case .refuse:

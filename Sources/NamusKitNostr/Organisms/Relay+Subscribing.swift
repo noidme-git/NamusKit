@@ -13,8 +13,16 @@ extension Relay {
     /// - Throws: ``NostrError/invalidSubscriptionID`` for an empty or overlong ID.
     public func subscribe(to filters: [Filter], id: String? = nil) throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
-        try SubscriptionID.validate(id)
-        channels.removeValue(forKey: id)?.continuation.finish()
+        do throws(NostrError) {
+            try SubscriptionID.validate(id)
+        } catch {
+            log.warning("Refused a subscription whose ID is empty or too long")
+            throw error
+        }
+        if let replaced = channels.removeValue(forKey: id) {
+            log.debug("Replaced the subscription \(redacted: id)")
+            replaced.continuation.finish()
+        }
         lastToken += 1
         let token = lastToken
         let (updates, continuation) = AsyncStream.makeStream(
@@ -32,6 +40,7 @@ extension Relay {
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity)
         )
         session.addRequest(id, filters: filters)
+        log.info("Subscribing \(redacted: id) on \(redacted: url.absoluteString), with \(filters.count) filter(s)")
         if queuedCloses[id] != nil {
             // A CLOSE for this ID waits for the next socket, after the session restores it there: the REQ must
             // follow the CLOSE, or the relay would end the new subscription.
@@ -49,10 +58,14 @@ extension Relay {
     }
 
     func endSubscription(_ id: String, token: UInt64) {
-        guard let channel = channels[id], channel.token == token else { return }
+        guard let channel = channels[id], channel.token == token else {
+            log.debug("\(redacted: id) is closed already, or was replaced")
+            return
+        }
         channels[id] = nil
         session.removeRequest(id)
         channel.continuation.finish()
+        log.info("Closing \(redacted: id) on \(redacted: url.absoluteString)")
         sendClose(id)
     }
 
@@ -64,6 +77,7 @@ extension Relay {
     /// harm. Once the connection is closed its queue is emptied, so there's nothing to follow.
     func sendClose(_ id: String) {
         if case .closed = connection.state {
+            log.debug("No CLOSE to send for \(redacted: id): the connection is closed")
             return
         }
         queuedCloses[id, default: 0] += 1
@@ -83,7 +97,10 @@ extension Relay {
         case .open, .connecting:
             controlContinuation.yield(message)
         case .closed, .waitingToRetry, .waitingForNetwork:
-            break
+            log.debug("""
+                Held back \(public: message.kind) while \(public: connection.state): the next socket's setup sends \
+                what's still needed
+                """)
         }
     }
 
@@ -92,6 +109,7 @@ extension Relay {
         do throws(NostrError) {
             parsed = try RelayMessage(parsing: message.text ?? "")
         } catch .unsupportedMessage {
+            log.debug("Ignored a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
             return
         } catch {
             log.warning("Dropped a message from \(redacted: url.absoluteString): \(error)")
@@ -105,10 +123,12 @@ extension Relay {
         case .endOfStoredEvents(let id):
             guard channels[id]?.hasReachedEnd == false else { return }
             channels[id]?.hasReachedEnd = true
+            log.debug("\(redacted: id) reached the end of stored events")
             yield(.endOfStoredEvents, to: id)
         case .closed(let id, let reason):
             close(id, reason: reason)
         case .notice(let text):
+            log.debug("\(redacted: url.absoluteString) sent a notice")
             noticeContinuation.yield(text)
         case .challenge(let challenge):
             respond(toChallenge: challenge)
@@ -116,13 +136,20 @@ extension Relay {
     }
 
     func deliver(_ event: Event, to id: String) {
-        guard var channel = channels[id] else { return }
-        guard channel.filters.contains(where: { $0.matches(event) }) else {
-            log.notice("Dropped an event from \(redacted: url.absoluteString) that its filters don't match")
+        guard var channel = channels[id] else {
+            log.debug("Dropped an event for \(redacted: id), which is closed")
             return
         }
-        guard channel.seen.insert(event.id) else { return }
+        guard channel.filters.contains(where: { $0.matches(event) }) else {
+            log.warning("Dropped an event from \(redacted: url.absoluteString) that its filters don't match")
+            return
+        }
+        guard channel.seen.insert(event.id) else {
+            log.debug("Dropped a copy of \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
+            return
+        }
         channels[id] = channel
+        log.debug("Delivered \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
         yield(.event(event, relay: url), to: id)
     }
 
@@ -150,11 +177,12 @@ extension Relay {
     func close(_ id: String, reason: RelayReason) {
         guard var channel = channels[id] else { return }
         if reason.code == .credentialRequired, let held = holdCredentialRefusal(reason) {
+            log.debug("Holding the refusal of \(redacted: id) until the credentials are settled")
             channel.heldRefusal = held
             channels[id] = channel
             return
         }
-        log.notice("A subscription on \(redacted: url.absoluteString) closed: \(public: reason)")
+        log.warning("\(redacted: url.absoluteString) closed \(redacted: id): \(public: reason)")
         channels[id] = nil
         session.removeRequest(id)
         channel.continuation.yield(.closed(reason, relay: url))
@@ -165,8 +193,14 @@ extension Relay {
         if takeCredentialVerdict(on: eventID, isAccepted: isAccepted, reason: reason) {
             return
         }
-        guard var publication = publications[eventID] else { return }
+        guard var publication = publications[eventID] else {
+            log.debug("Ignored a verdict on \(redacted: eventID.hexEncodedString()), which isn't being published")
+            return
+        }
         if !isAccepted, reason.code == .credentialRequired, let held = holdCredentialRefusal(reason) {
+            log.debug("""
+                Holding the refusal of \(redacted: eventID.hexEncodedString()) until the credentials are settled
+                """)
             publication.heldRefusal = held
             publications[eventID] = publication
             return

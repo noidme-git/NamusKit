@@ -6,6 +6,16 @@ import NamusKitWire
 /// ``Relay`` sends these for you. Use them directly to talk to a relay some other way, or to play a relay in tests:
 /// ``init(parsing:)`` reads what a client sent, and ``encoded()`` writes the text to send.
 public enum ClientMessage: Sendable, Hashable {
+    /// The message's verb, such as "REQ", for logs: never its content.
+    var kind: String {
+        switch self {
+        case .event: "EVENT"
+        case .request: "REQ"
+        case .close: "CLOSE"
+        case .challengeResponse: "AUTH"
+        }
+    }
+
     /// `["EVENT", event]`: publish an event. The relay answers with
     /// ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
     case event(Event)

@@ -76,8 +76,9 @@ public actor Relay {
     ///   - configuration: How the relay connects, waits and presents credentials.
     ///   - clock: The clock every wait and timeout goes through.
     ///   - now: The current date, for the challenge responses the relay signs.
-    ///   - log: Where the relay logs what happens to it, under the category "nostr": outcomes and codes, with URLs
-    ///     and keys redacted, never content or the relay's text. Silent by default.
+    ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
+    ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
+    ///     Silent by default.
     public init(
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -98,7 +99,7 @@ public actor Relay {
         let start = clock.now
         let elapsed: @Sendable () -> Duration = { start.duration(to: clock.now) }
         var log = log
-        log.category = "nostr"
+        log.category = "nostr.relay"
         self.log = log
         let session = RelaySession()
         session.withState { $0.credentials = credentials }
@@ -119,7 +120,8 @@ public actor Relay {
                 verdictTimeout: configuration.credentialTimeout,
                 sleep: sleep,
                 elapsed: elapsed,
-                now: now
+                now: now,
+                log: log
             ),
             networkMonitor: networkMonitor,
             configuration: connectionConfiguration,
@@ -204,5 +206,6 @@ public actor Relay {
     /// as those private messages are addressed to.
     public func setCredentials(_ keys: [PrivateKey]) {
         session.withState { $0.credentials = keys }
+        log.notice("Credentials for \(redacted: url.absoluteString) changed: \(keys.count) key(s)")
     }
 }

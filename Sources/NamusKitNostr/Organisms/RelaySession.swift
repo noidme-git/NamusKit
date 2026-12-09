@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitRealtime
 import Synchronization
 
@@ -147,15 +148,21 @@ struct RelaySocketSetup: SocketAuthenticator {
     /// How long it has been since the relay was made, on its clock: what a wait's time left is measured with.
     let elapsed: @Sendable () -> Duration
     let now: @Sendable () -> Date
+    /// The relay's log, under its category.
+    let log: Log
 
     func authenticate(_ socket: PendingSocket) async throws {
         let restoration = session.beginSocket()
-        if !restoration.credentials.isEmpty, challengeTimeout > .zero,
-           let first = try await receive(on: socket, within: challengeTimeout) {
-            if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
-                try await respond(to: challenge, with: restoration.credentials, on: socket)
+        if !restoration.credentials.isEmpty, challengeTimeout > .zero {
+            if let first = try await receive(on: socket, within: challengeTimeout) {
+                if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
+                    try await respond(to: challenge, with: restoration.credentials, on: socket)
+                } else {
+                    log.debug("A new socket's first message wasn't a challenge: passing it on")
+                    socket.forward(first)
+                }
             } else {
-                socket.forward(first)
+                log.debug("No challenge came on a new socket within \(challengeTimeout): going on without one")
             }
         }
         for request in restoration.requests {
@@ -163,6 +170,12 @@ struct RelaySocketSetup: SocketAuthenticator {
         }
         for event in restoration.unanswered {
             try await socket.send(.text(ClientMessage.event(event).encoded()))
+        }
+        if !restoration.requests.isEmpty || !restoration.unanswered.isEmpty {
+            log.debug("""
+                Restored \(restoration.requests.count) subscription(s) and sent \(restoration.unanswered.count) \
+                unanswered event(s) again on a new socket
+                """)
         }
     }
 
@@ -178,6 +191,7 @@ struct RelaySocketSetup: SocketAuthenticator {
             responses.append(response)
         }
         session.withState { $0.beginAnswering(pending) }
+        log.info("Presenting \(responses.count) credentials to \(redacted: relayURL.absoluteString) on a new socket")
         for response in responses {
             try await socket.send(.text(ClientMessage.challengeResponse(response).encoded()))
         }
@@ -185,12 +199,21 @@ struct RelaySocketSetup: SocketAuthenticator {
         while !pending.isEmpty {
             let timeLeft = deadline - elapsed()
             guard timeLeft > .zero, let message = try await receive(on: socket, within: timeLeft) else { break }
-            if case .eventResult(let id, let isAccepted, _)? = try? RelayMessage(parsing: message.text ?? ""),
-               pending.removeValue(forKey: id) != nil {
+            if case .eventResult(let id, let isAccepted, let reason)? = try? RelayMessage(parsing: message.text ?? ""),
+               let key = pending.removeValue(forKey: id) {
                 _ = session.withState { $0.takeVerdict(on: id, isAccepted: isAccepted) }
+                let relay = relayURL.absoluteString
+                if isAccepted {
+                    log.info("\(redacted: relay) accepted \(redacted: key.hexEncodedString())")
+                } else {
+                    log.error("\(redacted: relay) refused a credential: \(public: reason)")
+                }
             } else {
                 socket.forward(message)
             }
+        }
+        if !pending.isEmpty {
+            log.warning("\(redacted: relayURL.absoluteString) gave no verdict on \(pending.count) credentials")
         }
         _ = session.withState { $0.settle() }
     }
