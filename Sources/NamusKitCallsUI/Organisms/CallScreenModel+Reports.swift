@@ -42,7 +42,8 @@ extension CallScreenModel {
     /// A report about a call that isn't live changes nothing.
     public func reportCameraOn(_ isOn: Bool, for id: UUID) {
         guard center.call(id) != nil else {
-            log.debug("Call \(redacted: id) isn't live: its camera turning \(public: isOn ? "on" : "off") changes nothing")
+            let change = isOn ? "on" : "off"
+            log.debug("Call \(redacted: id) isn't live: its camera turning \(public: change) changes nothing")
             return
         }
         let newCameraCallID = isOn ? id : (cameraCallID == id ? nil : cameraCallID)

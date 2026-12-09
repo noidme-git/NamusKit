@@ -75,6 +75,8 @@ struct CallScreenReportTests {
         await app.model.answer()
         #expect(await eventually { app.model.call?.id == second.id })
         #expect(app.model.connectionQuality == nil)
+        // The first call's hold comes after the second's answer, in a later update.
+        #expect(await eventually { app.model.waitingCall?.id == first.id && app.model.waitingCall?.status == .onHold })
         app.model.swapCalls()
         #expect(await eventually { app.model.call?.id == first.id })
         #expect(app.model.connectionQuality == .poor)

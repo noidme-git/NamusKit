@@ -3,7 +3,7 @@ import Foundation
 /// A second call beside the one a call screen shows: one ringing here during it, or one on hold.
 ///
 /// A ``CallScreenModel`` keeps it in ``CallScreenModel/waitingCall``, for the screen to offer
-/// ``CallScreenModel/answer()`` and ``CallScreenModel/decline()`` for a call that rings, and
+/// ``CallScreenModel/answer(withCamera:)`` and ``CallScreenModel/decline()`` for a call that rings, and
 /// ``CallScreenModel/swapCalls()`` for one on hold.
 public struct WaitingCall: Sendable, Hashable, Identifiable {
     /// The call's identifier. The kit's logs write it only redacted.

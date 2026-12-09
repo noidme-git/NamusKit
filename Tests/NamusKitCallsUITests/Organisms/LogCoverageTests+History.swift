@@ -65,7 +65,7 @@ extension LogCoverageTests {
     @Test("A damaged history's file writes at error, and the limit's cut at debug")
     func historyDamagedAndFull() async throws {
         let app = HistoryHarness(limit: 1, log: log)
-        try app.base.save(Data("damaged".utf8), to: HistoryHarness.path)
+        try app.base.save(Data([1]) + Data("damaged".utf8), to: HistoryHarness.path)
         await app.history.start()
         try await app.history.removeAll()
         try await app.miss()

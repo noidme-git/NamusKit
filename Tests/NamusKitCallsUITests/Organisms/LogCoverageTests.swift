@@ -68,7 +68,8 @@ struct LogCoverageTests {
 
     @Test("The person's actions write at info, what the screen decided at debug, and how it shows at notice")
     func screenActions() async throws {
-        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 3), log: log)
+        let policy = CallControlPolicy(allowsVideo: true, maximumOtherParticipants: 3)
+        let app = await Harness(controlPolicy: policy, log: log)
         await app.model.startCall(to: sam, hasVideo: true)
         let call = try #require(app.center.calls.first)
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))

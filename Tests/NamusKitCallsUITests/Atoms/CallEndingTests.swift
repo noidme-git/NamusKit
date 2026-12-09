@@ -80,7 +80,13 @@ struct CallEndingTests {
         case .connectionLost, .failed, .couldNotConnect:
             #expect(ending.text == Words.callDropped)
         default:
-            #expect(ending.text == Words.callEnded(lasting: .seconds(272)))
+            // SwiftUI's Text never equals another made with an interpolation, even of the same words, so the length's
+            // words are checked as they're made (clockTime) and here only that no other ending's words show.
+            #expect(ending.wasConnected)
+            #expect(ending.text != Words.callDropped)
+            #expect(ending.text != Words.callEnded)
+            #expect(ending.text != Words.callDeclined)
+            #expect(ending.text != Words.noAnswer)
         }
     }
 
