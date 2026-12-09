@@ -107,5 +107,7 @@ component is checked in every family, light and dark.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
 - **Private by default.** Logs never carry secrets or personal data. Code that logs takes a `Log`
   (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error summaries.
+  SwiftUI views get theirs from the environment instead, which an app sets once with `.log(_:)`, and write under
+  "ui.<component>" from actions, `onChange`, `task` and `onAppear`, never from `body`.
 - **Accessible and localised (UI).** Dynamic Type, VoiceOver labels, and strings in the kit's own String Catalog.
 - **Platforms.** iOS 26 and macOS 26 or later, one code path, no `#available` checks for older systems.
