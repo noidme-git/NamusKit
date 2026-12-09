@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// The app decides what the person viewing may see. A photo they may not see yet is concealed: the kit shows a
 /// placeholder, or the blurred preview the app made, and never the photo, which must not reach the phone until it's
-/// allowed. Concealed facts work the same way (see ``Fact``).
+/// allowed. Concealed facts work the same way: a ``Fact`` the person may not see holds no value (see
+/// ``Fact/Value/concealed``).
 ///
 /// ```swift
 /// ProfileSummary(
@@ -12,18 +13,31 @@ import SwiftUI
 ///     name: profile.firstName,
 ///     age: 29,
 ///     headline: Text(verbatim: profile.headline),
-///     photos: [.visible(ImageReference(id: profile.photoID)), .concealed(preview: nil)],
+///     photos: [
+///         .visible(id: "first", image: ImageReference(id: profile.photoID)),
+///         .concealed(id: "second", preview: nil)
+///     ],
 ///     verifications: [.photo],
 ///     isOnline: true
 /// )
 /// ```
 public struct ProfileSummary: Sendable, Equatable, Identifiable {
     /// One of a profile's photos, as the person viewing may see it.
-    public enum Photo: Sendable, Hashable {
+    ///
+    /// A photo keeps its identifier whether it's visible or concealed, so a gallery keys it the same way once the
+    /// person is allowed to see it, and two concealed photos are still two photos.
+    public enum Photo: Sendable, Hashable, Identifiable {
         /// A photo the person may see.
-        case visible(ImageReference)
+        case visible(id: String, image: ImageReference)
         /// A photo the person may not see yet, with a blurred preview the app made, or nil for a placeholder.
-        case concealed(preview: ImageReference?)
+        case concealed(id: String, preview: ImageReference?)
+
+        /// The photo's identifier, unique among the profile's photos. The kit's logs write it only redacted.
+        public var id: String {
+            switch self {
+            case .visible(let id, _), .concealed(let id, _): id
+            }
+        }
     }
 
     /// The profile's identifier. The kit's logs write it only redacted.
