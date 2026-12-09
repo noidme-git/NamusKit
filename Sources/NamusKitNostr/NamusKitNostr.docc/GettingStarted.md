@@ -117,9 +117,10 @@ let relay = Relay(
 
 With a ``Relay/Configuration/challengeTimeout``, each new socket waits that long for the relay's challenge, answers it,
 and only then subscribes. A challenge that comes later is answered too, and the subscriptions and events the relay
-refused for want of credentials are sent again once it accepts a key. If it accepts none, or sends no challenge
-within ``Relay/Configuration/credentialTimeout``, the refusal is final: the subscription ends with
-``SubscriptionUpdate/closed(_:relay:)`` and the publish with ``PublishOutcome/refused(_:)``.
+refused for want of credentials are sent again once it accepts a key. If it accepts none, or gives no challenge or
+no verdict within ``Relay/Configuration/credentialTimeout``, the refusal is final: the subscription ends with
+``SubscriptionUpdate/closed(_:relay:)`` and the publish with ``PublishOutcome/refused(_:)``. Later refusals on the
+same socket are then final at once, until the relay challenges again.
 
 ## Test without a network
 

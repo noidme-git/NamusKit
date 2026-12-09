@@ -16,11 +16,18 @@ extension Relay {
         /// Relays that want credentials usually send their challenge as the socket opens. Waiting for it lets the
         /// subscriptions go out with the credentials accepted, instead of being refused and sent again once the
         /// challenge comes. A relay that sends none costs this long on every new socket.
+        ///
+        /// When it's more than zero, the connection's ``WebSocketConnection/Configuration/authenticationTimeout`` is
+        /// lengthened by this wait and by ``credentialTimeout``, so a relay slow to challenge or to give its verdict
+        /// never fails the attempt.
         public var challengeTimeout: Duration
 
-        /// How long the relay waits for the relay's verdict on its credentials, and how long a refusal for want of
+        /// How long the client waits for the relay's verdict on its credentials, and how long a refusal for want of
         /// credentials (`auth-required`) waits for a challenge on a socket that hasn't had one, before the refusal is
         /// final.
+        ///
+        /// Once this time passes, keys with no verdict count as refused, and every later refusal for want of
+        /// credentials on the same socket is final at once, until the relay challenges again.
         public var credentialTimeout: Duration
 
         /// How many event IDs each subscription remembers to deliver each event once.
@@ -40,7 +47,7 @@ extension Relay {
         ///   - connection: How the connection retries and checks its socket; the connection's defaults by default.
         ///   - publishTimeout: How long a publish waits for the relay's answer; 10 seconds by default.
         ///   - challengeTimeout: How long a new socket waits for a challenge; zero by default.
-        ///   - credentialTimeout: How long the relay waits for a verdict on its credentials, or for a challenge after
+        ///   - credentialTimeout: How long the client waits for a verdict on its credentials, or for a challenge after
         ///     a refusal for want of them; 10 seconds by default.
         ///   - deduplicationCapacity: How many event IDs each subscription remembers; 10,000 by default.
         ///   - updateQueueCapacity: How many updates each subscription keeps for its reader; 1,000 by default.
