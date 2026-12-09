@@ -18,10 +18,24 @@ struct ComponentRenderingTests {
     /// Right to left had no test at all, and the largest text size was tried on one component: each now renders every
     /// component, in every theme, light and dark, in both directions, at the default text size and the largest.
     @Test(
-        "Every component renders in every theme, light and dark, in either direction, at the default size and AX5",
-        arguments: ThemeFamily.allCases, RenderSetting.allCases
+        "Every component renders in every theme, light and dark, in both directions, at the default text size",
+        arguments: ThemeFamily.allCases, RenderSetting.defaultTextSize
     )
     func rendersEveryComponent(family: ThemeFamily, setting: RenderSetting) throws {
+        try Self.render(family: family, setting: setting)
+    }
+
+    /// On the Mac, text draws at one size whatever the text size, so drawing at AX5 there would prove only the
+    /// branches that read the text size, such as stacking, and pass quietly about clipping and overflow. The test runs
+    /// where text grows, as on iOS, and shows as skipped elsewhere.
+    @Test(
+        "Every component renders in every theme, light and dark, in both directions, at the largest text size",
+        .enabled("Only where text grows with the text size, as on iOS") {
+            await OffscreenDrawing.textGrowsWithTextSize
+        },
+        arguments: ThemeFamily.allCases, RenderSetting.largestTextSize
+    )
+    func rendersEveryComponentAtTheLargestTextSize(family: ThemeFamily, setting: RenderSetting) throws {
         try Self.render(family: family, setting: setting)
     }
 
@@ -239,19 +253,25 @@ struct ComponentRenderingTests {
 }
 
 /// How a component is drawn: its appearance, its reading direction, and its text size.
-struct RenderSetting: Sendable, CaseIterable, CustomTestStringConvertible {
+struct RenderSetting: Sendable, CustomTestStringConvertible {
     let colorScheme: ColorScheme
     let layoutDirection: LayoutDirection
     let textSize: DynamicTypeSize
 
     /// Light and dark, left to right and right to left, at the default text size and the largest accessibility one,
     /// in four settings that hold every pair of those: each family is drawn in each appearance, each direction and
-    /// each size, and each direction at each size, in half the drawings of every combination.
-    static let allCases = [
+    /// each size, and each direction at each size, in half the drawings of every combination. Two are at the default
+    /// text size, and two at the largest, which draws only where text grows with it.
+    static let defaultTextSize = [
         RenderSetting(colorScheme: .light, layoutDirection: .leftToRight, textSize: .large),
-        RenderSetting(colorScheme: .light, layoutDirection: .rightToLeft, textSize: .accessibility5),
-        RenderSetting(colorScheme: .dark, layoutDirection: .leftToRight, textSize: .accessibility5),
         RenderSetting(colorScheme: .dark, layoutDirection: .rightToLeft, textSize: .large)
+    ]
+
+    /// The two settings at the largest accessibility text size: each appearance in the direction the default size
+    /// draws it the other way.
+    static let largestTextSize = [
+        RenderSetting(colorScheme: .light, layoutDirection: .rightToLeft, textSize: .accessibility5),
+        RenderSetting(colorScheme: .dark, layoutDirection: .leftToRight, textSize: .accessibility5)
     ]
 
     var testDescription: String {
