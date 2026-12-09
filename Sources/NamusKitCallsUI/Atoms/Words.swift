@@ -115,12 +115,15 @@ enum Words {
 
     // MARK: People
 
-    /// The name of someone on a call the app doesn't know and who gave no name.
+    /// The name a call shows for someone the app doesn't know, whose call carries no phone number or email address.
     static var unknownName: String {
         String(
             localized: "Unknown",
             bundle: #bundle,
-            comment: "The name a call shows for someone the app doesn't know, who gave no name."
+            comment: """
+                The name a call shows for someone the app doesn't know, whose call carries no phone number or email \
+                address.
+                """
         )
     }
 

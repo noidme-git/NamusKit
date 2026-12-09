@@ -553,7 +553,7 @@
       }
     },
     "Unknown" : {
-      "comment" : "The name a call shows for someone the app doesn't know, who gave no name.",
+      "comment" : "The name a call shows for someone the app doesn't know, whose call carries no phone number or email address.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
