@@ -9,9 +9,14 @@ import Testing
 /// Each test hands the kit identifiers and text that start with "alice", and checks that no message shows them. The
 /// tests drive the kit's services, so they sit with the organisms.
 ///
-/// Not driven here: ``DataWipe`` logs a warning when its journal's note can't be encoded, which a list of strings
-/// never fails to be, and ``UserDefaultsKeyValueStore`` logs an error when removing every value in a process with no
-/// bundle identifier, which a test runner isn't, and which a test mustn't try on the runner's own defaults.
+/// Not driven here, as no test can bring them about safely:
+/// - ``DataWipe``'s warning for a journal note it can't encode: a list of strings always encodes.
+/// - ``UserDefaultsKeyValueStore``'s error for removing every value in a process with no bundle identifier: a test
+///   runner has one, and a test mustn't remove the runner's own defaults.
+/// - ``DiskFileStore``'s debug line for a protection class set after the write: only for a class the write options
+///   don't name, which the Mac doesn't apply.
+/// - ``DiskFileStore``'s error for a directory it can't list while removing everything: file permissions don't stop
+///   a test run as root.
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: testSalt)
