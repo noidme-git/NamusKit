@@ -103,6 +103,79 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aShareLogsWhatItDoesWithASlowSenderAndAnEarlyEnd() async throws {
+        let category = "places.sharing"
+
+        let revoked = GatedShareHarness(log: log)
+        revoked.source.report(revoked.here())
+        let starting = Task { try await revoked.share.start() }
+        await revoked.sender.waitForStarts(count: 1)
+        revoked.source.report(revoked.here(north: 100))
+        await revoked.source.waitUntilHandled()
+        revoked.source.setAuthorization(LocationAuthorization(access: .denied))
+        await #expect(throws: PlacesError.notAuthorized(.denied)) { try await starting.value }
+        revoked.sender.releaseOne()
+        await revoked.sender.waitForStarts(count: 2)
+        revoked.sender.releaseOne()
+        expectEntry(.debug, category, "Holding a location until the first update has gone")
+        expectEntry(.notice, category, "The share's start failed with its first update on its way: ending it")
+
+        let slow = GatedShareHarness(log: log)
+        try await slow.start()
+        for north in [100.0, 200, 300] {
+            slow.clock.advance(by: .seconds(31))
+            slow.source.report(slow.here(north: north))
+            await slow.source.waitUntilHandled()
+            await slow.sender.waitForStarts(count: 2)
+        }
+        let stopping = Task { await slow.share.stop() }
+        for await state in slow.share.stateUpdates() where state == .ended(.stopped) {
+            break
+        }
+        slow.sender.releaseOne()
+        await slow.sender.waitForStarts(count: 3)
+        slow.sender.releaseOne()
+        await stopping.value
+        expectEntry(.debug, category, "Replaced a location waiting to go with a newer one")
+        expectEntry(.debug, category, "Dropped the location waiting to go: the share ended")
+
+        let clock = ManualClock(startDate: testStartDate)
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
+        let hanging = HangingSender(hangingFrom: 1)
+        let share = LocationShare(
+            duration: .seconds(3_600),
+            precision: .exact,
+            source: source,
+            sender: hanging,
+            clock: clock,
+            now: { clock.date },
+            log: log
+        )
+        source.report(location(Places.station, at: clock.date))
+        try await share.start()
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(31))
+        source.report(location(Places.station.moved(north: 100), at: clock.date))
+        await hanging.waitForUpdates(count: 2)
+        await share.stop()
+        expectEntry(.debug, category, "Cancelled update 1, the move: the share ended")
+
+        let early = LocationShare(
+            until: clock.date.addingTimeInterval(5),
+            source: ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse))),
+            sender: RecordingSender(),
+            clock: clock,
+            now: { clock.date },
+            log: log
+        )
+        let earlyStart = Task { try await early.start() }
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(5))
+        try await earlyStart.value
+        expectEntry(.notice, category, "The share's end date came before it started: sending only its end")
+        expectNothingPersonal()
+    }
+
     /// Starts a share, holds a move, leaves out a small move and an old location, fails a move, sends a heartbeat,
     /// sees permission change, and stops it with its end failing.
     func driveThroughALife(_ harness: ShareHarness) async throws {
@@ -134,6 +207,6 @@ extension LogCoverageTests {
         harness.sender.isFailing = true
         await harness.share.stop()
         await harness.share.stop()
-        await #expect(throws: PlacesError.alreadyStarted) { try await harness.share.start() }
+        await #expect(throws: PlacesError.ended(.stopped)) { try await harness.share.start() }
     }
 }

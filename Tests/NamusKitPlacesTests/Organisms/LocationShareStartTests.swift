@@ -19,7 +19,7 @@ struct LocationShareStartTests {
             endDate: harness.date(after: .seconds(3_600)),
             date: testStartDate
         )])
-        #expect(await harness.share.state == .sharing)
+        #expect(harness.share.state == .sharing)
         #expect(harness.source.locationWatcherCount == 1)
     }
 
@@ -56,7 +56,7 @@ struct LocationShareStartTests {
         let harness = ShareHarness(authorization: .notDetermined)
         harness.source.answer = LocationAuthorization(access: .denied)
         await #expect(throws: PlacesError.notAuthorized(.denied)) { try await harness.share.start() }
-        #expect(await harness.share.state == .ready)
+        #expect(harness.share.state == .ready)
         #expect(harness.sender.updates.isEmpty)
         #expect(harness.source.locationWatcherCount == 0)
     }
@@ -95,12 +95,12 @@ struct LocationShareStartTests {
         harness.clock.advance(by: .seconds(15))
 
         await #expect(throws: PlacesError.locationUnavailable) { try await starting.value }
-        #expect(await harness.share.state == .ready)
+        #expect(harness.share.state == .ready)
         await harness.source.waitForLocationWatchers(count: 0)
         #expect(harness.sender.updates.isEmpty)
 
         try await harness.start()
-        #expect(await harness.share.state == .sharing)
+        #expect(harness.share.state == .sharing)
     }
 
     @Test("When the first update can't go, the start fails and can try again")
@@ -108,22 +108,22 @@ struct LocationShareStartTests {
         let harness = ShareHarness()
         harness.sender.isFailing = true
         await #expect(throws: PlacesError.sendFailed) { try await harness.start() }
-        #expect(await harness.share.state == .ready)
+        #expect(harness.share.state == .ready)
         await harness.source.waitForLocationWatchers(count: 0)
 
         harness.sender.isFailing = false
         try await harness.start()
         #expect(harness.sender.updates.map(\.sequence) == [0, 1])
-        #expect(await harness.share.state == .sharing)
+        #expect(harness.share.state == .sharing)
     }
 
-    @Test("A share starts once")
+    @Test("A share starts once: a second start says it's on, and one after the end says how it ended")
     func startsOnce() async throws {
         let harness = ShareHarness()
         try await harness.start()
         await #expect(throws: PlacesError.alreadyStarted) { try await harness.share.start() }
         await harness.share.stop()
-        await #expect(throws: PlacesError.alreadyStarted) { try await harness.share.start() }
+        await #expect(throws: PlacesError.ended(.stopped)) { try await harness.share.start() }
     }
 
     @Test("Stopping while it starts ends the share without sending anything")
@@ -134,7 +134,7 @@ struct LocationShareStartTests {
         await harness.share.stop()
 
         await #expect(throws: PlacesError.cancelled) { try await starting.value }
-        #expect(await harness.share.state == .ended(.stopped))
+        #expect(harness.share.state == .ended(.stopped))
         #expect(harness.sender.updates.isEmpty)
         await harness.source.waitForLocationWatchers(count: 0)
     }
@@ -147,13 +147,13 @@ struct LocationShareStartTests {
         starting.cancel()
 
         await #expect(throws: PlacesError.cancelled) { try await starting.value }
-        #expect(await harness.share.state == .ready)
+        #expect(harness.share.state == .ready)
         #expect(harness.sender.updates.isEmpty)
     }
 
     @Test("Stopping while the first update is on its way ends the share with an end after it")
     func stopWhileTheFirstUpdateGoes() async throws {
-        let gated = GatedShare()
+        let gated = GatedShareHarness()
         let (share, source, sender) = (gated.share, gated.source, gated.sender)
         source.report(location(Places.station, at: testStartDate))
         let starting = Task { try await share.start() }
@@ -161,7 +161,7 @@ struct LocationShareStartTests {
         let stopping = Task { await share.stop() }
 
         await #expect(throws: PlacesError.cancelled) { try await starting.value }
-        #expect(await share.state == .ended(.stopped))
+        #expect(share.state == .ended(.stopped))
         #expect(sender.started == [0])
         sender.releaseOne()
         await sender.waitForStarts(count: 2)
@@ -173,7 +173,7 @@ struct LocationShareStartTests {
 
     @Test("Cancelling the starting task while the first update is on its way lets it finish, and the share is on")
     func cancelWhileTheFirstUpdateGoes() async throws {
-        let gated = GatedShare()
+        let gated = GatedShareHarness()
         let (share, source, sender) = (gated.share, gated.source, gated.sender)
         source.report(location(Places.station, at: testStartDate))
         let starting = Task { try await share.start() }
@@ -182,7 +182,7 @@ struct LocationShareStartTests {
         sender.releaseOne()
 
         try await starting.value
-        #expect(await share.state == .sharing)
+        #expect(share.state == .sharing)
         let stopping = Task { await share.stop() }
         await sender.waitForStarts(count: 2)
         sender.releaseOne()
@@ -190,30 +190,11 @@ struct LocationShareStartTests {
         #expect(sender.finished == [0, 1])
     }
 
-    /// A share whose sender holds each update until the test lets it go.
-    struct GatedShare {
-        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
-        let sender = GatedSender()
-        let share: LocationShare
-
-        init() {
-            let clock = ManualClock(startDate: testStartDate)
-            share = LocationShare(
-                duration: .seconds(3_600),
-                precision: .exact,
-                source: source,
-                sender: sender,
-                clock: clock,
-                now: { clock.date }
-            )
-        }
-    }
-
     @Test("Stopping a share that never started ends it")
     func stopBeforeStart() async {
         let harness = ShareHarness()
         await harness.share.stop()
-        #expect(await harness.share.state == .ended(.stopped))
+        #expect(harness.share.state == .ended(.stopped))
         #expect(harness.sender.updates.isEmpty)
     }
 
@@ -264,6 +245,6 @@ struct LocationShareStartTests {
         #expect(sender.updates == [
             LocationShare.Update(sequence: 7, content: .ended(.expired), endDate: end, date: testStartDate)
         ])
-        #expect(await share.state == .ended(.expired))
+        #expect(share.state == .ended(.expired))
     }
 }

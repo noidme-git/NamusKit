@@ -8,8 +8,10 @@ public enum PlacesError: Error, Hashable, Sendable {
     case locationUnavailable
     /// The app's sender couldn't send a share's first update, so the share didn't start.
     case sendFailed
-    /// The share has already started, or ended: a share starts once.
+    /// The share is starting or sharing already: a share starts once.
     case alreadyStarted
+    /// The share has ended, and why: a share that ended doesn't start again, so make a new one.
+    case ended(LocationShare.EndReason)
     /// The share was stopped, or the waiting task cancelled, before it started.
     case cancelled
     /// The monitor already watches as many geofences as it may: the system watches only a few for each app.
@@ -17,7 +19,8 @@ public enum PlacesError: Error, Hashable, Sendable {
 }
 
 extension PlacesError: LoggableError {
-    /// The case, the access for ``notAuthorized(_:)`` and the limit for ``tooManyGeofences(limit:)``.
+    /// The case, the access for ``notAuthorized(_:)``, the reason for ``ended(_:)`` and the limit for
+    /// ``tooManyGeofences(limit:)``.
     public var logDescription: String {
         switch self {
         case .notAuthorized(let access):
@@ -25,6 +28,7 @@ extension PlacesError: LoggableError {
         case .locationUnavailable: "PlacesError.locationUnavailable"
         case .sendFailed: "PlacesError.sendFailed"
         case .alreadyStarted: "PlacesError.alreadyStarted"
+        case .ended(let reason): "PlacesError.ended \(reason.rawValue)"
         case .cancelled: "PlacesError.cancelled"
         case .tooManyGeofences(let limit): "PlacesError.tooManyGeofences \(limit)"
         }

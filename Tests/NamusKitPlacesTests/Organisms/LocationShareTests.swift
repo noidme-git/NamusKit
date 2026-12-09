@@ -122,7 +122,7 @@ struct LocationShareTests {
         source.report(location(Places.station.moved(north: 100), at: clock.date))
         await sender.waitForStarts(count: 2)
         let stopping = Task { await share.stop() }
-        for await state in await share.stateUpdates() where state == .ended(.stopped) {
+        for await state in share.stateUpdates() where state == .ended(.stopped) {
             break
         }
         #expect(sender.started == [0, 1])
@@ -150,7 +150,7 @@ struct LocationShareTests {
         harness.source.report(harness.here(north: 200))
         await harness.sender.waitForUpdates(count: 3)
         #expect(harness.sender.updates.map(\.sequence) == [0, 1, 2])
-        #expect(await harness.share.state == .sharing)
+        #expect(harness.share.state == .sharing)
     }
 
     // MARK: Ending
@@ -168,7 +168,7 @@ struct LocationShareTests {
             endDate: harness.date(after: .seconds(240)),
             date: harness.date(after: .seconds(240))
         ))
-        #expect(await harness.share.state == .ended(.expired))
+        #expect(harness.share.state == .ended(.expired))
         await harness.source.waitForLocationWatchers(count: 0)
         #expect(harness.clock.sleeperCount == 0)
     }
@@ -180,7 +180,7 @@ struct LocationShareTests {
         await harness.share.stop()
 
         #expect(harness.sender.updates.map(\.content) == [.location(harness.here()), .ended(.stopped)])
-        #expect(await harness.share.state == .ended(.stopped))
+        #expect(harness.share.state == .ended(.stopped))
         await harness.source.waitForLocationWatchers(count: 0)
         #expect(harness.clock.sleeperCount == 0)
         harness.clock.advance(by: .seconds(4_000))
@@ -197,7 +197,7 @@ struct LocationShareTests {
         harness.source.setAuthorization(LocationAuthorization(access: .denied))
         await harness.sender.waitForUpdates(count: 2)
         #expect(harness.sender.updates.last?.content == .ended(.authorizationRevoked))
-        #expect(await harness.share.state == .ended(.authorizationRevoked))
+        #expect(harness.share.state == .ended(.authorizationRevoked))
     }
 
     @Test("When the person turns Precise Location off, the share goes on")
@@ -206,7 +206,7 @@ struct LocationShareTests {
         try await harness.start()
         harness.source.setAuthorization(LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced))
         await harness.source.waitUntilHandled()
-        #expect(await harness.share.state == .sharing)
+        #expect(harness.share.state == .sharing)
         #expect(harness.sender.updates.count == 1)
     }
 
@@ -217,13 +217,13 @@ struct LocationShareTests {
         harness.source.finishLocationUpdates()
         await harness.sender.waitForUpdates(count: 2)
         #expect(harness.sender.updates.last?.content == .ended(.locationUnavailable))
-        #expect(await harness.share.state == .ended(.locationUnavailable))
+        #expect(harness.share.state == .ended(.locationUnavailable))
     }
 
     @Test("The state stream gives the present state and each change, and ends with the share")
     func states() async throws {
         let harness = ShareHarness()
-        let states = await harness.share.stateUpdates()
+        let states = harness.share.stateUpdates()
         let collected = Task {
             var all: [LocationShare.State] = []
             for await state in states {
@@ -236,7 +236,7 @@ struct LocationShareTests {
         #expect(await collected.value == [.ready, .starting, .sharing, .ended(.stopped)])
 
         var afterward: [LocationShare.State] = []
-        for await state in await harness.share.stateUpdates() {
+        for await state in harness.share.stateUpdates() {
             afterward.append(state)
         }
         #expect(afterward == [.ended(.stopped)])
