@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// A hairline that divides things, such as rows or sections, in the palette's separator colour.
+/// A line that divides things, such as rows or sections, in the palette's separator colour.
 ///
 /// It runs the full width it's given, or starts a step of the theme's spacing in, as list rows do so the line lines
-/// up with their text. The line is one pixel of the screen it's drawn on and is decoration, so VoiceOver skips it.
+/// up with their text. The theme's borders decide how thick it is: one pixel of the screen it's drawn on in most
+/// themes, a point in the high-contrast family and with Increase Contrast. It's decoration, so VoiceOver skips it.
 ///
 /// ```swift
 /// VStack(spacing: 0) {
@@ -30,15 +31,15 @@ public struct Separator: View {
     public var body: some View {
         Rectangle()
             .fill(theme.palette.separator)
-            .frame(height: Self.thickness(displayScale: displayScale))
+            .frame(height: Self.thickness(in: theme.borders, displayScale: displayScale))
             .frame(maxWidth: .infinity)
             .padding(.leading, Self.inset(leadingInset, in: theme.spacing))
             .accessibilityHidden(true)
     }
 
-    /// The line's thickness: one pixel of a screen of `displayScale` pixels a point.
-    nonisolated static func thickness(displayScale: CGFloat) -> CGFloat {
-        Theme.BorderWidth.hairline.points(displayScale: displayScale)
+    /// The line's thickness in points: the separator width of `borders`, on a screen of `displayScale` pixels a point.
+    nonisolated static func thickness(in borders: Theme.Borders, displayScale: CGFloat) -> CGFloat {
+        borders.separator.points(displayScale: displayScale)
     }
 
     /// How far in the line starts: the step `inset` of `spacing`, or nothing.
