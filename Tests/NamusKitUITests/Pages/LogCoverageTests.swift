@@ -78,7 +78,7 @@ struct LogCoverageTests {
 
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
+    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] { // swiftlint:disable:this cyclomatic_complexity line_length
         switch component {
         case .theme: driveTheme(log)
         case .chip: driveChip(log)
@@ -88,6 +88,9 @@ struct LogCoverageTests {
         case .emptyState: driveEmptyState(log)
         case .gallery: driveGallery(log)
         case .verificationBadge: driveVerificationBadge(log)
+        case .concealed: driveConcealed(log)
+        case .symbolToggle: driveSymbolToggle(log)
+        case .swatch: driveSwatch(log)
         }
     }
 
@@ -254,6 +257,13 @@ extension LogCoverageTests {
         case imagePlaceholder
         case skeleton
         case cardSurfaceButtonStyle
+        case legibilityScrim
+        case flowStack
+        case sliderThumb
+        case sliderTrack
+        case capacityGauge
+        case ringGauge
+        case digitBox
 
         /// Why it writes nothing.
         var reason: String {
@@ -299,6 +309,20 @@ extension LogCoverageTests {
                     + "loads."
             case .cardSurfaceButtonStyle:
                 "CardSurfaceButtonStyle only draws a card that's a button; the card's action writes what it does."
+            case .legibilityScrim:
+                "legibilityScrim(edge:) only draws a gradient behind words; nothing in it changes or can be tapped."
+            case .flowStack:
+                "FlowStack only lays out the views it's given; they write what happens to them."
+            case .sliderThumb:
+                "SliderThumb only draws the knob; the slider that handles the drag writes what people do."
+            case .sliderTrack:
+                "SliderTrack only draws the share it's given; the slider or gauge around it writes the change."
+            case .capacityGauge:
+                "CapacityGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
+            case .ringGauge:
+                "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
+            case .digitBox:
+                "DigitBox only draws one character of a code; the code field writes its state once, never the code."
             }
         }
     }
@@ -309,6 +333,7 @@ extension LogCoverageTests {
         switch sample {
         case .base(let sample): baseDuty(of: sample)
         case .mark(let sample): markDuty(of: sample)
+        case .control(let sample): controlDuty(of: sample)
         }
     }
 
@@ -345,41 +370,6 @@ extension LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
-        }
-    }
-}
-
-/// Draws a view off screen, then draws it again each time its content changes, as one view: each drawing runs the
-/// view's `onAppear`, `onChange` and `onDisappear`, as a screen's updates would.
-@MainActor
-private final class Stage<Content: View> {
-    private let renderer: ImageRenderer<Content>
-
-    /// Draws `content`.
-    init(_ content: Content) {
-        renderer = ImageRenderer(content: content)
-        draw()
-    }
-
-    /// Draws `content` in place of what was drawn.
-    func show(_ content: Content) {
-        renderer.content = content
-        draw()
-    }
-
-    private func draw() {
-        _ = renderer.cgImage
-    }
-}
-
-/// `content` while `isShown`, else nothing: what an app does to hide a view.
-private struct Shown<Content: View>: View {
-    let isShown: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if isShown {
-            content
         }
     }
 }
