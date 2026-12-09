@@ -79,7 +79,7 @@ public struct OnDeviceModel: GenerativeModel {
     ///   - tools: Functions the model may call while it responds.
     /// - Returns: The new session.
     public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
-        log.debug("Opened a session with \(tools.count) tool(s), with instructions: \(instructions != nil)")
+        log.info("Opened a session with \(tools.count) tool(s), with instructions: \(instructions != nil)")
         return OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
     }
 }

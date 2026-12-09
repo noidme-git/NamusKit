@@ -30,8 +30,8 @@ struct LogCoverageTests {
         _ = model.makeSession(instructions: "Summarise Alice's notes.", tools: [WeatherTool()])
         _ = model.makeSession()
         #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "ai", "Opened a session with 1 tool(s), with instructions: true"),
-            Written(.debug, "ai", "Opened a session with 0 tool(s), with instructions: false")
+            Written(.info, "ai", "Opened a session with 1 tool(s), with instructions: true"),
+            Written(.info, "ai", "Opened a session with 0 tool(s), with instructions: false")
         ])
         expectNothingPersonal()
     }
@@ -50,7 +50,7 @@ struct LogCoverageTests {
         }
         let reason = "an option is out of its range"
         #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "ai", "Opened a session with 0 tool(s), with instructions: false"),
+            Written(.info, "ai", "Opened a session with 0 tool(s), with instructions: false"),
             Written(.info, "ai", "Asked for a text response"),
             Written(.warning, "ai", "Turned away a text response: \(reason)"),
             Written(.info, "ai", "Asked for a structured response"),
@@ -70,7 +70,7 @@ struct LogCoverageTests {
         let result = await responding.result
         #expect(throws: AIError.cancelled) { try result.get() }
         #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "ai", "Opened a session with 0 tool(s), with instructions: false"),
+            Written(.info, "ai", "Opened a session with 0 tool(s), with instructions: false"),
             Written(.info, "ai", "Asked for a text response"),
             Written(.debug, "ai", "The text response was cancelled")
         ])

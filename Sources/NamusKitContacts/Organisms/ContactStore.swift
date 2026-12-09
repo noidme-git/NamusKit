@@ -217,7 +217,7 @@ public actor ContactStore {
         var state = try state()
         if !state.isBlocked(id) {
             guard state.blocked.count < limits.maximumBlockedIDs else {
-                log.error("Couldn't block \(redacted: id): the block list is full")
+                log.warning("Couldn't block \(redacted: id): the block list is full")
                 throw ContactsError.blockListFull
             }
             state.blocked.append(id)
