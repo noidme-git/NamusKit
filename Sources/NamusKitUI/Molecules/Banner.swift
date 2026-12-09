@@ -1,3 +1,4 @@
+import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -33,13 +34,18 @@ import SwiftUI
 /// the words keep the banner's width. VoiceOver reads the banner's title and message as one element, then its actions
 /// and the close button.
 ///
-/// A banner announces itself: as it appears, VoiceOver moves to its title and message and reads them, so someone who
-/// can't see it hears that the connection dropped. Where a screen already says the same, or a banner shows from the
-/// start of a screen VoiceOver reads anyway, turn that off for the views below with `.bannerAnnounces(false)`.
+/// A banner announces itself when it's presented: when its `isPresented` turns `true` while its screen shows, so
+/// someone who can't see it hears that the connection dropped. A banner titled by a string or a localized string
+/// resource has VoiceOver speak its title and leaves VoiceOver where it was; one titled by a `LocalizedStringKey` or a
+/// `Text`, whose words the kit can't read back, has VoiceOver move to its title and message and read them. A banner
+/// that comes back into view, as a list scrolls or a screen shows again, isn't presented again and stays quiet, and so
+/// does one that shows from the start of its screen. For a banner an app shows by adding it rather than with
+/// `isPresented`, ask for its first appearance with `.bannerAnnounces(.whenFirstShown)`; where something else on the
+/// screen already says it, turn announcing off with `.bannerAnnounces(.never)`.
 ///
 /// The banner writes to the log under "ui.banner": at notice when it appears, when its tone, parts or announcing
-/// change and when it goes, and at info when people close it. It writes its tone, which parts it has and whether it
-/// announces itself, never its words or symbol.
+/// change and when it goes, at info when people close it, and at debug when it announces itself and how. It writes its
+/// tone, which parts it has and when it announces itself, never its words or symbol.
 ///
 /// Don't use it for a message people must answer before going on: that's an alert.
 ///
@@ -85,6 +91,7 @@ public struct Banner<Actions: View>: View {
     ) {
         self.init(
             Text(titleResource),
+            spokenTitle: .resource(titleResource),
             message: message,
             systemImage: systemImage,
             tone: tone,
@@ -105,6 +112,7 @@ public struct Banner<Actions: View>: View {
     ) {
         self.init(
             Text(title),
+            spokenTitle: .plain(String(title)),
             message: message,
             systemImage: systemImage,
             tone: tone,
@@ -130,21 +138,54 @@ public struct Banner<Actions: View>: View {
         isPresented: Binding<Bool>? = nil,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
+        self.init(
+            title,
+            spokenTitle: nil,
+            message: message,
+            systemImage: systemImage,
+            tone: tone,
+            isPresented: isPresented,
+            actions: actions
+        )
+    }
+
+    /// Creates a banner whose title VoiceOver can speak as `spokenTitle`, or, with none, only read where it's drawn.
+    private init(
+        _ title: Text,
+        spokenTitle: BannerSpokenTitle?,
+        message: Text?,
+        systemImage: String?,
+        tone: Tone,
+        isPresented: Binding<Bool>?,
+        @ViewBuilder actions: () -> Actions
+    ) {
         self.title = title
+        self.spokenTitle = spokenTitle
         self.message = message
         self.systemImage = systemImage
         self.tone = tone
         self.isPresented = isPresented
         self.actions = actions()
+        _presentation = State(initialValue: BannerPresentation(startsHidden: isPresented?.wrappedValue == false))
     }
 
+    private let spokenTitle: BannerSpokenTitle?
+
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.bannerAnnounces) private var announces
+    @Environment(\.locale) private var locale
+    @Environment(\.bannerAnnouncement) private var announcement
+    @EnvironmentLog private var log
+    @State private var presentation: BannerPresentation
     @AccessibilityFocusState private var isReadingWords: Bool
 
-    /// What the log may say about the banner, `announces` or not: its tone, which parts it has, and whether it
-    /// announces itself.
-    func summary(announces: Bool) -> BannerSummary {
+    /// Whether VoiceOver can speak the banner's title without moving to it: it was given as a string or a resource.
+    var speaksTitle: Bool {
+        spokenTitle != nil
+    }
+
+    /// What the log may say about the banner, announcing as `announces` says: its tone, which parts it has, and when
+    /// it announces itself.
+    func summary(announces: BannerAnnouncement) -> BannerSummary {
         BannerSummary(
             tone: tone,
             hasMessage: message != nil,
@@ -186,8 +227,24 @@ public struct Banner<Actions: View>: View {
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
             .viewAccessibility(Self.accessibility)
-            .onAppear { isReadingWords = announces }
-            .logsShowing(summary(announces: announces), as: BannerEvents.self)
+            .logsShowing(summary(announces: announcement), as: BannerEvents.self)
+            .onAppear(perform: appeared)
+            .onDisappear { presentation.disappeared(isPresented: isPresented?.wrappedValue ?? true) }
+        }
+    }
+
+    /// Announces the banner if it was just presented, or shown for the first time where the app asks for that: by
+    /// speaking its title where the kit can read it, or else by moving VoiceOver to its words.
+    private func appeared() {
+        guard presentation.appeared(announcing: announcement) else { return }
+        let events = BannerEvents(log: log)
+        switch BannerPresentation.cue(spokenTitle: spokenTitle?.resolved(in: locale)) {
+        case .speak(let words):
+            events.announced(spoken: true)
+            AccessibilityNotification.Announcement(words).post()
+        case .moveFocus:
+            events.announced(spoken: false)
+            isReadingWords = true
         }
     }
 
@@ -205,33 +262,6 @@ public struct Banner<Actions: View>: View {
     }
 }
 
-extension EnvironmentValues {
-    /// Whether banners announce themselves to VoiceOver as they appear; on unless `.bannerAnnounces(false)` turns
-    /// it off.
-    @Entry var bannerAnnounces = true
-}
-
-extension View {
-    /// Sets whether the banners in this view announce themselves to VoiceOver as they appear, moving to their words
-    /// and reading them; they do unless you turn it off.
-    ///
-    /// ```swift
-    /// ChatScreen()
-    ///     .bannerAnnounces(false) // the screen's own status line already says it
-    /// ```
-    ///
-    /// Turn it off only where something else already says what the banner does, such as a status line VoiceOver
-    /// reads, or for a banner that shows from the start of a screen VoiceOver reads from the top.
-    ///
-    /// - Made of: an environment value the banners below read.
-    /// - Used by: an app's screens whose banner says what something else on them already says.
-    ///
-    /// - Parameter announces: Whether banners announce themselves as they appear.
-    public func bannerAnnounces(_ announces: Bool) -> some View {
-        environment(\.bannerAnnounces, announces)
-    }
-}
-
 /// What the log may say about a banner: its tone and which parts it has, never its words.
 struct BannerSummary: Equatable {
     /// The banner's tone.
@@ -242,8 +272,8 @@ struct BannerSummary: Equatable {
     let hasActions: Bool
     /// Whether people can close it.
     let isClosable: Bool
-    /// Whether it announces itself to VoiceOver as it appears.
-    let announces: Bool
+    /// When it announces itself to VoiceOver.
+    let announces: BannerAnnouncement
 }
 
 /// What a banner writes to the log, under "ui.banner": when it shows, changes and goes, and a person closing it.
@@ -262,7 +292,7 @@ struct BannerEvents: ShowingEvents {
     func appeared(_ summary: BannerSummary) {
         log.notice("""
             appeared tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
-            closable=\(summary.isClosable) announces=\(summary.announces)
+            closable=\(summary.isClosable) announces=\(name: summary.announces)
             """)
     }
 
@@ -270,8 +300,13 @@ struct BannerEvents: ShowingEvents {
     func changed(_ summary: BannerSummary) {
         log.notice("""
             changed tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
-            closable=\(summary.isClosable) announces=\(summary.announces)
+            closable=\(summary.isClosable) announces=\(name: summary.announces)
             """)
+    }
+
+    /// The banner announced itself to VoiceOver: by speaking its title (`spoken`), or by moving VoiceOver to its words.
+    func announced(spoken: Bool) {
+        log.debug("announced spoken=\(spoken)")
     }
 
     /// A person closed the banner with its close button.
