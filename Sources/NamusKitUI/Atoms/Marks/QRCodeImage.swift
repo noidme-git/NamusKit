@@ -134,7 +134,7 @@ enum QRCodeOutcome {
 enum QRCodeRendering {
     /// The most bytes a QR code holds at medium error correction, version 40 in byte mode.
     static let maximumBytes = 2_331
-    /// The modules of clear space around the code that readers need to find it.
+    /// The modules of clear space the code gets around it, past any Core Image leaves: readers need four to find it.
     static let quietZoneModules: CGFloat = 4
 
     /// Whether `payload` is longer, in UTF-8 bytes, than a QR code holds.

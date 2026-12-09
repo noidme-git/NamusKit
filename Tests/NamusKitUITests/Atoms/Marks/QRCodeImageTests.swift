@@ -6,8 +6,12 @@ import Testing
 /// A QR code: drawn with its quiet zone, refused when too long, dark on light in every theme, and what VoiceOver
 /// reads.
 struct QRCodeImageTests {
-    @Test("A string is too long past the 2,331 bytes a code holds, counted in UTF-8")
+    @Test("A string is too long past the 2,331 bytes a code holds, counted in UTF-8, as Core Image draws them")
     func capacity() {
+        guard case .modules = QRCodeRendering.draw(String(repeating: "a", count: 2_331)) else {
+            Issue.record("the longest string a code holds wasn't drawn")
+            return
+        }
         #expect(!QRCodeRendering.isTooLong(String(repeating: "a", count: 2_331)))
         #expect(QRCodeRendering.isTooLong(String(repeating: "a", count: 2_332)))
         // Each of these letters is three bytes.
@@ -15,7 +19,7 @@ struct QRCodeImageTests {
         #expect(!QRCodeRendering.isTooLong(String(repeating: "अ", count: 777)))
     }
 
-    @Test("A code is square, at one pixel a module, inside a clear quiet zone of four modules")
+    @Test("A code is square, at one pixel a module, inside a clear quiet zone of at least four modules")
     func modules() throws {
         guard case .modules(let image) = QRCodeRendering.draw("https://example.com/invite/abc123") else {
             Issue.record("the code wasn't drawn")
@@ -28,8 +32,9 @@ struct QRCodeImageTests {
         let inner = PixelFrame(left: zone, top: zone, width: image.width - 2 * zone, height: image.height - 2 * zone)
         #expect(pixels.isVisible(inside: inner))
         #expect(!pixels.isVisible(outside: inner))
-        // A finder pattern's corner module is dark.
-        #expect(pixels.colour(column: zone, row: zone).alpha == 255)
+        // The finder pattern's corner module, the first dark one down the diagonal, is past the quiet zone.
+        let corner = (0..<image.width).first { pixels.colour(column: $0, row: $0).alpha == 255 }
+        #expect((corner ?? 0) >= zone)
     }
 
     @Test("A string too long for a code isn't drawn")
