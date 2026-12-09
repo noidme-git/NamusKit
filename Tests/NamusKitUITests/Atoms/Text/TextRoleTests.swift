@@ -53,9 +53,9 @@ struct TextRoleTests {
 
     @Test(
         "Every role reads as text on every neutral surface, in every theme and appearance",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func contrast(family: ThemeFamily, appearance: Appearance) throws {
+    func contrast(family: Theme.Family, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true)).palette(for: appearance)
         try Self.expectRolesRead(in: ContrastCases.Case(palette: palette, appearance: appearance, name: "\(family)"))
     }

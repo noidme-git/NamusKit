@@ -11,9 +11,9 @@ struct SeparatorTests {
     /// A pixel in the standard families; a point in the high-contrast family and with Increase Contrast.
     @Test(
         "The theme decides the line's thickness, in every family and appearance",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func themedThickness(family: ThemeFamily, appearance: Appearance) {
+    func themedThickness(family: Theme.Family, appearance: Appearance) {
         let settings = AccessibilityPreferences(contrast: appearance.contrast)
         let borders = ResolvedTheme(theme: family.theme, settings: settings).borders
         let isThick = family == .highContrast || appearance.isIncreasedContrast

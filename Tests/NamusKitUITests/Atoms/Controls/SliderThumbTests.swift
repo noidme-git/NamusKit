@@ -20,9 +20,9 @@ struct SliderThumbTests {
     /// outline, so the edge drawn is what's checked here: the surface's.
     @Test(
         "Every built-in theme shows a thumb's boundary, with Reduce Transparency or not: glass, or an edge at 3:1",
-        arguments: ThemeFamily.allCases, [false, true]
+        arguments: Theme.Family.allCases, [false, true]
     )
-    func boundaryShows(family: ThemeFamily, reducesTransparency: Bool) throws {
+    func boundaryShows(family: Theme.Family, reducesTransparency: Bool) throws {
         let settings = AccessibilityPreferences(reducesTransparency: reducesTransparency)
         for appearance in Appearance.allCases {
             let palette = family.theme.palette(for: appearance)

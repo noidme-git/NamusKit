@@ -70,9 +70,9 @@ struct AvatarTests {
     /// Avatars ignored the theme: in the high-contrast family their initials read only at AA.
     @Test(
         "Initials read on their circle at the theme's text contrast, at every hue",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func initialsRead(family: ThemeFamily, appearance: Appearance) {
+    func initialsRead(family: Theme.Family, appearance: Appearance) {
         let theme = family.theme
         let requirement: ContrastRequirement = appearance.isIncreasedContrast || family == .highContrast
             ? .enhancedText
@@ -98,7 +98,7 @@ struct AvatarTests {
     /// An avatar's body looks its colours up instead of searching for them each time it runs.
     @Test("The colours a theme keeps for a hue are the ones the search finds, in every appearance")
     func keptMatchesTheSearch() {
-        for family in ThemeFamily.allCases {
+        for family in Theme.Family.allCases {
             let theme = family.theme
             for hue in [0, 166, 359] {
                 let kept = theme.avatarColors(hue: hue)
@@ -119,7 +119,7 @@ struct AvatarTests {
     @Test("An avatar's circle is the person's surface, and its initials the person's colour on it")
     func personColorsAgree() {
         let hue = PersonColor.hue(for: "Ada Lovelace")
-        for family in ThemeFamily.allCases {
+        for family in Theme.Family.allCases {
             let theme = family.theme
             for appearance in Appearance.allCases {
                 let colors = theme.avatarColors(hue: hue, in: appearance)

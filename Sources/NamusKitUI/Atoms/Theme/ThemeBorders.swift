@@ -27,9 +27,10 @@ extension Theme {
     /// focused, invalid or selected surface, and the line a ``Separator`` draws between things.
     ///
     /// The edge of something people act on is the palette's ``Palette/outline``, which stands out at 3:1; any other
-    /// edge is the ``Palette/separator``. A focused surface's edge is the accent and an invalid one's danger, always,
-    /// so focus and errors show in every theme; a selected one's is in its tone, the accent unless it's tinted, where
-    /// ``outlinesSelection`` says so. Increase Contrast gives everything people act on and every separator at least a
+    /// edge is the ``Palette/separator``. A focused surface's edge is in the ``focusTone``, the accent unless the theme
+    /// picks another, and an invalid one's in danger, always, so focus and errors show in every theme; a selected
+    /// one's is in its tone, the accent unless it's tinted, where ``outlinesSelection`` says so. Each is the tone's text
+    /// colour, which ``Theme/verify()`` checks reads on every surface. Increase Contrast gives everything people act on and every separator at least a
     /// thin edge, and outlines selection. Differentiate Without Color outlines selection, and a surface whose tint
     /// marks a state, such as a chip in a tone, in that tone. Liquid Glass draws its own edge, so it takes only the
     /// focused, invalid and selected ones, and those that mark a state.
@@ -45,6 +46,9 @@ extension Theme {
         /// Whether a selected surface draws an edge in its tone, the accent unless it's tinted, as well as its colour,
         /// so selection shows by more than colour.
         public var outlinesSelection: Bool
+        /// The tone of the edge around a surface with the keyboard's focus, such as a focused field: the accent by
+        /// default. Pick another where the accent is too close to danger, which marks an invalid one.
+        public var focusTone: Tone
         /// Whether a surface whose tint marks a state, such as a chip in a tone, draws an edge in that tone: only with
         /// Differentiate Without Color on.
         private(set) var outlinesTintedStates = false
@@ -58,12 +62,14 @@ extension Theme {
         ///   - emphasized: The edge of a focused, invalid or outlined selected surface; at least thin.
         ///   - outlinesSelection: Whether a selected surface draws an edge in its tone, the accent unless it's
         ///     tinted.
+        ///   - focusTone: The tone of a focused surface's edge; the accent by default.
         ///   - separator: How thick a separator is; a hairline by default.
         ///   - width: The edge of each role at rest.
         public init(
             interactive: BorderWidth = .none,
             emphasized: BorderWidth = .thick,
             outlinesSelection: Bool = false,
+            focusTone: Tone = .accent,
             separator: BorderWidth = .hairline,
             width: (SurfaceRole) -> BorderWidth
         ) {
@@ -71,6 +77,7 @@ extension Theme {
             self.interactive = interactive
             self.emphasized = max(emphasized, .thin)
             self.outlinesSelection = outlinesSelection
+            self.focusTone = focusTone
             self.separator = separator
         }
 

@@ -116,6 +116,8 @@ public struct Theme: Sendable, Equatable {
     public var elevation: Elevation
     /// How closely things are packed.
     public var density: Density
+    /// How far controls fade and settle to show their state.
+    public var opacities: Opacities
     /// How things move.
     public var motion: MotionStyle
     /// How strongly events are answered with haptics.
@@ -131,6 +133,7 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
     public init(
@@ -140,6 +143,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard
     ) {
@@ -153,6 +157,7 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            opacities: opacities,
             motion: motion,
             haptics: haptics
         )
@@ -181,6 +186,7 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
     ///   - palette: The palette of an appearance. It's called once for each of the four.
@@ -191,6 +197,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
         palette: (Appearance) -> Palette<SRGBColor>
@@ -202,6 +209,7 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            opacities: opacities,
             motion: motion,
             haptics: haptics
         )
@@ -214,6 +222,7 @@ public struct Theme: Sendable, Equatable {
         borders: Borders,
         elevation: Elevation,
         density: Density,
+        opacities: Opacities,
         motion: MotionStyle,
         haptics: Haptics
     ) {
@@ -223,6 +232,7 @@ public struct Theme: Sendable, Equatable {
         self.borders = borders
         self.elevation = elevation
         self.density = density
+        self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
     }
@@ -321,6 +331,7 @@ public struct Theme: Sendable, Equatable {
             && lhs.borders == rhs.borders
             && lhs.elevation == rhs.elevation
             && lhs.density == rhs.density
+            && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics
             && (lhs.storage === rhs.storage

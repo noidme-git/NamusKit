@@ -38,8 +38,8 @@ struct ImagePlaceholderTests {
     }
 
     @Test("Its symbol shows on the card surface it's drawn on, in every theme and appearance",
-          arguments: ThemeFamily.allCases)
-    func symbolShows(family: ThemeFamily) {
+          arguments: Theme.Family.allCases)
+    func symbolShows(family: Theme.Family) {
         for appearance in Appearance.allCases {
             let palette = family.theme.palette(for: appearance)
             let look = SurfaceLook(SurfaceRequest(role: .card), in: family.theme, appearance: appearance)

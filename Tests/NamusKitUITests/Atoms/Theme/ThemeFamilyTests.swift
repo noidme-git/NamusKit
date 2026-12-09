@@ -7,7 +7,7 @@ struct ThemeFamilyTests {
 
     /// What each family draws for each role, in the order of `SurfaceRole.allCases`: background, card, field, chip,
     /// bar, floating control, sheet, menu, over media, outgoing bubble, incoming bubble.
-    static let materials: [ThemeFamily: [SurfaceMaterial]] = [
+    static let materials: [Theme.Family: [SurfaceMaterial]] = [
         .glass: [
             .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
             .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear),
@@ -32,15 +32,15 @@ struct ThemeFamilyTests {
         .highContrast: Array(repeating: .solid(elevation: 0), count: 9) + [.tinted(.accent), .solid(elevation: 0)]
     ]
 
-    @Test("Each family maps every role to its material", arguments: ThemeFamily.allCases)
-    func roleMapping(family: ThemeFamily) throws {
+    @Test("Each family maps every role to its material", arguments: Theme.Family.allCases)
+    func roleMapping(family: Theme.Family) throws {
         let expected = try #require(Self.materials[family])
         #expect(SurfaceRole.allCases.map { family.theme.surfaces[$0] } == expected)
     }
 
     /// Apple keeps Liquid Glass to the functional layer; content drawn on glass confuses the hierarchy.
-    @Test("No family puts glass on the content layer", arguments: ThemeFamily.allCases)
-    func glassOnlyFloats(family: ThemeFamily) {
+    @Test("No family puts glass on the content layer", arguments: Theme.Family.allCases)
+    func glassOnlyFloats(family: Theme.Family) {
         for role in SurfaceRole.allCases where !role.isFloating {
             if case .glass = family.theme.surfaces[role] {
                 Issue.record("\(family) draws \(role) on glass")
@@ -49,8 +49,8 @@ struct ThemeFamilyTests {
     }
 
     /// Clear glass keeps its label white over a 35% dim: over the app's own light content that reads at about 2.4:1.
-    @Test("Clear glass appears only over media, in every family", arguments: ThemeFamily.allCases)
-    func clearGlassOverMedia(family: ThemeFamily) {
+    @Test("Clear glass appears only over media, in every family", arguments: Theme.Family.allCases)
+    func clearGlassOverMedia(family: Theme.Family) {
         for role in SurfaceRole.allCases {
             if case .glass(let glass) = family.theme.surfaces[role], glass.isClear {
                 #expect(role == .overlayOnMedia, "\(family): \(role)")
@@ -83,8 +83,8 @@ struct ThemeFamilyTests {
         #expect(EnvironmentValues().theme == Theme.glass)
     }
 
-    @Test("Each family is made from a brand: its colours and type", arguments: ThemeFamily.allCases)
-    func madeFromABrand(family: ThemeFamily) {
+    @Test("Each family is made from a brand: its colours and type", arguments: Theme.Family.allCases)
+    func madeFromABrand(family: Theme.Family) {
         let brand = Brand(accent: 0x6B4FD8, tintsSurfaces: true, typography: Typography(design: .rounded))
         let theme = family.theme(brand: brand)
         #expect(theme.typography == brand.typography)
@@ -103,7 +103,7 @@ struct ThemeFamilyTests {
 
     @Test("The families are six different themes")
     func distinct() {
-        let themes = ThemeFamily.allCases.map(\.theme)
+        let themes = Theme.Family.allCases.map(\.theme)
         for (index, theme) in themes.enumerated() {
             for other in themes[(index + 1)...] {
                 #expect(theme != other)
@@ -111,8 +111,8 @@ struct ThemeFamilyTests {
         }
     }
 
-    @Test("Every family's palette reads, for a sweep of brands", arguments: ThemeFamily.allCases)
-    func contrastHolds(family: ThemeFamily) {
+    @Test("Every family's palette reads, for a sweep of brands", arguments: Theme.Family.allCases)
+    func contrastHolds(family: Theme.Family) {
         for accent in AccentSweep.seeds.prefix(24) {
             for tintsSurfaces in [false, true] {
                 let failures = family.theme(brand: Brand(accent: accent, tintsSurfaces: tintsSurfaces))

@@ -6,18 +6,18 @@ import Testing
 struct TypingDotsTests {
     static let now = Date(timeIntervalSince1970: 1_796_000_000)
 
-    @Test("Where motion is reduced the dots stand still and fully bright", arguments: ThemeFamily.allCases)
-    func stillWithReducedMotion(family: ThemeFamily) {
+    @Test("Where motion is reduced the dots stand still and fully bright", arguments: Theme.Family.allCases)
+    func stillWithReducedMotion(family: Theme.Family) {
         let reduced = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(reducesMotion: true))
-        #expect(reduced.motion.pulse == nil)
-        let dots = TypingDotsLook.dots(at: Self.now, pulse: reduced.motion.pulse)
+        #expect(reduced.pulse == nil)
+        let dots = TypingDotsLook.dots(at: Self.now, pulse: reduced.pulse)
         #expect(dots == Array(repeating: TypingDotsLook.Dot(opacity: 1, rise: 0), count: TypingDotsLook.count))
     }
 
     @Test("Each dot takes its turn a third of a pulse after the one before it, rising as it brightens",
           arguments: [Theme.MotionStyle.calm, .standard, .expressive])
     func turns(motion: Theme.MotionStyle) throws {
-        let pulse = try #require(motion.pulse)
+        let pulse = try #require(ResolvedTheme(theme: Theme(motion: motion), settings: .standard).pulse)
         let dots = TypingDotsLook.dots(at: Self.now, pulse: pulse)
         #expect(dots.count == 3)
         for (index, dot) in dots.enumerated() {
@@ -47,7 +47,7 @@ struct TypingDotsTests {
 
     @Test("The dots are the palette's colour for marks, which reads on both bubbles")
     func colour() {
-        for family in ThemeFamily.allCases {
+        for family in Theme.Family.allCases {
             let theme = family.theme
             for appearance in Appearance.allCases {
                 let icon = theme.palette(for: appearance).icon

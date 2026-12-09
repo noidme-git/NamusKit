@@ -19,9 +19,9 @@ struct ComponentRenderingTests {
     /// component, in every theme, light and dark, in both directions, at the default text size and the largest.
     @Test(
         "Every component renders in every theme, light and dark, in both directions, at the default text size",
-        arguments: ThemeFamily.allCases, RenderSetting.defaultTextSize
+        arguments: Theme.Family.allCases, RenderSetting.defaultTextSize
     )
-    func rendersEveryComponent(family: ThemeFamily, setting: RenderSetting) throws {
+    func rendersEveryComponent(family: Theme.Family, setting: RenderSetting) throws {
         try Self.render(family: family, setting: setting)
     }
 
@@ -33,14 +33,14 @@ struct ComponentRenderingTests {
         .enabled("Only where text grows with the text size, as on iOS") {
             await OffscreenDrawing.textGrowsWithTextSize
         },
-        arguments: ThemeFamily.allCases, RenderSetting.largestTextSize
+        arguments: Theme.Family.allCases, RenderSetting.largestTextSize
     )
-    func rendersEveryComponentAtTheLargestTextSize(family: ThemeFamily, setting: RenderSetting) throws {
+    func rendersEveryComponentAtTheLargestTextSize(family: Theme.Family, setting: RenderSetting) throws {
         try Self.render(family: family, setting: setting)
     }
 
     /// Draws every component sample in `family`, with `setting`, and checks each comes out with visible pixels.
-    private static func render(family: ThemeFamily, setting: RenderSetting) throws {
+    private static func render(family: Theme.Family, setting: RenderSetting) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for sample in ComponentSample.allCases {
             let view = ComponentSampleView(sample: sample)
@@ -170,8 +170,8 @@ struct ComponentRenderingTests {
         #expect(direction == .leftToRight ? firstColumn < secondColumn : firstColumn > secondColumn)
     }
 
-    @Test("The whole gallery renders in every theme", arguments: ThemeFamily.allCases)
-    func rendersTheGallery(family: ThemeFamily) throws {
+    @Test("The whole gallery renders in every theme", arguments: Theme.Family.allCases)
+    func rendersTheGallery(family: Theme.Family) throws {
         let view = ComponentGallery()
             .theme(family.theme)
             .environment(\._accessibilityReduceTransparency, true)
@@ -270,9 +270,9 @@ struct ComponentRenderingTests {
     /// with nothing on it shows only what the theme draws for it.
     @Test(
         "Each role's surface draws its look's fill, edge and shadow, in every theme, light and dark",
-        arguments: ThemeFamily.allCases, [Appearance.light, .dark]
+        arguments: Theme.Family.allCases, [Appearance.light, .dark]
     )
-    func surfacesDrawTheirLook(family: ThemeFamily, appearance: Appearance) throws {
+    func surfacesDrawTheirLook(family: Theme.Family, appearance: Appearance) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for role in SurfaceRole.allCases {
             let look = SurfaceLook(SurfaceRequest(role: role), in: theme, appearance: appearance)

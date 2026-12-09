@@ -26,6 +26,7 @@ struct GlassSurfaceColorsTests {
             glass: glass,
             carrying: kind,
             rendering: rendering,
+            opacities: theme.opacities,
             palette: theme.palette(for: appearance),
             clearTint: { theme.clearGlassTint($0, in: appearance) }
         )
@@ -71,10 +72,10 @@ struct GlassSurfaceColorsTests {
                         #expect(text.isMet(by: ratio ?? 0), "\(drawn), \(ratio ?? 0)")
                     case (.glass(isClear: true, _), .white(let opacity)):
                         let needed: ContrastRequirement = kind == .disabled ? .nonText : .text
-                        #expect(opacity == kind.opacity)
+                        #expect(opacity == kind.opacity(in: .standard))
                         #expect(needed.isMet(by: ratio ?? 0), "\(drawn), \(ratio ?? 0)")
                     case (.glass(isClear: false, _), .own(let opacity)):
-                        #expect(opacity == kind.opacity)
+                        #expect(opacity == kind.opacity(in: .standard))
                         #expect(glass.carrying(kind).tint == nil, "\(drawn)")
                     default:
                         Issue.record("Unexpected content colour: \(drawn)")
@@ -188,7 +189,7 @@ struct GlassSurfaceColorsTests {
         #expect(solid.foreground == .palette(palette.secondaryText))
         let regular = Self.colors(glass, carrying: .disabled, in: .light).colors
         #expect(regular.tint == nil)
-        #expect(regular.foreground == .own(opacity: SurfaceContent.disabled.opacity))
+        #expect(regular.foreground == .own(opacity: SurfaceContent.disabled.opacity(in: .standard)))
     }
 
     @Test("Destructive content turns tinted and clear glass to danger; untinted regular glass keeps its look")

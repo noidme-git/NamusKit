@@ -48,8 +48,8 @@ struct QRCodeImageTests {
 
     /// The test compared the palette with itself: swapping the modules and the tile in `QRCodeColors` still passed.
     @Test("The code is the light appearance's text on its surface in every family, at the contrast the theme reads",
-          arguments: ThemeFamily.allCases)
-    func darkOnLight(family: ThemeFamily) {
+          arguments: Theme.Family.allCases)
+    func darkOnLight(family: Theme.Family) {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for contrast in [ColorSchemeContrast.standard, .increased] {
             let settings = AccessibilityPreferences(contrast: contrast)

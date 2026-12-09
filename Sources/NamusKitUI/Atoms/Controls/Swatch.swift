@@ -81,7 +81,7 @@ public struct Swatch<Face: View>: View {
                 }
                 .clipShape(faceShape)
                 .overlay(faceShape.strokeBorder(look.edge, lineWidth: metrics.edgeWidth))
-                .opacity(SurfaceContent(role: nil, isEnabled: isEnabled).opacity)
+                .opacity(isEnabled ? 1 : theme.opacities.disabled)
             shape
                 .strokeBorder(look.ring, lineWidth: metrics.ringWidth)
                 .opacity(isSelected ? 1 : 0)

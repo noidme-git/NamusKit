@@ -8,8 +8,8 @@ struct PersonColorTests {
     static let seeds = (0..<48).map { "person-\($0)" }
 
     @Test("A person's colour reads as text on the surface it's drawn on, in every family and appearance",
-          arguments: ThemeFamily.allCases)
-    func reads(family: ThemeFamily) {
+          arguments: Theme.Family.allCases)
+    func reads(family: Theme.Family) {
         for brand in [Brand.standard, Brand(accent: 0xFFD60A, tintsSurfaces: true)] {
             let theme = family.theme(brand: brand)
             for appearance in Appearance.allCases {

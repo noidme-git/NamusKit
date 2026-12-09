@@ -33,7 +33,7 @@ public struct TypingDots: View {
 
     /// The dots.
     public var body: some View {
-        let pulse = theme.motion.pulse
+        let pulse = theme.pulse
         let metrics = TypingDotsMetrics(spacing: theme.spacing, textScale: textScale / 100)
         let color = theme.palette.icon
         let schedule = AnimationTimelineSchedule(

@@ -110,17 +110,20 @@ struct ButtonMetricsTests {
         #expect(ButtonMetrics(size, density: .compact).textStyle == style)
     }
 
-    @Test("A pressed button settles a little, but not while motion is reduced")
+    @Test("A pressed button settles to the theme's pressed scale, but not while motion is reduced")
     func pressScale() {
-        #expect(ButtonPress.scale(isPressed: true, motion: .standard) == ButtonPress.scale)
-        #expect(ButtonPress.scale(isPressed: true, motion: .reduced) == 1)
-        #expect(ButtonPress.scale(isPressed: false, motion: .expressive) == 1)
-        #expect(ButtonPress.scale < 1)
+        let standard = ResolvedTheme(theme: .glass, settings: .standard)
+        #expect(standard.pressedScale(true) == Theme.Opacities.standard.pressedScale)
+        #expect(standard.pressedScale(false) == 1)
+        let reduced = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(reducesMotion: true))
+        #expect(reduced.pressedScale(true) == 1)
+        #expect(ResolvedTheme(theme: .highContrast, settings: .standard).pressedScale(true) == 1)
+        #expect(Theme.Opacities.standard.pressedScale < 1)
     }
 
     /// Liquid Glass answers a press itself; any other floating surface settles as a solid button does.
-    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: ThemeFamily.allCases)
-    func floatingSettles(family: ThemeFamily) {
+    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: Theme.Family.allCases)
+    func floatingSettles(family: Theme.Family) {
         let standard = ResolvedTheme(theme: family.theme, settings: .standard)
         let reduced = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(reducesTransparency: true))
         for backdrop in FloatingButtonStyle.Backdrop.allCases {

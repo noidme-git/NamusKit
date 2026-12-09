@@ -170,7 +170,7 @@ private struct SkeletonModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let pulse = isLoading ? theme.motion.pulse : nil
+        let pulse = isLoading ? theme.pulse : nil
         let accessibility = SkeletonAccessibility(isLoading: isLoading)
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,

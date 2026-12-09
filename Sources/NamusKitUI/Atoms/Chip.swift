@@ -233,9 +233,8 @@ struct ChipToggle: View {
             } accessory: {
                 EmptyView()
             }
-            .viewAccessibility(ButtonChromeLook.labelAccessibility)
         }
-        .buttonStyle(ChipPressStyle())
+        .buttonStyle(MarkButtonStyle())
         .viewAccessibility(Self.accessibility(isOn: configuration.isOn))
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
@@ -340,13 +339,5 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         .padding(.horizontal, padding.horizontal)
         .padding(.vertical, padding.vertical)
         .surface(look.request)
-    }
-}
-
-/// A chip under the finger: it dims.
-private struct ChipPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
     }
 }
