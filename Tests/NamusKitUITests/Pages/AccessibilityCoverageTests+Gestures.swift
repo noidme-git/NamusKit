@@ -21,7 +21,7 @@ extension AccessibilityCoverageTests {
         case .snapsToCornersTop:
             .gesture(CornerSnap.accessibility(resting: .topLeading, allowed: .top, layoutDirection: .leftToRight))
         case .holdAction:
-            .gesture(HoldLook.accessibility(label: nil, isEnabled: true))
+            .gesture(HoldLook.accessibility(label: Text(verbatim: "Send alert"), isEnabled: true))
         }
     }
 }
