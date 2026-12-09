@@ -1,0 +1,125 @@
+import Foundation
+import NamusKitCore
+import NamusKitUI
+import Synchronization
+@testable import NamusKitOnboardingUI
+
+/// The flows the tests use, the logs they read, and the stores they share.
+@MainActor
+struct World {
+    let store = InMemoryKeyValueStore()
+    let sink = InMemoryLogSink()
+    let notifications: ScriptedPermissionSource
+    let contacts: ScriptedPermissionSource
+    let location: ScriptedPermissionSource
+
+    /// The key every model in the tests saves its progress under.
+    static let key = "onboarding.progress"
+
+    init(
+        notifications: PermissionStatus = .notDetermined,
+        contacts: PermissionStatus = .notDetermined,
+        location: PermissionStatus = .notDetermined
+    ) {
+        self.notifications = ScriptedPermissionSource(.notifications, status: notifications)
+        self.contacts = ScriptedPermissionSource(.contacts, status: contacts)
+        self.location = ScriptedPermissionSource(.location, status: location)
+    }
+
+    /// A log over the world's sink that writes every level, with a redactor, as an app's would.
+    var log: Log {
+        Log(category: "test", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data(repeating: 7, count: 32)))
+    }
+
+    /// Every step there is, in the order most apps show them.
+    static let fullFlow = OnboardingPolicy(
+        steps: [
+            .welcome, .profile, .permission(.notifications), .permission(.contacts), .permission(.location), .finish,
+        ],
+        optionalSteps: [.profile]
+    )
+
+    /// A model over the world's sources, store and log.
+    func model(_ policy: OnboardingPolicy = World.fullFlow) -> OnboardingModel {
+        OnboardingModel(
+            policy: policy,
+            permissions: [notifications, contacts, location],
+            store: store,
+            key: World.key,
+            log: log
+        )
+    }
+
+    /// The progress saved in the store; nil when none is.
+    var savedProgress: OnboardingProgress? {
+        store.load(World.key).flatMap { try? JSONDecoder().decode(OnboardingProgress.self, from: $0) }
+    }
+
+    /// The entries written at `level`, or at every level.
+    func entries(at level: LogLevel? = nil) -> [LogEntry] {
+        sink.entries.filter { level == nil || $0.level == level }
+    }
+}
+
+/// A permission source whose prompt stays up until the test answers it, to act while it shows.
+final class GatedPermissionSource: PermissionSource {
+    private struct State {
+        var status: PermissionStatus
+        var isAsked = false
+        var prompt: CheckedContinuation<PermissionStatus, Never>?
+        var askWaiters: [CheckedContinuation<Void, Never>] = []
+    }
+
+    let permission: Permission
+    private let state: Mutex<State>
+
+    init(_ permission: Permission, status: PermissionStatus = .notDetermined) {
+        self.permission = permission
+        state = Mutex(State(status: status))
+    }
+
+    var status: PermissionStatus {
+        get async { state.withLock { $0.status } }
+    }
+
+    func request() async throws -> PermissionStatus {
+        await withCheckedContinuation { continuation in
+            let waiters = state.withLock { state in
+                state.prompt = continuation
+                state.isAsked = true
+                defer { state.askWaiters = [] }
+                return state.askWaiters
+            }
+            waiters.forEach { $0.resume() }
+        }
+    }
+
+    /// Returns once the prompt is showing.
+    func waitUntilAsked() async {
+        await withCheckedContinuation { continuation in
+            let isAsked = state.withLock { state in
+                if !state.isAsked {
+                    state.askWaiters.append(continuation)
+                }
+                return state.isAsked
+            }
+            if isAsked {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Answers the prompt showing with `status`.
+    func answer(_ status: PermissionStatus) {
+        let prompt = state.withLock { state in
+            state.status = status
+            state.isAsked = false
+            defer { state.prompt = nil }
+            return state.prompt
+        }
+        prompt?.resume(returning: status)
+    }
+}
+
+/// An error a source throws when the system couldn't ask.
+struct PromptUnavailable: Error {}
