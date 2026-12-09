@@ -184,4 +184,42 @@ extension LogCoverageTests {
         expectEntry(.warning, "nostr.relay", "Dropped 1 more message(s) from \(relay) that failed their checks")
         expectNothingPersonal()
     }
+
+    @Test func aSocketThatEndsReportsWhatFailedItsChecksWithoutWaitingForTheNext() async throws {
+        let harness = RelayHarness(log: log)
+        let socket = try await harness.open()
+        for _ in 0 ..< 3 {
+            socket.deliver(.text(#"["EVENT","alice"]"#))
+        }
+        await waitUntil { entries(saying: "Dropped a message from").count == 3 }
+        // The socket drops, and no next one opens: the clock never reaches the retry.
+        socket.fail(with: .connectionFailed(.networkConnectionLost))
+        await waitUntil { !entries(saying: "that failed their checks").isEmpty }
+
+        let relay = token(relayURL)
+        expectEntry(.warning, "nostr.relay", "Dropped 2 more message(s) from \(relay) that failed their checks")
+        #expect(harness.server.sockets.count == 1)
+        expectNothingPersonal()
+    }
+
+    @Test func aConnectionThatClosesForGoodReportsWhatFailedItsChecks() async throws {
+        let configuration = Relay.Configuration(
+            connection: WebSocketConnection.Configuration(pingInterval: nil, nonRetryableCloseCodes: [4001])
+        )
+        let harness = RelayHarness(configuration: configuration, log: log)
+        let socket = try await harness.open()
+        for _ in 0 ..< 2 {
+            socket.deliver(.text(#"["EVENT","alice"]"#))
+        }
+        await waitUntil { entries(saying: "Dropped a message from").count == 2 }
+        socket.fail(with: .closedByServer(code: 4001, reason: "alice, goodbye"))
+        await harness.relay.waitUntil { state in
+            if case .closed = state { true } else { false }
+        }
+        await waitUntil { !entries(saying: "that failed their checks").isEmpty }
+
+        let relay = token(relayURL)
+        expectEntry(.warning, "nostr.relay", "Dropped 1 more message(s) from \(relay) that failed their checks")
+        expectNothingPersonal()
+    }
 }

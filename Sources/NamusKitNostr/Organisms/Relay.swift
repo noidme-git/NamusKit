@@ -61,13 +61,15 @@ public actor Relay {
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
     var queuedCloses: [String: Int] = [:]
-    /// The messages on the current socket that failed their checks, for the report once it's replaced.
+    /// The messages on the current socket that failed their checks, for the report once it ends.
     var rejectedMessages = RejectedMessages()
     /// The timer that bounds the wait for the relay on the current socket's credentials: for a challenge after a
     /// refusal for want of them, or for its verdicts on the responses.
     var credentialDeadline: CredentialDeadline?
     private var reading: Task<Void, Never>?
     private var sending: Task<Void, Never>?
+    /// Follows the connection's state, to report what failed its checks on a socket once the connection leaves it.
+    private var following: Task<Void, Never>?
 
     /// Creates a relay, disconnected until ``start()`` is called.
     ///
@@ -138,6 +140,7 @@ public actor Relay {
     deinit {
         reading?.cancel()
         sending?.cancel()
+        following?.cancel()
         credentialDeadline?.task.cancel()
         for channel in channels.values {
             channel.continuation.finish()
@@ -171,6 +174,15 @@ public actor Relay {
                 for await message in messages {
                     guard let self else { return }
                     await self.receive(message)
+                }
+            }
+        }
+        if following == nil {
+            let states = connection.stateUpdates()
+            following = Task { [weak self] in
+                for await state in states where state != .open {
+                    guard let self else { return }
+                    await self.reportRejectedMessages()
                 }
             }
         }

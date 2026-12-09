@@ -106,7 +106,9 @@ extension Relay {
     }
 
     func receive(_ message: SocketMessage) {
-        if rejectedMessages.count > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
+        // A handover moves to a new socket without the connection leaving its open state: the old socket's count is
+        // reported once the new socket's first message comes.
+        if rejectedMessages.unreported > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
             reportRejectedMessages()
         }
         let parsed: RelayMessage
@@ -161,28 +163,30 @@ extension Relay {
     }
 
     /// Logs a message from the relay that failed its checks, without letting the relay fill the log: the first on a
-    /// socket is a warning, and the rest are debug lines, counted for the report written once the next socket's
-    /// first message comes, or the relay stops.
+    /// socket is a warning, and the rest are debug lines, counted for a report once the socket ends: when the
+    /// connection leaves it, when the relay stops, or, after a handover, when the next socket's first message comes.
     func reject(_ message: @autoclosure () -> LogMessage) {
         let socket = session.withState { $0.socket }
         if rejectedMessages.socket != socket {
             reportRejectedMessages()
-            rejectedMessages.socket = socket
+            rejectedMessages = RejectedMessages(socket: socket)
         }
         rejectedMessages.count += 1
+        if rejectedMessages.count > 1 {
+            rejectedMessages.unreported += 1
+        }
         log.write(message(), at: rejectedMessages.count == 1 ? .warning : .debug)
     }
 
-    /// Reports how many messages failed their checks on the last socket after the first, which was logged as a
-    /// warning, and starts counting again.
+    /// Reports how many messages failed their checks since the last report, after the first on their socket, which
+    /// was logged as a warning.
     func reportRejectedMessages() {
-        if rejectedMessages.count > 1 {
-            log.warning("""
-                Dropped \(rejectedMessages.count - 1) more message(s) from \(redacted: url.absoluteString) that failed \
-                their checks
-                """)
-        }
-        rejectedMessages.count = 0
+        guard rejectedMessages.unreported > 0 else { return }
+        log.warning("""
+            Dropped \(rejectedMessages.unreported) more message(s) from \(redacted: url.absoluteString) that failed \
+            their checks
+            """)
+        rejectedMessages.unreported = 0
     }
 
     /// Hands `update` to the subscription's reader, and logs when its full queue drops older updates to make room.

@@ -40,5 +40,8 @@ struct PublicationWaiter {
 struct RejectedMessages {
     /// The socket they came on.
     var socket: UInt64 = 0
+    /// How many failed their checks on the socket.
     var count = 0
+    /// How many after the first aren't in a report yet.
+    var unreported = 0
 }
