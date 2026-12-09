@@ -9,7 +9,7 @@
 ///     case .purchased(let purchase) where purchase.productID == "com.example.coins.100":
 ///         try await wallet.addCoins(100 * purchase.quantity, forPurchase: purchase.id)
 ///     case .revoked(let purchase) where purchase.productID == "com.example.coins.100":
-///         try await wallet.removeCoins(forPurchase: purchase.id)
+///         try await wallet.removeCoins(forPurchase: purchase.id, percentage: purchase.revocationPercentage ?? 100)
 ///     default:
 ///         break
 ///     }

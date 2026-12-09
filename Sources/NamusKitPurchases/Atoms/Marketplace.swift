@@ -76,7 +76,9 @@ public protocol Marketplace: Sendable {
 
 /// What a marketplace answered when asked for a purchase.
 public enum PurchaseResponse: Sendable, Hashable {
-    /// The marketplace charged for it and signed the purchase, whose signature may or may not verify.
+    /// The marketplace charged for it and signed the purchase, whose signature may or may not verify. For a move to
+    /// another subscription in the group that starts at the next renewal, such as a downgrade, it's the current
+    /// subscription's purchase, as the App Store answers.
     case completed(Verification<Purchase>)
     /// The purchase waits for approval; if approved, it arrives through ``Marketplace/updates()``.
     case pending
