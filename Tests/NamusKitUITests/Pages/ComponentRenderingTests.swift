@@ -116,6 +116,61 @@ struct ComponentRenderingTests {
         #expect(try #require(Pixels(image)).hasVisiblePixels)
     }
 
+    /// A state the kit shows by colour, drawn as a sample, and the colour its mark is drawn in.
+    enum ColourState: String, CaseIterable, CustomTestStringConvertible {
+        case highlightedChip
+        case countdownEndingSoon
+        case invalidField
+
+        var testDescription: String {
+            rawValue
+        }
+
+        /// The colour the state's extra mark is drawn in, in the solid family's light palette.
+        var markColour: SRGBColor {
+            let palette = Theme.solid.palette(for: .light)
+            return switch self {
+            case .highlightedChip: palette.success.text
+            case .countdownEndingSoon: palette.warning.text
+            case .invalidField: palette.danger.text
+            }
+        }
+
+        /// The state's sample.
+        @MainActor @ViewBuilder var view: some View {
+            switch self {
+            case .highlightedChip:
+                Chip(Text(verbatim: "Hiking"), highlight: .success)
+            case .countdownEndingSoon:
+                CountdownText(until: .now.addingTimeInterval(30 * 60), endedText: Text(verbatim: "Ended"))
+            case .invalidField:
+                TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
+                    .fieldSurface(isInvalid: true)
+                    .frame(width: 240)
+            }
+        }
+    }
+
+    /// The last hour of a countdown, a reaction a person gave and an invalid field against a focused one differed only
+    /// in colour.
+    @Test(
+        "With Differentiate Without Color, a state shown by colour draws a mark it doesn't draw without it",
+        arguments: ColourState.allCases
+    )
+    func differentiatesWithoutColor(state: ColourState) throws {
+        func markPixels(differentiatesWithoutColor: Bool) throws -> Int {
+            let view = state.view
+                .padding(8)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+                .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            let pixels = try #require(Pixels(image))
+            return pixels.count(of: state.markColour, inColumns: 0..<pixels.width)
+        }
+        #expect(try markPixels(differentiatesWithoutColor: true) > markPixels(differentiatesWithoutColor: false))
+    }
+
     /// Its symbol was a fixed glyph the size of title type, which spilled out of a small thumbnail.
     @Test(
         "A small image placeholder keeps its symbol inside it, at every text size",
@@ -236,14 +291,15 @@ struct RenderSetting: Sendable, CaseIterable, CustomTestStringConvertible {
     let layoutDirection: LayoutDirection
     let textSize: DynamicTypeSize
 
-    /// Light and dark, left to right and right to left, at the default text size and the largest accessibility one.
-    static let allCases: [RenderSetting] = [ColorScheme.light, .dark].flatMap { colorScheme in
-        [LayoutDirection.leftToRight, .rightToLeft].flatMap { direction in
-            [DynamicTypeSize.large, .accessibility5].map { size in
-                RenderSetting(colorScheme: colorScheme, layoutDirection: direction, textSize: size)
-            }
-        }
-    }
+    /// Light and dark, left to right and right to left, at the default text size and the largest accessibility one,
+    /// in four settings that hold every pair of those: each family is drawn in each appearance, each direction and
+    /// each size, and each direction at each size, in half the drawings of every combination.
+    static let allCases = [
+        RenderSetting(colorScheme: .light, layoutDirection: .leftToRight, textSize: .large),
+        RenderSetting(colorScheme: .light, layoutDirection: .rightToLeft, textSize: .accessibility5),
+        RenderSetting(colorScheme: .dark, layoutDirection: .leftToRight, textSize: .accessibility5),
+        RenderSetting(colorScheme: .dark, layoutDirection: .rightToLeft, textSize: .large)
+    ]
 
     var testDescription: String {
         "\(colorScheme == .dark ? "dark" : "light"), "
