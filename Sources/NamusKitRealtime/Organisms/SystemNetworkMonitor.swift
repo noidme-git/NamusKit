@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NamusKitCore
 import Network
 
 /// Watches the system's network path with `NWPathMonitor`.
@@ -17,22 +18,33 @@ import Network
 public struct SystemNetworkMonitor: NetworkMonitor {
     /// The key a path's identifier is hashed with, made at random for this monitor alone.
     private let identifierKey: SymmetricKey
+    private let log: Log
 
     /// Creates a monitor.
-    public init() {
+    ///
+    /// - Parameter log: Where the monitor logs, under "realtime.network", when it starts and stops watching and the
+    ///   kind of each path the system reports: never a network's identifier or gateways.
+    public init(log: Log = .disabled) {
         identifierKey = SymmetricKey(size: .bits256)
+        var log = log
+        log.category = "realtime.network"
+        self.log = log
     }
 
     /// The system's network path now, and then each time it changes.
     public func pathUpdates() -> AsyncStream<NetworkPath> {
         let (stream, continuation) = AsyncStream.makeStream(of: NetworkPath.self, bufferingPolicy: .bufferingNewest(8))
         let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { [identifierKey] path in
-            continuation.yield(NetworkPath(path, identifierKey: identifierKey))
+        monitor.pathUpdateHandler = { [identifierKey, log] path in
+            let reported = NetworkPath(path, identifierKey: identifierKey)
+            log.debug("The system reports a \(public: reported.interfaceName) path")
+            continuation.yield(reported)
         }
-        continuation.onTermination = { _ in
+        continuation.onTermination = { [log] _ in
+            log.debug("Stopped watching the network path")
             monitor.cancel()
         }
+        log.debug("Watching the network path")
         monitor.start(queue: DispatchQueue(label: "network-path-monitor"))
         return stream
     }

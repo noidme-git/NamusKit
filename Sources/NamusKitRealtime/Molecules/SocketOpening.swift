@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// Opens a socket and authenticates it, each within its timeout: what every attempt and every handover does.
 struct SocketOpening: Sendable {
@@ -13,6 +14,8 @@ struct SocketOpening: Sendable {
     let authenticator: (any SocketAuthenticator)?
     let authenticationTimeout: Duration
     let timeline: Timeline
+    /// Where each stage's outcome is logged, under "realtime.opening".
+    let log: Log
 
     /// Opens a socket within `handshakeTimeout`, then runs the authenticator on it within the authentication timeout.
     ///
@@ -31,11 +34,14 @@ struct SocketOpening: Sendable {
                 }
             )
         } catch {
+            log.debug("The handshake failed: \(public: error)")
             return .failure(error)
         }
         guard let authenticator else {
+            log.debug("The handshake finished; no authentication to run")
             return .success(Opened(socket: socket, forwarded: []))
         }
+        log.debug("The handshake finished; authenticating")
         let pending = PendingSocket(socket: socket, request: request)
         do throws(RealtimeError) {
             try await withDeadline(
@@ -47,10 +53,12 @@ struct SocketOpening: Sendable {
                 }
             )
         } catch {
+            log.debug("The authentication failed: \(public: error)")
             _ = pending.finish()
             socket.close()
             return .failure(error)
         }
+        log.debug("Authenticated")
         return .success(Opened(socket: socket, forwarded: pending.finish()))
     }
 }

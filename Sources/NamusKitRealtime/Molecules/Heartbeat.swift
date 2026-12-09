@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// Checks an open socket with pings, while its traffic doesn't already show it's alive.
 ///
 /// A ping is due one interval after the socket last showed it's alive, by carrying traffic or answering a ping. A
@@ -14,6 +16,7 @@ enum Heartbeat {
     ///   - interval: The time between pings, and how long each may wait for its pong.
     ///   - missedLimit: How many pings in a row may be missed; at least 1.
     ///   - timeline: The clock the pings are timed on.
+    ///   - log: Where the pings are logged, under "realtime.heartbeat".
     /// - Returns: Why the socket counts as dead: ``RealtimeError/timedOut`` after too many missed pings, or how a ping
     ///   failed; `nil` when the task was cancelled first.
     static func run(
@@ -21,8 +24,11 @@ enum Heartbeat {
         activity: SocketActivity,
         every interval: Duration,
         missedLimit: Int,
-        timeline: Timeline
+        timeline: Timeline,
+        log: Log = .disabled
     ) async -> RealtimeError? {
+        var log = log
+        log.category = "realtime.heartbeat"
         let limit = max(1, missedLimit)
         // A write may hold the socket up for as long as the pings it delays would take to be missed.
         let writeAllowance = interval * limit
@@ -41,22 +47,29 @@ enum Heartbeat {
                 checkAt = alive + interval
                 continue
             }
+            log.debug("Pinging a quiet socket")
             do throws(RealtimeError) {
                 try await withDeadline(interval, on: timeline) { () async throws(RealtimeError) in
                     try await socket.ping()
                 }
+                log.debug("The pong came")
                 missed = 0
             } catch .timedOut {
                 if activity.lastSignOfLife(at: timeline.now, writeAllowance: writeAllowance) > now {
+                    log.debug("The pong is late, but the socket carried traffic meanwhile")
                     missed = 0
                 } else {
                     missed += 1
                     if missed >= limit {
+                        log.debug("Missed \(missed) ping(s) in a row: the socket counts as dead")
                         return .timedOut
                     }
+                    log.warning("Missed \(missed) ping(s) in a row, of \(limit) allowed")
                 }
             } catch {
-                return Task.isCancelled ? nil : error
+                guard !Task.isCancelled else { return nil }
+                log.debug("A ping failed: \(public: error)")
+                return error
             }
             checkAt = now + interval
         }

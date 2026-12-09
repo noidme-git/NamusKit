@@ -126,7 +126,8 @@ public actor WebSocketConnection {
     ///   - configuration: How the connection retries, checks its socket, queues messages and moves between networks.
     ///   - clock: The clock every wait and timeout goes through.
     ///   - log: Where the connection logs what happens to it, under the category "realtime": states, attempts,
-    ///     failures and handovers, never URLs, headers or messages. Silent by default.
+    ///     failures, handovers and queued messages, never URLs, headers or messages' content. Each socket's opening
+    ///     is logged under "realtime.opening", and its pings under "realtime.heartbeat". Silent by default.
     public init(
         request: URLRequest,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -140,12 +141,15 @@ public actor WebSocketConnection {
         self.timeline = timeline
         self.configuration = configuration
         self.networkMonitor = networkMonitor
+        var openingLog = log
+        openingLog.category = "realtime.opening"
         opening = SocketOpening(
             request: request,
             connector: connector,
             authenticator: authenticator,
             authenticationTimeout: configuration.authenticationTimeout,
-            timeline: timeline
+            timeline: timeline,
+            log: openingLog
         )
         var log = log
         log.category = "realtime"
