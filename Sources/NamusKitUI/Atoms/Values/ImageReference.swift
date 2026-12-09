@@ -14,7 +14,8 @@ import SwiftUI
 /// alone, since `Text` can't be hashed; views that load an image key the load by ``id``, so a new label never loads
 /// it again.
 public struct ImageReference: Sendable, Hashable, Identifiable {
-    /// What the app's loader loads the image by. The kit's logs write it only redacted, since it can name a person.
+    /// What the app's loader loads the image by. The kit's logs never write it, not even redacted, since it can name a
+    /// person.
     public var id: String
     /// What VoiceOver reads for the image; nil for a decorative one, which VoiceOver skips.
     public var accessibilityLabel: Text?

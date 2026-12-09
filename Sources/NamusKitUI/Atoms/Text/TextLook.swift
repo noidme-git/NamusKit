@@ -14,6 +14,9 @@ struct TextLook: Hashable, Sendable {
         case secondary
         /// A tone's text colour.
         case tone(Tone)
+        /// The colour of what the text sits on: a surface, which colours what's on it so it reads there, or the text
+        /// around it.
+        case inherited
     }
 
     /// The system text style the font is sized by, so it follows the brand's type and Dynamic Type.
@@ -51,12 +54,14 @@ struct TextLook: Hashable, Sendable {
         return usesMonospacedDigits ? weighted.monospacedDigit() : weighted
     }
 
-    /// The look's colour in `palette`: always one of the palette's text colours.
-    func color<Value>(in palette: Palette<Value>) -> Value {
+    /// The look's colour in `palette`: one of the palette's text colours, or nil to keep the colour of what the text
+    /// sits on.
+    func color<Value>(in palette: Palette<Value>) -> Value? {
         switch coloring {
         case .primary: palette.primaryText
         case .secondary: palette.secondaryText
         case .tone(let tone): palette[tone].text
+        case .inherited: nil
         }
     }
 }
@@ -79,6 +84,6 @@ private struct TextLookModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(look.font(in: theme.typography))
-            .foregroundStyle(look.color(in: theme.palette))
+            .foregroundStyle(look.color(in: theme.palette).map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
     }
 }

@@ -80,6 +80,16 @@ extension View {
     }
 }
 
+/// A button whose label is a mark or a symbol, such as a verification badge that explains itself or a symbol toggle:
+/// no chrome of its own, taps over the minimum area, and a dimmed press.
+struct MarkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .minimumHitArea()
+            .pressResponse(isPressed: configuration.isPressed, settles: false)
+    }
+}
+
 private struct PressResponse: ViewModifier {
     let isPressed: Bool
     let settles: Bool
