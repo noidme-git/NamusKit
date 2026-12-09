@@ -240,18 +240,18 @@ extension ConversationModel {
         operation: ConversationFailure.Operation? = nil
     ) -> Message? {
         guard phase == .ready, let conversation else {
-            log.warning("Not open: can't \(public: action.logName) \(redacted: id)")
+            log.warning("Message \(redacted: id): turned down \(public: action.logName), the conversation isn't open")
             return nil
         }
         guard let message = message(id) else {
-            log.warning("Message \(redacted: id) isn't shown: can't \(public: action.logName) it")
+            log.warning("Message \(redacted: id): turned down \(public: action.logName), it isn't shown")
             if let operation {
                 report(operation, MessagingError.messageNotFound)
             }
             return nil
         }
         guard actionPolicy.allows(action, for: message, in: conversation, at: now()) else {
-            log.warning("Message \(redacted: id) doesn't allow to \(public: action.logName) it now")
+            log.warning("Message \(redacted: id): turned down \(public: action.logName), it doesn't allow it now")
             if let operation {
                 report(operation, MessagingError.notEditable)
             }
@@ -265,15 +265,15 @@ extension MessageAction {
     /// The action's name, for logs.
     var logName: String {
         switch self {
-        case .reply: "reply to"
-        case .react: "react to"
-        case .copy: "copy"
-        case .forward: "forward"
-        case .edit: "edit"
-        case .info: "show the info of"
-        case .retry: "send again"
-        case .delete: "delete for everyone"
-        case .remove: "remove from this device"
+        case .reply: "replying"
+        case .react: "reacting"
+        case .copy: "copying"
+        case .forward: "forwarding"
+        case .edit: "editing"
+        case .info: "showing its info"
+        case .retry: "sending again"
+        case .delete: "deleting for everyone"
+        case .remove: "removing from this device"
         }
     }
 }
