@@ -51,6 +51,7 @@ extension LogCoverageTests {
         case segmentedRing, ringProgress, gestureModifiers
         case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
+        case priceLabel, ratingIndicator
 
         /// Why it writes nothing.
         var reason: String {
@@ -139,6 +140,10 @@ extension LogCoverageTests {
             case .bubbleShape, .deliveryMark, .durationText, .waveformBars, .typingDots, .captionLabelStyle,
                  .distanceText, .codeGroupsText, .watermark, .personColor:
                 conversationReason
+            case .priceLabel:
+                "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
+            case .ratingIndicator:
+                "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
             }
         }
     }
@@ -153,6 +158,8 @@ extension LogCoverageTests {
         case .control(let sample): controlDuty(of: sample)
         case .conversation(let sample): conversationDuty(of: sample)
         case .gesture(let sample): gestureDuty(of: sample)
+        case .input(let sample): inputDuty(of: sample)
+        case .display(let sample): displayDuty(of: sample)
         }
     }
 

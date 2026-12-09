@@ -127,6 +127,8 @@ enum WebsiteGallery {
         case .control(let sample): ControlSampleView(sample: sample).body
         case .conversation(let sample): ConversationSampleView(sample: sample).body
         case .gesture(let sample): GestureSampleView(sample: sample).body
+        case .input(let sample): InputSampleView(sample: sample).body
+        case .display(let sample): DisplaySampleView(sample: sample).body
         }
         var words: [String] = []
         collectTexts(in: view, into: &words, depth: 0)

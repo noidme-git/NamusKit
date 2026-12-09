@@ -21,7 +21,11 @@ struct StringCatalogTests {
         "%@ away", "Less than %@ away",
         // Rings and gestures.
         "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
-        "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss"
+        "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
+        // Molecules: prices, ratings, choosing and adjusting, images, failures.
+        "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
+        "Increase quantity", "Remove", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
+        "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

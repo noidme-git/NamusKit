@@ -20,11 +20,19 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case conversation(ConversationSample)
     /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
     case gesture(GestureSample)
+    /// A sample of a molecule people choose or adjust with: a quantity stepper, a range slider, a chip group, a filter
+    /// token, a sort menu.
+    case input(InputSample)
+    /// A sample of a molecule that shows something: a price label, a rating, a loaded image, a failed empty state, an
+    /// action bar.
+    case display(DisplaySample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
             + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
             + GestureSample.allCases.map(Self.gesture)
+            + InputSample.allCases.map(Self.input)
+            + DisplaySample.allCases.map(Self.display)
     }
 
     var id: Self {
@@ -40,6 +48,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .control(let sample): sample.rawValue
         case .conversation(let sample): sample.rawValue
         case .gesture(let sample): sample.rawValue
+        case .input(let sample): sample.rawValue
+        case .display(let sample): sample.rawValue
         }
     }
 }
@@ -56,6 +66,8 @@ struct ComponentSampleView: View {
         case .control(let sample): ControlSampleView(sample: sample)
         case .conversation(let sample): ConversationSampleView(sample: sample)
         case .gesture(let sample): GestureSampleView(sample: sample)
+        case .input(let sample): InputSampleView(sample: sample)
+        case .display(let sample): DisplaySampleView(sample: sample)
         }
     }
 }
