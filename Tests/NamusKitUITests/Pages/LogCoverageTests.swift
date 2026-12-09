@@ -76,9 +76,9 @@ struct LogCoverageTests {
         }
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    // swiftlint:disable:next cyclomatic_complexity
     static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
         switch component {
         case .theme: driveTheme(log)
@@ -95,6 +95,7 @@ struct LogCoverageTests {
         case .swatch: driveSwatch(log)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     private static func driveTheme(_ log: Log) -> [Written] {
         func themed(_ theme: Theme) -> some View {

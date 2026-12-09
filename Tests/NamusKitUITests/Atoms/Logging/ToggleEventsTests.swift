@@ -27,7 +27,8 @@ struct ToggleEventsTests {
         let sink = InMemoryLogSink()
         let events = ToggleEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug), component: .chip)
         events.changed(isOn: isOn)
-        #expect(sink.entries.map { "\($0.category) \($0.level) \($0.message)" } == ["ui.chip debug changed isOn=\(isOn)"])
+        let written = sink.entries.map { "\($0.category) \($0.level) \($0.message)" }
+        #expect(written == ["ui.chip debug changed isOn=\(isOn)"])
     }
 }
 

@@ -24,7 +24,10 @@ struct GaugeTests {
         #expect(GaugeLook.spokenFraction(value).formatted(format) == spoken)
     }
 
-    @Test("The value's label fits the largest square inside the ring's inner circle", arguments: [32, 52, 80] as [CGFloat])
+    @Test(
+        "The value's label fits the largest square inside the ring's inner circle",
+        arguments: [32, 52, 80] as [CGFloat]
+    )
     func labelSide(side: CGFloat) {
         let inner = side * (1 - 2 * RingGaugeMetrics.thicknessShare)
         let labelSide = RingGaugeMetrics.labelSide(side)

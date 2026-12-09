@@ -86,7 +86,8 @@ public struct Theme: Sendable, Equatable {
         static func textContrast(of palettes: AppearanceValues<Palette<SRGBColor>>) -> ContrastRequirement {
             let readsEnhanced = Appearance.allCases.allSatisfy { appearance in
                 let increased = Appearance(colorScheme: appearance.colorScheme, contrast: .increased)
-                return !palettes[appearance].contrastFailures(in: increased).contains { $0.requirement == .enhancedText }
+                let failures = palettes[appearance].contrastFailures(in: increased)
+                return !failures.contains { $0.requirement == .enhancedText }
             }
             return readsEnhanced ? .enhancedText : .text
         }

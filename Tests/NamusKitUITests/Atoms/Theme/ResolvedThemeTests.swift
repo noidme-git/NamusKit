@@ -43,7 +43,8 @@ struct ResolvedThemeTests {
     func textContrast(family: ThemeFamily) {
         let standard = Self.resolved(family.theme, .standard).textContrast
         #expect(standard == (family == .highContrast ? .enhancedText : .text))
-        #expect(Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased)).textContrast == .enhancedText)
+        let increased = Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased))
+        #expect(increased.textContrast == .enhancedText)
     }
 
     @Test("A palette made by hand whose text reads at 7:1 everywhere counts as made for Increase Contrast")

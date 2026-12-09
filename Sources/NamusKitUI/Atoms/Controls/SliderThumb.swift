@@ -4,11 +4,11 @@ import SwiftUI
 ///
 /// It's drawn on the theme's ``SurfaceRole/floatingControl`` surface, in the shape of the theme's square controls: a
 /// circle where controls are capsules. Where that surface isn't Liquid Glass, the surface gives it an edge in the
-/// palette's outline colour, at least a point wide, so it stands out at 3:1 on any background. While dragged, it rises a level
-/// where the theme shows height and grows a little where it settles as the kit's buttons do; Liquid Glass answers the
-/// touch itself. Disabled, as `.disabled(true)` makes it, its glass turns neutral. Its size follows the control size
-/// and the theme's density, 28 points across at the regular ones; it grows with Dynamic Type, up to half as large
-/// again, and takes touches over at least ``HitArea/minimumSize``.
+/// palette's outline colour, at least a point wide, so it stands out at 3:1 on any background. While dragged, it rises
+/// a level where the theme shows height and grows a little where it settles as the kit's buttons do; Liquid Glass
+/// answers the touch itself. Disabled, as `.disabled(true)` makes it, its glass turns neutral. Its size follows the
+/// control size and the theme's density, 28 points across at the regular ones; it grows with Dynamic Type, up to half
+/// as large again, and takes touches over at least ``HitArea/minimumSize``.
 ///
 /// ```swift
 /// SliderThumb(isDragging: isDragging)
