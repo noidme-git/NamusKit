@@ -61,7 +61,8 @@ struct IconTests {
     )
     func filledContrast(family: ThemeFamily, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0xFFD60A, tintsSurfaces: true)).palette(for: appearance)
-        let needed: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedLargeText : .nonText
+        let increased = appearance.isIncreasedContrast || family == .highContrast
+        let needed: ContrastRequirement = increased ? .enhancedLargeText : .nonText
         for tone in Tone.allCases {
             let style = IconStyle(coloring: .neutral, tone: tone, in: palette)
             let glyph = try #require(style.glyph)
@@ -94,11 +95,64 @@ struct IconTests {
         }
     }
 
-    @Test("A doubled glyph draws one symbol twice, as one mark")
-    func doubledGlyph() {
-        #expect(Icon.Glyph.doubled("checkmark").isDoubled)
+    /// The test only checked the enumeration, never that the doubled glyph draws a second copy.
+    @Test("A doubled glyph draws the symbol twice, the second copy part of its width after the first")
+    func doubledGlyph() throws {
+        #expect(Icon.Glyph.doubled("checkmark").isDoubled && !Icon.Glyph.symbol("clock").isDoubled)
         #expect(Icon.Glyph.doubled("checkmark").systemImage == "checkmark")
-        #expect(!Icon.Glyph.symbol("clock").isDoubled)
-        #expect(IconMetrics.doubledOffset > 0 && IconMetrics.doubledOffset < 1)
+        func drawn(_ glyph: Icon.Glyph) throws -> Pixels {
+            let icon = Icon(name: nil, glyph: glyph, coloring: .neutral, textStyle: .largeTitle).theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: icon))
+            return try #require(Pixels(image))
+        }
+        let single = try drawn(.symbol("checkmark"))
+        let doubled = try drawn(.doubled("checkmark"))
+        let widening = Double(doubled.width) / Double(single.width)
+        #expect(abs(widening - (1 + IconMetrics.doubledOffset)) < 0.08, "\(single.width) to \(doubled.width)")
+        #expect(doubled.height == single.height)
+        // The second copy draws past where the first one ends.
+        let past = doubled.width - single.width
+        let pastFirst = PixelFrame(left: single.width, top: 0, width: past, height: doubled.height)
+        #expect(doubled.isVisible(inside: pastFirst))
+    }
+
+    /// Every icon now lays out its symbol in a stack, which must hand on the symbol's baseline as the bare image did.
+    @Test("An icon beside text sits on the text's baseline as the bare symbol does, drawn once or twice")
+    func baseline() throws {
+        func rows(_ mark: some View) throws -> [Int] {
+            let line = HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(verbatim: "Hg").font(.largeTitle).foregroundStyle(.clear)
+                mark
+            }
+            .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: line))
+            return try #require(Pixels(image)).visibleRows
+        }
+        let bare = try rows(Image(systemName: "checkmark").font(.caption))
+        #expect(!bare.isEmpty)
+        #expect(try rows(Icon(systemImage: "checkmark").font(.caption)) == bare)
+        let doubled = Icon(name: nil, glyph: .doubled("checkmark"), coloring: .neutral, textStyle: nil)
+        #expect(try rows(doubled.font(.caption)) == bare)
+    }
+
+    @Test("A filled icon without a text style sizes its glyph and its shape to body; one with a style, to it")
+    func filledSizing() {
+        #expect(Icon(systemImage: "wifi").filled(fill: .accent).sizingTextStyle == .body)
+        #expect(Icon(systemImage: "wifi", textStyle: .title).filled(fill: .accent).sizingTextStyle == .title)
+        #expect(Icon(systemImage: "wifi").sizingTextStyle == nil)
+    }
+
+    /// A light colour the app chose, such as yellow, took a white glyph nobody could read.
+    @Test("On a colour the app chose the glyph is white where white reads, and the palette's dark text where not")
+    func glyphOnAppColor() {
+        let dark = Theme.solid.palette(for: .light).primaryText
+        #expect(GlyphOnAppColor.glyph(on: 0x1E3A8A, darkText: dark) == .white)
+        #expect(GlyphOnAppColor.glyph(on: 0xFFD60A, darkText: dark) == dark)
+        for fill: SRGBColor in [0x1E3A8A, 0xFFD60A, 0xFF3B30, 0x34C759, 0xFF9500, 0xFFFFFF, 0x000000, 0x6B4FD8] {
+            let glyph = GlyphOnAppColor.glyph(on: fill, darkText: dark)
+            #expect(ContrastRequirement.nonText.isMet(by: glyph.contrastRatio(with: fill)), "\(glyph) on \(fill)")
+        }
+        let yellow = GlyphOnAppColor(fill: Color(SRGBColor(hex: 0xFFD60A)), darkText: dark)
+        #expect(SRGBColor(yellow.resolve(in: EnvironmentValues())) == dark)
     }
 }

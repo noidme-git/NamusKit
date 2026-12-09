@@ -14,8 +14,8 @@ import SwiftUI
 /// ```
 ///
 /// ``filled(in:fill:)`` draws the glyph on a filled circle or rounded square, as settings rows, action circles and
-/// permission screens show symbols. A filled icon grows with the text up to about twice its size, and its square
-/// takes the theme's small corners.
+/// permission screens show symbols. A filled icon is sized to its text style, body when it has none, glyph and shape
+/// alike; it grows with the text up to about twice its size, and its square takes the theme's small corners.
 ///
 /// Don't use an icon as a button: ``IconButton`` gives it a tap area, a name for Voice Control and a press response.
 /// It only draws, and writes nothing to the log.
@@ -62,7 +62,7 @@ public struct Icon: View {
     enum Fill: Hashable {
         /// A tone's fill, with the tone's content colour for the glyph, which reads on it.
         case tone(Tone)
-        /// A colour the app chose, with a white glyph.
+        /// A colour the app chose, with a glyph in white or the palette's dark text, whichever reads on it.
         case color(Color)
     }
 
@@ -192,11 +192,11 @@ public struct Icon: View {
         return icon
     }
 
-    /// This icon's glyph, in white, on `shape` filled with a colour the app chose, such as one colour for each
-    /// kind of setting.
+    /// This icon's glyph on `shape` filled with a colour the app chose, such as one colour for each kind of setting.
     ///
-    /// The colour is the app's, so pick one that white reads on at 3:1 in every appearance. A tone's fill, which
-    /// the theme checks for you, is the safer choice where one fits.
+    /// The glyph is white where white reads on the colour as a mark, at 3:1, as on most strong colours, and the
+    /// palette's dark text where it doesn't, as on yellow, so it shows on whatever colour the app picks. A tone's
+    /// fill, which the theme checks in every appearance, is the safer choice where one fits.
     ///
     /// - Parameters:
     ///   - shape: A circle or a rounded square; a rounded square by default.
@@ -220,56 +220,24 @@ public struct Icon: View {
         name.map { AccessibilityReading(label: .given($0), traits: .isImage) } ?? .hidden
     }
 
+    /// The text style the icon is sized to: its own; a filled icon's is body when it has none, so its glyph and its
+    /// shape are sized alike; nil for an icon that takes the font around it.
+    var sizingTextStyle: Font.TextStyle? {
+        filling == nil ? textStyle : textStyle ?? IconMetrics.filledTextStyle
+    }
+
     /// The icon.
     public var body: some View {
+        let textStyle = sizingTextStyle
         IconFace(
             glyph: glyph,
-            style: IconStyle(coloring: coloring, fill: filling?.fill, in: theme.palette),
+            style: IconStyle(coloring: coloring, fill: filling?.fill, in: theme),
             textStyle: textStyle,
             shape: filling.map { IconMetrics.shape($0.shape, corners: theme.corners) }
         )
         .font(textStyle.map(theme.typography.font) ?? surroundingFont)
         .dynamicTypeSize(filling == nil ? IconMetrics.anyTextSize : IconMetrics.filledTextSizes)
         .accessibilityReading(reading)
-    }
-}
-
-/// The colours an icon draws in: its glyph's, and the fill of the shape behind it when it's filled. From any palette:
-/// the icon reads them from a `Palette<Color>`, and the tests check them on a `Palette<SRGBColor>`.
-struct IconStyle<Value> {
-    /// The glyph's colour; nil to keep the colour of what the icon sits on.
-    let glyph: Value?
-    /// The fill behind a filled icon's glyph; nil when it isn't filled.
-    let fill: Value?
-
-    /// The colours of an icon in `coloring`, or, when it's filled with a tone, the tone's fill and the content colour
-    /// that reads on it.
-    init(coloring: Icon.Coloring, tone: Tone?, in palette: Palette<Value>) {
-        if let tone {
-            self.init(glyph: palette[tone].onFill, fill: palette[tone].fill)
-        } else {
-            self.init(glyph: coloring.color(in: palette), fill: nil)
-        }
-    }
-
-    /// An icon's colours: its glyph's, and its fill's.
-    fileprivate init(glyph: Value?, fill: Value?) {
-        self.glyph = glyph
-        self.fill = fill
-    }
-}
-
-extension IconStyle where Value == Color {
-    /// The colours of an icon in `coloring`, filled with `fill` or not: a colour the app chose takes a white glyph.
-    init(coloring: Icon.Coloring, fill: Icon.Fill?, in palette: Palette<Color>) {
-        switch fill {
-        case .tone(let tone)?:
-            self.init(coloring: coloring, tone: tone, in: palette)
-        case .color(let color)?:
-            self.init(glyph: Color(SRGBColor.white), fill: color)
-        case nil:
-            self.init(coloring: coloring, tone: nil, in: palette)
-        }
     }
 }
 
@@ -282,6 +250,8 @@ enum IconMetrics {
     static let filledGrowth = DynamicTypeGrowth.twice
     /// How far apart a doubled glyph's two copies sit, as a share of one copy's width: they overlap by the rest.
     static let doubledOffset: CGFloat = 0.42
+    /// The text style a filled icon without one is sized to, glyph and shape alike.
+    static let filledTextStyle = Font.TextStyle.body
     /// The text sizes a filled icon follows: up to the second accessibility size, about twice its default size, so
     /// a row of them stays beside its text.
     static let filledTextSizes: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility2
@@ -303,8 +273,9 @@ enum IconMetrics {
     }
 }
 
-/// An icon's glyph, in its colour, on its filled shape when it has one: one structure whether it's filled or not and
-/// whether its symbol is drawn once or twice, so a change of status keeps the icon's identity.
+/// An icon's glyph, in its colour, on its filled shape when it has one. A symbol drawn once is one image; one drawn
+/// twice adds its second copy beside the first, in a layout that keeps the first copy's identity, so a change of
+/// status between the two moves no more than the second copy.
 private struct IconFace: View {
     let glyph: Icon.Glyph
     let style: IconStyle<Color>
@@ -317,26 +288,34 @@ private struct IconFace: View {
         self.glyph = glyph
         self.style = style
         self.shape = shape
-        self.textStyle = textStyle ?? .body
-        _textScale = ScaledMetric(wrappedValue: 100, relativeTo: textStyle ?? .body)
+        self.textStyle = textStyle ?? IconMetrics.filledTextStyle
+        _textScale = ScaledMetric(wrappedValue: 100, relativeTo: textStyle ?? IconMetrics.filledTextStyle)
     }
 
     var body: some View {
         let side = shape.map { _ in IconMetrics.filledSide(textStyle: textStyle, textScale: textScale / 100) }
-        OverlappedPair(offset: glyph.isDoubled ? IconMetrics.doubledOffset : 0) {
+        let layout = glyph.isDoubled
+            ? AnyLayout(OverlappedPair(offset: IconMetrics.doubledOffset))
+            : AnyLayout(ZStackLayout())
+        layout {
             Image(systemName: glyph.systemImage)
-            Image(systemName: glyph.systemImage)
-                .opacity(glyph.isDoubled ? 1 : 0)
+            if glyph.isDoubled {
+                Image(systemName: glyph.systemImage)
+            }
         }
         .foregroundStyle(style.glyph.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
         .frame(width: side, height: side)
-        .background((shape ?? .circle).fill(style.fill ?? .clear))
+        .background {
+            if let shape, let fill = style.fill {
+                shape.fill(fill)
+            }
+        }
     }
 }
 
-/// Two copies of a view, the second placed `offset` of a copy's width after the first, so they overlap by the rest;
-/// at an offset of 0 the second sits exactly on the first, and the pair is as wide as one copy. Its vertical guides,
-/// text baselines included, are the first copy's, so an icon still lines up with the text beside it.
+/// Two copies of a view, the second placed `offset` of a copy's width after the first, so they overlap by the rest.
+/// Its vertical guides, text baselines included, are the first copy's, so a doubled icon lines up with the text
+/// beside it as a single one does.
 private struct OverlappedPair: Layout {
     let offset: CGFloat
 
