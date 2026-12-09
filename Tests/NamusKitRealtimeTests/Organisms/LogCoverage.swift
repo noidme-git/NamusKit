@@ -26,6 +26,15 @@ extension LogCoverageTests {
             #expect(reason.isEmpty == false, "\(fragment) has no reason")
         }
     }
+
+    @Test("Every log call in the sources is asserted by a log coverage test, or listed as undriven")
+    func everyLogCallIsAssertedOrListed() throws {
+        let asserted = try LogCall.assertedText(ofKit: "NamusKitRealtime")
+        for call in try LogCall.all(inKit: "NamusKitRealtime") {
+            let isListed = LogCoverage.undriven.keys.contains { $0.contains(call.fragment) }
+            #expect(asserted.contains(call.fragment) || isListed, "Neither asserted nor listed as undriven: \(call)")
+        }
+    }
 }
 
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
@@ -56,12 +65,18 @@ enum LogCoverage {
         "ScriptedSocket": "A stand-in for tests and previews: fakes don't log."
     ]
 
-    /// The logging lines that no test brings about, as they're written in the sources, each with the reason.
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
+    /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
     static let undriven: [String: String] = [
         #"Turned a message away: the connection is closed"#: """
             The connection turns a message away as closed only when it closes between `send(_:)` checking its state \
             and queueing the message, which run in one turn of its actor.
             """,
-        #"redirect on a socket's handshake"#: "Only a real server's handshake can answer with a redirect."
+        #"redirect on a socket's handshake"#: "Only a real server's handshake can answer with a redirect.",
+        #"Closed a socket from an attempt given up on meanwhile"#: """
+            Giving up on an attempt cancels its opening, which then ends as cancelled: only an opening that has \
+            already succeeded, with its result on its way to the connection's actor as the connection gives it up, \
+            gets here, and no test can hold a result between a task and an actor.
+            """
     ]
 }

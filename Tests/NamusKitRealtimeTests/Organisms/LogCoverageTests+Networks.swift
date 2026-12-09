@@ -28,13 +28,46 @@ extension LogCoverageTests {
         expectNothingPersonal(harness)
     }
 
+    @Test func aChangeWhileAnAttemptOpensStartsItAgainOnTheNewNetwork() async throws {
+        let network = ScriptedNetworkMonitor(path: .homeWiFi)
+        let harness = Harness(network: network)
+        await harness.connection.start()
+        let first = try await harness.server.nextSocket()
+        await waitUntil { network.watcherCount == 1 }
+        harness.clock.advance(by: .seconds(5))
+        network.setPath(.cellular)
+        await harness.clock.waitForSleepers(2)
+        harness.clock.advance(by: .seconds(1))
+        _ = try await harness.server.nextSocket()
+        await waitUntil { first.isClosed }
+
+        expectEntry(harness, .info, "realtime", "The network changed: starting the attempt again on the new one")
+        expectNothingPersonal(harness)
+    }
+
+    @Test func aChangeWhileWaitingToRetryTriesAgainAtOnce() async throws {
+        var configuration = WebSocketConnection.Configuration.testing
+        configuration.retryPolicy.initialDelay = .seconds(60)
+        configuration.retryPolicy.maximumDelay = .seconds(60)
+        let network = ScriptedNetworkMonitor(path: .homeWiFi)
+        let harness = Harness(configuration: configuration, network: network)
+        await harness.connection.start()
+        let first = try await harness.server.nextSocket()
+        await waitUntil { network.watcherCount == 1 }
+        harness.clock.advance(by: .seconds(5))
+        await harness.fail(first)
+        network.setPath(.cellular)
+        await harness.clock.waitForSleepers(2)
+        harness.clock.advance(by: .seconds(1))
+        _ = try await harness.server.nextSocket()
+
+        expectEntry(harness, .info, "realtime", "The network changed: trying again")
+        expectNothingPersonal(harness)
+    }
+
     @Test func aHandoverLogsEachStepAndARetryAfterItFails() async throws {
         let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
-        let old = try await harness.openOnNetwork()
-        harness.network?.setPath(.cellular)
-        await harness.clock.waitForSleepers(1)
-        harness.clock.advance(by: .seconds(1))
-        let new = try await harness.server.nextSocket()
+        let (old, new) = try await startHandover(harness)
         new.fail(with: .connectionFailed(.cannotConnectToHost))
         await waitUntil { old.pingCount == 1 }
         await expectEventually(harness, .debug, "realtime", "The old socket answered: it carries on")
@@ -70,6 +103,78 @@ extension LogCoverageTests {
         expectEntry(harness, .debug, "realtime", "Letting the old socket drain for 2.0 seconds")
         expectEntry(harness, .debug, "realtime", "Closed the drained socket")
         expectNothingPersonal(harness)
+    }
+
+    @Test func aHandoverNotWorthTryingAgainLeavesTheOldSocketCarryingOn() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        new.fail(with: .handshakeRejected(statusCode: 403, retryAfter: nil))
+        await waitUntil { old.pingCount == 1 }
+
+        expectEntry(
+            harness,
+            .warning,
+            "realtime",
+            "The socket on the new network failed, 1 in a row: handshake rejected (status 403)"
+        )
+        expectEntry(harness, .notice, "realtime", "Not trying the new network again: the old socket carries on")
+        expectNothingPersonal(harness)
+    }
+
+    @Test func aHandoverRetryDueAfterTheNetworkWentIsCalledOff() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        new.fail(with: .connectionFailed(.cannotConnectToHost))
+        await waitUntil { old.pingCount == 1 }
+        await waitUntil { harness.clock.pendingWaits == [.seconds(1)] }
+        harness.network?.setPath(.unavailable)
+        await expectEventually(harness, .debug, "realtime", "The network path is now unavailable")
+        harness.clock.advance(by: .seconds(1))
+        await expectEventually(
+            harness,
+            .debug,
+            "realtime",
+            "No handover to try again: the connection moved on meanwhile"
+        )
+
+        #expect(harness.server.sockets.count == 2)
+        expectNothingPersonal(harness)
+    }
+
+    @Test func anOldSocketThatEndsWhileDrainingIsLogged() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        new.accept()
+        await waitUntil { await harness.connection.drainingSocketCount == 1 }
+        old.fail(with: .connectionFailed(.networkConnectionLost))
+        await waitUntil { await harness.connection.drainingSocketCount == 0 }
+
+        let lost = "connection failed (URLError \(URLError.Code.networkConnectionLost.rawValue))"
+        expectEntry(harness, .debug, "realtime", "A draining socket ended: \(lost)")
+        expectNothingPersonal(harness)
+    }
+
+    @Test func anOldSocketThatDropsHandsTheConnectionToTheSocketOpeningOnTheNewNetwork() async throws {
+        let harness = Harness(network: ScriptedNetworkMonitor(path: .homeWiFi))
+        let (old, new) = try await startHandover(harness)
+        old.fail(with: .connectionFailed(.networkConnectionLost))
+        await harness.connection.waitUntil(.connecting)
+        new.accept()
+        await harness.connection.waitUntil(.open)
+
+        expectEntry(harness, .debug, "realtime", "The socket opening on the new network carries the connection on")
+        expectEntry(harness, .info, "realtime", "Open, after 1 failed attempt(s) in a row")
+        expectNothingPersonal(harness)
+    }
+
+    /// Opens a connection on home Wi-Fi, moves the device to cellular, and returns the old socket, still carrying
+    /// the traffic, and the new one, which the connection is opening.
+    func startHandover(_ harness: Harness) async throws -> (old: ScriptedSocket, new: ScriptedSocket) {
+        let old = try await harness.openOnNetwork()
+        harness.network?.setPath(.cellular)
+        await harness.clock.waitForSleepers(1)
+        harness.clock.advance(by: .seconds(1))
+        return (old, try await harness.server.nextSocket())
     }
 
     // MARK: Pings
