@@ -118,6 +118,18 @@ struct ButtonMetricsTests {
         #expect(ButtonPress.scale < 1)
     }
 
+    /// Liquid Glass answers a press itself; any other floating surface settles as a solid button does.
+    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: ThemeFamily.allCases)
+    func floatingSettles(family: ThemeFamily) {
+        let standard = ResolvedTheme(theme: family.theme, settings: .standard)
+        let reduced = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(reducesTransparency: true))
+        for backdrop in FloatingButtonStyle.Backdrop.allCases {
+            let isGlass = if case .glass = family.theme.surfaces[backdrop.role] { true } else { false }
+            #expect(standard.drawsGlass(for: backdrop.role) == isGlass, "\(family): \(backdrop)")
+            #expect(reduced.drawsGlass(for: backdrop.role) == false, "\(family): \(backdrop)")
+        }
+    }
+
     @Test("Without a shape of their own, buttons take the theme's: capsules or rounded rectangles")
     func themeShape() {
         #expect(Theme.Corners.rounded.button == .capsule)

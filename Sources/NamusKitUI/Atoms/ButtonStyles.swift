@@ -66,8 +66,9 @@ public struct SecondaryButtonStyle: ButtonStyle {
 ///
 /// The theme decides what that surface is: Liquid Glass in the glass family, an opaque raised surface in the elevated
 /// one, and so on, each following the accessibility settings. The label takes the colour that reads on what the
-/// surface draws, and the button reacts to touch where the surface is glass. Given a tint, the surface takes the
-/// tone's fill, as a prominent action does.
+/// surface draws. Where the surface is glass, the glass answers a press; elsewhere the button dims and settles a
+/// little, as ``PrimaryButtonStyle`` does. Given a tint, the surface takes the tone's fill, as a prominent action
+/// does.
 ///
 /// A destructive role draws the button in danger: on a tinted or clear surface the surface turns danger, keeping a
 /// white label over media; otherwise the label does. A disabled button is neutral and its label faded.

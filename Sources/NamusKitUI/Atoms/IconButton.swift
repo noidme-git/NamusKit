@@ -253,7 +253,7 @@ private struct IconButtonChrome: View {
                     in: shape
                 )
                 .minimumHitArea()
-                .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+                .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
         case .solid(let emphasis, let tone):
             let colors = ButtonColors.colors(
                 emphasis,
@@ -261,15 +261,12 @@ private struct IconButtonChrome: View {
                 isEnabled: isEnabled,
                 in: theme.palette
             )
-            let isSettling = configuration.isPressed && emphasis != .borderless
             symbol
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: shape)
                 .controlEdge(in: shape, isShown: emphasis != .borderless)
                 .minimumHitArea()
-                .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-                .scaleEffect(ButtonPress.scale(isPressed: isSettling, motion: theme.motion))
-                .animation(theme.motion.animation(.quick), value: configuration.isPressed)
+                .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
     }
 }

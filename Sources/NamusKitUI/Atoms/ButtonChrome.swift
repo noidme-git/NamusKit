@@ -72,6 +72,28 @@ enum ButtonPress {
     }
 }
 
+extension View {
+    /// What a pressed button does, in the theme's quick motion: it dims, and settles a little when `settles` is
+    /// `true` and motion isn't reduced. Liquid Glass answers a press itself, so a button drawn on it doesn't settle.
+    func pressResponse(isPressed: Bool, settles: Bool = true) -> some View {
+        modifier(PressResponse(isPressed: isPressed, settles: settles))
+    }
+}
+
+private struct PressResponse: ViewModifier {
+    let isPressed: Bool
+    let settles: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPressed ? ButtonPress.opacity : 1)
+            .scaleEffect(ButtonPress.scale(isPressed: isPressed && settles, motion: theme.motion))
+            .animation(theme.motion.animation(.quick), value: isPressed)
+    }
+}
+
 /// A button filled with a solid colour: a tone's fill (prominent) or its surface (tinted), in the theme's button
 /// shape unless the style gives one, with the theme's edge for controls.
 struct SolidButtonChrome: View {
@@ -98,15 +120,14 @@ struct SolidButtonChrome: View {
             .background(colors.fill ?? .clear, in: shape)
             .controlEdge(in: shape)
             .minimumHitArea()
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-            .scaleEffect(ButtonPress.scale(isPressed: configuration.isPressed, motion: theme.motion))
-            .animation(theme.motion.animation(.quick), value: configuration.isPressed)
+            .pressResponse(isPressed: configuration.isPressed)
     }
 }
 
 /// A button on a floating surface: the surface the theme gives its backdrop's role, interactive, in the theme's button
 /// shape unless the style gives one. The surface colours the label for what it draws, from the button's role and
-/// state.
+/// state. Pressed, it dims, and settles as a solid button does unless the surface is Liquid Glass, which answers the
+/// press itself.
 struct FloatingButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let backdrop: FloatingButtonStyle.Backdrop
@@ -135,7 +156,7 @@ struct FloatingButtonChrome: View {
                 in: shape
             )
             .minimumHitArea()
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+            .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
     }
 }
 
