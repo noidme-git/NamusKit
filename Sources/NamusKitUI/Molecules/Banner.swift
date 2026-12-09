@@ -157,11 +157,12 @@ public struct Banner<Actions: View>: View {
     public var body: some View {
         if isPresented?.wrappedValue ?? true {
             let colors = theme.palette[tone]
-            theme.sideBySideLayout(
+            let layout = theme.sideBySideLayout(
                 alignment: .firstTextBaseline,
                 spacing: theme.spacing.small,
                 stackedSpacing: theme.spacing.small
-            ) {
+            )
+            layout {
                 if let systemImage {
                     Icon(systemImage: systemImage, coloring: .tone(tone))
                 }

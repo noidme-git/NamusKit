@@ -13,9 +13,9 @@ import SwiftUI
 /// ```
 ///
 /// - States: the five of ``DeliveryStatus``. The marks are in the palette's colour for marks; read in the accent's
-///   colour, failed in danger's. With Differentiate Without Color, read also draws heavier checks, so it never
-///   differs from delivered by colour alone. Over media every mark takes the overlay's colour, so there read and
-///   delivered look alike unless Differentiate Without Color is on.
+///   colour, failed in danger's. With Differentiate Without Color, read draws its two checks in filled circles, a shape
+///   of its own, so it never differs from delivered by colour alone. Over media every mark takes the overlay's colour,
+///   so there read and delivered look alike unless Differentiate Without Color is on.
 /// - VoiceOver reads "Sending", "Sent", "Delivered", "Read" or "Not sent".
 ///
 /// Show ``DeliveryStatus/read`` only when the recipient shares read receipts. Don't use the mark for anything but
@@ -50,7 +50,7 @@ public struct DeliveryMark: View {
             differentiatesWithoutColor: theme.differentiatesWithoutColor
         )
         Icon(name: nil, glyph: look.glyph, coloring: look.coloring, textStyle: DeliveryMarkMetrics.textStyle)
-            .fontWeight(look.weight)
+            .fontWeight(DeliveryMarkMetrics.weight)
             .dynamicTypeSize(DeliveryMarkMetrics.textSize)
             .viewAccessibility(Self.accessibility(for: status))
     }
@@ -108,15 +108,13 @@ extension DeliveryStatus {
     }
 }
 
-/// What a delivery mark draws for a status: its glyph, the colouring it's drawn in, and its weight.
+/// What a delivery mark draws for a status: its glyph and the colouring it's drawn in.
 struct DeliveryMarkLook: Hashable {
-    /// The symbol, drawn once or twice.
+    /// The symbol, drawn once or twice: for read with Differentiate Without Color, checks in filled circles.
     let glyph: Icon.Glyph
     /// The colour it's drawn in: the palette's colour for marks, the accent for read, danger for failed; over media,
     /// the colour of the surface it sits on.
     let coloring: Icon.Coloring
-    /// How heavy its strokes are: heavier for read with Differentiate Without Color.
-    let weight: Font.Weight
 
     /// The look of `status`, on a bubble or over media, with Differentiate Without Color on or off.
     init(_ status: DeliveryStatus, onMedia: Bool, differentiatesWithoutColor: Bool) {
@@ -132,18 +130,16 @@ struct DeliveryMarkLook: Hashable {
             glyph = .doubled("checkmark")
             coloring = mark
         case .read:
-            glyph = .doubled("checkmark")
+            glyph = differentiatesWithoutColor ? .doubled("checkmark.circle.fill") : .doubled("checkmark")
             coloring = onMedia ? .inherited : .accent
         case .failed:
             glyph = .symbol("exclamationmark.circle.fill")
             coloring = onMedia ? .inherited : .danger
         }
-        let showsReadByShape = status == .read && differentiatesWithoutColor
-        weight = showsReadByShape ? DeliveryMarkMetrics.heavyWeight : DeliveryMarkMetrics.weight
     }
 }
 
-/// A delivery mark's size and weights.
+/// A delivery mark's size and weight.
 enum DeliveryMarkMetrics {
     /// The text style the glyph is sized to.
     static let textStyle = Font.TextStyle.caption2
@@ -151,8 +147,6 @@ enum DeliveryMarkMetrics {
     static let textSize = DynamicTypeSize.large
     /// The weight of the marks.
     static let weight = Font.Weight.semibold
-    /// The weight of the read mark where it must differ from delivered by shape.
-    static let heavyWeight = Font.Weight.black
 }
 
 #Preview("Delivery mark") {

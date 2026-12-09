@@ -146,6 +146,83 @@
         }
       }
     },
+    "%lld new" : {
+      "comment" : "VoiceOver's value for a ring of a person's updates or stories: how many of them are new, such as 3 new. The one form is for a single item.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld नया"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld नए"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புதியது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld புதியவை"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld కొత్తది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld కొత్తవి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld percent off" : {
       "comment" : "VoiceOver's reading of a badge's discount, such as 50 percent off.",
       "localizations" : {
@@ -354,6 +431,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చర్యలు అందుబాటులో ఉన్నాయి"
+          }
+        }
+      }
+    },
+    "All seen" : {
+      "comment" : "VoiceOver's value for a ring of a person's updates or stories once they've seen every one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All seen"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सभी देखे गए"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தும் பார்க்கப்பட்டன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ చూసినవి"
           }
         }
       }

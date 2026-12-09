@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The delivery mark: its glyph and colour for each status, the heavier read mark, what VoiceOver reads, that it keeps
+/// The delivery mark: its glyph and colour for each status, the read mark's own shape, what VoiceOver reads, that it keeps
 /// its size, and that it reads on both bubbles.
 @MainActor
 struct DeliveryMarkTests {
@@ -29,9 +29,9 @@ struct DeliveryMarkTests {
     }
 
     /// Read differed from delivered only by colour, so with Differentiate Without Color on the two were the same
-    /// mark. Only that setting changes the read mark's shape (Decision D6): the mark looks as it did otherwise, over
-    /// media too.
-    @Test("With Differentiate Without Color, read is heavier than delivered; otherwise they differ only in colour",
+    /// mark; then a heavier weight, a sub-point stroke at the mark's size. Only that setting changes the read mark's
+    /// shape (Decision D6): the mark looks as it did otherwise, over media too.
+    @Test("With Differentiate Without Color, read is checks in filled circles; otherwise it differs only in colour",
           arguments: [false, true], [false, true])
     func readByShape(onMedia: Bool, differentiatesWithoutColor: Bool) {
         let read = DeliveryMarkLook(.read, onMedia: onMedia, differentiatesWithoutColor: differentiatesWithoutColor)
@@ -40,20 +40,21 @@ struct DeliveryMarkTests {
             onMedia: onMedia,
             differentiatesWithoutColor: differentiatesWithoutColor
         )
-        #expect(delivered.weight == DeliveryMarkMetrics.weight)
+        #expect(delivered.glyph == .doubled("checkmark"))
         if differentiatesWithoutColor {
-            #expect(read.weight == DeliveryMarkMetrics.heavyWeight)
+            #expect(read.glyph == .doubled("checkmark.circle.fill"))
+            #expect(read.glyph.systemImage != delivered.glyph.systemImage)
         } else {
-            #expect(read.weight == delivered.weight)
+            #expect(read.glyph == delivered.glyph)
             #expect(read.coloring != delivered.coloring || onMedia)
         }
     }
 
-    /// The weight was only compared as a value: nothing showed it survives the icon's own font and changes the drawing.
-    @Test("Drawn with Differentiate Without Color, read has more ink than delivered; drawn without it, the same",
+    /// The shape was only compared as a value: nothing showed it survives the icon and changes the drawing.
+    @Test("Drawn with Differentiate Without Color, read has far more ink than delivered; drawn without it, the same",
           arguments: [false, true])
     @MainActor
-    func readDrawsHeavier(onMedia: Bool) throws {
+    func readDrawsItsOwnShape(onMedia: Bool) throws {
         func ink(_ status: DeliveryStatus, differentiatesWithoutColor: Bool) throws -> Int {
             let mark = DeliveryMark(status, onMedia: onMedia)
                 .foregroundStyle(.black)
@@ -64,7 +65,7 @@ struct DeliveryMarkTests {
         }
         let read = try ink(.read, differentiatesWithoutColor: true)
         let delivered = try ink(.delivered, differentiatesWithoutColor: true)
-        #expect(Double(read) > Double(delivered) * 1.1, "read \(read), delivered \(delivered)")
+        #expect(Double(read) > Double(delivered) * 1.5, "read \(read), delivered \(delivered)")
         #expect(try ink(.read, differentiatesWithoutColor: false) == ink(.delivered, differentiatesWithoutColor: false))
     }
 

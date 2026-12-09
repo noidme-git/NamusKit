@@ -263,8 +263,10 @@ struct AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.6))
         case .codeCharacterBox:
             .hidden(CodeCharacterBoxLook.accessibility)
-        case .segmentedRing, .segmentedRingDifferentiated:
-            .hidden(SegmentedRingLook.accessibility)
+        case .segmentedRing:
+            .element(SegmentedRingLook.accessibility(seen: [false]))
+        case .segmentedRingDifferentiated:
+            .element(SegmentedRingLook.accessibility(seen: [true, false, true, false]))
         case .ringProgress:
             .element(RingProgressLook.accessibility(fraction: 0.4))
         case .ringProgressIndeterminate:
