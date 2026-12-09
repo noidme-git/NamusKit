@@ -1,7 +1,7 @@
 # ``NamusKitCore``
 
-The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe, and
-diagnostics.
+The base every kit builds on: logging, secrets, settings, files, a registry kits add themselves to, a data wipe,
+diagnostics, and a stopwatch on an injected clock.
 
 ## Overview
 
@@ -21,6 +21,9 @@ app's defaults or the disk.
 - **The data wipe.** ``DataWipe`` erases everything the kits registered, phase by phase, gives up on a step that runs
   past its time limit, and at the next launch runs again only the steps that hadn't finished.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
+- **Time.** ``Stopwatch`` reads an injected clock as the time since it started, so code can keep, compare and wait
+  for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand. Every
+  kit keeps the clock it's given as a stopwatch, even one it only waits on.
 
 ## Getting started
 
@@ -61,6 +64,20 @@ public struct Uploader {
 }
 
 let uploader = Uploader(log: log)
+```
+
+The kit's own services take a log the same way. ``DataWipe``, ``DiskFileStore``, ``KeychainSecretStore`` and
+``UserDefaultsKeyValueStore`` write what they read, write, run and remove, and what fails, under "core.data-wipe",
+"core.disk-files", "core.keychain" and "core.user-defaults", with step IDs, paths and keys redacted. A redactor that
+keeps its salt says under "core.redactor" whether it found, made or couldn't keep one, so whoever reads a log knows
+when its tokens can't be matched with an earlier launch's. Give it a log without a redactor, as the app's log doesn't
+exist yet:
+
+```swift
+let startup = Log(category: "app", sink: sink)
+let redactor = Redactor(keepingSaltIn: secrets, key: "log.salt", log: startup)
+let log = Log(category: "app", sink: sink, redactor: redactor)
+let files = DiskFileStore(directory: directory, log: log)
 ```
 
 Collect what each part of the app adds. Before anything else starts, finish a wipe the app was closed during, or
@@ -131,6 +148,10 @@ let log = Log(category: "test", sink: sink, minimumLevel: .debug, now: { start }
 - ``FileStore``
 - ``DiskFileStore``
 - ``InMemoryFileStore``
+
+### Time
+
+- ``Stopwatch``
 
 ### Composing an app
 

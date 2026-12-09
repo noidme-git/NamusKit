@@ -32,7 +32,8 @@ Kits ready on `main`:
 
 - **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
   redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
-  (on disk and in memory), a registry other kits add entries to, and a resumable data wipe.
+  (on disk and in memory), a registry other kits add entries to, a resumable data wipe, and a stopwatch that reads
+  an injected clock as the time since a start.
 - **NamusKitWire** (Base): byte formats: a byte writer and reader for fixed-width integers, LEB128 varints and
   length-prefixed fields, length-prefixed framing with an incremental frame decoder, TLV records, versioned
   envelopes, a strict JSON parser and canonical JSON encoder, and base64url and hex. Every decoder throws a typed

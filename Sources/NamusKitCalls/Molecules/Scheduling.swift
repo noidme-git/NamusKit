@@ -1,33 +1,5 @@
 import Synchronization
 
-/// Time measured from a start on an injected clock, so timeouts can be armed, compared and awaited without knowing
-/// the clock's type.
-struct Timeline: Sendable {
-    private let elapsed: @Sendable () -> Duration
-    private let sleeper: @Sendable (Duration) async throws -> Void
-
-    /// A timeline that starts now on `clock`.
-    init<C: Clock>(_ clock: C) where C.Duration == Swift.Duration {
-        let start = clock.now
-        elapsed = { start.duration(to: clock.now) }
-        sleeper = { mark in
-            try await clock.sleep(until: start.advanced(by: mark), tolerance: nil)
-        }
-    }
-
-    /// The time since the start.
-    var now: Duration {
-        elapsed()
-    }
-
-    /// Waits until `mark`, a time since the start; a mark already passed ends the wait at once.
-    ///
-    /// - Throws: `CancellationError` when the waiting task is cancelled.
-    func sleep(until mark: Duration) async throws {
-        try await sleeper(mark)
-    }
-}
-
 /// Runs jobs one at a time, in the order they were added, each to its end before the next starts.
 ///
 /// It keeps what the center asks of the system and of the media engine in the order things happened, though each

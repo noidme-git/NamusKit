@@ -215,11 +215,11 @@ extension CallCenter {
         }
         lastTimeoutID &+= 1
         let timeoutID = lastTimeoutID
-        let deadline = timeline.now + limit
-        let timeline = timeline
+        let deadline = stopwatch.elapsed + limit
+        let stopwatch = stopwatch
         let task = Task { [weak self] in
             do {
-                try await timeline.sleep(until: deadline)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

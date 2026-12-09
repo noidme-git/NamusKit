@@ -9,7 +9,8 @@ final class Responder: NotificationSchedulerDelegate {
     private let policy: Mutex<PresentationPolicy>
     private let handlers = Mutex<[String: NotificationHandler]>([:])
     private let timeLimit: Duration
-    private let sleep: @Sendable (Duration) async throws -> Void
+    /// The notifier's clock: the time limit is waited for on it.
+    private let stopwatch: Stopwatch
     private let log: Log
 
     init(
@@ -17,14 +18,14 @@ final class Responder: NotificationSchedulerDelegate {
         mutes: MuteList?,
         policy: PresentationPolicy,
         timeLimit: Duration,
-        sleep: @escaping @Sendable (Duration) async throws -> Void,
+        stopwatch: Stopwatch,
         log: Log
     ) {
         self.channel = channel
         self.mutes = mutes
         self.policy = Mutex(policy)
         self.timeLimit = timeLimit
-        self.sleep = sleep
+        self.stopwatch = stopwatch
         self.log = log
     }
 
@@ -65,9 +66,9 @@ final class Responder: NotificationSchedulerDelegate {
             return
         }
         log.debug("Received an event: \(public: event.kind)")
-        let timer = Task { [sleep, timeLimit, log] in
+        let timer = Task { [stopwatch, timeLimit, log] in
             do {
-                try await sleep(timeLimit)
+                try await stopwatch.sleep(for: timeLimit)
             } catch {
                 return
             }
