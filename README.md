@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 32 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of 33 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 
@@ -83,6 +83,13 @@ Kits ready on `main`:
   starts it, follows its bootstrap under a policy (a timeout, restarts with backoff) and reports its state as a value
   and a stream. Its route waits while Tor starts and fails rather than go directly while Tor can't carry traffic; a
   ready-made wiring starts and stops Tor as the app's private switch changes. An in-memory client stands in for tests.
+- **NamusKitRTC** (Network): WebRTC for calls behind a seam, with no WebRTC code of its own: the app adapts the WebRTC
+  build it links to a small peer-connection engine. An ICE policy picks the STUN servers (a TURN relay is off by
+  default), a session signals the device's own addresses first (IPv6 before IPv4) and gathers for a ringing call only
+  when it's a contact's, quality tiers set Opus's bitrate and packet time down to 6 kbps voice for weak links and
+  negotiate decoder extensions a peer without them ignores, ICE restarts never drop a pair being checked or just
+  selected, and the audio session and a statistics report are read as values. An in-memory engine runs whole calls
+  in tests on the Mac.
 - **NamusKitAI** (Domain): on-device generative AI through Apple's Foundation Models: model availability,
   sessions with streamed and structured responses, tools, prompt templates that keep values apart from
   instructions, typed errors that never carry prompt or response text, and a scripted model for tests.

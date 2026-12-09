@@ -1,6 +1,6 @@
 # The NamusKit map
 
-NamusKit is a family of 32 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
+NamusKit is a family of 33 small Swift kits. An app is a thin composition of kits plus its own settings and brand.
 Every kit is one library product in one package, with one version for all of them.
 
 ## Layers
@@ -12,7 +12,7 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 | Scaffold | App, Testing |
 | Screens | ChatUI, ChatsUI, CallsUI, ContactsUI, MediaUI, SettingsUI, OnboardingUI, PlacesUI |
 | Design | UI |
-| Domain | Messaging, Contacts, Groups, Media, Calls, Notifications, Search, Places, Safety, AI, Purchases |
+| Domain | Messaging, Contacts, Groups, Media, Calls, CallsRTC, Notifications, Search, Places, Safety, AI, Purchases |
 | Network | API, Realtime, Nostr, Mesh, Tor, RTC, Sync |
 | Identity | Identity |
 | Base | Core, Wire |
@@ -58,6 +58,7 @@ links Testing builds those kits too: today they include Nostr, and with it Realt
 | 30 | NamusKitPlacesUI | Screens | wiring: models that connect Places to NamusKitUI's place views (pickers, sharing); live maps stay in apps | 6 |
 | 31 | NamusKitApp | Scaffold | start-up order, collecting the kits' registrations, routing, deep links, scenes | 6 |
 | 32 | NamusKitTesting | Scaffold | test doubles: clocks, stores, network stubs, sample data | 2 |
+| 33 | NamusKitCallsRTC | Domain | wiring: NamusKitCalls' media engine over NamusKitRTC's peer sessions, and the reporter that tells the call center when media connects and drops, so RTC needs nothing from Calls | 3 |
 
 ## Naming and API design
 
