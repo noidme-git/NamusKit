@@ -7,13 +7,13 @@ struct MediaActionPolicy: Sendable, Hashable {
         case turnedOff
         /// The person may not see the item yet.
         case concealed
-        /// Its sender asked to keep it inside the app.
-        case protected
+        /// Its sender asked to keep it inside the app: it doesn't allow export.
+        case exportRestricted
         /// Its file isn't on the device yet.
         case notOnDevice
         /// Its file is on the device already.
         case onDevice
-        /// The same action, or a delete, is under way on it.
+        /// The same action, or removing it, is under way on it.
         case running
 
         /// The refusal's name, for logs.
@@ -21,7 +21,7 @@ struct MediaActionPolicy: Sendable, Hashable {
             switch self {
             case .turnedOff: "turned off"
             case .concealed: "concealed"
-            case .protected: "protected"
+            case .exportRestricted: "export restricted"
             case .notOnDevice: "not on the device"
             case .onDevice: "on the device already"
             case .running: "under way"
@@ -47,13 +47,13 @@ struct MediaActionPolicy: Sendable, Hashable {
     ) -> Refusal? {
         guard enabled.contains(action) else { return .turnedOff }
         // An item on its way out takes nothing more.
-        guard !running.contains(.delete) else { return .running }
+        guard !running.contains(.remove) else { return .running }
         switch action {
         case .download:
             return downloadRefusal(for: item, download: download)
         case .save, .share:
             return exportRefusal(of: action, for: item, running: running)
-        case .delete:
+        case .remove:
             return nil
         }
     }
@@ -66,11 +66,11 @@ struct MediaActionPolicy: Sendable, Hashable {
         return nil
     }
 
-    /// Why `item`'s file can't leave the app now, saved or shared: it's concealed or protected, isn't on the device,
-    /// or `action` is under way on it.
+    /// Why `item`'s file can't leave the app now, saved or shared: it's concealed or doesn't allow export, isn't on the
+    /// device, or `action` is under way on it.
     private func exportRefusal(of action: MediaAction, for item: MediaItem, running: Set<MediaAction>) -> Refusal? {
         if item.isConcealed { return .concealed }
-        if item.isProtected { return .protected }
+        if !item.allowsExport { return .exportRestricted }
         if !item.isOnDevice { return .notOnDevice }
         if running.contains(action) { return .running }
         return nil

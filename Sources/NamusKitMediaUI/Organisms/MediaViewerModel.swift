@@ -4,7 +4,7 @@ import NamusKitUI
 import Observation
 
 /// The brain of a full-screen media viewer: the pages a person swipes through, the downloads of their files, and
-/// saving, sharing and deleting what shows.
+/// saving, sharing and removing what shows.
 ///
 /// The model holds the app's items in the order they page, the one showing, and the state of each download it runs,
 /// as NamusKitUI's `TransferState`. It downloads the item that shows by itself when its ``DownloadPolicy`` allows on
@@ -16,7 +16,7 @@ import Observation
 ///
 /// TabView(selection: $viewer.currentID) {
 ///     ForEach(viewer.items) { item in
-///         Page(item, transfer: viewer.transferState(of: item.id))
+///         MediaPage(item, transfer: viewer.transferState(of: item.id))  // the app's own page view
 ///             .tag(Optional(item.id))
 ///     }
 /// }
@@ -26,10 +26,10 @@ import Observation
 /// .onChange(of: viewer.items.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
 /// ```
 ///
-/// Offer the bars' buttons by ``allows(_:)``: a protected item can't be saved or shared, a concealed one offers
-/// nothing but deleting, and saving and sharing wait for the file to be on the device. Ask before ``delete()``: it
-/// can't be undone. When the item shown goes, the next one shows, or the one before when it was the last; when none is
-/// left, ``items`` is empty, and the screen closes.
+/// Offer the bars' buttons by ``allows(_:)``: an item that doesn't allow export can't be saved or shared, a concealed
+/// one offers nothing but removing it, and saving and sharing wait for the file to be on the device. Ask before
+/// ``remove()``: it can't be undone. When the item shown goes, the next one shows, or the one before when it was the
+/// last; when none is left, ``items`` is empty, and the screen closes.
 ///
 /// When the app's media changes while the viewer shows, such as a new photo arriving or one deleted elsewhere, pass
 /// the items again with ``update(_:)``: the same item keeps showing.
@@ -288,7 +288,7 @@ public final class MediaViewerModel {
         switch action {
         case .download:
             return downloads[id]?.isRunning ?? false
-        case .save, .share, .delete:
+        case .save, .share, .remove:
             return running[id]?.contains(action) ?? false
         }
     }

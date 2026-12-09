@@ -19,7 +19,7 @@ struct MediaItemTests {
             placeholder: placeholder
         )
 
-        let item = MediaItem(id: "zebra-1", descriptor: descriptor, date: at(60), isProtected: true)
+        let item = MediaItem(id: "zebra-1", descriptor: descriptor, date: at(60), allowsExport: false)
 
         #expect(item.id == "zebra-1")
         #expect(item.kind == .video)
@@ -29,16 +29,16 @@ struct MediaItemTests {
         #expect(item.byteCount == 4_200_000)
         #expect(item.placeholder == placeholder)
         #expect(item.isOnDevice == false)
-        #expect(item.isProtected)
+        #expect(item.allowsExport == false)
         #expect(item.isConcealed == false)
     }
 
-    @Test("A new item is off the device, unprotected and visible unless it says otherwise")
+    @Test("A new item is off the device, free to export and visible unless it says otherwise")
     func defaults() {
         let item = MediaItem(id: "zebra-1", kind: .photo, date: testStartDate)
 
         #expect(item.isOnDevice == false)
-        #expect(item.isProtected == false)
+        #expect(item.allowsExport)
         #expect(item.isConcealed == false)
         #expect(item.pixelSize == nil)
         #expect(item.duration == nil)

@@ -1,12 +1,13 @@
 import Foundation
 
 /// What the media screens do with the app's media, in the app's own terms: download a file, save a copy, hand over a
-/// file to share, and delete.
+/// file to share, and remove an item from this device.
 ///
 /// The app implements it over wherever it keeps media and however it moves it, and a ``MediaViewerModel`` calls it as
 /// the person acts, from the main actor: make each method do its work elsewhere, as an actor's or a network call's
 /// would. Every method gets the item as the viewer shows it, and is called only for an action the item allows, so a
-/// protected item never reaches ``saveCopy(of:)`` or ``fileURL(for:)``, nor a concealed one ``download(_:progress:)``.
+/// item that doesn't allow export never reaches ``saveCopy(of:)`` or ``fileURL(for:)``, nor a concealed one
+/// ``download(_:progress:)``.
 ///
 /// ```swift
 /// actor GalleryMedia: MediaService {
@@ -26,7 +27,7 @@ import Foundation
 ///         try files.url(for: item.id)
 ///     }
 ///
-///     func delete(_ item: MediaItem) async throws {
+///     func remove(_ item: MediaItem) async throws {
 ///         try await store.removeMedia(item.id)
 ///     }
 /// }
@@ -58,8 +59,8 @@ public protocol MediaService: Sendable {
     /// - Throws: Why the file can't be shared, such as it having gone from the device.
     func fileURL(for item: MediaItem) async throws -> URL
 
-    /// Deletes the item, as the app means it: from this device, or for everyone.
+    /// Removes the item from this device alone: its file, and the app's record of it here. Others keep their copies.
     ///
-    /// - Throws: Why it couldn't be deleted. The viewer keeps showing it.
-    func delete(_ item: MediaItem) async throws
+    /// - Throws: Why it couldn't be removed. The viewer keeps showing it.
+    func remove(_ item: MediaItem) async throws
 }

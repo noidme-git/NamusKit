@@ -30,7 +30,7 @@ func makeItem(
     duration: Duration? = nil,
     byteCount: Int? = 1_000,
     isOnDevice: Bool = false,
-    isProtected: Bool = false,
+    allowsExport: Bool = true,
     isConcealed: Bool = false
 ) -> MediaItem {
     MediaItem(
@@ -41,7 +41,7 @@ func makeItem(
         duration: duration,
         byteCount: byteCount,
         isOnDevice: isOnDevice,
-        isProtected: isProtected,
+        allowsExport: allowsExport,
         isConcealed: isConcealed
     )
 }
@@ -111,8 +111,8 @@ final class ScriptedMediaService: MediaService {
         return state.withLock { $0.fileURL }
     }
 
-    func delete(_ item: MediaItem) async throws {
-        try await perform(.delete, on: item)
+    func remove(_ item: MediaItem) async throws {
+        try await perform(.remove, on: item)
     }
 
     private func perform(_ action: MediaAction, on item: MediaItem) async throws {

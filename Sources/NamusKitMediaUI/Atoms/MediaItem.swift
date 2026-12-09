@@ -2,7 +2,7 @@ import Foundation
 import NamusKitMedia
 
 /// A photo, video or voice note as the media screens show it: what kind it is, when it's from, its shape, length and
-/// size, whether its file is on this device, and whether the person may keep or see it.
+/// size, whether its file is on this device, and whether the person may take it out of the app or see it.
 ///
 /// The app makes one for each piece of media it shows, from what it keeps: most simply from the `MediaDescriptor`
 /// NamusKitMedia made of it, with the identifier the app finds it by and the date it was taken or sent.
@@ -14,11 +14,11 @@ import NamusKitMedia
 ///
 /// Two flags say what the person may do with it, and the screens follow them:
 ///
-/// - A **protected** item is one its sender asked to keep inside the app: it shows, but it can't be saved or shared.
-///   Keeping it out of screenshots and screen recordings is the app's to do.
+/// - An item that doesn't **allow export** is one its sender asked to keep inside the app: it shows, but it can't be
+///   saved or shared. Keeping it out of screenshots and screen recordings is the app's to do.
 /// - A **concealed** item is one the person may not see yet, such as a photo from someone they haven't accepted. It
-///   never downloads and offers nothing but deleting, and NamusKitUI's `concealed(_:label:)` hides it. Keep its file
-///   off the device until the person may see it.
+///   never downloads and offers nothing but removing it from this device, and NamusKitUI's `concealed(_:label:)` hides
+///   it. Keep its file off the device until the person may see it.
 ///
 /// The kit's logs write an item's identifier only redacted, and nothing else about it but its kind.
 public struct MediaItem: Sendable, Hashable, Identifiable {
@@ -39,9 +39,9 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
     public var placeholder: Placeholder?
     /// Whether its file is on this device: one the person took or sent, or one downloaded already.
     public var isOnDevice: Bool
-    /// Whether its sender asked to keep it inside the app, so it can't be saved or shared.
-    public var isProtected: Bool
-    /// Whether the person may not see it yet, so it never downloads, and offers nothing but deleting.
+    /// Whether its file may leave the app, saved or shared; false when its sender asked to keep it inside the app.
+    public var allowsExport: Bool
+    /// Whether the person may not see it yet, so it never downloads, and offers nothing but removing it.
     public var isConcealed: Bool
 
     /// Creates an item.
@@ -55,7 +55,7 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
     ///   - byteCount: How many bytes downloading it takes; nil when it isn't known.
     ///   - placeholder: A tiny copy to show blurred meanwhile; nil when there's none.
     ///   - isOnDevice: Whether its file is on this device; false by default.
-    ///   - isProtected: Whether it can't be saved or shared; false by default.
+    ///   - allowsExport: Whether its file may be saved or shared; true by default.
     ///   - isConcealed: Whether the person may not see it yet; false by default.
     public init(
         id: String,
@@ -66,7 +66,7 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
         byteCount: Int? = nil,
         placeholder: Placeholder? = nil,
         isOnDevice: Bool = false,
-        isProtected: Bool = false,
+        allowsExport: Bool = true,
         isConcealed: Bool = false
     ) {
         self.id = id
@@ -77,7 +77,7 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
         self.byteCount = byteCount
         self.placeholder = placeholder
         self.isOnDevice = isOnDevice
-        self.isProtected = isProtected
+        self.allowsExport = allowsExport
         self.isConcealed = isConcealed
     }
 
@@ -89,14 +89,14 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
     ///   - descriptor: The description of its media.
     ///   - date: When it was taken or sent.
     ///   - isOnDevice: Whether its file is on this device; false by default, as for media that has just arrived.
-    ///   - isProtected: Whether it can't be saved or shared; false by default.
+    ///   - allowsExport: Whether its file may be saved or shared; true by default.
     ///   - isConcealed: Whether the person may not see it yet; false by default.
     public init(
         id: String,
         descriptor: MediaDescriptor,
         date: Date,
         isOnDevice: Bool = false,
-        isProtected: Bool = false,
+        allowsExport: Bool = true,
         isConcealed: Bool = false
     ) {
         self.init(
@@ -108,7 +108,7 @@ public struct MediaItem: Sendable, Hashable, Identifiable {
             byteCount: descriptor.byteCount,
             placeholder: descriptor.placeholder,
             isOnDevice: isOnDevice,
-            isProtected: isProtected,
+            allowsExport: allowsExport,
             isConcealed: isConcealed
         )
     }

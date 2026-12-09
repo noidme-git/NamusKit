@@ -163,7 +163,7 @@ extension MediaViewerModel {
                 log.warning("Couldn't download item \(redacted: id) by itself after \(elapsed): \(error)")
             } else {
                 log.error("Couldn't download item \(redacted: id) after \(elapsed): \(error)")
-                failure = MediaViewerFailure(action: .download, itemID: id, error: error)
+                failure = MediaViewerFailure(operation: .download, itemID: id, error: error)
             }
         }
     }

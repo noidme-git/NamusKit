@@ -224,12 +224,12 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test("Saving, sharing and deleting write each step at info, failures at error, and refusals at warning")
+    @Test("Saving, sharing and removing write each step at info, failures at error, and refusals at warning")
     func viewerActions() async {
         let first = makeItem("a", isOnDevice: true)
         let second = makeItem("b", isOnDevice: true)
-        let protected = makeItem("protected", isOnDevice: true, isProtected: true)
-        let app = ViewerHarness(items: [first, second, protected], log: log)
+        let keptInApp = makeItem("kept", isOnDevice: true, allowsExport: false)
+        let app = ViewerHarness(items: [first, second, keptInApp], log: log)
         let model = app.model
         await model.save()
         app.service.setError(TestError.notAllowed, for: .save)
@@ -249,11 +249,11 @@ struct LogCoverageTests {
         model.stop()
         app.service.release(.share)
         await sharing.value
-        await model.delete()
+        await model.remove()
         model.showNext()
         await model.save()
-        app.service.setError(TestError.offline, for: .delete)
-        await model.delete()
+        app.service.setError(TestError.offline, for: .remove)
+        await model.remove()
 
         let none = ViewerHarness(items: [], log: log)
         await none.model.save()
@@ -270,10 +270,10 @@ struct LogCoverageTests {
         expectEntry(.debug, viewer, "Nothing is being shared")
         expectEntry(.error, viewer, "Couldn't share item \(firstToken): TestError.offline")
         expectEntry(.debug, viewer, "The viewer closed before the file of item \(firstToken) was ready to share")
-        expectEntry(.info, viewer, "Deleting item \(firstToken)")
-        expectEntry(.info, viewer, "Deleted item \(firstToken); pages left: 2")
-        expectEntry(.warning, viewer, "Item \(token(protected)) doesn't allow save: protected")
-        expectEntry(.error, viewer, "Couldn't delete item \(token(protected)): TestError.offline")
+        expectEntry(.info, viewer, "Removing item \(firstToken) from this device")
+        expectEntry(.info, viewer, "Removed item \(firstToken) from this device; pages left: 2")
+        expectEntry(.warning, viewer, "Item \(token(keptInApp)) doesn't allow save: export restricted")
+        expectEntry(.error, viewer, "Couldn't remove item \(token(keptInApp)): TestError.offline")
         expectEntry(.warning, viewer, "No page shows to save")
         expectNothingPersonal()
     }

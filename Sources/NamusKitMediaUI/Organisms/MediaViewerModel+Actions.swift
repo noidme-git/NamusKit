@@ -5,7 +5,7 @@ extension MediaViewerModel {
     // MARK: Saving and sharing
 
     /// Saves a copy of the item showing where the person keeps their photos, if it allows ``MediaAction/save``: its
-    /// file is on the device, and it's neither protected nor concealed.
+    /// file is on the device, it allows export, and it isn't concealed.
     ///
     /// - Returns: True once the copy is saved, for the screen to say so; false when the item doesn't allow it, or
     ///   saving failed, in which case ``failure`` says why.
@@ -26,7 +26,7 @@ extension MediaViewerModel {
     }
 
     /// Makes the file of the item showing ready for the share sheet, if it allows ``MediaAction/share``: its file is
-    /// on the device, and it's neither protected nor concealed.
+    /// on the device, it allows export, and it isn't concealed.
     ///
     /// Once the file is ready, ``sharingFile`` holds it, for the screen to show the share sheet; when getting it
     /// fails, ``failure`` says why. A file ready after ``stop()`` isn't handed over.
@@ -58,30 +58,31 @@ extension MediaViewerModel {
         log.debug("Sharing item \(redacted: file.item.id) ended")
     }
 
-    // MARK: Deleting
+    // MARK: Removing
 
-    /// Deletes the item showing, as the app means it, if it allows ``MediaAction/delete``. Ask the person first: it
-    /// can't be undone.
+    /// Removes the item showing from this device alone, if it allows ``MediaAction/remove``; others keep their copies.
+    /// Ask the person first: it can't be undone.
     ///
-    /// Once it's deleted, its page goes and its download stops: the next page shows, or the one before when it was the
-    /// last, and when none is left, ``items`` is empty.
+    /// Once it's removed, its page goes and its download stops: the page after it shows, or the one before when it was
+    /// the last, and when none is left, ``items`` is empty. When the person swiped on while it was being removed, the
+    /// page they swiped to stays.
     ///
-    /// - Returns: True once it's deleted; false when it isn't allowed, or deleting failed, in which case ``failure``
+    /// - Returns: True once it's removed; false when it isn't allowed, or removing failed, in which case ``failure``
     ///   says why and the item stays.
     @discardableResult
-    public func delete() async -> Bool {
-        guard let item = permittedItem(for: .delete) else { return false }
-        log.info("Deleting item \(redacted: item.id)")
-        begin(.delete, on: item.id)
-        defer { end(.delete, on: item.id) }
+    public func remove() async -> Bool {
+        guard let item = permittedItem(for: .remove) else { return false }
+        log.info("Removing item \(redacted: item.id) from this device")
+        begin(.remove, on: item.id)
+        defer { end(.remove, on: item.id) }
         do {
-            try await service.delete(item)
+            try await service.remove(item)
         } catch {
-            fail(.delete, on: item.id, with: error)
+            fail(.remove, on: item.id, with: error)
             return false
         }
         replaceItems(with: items.filter { $0.id != item.id })
-        log.info("Deleted item \(redacted: item.id); pages left: \(items.count)")
+        log.info("Removed item \(redacted: item.id) from this device; pages left: \(items.count)")
         return true
     }
 
@@ -130,6 +131,6 @@ extension MediaViewerModel {
             return
         }
         log.error("Couldn't \(public: action.logName) item \(redacted: id): \(error)")
-        failure = MediaViewerFailure(action: action, itemID: id, error: error)
+        failure = MediaViewerFailure(operation: action, itemID: id, error: error)
     }
 }

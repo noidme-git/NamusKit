@@ -67,7 +67,7 @@ struct ViewerDownloadTests {
 
         app.service.failDownload(photo.id, with: TestError.offline)
         #expect(await app.waitForState(.failed, of: photo.id))
-        #expect(viewer.failure?.action == .download)
+        #expect(viewer.failure?.operation == .download)
         #expect(viewer.failure?.itemID == photo.id)
         #expect(viewer.failure?.error as? TestError == .offline)
         #expect(viewer.allows(.download))
@@ -181,5 +181,19 @@ struct ViewerDownloadTests {
         #expect(app.model.transferState(of: photo.id) == .waiting)
         app.service.reportProgress(0.3, for: photo.id)
         #expect(await app.waitForState(.transferring(progress: 0.3), of: photo.id))
+    }
+
+    // MARK: Releasing
+
+    @Test("Releasing the viewer cancels its downloads, so none outlives it")
+    func releasingCancels() async {
+        let service: ScriptedMediaService
+        do {
+            let app = ViewerHarness(items: [photo])
+            service = app.service
+            app.model.download()
+            #expect(await app.waitForDownload(of: photo.id))
+        }
+        #expect(await eventually { service.cancelledDownloads == [photo.id] })
     }
 }

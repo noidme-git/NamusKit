@@ -16,40 +16,40 @@ struct MediaActionPolicyTests {
         return (policy ?? all).refusal(of: action, for: item, download: record, running: running)
     }
 
-    @Test("An item on the device can be saved, shared and deleted, but not downloaded")
+    @Test("An item on the device can be saved, shared and removed, but not downloaded")
     func onDevice() {
         let item = makeItem("here", isOnDevice: true)
         #expect(refusal(.download, item) == .onDevice)
         #expect(refusal(.save, item) == nil)
         #expect(refusal(.share, item) == nil)
-        #expect(refusal(.delete, item) == nil)
+        #expect(refusal(.remove, item) == nil)
     }
 
-    @Test("An item off the device can be downloaded and deleted; saving and sharing wait for its file")
+    @Test("An item off the device can be downloaded and removed; saving and sharing wait for its file")
     func offDevice() {
         let item = makeItem("there")
         #expect(refusal(.download, item) == nil)
         #expect(refusal(.save, item) == .notOnDevice)
         #expect(refusal(.share, item) == .notOnDevice)
-        #expect(refusal(.delete, item) == nil)
+        #expect(refusal(.remove, item) == nil)
     }
 
-    @Test("A protected item can't be saved or shared, but downloads and can be deleted")
-    func protected() {
-        let here = makeItem("here", isOnDevice: true, isProtected: true)
-        #expect(refusal(.save, here) == .protected)
-        #expect(refusal(.share, here) == .protected)
-        #expect(refusal(.delete, here) == nil)
-        #expect(refusal(.download, makeItem("there", isProtected: true)) == nil)
+    @Test("An item that doesn't allow export can't be saved or shared, but downloads and can be removed")
+    func exportRestricted() {
+        let here = makeItem("here", isOnDevice: true, allowsExport: false)
+        #expect(refusal(.save, here) == .exportRestricted)
+        #expect(refusal(.share, here) == .exportRestricted)
+        #expect(refusal(.remove, here) == nil)
+        #expect(refusal(.download, makeItem("there", allowsExport: false)) == nil)
     }
 
-    @Test("A concealed item offers nothing but deleting")
+    @Test("A concealed item offers nothing but removing it from this device")
     func concealed() {
         let item = makeItem("hidden", isOnDevice: true, isConcealed: true)
         #expect(refusal(.download, makeItem("hidden", isConcealed: true)) == .concealed)
         #expect(refusal(.save, item) == .concealed)
         #expect(refusal(.share, item) == .concealed)
-        #expect(refusal(.delete, item) == nil)
+        #expect(refusal(.remove, item) == nil)
     }
 
     @Test("An action the app didn't turn on is never offered")
@@ -58,7 +58,7 @@ struct MediaActionPolicyTests {
         let item = makeItem("here", isOnDevice: true)
         #expect(refusal(.save, item, policy: viewOnly) == .turnedOff)
         #expect(refusal(.share, item, policy: viewOnly) == .turnedOff)
-        #expect(refusal(.delete, item, policy: viewOnly) == .turnedOff)
+        #expect(refusal(.remove, item, policy: viewOnly) == .turnedOff)
         #expect(refusal(.download, makeItem("there"), policy: viewOnly) == nil)
         #expect(refusal(.download, makeItem("there"), policy: MediaActionPolicy(enabled: [])) == .turnedOff)
     }
@@ -75,18 +75,18 @@ struct MediaActionPolicyTests {
         #expect(refusal(.download, there, download: .cancelled) == nil)
     }
 
-    @Test("An item being deleted takes nothing more")
-    func deleting() {
+    @Test("An item being removed takes nothing more")
+    func removing() {
         let here = makeItem("here", isOnDevice: true)
         for action in MediaAction.allCases {
-            #expect(refusal(action, here, running: [.delete]) == .running)
+            #expect(refusal(action, here, running: [.remove]) == .running)
         }
     }
 
     @Test("Each refusal has a name of its own for logs")
     func names() {
         let refusals: [MediaActionPolicy.Refusal] = [
-            .turnedOff, .concealed, .protected, .notOnDevice, .onDevice, .running
+            .turnedOff, .concealed, .exportRestricted, .notOnDevice, .onDevice, .running
         ]
         #expect(Set(refusals.map(\.logName)).count == refusals.count)
         #expect(Set(MediaAction.allCases.map(\.logName)).count == MediaAction.allCases.count)

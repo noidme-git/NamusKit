@@ -20,12 +20,12 @@ struct ViewerActionTests {
         #expect(app.model.failure == nil)
     }
 
-    @Test("A protected item, a concealed one and one off the device aren't saved or shared")
+    @Test("An item that doesn't allow export, a concealed one and one off the device aren't saved or shared")
     func refusedSaveAndShare() async {
-        let protected = makeItem("protected", isOnDevice: true, isProtected: true)
+        let keptInApp = makeItem("kept", isOnDevice: true, allowsExport: false)
         let hidden = makeItem("hidden", isOnDevice: true, isConcealed: true)
         let there = makeItem("there")
-        let app = ViewerHarness(items: [protected, hidden, there])
+        let app = ViewerHarness(items: [keptInApp, hidden, there])
         for _ in 0..<3 {
             #expect(app.model.allows(.save) == false)
             #expect(app.model.allows(.share) == false)
@@ -44,7 +44,7 @@ struct ViewerActionTests {
         app.service.setError(TestError.notAllowed, for: .save)
         #expect(await app.model.save() == false)
         let failure = app.model.failure
-        #expect(failure?.action == .save)
+        #expect(failure?.operation == .save)
         #expect(failure?.itemID == first.id)
         #expect(failure?.error as? TestError == .notAllowed)
         app.model.dismissFailure()
@@ -104,7 +104,7 @@ struct ViewerActionTests {
         app.service.setError(TestError.offline, for: .share)
         await app.model.share()
         #expect(app.model.sharingFile == nil)
-        #expect(app.model.failure?.action == .share)
+        #expect(app.model.failure?.operation == .share)
     }
 
     @Test("A file ready after the viewer closed isn't handed to the share sheet")
@@ -119,66 +119,93 @@ struct ViewerActionTests {
         #expect(app.model.sharingFile == nil)
     }
 
-    // MARK: Deleting
+    // MARK: Removing
 
-    @Test("Deleting the item showing shows the next")
-    func deleteShowsNext() async {
+    @Test("Removing the item showing shows the next")
+    func removeShowsNext() async {
         let app = ViewerHarness(items: [first, second, third], showing: second.id)
-        #expect(await app.model.delete())
-        #expect(app.service.calls(of: .delete) == [second.id])
+        #expect(await app.model.remove())
+        #expect(app.service.calls(of: .remove) == [second.id])
         #expect(app.model.items == [first, third])
         #expect(app.model.currentID == third.id)
     }
 
-    @Test("Deleting the last item shows the one before, and deleting the only one leaves no page")
-    func deleteLast() async {
+    @Test("Removing the last item shows the one before, and removing the only one leaves no page")
+    func removeLast() async {
         let app = ViewerHarness(items: [first, second], showing: second.id)
-        #expect(await app.model.delete())
+        #expect(await app.model.remove())
         #expect(app.model.currentID == first.id)
-        #expect(await app.model.delete())
+        #expect(await app.model.remove())
         #expect(app.model.items.isEmpty)
         #expect(app.model.currentID == nil)
-        #expect(await app.model.delete() == false)
-        #expect(app.service.calls(of: .delete) == [second.id, first.id])
+        #expect(await app.model.remove() == false)
+        #expect(app.service.calls(of: .remove) == [second.id, first.id])
     }
 
-    @Test("A failed delete keeps the item, and leaves a failure")
-    func deleteFailure() async {
+    @Test("A concealed item can be removed, and one off the device too")
+    func removeConcealed() async {
+        let hidden = makeItem("hidden", isConcealed: true)
+        let app = ViewerHarness(items: [hidden, makeItem("there")])
+        #expect(app.model.allows(.remove))
+        #expect(await app.model.remove())
+        #expect(app.model.allows(.remove))
+        #expect(await app.model.remove())
+        #expect(app.model.items.isEmpty)
+    }
+
+    @Test("A failed remove keeps the item, and leaves a failure")
+    func removeFailure() async {
         let app = ViewerHarness(items: [first, second])
-        app.service.setError(TestError.offline, for: .delete)
-        #expect(await app.model.delete() == false)
+        app.service.setError(TestError.offline, for: .remove)
+        #expect(await app.model.remove() == false)
         #expect(app.model.items == [first, second])
         #expect(app.model.currentID == first.id)
-        #expect(app.model.failure?.action == .delete)
+        #expect(app.model.failure?.operation == .remove)
     }
 
-    @Test("Deleting an item stops its download")
-    func deleteStopsDownload() async {
+    @Test("Removing an item stops its download")
+    func removeStopsDownload() async {
         let there = makeItem("there")
         let app = ViewerHarness(items: [there, first])
         app.model.download()
         #expect(await app.waitForDownload(of: there.id))
-        #expect(await app.model.delete())
+        #expect(await app.model.remove())
         #expect(await eventually { app.service.cancelledDownloads == [there.id] })
         #expect(app.model.currentID == first.id)
         #expect(app.model.transferState(of: there.id) == .notStarted(byteCount: nil))
     }
 
-    @Test("While an item is being deleted, it takes nothing more")
-    func deleteRunning() async {
+    @Test("While an item is being removed, it takes nothing more")
+    func removeRunning() async {
         let app = ViewerHarness(items: [first, second])
-        app.service.hold(.delete)
-        let deleting = Task { await app.model.delete() }
-        #expect(await eventually { app.service.isWaiting(.delete) })
-        #expect(app.model.isRunning(.delete))
+        app.service.hold(.remove)
+        let removing = Task { await app.model.remove() }
+        #expect(await eventually { app.service.isWaiting(.remove) })
+        #expect(app.model.isRunning(.remove))
         for action in MediaAction.allCases {
             #expect(app.model.allows(action) == false)
         }
         #expect(await app.model.save() == false)
-        app.service.release(.delete)
-        #expect(await deleting.value)
+        app.service.release(.remove)
+        #expect(await removing.value)
         #expect(app.model.currentID == second.id)
-        #expect(app.model.allows(.delete))
+        #expect(app.model.allows(.remove))
+    }
+
+    @Test("A page the person swiped to while the one before was being removed stays showing")
+    func removeWhileSwiping() async {
+        let app = ViewerHarness(items: [first, second, third])
+        app.service.hold(.remove)
+        let removing = Task { await app.model.remove() }
+        #expect(await eventually { app.service.isWaiting(.remove) })
+        app.model.showNext()
+        app.model.showNext()
+        #expect(app.model.currentID == third.id)
+        app.service.release(.remove)
+        #expect(await removing.value)
+        #expect(app.model.items == [second, third])
+        #expect(app.model.currentID == third.id)
+        #expect(app.service.calls(of: .remove) == [first.id])
     }
 
     @Test("An item the app turned an action off for doesn't offer it")
@@ -186,8 +213,8 @@ struct ViewerActionTests {
         let app = ViewerHarness(items: [first], actions: [.save])
         #expect(app.model.allows(.save))
         #expect(app.model.allows(.share) == false)
-        #expect(app.model.allows(.delete) == false)
-        #expect(await app.model.delete() == false)
+        #expect(app.model.allows(.remove) == false)
+        #expect(await app.model.remove() == false)
         await app.model.share()
         #expect(app.service.calls.isEmpty)
     }
