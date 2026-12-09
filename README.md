@@ -215,6 +215,14 @@ Kits ready on `main`:
   notifier, location through the Places kit's locator and the address book through Apple's Contacts framework, each
   shown as NamusKitUI's permission status, with a scripted source for tests and previews. The log carries the app's
   own step identifiers only redacted, never a name or anything the person typed.
+- **NamusKitSettingsUI** (Screens): the frame behind an app's settings, drawing nothing itself: each kit and the app
+  contribute sections of settings (switches, choices, numbers, text, links, actions and values to read, each with a
+  key, a default and the rules its values follow), and a registry keeps them in order and leaves out any made wrongly
+  or under a key that's taken. One observable model keeps the person's values in a Core key-value store, storing only
+  what differs from the default so a default changed in a later version still reaches everyone, checks and saves each
+  change, searches titles, keywords and options, shows a setting only while its condition holds, resets, exports and
+  imports, runs actions and streams every change to the kits that follow them. Private settings stay out of exports
+  and imports, and the log carries keys and counts, never a value someone typed, a title or a search.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
