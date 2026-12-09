@@ -54,7 +54,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 | `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
-| `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`, each with the image's identifier redacted |
+| `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`; never the image's reference |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text

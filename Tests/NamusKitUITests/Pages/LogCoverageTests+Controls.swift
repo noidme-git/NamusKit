@@ -69,16 +69,15 @@ extension LogCoverageTests {
     static func driveSwatch(_ log: Log) -> [Written] {
         // Drawing a colour writes nothing; a pattern's load ends through the seam its task calls.
         _ = Stage(Swatch(.color(.blue), isSelected: true, isAvailable: false).log(log))
-        let reference = ImageReference(id: appText, accessibilityLabel: Text(verbatim: appText))
         let events = SwatchEvents(log: log)
-        _ = events.finished(.loaded(Image(systemName: "photo")), for: reference)
-        _ = events.finished(.failed(UnavailableImage()), for: reference)
-        _ = events.finished(.cancelled, for: reference)
-        _ = events.finished(.noLoader, for: reference)
+        _ = events.finished(.loaded(Image(systemName: "photo")))
+        _ = events.finished(.failed(UnavailableImage()))
+        _ = events.finished(.cancelled)
+        _ = events.finished(.noLoader)
         return [
-            Written(.debug, "imageLoaded image=<redacted>"),
-            Written(.warning, "imageLoadFailed image=<redacted> error=unavailable"),
-            Written(.notice, "imageLoaderMissing image=<redacted>")
+            Written(.debug, "imageLoaded"),
+            Written(.warning, "imageLoadFailed error=unavailable"),
+            Written(.notice, "imageLoaderMissing")
         ]
     }
 

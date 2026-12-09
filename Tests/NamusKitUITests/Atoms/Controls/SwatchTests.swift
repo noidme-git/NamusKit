@@ -78,19 +78,22 @@ struct SwatchTests {
         }
     }
 
-    @Test("A pattern's load is written by how it ended, with its identifier redacted; a cancelled one writes nothing")
+    /// The entries carried the image's identifier redacted, though the loader seam promises views never log it.
+    @Test("A pattern's load is written by how it ended, never with its image; a cancelled one writes nothing")
     func loadEvents() {
         let sink = InMemoryLogSink()
         let events = SwatchEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
-        let reference = ImageReference(id: "pattern-paisley")
-        #expect(events.finished(.loaded(Image(systemName: "photo")), for: reference) != nil)
-        #expect(events.finished(.failed(LoaderFailure.offline), for: reference) == nil)
-        #expect(events.finished(.cancelled, for: reference) == nil)
-        #expect(events.finished(.noLoader, for: reference) == nil)
-        #expect(sink.entries.map(\.level) == [.debug, .warning, .notice])
-        #expect(sink.entries.allSatisfy { $0.category == "ui.swatch" && !$0.message.contains(reference.id) })
-        #expect(sink.entries.map { String($0.message.prefix { $0 != " " }) } == [
-            "imageLoaded", "imageLoadFailed", "imageLoaderMissing"
+        #expect(events.finished(.loaded(Image(systemName: "photo"))) != nil)
+        #expect(events.finished(.failed(LoaderFailure.offline)) == nil)
+        #expect(events.finished(.cancelled) == nil)
+        #expect(events.finished(.noLoader) == nil)
+        #expect(sink.entries.allSatisfy { $0.category == "ui.swatch" })
+        // Each entry is its event, and a failure the error's summary: no field names the image.
+        #expect(sink.entries.map { "\($0.level) \($0.message.prefix { $0 != " " })" } == [
+            "debug imageLoaded", "warning imageLoadFailed", "notice imageLoaderMissing"
+        ])
+        #expect(sink.entries.map { $0.message.split(separator: " ").dropFirst().map { $0.prefix { $0 != "=" } } } == [
+            [], ["error"], []
         ])
     }
 }

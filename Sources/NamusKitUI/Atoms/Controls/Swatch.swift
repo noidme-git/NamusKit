@@ -23,7 +23,7 @@ import SwiftUI
 /// VoiceOver skips the swatch: the control around it names the colour and says whether it's selected or unavailable.
 /// A pattern shows the palette's fill until its image loads, and if it can't; its image's loads are written to the log
 /// under "ui.swatch": loaded at debug, failed at warning with the error's summary, and no loader in the environment at
-/// notice, each with the image's identifier redacted.
+/// notice. Never the image's reference, as ``ImageLoader`` promises.
 public struct Swatch: View {
     private let fill: SwatchFill
     private let isSelected: Bool
@@ -202,13 +202,13 @@ private struct SwatchImage: View {
                     pixelSize: CGSize(width: pixelSide, height: pixelSide),
                     with: loader
                 )
-                image = SwatchEvents(log: log).finished(result, for: reference)
+                image = SwatchEvents(log: log).finished(result)
             }
     }
 }
 
-/// What a swatch writes to the log, under "ui.swatch": how its pattern's image load ended, through
-/// ``finished(_:for:)``.
+/// What a swatch writes to the log, under "ui.swatch": how its pattern's image load ended, through ``finished(_:)``,
+/// never what the image was.
 struct SwatchEvents {
     private let log: Log
 
@@ -217,20 +217,20 @@ struct SwatchEvents {
         self.log = log.component(.swatch)
     }
 
-    /// Writes how loading `reference` ended, and returns the image to show, if there's one. A cancelled load writes
-    /// nothing: the swatch went, or asked for another image.
-    func finished(_ result: ImageLoadResult, for reference: ImageReference) -> Image? {
+    /// Writes how loading the pattern's image ended, and returns the image to show, if there's one. A cancelled load
+    /// writes nothing: the swatch went, or asked for another image.
+    func finished(_ result: ImageLoadResult) -> Image? {
         switch result {
         case .loaded(let image):
-            log.debug("imageLoaded image=\(redacted: reference.id)")
+            log.debug("imageLoaded")
             return image
         case .failed(let error):
-            log.warning("imageLoadFailed image=\(redacted: reference.id) error=\(error)")
+            log.warning("imageLoadFailed error=\(error)")
             return nil
         case .cancelled:
             return nil
         case .noLoader:
-            log.notice("imageLoaderMissing image=\(redacted: reference.id)")
+            log.notice("imageLoaderMissing")
             return nil
         }
     }
