@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -186,4 +187,45 @@ struct IconButtonTests {
         #expect(FloatingButtonStyle.Backdrop.content.role == .floatingControl)
         #expect(FloatingButtonStyle.Backdrop.media.role == .overlayOnMedia)
     }
+
+    @Test("A tap is written at info with the button's style and role, never its name or symbol, and then acts")
+    @MainActor
+    func tapLogs() {
+        let taps = [
+            Tap(style: .borderless, role: nil, message: "tapped style=borderless role=none"),
+            Tap(style: .primary(.danger), role: .destructive, message: "tapped style=primary role=destructive"),
+            Tap(style: .secondary, role: .cancel, message: "tapped style=secondary role=cancel"),
+            Tap(style: .floating, role: .confirm, message: "tapped style=floating role=confirm"),
+            Tap(
+                style: .floating(over: .media, tint: .accent),
+                role: .close,
+                message: "tapped style=floatingOverMedia role=close"
+            )
+        ]
+        for tap in taps {
+            let sink = InMemoryLogSink()
+            let counter = TapCounter()
+            let button = IconButton(LogCoverageTests.appText, systemImage: "trash", style: tap.style, role: tap.role) {
+                counter.taps += 1
+            }
+            button.tap(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+            #expect(sink.entries.map(\.message) == [tap.message])
+            #expect(sink.entries.map(\.level) == [.info])
+            #expect(sink.entries.map(\.category) == ["ui.icon-button"])
+            #expect(counter.taps == 1)
+        }
+    }
+}
+
+/// An icon button's style and role, and the entry a tap on it must write.
+private struct Tap {
+    let style: IconButton.Style
+    let role: ButtonRole?
+    let message: String
+}
+
+/// Counts the taps a button's action receives.
+@MainActor
+private final class TapCounter {
+    var taps = 0
 }
