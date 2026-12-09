@@ -76,6 +76,31 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aMessengerLogsWhatItCouldNotRemoveOrAcceptWhenTheHistoryFails() async throws {
+        let alice = try await loggedPerson()
+        let bob = Identity().publicIdentity
+        let chat = try await alice.messenger.conversation(with: bob)
+        let sent = try await alice.messenger.send(Message.Body(text: "zebra hello"), in: chat.id)
+        let request = Conversation(with: Identity().publicIdentity, isRequest: true)
+        try await alice.store.save(request)
+        try await alice.store.dropMessagesTable()
+
+        await #expect(throws: MessagingError.self) { try await alice.messenger.removeMessage(sent.id) }
+        await #expect(throws: MessagingError.self) {
+            try await alice.messenger.removeMessages(sentBefore: at(10), in: chat.id)
+        }
+        await #expect(throws: MessagingError.self) { try await alice.messenger.removeConversation(chat.id) }
+        await #expect(throws: MessagingError.self) { try await alice.messenger.acceptRequest(request.id) }
+
+        let category = "messaging"
+        let failure = "MessagingError.storageFailed"
+        expectEntry(.error, category, "Couldn't remove message \(token(sent.id)): \(failure)")
+        expectEntry(.error, category, "Couldn't remove messages by retention: \(failure)")
+        expectEntry(.error, category, "Couldn't remove conversation \(token(chat.id)): \(failure)")
+        expectEntry(.error, category, "Couldn't accept the request in \(token(request.id)): \(failure)")
+        expectNothingPersonal()
+    }
+
     @Test func aMessengerLogsItsRunningItsSettingAndTheOutboxUpdatesItFollows() async throws {
         let alice = try await loggedPerson(isSending: true)
         let sender = Identity()
@@ -135,9 +160,8 @@ extension LogCoverageTests {
         _ = try await bob.messenger.receive(sealed(.change(.reaction(later, emoji: "🦓"))))
         await #expect(throws: (any Error).self) { try await bob.messenger.receive(Data("zebra".utf8)) }
         let own = try await bob.messenger.send(Message.Body(text: "zebra mine"), in: .direct(alice.fingerprint))
-        await #expect(throws: MessagingError.notEditable) {
-            try await bob.messenger.receive(sealed(.change(.edit(own.id, text: "zebra"))))
-        }
+        let foreignEdit = Event.change(.edit(own.id, text: "zebra"))
+        await #expect(throws: MessagingError.notEditable) { try await bob.messenger.receive(sealed(foreignEdit)) }
         let read = Event.receipt(.read, for: [own.id])
         _ = try await bob.messenger.receive(sealed(read))
         await bob.messenger.setReceiptPolicy(ReceiptPolicy(sendsReadReceipts: false))
@@ -155,12 +179,42 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "Applied the 1 changes held for \(token(later))")
         expectEntry(.debug, category, "The reaction of \(token(later)) from \(person) changed it: true")
         expectEntry(.warning, category, "Turned down 5 bytes that arrived")
-        expectEntry(.warning, category, "\(person) tried to change \(token(own.id)), which they didn't write")
-        expectEntry(.warning, category, "Couldn't take in ")
+        expectEntry(.debug, category, "\(person) didn't write \(token(own.id)), so can't change it")
+        expectEntry(.warning, category, "Couldn't take in \(token(foreignEdit.id)): MessagingError.notEditable")
+        #expect(sink.entries.filter { $0.level >= .warning && $0.message.hasSuffix("notEditable") }.count == 1)
         expectEntry(.debug, category, "A read receipt from \(person) for 1 messages moved 1 on")
         expectEntry(.debug, category, "A read receipt counts as delivered: this device sends none")
         expectEntry(.info, category, "Marked 2 messages of \(token(Conversation.ID.direct(alice.fingerprint))) read")
         expectEntry(.debug, category, "Read receipts are off: none sent")
+        expectNothingPersonal()
+    }
+
+    @Test func aMessengerLogsAHeldChangeThatCanNotApplyOnceItsMessageArrives() async throws {
+        let bob = try await loggedPerson()
+        let alice = Identity()
+        let carol = Identity()
+        let team = "zebra-team"
+        try await bob.store.save(Conversation(group: team, participants: [alice.publicIdentity, carol.publicIdentity]))
+        let later = Message.ID()
+        // Carol edits Alice's message before it arrives: it's held, then turned down once the message shows who wrote
+        // it, without costing the message itself.
+        let foreignEdit = Event.change(.edit(later, text: "zebra edited"), group: team)
+        _ = try await bob.messenger.receive(carol.seal(foreignEdit.encoded(), to: bob.publicIdentity))
+        let message = Event.message("zebra later", id: later.rawValue, group: team)
+        let arrival = try await bob.messenger.receive(alice.seal(message.encoded(), to: bob.publicIdentity))
+
+        guard case .message(let stored) = arrival else {
+            Issue.record("Not a new message: \(arrival)")
+            return
+        }
+        #expect(stored.editDate == nil)
+        let category = "messaging"
+        let person = token(carol.fingerprint)
+        expectEntry(.debug, category, "Holding the edit of \(token(later)) until it arrives, from \(person)")
+        expectEntry(.debug, category, "\(person) didn't write \(token(later)), so can't change it")
+        expectEntry(.warning, category, """
+            Dropped the edit held for \(token(later)) from \(person): MessagingError.notEditable
+            """)
         expectNothingPersonal()
     }
 

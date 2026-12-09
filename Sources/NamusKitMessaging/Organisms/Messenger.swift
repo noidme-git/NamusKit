@@ -208,17 +208,21 @@ public actor Messenger {
     ///
     /// - Throws: ``MessagingError/conversationNotFound`` when the store holds no such conversation.
     public func acceptRequest(_ id: Conversation.ID) async throws {
-        guard var conversation = try await store.loadConversation(id) else {
-            log.warning("Couldn't accept the request in \(redacted: id): \(MessagingError.conversationNotFound)")
-            throw MessagingError.conversationNotFound
+        let accepted = try await log.recordingFailure(to: "accept the request in", id) {
+            () async throws -> (conversation: Conversation, ids: [Message.ID])? in
+            guard var conversation = try await store.loadConversation(id) else {
+                throw MessagingError.conversationNotFound
+            }
+            guard conversation.isRequest else { return nil }
+            conversation.isRequest = false
+            try await store.save(conversation)
+            let ids = try await store.loadIncomingMessageIDs(in: id)
+            return (conversation, ids)
         }
-        guard conversation.isRequest else {
+        guard let (conversation, ids) = accepted else {
             log.debug("Conversation \(redacted: id) isn't a request: nothing to accept")
             return
         }
-        conversation.isRequest = false
-        try await store.save(conversation)
-        let ids = try await store.loadIncomingMessageIDs(in: id)
         log.info("Accepted the request in \(redacted: id): answering \(ids.count) messages")
         guard let person = conversation.participants.first, !ids.isEmpty else { return }
         await sendReceipt(.delivered, for: ids.map(\.rawValue), to: person)
@@ -227,27 +231,33 @@ public actor Messenger {
     /// Removes a conversation and its messages from this device, and takes the messages that haven't reached
     /// everyone out of the outbox. Others keep their copies, and copies that arrive again stay out.
     public func removeConversation(_ id: Conversation.ID) async throws {
-        let undelivered = try await store.loadUndeliveredMessages(in: id)
-        for message in undelivered {
-            await cancelUndelivered(message)
+        let undeliveredCount = try await log.recordingFailure(to: "remove conversation", id) {
+            let undelivered = try await store.loadUndeliveredMessages(in: id)
+            for message in undelivered {
+                await cancelUndelivered(message)
+            }
+            try await store.removeConversation(id)
+            heldEvents.removeAll(in: id)
+            return undelivered.count
         }
-        try await store.removeConversation(id)
-        heldEvents.removeAll(in: id)
-        log.info("Removed conversation \(redacted: id), taking \(undelivered.count) messages out of the outbox")
+        log.info("Removed conversation \(redacted: id), taking \(undeliveredCount) messages out of the outbox")
     }
 
     /// Removes a message from this device, the one ``MessageStore/loadMessage(_:)`` returns, and, for one sent from
     /// here, takes it out of the outbox for those it hasn't reached. Others keep their copies; to delete a message
     /// for everyone, use ``delete(_:)``.
     public func removeMessage(_ id: Message.ID) async throws {
-        guard let message = try await store.loadMessage(id) else {
+        let heldCount = try await log.recordingFailure(to: "remove message", id) { () async throws -> Int? in
+            guard let message = try await store.loadMessage(id) else { return nil }
+            await cancelUndelivered(message)
+            try await store.removeMessage(message)
+            return heldEvents.take(.message(message.conversationID, message.id)).count
+        }
+        guard let heldCount else {
             log.debug("Held no message \(redacted: id): nothing removed")
             return
         }
-        await cancelUndelivered(message)
-        try await store.removeMessage(message)
-        let held = heldEvents.take(.message(message.conversationID, message.id))
-        log.info("Removed message \(redacted: id) from this device, and \(held.count) changes held for it")
+        log.info("Removed message \(redacted: id) from this device, and \(heldCount) changes held for it")
     }
 
     /// Removes every message sent before `date`, in one conversation or in all of them, as for a setting that keeps
@@ -259,12 +269,15 @@ public actor Messenger {
     /// - Returns: How many messages were removed.
     @discardableResult
     public func removeMessages(sentBefore date: Date, in conversationID: Conversation.ID? = nil) async throws -> Int {
-        let undelivered = try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date)
-        for message in undelivered {
-            await cancelUndelivered(message)
+        let (count, undeliveredCount) = try await log.recordingFailure(to: "remove messages by retention") {
+            let undelivered = try await store.loadUndeliveredMessages(in: conversationID, sentBefore: date)
+            for message in undelivered {
+                await cancelUndelivered(message)
+            }
+            let count = try await store.removeMessages(sentBefore: date, in: conversationID)
+            return (count, undelivered.count)
         }
-        let count = try await store.removeMessages(sentBefore: date, in: conversationID)
-        log.info("Removed \(count) messages by retention, taking \(undelivered.count) out of the outbox")
+        log.info("Removed \(count) messages by retention, taking \(undeliveredCount) out of the outbox")
         return count
     }
 }

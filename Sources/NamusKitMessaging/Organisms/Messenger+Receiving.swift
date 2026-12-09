@@ -153,8 +153,7 @@ extension Messenger {
         var latest = message
         let held = heldEvents.take(.message(conversation.id, id))
         for change in held {
-            let applied = try? await applyChange(change.event, from: change.sender, in: conversation.id)
-            if case .change(let changed)? = applied {
+            if case .change(let changed)? = await applyHeldChange(change, to: id, in: conversation.id) {
                 latest = changed
             }
         }
@@ -185,8 +184,7 @@ extension Messenger {
             guard try await store.loadMessage(target, in: conversationID, by: nil) != nil else { return .deferred }
             var arrival = Arrival.deferred
             for held in heldEvents.take(wait) {
-                // One that can't apply, such as another sender's edit, mustn't cost the others theirs.
-                if let applied = try? await applyChange(held.event, from: held.sender, in: conversationID) {
+                if let applied = await applyHeldChange(held, to: target, in: conversationID) {
                     arrival = applied
                 }
             }
@@ -233,14 +231,36 @@ extension Messenger {
         return changed.map(Arrival.change) ?? .unchanged
     }
 
+    /// Applies a change that waited for its message, now that the message with `id` is here, or drops it with a
+    /// line saying why: one that can't apply, such as another sender's edit, mustn't cost the others theirs.
+    ///
+    /// - Returns: What the change did, or nil when it was dropped.
+    private func applyHeldChange(
+        _ held: HeldEvents.Entry,
+        to id: Message.ID,
+        in conversationID: Conversation.ID
+    ) async -> Arrival? {
+        do {
+            return try await applyChange(held.event, from: held.sender, in: conversationID)
+        } catch {
+            log.write("""
+                Dropped the \(public: held.event.content.logName) held for \(redacted: id) from \
+                \(redacted: held.sender.fingerprint): \(error)
+                """, at: MessagingError.logLevel(of: error))
+            return nil
+        }
+    }
+
     /// Throws ``MessagingError/notEditable`` unless `author` wrote a message with `id` in `conversationID`.
+    ///
+    /// Whoever asked for the change logs the refusal; this notes only which check refused it.
     private func requireMessage(
         _ id: Message.ID,
         in conversationID: Conversation.ID,
         by author: Fingerprint
     ) async throws {
         guard try await store.loadMessage(id, in: conversationID, by: author) != nil else {
-            log.warning("\(redacted: author) tried to change \(redacted: id), which they didn't write: turned down")
+            log.debug("\(redacted: author) didn't write \(redacted: id), so can't change it")
             throw MessagingError.notEditable
         }
     }

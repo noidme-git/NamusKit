@@ -81,9 +81,20 @@ extension LogCoverageTests {
             #expect(categories.contains(entry.category), "\(entry.category)", sourceLocation: sourceLocation)
             let isPersonal = entry.message.lowercased().contains("zebra") || entry.message.contains("🦓")
             #expect(isPersonal == false, "\(entry.message)", sourceLocation: sourceLocation)
-            // A redacted token holds six hex digits; an identifier or a fingerprint in the clear shows more in a row.
-            let hexRun = entry.message.firstMatch(of: /[0-9a-fA-F]{8}/)
-            #expect(hexRun == nil, "\(entry.message)", sourceLocation: sourceLocation)
+            // A redacted token holds six hex digits; an identifier or a fingerprint in the clear shows more in a row,
+            // with a letter among them, which a number, such as a count or a duration, never has.
+            let showsIdentifier = entry.message.matches(of: /[0-9a-fA-F]{8,}/).contains { run in
+                run.output.contains(where: \.isLetter)
+            }
+            #expect(showsIdentifier == false, "\(entry.message)", sourceLocation: sourceLocation)
         }
+    }
+}
+
+extension MessageStore {
+    /// Drops the table of messages, so whatever reads or writes a message from then on fails, as it would in a
+    /// damaged history.
+    func dropMessagesTable() throws {
+        try database.execute("DROP TABLE messages")
     }
 }
