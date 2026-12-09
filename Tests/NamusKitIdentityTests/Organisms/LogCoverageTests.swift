@@ -66,6 +66,18 @@ struct LogCoverageTests {
         expectNothingPersonal(revealing: [theirs])
     }
 
+    @Test func aStoreLogsWhenTheSecretStoreDidNotKeepANewIdentity() async throws {
+        secrets.forgetNextWrite(to: "identities/alice")
+        let made = try await makeStore().loadOrCreate(named: "alice")
+        #expect(try secrets.load("identities/alice") == nil)
+        expectEntry(
+            .warning,
+            "identity.store",
+            "The secret store didn't keep the new identity under \(token("alice")): returning it as made"
+        )
+        expectNothingPersonal(revealing: [made])
+    }
+
     @Test func aStoreLogsNamesThatHoldNoIdentityAndAListItCannotRead() async throws {
         let store = makeStore()
         let kept = try await store.create(named: "alice")
