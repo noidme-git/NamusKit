@@ -7,25 +7,34 @@ import Testing
 struct TranscodeInternalsTests {
     @Test("The pumping ends once every track finishes")
     func completesWhenAllFinish() async {
-        await withCheckedContinuation { continuation in
-            let completion = PumpCompletion(trackCount: 2, continuation: continuation)
-            completion.finishOne()
-            #expect(!completion.isStopped)
-            completion.finishOne()
-            #expect(completion.isStopped)
+        let completion = PumpCompletion(trackCount: 2)
+        completion.finish(1)
+        #expect(!completion.hasFinished(0))
+        #expect(completion.hasFinished(1))
+        let waiting = Task {
+            await completion.wait()
+            return completion.hasFinished(0)
         }
+        completion.finish(0)
+        #expect(await waiting.value, "the wait ended with the last track")
+        await completion.wait()
     }
 
-    @Test("One track failing ends the pumping at once, and later calls do nothing")
-    func stopsOnFailure() async {
-        await withCheckedContinuation { continuation in
-            let completion = PumpCompletion(trackCount: 2, continuation: continuation)
-            // The other track is never asked for more, so it never finishes.
-            completion.stop()
-            #expect(completion.isStopped)
-            completion.finishOne()
-            completion.stop()
+    @Test("Stopping asks every track to finish, and the wait still ends only once each has")
+    func stopWaitsForEveryTrack() async {
+        let completion = PumpCompletion(trackCount: 2)
+        let waiting = Task {
+            await completion.wait()
+            return [completion.hasFinished(0), completion.hasFinished(1)]
         }
+        completion.stop()
+        #expect(completion.isStopping)
+        #expect(!completion.hasFinished(0))
+        completion.finish(0)
+        completion.finish(0)
+        #expect(!completion.hasFinished(1), "a track still reading keeps the reader from being cancelled")
+        completion.finish(1)
+        #expect(await waiting.value == [true, true])
     }
 
     @Test("AAC bit rates snap to the nearest the encoder lists, the lower on a tie")
