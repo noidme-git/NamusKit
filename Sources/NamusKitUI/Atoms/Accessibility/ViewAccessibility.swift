@@ -205,6 +205,9 @@ struct ViewAccessibility: Equatable, Sendable {
     /// Whether a long press at the largest text sizes shows the view large, for a view that doesn't grow with the
     /// text, as a tab bar's items don't.
     var showsLargeContentViewer = false
+    /// Where VoiceOver reads the view among the views beside it: those with a higher priority first, and those with
+    /// the same in the order they're drawn, as they are at 0.
+    var sortPriority: Double = 0
 
     /// Decoration, or a part the view around it reads: VoiceOver skips it.
     static let hidden = ViewAccessibility(isHidden: true)
@@ -319,6 +322,7 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
             .accessibilityInputLabels(inputLabels, isEnabled: !inputLabels.isEmpty)
             .accessibilityAddTraits(accessibility.traits)
             .accessibilityHidden(accessibility.isHidden)
+            .accessibilitySortPriority(accessibility.sortPriority)
             .accessibilityActions {
                 ForEach(accessibility.actions, id: \.action) { named in
                     Button {
