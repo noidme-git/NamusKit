@@ -20,8 +20,10 @@ Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme
 See <doc:Themes>.
 
 The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
-themselves to VoiceOver, and take taps over Apple's minimum area. The theme applies the accessibility settings once
-for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type.
+themselves to VoiceOver and Voice Control, take taps over Apple's minimum area, and lay out from the leading edge, so
+they mirror in right-to-left languages. Each says in its documentation what VoiceOver reads of it. The theme applies
+the accessibility settings once for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate
+Without Color and Dynamic Type.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
