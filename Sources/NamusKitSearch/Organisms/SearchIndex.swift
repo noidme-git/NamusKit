@@ -69,8 +69,9 @@ public actor SearchIndex {
     ///
     /// - Parameters:
     ///   - storage: Where the index keeps its documents.
-    ///   - log: Where the index notes rebuilding or replacing its file, or finding it deleted, under the category
-    ///     "search"; nothing by default. It never logs what documents say.
+    ///   - log: Where the index notes what it does, under the category "search": documents saved and removed,
+    ///     searches and counts, its file created, opened, rebuilt, replaced or found deleted, and every failure;
+    ///     nothing by default. It never logs what documents say, their IDs, a query or a path.
     public init(storage: Storage, log: Log = .disabled) {
         file = IndexFile(storage: storage)
         var log = log
@@ -93,13 +94,19 @@ public actor SearchIndex {
     /// Of documents with the same ID, the last is kept.
     public func save(_ documents: [SearchDocument]) throws(SearchError) {
         guard !documents.isEmpty else { return }
-        try withDatabase(creatingFile: true) { database throws(SearchError) in
-            try database.transaction { () throws(SearchError) in
-                for document in documents {
-                    try DocumentTable.save(document, in: database)
+        do throws(SearchError) {
+            try withDatabase(creatingFile: true) { database throws(SearchError) in
+                try database.transaction { () throws(SearchError) in
+                    for document in documents {
+                        try DocumentTable.save(document, in: database)
+                    }
                 }
             }
+        } catch {
+            log.error("Couldn't save \(documents.count) document(s): \(error)")
+            throw error
         }
+        log.info("Saved \(documents.count) document(s)")
     }
 
     /// Removes the document with an ID. Does nothing when the index holds none.
@@ -110,13 +117,19 @@ public actor SearchIndex {
     /// Removes the documents with these IDs, in one transaction. IDs the index doesn't hold are passed over.
     public func remove(_ ids: [String]) throws(SearchError) {
         guard !ids.isEmpty else { return }
-        try withDatabase(creatingFile: false) { database throws(SearchError) in
-            try database.transaction { () throws(SearchError) in
-                for id in ids {
-                    try DocumentTable.remove(id: id, from: database)
+        do throws(SearchError) {
+            try withDatabase(creatingFile: false) { database throws(SearchError) in
+                try database.transaction { () throws(SearchError) in
+                    for id in ids {
+                        try DocumentTable.remove(id: id, from: database)
+                    }
                 }
             }
+        } catch {
+            log.error("Couldn't remove the documents with \(ids.count) ID(s): \(error)")
+            throw error
         }
+        log.info("Removed the documents with \(ids.count) ID(s)")
     }
 
     /// Removes the documents a filter covers, such as every document of a kind or in a container, in one transaction.
@@ -132,11 +145,17 @@ public actor SearchIndex {
     public func removeAll(matching filter: SearchFilter = .all) throws(SearchError) {
         guard !filter.coversNothing else { return }
         guard filter == .all else {
-            try withDatabase(creatingFile: false) { database throws(SearchError) in
-                try database.transaction { () throws(SearchError) in
-                    try DocumentTable.removeAll(matching: filter, from: database)
+            do throws(SearchError) {
+                try withDatabase(creatingFile: false) { database throws(SearchError) in
+                    try database.transaction { () throws(SearchError) in
+                        try DocumentTable.removeAll(matching: filter, from: database)
+                    }
                 }
+            } catch {
+                log.error("Couldn't remove the documents a filter covers: \(error)")
+                throw error
             }
+            log.info("Removed the documents a filter covers")
             return
         }
         do throws(SearchError) {
@@ -150,15 +169,23 @@ public actor SearchIndex {
             case .deviceLocked:
                 // Emptied through SQLite, the file stays usable by other processes that have it open. Locked, none can
                 // read or write it, and the system still lets it be deleted.
+                log.notice("Deleting the search index's file in place of emptying it: the device is locked")
                 connection = nil
-                try file.remove()
+                do throws(SearchError) {
+                    try file.remove()
+                } catch {
+                    log.error("Couldn't delete the search index's file: \(error)")
+                    throw error
+                }
             case .unreadableIndex:
                 // It's been replaced with an empty index already.
-                return
+                break
             default:
+                log.error("Couldn't remove every document: \(error)")
                 throw error
             }
         }
+        log.info("Removed every document")
     }
 
     /// Adds the index's step to the app's data wipe: it removes every document, as ``removeAll(matching:)`` does,
@@ -200,21 +227,41 @@ public actor SearchIndex {
         offset: Int = 0
     ) throws(SearchError) -> [SearchResult] {
         let terms = SearchTerms(parsing: query.text)
-        guard !terms.isEmpty, limit > 0, !query.filter.coversNothing else { return [] }
-        let results = try withDatabase(creatingFile: false) { database throws(SearchError) in
-            try database.stoppingWhenCancelled { () throws(SearchError) in
-                try DocumentTable.results(for: query, terms: terms, limit: limit, offset: offset, in: database)
-            }
+        guard !terms.isEmpty, limit > 0, !query.filter.coversNothing else {
+            log.debug("Found nothing without searching: the query, the limit or the filter leaves nothing to find")
+            return []
         }
+        let results: [SearchResult]?
+        do throws(SearchError) {
+            results = try withDatabase(creatingFile: false) { database throws(SearchError) in
+                try database.stoppingWhenCancelled { () throws(SearchError) in
+                    try DocumentTable.results(for: query, terms: terms, limit: limit, offset: offset, in: database)
+                }
+            }
+        } catch .cancelled {
+            log.debug("A search was cancelled")
+            throw .cancelled
+        } catch {
+            log.error("Couldn't search: \(error)")
+            throw error
+        }
+        log.info("Found \(results?.count ?? 0) result(s) from offset \(offset)")
         return results ?? []
     }
 
     /// How many documents a filter covers; every document the index holds by default.
     public func count(matching filter: SearchFilter = .all) throws(SearchError) -> Int {
         guard !filter.coversNothing else { return 0 }
-        let count = try withDatabase(creatingFile: false) { database throws(SearchError) in
-            try DocumentTable.count(matching: filter, in: database)
+        let count: Int?
+        do throws(SearchError) {
+            count = try withDatabase(creatingFile: false) { database throws(SearchError) in
+                try DocumentTable.count(matching: filter, in: database)
+            }
+        } catch {
+            log.error("Couldn't count documents: \(error)")
+            throw error
         }
+        log.debug("Counted \(count ?? 0) document(s)")
         return count ?? 0
     }
 
@@ -266,8 +313,12 @@ public actor SearchIndex {
             closeMovedFile()
         }
         if current == nil {
-            guard creatingFile else { return nil }
+            guard creatingFile else {
+                log.debug("The search index has no file yet")
+                return nil
+            }
             try file.create()
+            log.info("Created a search index file")
         }
         let opened = try file.open()
         if let rebuild = try IndexSchema.prepare(opened) {
@@ -279,6 +330,7 @@ public actor SearchIndex {
             }
         }
         connection = Connection(database: opened, file: try file.identity())
+        log.debug("Opened the search index")
         return opened
     }
 
