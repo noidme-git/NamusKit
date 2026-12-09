@@ -25,7 +25,7 @@ struct PriceTextTests {
         ShownCase(amount: "5", currency: "USD", locale: unitedStates, shown: "$5"),
         ShownCase(amount: "1250000", currency: "USD", locale: unitedStates, shown: "$1,250,000"),
         ShownCase(amount: "-50", currency: "INR", locale: india, shown: "-₹50"),
-        ShownCase(amount: "1.5", currency: "KWD", locale: unitedStates, shown: "KWD 1.500")
+        ShownCase(amount: "1.5", currency: "KWD", locale: unitedStates, shown: "KWD\u{A0}1.500")
     ])
     func shown(testCase: ShownCase) throws {
         let price = Price(amount: try #require(Decimal(string: testCase.amount)), currencyCode: testCase.currency)
@@ -39,7 +39,7 @@ struct PriceTextTests {
         ShownCase(amount: "12.345", currency: "INR", locale: india, shown: "₹12.345"),
         ShownCase(amount: "0.125", currency: "USD", locale: unitedStates, shown: "$0.125"),
         ShownCase(amount: "499.5", currency: "JPY", locale: unitedStates, shown: "¥499.5"),
-        ShownCase(amount: "1.2345", currency: "KWD", locale: unitedStates, shown: "KWD 1.2345")
+        ShownCase(amount: "1.2345", currency: "KWD", locale: unitedStates, shown: "KWD\u{A0}1.2345")
     ])
     func neverRounded(testCase: ShownCase) throws {
         try shown(testCase: testCase)

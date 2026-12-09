@@ -51,7 +51,7 @@ public struct TimestampText: View {
                 )))
             }
         case .date:
-            TimelineView(TimestampFormat.NewYearSchedule(calendar: calendar, timeZone: timeZone)) { context in
+            TimelineView(NewYearSchedule(calendar: calendar, timeZone: timeZone)) { context in
                 spoken(Text(date, format: TimestampFormat.dateStyle(
                     for: date,
                     now: context.date,
@@ -114,35 +114,35 @@ enum TimestampFormat {
         zoned.timeZone = timeZone
         return zoned
     }
+}
 
-    /// When a date's text updates: now, then as each new year starts in the calendar's time zone, when a date from
-    /// the year that ended starts to show its year.
-    struct NewYearSchedule: TimelineSchedule {
-        /// The calendar years are counted in, in the time zone the date is shown in.
+/// When a date's text updates: now, then as each new year starts in the calendar's time zone, when a date from
+/// the year that ended starts to show its year.
+struct NewYearSchedule: TimelineSchedule {
+    /// The calendar years are counted in, in the time zone the date is shown in.
+    let calendar: Calendar
+
+    /// The schedule of years in `calendar`, counted in `timeZone`.
+    init(calendar: Calendar, timeZone: TimeZone) {
+        self.calendar = TimestampFormat.zoned(calendar, in: timeZone)
+    }
+
+    /// The dates from `startDate`.
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
+        Entries(upcoming: startDate, calendar: calendar)
+    }
+
+    /// A start, then the start of each year after it.
+    struct Entries: Sequence, IteratorProtocol {
+        /// The date the next call returns.
+        var upcoming: Date?
+        /// The calendar years are counted in.
         let calendar: Calendar
 
-        /// The schedule of years in `calendar`, counted in `timeZone`.
-        init(calendar: Calendar, timeZone: TimeZone) {
-            self.calendar = TimestampFormat.zoned(calendar, in: timeZone)
-        }
-
-        /// The dates from `startDate`.
-        func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-            Entries(upcoming: startDate, calendar: calendar)
-        }
-
-        /// A start, then the start of each year after it.
-        struct Entries: Sequence, IteratorProtocol {
-            /// The date the next call returns.
-            var upcoming: Date?
-            /// The calendar years are counted in.
-            let calendar: Calendar
-
-            mutating func next() -> Date? {
-                guard let date = upcoming else { return nil }
-                upcoming = calendar.dateInterval(of: .year, for: date)?.end
-                return date
-            }
+        mutating func next() -> Date? {
+            guard let date = upcoming else { return nil }
+            upcoming = calendar.dateInterval(of: .year, for: date)?.end
+            return date
         }
     }
 }

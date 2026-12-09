@@ -76,7 +76,7 @@ struct TimestampTextTests {
     @Test("A date updates now, then only as each new year starts where it's shown")
     func newYears() throws {
         let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
-        let schedule = TimestampFormat.NewYearSchedule(calendar: Self.calendar, timeZone: kolkata)
+        let schedule = NewYearSchedule(calendar: Self.calendar, timeZone: kolkata)
         let dates = Array(schedule.entries(from: Self.now, mode: .normal).prefix(3))
         // 1 January 2027 and 2028 at midnight in India: 18:30 UTC the day before.
         #expect(dates == [
@@ -94,12 +94,13 @@ struct TimestampTextTests {
     @Test("A time of day is on the locale's clock")
     func time() {
         let style = TimestampFormat.timeStyle(calendar: Self.calendar, timeZone: Self.utc)
-        #expect(Self.now.formatted(style.locale(Self.unitedStates)) == "12:53 AM")
+        // A 12-hour clock puts a narrow no-break space before AM and PM.
+        #expect(Self.now.formatted(style.locale(Self.unitedStates)) == "12:53\u{202F}AM")
     }
 
     @Test("VoiceOver hears the weekday, the full date and the time", arguments: [
-        (india, "Monday, 30 November 2026 at 12:53 AM"),
-        (unitedStates, "Monday, November 30, 2026 at 12:53 AM")
+        (india, "Monday, 30 November 2026 at 12:53\u{202F}AM"),
+        (unitedStates, "Monday, November 30, 2026 at 12:53\u{202F}AM")
     ])
     func spoken(locale: Locale, words: String) {
         let style = TimestampFormat.spokenStyle(calendar: Self.calendar, timeZone: Self.utc)
