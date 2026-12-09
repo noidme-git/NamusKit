@@ -1,0 +1,49 @@
+/// Where the device's location comes from: the person's permission, the location as it changes, and the regions the
+/// system watches for the app.
+///
+/// ``SystemLocationSource`` is the device's, through Core Location; ``ScriptedLocationSource`` stands in for it in tests
+/// and previews, where the test decides where the device is. Apps use a source through the kit's services, a
+/// ``Locator``, a ``LocationShare`` and a ``GeofenceMonitor``, which add timeouts, throttling, debouncing and logs, and
+/// rarely call it directly.
+///
+/// Each method does one thing, as the system does it. Every stream is the caller's own: the work behind it, such as
+/// following the device's location, runs while the stream is iterated and stops when the iterating task ends.
+public protocol LocationSource: Sendable {
+    /// What the person lets the app know now.
+    var permission: LocationPermission { get async }
+
+    /// Asks the person to let the app have their location for `scope`, if the system can still ask, and returns
+    /// what they allow then.
+    ///
+    /// The system asks only once for each scope. When it can't ask, because the person has answered already, this
+    /// returns the present permission at once. Asking for ``LocationPermission/Scope/always`` while the app has
+    /// while-in-use access shows the prompt, but the system reports the answer only if it changes the permission: so
+    /// this returns the present permission at once, and a change arrives through ``permissionUpdates()``.
+    func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission
+
+    /// The present permission, and then each change the person makes, until the iterating task ends.
+    func permissionUpdates() -> AsyncStream<LocationPermission>
+
+    /// The device's location as it changes, with each change of permission and each time the location becomes
+    /// unavailable, while the stream is iterated.
+    ///
+    /// The device follows its location only while at least one of these streams is being iterated. The first
+    /// location may be one the system kept from earlier, so check its date. The stream ends when the system stops
+    /// giving locations for good.
+    func locationUpdates() -> AsyncStream<LocationUpdate>
+
+    /// Has the system watch `region` under `identifier`, replacing any region watched under it, and report through
+    /// ``regionUpdates()`` whether the device is inside. The system keeps watching while the app isn't running, and,
+    /// with always access, wakes it when the device crosses the region's edge.
+    func startMonitoring(_ region: Region, identifier: String) async
+
+    /// Stops watching the region under `identifier`. Does nothing when none is watched under it.
+    func stopMonitoring(_ identifier: String) async
+
+    /// The identifiers of the regions the system is watching for this source, including any it kept watching from an
+    /// earlier launch.
+    var monitoredIdentifiers: Set<String> { get async }
+
+    /// Whether the device is inside each watched region, as the system finds out, until the iterating task ends.
+    func regionUpdates() -> AsyncStream<RegionUpdate>
+}
