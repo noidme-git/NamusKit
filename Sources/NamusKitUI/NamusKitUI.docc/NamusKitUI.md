@@ -135,13 +135,16 @@ equal brands have), so a root that updates often hands down equal values and not
 
 - ``Theme/Surfaces``
 - ``Theme/SurfaceMaterial``
+- ``Theme/MaterialThickness``
 - ``Theme/Corners``
+- ``Theme/ControlShape``
 - ``Theme/Borders``
 - ``Theme/BorderWidth``
 - ``Theme/Elevation``
 - ``Theme/Density``
 - ``Theme/MotionStyle``
 - ``Theme/Haptics``
+- ``Theme/HapticEvent``
 
 ### Surfaces
 
