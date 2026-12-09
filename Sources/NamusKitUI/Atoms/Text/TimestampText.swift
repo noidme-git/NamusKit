@@ -12,6 +12,9 @@ import SwiftUI
 /// TimestampText(message.sentAt)                  // 2 hr. ago
 /// TimestampText(order.deliveredAt, style: .date) // 4 Dec
 /// ```
+///
+/// - Made of: `Text` formatting the date, in a text role.
+/// - Used by: an app's rows, messages and orders.
 public struct TimestampText: View {
     /// How a timestamp is written.
     public enum Style: Sendable, Hashable, CaseIterable {

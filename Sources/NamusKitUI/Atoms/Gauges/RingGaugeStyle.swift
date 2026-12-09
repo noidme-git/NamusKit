@@ -25,6 +25,10 @@ import SwiftUI
 /// "100 percent" only when it's full. It doesn't read the current value's label, so give one that says the same
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
+///
+/// - Made of: a ring filled to the value in the track's colours, the value's label inside, and the label below in a
+///   text role.
+/// - Used by: an app's scores and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
 

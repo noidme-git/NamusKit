@@ -22,6 +22,9 @@ import SwiftUI
 ///
 /// VoiceOver skips it: give the row it marks the `.isSelected` trait while it's selected. It writes nothing to the
 /// log; the row people tap writes the choice.
+///
+/// - Made of: an SF Symbol for its state, in the accent's or the palette's colour for marks.
+/// - Used by: an app's rows that people choose.
 public struct SelectionMark: View {
     /// Whether a mark is for one choice or several.
     public enum Style: Sendable, Hashable, CaseIterable {

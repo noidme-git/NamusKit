@@ -22,6 +22,10 @@ import SwiftUI
 ///
 /// The row draws no surface of its own, so it takes the look of what it sits in: a `List`'s rows, or a section of
 /// rows that the section draws on `.surface(.card)`.
+///
+/// - Made of: the title and subtitle in text roles, with the caller's leading and trailing content, such as an
+///   ``Avatar`` and a ``Badge``.
+/// - Used by: an app's lists and settings.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?

@@ -18,6 +18,9 @@ import SwiftUI
 ///
 /// The views keep their order, so VoiceOver reads them as they're written, line by line. It writes nothing to the
 /// log.
+///
+/// - Made of: a SwiftUI `Layout`, spaced by the theme's spacing; the views are the caller's.
+/// - Used by: an app's chips, tags, swatches and filters.
 public struct FlowStack<Content: View>: View {
     private let alignment: HorizontalAlignment
     private let spacing: KeyPath<Spacing, CGFloat>

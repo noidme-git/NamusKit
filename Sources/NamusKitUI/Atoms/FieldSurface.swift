@@ -21,6 +21,9 @@ extension View {
     /// that turns valid again at debug. Never what's typed in it.
     ///
     /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log.
+    ///
+    /// - Made of: the kit's field layout: padding, a row's height and the field surface, with its edge's motion.
+    /// - Used by: an app's text fields, secure fields and editors.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
     }

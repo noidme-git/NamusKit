@@ -11,6 +11,14 @@ import SwiftUI
 /// Icon(systemImage: "play.fill", coloring: .inherited)                    // the colour of what it sits on
 ///     .surface(.overlayOnMedia)
 /// ```
+///
+/// It only draws, and writes nothing to the log.
+///
+/// Don't make it a button: an action is an ``IconButton``, which names itself to VoiceOver.
+///
+/// - Made of: an SF Symbol in one of the palette's colours, sized to a text style.
+/// - Used by: ``Chip``, ``SymbolToggleStyle``, ``Banner``, ``EmptyState``, `concealed(_:label:)`, and an app's rows and
+///   marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {

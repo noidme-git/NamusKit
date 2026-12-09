@@ -28,6 +28,9 @@ public enum Motion: Sendable, Hashable, CaseIterable {
 extension View {
     /// Animates changes to `value` with `motion`, as the theme moves it, or with a short ease while Reduce Motion is
     /// on.
+    ///
+    /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
+    /// - Used by: `concealed(_:label:)`, and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
         modifier(MotionModifier(motion: motion, value: value))
     }

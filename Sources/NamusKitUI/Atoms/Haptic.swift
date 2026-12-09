@@ -11,6 +11,9 @@ extension View {
     /// Button("Add to List") { list.add(item) }
     ///     .haptic(.success, trigger: list.count)
     /// ```
+    ///
+    /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
+    /// - Used by: ``ChipToggleStyle``, ``SymbolToggleStyle``, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
         modifier(HapticModifier(event: event, trigger: trigger))
     }

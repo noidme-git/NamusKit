@@ -20,6 +20,9 @@ import SwiftUI
 /// "100 percent" only when it's full. It doesn't read the current value's label, so give one that says the same
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
+///
+/// - Made of: the gauge's labels in text looks, over the kit's filled track.
+/// - Used by: an app's histograms, claimed deals and profile completeness.
 public struct CapacityGaugeStyle: GaugeStyle {
     private let tone: Tone
 

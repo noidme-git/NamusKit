@@ -22,6 +22,10 @@ import SwiftUI
 ///
 /// VoiceOver skips it: the view that lays the steps out reads each, such as "Step 2 of 4, Address, current". It
 /// writes nothing to the log; that view writes the change of step.
+///
+/// - Made of: a shape in the theme's small-control corners, filled or ringed in the palette's colours, with a number or
+///   a symbol.
+/// - Used by: an app's step bars and timelines, with ``StepConnector``.
 public struct StepMarker: View {
     private let status: ProgressStep.Status
     private let number: Int?

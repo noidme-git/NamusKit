@@ -18,6 +18,9 @@ extension View {
     /// Each view writes on a copy of `log` under a category of its own, such as "ui.chip", at the levels `Log`
     /// describes, and never writes the words, symbols or other text the app gave it. Apply the modifier again where a
     /// part of the app writes to another log, such as one with a lower minimum level. See <doc:Logging>.
+    ///
+    /// - Made of: an environment value holding the log behind one reference.
+    /// - Used by: every kit view that writes to the log.
     public func log(_ log: Log) -> some View {
         modifier(LogModifier(log: log))
     }

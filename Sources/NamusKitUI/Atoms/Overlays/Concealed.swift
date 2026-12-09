@@ -27,6 +27,9 @@ extension View {
     /// It writes to the log under "ui.concealed", at debug, each time the view is hidden or shown again; never the
     /// label.
     ///
+    /// - Made of: a blur, an ``Icon`` of a lock and the app's label on the theme's floating-control surface.
+    /// - Used by: an app's photos and details shared only once allowed.
+    ///
     /// - Parameters:
     ///   - isConcealed: Whether the view is hidden.
     ///   - label: What shows over the hidden view, and what VoiceOver reads for it, such as when it will show.

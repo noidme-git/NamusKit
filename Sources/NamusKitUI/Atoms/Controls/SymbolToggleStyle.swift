@@ -23,6 +23,9 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.symbol-toggle": each tap at info, and each change of its value, by a person or by
 /// the app, at debug. Never its label or its symbol.
+///
+/// - Made of: a `Button` labelled by an ``Icon``, filled while on, with the theme's selection haptic.
+/// - Used by: an app's wishlists, bookmarks and shortlists.
 public struct SymbolToggleStyle: ToggleStyle {
     private let systemImage: String
     private let tone: Tone

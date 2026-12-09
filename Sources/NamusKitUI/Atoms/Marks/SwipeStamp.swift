@@ -19,6 +19,9 @@ import SwiftUI
 ///
 /// VoiceOver skips it: the card names its actions, such as "Like" and "Pass", in place of the gesture. It writes
 /// nothing to the log; the card writes the swipe.
+///
+/// - Made of: the app's words on the theme's floating surface, faded in with the drag's progress.
+/// - Used by: an app's swiped cards.
 public struct SwipeStamp: View {
     private let title: Text
     private let tone: Tone

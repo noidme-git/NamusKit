@@ -24,6 +24,9 @@ import SwiftUI
 /// colour, as the kit's other buttons' do. VoiceOver reads it as one button, by its content. Like the system's
 /// buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`. It writes nothing to
 /// the log: the card's action writes what it does.
+///
+/// - Made of: the theme's card surface, raised under a pointer, with the kit's press response.
+/// - Used by: an app's cards that open something.
 public struct CardSurfaceButtonStyle: ButtonStyle {
     /// Creates the style.
     public init() {}

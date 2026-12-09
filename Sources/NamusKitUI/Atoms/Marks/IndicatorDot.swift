@@ -13,6 +13,9 @@ import SwiftUI
 ///
 /// VoiceOver skips it: the view it marks says what it means, such as "Page 2 of 5" or "Online". It writes nothing to
 /// the log; that view writes the change.
+///
+/// - Made of: a circle in the palette's colours, sized by its own metrics.
+/// - Used by: an app's page indicators and status marks.
 public struct IndicatorDot: View {
     /// How large a dot is, at the default text size.
     public enum Size: Sendable, Hashable, CaseIterable {

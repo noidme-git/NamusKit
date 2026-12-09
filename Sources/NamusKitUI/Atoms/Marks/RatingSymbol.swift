@@ -15,6 +15,9 @@ import SwiftUI
 ///
 /// VoiceOver skips it: the view that shows the rating reads the whole of it, such as "Rated 4.3 out of 5". It writes
 /// nothing to the log, since it only draws the share it's given.
+///
+/// - Made of: an SF Symbol drawn empty, and filled over it to its share, in the palette's colours.
+/// - Used by: an app's ratings, a row of them per rating.
 public struct RatingSymbol: View {
     /// How large a rating symbol is.
     public enum Size: Sendable, Hashable, CaseIterable {

@@ -19,6 +19,10 @@ import SwiftUI
 /// The app decides what is verified; the badge only shows it. Each tap to explain is written to the log at info,
 /// under "ui.verification-badge", with the kind: the kit's name for its own kinds, and only "custom" and the redacted
 /// identifier for the app's.
+///
+/// - Made of: the kind's SF Symbol in the accent's text colour, its words in the caption style, and a `Button` when it
+///   explains.
+/// - Used by: an app's profiles, reviews and sellers.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool

@@ -24,6 +24,9 @@ extension View {
     /// A surface only draws, and writes nothing to the log. An input people type into takes
     /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
     ///
+    /// - Made of: the material, fill, edge and height the theme gives the role.
+    /// - Used by: every component with a background: chips, fields, buttons, banners, cards.
+    ///
     /// - Parameters:
     ///   - role: What the surface is for.
     ///   - isSelected: Whether the surface is selected: it takes the accent's colours, and an accent edge where the

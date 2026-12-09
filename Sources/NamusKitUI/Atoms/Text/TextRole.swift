@@ -60,6 +60,9 @@ extension View {
     /// ```swift
     /// Text("Delivered by Friday").textRole(.secondary)
     /// ```
+    ///
+    /// - Made of: the theme's font for the role's text style and the palette's text colour for it.
+    /// - Used by: the kit's text atoms, ``ListRow``, and an app's own text.
     public func textRole(_ role: TextRole) -> some View {
         textLook(role.look)
     }

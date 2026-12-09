@@ -29,6 +29,9 @@ extension View {
     ///
     /// The theme writes to the log under "ui.theme", at notice, when it's installed and when it changes: its
     /// density, motion and haptics. Give the log outside this modifier, with `.log(_:)`, for these to be written.
+    ///
+    /// - Made of: the environment's theme, tint, font design and body font.
+    /// - Used by: every kit view, through `\.resolvedTheme`.
     public func theme(_ theme: Theme) -> some View {
         modifier(ThemeModifier(theme: theme))
     }

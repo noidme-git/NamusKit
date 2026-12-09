@@ -29,6 +29,9 @@ extension View {
     ///
     /// The scrim is decoration: it takes no taps, and VoiceOver reads only the words. It writes nothing to the log.
     ///
+    /// - Made of: a gradient behind the view, dark enough for white text at the theme's text contrast.
+    /// - Used by: an app's words over photos.
+    ///
     /// - Parameter edge: The picture's edge the words sit along, where the scrim is darkest.
     public func legibilityScrim(edge: VerticalEdge) -> some View {
         modifier(LegibilityScrimModifier(edge: edge))

@@ -23,6 +23,9 @@ import SwiftUI
 ///
 /// VoiceOver skips a block of its own. It writes nothing to the log: the view that loads the content writes its
 /// loads.
+///
+/// - Made of: a shape in the palette's fill and the theme's corners.
+/// - Used by: `skeleton(_:)` containers, in an app's loading rows and cards.
 public struct SkeletonBlock: View {
     /// The shape of a block.
     public enum Kind: Sendable, Hashable, CaseIterable {
@@ -147,6 +150,9 @@ extension View {
     /// ```
     ///
     /// It writes nothing to the log: the view that loads the content writes its loads.
+    ///
+    /// - Made of: SwiftUI's placeholder redaction, the theme's pulse, and one "Loading" element for VoiceOver.
+    /// - Used by: an app's rows and cards while their content loads.
     public func skeleton(_ isLoading: Bool) -> some View {
         modifier(SkeletonModifier(isLoading: isLoading))
     }

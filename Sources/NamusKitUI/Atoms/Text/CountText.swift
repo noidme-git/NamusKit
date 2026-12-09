@@ -16,6 +16,9 @@ import SwiftUI
 /// CountText(1_204, notation: .compact, isParenthesized: true) // (1.2K)
 /// CountText(bids) { count in Text("bids \(count)") }          // 14 bids
 /// ```
+///
+/// - Made of: `Text` formatting the count, with the app's noun after it.
+/// - Used by: a ``Chip``'s accessory, and an app's ratings, bids and results.
 public struct CountText: View {
     /// How a count's number is written.
     public enum Notation: Sendable, Hashable, CaseIterable {
