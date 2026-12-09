@@ -1,9 +1,9 @@
 /// What a person chose in a set of ``FilterFacet``s: the filters applied to results, or their partner preferences.
 ///
 /// The selection keeps only choices that fit their facet, so the app can run its query on it as it is: an option the
-/// facet doesn't have is dropped, a range is kept inside its bounds, a rating on its scale, and a choice that changes
-/// nothing (no options, the whole range, a toggle off) leaves the facet unfiltered. Facets are told apart by their
-/// identifiers.
+/// facet doesn't have is dropped, a range is kept inside its bounds, a rating on its scale, and a choice that narrows
+/// nothing (no options, or the whole range) leaves the facet unfiltered, as does a toggle turned off. Facets are told
+/// apart by their identifiers.
 ///
 /// ```swift
 /// var selection = FilterSelection()
@@ -20,7 +20,7 @@ public struct FilterSelection: Sendable, Hashable {
         /// The span chosen, in a range facet.
         case range(ClosedRange<Double>)
         /// A toggle facet, turned on.
-        case on
+        case toggledOn
         /// The least rating chosen, in a rating facet.
         case minimumRating(Int)
     }
@@ -105,8 +105,8 @@ extension FilterFacet {
             let lower = min(max(span.lowerBound, bounds.lowerBound), bounds.upperBound)
             let upper = max(min(span.upperBound, bounds.upperBound), lower)
             return lower == bounds.lowerBound && upper == bounds.upperBound ? nil : .range(lower...upper)
-        case (.toggle, .on):
-            return .on
+        case (.toggle, .toggledOn):
+            return .toggledOn
         case let (.minimumRating(maximum), .minimumRating(rating)):
             return rating < 1 ? nil : .minimumRating(min(rating, max(maximum, 1)))
         default:
