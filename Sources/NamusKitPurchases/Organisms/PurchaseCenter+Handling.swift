@@ -1,7 +1,8 @@
 import NamusKitCore
 
-// How a verified purchase reaches the app: each report goes to `handle` as an event, then is finished, once per state
-// of the purchase while the center lives, and the reports of one purchase one at a time.
+// How a verified purchase reaches the app: each report goes to `handle` as an event, then is finished, once per change
+// of the purchase while the center lives, in the order the marketplace signed them, and the reports of one purchase
+// one at a time.
 extension PurchaseCenter {
     // MARK: Handling purchases
 
@@ -30,10 +31,10 @@ extension PurchaseCenter {
     }
 
     /// Sends a verified purchase's event to `handle`, then finishes it. A purchase being handled now waits for that
-    /// to end, and tries again when it ended unhandled; one whose state was already handled is skipped, so a refund
-    /// and its reversal each go once.
+    /// to end, and tries again when it ended unhandled. A report in the state handled last, or signed before the
+    /// report handled last, is skipped, so a refund and its reversal each go once, and an earlier copy of a purchase
+    /// never undoes a later change.
     func handleAndFinish(_ purchase: Purchase) async {
-        let isRevocation = purchase.revocationDate != nil
         // An attempt that fails leaves the event for the next report, and this report may be that one: a restore
         // that arrives while `handle` is throwing must not end without its own attempt. Reports of one purchase are
         // handled one at a time, so its refund never overtakes its purchase.
@@ -41,13 +42,18 @@ extension PurchaseCenter {
             log.debug("Purchase \(redacted: purchase.id) is being handled already: waiting for that")
             await running.value
         }
-        let lastHandled = handledRevocations[purchase.id]
-        guard lastHandled != isRevocation else {
+        switch handled.verdict(on: purchase) {
+        case .outdated:
+            log.debug("Purchase \(redacted: purchase.id) was reported before the report handled last: skipped")
+            return
+        case .alreadyHandled:
+            handled.record(purchase)
             log.debug("Purchase \(redacted: purchase.id) was handled already: skipped")
             return
-        }
-        if lastHandled == true {
-            log.info("The refund of purchase \(redacted: purchase.id) was reversed")
+        case .handle(let reversesRefund):
+            if reversesRefund {
+                log.info("The refund of purchase \(redacted: purchase.id) was reversed")
+            }
         }
         // A task of its own, so a second report of the purchase can wait for it, and a caller's cancellation can't
         // stop it between handling and finishing.
@@ -72,7 +78,7 @@ extension PurchaseCenter {
             log.debug("Purchase \(redacted: purchase.id) was upgraded: nothing to handle")
         }
         await marketplace.finish(purchase)
-        handledRevocations[purchase.id] = purchase.revocationDate != nil
+        handled.record(purchase)
         log.info("Finished purchase \(redacted: purchase.id)")
     }
 }

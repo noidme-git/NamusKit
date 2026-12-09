@@ -260,6 +260,7 @@ enum Sample {
         _ id: UInt64,
         of product: MarketplaceProduct = lifetime,
         purchasedAt purchaseDate: Date = start,
+        signedAt signedDate: Date? = nil,
         expiresAt expirationDate: Date? = nil,
         revokedAt revocationDate: Date? = nil,
         isUpgraded: Bool = false,
@@ -271,6 +272,7 @@ enum Sample {
             productID: product.id,
             productKind: product.kind,
             purchaseDate: purchaseDate,
+            signedDate: signedDate,
             expirationDate: expirationDate,
             revocationDate: revocationDate,
             isUpgraded: isUpgraded,
@@ -279,101 +281,6 @@ enum Sample {
             subscriptionGroupID: product.subscription?.groupID
         )
     }
-}
-
-/// A marketplace that returns products in the reverse of the order asked for, as one that ignores the order might.
-struct ReversingMarketplace: Marketplace {
-    let base: InMemoryMarketplace
-
-    init(_ base: InMemoryMarketplace) {
-        self.base = base
-    }
-
-    var canMakePayments: Bool {
-        get async { await base.canMakePayments }
-    }
-
-    func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
-        Array(try await base.products(for: ids).reversed())
-    }
-
-    func purchase(_ productID: String, options: PurchaseOptions) async throws(PurchaseError) -> PurchaseResponse {
-        try await base.purchase(productID, options: options)
-    }
-
-    func updates() async -> AsyncStream<Verification<Purchase>> { await base.updates() }
-
-    func currentEntitlements() async -> [Verification<Purchase>] { await base.currentEntitlements() }
-
-    func unfinishedPurchases() async -> [Verification<Purchase>] { await base.unfinishedPurchases() }
-
-    func finish(_ purchase: Purchase) async { await base.finish(purchase) }
-
-    func sync() async throws(PurchaseError) { try await base.sync() }
-
-    func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
-        try await base.subscriptions(inGroup: groupID)
-    }
-
-    func requestRefund(for purchase: Purchase) async throws(PurchaseError) -> RefundRequestOutcome {
-        try await base.requestRefund(for: purchase)
-    }
-
-    func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
-
-    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront> { await base.storefrontUpdates() }
-}
-
-/// A marketplace that counts how often it was asked for the unfinished purchases, so a test knows when a restore
-/// has moved on to handling them.
-struct UnfinishedReadCountingMarketplace: Marketplace {
-    let base: InMemoryMarketplace
-    private let reads = Counter()
-
-    init(_ base: InMemoryMarketplace) {
-        self.base = base
-    }
-
-    /// How many times ``unfinishedPurchases()`` was called.
-    var unfinishedReadCount: Int { reads.value }
-
-    var canMakePayments: Bool {
-        get async { await base.canMakePayments }
-    }
-
-    func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
-        try await base.products(for: ids)
-    }
-
-    func purchase(_ productID: String, options: PurchaseOptions) async throws(PurchaseError) -> PurchaseResponse {
-        try await base.purchase(productID, options: options)
-    }
-
-    func updates() async -> AsyncStream<Verification<Purchase>> { await base.updates() }
-
-    func currentEntitlements() async -> [Verification<Purchase>] { await base.currentEntitlements() }
-
-    func unfinishedPurchases() async -> [Verification<Purchase>] {
-        let unfinished = await base.unfinishedPurchases()
-        reads.increment()
-        return unfinished
-    }
-
-    func finish(_ purchase: Purchase) async { await base.finish(purchase) }
-
-    func sync() async throws(PurchaseError) { try await base.sync() }
-
-    func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
-        try await base.subscriptions(inGroup: groupID)
-    }
-
-    func requestRefund(for purchase: Purchase) async throws(PurchaseError) -> RefundRequestOutcome {
-        try await base.requestRefund(for: purchase)
-    }
-
-    func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
-
-    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront> { await base.storefrontUpdates() }
 }
 
 /// A count that tasks can raise safely at once.

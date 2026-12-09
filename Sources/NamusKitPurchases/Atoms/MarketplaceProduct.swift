@@ -77,8 +77,9 @@ public struct SubscriptionTerms: Sendable, Hashable {
     public var groupID: String
     /// How long each paid period lasts.
     public var period: BillingPeriod
-    /// The offer a new subscriber gets, such as a free week; nil when there's none. The marketplace applies it by
-    /// itself to a person who's eligible.
+    /// The offer a new subscriber gets, such as a free week, whose ``SubscriptionOffer/kind`` is
+    /// ``SubscriptionOffer/Kind/introductory``; nil when there's none. The marketplace applies it by itself to a
+    /// person who's eligible.
     public var introductoryOffer: SubscriptionOffer?
     /// Whether this person can still take the introductory offer: a person takes one per subscription group. Load
     /// the products again after a purchase, as it may have changed.
@@ -150,6 +151,17 @@ public struct BillingPeriod: Sendable, Hashable {
 /// An offer that changes a subscription's price for its first periods: the introductory offer a new subscriber gets,
 /// a promotional offer the app presents, or a win-back offer for someone whose subscription lapsed.
 public struct SubscriptionOffer: Sendable, Hashable {
+    /// How an offer reaches the person. Offer codes aren't listed with a product: the person redeems them, and a
+    /// purchase made with one says so in its ``Purchase/offer``.
+    public enum Kind: Sendable, Hashable, CaseIterable {
+        /// The offer a new subscriber gets, which the marketplace applies by itself.
+        case introductory
+        /// An offer the app presents, signed for the person by the app's server.
+        case promotional
+        /// An offer to win back someone whose subscription lapsed.
+        case winBack
+    }
+
     /// How the subscriber pays during the offer.
     public enum PaymentMode: Sendable, Hashable, CaseIterable {
         /// Nothing, for the offer's periods.
@@ -162,9 +174,8 @@ public struct SubscriptionOffer: Sendable, Hashable {
 
     /// The offer's identifier, as set up in the marketplace; nil for an introductory offer, which has none.
     public var id: String?
-    /// How the offer reaches the person: ``Purchase/OfferKind/introductory``, ``Purchase/OfferKind/promotional`` or
-    /// ``Purchase/OfferKind/winBack``.
-    public var kind: Purchase.OfferKind
+    /// How the offer reaches the person.
+    public var kind: Kind
     /// The offer's price, formatted for the storefront.
     public var displayPrice: String
     /// The offer's price as a number, in the storefront's currency.
@@ -180,7 +191,7 @@ public struct SubscriptionOffer: Sendable, Hashable {
     ///
     /// - Parameters:
     ///   - id: The offer's identifier; nil for an introductory offer.
-    ///   - kind: How the offer reaches the person.
+    ///   - kind: How the offer reaches the person, which decides the list of ``SubscriptionTerms`` it belongs in.
     ///   - displayPrice: The offer's price, formatted for the storefront.
     ///   - price: The offer's price as a number.
     ///   - period: How long each of the offer's periods lasts.
@@ -188,7 +199,7 @@ public struct SubscriptionOffer: Sendable, Hashable {
     ///   - paymentMode: How the subscriber pays during the offer.
     public init(
         id: String? = nil,
-        kind: Purchase.OfferKind = .introductory,
+        kind: Kind,
         displayPrice: String,
         price: Decimal,
         period: BillingPeriod,
@@ -206,8 +217,13 @@ public struct SubscriptionOffer: Sendable, Hashable {
 }
 
 extension MarketplaceProduct {
-    /// Whether the product is an auto-renewable subscription, which moves within its group.
-    var isAutoRenewable: Bool { kind == .autoRenewableSubscription }
+    /// Whether buying this product, answered with `purchase`, is a move to it within its subscription group that
+    /// starts at the next renewal, such as a downgrade: the answer is then the current subscription's purchase, of
+    /// another product in the same group.
+    func isChangeAtRenewal(answeredWith purchase: Purchase) -> Bool {
+        guard kind == .autoRenewableSubscription, let groupID = subscription?.groupID else { return false }
+        return purchase.productID != id && purchase.subscriptionGroupID == groupID
+    }
 
     /// Whether the product lists the offer: a subscription's promotional or win-back offer with its identifier.
     func lists(_ offer: PurchaseOptions.Offer) -> Bool {

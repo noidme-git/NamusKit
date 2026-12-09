@@ -63,6 +63,10 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     public var productKind: ProductKind
     /// When the marketplace charged for it, or, for a renewal, when the subscription renewed.
     public var purchaseDate: Date
+    /// When the marketplace signed this report of the purchase. It signs each report anew, such as the purchase, its
+    /// refund and the refund's reversal, so a later state has a later date: ``PurchaseCenter`` skips a report signed
+    /// before one it has handled.
+    public var signedDate: Date
     /// When an auto-renewable subscription's period ends; nil for other products, including non-renewing
     /// subscriptions, whose length the app decides.
     public var expirationDate: Date?
@@ -96,6 +100,8 @@ public struct Purchase: Sendable, Hashable, Identifiable {
     ///   - productID: The product bought.
     ///   - productKind: What kind of product was bought.
     ///   - purchaseDate: When the marketplace charged for it.
+    ///   - signedDate: When the marketplace signed this report of it; `purchaseDate` when nil, which makes reports
+    ///     of the purchase differ only by their state.
     ///   - expirationDate: When a subscription period ends.
     ///   - revocationDate: When it was refunded or revoked.
     ///   - revocationPercentage: How much of it was refunded, from 0 to 100.
@@ -112,6 +118,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         productID: String,
         productKind: ProductKind,
         purchaseDate: Date,
+        signedDate: Date? = nil,
         expirationDate: Date? = nil,
         revocationDate: Date? = nil,
         revocationPercentage: Decimal? = nil,
@@ -128,6 +135,7 @@ public struct Purchase: Sendable, Hashable, Identifiable {
         self.productID = productID
         self.productKind = productKind
         self.purchaseDate = purchaseDate
+        self.signedDate = signedDate ?? purchaseDate
         self.expirationDate = expirationDate
         self.revocationDate = revocationDate
         self.revocationPercentage = revocationPercentage

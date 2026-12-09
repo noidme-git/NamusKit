@@ -3,9 +3,9 @@ import NamusKitCore
 import Testing
 @testable import NamusKitPurchases
 
-// The lines the real-world edge cases write: a reversed refund, a plan change that waits for the renewal, an offer
-// turned down, a second tap, a device clock that disagrees, and storefront changes, never with a product, purchase,
-// offer, signature or country in the clear.
+// The lines the real-world edge cases write: a reversed refund, an outdated report, a plan change that waits for the
+// renewal, an offer turned down, a second tap, a device clock that disagrees, a subscription's state changing, and
+// storefront changes, never with a product, purchase, offer, signature or country in the clear.
 
 extension LogCoverageTests {
 
@@ -23,6 +23,56 @@ extension LogCoverageTests {
 
         expectEntry(.info, "purchases", reversed)
         expectEntry(.debug, "purchases", "Handled purchase \(token(bought.id)): revoked")
+        expectNothingPersonal()
+    }
+
+    @Test func anOutdatedReportIsLoggedAsSkipped() async {
+        let marketplace = makeMarketplace()
+        let center = makeCenter(marketplace)
+        await center.start()
+        let bought = purchase(0)
+        var refunded = bought
+        refunded.revocationDate = Sample.start + 60
+        refunded.signedDate = Sample.start + 60
+
+        await marketplace.send(.verified(bought))
+        await marketplace.send(.verified(refunded))
+        await marketplace.send(.verified(bought))
+        let skipped = "Purchase \(token(bought.id)) was reported before the report handled last: skipped"
+        #expect(await eventually { sink.entries.contains { $0.message == skipped } })
+
+        expectEntry(.debug, "purchases", skipped)
+        expectNothingPersonal()
+    }
+
+    @Test func aChangeOfASubscriptionsStateIsLogged() async {
+        let current = purchase(0, of: Self.monthly, expiresAt: Sample.start + 86_400)
+        let tampered = purchase(1, of: Self.monthly, expiresAt: Sample.start + 86_400)
+        let marketplace = makeMarketplace(entitlements: [.verified(current)])
+        let center = makeCenter(marketplace)
+        await center.start()
+
+        await marketplace.setSubscriptions(
+            [
+                .unverified(GroupSubscription(state: .subscribed, latestPurchase: tampered)),
+                .verified(GroupSubscription(state: .inBillingRetry, latestPurchase: current))
+            ],
+            inGroup: "zebra.group"
+        )
+        let changed = """
+            The subscription of purchase \(token(current.id)) is now inBillingRetry: reading the entitlements again
+            """
+        #expect(await eventually { sink.entries.contains { $0.message == changed } })
+
+        expectEntry(.debug, "purchases", changed)
+        expectEntry(
+            .warning,
+            "purchases",
+            """
+            A change of the subscription of purchase \(token(tampered.id)) failed verification: reading the \
+            entitlements anyway
+            """
+        )
         expectNothingPersonal()
     }
 

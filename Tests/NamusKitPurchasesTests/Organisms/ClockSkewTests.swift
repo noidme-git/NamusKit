@@ -24,14 +24,19 @@ struct ClockSkewTests {
     }
 
     @Test func aDeviceClockSetBackNeverExtendsASubscriptionPastTheNextRead() async {
-        let deviceClock = ManualClock(Sample.start)
-        let marketplaceAhead = ManualClock(Sample.start + 40 * 86_400)
+        let deviceClock = ManualClock(Sample.start - 10 * 86_400)
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: periodEnd)
-        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: marketplaceAhead.closure)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(monthly)], now: marketplaceClock.closure)
         let center = PurchaseCenter(marketplace: marketplace, clock: deviceClock, now: deviceClock.closure)
+        // Read without starting, so no watch for the period's end reads again by itself while the test looks.
+        await center.refreshEntitlements()
+        #expect(await center.entitlements.contains(Sample.monthly.id))
 
-        await center.start()
+        marketplaceClock.advance(by: 40 * 86_400)
+        await center.refreshEntitlements()
 
+        // The device clock still says the period runs, but the marketplace no longer reports it.
+        #expect(deviceClock.date < periodEnd)
         #expect(await center.entitlements.isEmpty)
     }
 

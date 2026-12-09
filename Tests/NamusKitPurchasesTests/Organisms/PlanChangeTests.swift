@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import Testing
 @testable import NamusKitPurchases
 
@@ -96,5 +97,41 @@ struct PlanChangeTests {
         #expect(purchase.productID == Sample.yearly.id)
         #expect(await eventually { await center.entitlements.productIDs == [Sample.yearly.id] })
         #expect(recorder.deliveredIDs == [purchase.id])
+    }
+
+    @Test func anAnswerFromAnotherGroupIsNeverTakenForAChangeAtRenewal() async {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let elsewhere = MarketplaceProduct(
+            id: "other.monthly",
+            kind: .autoRenewableSubscription,
+            displayName: "Other monthly",
+            displayPrice: "$1.99",
+            price: 1.99,
+            currencyCode: "USD",
+            subscription: SubscriptionTerms(groupID: "other", period: BillingPeriod(1, .month))
+        )
+        let odd = Sample.purchase(5, of: elsewhere, expiresAt: periodEnd)
+        let base = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = WrappedMarketplace(base, purchaseAnswer: .completed(.verified(odd)))
+        let center = PurchaseCenter(
+            marketplace: marketplace,
+            log: log,
+            clock: clock,
+            now: clock.closure,
+            handle: recorder.closure
+        )
+
+        let outcome = await center.purchase(Sample.monthly)
+
+        #expect(outcome == .purchased(odd))
+        #expect(recorder.deliveredIDs == [odd.id])
+        #expect(await base.finishedPurchaseIDs == [odd.id])
+        #expect(sink.entries.contains { entry in
+            entry.level == .warning && entry.message.hasSuffix("handled as it is")
+        })
+        #expect(sink.entries.allSatisfy { entry in
+            !entry.message.contains("other.monthly") && !entry.message.contains("pro.monthly")
+        })
     }
 }

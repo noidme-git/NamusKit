@@ -1,10 +1,21 @@
 /// The readers of a value that changes, such as the entitlements or the storefront: each reads its own stream, which
-/// starts with the value now and keeps only the newest when the reader falls behind.
+/// starts with the value now, when there is one.
 ///
-/// The owner keeps it in its isolated state, and removes a reader when that reader's stream ends.
-struct Subscribers<Value: Sendable>: Sendable {
+/// A reader that falls behind gets only the newest value, unless the readers keep every value, as the readers of a
+/// marketplace's purchases must. The owner keeps it in its isolated state, and removes a reader when that reader's
+/// stream ends.
+struct Readers<Value: Sendable>: Sendable {
+    private let keepsEveryValue: Bool
     private var continuations: [Int: AsyncStream<Value>.Continuation] = [:]
     private var lastID = 0
+
+    /// Creates the readers of a value, none yet.
+    ///
+    /// - Parameter keepingEveryValue: Whether a reader that falls behind gets every value it missed, rather than
+    ///   only the newest.
+    init(keepingEveryValue: Bool = false) {
+        keepsEveryValue = keepingEveryValue
+    }
 
     /// How many readers are reading now.
     var count: Int { continuations.count }
@@ -18,7 +29,10 @@ struct Subscribers<Value: Sendable>: Sendable {
         startingWith current: Value?,
         onEnd: @escaping @Sendable (_ reader: Int) -> Void
     ) -> AsyncStream<Value> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Value.self, bufferingPolicy: .bufferingNewest(1))
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: Value.self,
+            bufferingPolicy: keepsEveryValue ? .unbounded : .bufferingNewest(1)
+        )
         lastID += 1
         let reader = lastID
         continuations[reader] = continuation

@@ -32,17 +32,20 @@ import NamusKitCore
 ///   the marketplace is told it's finished: ``PurchaseEvent/purchased(_:)`` when bought or renewed, or when the
 ///   marketplace reverses a refund, and ``PurchaseEvent/revoked(_:)`` when refunded or revoked. When `handle` throws,
 ///   the purchase stays unfinished and is handled again at the next ``start()`` or ``restore()``, or when the
-///   marketplace reports it again, even if that comes while the failing attempt is still running. Once `handle`
-///   succeeds, the same state of a purchase isn't sent again while this object lives, even when the marketplace
-///   reports it twice at once; over the app's life it can go again, as after a crash between handling and finishing
-///   it, so key what `handle` does by ``Purchase/id``.
+///   marketplace reports it again, even if that comes while the failing attempt is still running. The reports of one
+///   purchase are handled one at a time. Once `handle` succeeds, the same state of a purchase isn't sent again while
+///   this object lives, even when the marketplace reports it twice at once, and a report signed before one already
+///   handled is skipped, as ``Purchase/signedDate`` says; over the app's life an event can go again, as after a
+///   crash between handling and finishing it, so key what `handle` does by ``Purchase/id``.
 /// - **Listening starts once.** ``start()`` listens for purchases that arrive outside a call to
-///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device, and for changes of
-///   the person's storefront; calling it again does nothing until ``stop()``.
+///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device, for changes of a
+///   subscription's state, and for changes of the person's storefront; calling it again does nothing until
+///   ``stop()``.
 /// - **Entitlements come from the device.** No server is asked: ``entitlements`` are what the marketplace reported
 ///   on this device at the last read, which includes a subscription in a billing grace period, without the
-///   subscriptions whose period has ended since. While started, a subscription's end is watched, so
-///   ``entitlementUpdates()`` hears of it when it comes.
+///   subscriptions whose period has ended since. While started, a subscription's end is watched, and a change of its
+///   state the marketplace reports, such as a grace period ending, reads them again, so ``entitlementUpdates()``
+///   hears of either when it comes.
 public actor PurchaseCenter {
     let marketplace: any Marketplace
     let log: Log
@@ -54,35 +57,35 @@ public actor PurchaseCenter {
     /// Each start's number, so a start that a stop overtook while it waited doesn't start listening.
     private var startCount = 0
     private var isStarted = false
-    private var listener: Task<Void, Never>?
-    private var storefrontListener: Task<Void, Never>?
+    /// The tasks that read the marketplace's purchases, subscription changes and storefronts while started.
+    private var listeners: [Task<Void, Never>] = []
     /// Waits for the next subscription period to end, then reads the entitlements again.
     private var expiryWatch: Task<Void, Never>?
 
     /// What the marketplace reported at the last read, and when that read was.
     private var reported = Entitlements.empty
     private var readDate = Date.distantPast
-    /// The entitlements last sent to subscribers, so they hear only of changes.
+    /// The entitlements last sent to readers, so they hear only of changes.
     private var published = Entitlements.empty
     /// Each refresh's number, and the number of the latest refresh applied, so a slow read never overwrites a newer
     /// one.
     private var refreshCount = 0
     private var appliedRefresh = 0
-    private var entitlementReaders = Subscribers<Entitlements>()
+    private var entitlementReaders = Readers<Entitlements>()
 
     /// The storefront the marketplace last reported, and the readers of its changes, which
     /// `PurchaseCenter+Storefront.swift` keeps.
     var reportedStorefront: MarketplaceStorefront?
-    var storefrontReaders = Subscribers<MarketplaceStorefront>()
+    var storefrontReaders = Readers<MarketplaceStorefront>()
 
     /// The products being bought now, so a second tap doesn't open a second payment sheet.
     private var productsBeingBought: Set<String> = []
 
-    /// The purchases being handled now, which a later report of the same purchase waits for, and whether the last
-    /// event of each purchase handled and finished since this object was made was a revocation: a report that
-    /// doesn't change that is skipped.
+    /// The purchases being handled now, which a later report of the same purchase waits for, and the state each
+    /// purchase was in when it was last handled and finished since this object was made, which decides whether a
+    /// report is news. `PurchaseCenter+Handling.swift` keeps both.
     var handling: [UInt64: Task<Void, Never>] = [:]
-    var handledRevocations: [UInt64: Bool] = [:]
+    var handled = HandledPurchases()
 
     /// Creates a purchase center. Nothing happens until ``start()``.
     ///
@@ -113,8 +116,9 @@ public actor PurchaseCenter {
     }
 
     deinit {
-        listener?.cancel()
-        storefrontListener?.cancel()
+        for listener in listeners {
+            listener.cancel()
+        }
         expiryWatch?.cancel()
         entitlementReaders.finish()
         storefrontReaders.finish()
@@ -122,9 +126,9 @@ public actor PurchaseCenter {
 
     // MARK: Starting
 
-    /// Starts listening for purchases that arrive outside a call to ``purchase(_:options:)`` and for changes of the
-    /// storefront, handles and finishes the purchases left unfinished, reads the entitlements, and watches for
-    /// subscription periods to end.
+    /// Starts listening for purchases that arrive outside a call to ``purchase(_:options:)``, for changes of a
+    /// subscription's state and for changes of the storefront, handles and finishes the purchases left unfinished,
+    /// reads the entitlements, and watches for subscription periods to end.
     ///
     /// Call it as early as possible at launch, so no purchase waits. Calling it again while started does nothing.
     public func start() async {
@@ -136,40 +140,49 @@ public actor PurchaseCenter {
         startCount += 1
         let start = startCount
         let updates = await marketplace.updates()
+        let subscriptions = await marketplace.subscriptionUpdates()
         let storefronts = await marketplace.storefrontUpdates()
         guard isStarted, start == startCount else {
             log.debug("Stopped while the start waited for the marketplace: not listening")
             return
         }
-        listener = Task { [weak self] in
-            for await update in updates {
-                await self?.receive(update)
+        listeners = [
+            Task { [weak self] in
+                for await update in updates {
+                    await self?.receive(update)
+                }
+            },
+            Task { [weak self] in
+                for await subscription in subscriptions {
+                    await self?.receive(subscription)
+                }
+            },
+            Task { [weak self] in
+                for await storefront in storefronts {
+                    await self?.receive(storefront)
+                }
             }
-        }
-        storefrontListener = Task { [weak self] in
-            for await storefront in storefronts {
-                await self?.receive(storefront)
-            }
-        }
+        ]
         log.info("Started listening for purchases")
         await handleUnfinished()
         await refreshEntitlements()
     }
 
-    /// Stops listening for purchases and storefront changes, and watching for subscription periods to end. The
-    /// entitlements stay as they were last read, without subscriptions whose period ends meanwhile.
+    /// Stops listening for purchases, subscription changes and storefront changes, and watching for subscription
+    /// periods to end. The entitlements stay as they were last read, without subscriptions whose period ends
+    /// meanwhile.
     public func stop() {
         guard isStarted else {
             log.debug("Not listening for purchases: the stop does nothing")
             return
         }
         isStarted = false
-        // A start still waiting for the marketplace has no listener yet, and won't make one.
-        let wasListening = listener != nil
-        listener?.cancel()
-        listener = nil
-        storefrontListener?.cancel()
-        storefrontListener = nil
+        // A start still waiting for the marketplace has no listeners yet, and won't make them.
+        let wasListening = !listeners.isEmpty
+        for listener in listeners {
+            listener.cancel()
+        }
+        listeners = []
         expiryWatch?.cancel()
         expiryWatch = nil
         if wasListening {
@@ -189,8 +202,10 @@ public actor PurchaseCenter {
     ///
     /// A move to another subscription in the same group that starts at the next renewal, such as a downgrade, ends
     /// as ``PurchaseOutcome/scheduled(_:)``: the marketplace answers with the current subscription's purchase, which
-    /// was handled when it was bought. A second purchase of a product while one is under way, as from a double tap,
-    /// fails with ``PurchaseError/purchaseInProgress`` without asking the marketplace.
+    /// was handled when it was bought. Any other answer with a purchase of another product is logged as a warning
+    /// and, verified, handled like any purchase: the outcome carries the purchase the marketplace signed. A second
+    /// purchase of a product while one is under way, as from a double tap, fails with
+    /// ``PurchaseError/purchaseInProgress`` without asking the marketplace.
     ///
     /// - Parameters:
     ///   - product: The product, as ``products(for:)`` returned it.
@@ -250,7 +265,7 @@ public actor PurchaseCenter {
         case .completed(.unverified(let purchase)):
             log.error("Purchase \(redacted: purchase.id) of \(redacted: product.id) failed verification")
             return .failed(.verificationFailed)
-        case .completed(.verified(let purchase)) where purchase.productID != product.id && product.isAutoRenewable:
+        case .completed(.verified(let purchase)) where product.isChangeAtRenewal(answeredWith: purchase):
             // A downgrade answers with the current subscription's own transaction: nothing new to hand to the app.
             log.info("""
                 Buying \(redacted: product.id) changes the subscription when purchase \(redacted: purchase.id) \
@@ -259,7 +274,14 @@ public actor PurchaseCenter {
             await refreshEntitlements()
             return .scheduled(purchase)
         case .completed(.verified(let purchase)):
-            log.info("Bought \(redacted: product.id) as purchase \(redacted: purchase.id)")
+            if purchase.productID == product.id {
+                log.info("Bought \(redacted: product.id) as purchase \(redacted: purchase.id)")
+            } else {
+                log.warning("""
+                    The marketplace answered buying \(redacted: product.id) with purchase \(redacted: purchase.id) \
+                    of \(redacted: purchase.productID): handled as it is
+                    """)
+            }
             if let expirationDate = purchase.expirationDate, expirationDate <= now() {
                 // The marketplace's own clock decides what's current, so it still grants while reported.
                 log.warning("""
@@ -273,7 +295,7 @@ public actor PurchaseCenter {
     }
 }
 
-// What the person is entitled to: read from the marketplace, sent to subscribers as it changes, and read again as
+// What the person is entitled to: read from the marketplace, sent to readers as it changes, and read again as
 // subscription periods end.
 extension PurchaseCenter {
     // MARK: Entitlements
@@ -299,8 +321,9 @@ extension PurchaseCenter {
     /// Reads the entitlements from the marketplace again.
     ///
     /// They're read at ``start()``, after each purchase and restore, whenever a purchase arrives, and, while
-    /// started, when a subscription period ends. The marketplace alone knows when a billing grace period ends, so
-    /// read them again when the app returns to the foreground.
+    /// started, when a subscription period ends and when the marketplace reports a change of a subscription's state,
+    /// such as a billing grace period ending. Read them again when the app returns to the foreground too, to catch up
+    /// on what changed while it wasn't running.
     public func refreshEntitlements() async {
         refreshCount += 1
         let refresh = refreshCount

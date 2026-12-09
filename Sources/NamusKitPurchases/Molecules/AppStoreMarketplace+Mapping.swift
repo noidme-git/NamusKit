@@ -69,7 +69,7 @@ extension BillingPeriod {
 extension SubscriptionOffer {
     /// A subscription offer; nil for a kind of offer the kit doesn't know, which it doesn't show.
     init?(_ offer: Product.SubscriptionOffer) {
-        let kind: Purchase.OfferKind
+        let kind: Kind
         switch offer.type {
         case .introductory: kind = .introductory
         case .promotional: kind = .promotional
@@ -93,6 +93,34 @@ extension SubscriptionOffer {
     }
 }
 
+extension PurchaseOptions {
+    /// StoreKit's options for a purchase with these choices.
+    ///
+    /// StoreKit takes a win-back offer as the offer itself, not its identifier, so it's looked up in `winBackOffers`,
+    /// those the product lists.
+    ///
+    /// - Parameter winBackOffers: The product's win-back offers.
+    /// - Throws: ``PurchaseError/offerUnavailable`` for a win-back offer the product doesn't list.
+    func storeKitOptions(
+        winBackOffers: [Product.SubscriptionOffer]
+    ) throws(PurchaseError) -> Set<Product.PurchaseOption> {
+        var options: Set<Product.PurchaseOption> = [.quantity(quantity)]
+        if let appAccountToken {
+            options.insert(.appAccountToken(appAccountToken))
+        }
+        switch offer {
+        case .promotional(let id, let signature):
+            options.formUnion(Product.PurchaseOption.promotionalOffer(id, compactJWS: signature))
+        case .winBack(let id):
+            guard let winBackOffer = winBackOffers.first(where: { $0.id == id }) else { throw .offerUnavailable }
+            options.insert(.winBackOffer(winBackOffer))
+        case nil:
+            break
+        }
+        return options
+    }
+}
+
 extension Purchase {
     /// A transaction, verified or not: whether it verified is kept beside it, in a ``Verification``.
     init(_ transaction: Transaction) {
@@ -102,6 +130,7 @@ extension Purchase {
             productID: transaction.productID,
             productKind: ProductKind(transaction.productType),
             purchaseDate: transaction.purchaseDate,
+            signedDate: transaction.signedDate,
             expirationDate: transaction.expirationDate,
             revocationDate: transaction.revocationDate,
             revocationPercentage: transaction.revocationPercentage,

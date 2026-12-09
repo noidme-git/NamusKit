@@ -2,7 +2,8 @@
 // nested in the marketplace's namespace, so they sit with the atoms.
 
 extension InMemoryMarketplace {
-    /// What the marketplace does when asked for a purchase.
+    /// What the marketplace does when asked for a purchase that doesn't fail: make a purchase that fails with
+    /// ``setError(_:for:)`` and ``Request/purchase``, as any other request.
     public enum PurchaseBehavior: Sendable, Hashable {
         /// Charges and signs a purchase whose signature verifies.
         case complete
@@ -16,13 +17,11 @@ extension InMemoryMarketplace {
         case pending
         /// The person closes the payment sheet.
         case cancel
-        /// Fails with the error.
-        case fail(PurchaseError)
     }
 
     /// A request the marketplace can be told to fail or to hold.
     public enum Request: Sendable, Hashable, CaseIterable {
-        /// ``purchase(_:options:)``, which can be held but fails only as ``setPurchaseBehavior(_:)`` sets.
+        /// ``purchase(_:options:)``.
         case purchase
         /// ``products(for:)``.
         case products

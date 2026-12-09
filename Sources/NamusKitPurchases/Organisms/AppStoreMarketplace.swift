@@ -20,10 +20,8 @@ import StoreKit
 public actor AppStoreMarketplace: Marketplace {
     private let sheets: Sheets
     private let log: Log
-    /// Products loaded so far, by identifier, to buy without loading them again, and the storefront they were loaded
-    /// in, once one was reported: a change of storefront drops them.
-    private var loadedProducts: [String: Product] = [:]
-    private var productsStorefrontID: String?
+    /// Products loaded so far, to buy without loading them again, each with the storefront it was loaded in.
+    private var loadedProducts = LoadedProducts<Product>()
 
     /// Creates the App Store marketplace.
     ///
@@ -48,15 +46,7 @@ public actor AppStoreMarketplace: Marketplace {
     /// the person can still take each subscription group's introductory offer, asked once per group and all groups
     /// at once.
     public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
-        let found: [Product]
-        do {
-            found = try await Product.products(for: ids)
-        } catch {
-            throw failure(error) { "Couldn't load \(ids.count) products: \($0), so \($1)" }
-        }
-        for product in found {
-            loadedProducts[product.id] = product
-        }
+        let found = try await loadProducts(ids)
         let groupIDs = Set(found.compactMap { $0.subscription?.subscriptionGroupID })
         let eligibleGroupIDs = await withTaskGroup(of: (String, Bool).self) { group in
             for groupID in groupIDs {
@@ -89,21 +79,12 @@ public actor AppStoreMarketplace: Marketplace {
         options: PurchaseOptions
     ) async throws(PurchaseError) -> PurchaseResponse {
         let product = try await loadedProduct(productID)
-        var storeOptions: Set<Product.PurchaseOption> = [.quantity(options.quantity)]
-        if let token = options.appAccountToken {
-            storeOptions.insert(.appAccountToken(token))
-        }
-        switch options.offer {
-        case .promotional(let offerID, let signature):
-            storeOptions.formUnion(Product.PurchaseOption.promotionalOffer(offerID, compactJWS: signature))
-        case .winBack(let offerID):
-            guard let offer = product.subscription?.winBackOffers.first(where: { $0.id == offerID }) else {
-                log.debug("The App Store lists no such win-back offer for \(redacted: productID)")
-                throw .offerUnavailable
-            }
-            storeOptions.insert(.winBackOffer(offer))
-        case nil:
-            break
+        let storeOptions: Set<Product.PurchaseOption>
+        do {
+            storeOptions = try options.storeKitOptions(winBackOffers: product.subscription?.winBackOffers ?? [])
+        } catch {
+            log.debug("The App Store lists no such win-back offer for \(redacted: productID)")
+            throw error
         }
         let result: Product.PurchaseResult
         do {
@@ -146,24 +127,20 @@ public actor AppStoreMarketplace: Marketplace {
         }
     }
 
-    /// The latest transaction of each product the person may be entitled to, and every standing transaction of a
-    /// non-renewing subscription.
+    /// The latest transaction of each product the person may be entitled to, the person's own and any shared by
+    /// family, and every standing transaction of a non-renewing subscription.
     ///
-    /// StoreKit's current entitlements hold only the latest transaction of each non-renewing subscription, so the
-    /// earlier ones, which may still run, are read from that product's transaction history.
+    /// StoreKit's current entitlements hold only the latest transaction of each non-renewing subscription, and none
+    /// of one whose latest transaction was refunded, so every one, including earlier ones that may still run, is read
+    /// from the transaction history StoreKit keeps on the device.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         var entitlements: [Verification<Purchase>] = []
         for await entitlement in Transaction.currentEntitlements {
             entitlements.append(verification(of: entitlement))
         }
-        let nonRenewingProductIDs = Set(entitlements.map(\.unsafeValue).filter { purchase in
-            purchase.productKind == .nonRenewingSubscription
-        }.map(\.productID))
         var nonRenewing: [Verification<Purchase>] = []
-        for productID in nonRenewingProductIDs.sorted() {
-            for await transaction in Transaction.all(for: productID) {
-                nonRenewing.append(verification(of: transaction))
-            }
+        for await transaction in Transaction.all where transaction.unsafePayloadValue.productType == .nonRenewable {
+            nonRenewing.append(verification(of: transaction))
         }
         let merged = entitlements.mergingNonRenewingPurchases(from: nonRenewing)
         log.debug("""
@@ -221,28 +198,26 @@ public actor AppStoreMarketplace: Marketplace {
             }
         }
         log.debug("Read \(statuses.count) subscriptions in group \(redacted: groupID) from StoreKit")
-        return statuses.map { status in
-            let transaction = verification(of: status.transaction)
-            let renewal: GroupSubscription.Renewal?
-            let renewalVerified: Bool
-            switch status.renewalInfo {
-            case .verified(let info):
-                renewal = GroupSubscription.Renewal(info)
-                renewalVerified = true
-            case .unverified(let info, let error):
-                log.debug("A subscription's renewal details failed verification: \(error)")
-                renewal = GroupSubscription.Renewal(info)
-                renewalVerified = false
+        return statuses.map { subscription(of: $0) }
+    }
+
+    /// Each subscription whose status StoreKit reports changed, such as a grace period ending or billing retry
+    /// starting, which come without a transaction.
+    public func subscriptionUpdates() -> AsyncStream<Verification<GroupSubscription>> {
+        log.debug("Listening to StoreKit's subscription status updates")
+        let log = log
+        return AsyncStream { continuation in
+            let task = Task { [weak self] in
+                for await status in Product.SubscriptionInfo.Status.updates {
+                    guard let self else { break }
+                    continuation.yield(await self.subscription(of: status))
+                }
+                continuation.finish()
             }
-            let subscription = GroupSubscription(
-                state: GroupSubscription.State(status.state),
-                latestPurchase: transaction.unsafeValue,
-                renewal: renewal
-            )
-            if case .verified = transaction, renewalVerified {
-                return .verified(subscription)
+            continuation.onTermination = { _ in
+                task.cancel()
+                log.debug("Stopped listening to StoreKit's subscription status updates")
             }
-            return .unverified(subscription)
         }
     }
 
@@ -288,24 +263,21 @@ public actor AppStoreMarketplace: Marketplace {
     }
 }
 
-// The storefront: StoreKit's reports passed on, and the products loaded in an earlier one dropped.
+// The storefront, as StoreKit reports it. It keeps no state: each loaded product carries the storefront it was loaded
+// in, which a purchase checks.
 extension AppStoreMarketplace {
     // MARK: Storefront
 
-    /// The current storefront, then each one StoreKit reports. Products loaded in an earlier storefront are dropped,
-    /// to be loaded again in the new one before they're bought.
+    /// The current storefront, then each one StoreKit reports.
     public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
         log.debug("Listening to StoreKit's storefront updates")
         let log = log
         return AsyncStream { continuation in
-            let task = Task { [weak self] in
+            let task = Task {
                 if let current = await Storefront.current {
-                    await self?.storefrontReported(current)
                     continuation.yield(MarketplaceStorefront(current))
                 }
                 for await storefront in Storefront.updates {
-                    guard let self else { break }
-                    await self.storefrontReported(storefront)
                     continuation.yield(MarketplaceStorefront(storefront))
                 }
                 continuation.finish()
@@ -316,30 +288,39 @@ extension AppStoreMarketplace {
             }
         }
     }
-
-    /// Drops the products loaded in another storefront than `storefront`.
-    private func storefrontReported(_ storefront: Storefront) {
-        guard storefront.id != productsStorefrontID else { return }
-        if productsStorefrontID != nil, !loadedProducts.isEmpty {
-            log.debug("The storefront changed: dropped \(loadedProducts.count) loaded products")
-            loadedProducts = [:]
-        }
-        productsStorefrontID = storefront.id
-    }
 }
 
-// Loading a product before buying it, and turning StoreKit's errors and signed transactions into the kit's.
+// Loading a product before buying it, and turning StoreKit's errors, signed transactions and subscription statuses
+// into the kit's.
 extension AppStoreMarketplace {
     // MARK: Helpers
 
+    /// Loads products from the App Store, and keeps each with the storefront that was current when the load began.
+    private func loadProducts(_ ids: [String]) async throws(PurchaseError) -> [Product] {
+        let storefrontID = await Storefront.current?.id
+        let found: [Product]
+        do {
+            found = try await Product.products(for: ids)
+        } catch {
+            throw failure(error) { "Couldn't load \(ids.count) products: \($0), so \($1)" }
+        }
+        loadedProducts.save(found, loadedIn: storefrontID)
+        return found
+    }
+
+    /// The product to buy: the one loaded already in the current storefront, or else loaded now.
     private func loadedProduct(_ productID: String) async throws(PurchaseError) -> Product {
-        if let product = loadedProducts[productID] {
+        let storefrontID = await Storefront.current?.id
+        switch loadedProducts.lookUp(productID, in: storefrontID) {
+        case .loaded(let product):
             log.debug("Product \(redacted: productID) is loaded already")
             return product
+        case .notLoaded:
+            log.debug("Loading product \(redacted: productID) before buying it")
+        case .loadedInAnotherStorefront:
+            log.debug("Product \(redacted: productID) was loaded in another storefront: loading it again")
         }
-        log.debug("Loading product \(redacted: productID) before buying it")
-        _ = try await products(for: [productID])
-        guard let product = loadedProducts[productID] else {
+        guard let product = try await loadProducts([productID]).first(where: { $0.id == productID }) else {
             log.debug("The App Store doesn't sell \(redacted: productID) here")
             throw .productUnavailable
         }
@@ -365,5 +346,30 @@ extension AppStoreMarketplace {
             log.debug("Transaction \(redacted: transaction.id) failed verification: \(error)")
             return .unverified(Purchase(transaction))
         }
+    }
+
+    /// A subscription's status, verified when both its transaction and its renewal details verified.
+    private func subscription(of status: Product.SubscriptionInfo.Status) -> Verification<GroupSubscription> {
+        let transaction = verification(of: status.transaction)
+        let renewal: GroupSubscription.Renewal
+        let renewalVerified: Bool
+        switch status.renewalInfo {
+        case .verified(let info):
+            renewal = GroupSubscription.Renewal(info)
+            renewalVerified = true
+        case .unverified(let info, let error):
+            log.debug("A subscription's renewal details failed verification: \(error)")
+            renewal = GroupSubscription.Renewal(info)
+            renewalVerified = false
+        }
+        let subscription = GroupSubscription(
+            state: GroupSubscription.State(status.state),
+            latestPurchase: transaction.unsafeValue,
+            renewal: renewal
+        )
+        if case .verified = transaction, renewalVerified {
+            return .verified(subscription)
+        }
+        return .unverified(subscription)
     }
 }
