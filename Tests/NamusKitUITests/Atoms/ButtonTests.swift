@@ -114,11 +114,13 @@ struct ButtonMetricsTests {
     @Test("A pressed button settles to the theme's pressed scale, but not while motion is reduced")
     func pressScale() {
         let standard = ResolvedTheme(theme: .glass, settings: .standard)
-        #expect(standard.pressedScale(true) == Theme.Opacities.standard.pressedScale)
-        #expect(standard.pressedScale(false) == 1)
+        #expect(standard.pressedScale(isPressed: true) == Theme.Opacities.standard.pressedScale)
+        #expect(standard.pressedScale(isPressed: false) == 1)
+        // A control that doesn't settle, such as one on Liquid Glass, keeps its size while pressed.
+        #expect(standard.pressedScale(isPressed: true, settles: false) == 1)
         let reduced = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(reducesMotion: true))
-        #expect(reduced.pressedScale(true) == 1)
-        #expect(ResolvedTheme(theme: .highContrast, settings: .standard).pressedScale(true) == 1)
+        #expect(reduced.pressedScale(isPressed: true) == 1)
+        #expect(ResolvedTheme(theme: .highContrast, settings: .standard).pressedScale(isPressed: true) == 1)
         #expect(Theme.Opacities.standard.pressedScale < 1)
     }
 

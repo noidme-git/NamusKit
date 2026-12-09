@@ -42,7 +42,7 @@ struct ThemeOpacitiesTests {
         #expect(theme != .glass)
         let resolved = ResolvedTheme(theme: theme, settings: .standard)
         #expect(resolved.opacities == opacities)
-        #expect(resolved.pressedScale(true) == 0.9)
+        #expect(resolved.pressedScale(isPressed: true) == 0.9)
         #expect(try #require(resolved.pulse).minimumOpacity == 0.2)
         let disabled = SurfaceRequest(role: .floatingControl, content: .disabled)
         #expect(SurfaceLook(disabled, in: theme, appearance: .dark).foreground == .own(opacity: 0.3))
@@ -52,7 +52,7 @@ struct ThemeOpacitiesTests {
     func reduceMotion() {
         let reduced = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(reducesMotion: true))
         #expect(reduced.opacities.pressed == Theme.Opacities.standard.pressed)
-        #expect(reduced.pressedScale(true) == 1)
+        #expect(reduced.pressedScale(isPressed: true) == 1)
         #expect(reduced.pulse == nil)
     }
 

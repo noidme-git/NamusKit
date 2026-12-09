@@ -139,17 +139,21 @@ public struct ResolvedTheme: Equatable, Sendable {
         theme.motion.resolved(for: settings)
     }
 
-    /// How far the theme fades and settles controls to show their state. Draw a press with ``pressedScale(_:)``, which
-    /// applies Reduce Motion.
+    /// How far the theme fades and settles controls to show their state. Draw a press with
+    /// ``pressedScale(isPressed:settles:)``, which applies Reduce Motion.
     public var opacities: Theme.Opacities {
         theme.opacities
     }
 
-    /// How large a control is drawn while `isPressed`: ``Theme/Opacities/pressedScale`` of its size where the
-    /// resolved ``motion`` settles pressed controls, else its own size, as with Reduce Motion. Pass `false` for a
-    /// control that doesn't settle, such as one on Liquid Glass, which answers a press itself.
-    public func pressedScale(_ isPressed: Bool) -> CGFloat {
-        isPressed && motion.settlesPressedControls ? opacities.pressedScale : 1
+    /// How large a control is drawn: ``Theme/Opacities/pressedScale`` of its size while it's pressed, where it
+    /// settles and the resolved ``motion`` settles pressed controls; else its own size, as with Reduce Motion.
+    ///
+    /// - Parameters:
+    ///   - isPressed: Whether the control is pressed.
+    ///   - settles: Whether the control settles when pressed; `false` for one that doesn't, such as one on Liquid
+    ///     Glass, which answers a press itself.
+    public func pressedScale(isPressed: Bool, settles: Bool = true) -> CGFloat {
+        isPressed && settles && motion.settlesPressedControls ? opacities.pressedScale : 1
     }
 
     /// How something that waits pulses here, such as a placeholder while its content loads: at the resolved

@@ -100,7 +100,7 @@ private struct PressResponse: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(isPressed ? theme.opacities.pressed : 1)
-            .scaleEffect(theme.pressedScale(isPressed && settles))
+            .scaleEffect(theme.pressedScale(isPressed: isPressed, settles: settles))
             .animation(theme.motion.animation(.quick), value: isPressed)
     }
 }
