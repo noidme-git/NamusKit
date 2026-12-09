@@ -87,6 +87,7 @@ struct LogCoverageTests {
         case .banner: driveBanner(log)
         case .emptyState: driveEmptyState(log)
         case .gallery: driveGallery(log)
+        case .verificationBadge: driveVerificationBadge(log)
         }
     }
 
@@ -207,6 +208,22 @@ struct LogCoverageTests {
         ]
     }
 
+    private static func driveVerificationBadge(_ log: Log) -> [Written] {
+        let custom = VerificationKind.custom(id: appText, title: Text(verbatim: appText), systemImage: appText)
+        let badge = VerificationBadge(custom, showsCaption: true) {}
+        // Drawing it writes nothing; a tap goes through the seam its action calls.
+        _ = Stage(badge.log(log))
+        VerificationBadge(.photo) {}.explain(log: log)
+        badge.explain(log: log)
+        return [
+            Written(.info, "explainTapped kind=photo"),
+            Written(.info, "explainTapped kind=custom id=<redacted>")
+        ]
+    }
+
+}
+
+extension LogCoverageTests {
     // MARK: - What each sample writes
 
     /// Whether a sample's component writes to the log.
@@ -228,6 +245,15 @@ struct LogCoverageTests {
         case textStyle
         case motion
         case haptic
+        case ratingSymbol
+        case indicatorDot
+        case selectionMark
+        case stepMarker
+        case stepConnector
+        case swipeStamp
+        case imagePlaceholder
+        case skeleton
+        case cardButtonStyle
 
         /// Why it writes nothing.
         var reason: String {
@@ -252,6 +278,27 @@ struct LogCoverageTests {
             case .haptic:
                 "haptic(_:trigger:) answers a change the control that owns it writes; whether haptics play is the "
                     + "theme's, written when it's installed."
+            case .ratingSymbol:
+                "RatingSymbol only draws the share it's given; the rating view around it writes what people rate."
+            case .indicatorDot:
+                "IndicatorDot only draws whether it's active; the view it marks, such as a page indicator, writes the "
+                    + "change."
+            case .selectionMark:
+                "SelectionMark only draws whether its choice is selected; the row people tap writes the choice."
+            case .stepMarker:
+                "StepMarker only draws its step's status; the view that lays the steps out writes the change of step."
+            case .stepConnector:
+                "StepConnector only draws the line to a step; the markers and their view carry the steps."
+            case .swipeStamp:
+                "SwipeStamp only follows the drag progress it's given; the card that owns the drag writes the swipe."
+            case .imagePlaceholder:
+                "ImagePlaceholder only draws why there's no image; the view that loads the image writes its loads "
+                    + "and failures."
+            case .skeleton:
+                "SkeletonBlock and skeleton(_:) only draw placeholders; the view that loads the content writes its "
+                    + "loads."
+            case .cardButtonStyle:
+                "CardButtonStyle only draws a card that's a button; the card's action writes what it does."
             }
         }
     }
@@ -290,6 +337,11 @@ struct LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
+        case .ratingSymbol, .ratingSymbolInput, .indicatorDot, .selectionMarkSingle, .selectionMarkMultiple,
+             .verificationBadge, .verificationBadgeCaptioned, .stepMarker, .stepMarkerPlain, .stepConnector,
+             .stepConnectorVertical, .swipeStamp, .imagePlaceholder, .skeletonBlock, .skeleton, .cardButton,
+             .cardButtonDisabled:
+            markDuty(of: sample)
         }
     }
 }

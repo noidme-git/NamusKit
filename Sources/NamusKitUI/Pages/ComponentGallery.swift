@@ -46,6 +46,23 @@ enum ComponentSample: String, CaseIterable, Identifiable {
     case textStyle
     case motion
     case haptic
+    case ratingSymbol
+    case ratingSymbolInput
+    case indicatorDot
+    case selectionMarkSingle
+    case selectionMarkMultiple
+    case verificationBadge
+    case verificationBadgeCaptioned
+    case stepMarker
+    case stepMarkerPlain
+    case stepConnector
+    case stepConnectorVertical
+    case swipeStamp
+    case imagePlaceholder
+    case skeletonBlock
+    case skeleton
+    case cardButton
+    case cardButtonDisabled
 
     var id: Self {
         self
@@ -196,6 +213,11 @@ struct ComponentSampleView: View {
         case .haptic:
             Text(verbatim: "Selected")
                 .haptic(.selection, trigger: 1)
+        case .ratingSymbol, .ratingSymbolInput, .indicatorDot, .selectionMarkSingle, .selectionMarkMultiple,
+             .verificationBadge, .verificationBadgeCaptioned, .stepMarker, .stepMarkerPlain, .stepConnector,
+             .stepConnectorVertical, .swipeStamp, .imagePlaceholder, .skeletonBlock, .skeleton, .cardButton,
+             .cardButtonDisabled:
+            MarkSampleView(sample: sample)
         }
     }
 
@@ -209,7 +231,7 @@ struct ComponentSampleView: View {
 }
 
 /// A stand-in for a photo behind controls over media: a gradient of the palette's fills.
-private struct MediaBackdrop<Content: View>: View {
+struct MediaBackdrop<Content: View>: View {
     @ViewBuilder let content: Content
 
     @Environment(\.theme) private var theme

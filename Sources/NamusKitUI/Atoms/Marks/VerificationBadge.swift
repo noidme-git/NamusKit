@@ -1,0 +1,183 @@
+import NamusKitCore
+import SwiftUI
+
+/// A mark that something was verified: a person's identity, photos, phone or email, a reviewer's purchase, a seller,
+/// or something the app checks itself.
+///
+/// It shows the kind's symbol in the accent's colour, and with `showsCaption` the kind's words beside it, such as
+/// "Photo verified": the kit's own words for its kinds, in its String Catalog, and the app's for a custom kind.
+/// VoiceOver reads those words whether or not they show. Given `onExplain`, the badge is a button that opens the
+/// app's explanation of what was checked, and takes taps over at least ``HitArea/minimumSize``.
+///
+/// ```swift
+/// VerificationBadge(.photo)
+/// VerificationBadge(.purchase, showsCaption: true)
+/// VerificationBadge(.identity, showsCaption: true) { showsVerificationInfo = true }
+/// ```
+///
+/// The app decides what is verified; the badge only shows it. Each tap to explain is written to the log at info,
+/// under "ui.verification-badge", with the kind: the kit's name for its own kinds, and only "custom" and the redacted
+/// identifier for the app's.
+public struct VerificationBadge: View {
+    private let kind: VerificationKind
+    private let showsCaption: Bool
+    private let onExplain: (() -> Void)?
+
+    /// Creates a badge.
+    ///
+    /// - Parameters:
+    ///   - kind: What was verified.
+    ///   - showsCaption: Whether the kind's words show beside the symbol. VoiceOver reads them either way.
+    ///   - onExplain: What a tap does, such as showing what was checked and how; nil for a badge that only shows.
+    public init(_ kind: VerificationKind, showsCaption: Bool = false, onExplain: (() -> Void)? = nil) {
+        self.kind = kind
+        self.showsCaption = showsCaption
+        self.onExplain = onExplain
+    }
+
+    @EnvironmentLog private var log
+
+    /// The badge, as a button when it explains.
+    public var body: some View {
+        if onExplain != nil {
+            Button {
+                explain(log: log)
+            } label: {
+                VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
+            }
+            .buttonStyle(VerificationBadgeButtonStyle())
+        } else {
+            VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
+        }
+    }
+
+    /// What a tap does: writes it to `log`, then runs the app's explanation.
+    func explain(log: Log) {
+        VerificationBadgeEvents(log: log).explainTapped(kind)
+        onExplain?()
+    }
+}
+
+/// What a verification badge writes to the log, under "ui.verification-badge": a tap to explain, through
+/// ``VerificationBadge/explain(log:)``.
+struct VerificationBadgeEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the badge's category.
+    init(log: Log) {
+        self.log = log.component(.verificationBadge)
+    }
+
+    /// A person tapped the badge to learn what was checked: the kit's name of its own kinds, and only the redacted
+    /// identifier of the app's, which the app chose.
+    func explainTapped(_ kind: VerificationKind) {
+        if case .custom(let id, _, _) = kind {
+            log.info("explainTapped kind=custom id=\(redacted: id)")
+        } else {
+            log.info("explainTapped kind=\(public: kind.id)")
+        }
+    }
+}
+
+extension VerificationKind {
+    /// The SF Symbol a badge shows: one for each of the kit's kinds, so a row of badges tells them apart, and the
+    /// app's own for a custom kind.
+    var badgeSymbol: String {
+        switch self {
+        case .identity: "person.badge.shield.checkmark.fill"
+        case .photo: "photo.badge.checkmark.fill"
+        case .phone: "phone.fill.badge.checkmark"
+        case .email: "envelope.badge.shield.half.filled"
+        case .purchase, .seller: "checkmark.seal.fill"
+        case .custom(_, _, let systemImage): systemImage
+        }
+    }
+
+    /// The words a badge shows and VoiceOver reads: the kit's own for its kinds, and the app's for a custom kind.
+    var badgeTitle: Text {
+        switch self {
+        case .identity:
+            Text(
+                "Identity verified",
+                bundle: #bundle,
+                comment: "A verification badge's words: the person's identity was checked against an official ID."
+            )
+        case .photo:
+            Text(
+                "Photo verified",
+                bundle: #bundle,
+                comment: "A verification badge's words: the person's photos were checked to be of them."
+            )
+        case .phone:
+            Text(
+                "Phone verified",
+                bundle: #bundle,
+                comment: "A verification badge's words: the person's phone number was checked."
+            )
+        case .email:
+            Text(
+                "Email verified",
+                bundle: #bundle,
+                comment: "A verification badge's words: the person's email address was checked."
+            )
+        case .purchase:
+            Text(
+                "Verified purchase",
+                bundle: #bundle,
+                comment: "A verification badge's words on a review: the reviewer bought what they reviewed."
+            )
+        case .seller:
+            Text(
+                "Verified seller",
+                bundle: #bundle,
+                comment: "A verification badge's words: the marketplace checked the seller."
+            )
+        case .custom(_, let title, _):
+            title
+        }
+    }
+}
+
+/// The badge's symbol and, if shown, its words: one element, which VoiceOver reads by the words.
+private struct VerificationBadgeMark: View {
+    let kind: VerificationKind
+    let showsCaption: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: theme.spacing.xSmall) {
+            Image(systemName: kind.badgeSymbol)
+                .foregroundStyle(theme.palette.accent.text)
+            if showsCaption {
+                kind.badgeTitle
+                    .textAppearance(.footnote, weight: .medium, color: theme.palette.secondaryText)
+                    .lineLimit(1)
+            }
+        }
+        .font(theme.typography.font(.footnote).weight(.medium))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(kind.badgeTitle)
+    }
+}
+
+/// A badge that explains when tapped: no chrome, taps over the minimum area, and a dimmed press.
+private struct VerificationBadgeButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .minimumHitArea()
+            .pressResponse(isPressed: configuration.isPressed, settles: false)
+    }
+}
+
+#Preview("Verification badge") {
+    ThemesPreview {
+        VerificationBadge(.photo)
+        VerificationBadge(.identity, showsCaption: true)
+        VerificationBadge(.purchase, showsCaption: true) {}
+        VerificationBadge(
+            .custom(id: "background", title: Text(verbatim: "Background checked"), systemImage: "shield"),
+            showsCaption: true
+        )
+    }
+}

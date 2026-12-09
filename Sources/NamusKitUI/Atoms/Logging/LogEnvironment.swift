@@ -112,6 +112,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case emptyState = "empty-state"
     /// The component gallery page: shown.
     case gallery
+    /// ``VerificationBadge``: a tap to explain what was checked.
+    case verificationBadge = "verification-badge"
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

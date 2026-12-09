@@ -88,6 +88,35 @@
         }
       }
     },
+    "Email verified" : {
+      "comment" : "A verification badge's words: the person's email address was checked.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ईमेल सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மின்னஞ்சல் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈమెయిల్ ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
     "Hidden" : {
       "comment" : "VoiceOver's reading of an image hidden until the person may see it, after its label.",
       "localizations" : {
@@ -113,6 +142,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "దాచబడింది"
+          }
+        }
+      }
+    },
+    "Identity verified" : {
+      "comment" : "A verification badge's words: the person's identity was checked against an official ID.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identity verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहचान सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அடையாளம் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తింపు ధృవీకరించబడింది"
           }
         }
       }
@@ -171,6 +229,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%lld కంటే ఎక్కువ"
+          }
+        }
+      }
+    },
+    "Phone verified" : {
+      "comment" : "A verification badge's words: the person's phone number was checked.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोन सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொலைபேசி சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోన్ ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Photo verified" : {
+      "comment" : "A verification badge's words: the person's photos were checked to be of them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Verified purchase" : {
+      "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified purchase"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित ख़रीदारी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்ட வாங்குதல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడిన కొనుగోలు"
+          }
+        }
+      }
+    },
+    "Verified seller" : {
+      "comment" : "A verification badge's words: the marketplace checked the seller.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified seller"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित विक्रेता"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்ட விற்பனையாளர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడిన విక్రేత"
           }
         }
       }

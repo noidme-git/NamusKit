@@ -1,0 +1,69 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct VerificationBadgeTests {
+    static let builtInKinds: [VerificationKind] = [.identity, .photo, .phone, .email, .purchase, .seller]
+
+    @Test("A tap to explain writes the kit's kind at info, then runs the app's explanation")
+    func explainBuiltIn() {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let taps = TapCount()
+        VerificationBadge(.purchase) { taps.count += 1 }.explain(log: log)
+        #expect(taps.count == 1)
+        #expect(sink.entries.map { "\($0.level) \($0.category) \($0.message)" } == [
+            "info ui.verification-badge explainTapped kind=purchase"
+        ])
+    }
+
+    @Test("A custom kind's tap writes only 'custom' and its identifier, redacted")
+    func explainCustom() throws {
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug, redactor: Redactor(salt: Data(count: 32)))
+        let kind = VerificationKind.custom(id: "background-check", title: Text("Background"), systemImage: "shield")
+        VerificationBadge(kind) {}.explain(log: log)
+        let message = try #require(sink.entries.first?.message)
+        #expect(message.wholeMatch(of: #/explainTapped kind=custom id=<id:[0-9a-f]{6}>/#) != nil)
+        #expect(!message.contains("background-check"))
+    }
+
+    @Test("With the disabled log, a tap still runs the app's explanation")
+    func disabledLog() {
+        let taps = TapCount()
+        VerificationBadge(.photo) { taps.count += 1 }.explain(log: .disabled)
+        #expect(taps.count == 1)
+    }
+
+    @Test("Each of the kit's kinds has a symbol of its own, but the purchase and the seller, which share the seal")
+    func symbols() {
+        let symbols = Self.builtInKinds.map(\.badgeSymbol)
+        #expect(Set(symbols).count == symbols.count - 1)
+        #expect(VerificationKind.purchase.badgeSymbol == VerificationKind.seller.badgeSymbol)
+        #expect(VerificationKind.purchase.badgeSymbol == "checkmark.seal.fill")
+    }
+
+    @Test("A custom kind shows the app's symbol and words")
+    func custom() {
+        let title = Text(verbatim: "Background checked")
+        let kind = VerificationKind.custom(id: "background", title: title, systemImage: "shield")
+        #expect(kind.badgeSymbol == "shield")
+        #expect(kind.badgeTitle == title)
+    }
+
+    @Test("The kit's kinds read in the kit's own words, each different")
+    func words() {
+        let titles = Self.builtInKinds.map(\.badgeTitle)
+        for (index, title) in titles.enumerated() {
+            #expect(!titles[(index + 1)...].contains(title), "\(Self.builtInKinds[index])")
+        }
+    }
+}
+
+/// How many times an action ran.
+@MainActor
+private final class TapCount {
+    var count = 0
+}
