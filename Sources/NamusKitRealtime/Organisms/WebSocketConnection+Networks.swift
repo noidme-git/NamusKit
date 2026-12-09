@@ -21,7 +21,7 @@ extension WebSocketConnection {
     /// moves the connection over.
     func pathChanged(_ path: NetworkPath) {
         let change = network.observe(path, at: stopwatch.elapsed)
-        note(.debug, "The network path is now \(public: path.interfaceName)")
+        note(.debug, "The network path is now \(public: path.logName)")
         scheduleSettling()
         switch state {
         case .waitingToRetry where !path.isAvailable:

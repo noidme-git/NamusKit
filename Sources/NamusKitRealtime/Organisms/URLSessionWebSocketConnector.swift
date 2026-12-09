@@ -77,9 +77,15 @@ final class URLSessionWebSocket: WebSocket {
     private let reception: ReceiveBuffer
     private let log: Log
 
+    /// Wraps `task`, which the socket starts when it opens.
+    ///
+    /// - Parameter log: Where the socket logs, under the connector's category, "realtime.connector": the redirects
+    ///   it doesn't follow, and its closing.
     init(task: URLSessionWebSocketTask, maximumMessageSize: Int, log: Log = .disabled) {
         task.maximumMessageSize = maximumMessageSize
         self.task = task
+        var log = log
+        log.category = "realtime.connector"
         self.log = log
         reception = ReceiveBuffer { completion in
             task.receive { result in

@@ -37,7 +37,7 @@ public struct SystemNetworkMonitor: NetworkMonitor {
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [identifierKey, log] path in
             let reported = NetworkPath(path, identifierKey: identifierKey)
-            log.debug("The system reports a \(public: reported.interfaceName) path")
+            log.debug("The system reports a \(public: reported.logName) path")
             continuation.yield(reported)
         }
         continuation.onTermination = { [log] _ in

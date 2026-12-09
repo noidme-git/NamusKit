@@ -17,6 +17,27 @@ struct SocketOpening: Sendable {
     /// Where each stage's outcome is logged, under "realtime.opening".
     let log: Log
 
+    /// Creates the opening every attempt and handover of a connection runs.
+    ///
+    /// - Parameter log: Where each stage's outcome is logged; the opening writes under "realtime.opening".
+    init(
+        request: URLRequest,
+        connector: any WebSocketConnector,
+        authenticator: (any SocketAuthenticator)?,
+        authenticationTimeout: Duration,
+        stopwatch: Stopwatch,
+        log: Log = .disabled
+    ) {
+        self.request = request
+        self.connector = connector
+        self.authenticator = authenticator
+        self.authenticationTimeout = authenticationTimeout
+        self.stopwatch = stopwatch
+        var log = log
+        log.category = "realtime.opening"
+        self.log = log
+    }
+
     /// Opens a socket within `handshakeTimeout`, then runs the authenticator on it within the authentication timeout.
     ///
     /// A socket that opens too late, or fails its authentication, is closed. Each timeout ends the opening when it

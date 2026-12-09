@@ -17,6 +17,15 @@ extension LogCoverageTests {
             #expect(category.wholeMatch(of: /realtime(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
         }
     }
+
+    @Test("Every branch no test drives still logs, as the sources say")
+    func everyUndrivenBranchIsStillInTheSources() throws {
+        let sources = try PublicTypes.sourceText(ofKit: "NamusKitRealtime")
+        for (fragment, reason) in LogCoverage.undriven {
+            #expect(sources.contains(fragment), "No longer in the sources: \(fragment)")
+            #expect(reason.isEmpty == false, "\(fragment) has no reason")
+        }
+    }
 }
 
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
@@ -47,11 +56,12 @@ enum LogCoverage {
         "ScriptedSocket": "A stand-in for tests and previews: fakes don't log."
     ]
 
-    /// Branches that log but that no test brings about: the connection turns a message away as closed only when it
-    /// closes between `send(_:)` checking its state and queueing the message, which run in one turn of its actor; and
-    /// the URLSession connector refuses a redirect only on a real server's handshake.
-    static let undriven = [
-        "realtime: Turned a message away: the connection is closed",
-        "realtime.connector: Didn't follow a redirect on a socket's handshake"
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason.
+    static let undriven: [String: String] = [
+        #"Turned a message away: the connection is closed"#: """
+            The connection turns a message away as closed only when it closes between `send(_:)` checking its state \
+            and queueing the message, which run in one turn of its actor.
+            """,
+        #"redirect on a socket's handshake"#: "Only a real server's handshake can answer with a redirect."
     ]
 }

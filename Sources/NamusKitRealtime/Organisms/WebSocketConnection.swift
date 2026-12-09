@@ -127,7 +127,10 @@ public actor WebSocketConnection {
     ///   - clock: The clock every wait and timeout goes through.
     ///   - log: Where the connection logs what happens to it, under the category "realtime": states, attempts,
     ///     failures, handovers and queued messages, never URLs, headers or messages' content. Each socket's opening
-    ///     is logged under "realtime.opening", and its pings under "realtime.heartbeat". Silent by default.
+    ///     is logged under "realtime.opening", and its pings under "realtime.heartbeat". Silent by default. The
+    ///     default connector and network monitor are made without it, so they log nothing: to log what they do too,
+    ///     pass a ``URLSessionWebSocketConnector`` and a ``SystemNetworkMonitor`` made with this log, as
+    ///     <doc:GettingStarted> shows.
     public init(
         request: URLRequest,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -141,23 +144,21 @@ public actor WebSocketConnection {
         self.stopwatch = stopwatch
         self.configuration = configuration
         self.networkMonitor = networkMonitor
-        var openingLog = log
-        openingLog.category = "realtime.opening"
         opening = SocketOpening(
             request: request,
             connector: connector,
             authenticator: authenticator,
             authenticationTimeout: configuration.authenticationTimeout,
             stopwatch: stopwatch,
-            log: openingLog
+            log: log
         )
+        inbox = Inbox(capacity: configuration.receiveQueueCapacity, log: log)
         var log = log
         log.category = "realtime"
         self.log = log
         broadcast = StateBroadcast(.closed(.stopped))
         outbox = Outbox(capacity: configuration.sendQueueCapacity, overflowPolicy: configuration.overflowPolicy)
         network = NetworkChangeTracker(settleTime: configuration.networkSettleTime)
-        inbox = Inbox(capacity: configuration.receiveQueueCapacity)
     }
 
     deinit {

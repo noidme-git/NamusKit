@@ -172,14 +172,31 @@ struct LogCoverageTests {
 
     // MARK: Receiving
 
-    @Test func aReaderThatFallsBehindHoldsTheReadsBack() async throws {
+    @Test func aReaderThatFallsBehindHoldsTheReadsBackAndIsLoggedOnceUntilItCatchesUp() async throws {
         var configuration = WebSocketConnection.Configuration.testing
         configuration.receiveQueueCapacity = 1
         let harness = Harness(configuration: configuration)
         let socket = try await harness.open()
+        var messages = harness.connection.messages().makeAsyncIterator()
+        for _ in 0 ..< 3 {
+            socket.deliver(.text(Self.personalText))
+            await waitUntil { harness.connection.inbox.isHoldingBackReceives }
+            #expect(await messages.next() == .text(Self.personalText))
+        }
+        // A reader already waiting takes the next message as it comes: the receive after it finds room at once.
+        let reading = Task { [connection = harness.connection] in
+            var next = connection.messages().makeAsyncIterator()
+            return await next.next()
+        }
+        await waitUntil { harness.connection.inbox.waitingReaderCount == 1 }
         socket.deliver(.text(Self.personalText))
-        await expectEventually(harness, .notice, "realtime", "1 messages wait unread: holding the socket's reads back")
+        #expect(await reading.value == .text(Self.personalText))
+        await expectEventually(harness, .notice, "realtime", "The reader caught up, after 3 receive(s) waited for room")
+
+        expectEntry(harness, .notice, "realtime", "1 messages wait unread: holding the socket's reads back")
         expectEntry(harness, .debug, "realtime", "Received a text message")
+        let holding = harness.logs.entries.filter { $0.message.contains("holding the socket's reads back") }
+        #expect(holding.count == 1)
         expectNothingPersonal(harness)
     }
 }

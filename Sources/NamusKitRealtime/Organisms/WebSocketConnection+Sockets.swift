@@ -134,9 +134,6 @@ extension WebSocketConnection {
         let receiving = Task { [weak self, inbox, stopwatch, log] in
             while true {
                 do throws(RealtimeError) {
-                    if inbox.unreadCount >= inbox.capacity {
-                        log.notice("\(inbox.unreadCount) messages wait unread: holding the socket's reads back")
-                    }
                     try await inbox.waitForRoom()
                     let message = try await socket.receive()
                     activity.messageReceived(at: stopwatch.elapsed)

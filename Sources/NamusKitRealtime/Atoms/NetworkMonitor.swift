@@ -54,7 +54,7 @@ public struct NetworkPath: Sendable, Hashable {
     }
 
     /// The kind of network, such as "wifi", or "unavailable", for logs: never the network's identifier.
-    var interfaceName: String {
+    var logName: String {
         switch interface {
         case .wifi: "wifi"
         case .cellular: "cellular"
