@@ -2,7 +2,9 @@
 ///
 /// Every part is optional in practice: the app chooses which parts its forms ask for and leaves the rest empty, and
 /// the views skip empty parts. The parts are `String`s rather than `Text`s because people type them, and a form edits
-/// them in place. The kit does no geocoding and checks no postal codes; the app passes its own rules in.
+/// them in place. The kit does no geocoding and checks no postal codes; the app passes its own rules in. The country
+/// code says which country's conventions the address follows, so the views can order its lines that way and a form
+/// can pick its postal-code rule.
 ///
 /// ```swift
 /// PostalAddress(
@@ -14,6 +16,7 @@
 ///     city: "Bengaluru",
 ///     region: "Karnataka",
 ///     postalCode: "560001",
+///     countryCode: "IN",
 ///     isDefault: true
 /// )
 /// ```
@@ -38,6 +41,8 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
     public var region: String
     /// The postal code: a PIN code, a ZIP code, a postcode.
     public var postalCode: String
+    /// The country, as an upper-case ISO 3166-1 alpha-2 code such as "IN" or "US"; empty when the app doesn't say.
+    public var countryCode: String
     /// Whether the person chose it as the address to use unless they pick another.
     public var isDefault: Bool
 
@@ -54,6 +59,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
     ///   - city: The city, town or village.
     ///   - region: The state, province or region.
     ///   - postalCode: The postal code.
+    ///   - countryCode: The country, as an ISO 3166-1 alpha-2 code.
     ///   - isDefault: Whether it's the address to use unless the person picks another; false by default.
     public init(
         id: String,
@@ -66,6 +72,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         city: String = "",
         region: String = "",
         postalCode: String = "",
+        countryCode: String = "",
         isDefault: Bool = false
     ) {
         self.id = id
@@ -78,6 +85,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         self.city = city
         self.region = region
         self.postalCode = postalCode
+        self.countryCode = countryCode
         self.isDefault = isDefault
     }
 }
