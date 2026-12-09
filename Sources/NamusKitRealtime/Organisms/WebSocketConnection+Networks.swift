@@ -21,12 +21,13 @@ extension WebSocketConnection {
     /// moves the connection over.
     func pathChanged(_ path: NetworkPath) {
         let change = network.observe(path, at: stopwatch.elapsed)
+        note(.debug, "The network path is now \(public: path.logName)")
         scheduleSettling()
         switch state {
         case .waitingToRetry where !path.isAvailable:
             retry?.task.cancel()
             retry = nil
-            note(.info, "No network: waiting for one")
+            note(.notice, "No network: waiting for one")
             transition(to: .waitingForNetwork)
         case .waitingForNetwork where path.isAvailable:
             note(.info, "A network came: trying again")
@@ -46,6 +47,7 @@ extension WebSocketConnection {
         guard let deadline = network.settleDeadline else {
             return
         }
+        note(.debug, "A new network: waiting until it holds for \(configuration.networkSettleTime)")
         lastID += 1
         let id = lastID
         let task = Task { [weak self, stopwatch] in
@@ -65,6 +67,7 @@ extension WebSocketConnection {
         }
         settling = nil
         if let change = network.settle(at: stopwatch.elapsed) {
+            note(.debug, "The new network held")
             networkChanged(since: change)
         } else {
             scheduleSettling()
@@ -127,7 +130,7 @@ extension WebSocketConnection {
     /// socket is still on the old network.
     func handoverFailed(_ error: RealtimeError) {
         handoverFailures += 1
-        note(.notice, "The socket on the new network failed, \(handoverFailures) in a row: \(public: error)")
+        note(.warning, "The socket on the new network failed, \(handoverFailures) in a row: \(public: error)")
         checkActiveSocket()
         handoverRetry?.task.cancel()
         handoverRetry = nil
@@ -137,6 +140,7 @@ extension WebSocketConnection {
             note(.notice, "Not trying the new network again: the old socket carries on")
             return
         }
+        note(.debug, "Trying the new network again in \(delay)")
         lastID += 1
         let id = lastID
         let task = Task { [weak self, stopwatch] in
@@ -157,6 +161,7 @@ extension WebSocketConnection {
         handoverRetry = nil
         guard state == .open, handover == nil, network.isAvailable, let active, let lastNetworkChange,
               active.startedAt < lastNetworkChange else {
+            note(.debug, "No handover to try again: the connection moved on meanwhile")
             return
         }
         note(.info, "Trying the new network again")
@@ -179,9 +184,12 @@ extension WebSocketConnection {
         let socket = link.socket
         let activity = link.activity
         let timeout = configuration.socketCheckTimeout
-        link.check = Task { [weak self, stopwatch] in
+        note(.debug, "Pinging the old socket, in case its network is gone")
+        link.check = Task { [weak self, stopwatch, log] in
             if let failure = await Heartbeat.check(socket, activity: activity, within: timeout, stopwatch: stopwatch) {
                 await self?.linkFailed(id, failure)
+            } else if !Task.isCancelled {
+                log.debug("The old socket answered: it carries on")
             }
         }
         active = link
@@ -205,9 +213,14 @@ extension WebSocketConnection {
             await self?.drainEnded(id)
         }
         draining[id] = link
+        note(.debug, "Letting the old socket drain for \(drainTime)")
     }
 
     func drainEnded(_ id: UInt64) {
-        draining.removeValue(forKey: id)?.shutDown()
+        guard let link = draining.removeValue(forKey: id) else {
+            return
+        }
+        note(.debug, "Closed the drained socket")
+        link.shutDown()
     }
 }

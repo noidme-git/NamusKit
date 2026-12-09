@@ -233,6 +233,64 @@
         }
       }
     },
+    "Couldn't load" : {
+      "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोड नहीं हो सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்ற முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లోడ్ చేయలేకపోయింది"
+          }
+        }
+      }
+    },
+    "Email verified" : {
+      "comment" : "A verification badge's words: the person's email address was checked.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Email verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ईमेल सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மின்னஞ்சல் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈమెయిల్ ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
     "Free" : {
       "comment" : "A price of zero: what costs nothing.",
       "localizations" : {
@@ -258,6 +316,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఉచితం"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "comment" : "VoiceOver's reading of an image hidden until the person may see it, after its label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "छिपा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறைக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దాచబడింది"
+          }
+        }
+      }
+    },
+    "Identity verified" : {
+      "comment" : "A verification badge's words: the person's identity was checked against an official ID.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identity verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहचान सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அடையாளம் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గుర్తింపు ధృవీకరించబడింది"
           }
         }
       }
@@ -316,6 +432,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఒక నిమిషం కంటే తక్కువ"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "comment" : "VoiceOver's reading of content shown as placeholders while it loads.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोड हो रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்றுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లోడ్ అవుతోంది"
           }
         }
       }
@@ -465,6 +610,93 @@
         }
       }
     },
+    "Phone verified" : {
+      "comment" : "A verification badge's words: the person's phone number was checked.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोन सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொலைபேசி சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోన్ ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Photo verified" : {
+      "comment" : "A verification badge's words: the person's photos were checked to be of them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "புகைப்படம் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Shows what was checked" : {
+      "comment" : "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows what was checked"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दिखाता है कि क्या जाँचा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "என்ன சரிபார்க்கப்பட்டது என்பதைக் காட்டுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఏమి తనిఖీ చేయబడిందో చూపిస్తుంది"
+          }
+        }
+      }
+    },
     "Time left" : {
       "comment" : "VoiceOver's name for a countdown; its value is the time left, such as 2 hours, 14 minutes.",
       "localizations" : {
@@ -490,6 +722,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "మిగిలిన సమయం"
+          }
+        }
+      }
+    },
+    "Verified purchase" : {
+      "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified purchase"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित ख़रीदारी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்ட வாங்குதல்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడిన కొనుగోలు"
+          }
+        }
+      }
+    },
+    "Verified seller" : {
+      "comment" : "A verification badge's words: the marketplace checked the seller.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified seller"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित विक्रेता"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்ட விற்பனையாளர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించబడిన విక్రేత"
           }
         }
       }

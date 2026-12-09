@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// A button that's a whole card, such as a product or a profile in a grid: the label drawn on the theme's card
+/// surface, and the card taking taps anywhere on it.
+///
+/// The style draws the card, so give it the card's content, padded as the card needs, and not a surface of its own.
+/// The content is clipped to the card's shape, so a picture can run to its edges. Its edge is a control's, where the
+/// theme draws one on what people act on.
+///
+/// ```swift
+/// Button { open(product) } label: {
+///     VStack(alignment: .leading, spacing: theme.spacing.small) {
+///         productImage
+///         Text(product.title).padding(.horizontal, theme.spacing.medium)
+///     }
+///     .padding(.bottom, theme.spacing.medium)
+/// }
+/// .buttonStyle(.cardSurface)
+/// ```
+///
+/// Pressed, the card dims and settles a little, as the kit's other buttons do (only dims where motion is reduced).
+/// Under a pointer, its surface rises a level where the theme shows height, as its elevated family does: a larger
+/// shadow in a light appearance and a lighter tone in a dark one. Disabled, its words and symbols take the disabled
+/// colour, as the kit's other buttons' do. VoiceOver reads it as one button, by its content. Like the system's
+/// buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`. It writes nothing to
+/// the log: the card's action writes what it does.
+public struct CardSurfaceButtonStyle: ButtonStyle {
+    /// Creates the style.
+    public init() {}
+
+    /// Draws the button.
+    public func makeBody(configuration: Configuration) -> some View {
+        CardSurfaceButtonChrome(configuration: configuration)
+    }
+}
+
+extension ButtonStyle where Self == CardSurfaceButtonStyle {
+    /// A button that's a whole card, on the theme's card surface.
+    public static var cardSurface: CardSurfaceButtonStyle {
+        CardSurfaceButtonStyle()
+    }
+}
+
+/// A card button's surface, press, pointer and disabled looks.
+private struct CardSurfaceButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    var body: some View {
+        let shape = theme.corners.shape(for: .card)
+        configuration.label
+            .clipShape(shape)
+            .contentShape(shape)
+            .surface(
+                SurfaceRequest(
+                    role: .card,
+                    isInteractive: true,
+                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled),
+                    raise: isHovered ? 1 : 0
+                ),
+                in: shape
+            )
+            .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: .card))
+            .animation(theme.motion.animation(.quick), value: isHovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+#Preview("Card surface button") {
+    ThemesPreview {
+        Button {} label: {
+            Text(verbatim: "Open")
+                .padding()
+        }
+        .buttonStyle(.cardSurface)
+        Button {} label: {
+            Text(verbatim: "Sold out")
+                .padding()
+        }
+        .buttonStyle(.cardSurface)
+        .disabled(true)
+    }
+}

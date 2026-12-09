@@ -1,0 +1,149 @@
+import SwiftUI
+
+/// The node of a step bar or a timeline: one step's place in its process, with its number or a mark for how it went.
+///
+/// - Upcoming: a ring in the palette's icon colour, with the step's number in secondary text.
+/// - Current: filled with the accent, with the number in the colour that reads on it.
+/// - Complete: filled with the accent, with a checkmark.
+/// - Failed: filled with danger, with an exclamation mark.
+///
+/// So each status shows by its shape or its mark as well as its colour. Without a number, an upcoming marker is an
+/// empty ring and a current one has a dot in it, as a timeline's nodes do. Its shape is a circle where the theme's
+/// controls are capsules, and a square with the theme's small corners where they aren't; its ring is the theme's
+/// emphasized edge, as wide as ``StepConnector``'s line. It grows with Dynamic Type.
+///
+/// ```swift
+/// HStack {
+///     ForEach(Array(steps.enumerated()), id: \.element.id) { offset, step in
+///         StepMarker(status: step.status, number: offset + 1)
+///     }
+/// }
+/// ```
+///
+/// VoiceOver skips it: the view that lays the steps out reads each, such as "Step 2 of 4, Address, current". It
+/// writes nothing to the log; that view writes the change of step.
+public struct StepMarker: View {
+    private let status: ProgressStep.Status
+    private let number: Int?
+
+    /// Creates a marker.
+    ///
+    /// - Parameters:
+    ///   - status: Where the step is in its process.
+    ///   - number: The step's place in its process, counting from 1, shown while the step is upcoming or current;
+    ///     nil for a marker without a number, as on a timeline.
+    public init(status: ProgressStep.Status, number: Int? = nil) {
+        self.status = status
+        self.number = number
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+    @ScaledMetric(relativeTo: .caption) private var diameter: CGFloat = 24
+
+    /// The marker.
+    public var body: some View {
+        let look = StepMarkerLook(status: status, number: number, in: theme.palette)
+        let shape = theme.corners.smallControl
+        StepMarkerContent(mark: look.mark)
+            .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(look.content)
+            .frame(width: diameter, height: diameter)
+            .background(look.fill ?? .clear, in: shape)
+            .overlay(
+                shape.strokeBorder(
+                    look.ring ?? .clear,
+                    lineWidth: theme.borders.emphasized.points(displayScale: displayScale)
+                )
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// What a step marker shows inside its shape.
+enum StepMarkerMark: Hashable {
+    /// The step's number: an upcoming or current step with one.
+    case number(Int)
+    /// A dot: the current step without a number.
+    case dot
+    /// A checkmark: a complete step.
+    case checkmark
+    /// An exclamation mark: a failed step.
+    case exclamationMark
+    /// Nothing: an upcoming step without a number.
+    case none
+}
+
+/// What a step marker draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it on a
+/// `Palette<SRGBColor>`.
+struct StepMarkerLook<Value> {
+    /// The fill behind the mark; nil for an upcoming step, which is a ring.
+    let fill: Value?
+    /// The ring around an upcoming step; nil for the others, which are filled.
+    let ring: Value?
+    /// The colour of the number or symbol.
+    let content: Value
+    /// What shows inside.
+    let mark: StepMarkerMark
+
+    /// What a marker draws for a step in `status`, numbered `number` or not, in `palette`: a filled step's mark in the
+    /// colour that reads on its fill, and an upcoming step's number in secondary text, which reads on every surface.
+    init(status: ProgressStep.Status, number: Int?, in palette: Palette<Value>) {
+        switch status {
+        case .upcoming:
+            fill = nil
+            ring = palette.icon
+            content = palette.secondaryText
+            mark = number.map(StepMarkerMark.number) ?? .none
+        case .current:
+            fill = palette.accent.fill
+            ring = nil
+            content = palette.accent.onFill
+            mark = number.map(StepMarkerMark.number) ?? .dot
+        case .complete:
+            fill = palette.accent.fill
+            ring = nil
+            content = palette.accent.onFill
+            mark = .checkmark
+        case .failed:
+            fill = palette.danger.fill
+            ring = nil
+            content = palette.danger.onFill
+            mark = .exclamationMark
+        }
+    }
+}
+
+/// The number or symbol inside a marker.
+private struct StepMarkerContent: View {
+    let mark: StepMarkerMark
+
+    var body: some View {
+        switch mark {
+        case .number(let number):
+            Text(number, format: .number)
+        case .dot:
+            Image(systemName: "circle.fill")
+                .imageScale(.small)
+        case .checkmark:
+            Image(systemName: "checkmark")
+        case .exclamationMark:
+            Image(systemName: "exclamationmark")
+        case .none:
+            EmptyView()
+        }
+    }
+}
+
+#Preview("Step marker") {
+    ThemesPreview {
+        StepMarker(status: .complete, number: 1)
+        StepMarker(status: .current, number: 2)
+        StepMarker(status: .upcoming, number: 3)
+        StepMarker(status: .failed, number: 4)
+        StepMarker(status: .current)
+        StepMarker(status: .upcoming)
+    }
+}

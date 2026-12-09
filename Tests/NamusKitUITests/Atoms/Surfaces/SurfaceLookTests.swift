@@ -109,6 +109,61 @@ struct SurfaceLookTests {
         #expect(look.fill != .color(Theme.elevated.palette(for: .dark).surface))
     }
 
+    @Test("A raised surface stands a level higher in the elevated family: the next level's shadow in the light")
+    func raiseInTheLight() {
+        let card = SurfaceRequest(role: .card, isInteractive: true)
+        var raised = card
+        raised.raise = 1
+        let resting = SurfaceLook(card, in: Theme.elevated, appearance: .light)
+        let look = SurfaceLook(raised, in: Theme.elevated, appearance: .light)
+        #expect(resting.elevation == 1)
+        #expect(look.elevation == 2)
+        let elevation = Theme.elevated.elevation
+        #expect(elevation.shadow(level: look.elevation) == Theme.Elevation.raised.shadow(level: 2))
+        #expect(elevation.shadow(level: look.elevation) != elevation.shadow(level: resting.elevation))
+        // A light surface shows its height by its shadow alone.
+        #expect(look.fill == resting.fill)
+    }
+
+    @Test("A raised surface stands a level higher in the elevated family: the next level's lighter tone in the dark")
+    func raiseInTheDark() {
+        var raised = SurfaceRequest(role: .card, isInteractive: true)
+        raised.raise = 1
+        let look = SurfaceLook(raised, in: Theme.elevated, appearance: .dark)
+        #expect(look.elevation == 2)
+        #expect(look.fill == .color(Theme.elevated.raisedSurface(2, in: .dark)))
+        #expect(look.fill != .color(Theme.elevated.raisedSurface(1, in: .dark)))
+    }
+
+    @Test("A surface at the highest level has nowhere higher to rise")
+    func raiseStopsAtTheTop() {
+        var menu = SurfaceRequest(role: .menu)
+        menu.raise = 1
+        for appearance in [Appearance.light, .dark] {
+            let look = SurfaceLook(menu, in: Theme.elevated, appearance: appearance)
+            #expect(look.elevation == Theme.Elevation.levels.upperBound)
+            #expect(look == SurfaceLook(SurfaceRequest(role: .menu), in: Theme.elevated, appearance: appearance))
+        }
+    }
+
+    @Test("A raise changes nothing in a family that doesn't show height", arguments: ThemeFamily.allCases.filter {
+        $0 != .elevated
+    })
+    func raiseWithoutHeight(family: ThemeFamily) {
+        for role in SurfaceRole.allCases {
+            for appearance in Appearance.allCases {
+                let request = SurfaceRequest(role: role, isInteractive: true)
+                var raised = request
+                raised.raise = 1
+                #expect(
+                    SurfaceLook(raised, in: family.theme, appearance: appearance)
+                        == SurfaceLook(request, in: family.theme, appearance: appearance),
+                    "\(family), \(role), \(appearance)"
+                )
+            }
+        }
+    }
+
     @Test("Outlined cards have no fill and a separator edge; outlined chips a control's edge")
     func outlined() {
         let palette = Theme.outlined.palette(for: .light)

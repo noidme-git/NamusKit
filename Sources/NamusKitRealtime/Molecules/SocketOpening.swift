@@ -14,6 +14,29 @@ struct SocketOpening: Sendable {
     let authenticator: (any SocketAuthenticator)?
     let authenticationTimeout: Duration
     let stopwatch: Stopwatch
+    /// Where each stage's outcome is logged, under "realtime.opening".
+    let log: Log
+
+    /// Creates the opening every attempt and handover of a connection runs.
+    ///
+    /// - Parameter log: Where each stage's outcome is logged; the opening writes under "realtime.opening".
+    init(
+        request: URLRequest,
+        connector: any WebSocketConnector,
+        authenticator: (any SocketAuthenticator)?,
+        authenticationTimeout: Duration,
+        stopwatch: Stopwatch,
+        log: Log = .disabled
+    ) {
+        self.request = request
+        self.connector = connector
+        self.authenticator = authenticator
+        self.authenticationTimeout = authenticationTimeout
+        self.stopwatch = stopwatch
+        var log = log
+        log.category = "realtime.opening"
+        self.log = log
+    }
 
     /// Opens a socket within `handshakeTimeout`, then runs the authenticator on it within the authentication timeout.
     ///
@@ -32,11 +55,14 @@ struct SocketOpening: Sendable {
                 }
             )
         } catch {
+            log.debug("The handshake failed: \(public: error)")
             return .failure(error)
         }
         guard let authenticator else {
+            log.debug("The handshake finished; no authentication to run")
             return .success(Opened(socket: socket, forwarded: []))
         }
+        log.debug("The handshake finished; authenticating")
         let pending = PendingSocket(socket: socket, request: request)
         do throws(RealtimeError) {
             try await withDeadline(
@@ -48,10 +74,12 @@ struct SocketOpening: Sendable {
                 }
             )
         } catch {
+            log.debug("The authentication failed: \(public: error)")
             _ = pending.finish()
             socket.close()
             return .failure(error)
         }
+        log.debug("Authenticated")
         return .success(Opened(socket: socket, forwarded: pending.finish()))
     }
 }

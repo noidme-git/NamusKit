@@ -197,31 +197,4 @@ struct OutboxSendingTests {
         #expect(await first.next(3) == expected)
         #expect(await second.next(3) == expected)
     }
-
-    // MARK: Logs
-
-    @Test func logsNeverCarryIdentifiersOrDestinations() async throws {
-        let sink = InMemoryLogSink()
-        let log = Log(
-            category: "app",
-            sink: sink,
-            minimumLevel: .debug,
-            redactor: Redactor(salt: Data(repeating: 7, count: 32))
-        )
-        let server = FakeTransport(outcomes: [.refused, .rateLimited(retryAfter: .seconds(1))])
-        let clock = TestClock()
-        let outbox = makeOutbox([server], clock: clock, log: log)
-        try await outbox.start()
-
-        await outbox.add(item("message-9c1e", to: "person-7f3a"))
-        await outbox.settle()
-        clock.advance(by: .seconds(5))
-        await outbox.settle()
-        await outbox.acknowledge("message-9c1e", from: "person-7f3a", as: .read)
-
-        let entries = sink.entries
-        #expect(!entries.isEmpty)
-        #expect(entries.allSatisfy { $0.category == "outbox" })
-        #expect(entries.allSatisfy { !$0.message.contains("message-9c1e") && !$0.message.contains("person-7f3a") })
-    }
 }

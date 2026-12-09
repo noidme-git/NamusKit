@@ -122,6 +122,24 @@ no verdict within ``Relay/Configuration/credentialTimeout``, the refusal is fina
 ``SubscriptionUpdate/closed(_:relay:)`` and the publish with ``PublishOutcome/refused(_:)``. Later refusals on the
 same socket are then final at once, until the relay challenges again.
 
+## Log what it does
+
+Give relays and pools a NamusKitCore `Log`: a relay logs under "nostr.relay" and a pool under "nostr.pool", with
+URLs, keys and IDs redacted, never an event's content or a relay's text, and a relay's connection logs under
+NamusKitRealtime's "realtime" categories. The connector and the network monitor a relay makes by default log nothing,
+so pass ones made with the same log to have them log too:
+
+```swift
+let log = Log(category: "app", sink: SystemLogSink(subsystem: "com.example.app"), redactor: redactor)
+let relay = Relay(
+    url: URL(string: "wss://relay.example.com")!,
+    connector: URLSessionWebSocketConnector(log: log),
+    networkMonitor: SystemNetworkMonitor(log: log),
+    log: log
+)
+let pool = RelayPool(relays: [relay], log: log)
+```
+
 ## Test without a network
 
 A ``Relay`` takes any NamusKitRealtime `WebSocketConnector`, so a test can play the relay with a `ScriptedServer`,

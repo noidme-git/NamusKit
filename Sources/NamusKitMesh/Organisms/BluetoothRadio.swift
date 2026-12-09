@@ -66,7 +66,8 @@ public actor BluetoothRadio: Mesh.Radio {
     ///     background modes, and create and start the radio early in every launch.
     ///   - maximumConnections: The most devices this radio connects to as a central. Devices also connect to it, so
     ///     it can have more links than this.
-    ///   - log: Where the radio writes what happens, under the category "bluetooth".
+    ///   - log: Where the radio writes what happens, under the category "mesh.bluetooth", with devices and links
+    ///     redacted.
     public init(
         serviceID: UUID,
         characteristicID: UUID,
@@ -80,7 +81,7 @@ public actor BluetoothRadio: Mesh.Radio {
         self.restorationIdentifier = restorationIdentifier
         self.maximumConnections = max(1, maximumConnections)
         var log = log
-        log.category = "bluetooth"
+        log.category = "mesh.bluetooth"
         self.log = log
     }
 
@@ -91,6 +92,7 @@ public actor BluetoothRadio: Mesh.Radio {
         continuation?.finish()
         let (stream, continuation) = AsyncStream.makeStream(of: Mesh.RadioEvent.self)
         self.continuation = continuation
+        log.info("Starting")
         if centralManager == nil {
             let delegate = Delegate(radio: self)
             self.delegate = delegate
@@ -100,6 +102,8 @@ public actor BluetoothRadio: Mesh.Radio {
                 centralOptions[CBCentralManagerOptionRestoreIdentifierKey] = restorationIdentifier
                 peripheralOptions[CBPeripheralManagerOptionRestoreIdentifierKey] = restorationIdentifier
             }
+            let restoring = restorationIdentifier != nil
+            log.debug("Making the Bluetooth managers, \(public: restoring ? "with" : "without") state restoration")
             centralManager = CBCentralManager(delegate: delegate, queue: queue, options: centralOptions)
             peripheralManager = CBPeripheralManager(delegate: delegate, queue: queue, options: peripheralOptions)
         }
@@ -123,6 +127,7 @@ public actor BluetoothRadio: Mesh.Radio {
         closeAllLinks()
         continuation?.finish()
         continuation = nil
+        log.info("Stopped")
     }
 
     /// Writes a datagram to the device at the other end of `link`, waiting while Bluetooth's buffer is full.
@@ -131,7 +136,10 @@ public actor BluetoothRadio: Mesh.Radio {
     ///   is cancelled.
     public func send(_ datagram: Data, over link: Mesh.LinkID) async throws(MeshError) {
         while true {
-            guard let endpoint = links.endpoint(of: link) else { throw .linkClosed }
+            guard let endpoint = links.endpoint(of: link) else {
+                log.debug("Can't write to \(redacted: link): it's closed")
+                throw .linkClosed
+            }
             switch endpoint.role {
             case .central:
                 guard let target = peripheralLinks[endpoint.device] else { throw .linkClosed }
@@ -147,6 +155,7 @@ public actor BluetoothRadio: Mesh.Radio {
                     return
                 }
             }
+            log.debug("Bluetooth can't take more for \(redacted: link) yet: waiting for room")
             try await waitForRoom(on: link)
         }
     }
@@ -155,6 +164,7 @@ public actor BluetoothRadio: Mesh.Radio {
     /// this side, so the radio forgets its link instead.
     public func disconnect(_ link: Mesh.LinkID) async {
         guard let endpoint = links.endpoint(of: link) else { return }
+        log.info("Disconnecting \(redacted: link), as asked")
         switch endpoint.role {
         case .central:
             if let target = peripheralLinks[endpoint.device] {
@@ -190,12 +200,18 @@ public actor BluetoothRadio: Mesh.Radio {
         }
         if newAvailability != .available {
             // Bluetooth drops every connection when it goes off, without a callback for each.
+            if links.count > 0 || !pending.isEmpty {
+                log.debug("Bluetooth isn't available: dropping every link")
+            }
             pending.removeAll()
             isServiceAdded = false
             characteristic = nil
             closeAllLinks()
         }
         let isChanged = newAvailability != availability
+        if isChanged {
+            log.debug("Bluetooth is now \(public: String(describing: newAvailability))")
+        }
         availability = newAvailability
         if isChanged || reportingUnchanged {
             continuation?.yield(.availabilityChanged(newAvailability))
@@ -217,6 +233,7 @@ public actor BluetoothRadio: Mesh.Radio {
             centralLinks[device] = nil
         }
         guard let link = links.close(role, to: device) else { return }
+        log.debug("Closed \(redacted: link)")
         resumeWaitingSends(on: link)
         continuation?.yield(.linkClosed(link))
     }

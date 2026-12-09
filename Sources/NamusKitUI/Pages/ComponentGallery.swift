@@ -10,9 +10,11 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case base(BaseSample)
     /// A sample of text, prices and counts.
     case text(TextSample)
+    /// A sample of a mark, a placeholder or the card surface button.
+    case mark(MarkSample)
 
     static var allCases: [ComponentSample] {
-        BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text)
+        BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
     }
 
     var id: Self {
@@ -24,6 +26,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         switch self {
         case .base(let sample): sample.rawValue
         case .text(let sample): sample.rawValue
+        case .mark(let sample): sample.rawValue
         }
     }
 }
@@ -83,6 +86,7 @@ struct ComponentSampleView: View {
         switch sample {
         case .base(let sample): BaseSampleView(sample: sample)
         case .text(let sample): TextSampleView(sample: sample)
+        case .mark(let sample): MarkSampleView(sample: sample)
         }
     }
 }

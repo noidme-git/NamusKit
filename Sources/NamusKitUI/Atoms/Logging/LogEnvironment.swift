@@ -114,6 +114,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case gallery
     /// ``CountdownText``: its phase as it appears, and each change of phase.
     case countdown
+    /// ``VerificationBadge``: a tap to explain what was checked.
+    case verificationBadge = "verification-badge"
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

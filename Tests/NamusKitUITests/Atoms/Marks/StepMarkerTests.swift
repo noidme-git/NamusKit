@@ -1,0 +1,70 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+struct StepMarkerTests {
+    @Test("Upcoming and current steps show their number; complete and failed ones a checkmark or exclamation mark")
+    func marks() {
+        let palette = Theme.glass.palette(for: .light)
+        #expect(StepMarkerLook(status: .upcoming, number: 3, in: palette).mark == .number(3))
+        #expect(StepMarkerLook(status: .current, number: 2, in: palette).mark == .number(2))
+        #expect(StepMarkerLook(status: .complete, number: 1, in: palette).mark == .checkmark)
+        #expect(StepMarkerLook(status: .failed, number: 4, in: palette).mark == .exclamationMark)
+    }
+
+    @Test("Without a number, an upcoming step is an empty ring and a current one has a dot")
+    func marksWithoutNumbers() {
+        let palette = Theme.glass.palette(for: .light)
+        #expect(StepMarkerLook(status: .upcoming, number: nil, in: palette).mark == StepMarkerMark.none)
+        #expect(StepMarkerLook(status: .current, number: nil, in: palette).mark == .dot)
+        #expect(StepMarkerLook(status: .complete, number: nil, in: palette).mark == .checkmark)
+        #expect(StepMarkerLook(status: .failed, number: nil, in: palette).mark == .exclamationMark)
+    }
+
+    /// Current and complete steps share the accent's fill, so their marks must differ: the number, or the dot, against
+    /// the checkmark. Upcoming steps are rings, the others filled.
+    @Test("Every status shows by its shape or its mark, not by colour alone", arguments: [2, nil] as [Int?])
+    func statusesDifferBeyondColour(number: Int?) {
+        let palette = Theme.glass.palette(for: .light)
+        let looks = ProgressStep.Status.allCases.map { StepMarkerLook(status: $0, number: number, in: palette) }
+        let shapes = looks.map { "\($0.fill == nil ? "ring" : "filled") \($0.mark)" }
+        #expect(Set(shapes).count == looks.count, "\(shapes)")
+    }
+
+    @Test("A filled step is its tone's fill with the content colour; an upcoming one a ring with secondary text")
+    func colours() {
+        let palette = Theme.glass.palette(for: .dark)
+        for status in [ProgressStep.Status.current, .complete] {
+            let look = StepMarkerLook(status: status, number: 1, in: palette)
+            #expect(look.fill == palette.accent.fill)
+            #expect(look.content == palette.accent.onFill)
+            #expect(look.ring == nil)
+        }
+        let failed = StepMarkerLook(status: .failed, number: 1, in: palette)
+        #expect(failed.fill == palette.danger.fill)
+        #expect(failed.content == palette.danger.onFill)
+        let upcoming = StepMarkerLook(status: .upcoming, number: 1, in: palette)
+        #expect(upcoming.fill == nil)
+        #expect(upcoming.ring == palette.icon)
+        #expect(upcoming.content == palette.secondaryText)
+    }
+
+    @Test("Each marker's number or mark reads on its fill, or on every surface for a ring, for every brand")
+    func marksRead() {
+        for testCase in ContrastCases.cases {
+            for status in ProgressStep.Status.allCases {
+                let look = StepMarkerLook(status: status, number: 1, in: testCase.palette)
+                for background in look.fill.map({ [$0] }) ?? testCase.surfaces {
+                    let ratio = look.content.contrastRatio(with: background)
+                    #expect(testCase.text.isMet(by: ratio), "\(testCase.name), \(status), on \(background): \(ratio)")
+                }
+                if let ring = look.ring {
+                    for surface in testCase.surfaces {
+                        let ratio = ring.contrastRatio(with: surface)
+                        #expect(testCase.nonText.isMet(by: ratio), "\(testCase.name), ring on \(surface): \(ratio)")
+                    }
+                }
+            }
+        }
+    }
+}

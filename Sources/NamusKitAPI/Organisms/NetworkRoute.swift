@@ -1,4 +1,6 @@
 import Foundation
+import NamusKitCore
+import Synchronization
 
 /// The path requests take between this device and the server: the `URLSession` that carries them.
 ///
@@ -67,6 +69,9 @@ public struct SwitchableRoute: NetworkRoute {
     private let directRoute: any NetworkRoute
     private let privateRoute: any PrivateRoute
     private let isPrivate: @Sendable () async -> Bool
+    /// Whether the last attempt took the private route, shared by the route's copies; `nil` before the first.
+    private let lastChoice = LastChoice()
+    private let log: Log
 
     /// Creates a route that follows a switch.
     ///
@@ -74,24 +79,52 @@ public struct SwitchableRoute: NetworkRoute {
     ///   - direct: The route while the switch is off.
     ///   - private: The route while the switch is on.
     ///   - isPrivate: Reads the switch.
+    ///   - log: Where the route logs, under "api.route", which route requests take once the switch changes, and when
+    ///     the private route can't carry them.
     public init(
         direct: some NetworkRoute,
         private: some PrivateRoute,
-        isPrivate: @escaping @Sendable () async -> Bool
+        isPrivate: @escaping @Sendable () async -> Bool,
+        log: Log = .disabled
     ) {
         directRoute = direct
         privateRoute = `private`
         self.isPrivate = isPrivate
+        var log = log
+        log.category = "api.route"
+        self.log = log
     }
 
     /// The private route's session while the switch is on, the direct route's while it's off.
     ///
     /// - Parameter request: The request about to be sent.
     public func session(for request: URLRequest) async throws(APIError) -> URLSession {
-        if await isPrivate() {
-            return try await privateRoute.session(for: request)
+        let isPrivate = await isPrivate()
+        if lastChoice.exchange(isPrivate) != isPrivate {
+            log.notice("Requests take the \(public: isPrivate ? "private" : "direct") route")
         }
-        return try await directRoute.session(for: request)
+        guard isPrivate else {
+            return try await directRoute.session(for: request)
+        }
+        do throws(APIError) {
+            return try await privateRoute.session(for: request)
+        } catch {
+            log.debug("The private route has no session (\(error)); not falling back to the direct route")
+            throw error
+        }
+    }
+
+    /// The route the last attempt took, kept for every copy of the route.
+    private final class LastChoice: Sendable {
+        private let isPrivate = Mutex<Bool?>(nil)
+
+        /// Keeps `isPrivate` and gives back what was kept before.
+        func exchange(_ isPrivate: Bool) -> Bool? {
+            self.isPrivate.withLock { kept in
+                defer { kept = isPrivate }
+                return kept
+            }
+        }
     }
 }
 
@@ -112,30 +145,79 @@ final class RedirectGuard: NSObject, URLSessionTaskDelegate, Sendable {
         "if-match", "if-modified-since", "if-none-match", "if-range", "if-unmodified-since", "range", "user-agent"
     ]
 
+    /// How a redirect is followed, or why it isn't.
+    enum Decision {
+        /// Not followed: the redirect leaves `https`.
+        case refusedDowngrade
+        /// Not followed: the answer or the new request has no URL.
+        case refusedWithoutURL
+        /// Followed as it is, within the origin.
+        case followedWithinOrigin(URLRequest)
+        /// Followed to another origin, without the fields that don't describe the content asked for.
+        case followedToAnotherOrigin(URLRequest, droppedFieldCount: Int)
+
+        /// The request to follow the redirect with, or `nil` when it isn't followed.
+        var request: URLRequest? {
+            switch self {
+            case .refusedDowngrade, .refusedWithoutURL: nil
+            case .followedWithinOrigin(let request), .followedToAnotherOrigin(let request, _): request
+            }
+        }
+    }
+
+    private let log: Log
+
+    /// Creates a guard that logs what it decides under "api.redirects": never a URL or a header's value.
+    init(log: Log = .disabled) {
+        var log = log
+        log.category = "api.redirects"
+        self.log = log
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
-        Self.redirect(request, from: response.url)
+        let decision = Self.decide(request, from: response.url)
+        switch decision {
+        case .refusedDowngrade:
+            log.warning("Didn't follow a \(response.statusCode) redirect from https to another scheme")
+        case .refusedWithoutURL:
+            log.warning("Didn't follow a \(response.statusCode) redirect without a URL")
+        case .followedWithinOrigin:
+            log.debug("Followed a \(response.statusCode) redirect within its origin")
+        case .followedToAnotherOrigin(_, let dropped):
+            log.notice("""
+                Followed a \(response.statusCode) redirect to another origin, leaving \(dropped) header fields behind
+                """)
+        }
+        return decision.request
     }
 
     /// The request to follow a redirect from `source` with, or `nil` to not follow it.
     static func redirect(_ request: URLRequest, from source: URL?) -> URLRequest? {
-        guard let source, let target = request.url else { return nil }
+        decide(request, from: source).request
+    }
+
+    /// How to follow a redirect from `source` to `request`, or why not to.
+    static func decide(_ request: URLRequest, from source: URL?) -> Decision {
+        guard let source, let target = request.url else { return .refusedWithoutURL }
         if source.scheme?.lowercased() == "https", target.scheme?.lowercased() != "https" {
-            return nil
+            return .refusedDowngrade
         }
         if Origin(source) == Origin(target) {
-            return request
+            return .followedWithinOrigin(request)
         }
         var redirected = request
         let fields = request.allHTTPHeaderFields ?? [:]
+        var dropped = 0
         for field in fields.keys where !crossOriginFields.contains(field.lowercased()) {
             redirected.setValue(nil, forHTTPHeaderField: field)
+            dropped += 1
         }
-        return redirected
+        return .followedToAnotherOrigin(redirected, droppedFieldCount: dropped)
     }
 
     /// Where a URL's requests go: its scheme, host and port, with the port filled in for `http` and `https`.

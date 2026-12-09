@@ -1,0 +1,76 @@
+import Testing
+
+// MARK: - What doesn't log
+
+extension LogCoverageTests {
+    @Test("Every public type either logs under its category, or is listed as silent with its reason")
+    func everyPublicTypeIsAccountedFor() throws {
+        let declared = try PublicTypes.declared(inKit: "NamusKitNostr")
+        let logging = Set(LogCoverage.categories.keys)
+        let silent = Set(LogCoverage.silentTypes.keys)
+        #expect(logging.isDisjoint(with: silent))
+        #expect(declared == logging.union(silent))
+        for (type, reason) in LogCoverage.silentTypes {
+            #expect(reason.isEmpty == false, "\(type) has no reason")
+        }
+        for category in LogCoverage.categories.values {
+            #expect(category.wholeMatch(of: /nostr(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
+        }
+    }
+
+    @Test("Every branch no test drives still logs, as the sources say")
+    func everyUndrivenBranchIsStillInTheSources() throws {
+        let sources = try PublicTypes.sourceText(ofKit: "NamusKitNostr")
+        for (fragment, reason) in LogCoverage.undriven {
+            #expect(sources.contains(fragment), "No longer in the sources: \(fragment)")
+            #expect(reason.isEmpty == false, "\(fragment) has no reason")
+        }
+    }
+
+    @Test("Every log call in the sources is asserted by a log coverage test, or listed as undriven")
+    func everyLogCallIsAssertedOrListed() throws {
+        let asserted = try LogCall.assertedText(ofKit: "NamusKitNostr")
+        for call in try LogCall.all(inKit: "NamusKitNostr") {
+            let isListed = LogCoverage.undriven.keys.contains { $0.contains(call.fragment) }
+            #expect(asserted.contains(call.fragment) || isListed, "Neither asserted nor listed as undriven: \(call)")
+        }
+    }
+}
+
+/// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
+enum LogCoverage {
+    /// The public types that log, and the category each writes under.
+    static let categories: [String: String] = [
+        "Relay": "nostr.relay",
+        "RelayPool": "nostr.pool"
+    ]
+
+    /// The categories a relay's connection writes under, NamusKitRealtime's own.
+    static let connectionCategories: Set<String> = ["realtime", "realtime.opening", "realtime.heartbeat"]
+
+    /// The public types that don't log, and why. Signing, verifying, sealing and wrapping are methods on these
+    /// values: pure cryptography and encoding, which throw what went wrong for their callers to log.
+    static let silentTypes: [String: String] = [
+        "ClientMessage": "A value: a message to a relay, encoded and parsed without side effects.",
+        "RelayMessage": "A value: a message from a relay; the relay logs what it does with each.",
+        "Event": "A value: a signed event, which verifies itself.",
+        "UnsignedEvent": "A value: an event before it's signed.",
+        "Filter": "A value: which events a subscription asks for, and its matching.",
+        "Subscription": "A stream of updates; the relay and the pool log what they put in it.",
+        "SubscriptionUpdate": "A value: one update on a subscription.",
+        "PublishOutcome": "A value: what came of a publish, which the relay and the pool log by its code.",
+        "RelayReason": "A value: a relay's code and text; logs carry only the code.",
+        "NostrError": "A value: the error this kit throws, which the relay and the pool log as they throw it.",
+        "PrivateKey": "A value: a secret key, which signs and never shows itself.",
+        "PublicKey": "A value: a public key.",
+        "SchnorrSignature": "A value.",
+        "ConversationKey": "A value: an encryption key between two people, which seals and opens.",
+        "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
+    ]
+
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason. Each
+    /// holds the longest piece of literal text of its line's message, which is how ``LogCall`` knows the line.
+    static let undriven: [String: String] = [
+        #"'s challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
+    ]
+}

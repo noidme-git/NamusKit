@@ -10,7 +10,10 @@ struct StringCatalogTests {
         "Close", "More than %lld", "%lld+",
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
-        "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here"
+        "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
+        // Marks and placeholders.
+        "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
+        "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden"
     ]
 
     let catalog: StringCatalog
