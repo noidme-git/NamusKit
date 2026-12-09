@@ -1,0 +1,178 @@
+import Foundation
+import NamusKitContacts
+import NamusKitCore
+import NamusKitIdentity
+import NamusKitTesting
+import NamusKitUI
+import Testing
+@testable import NamusKitContactsUI
+
+@MainActor
+@Suite("The contact list", .timeLimit(.minutes(1)))
+struct ContactListModelTests {
+    let world = World()
+
+    @Test("Before it starts, the list holds nothing and says it hasn't loaded")
+    func beforeStart() {
+        let list = world.list()
+        #expect(list.sections.isEmpty)
+        #expect(list.hasLoaded == false)
+        #expect(list.loadError == nil)
+    }
+
+    @Test("Starting reads the store: contacts in sections, requests either way, and the blocked")
+    func start() async throws {
+        try await world.addContact(Cast.bob, name: "Bob")
+        try await world.addContact(Cast.ada, name: "Ada")
+        try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
+        try await world.sendRequest(to: Cast.dev, name: "Dev")
+        try await world.store.block(Cast.eve.id)
+        let list = world.list()
+
+        await list.start()
+
+        #expect(list.hasLoaded)
+        #expect(list.sections.map(\.title) == ["A", "B"])
+        #expect(list.sectionIndex == ["A", "B"])
+        #expect(list.sections.flatMap(\.people).map(\.name) == ["Ada", "Bob"])
+        #expect(list.contactCount == 2)
+        #expect(list.receivedRequests.map(\.id) == [Cast.cleo.id])
+        #expect(list.sentRequests.map(\.id) == [Cast.dev.id])
+        #expect(list.blockedPeople.map(\.id) == [Cast.eve.id])
+    }
+
+    @Test("Each person's picture is the app's")
+    func pictures() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+        await list.start()
+        #expect(list.sections.first?.people.first?.image?.id == "avatar-\(Cast.ada.id.hexEncodedString())")
+    }
+
+    @Test("A request that arrives while the list shows appears, with a notice when it has a contact's name")
+    func liveRequests() async throws {
+        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        let list = world.list()
+        await list.start()
+
+        try await world.receiveRequest(from: Cast.eve, name: "Ada Lovelace")
+        await waitUntil { list.receivedRequests.count == 1 }
+
+        let request = try #require(list.receivedRequests.first)
+        #expect(request.id == Cast.eve.id)
+        #expect(request.notice?.reason == .looksLikeContact)
+        #expect(request.notice?.contactID == Cast.ada.id)
+        #expect(request.notice?.contactName == "Ada Lovelace")
+    }
+
+    @Test("A contact changed elsewhere shows changed")
+    func liveChanges() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+        await list.start()
+
+        try await world.store.update(Cast.ada.id) { $0.nickname = "Aunt Ada" }
+        await waitUntil { list.sections.first?.people.first?.name == "Aunt Ada" }
+        #expect(list.sections.first?.people.first?.profileName == "Ada")
+    }
+
+    @Test("A request goes from the list once its time is up")
+    func expiry() async throws {
+        let world = World(limits: ContactStore.Limits(requestLifetime: .seconds(3_600)))
+        try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
+        let list = world.list()
+        await list.start()
+        #expect(list.receivedRequests.count == 1)
+
+        await world.clock.waitForSleepers(count: 1)
+        world.clock.advance(by: .seconds(3_600) + ContactListModel.expiryMargin)
+        await waitUntil { list.receivedRequests.isEmpty }
+    }
+
+    @Test("A store that can't be read leaves the list unloaded, with the reason; starting again tries again")
+    func loadFailure() async throws {
+        world.files.fail([.load], with: TestFailure())
+        let list = world.list()
+
+        await list.start()
+        #expect(list.hasLoaded == false)
+        #expect(list.loadError == .storageFailed)
+
+        world.files.stopFailing()
+        await list.start()
+        #expect(list.hasLoaded)
+        #expect(list.loadError == nil)
+    }
+
+    @Test("Starting twice reads once; stopping and starting again follows the store again")
+    func startStop() async throws {
+        let list = world.list()
+        await list.start()
+        await list.start()
+        list.stop()
+        list.stop()
+
+        try await world.addContact(Cast.ada, name: "Ada")
+        await list.start()
+        #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
+
+        try await world.addContact(Cast.bob, name: "Bob")
+        await waitUntil { list.contactCount == 2 }
+    }
+
+    @Test("A search keeps only the people whose names hold it; clearing it shows everyone again")
+    func search() async throws {
+        try await world.addContact(Cast.ada, name: "Ada Lovelace")
+        try await world.addContact(Cast.bob, name: "Bob")
+        let list = world.list()
+        await list.start()
+
+        list.searchText = "love"
+        #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
+        #expect(list.sectionIndex == ["A"])
+        #expect(list.contactCount == 2)
+
+        list.searchText = "   "
+        #expect(list.sections.flatMap(\.people).count == 2)
+    }
+
+    @Test("A new policy orders and groups the list again")
+    func policyChange() async throws {
+        try await world.addContact(Cast.bob, name: "Bob")
+        world.clock.advance(by: .seconds(60))
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+        await list.start()
+
+        list.policy = ContactListPolicy(sorting: .recentlyAdded, grouping: .ungrouped)
+        #expect(list.sections.map(\.title) == [""])
+        #expect(list.sections[0].people.map(\.name) == ["Ada", "Bob"])
+        #expect(list.sectionIndex.isEmpty)
+    }
+
+    @Test("Presence shows on the person's row until it's hidden")
+    func presence() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list()
+        await list.start()
+
+        list.setPresence(.online, for: Cast.ada.id)
+        #expect(list.sections.first?.people.first?.presence == .online)
+        list.setPresence(.hidden, for: Cast.ada.id)
+        #expect(list.sections.first?.people.first?.presence == .hidden)
+    }
+
+    @Test("A blocked contact shows only among the blocked, unless the policy keeps them")
+    func blockedContacts() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        try await world.store.block(Cast.ada.id)
+        let list = world.list()
+        await list.start()
+        #expect(list.sections.isEmpty)
+        #expect(list.blockedPeople.map(\.name) == ["Ada"])
+
+        list.policy.showsBlockedContacts = true
+        #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
+        #expect(list.sections.first?.people.first?.isBlocked == true)
+    }
+}

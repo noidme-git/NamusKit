@@ -90,8 +90,8 @@ extension InviteModel {
         }
     }
 
-    /// Accepts `request`, which came with the code `codeID`, shows who it added, and shows a new code if that one is
-    /// on the screen.
+    /// Accepts `request`, which came with the code `codeID`, hands the acceptance over, shows a new code if that one is
+    /// on the screen, and then shows who it added.
     private func accept(_ request: ContactRequest, withCode codeID: UUID, run: Int) async {
         let accepted: (contact: Contact, reply: ContactMessage)
         do {
@@ -100,11 +100,11 @@ extension InviteModel {
             _ = log.failure(of: .accept, on: request.id, error)
             return
         }
-        recentlyAdded = PersonSummary(accepted.contact, image: image(accepted.contact.id))
         log.info("Added \(redacted: request.id), who scanned the code")
+        try? await handoff.deliver(accepted.reply, after: .accept)
         if run == runID, isShowingCode, code.link?.id == codeID {
             try? showNewCode()
         }
-        try? await handoff.deliver(accepted.reply, after: .accept)
+        recentlyAdded = PersonSummary(accepted.contact, image: image(accepted.contact.id))
     }
 }
