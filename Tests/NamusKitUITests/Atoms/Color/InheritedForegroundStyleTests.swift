@@ -34,7 +34,7 @@ struct InheritedForegroundStyleTests {
 
     @Test("Text in a look that inherits its colour is drawn in the style around it, not the default")
     func text() throws {
-        let text = Text(verbatim: "Hiking").textLook(TextLook(.largeTitle, weight: .bold, coloring: .inherited))
+        let text = Text(verbatim: "Hiking").textLook(TextLook(.display, textStyle: .largeTitle, coloring: .inherited))
         #expect(try Self.pixels(showing: Self.surrounding, in: text) > 0)
     }
 }

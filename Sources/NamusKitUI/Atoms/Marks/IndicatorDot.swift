@@ -56,11 +56,11 @@ public struct IndicatorDot: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .caption) private var textScale
 
     /// The dot.
     public var body: some View {
-        let diameter = IndicatorDotMetrics.diameter(size, textScale: textScale / 100)
+        let diameter = IndicatorDotMetrics.diameter(size, textScale: textScale)
         let look = IndicatorDotLook(isActive: isActive, tone: tone, in: theme.palette)
         Circle()
             .fill(look.fill ?? .clear)

@@ -24,8 +24,9 @@ import SwiftUI
 ///
 /// - Made of: an SF Symbol in one of the palette's colours, sized to a text style, on a filled shape when it's
 ///   filled.
-/// - Used by: ``Avatar``, ``Chip``, ``ImagePlaceholder``, ``SymbolToggleStyle``, ``VerificationBadge``,
-///   ``SelectionMark``, ``StepMarker``, ``CountdownText``, ``DeliveryMark``, ``Badge``, ``Banner``, ``EmptyState``,
+/// - Used by: ``Avatar``, ``Chip``, ``IconButton``, ``RatingSymbol``, ``ImagePlaceholder``, ``SymbolToggleStyle``,
+///   ``VerificationBadge``, ``SelectionMark``, ``StepMarker``, ``CountdownText``, ``DeliveryMark``, ``Badge``,
+///   ``Banner``, ``EmptyState``,
 ///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
 ///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {

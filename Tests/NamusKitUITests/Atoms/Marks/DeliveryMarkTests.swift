@@ -108,8 +108,8 @@ struct DeliveryMarkTests {
     }
 
     @Test("Every mark reads on both bubbles, in every family and appearance, for a sweep of brands",
-          arguments: ThemeFamily.allCases)
-    func contrast(family: ThemeFamily) throws {
+          arguments: Theme.Family.allCases)
+    func contrast(family: Theme.Family) throws {
         for accent in AccentSweep.seeds.prefix(12) {
             let theme = family.theme(brand: Brand(accent: accent, tintsSurfaces: true))
             for appearance in Appearance.allCases {

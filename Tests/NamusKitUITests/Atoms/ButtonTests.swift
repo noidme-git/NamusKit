@@ -78,7 +78,7 @@ struct ButtonMetricsTests {
 
     @Test("Padding grows with the control size, at every density", arguments: Theme.Density.allCases)
     func paddingGrows(density: Theme.Density) {
-        let metrics = Self.sizes.map { ButtonMetrics($0, density: density) }
+        let metrics = Self.sizes.map { ButtonMetrics($0, sizes: Theme.Sizes.standard.scaled(for: density)) }
         for (smaller, larger) in zip(metrics, metrics.dropFirst()) {
             #expect(smaller.padding.vertical < larger.padding.vertical)
             #expect(smaller.padding.horizontal <= larger.padding.horizontal)
@@ -86,19 +86,20 @@ struct ButtonMetricsTests {
     }
 
     @Test("At the regular density, buttons keep their padding", arguments: zip(ButtonMetricsTests.sizes, [
-        ControlPadding(vertical: 4, horizontal: 8),
-        ControlPadding(vertical: 6, horizontal: 12),
-        ControlPadding(vertical: 10, horizontal: 16),
-        ControlPadding(vertical: 14, horizontal: 20),
-        ControlPadding(vertical: 18, horizontal: 24)
+        Theme.ControlPadding(vertical: 4, horizontal: 8),
+        Theme.ControlPadding(vertical: 6, horizontal: 12),
+        Theme.ControlPadding(vertical: 10, horizontal: 16),
+        Theme.ControlPadding(vertical: 14, horizontal: 20),
+        Theme.ControlPadding(vertical: 18, horizontal: 24)
     ]))
-    func regularPadding(size: ControlSize, padding: ControlPadding) {
-        #expect(ButtonMetrics(size, density: .regular).padding == padding)
+    func regularPadding(size: ControlSize, padding: Theme.ControlPadding) {
+        #expect(ButtonMetrics(size, sizes: .standard).padding == padding)
+        #expect(ButtonMetrics(size, sizes: Theme.Sizes.standard.scaled(for: .regular)).padding == padding)
     }
 
     @Test("A round button pads its sides as its top, so it stays round")
     func roundButtons() {
-        let metrics = ButtonMetrics(.regular, density: .regular)
+        let metrics = ButtonMetrics(.regular, sizes: .standard)
         #expect(metrics.horizontalPadding(in: .circle) == metrics.padding.vertical)
         #expect(metrics.horizontalPadding(in: .capsule) == metrics.padding.horizontal)
     }
@@ -107,20 +108,25 @@ struct ButtonMetricsTests {
         .caption, .subheadline, .body, .body, .title3
     ] as [Font.TextStyle]))
     func textStyles(size: ControlSize, style: Font.TextStyle) {
-        #expect(ButtonMetrics(size, density: .compact).textStyle == style)
+        #expect(ButtonMetrics(size, sizes: Theme.Sizes.standard.scaled(for: .compact)).textStyle == style)
     }
 
-    @Test("A pressed button settles a little, but not while motion is reduced")
+    @Test("A pressed button settles to the theme's pressed scale, but not while motion is reduced")
     func pressScale() {
-        #expect(ButtonPress.scale(isPressed: true, motion: .standard) == ButtonPress.scale)
-        #expect(ButtonPress.scale(isPressed: true, motion: .reduced) == 1)
-        #expect(ButtonPress.scale(isPressed: false, motion: .expressive) == 1)
-        #expect(ButtonPress.scale < 1)
+        let standard = ResolvedTheme(theme: .glass, settings: .standard)
+        #expect(standard.pressedScale(isPressed: true) == Theme.Opacities.standard.pressedScale)
+        #expect(standard.pressedScale(isPressed: false) == 1)
+        // A control that doesn't settle, such as one on Liquid Glass, keeps its size while pressed.
+        #expect(standard.pressedScale(isPressed: true, settles: false) == 1)
+        let reduced = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(reducesMotion: true))
+        #expect(reduced.pressedScale(isPressed: true) == 1)
+        #expect(ResolvedTheme(theme: .highContrast, settings: .standard).pressedScale(isPressed: true) == 1)
+        #expect(Theme.Opacities.standard.pressedScale < 1)
     }
 
     /// Liquid Glass answers a press itself; any other floating surface settles as a solid button does.
-    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: ThemeFamily.allCases)
-    func floatingSettles(family: ThemeFamily) {
+    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: Theme.Family.allCases)
+    func floatingSettles(family: Theme.Family) {
         let standard = ResolvedTheme(theme: family.theme, settings: .standard)
         let reduced = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(reducesTransparency: true))
         for backdrop in FloatingButtonStyle.Backdrop.allCases {
@@ -148,39 +154,53 @@ struct IconButtonTests {
         #expect(Theme.solid.corners.squareControl != .circle && Theme.outlined.corners.squareControl != .circle)
     }
 
+    /// The metrics of an icon button of `size` in `theme`, at `density`, with text at `textScale` times its size.
+    static func metrics(
+        _ size: ControlSize,
+        density: Theme.Density = .regular,
+        textScale: CGFloat = 1,
+        tokens: IconButtonTokens = IconButtonTokens()
+    ) -> IconButtonMetrics {
+        let theme = ResolvedTheme(theme: Theme(density: density), settings: .standard)
+        return IconButtonMetrics(tokens, size: size, in: theme, textScale: textScale)
+    }
+
     @Test("At the regular density, the button grows with the control size")
     func diameters() {
-        let diameters = ButtonMetricsTests.sizes.map(Theme.Density.regular.iconButtonDiameter)
+        let diameters = ButtonMetricsTests.sizes.map { Self.metrics($0).diameter }
         #expect(diameters == [24, 30, 36, 44, 52])
     }
 
     @Test("Denser themes draw smaller buttons, and each still grows with the control size")
     func diametersByDensity() {
         for size in ButtonMetricsTests.sizes {
-            let compact = Theme.Density.compact.iconButtonDiameter(size)
-            let regular = Theme.Density.regular.iconButtonDiameter(size)
-            let comfortable = Theme.Density.comfortable.iconButtonDiameter(size)
+            let compact = Self.metrics(size, density: .compact).diameter
+            let regular = Self.metrics(size, density: .regular).diameter
+            let comfortable = Self.metrics(size, density: .comfortable).diameter
             #expect(compact < regular && regular < comfortable, "\(size)")
         }
         for density in Theme.Density.allCases {
-            let diameters = ButtonMetricsTests.sizes.map(density.iconButtonDiameter)
+            let diameters = ButtonMetricsTests.sizes.map { Self.metrics($0, density: density).diameter }
             #expect(diameters == diameters.sorted() && Set(diameters).count == diameters.count, "\(density)")
         }
     }
 
-    @Test("The symbol fills a little under half the button, in whole points", arguments: [24, 36, 44, 88] as [CGFloat])
-    func symbolSize(diameter: CGFloat) {
-        let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
-        #expect(size == (diameter * IconButtonMetrics.symbolScale).rounded())
-        #expect(size > diameter * 0.4)
-        #expect(size < diameter * 0.5)
+    @Test("The symbol fills a little under half the button, in whole points, in the label role's weight",
+          arguments: ButtonMetricsTests.sizes)
+    func symbolSize(size: ControlSize) throws {
+        let metrics = Self.metrics(size)
+        let symbol = try #require(metrics.symbol.pointSize)
+        #expect(symbol == (metrics.diameter * IconButtonMetrics.symbolScale).rounded())
+        #expect(symbol > metrics.diameter * 0.4)
+        #expect(symbol < metrics.diameter * 0.5)
+        #expect(metrics.symbol.role == .label && metrics.symbol.coloring == .inherited)
     }
 
     @Test("With Dynamic Type the button grows with the text, to at most twice its size, and never shrinks", arguments: [
         (0.8, 36), (1, 36), (1.25, 45), (1.5, 54), (2, 72), (3.5, 72)
     ] as [(CGFloat, CGFloat)])
     func growsWithText(textScale: CGFloat, diameter: CGFloat) {
-        #expect(IconButtonMetrics.diameter(36, textScale: textScale) == diameter)
+        #expect(Self.metrics(.regular, textScale: textScale).diameter == diameter)
     }
 
     @Test("Styles take the button styles' words: in the accent, or on the floating surface, unless told otherwise")

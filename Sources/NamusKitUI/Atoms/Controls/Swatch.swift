@@ -54,13 +54,13 @@ public struct Swatch<Face: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.displayScale) private var displayScale
     @Environment(\.controlSize) private var controlSize
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The swatch.
     public var body: some View {
         let metrics = SwatchMetrics(
-            baseSide: theme.density.controlSide(controlSize),
-            textScale: textScale / 100,
+            baseSide: theme.sizes.controlSide(controlSize),
+            textScale: textScale,
             borders: theme.borders,
             spacing: theme.spacing,
             displayScale: displayScale
@@ -81,7 +81,7 @@ public struct Swatch<Face: View>: View {
                 }
                 .clipShape(faceShape)
                 .overlay(faceShape.strokeBorder(look.edge, lineWidth: metrics.edgeWidth))
-                .opacity(SurfaceContent(role: nil, isEnabled: isEnabled).opacity)
+                .opacity(isEnabled ? 1 : theme.opacities.disabled)
             shape
                 .strokeBorder(look.ring, lineWidth: metrics.ringWidth)
                 .opacity(isSelected ? 1 : 0)

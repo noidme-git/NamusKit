@@ -136,11 +136,11 @@ struct GalleryEvents: ShowingEvents {
     }
 }
 
-/// The gallery in `theme`, light and dark side by side, writing every level of the kit's entries to the system log,
-/// where Xcode's console shows them.
-private struct ThemePreview: View {
-    let theme: Theme
-
+/// The gallery in a built-in family picked from every one there is, light and dark side by side, writing every level
+/// of the kit's entries to the system log, where Xcode's console shows them. The picker lists
+/// `Theme.Family.allCases`, so a family added there has its gallery here.
+private struct FamilyGalleryPreview: View {
+    @State private var family = Theme.Family.glass
     @State private var log = Log(
         category: "ui",
         sink: SystemLogSink(subsystem: "NamusKitUI", privacy: .public),
@@ -148,37 +148,26 @@ private struct ThemePreview: View {
     )
 
     var body: some View {
-        HStack(spacing: 0) {
-            ComponentGallery()
-                .environment(\.colorScheme, .light)
-            ComponentGallery()
-                .environment(\.colorScheme, .dark)
+        VStack(spacing: 0) {
+            Picker(String("Theme"), selection: $family) {
+                ForEach(Theme.Family.allCases, id: \.self) { family in
+                    Text(verbatim: family.previewName).tag(family)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding()
+            HStack(spacing: 0) {
+                ComponentGallery()
+                    .environment(\.colorScheme, .light)
+                ComponentGallery()
+                    .environment(\.colorScheme, .dark)
+            }
+            .theme(family.theme)
         }
-        .theme(theme)
         .log(log)
     }
 }
 
-#Preview("Glass") {
-    ThemePreview(theme: .glass)
-}
-
-#Preview("Solid") {
-    ThemePreview(theme: .solid)
-}
-
-#Preview("Elevated") {
-    ThemePreview(theme: .elevated)
-}
-
-#Preview("Outlined") {
-    ThemePreview(theme: .outlined)
-}
-
-#Preview("Immersive") {
-    ThemePreview(theme: .immersive)
-}
-
-#Preview("High contrast") {
-    ThemePreview(theme: .highContrast)
+#Preview("Gallery in each family") {
+    FamilyGalleryPreview()
 }

@@ -1,0 +1,91 @@
+# Customising one component
+
+Change how one kind of component looks, for the whole app or one part of it, without writing a theme of your own.
+
+## Overview
+
+A ``Theme`` decides the look of every component, and most changes belong there: a brand's colours, its corners, its
+density. Sometimes one kind of component needs its own look, such as squarer chips in a filter bar, or larger icon
+buttons in a toolbar. For that, each component with tokens has a tokens type, whose values are all optional:
+
+| Component | Tokens | What they change |
+|---|---|---|
+| ``Chip``, ``ChipToggleStyle`` | ``ChipTokens`` | Padding, spacing, the title's weight and size, shape, material, edge, selected tone |
+| ``IconButton`` | ``IconButtonTokens`` | Width at each control size, the symbol's share and weight, shape |
+| ``BubbleShape`` | ``BubbleTokens`` | Whether a run's first bubble has a tail |
+
+A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
+regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that
+grow with Dynamic Type still do.
+
+### For the whole app
+
+Put the overrides in the theme's ``Theme/Components``:
+
+```swift
+var components = Theme.Components()
+components.chip = ChipTokens(shape: .roundedRectangle, selectedTone: .success)
+components.bubble = BubbleTokens(drawsTail: false)
+
+let theme = Theme(brand: brand, components: components)
+```
+
+### For one part of the app
+
+Apply `componentTokens(_:_:)` to the part that differs:
+
+```swift
+FilterBar()
+    .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10)))
+
+EditorToolbar()
+    .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40]))
+```
+
+### How the layers combine
+
+A component's look comes from three layers, value by value, each over the one before:
+
+1. The standard tokens, from the theme as it applies where the component is drawn: its sizes, corners, type and
+   surfaces, with the accessibility settings there.
+2. The theme's ``Theme/Components``.
+3. The overrides of the part of the app it's drawn in, the nearest last.
+
+So a filter bar's padding override keeps the theme's chip shape, and a screen that overrides the selected tone inside
+it keeps the filter bar's padding.
+
+### What no override changes
+
+The kit applies its accessibility rules after the last layer, in one place, so an override can't break them:
+
+- Taps count over at least ``HitArea/minimumSize``, however small a control is drawn.
+- Anything people act on keeps the theme's edge for it, at least thin with Increase Contrast.
+- Any material turns solid with Reduce Transparency.
+- Motion goes through the theme's ``Theme/MotionStyle``, so Reduce Motion still wins.
+- Lengths never go below zero, and shares stay between 0 and 1. Sizes the density puts on the 2-point grid, such as
+  an icon button's width, are at least 2 points.
+
+Colours are never given as colours: a component's tokens pick a ``Tone``, and its surface a material, so the palette's
+contrast rules still hold. Check a theme with overrides in your tests, as you would any theme of your own:
+
+```swift
+@Test func themeReads() {
+    #expect(theme.verify().isEmpty)
+}
+
+@Test func filterBarReads() {
+    // The same tokens FilterBar passes to componentTokens(\.chip, _:).
+    let filterBar = Theme.Components(chip: FilterBar.chipTokens)
+    #expect(theme.verify(overrides: filterBar).isEmpty)
+}
+```
+
+``Theme/verify(overrides:)`` measures every surface role and the theme's own ``Theme/Components`` in every
+appearance, and says which part of the theme fails and how. The overrides a part of the app passes to
+`componentTokens(_:_:)` aren't part of the theme, so check them the same way: pass them as `overrides`, which checks
+the theme as it's drawn in that part of the app, with those tokens over its own, nearest last as there.
+
+### Logging
+
+`componentTokens(_:_:)` writes to the log under "ui.theme", at notice, which component a part of the app overrides,
+when its views appear and when that changes. It never writes the values, which are your app's look.

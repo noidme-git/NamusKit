@@ -29,8 +29,8 @@ struct SwipeStampTests {
     }
 
     @Test("A stamp tinted in each tone reads over media: its surface takes the tone, its words the colour on it",
-          arguments: ThemeFamily.allCases)
-    func surface(family: ThemeFamily) {
+          arguments: Theme.Family.allCases)
+    func surface(family: Theme.Family) {
         for tone in Tone.allCases {
             let request = SurfaceRequest(role: .overlayOnMedia, tint: tone)
             for appearance in Appearance.allCases {

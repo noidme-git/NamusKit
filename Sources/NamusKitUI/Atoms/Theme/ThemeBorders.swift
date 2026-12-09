@@ -27,12 +27,14 @@ extension Theme {
     /// focused, invalid or selected surface, and the line a ``Separator`` draws between things.
     ///
     /// The edge of something people act on is the palette's ``Palette/outline``, which stands out at 3:1; any other
-    /// edge is the ``Palette/separator``. A focused surface's edge is the accent and an invalid one's danger, always,
-    /// so focus and errors show in every theme; a selected one's is in its tone, the accent unless it's tinted, where
-    /// ``outlinesSelection`` says so. Increase Contrast gives everything people act on and every separator at least a
-    /// thin edge, and outlines selection. Differentiate Without Color outlines selection, and a surface whose tint
-    /// marks a state, such as a chip in a tone, in that tone. Liquid Glass draws its own edge, so it takes only the
-    /// focused, invalid and selected ones, and those that mark a state.
+    /// edge is the ``Palette/separator``. A focused surface's edge is in the ``focusTone``, the accent unless the
+    /// theme picks another, and an invalid one's in danger, always, so focus and errors show in every theme; a
+    /// selected one's is in its tone, the accent unless it's tinted, where ``outlinesSelection`` says so. Each is the
+    /// tone's text colour, which ``Theme/verify(overrides:)`` checks reads on every surface. Increase Contrast gives
+    /// everything people act on and every separator at least a thin edge, and outlines selection. Differentiate
+    /// Without Color outlines selection, and a surface whose tint marks a state, such as a chip in a tone, in that
+    /// tone. Liquid Glass draws its own edge, so it takes only the focused, invalid and selected ones, and those that
+    /// mark a state.
     public struct Borders: Sendable, Hashable {
         private var widths: RoleValues<BorderWidth>
         /// The least edge of anything people act on: buttons, fields, chips, floating controls, and surfaces marked
@@ -45,6 +47,9 @@ extension Theme {
         /// Whether a selected surface draws an edge in its tone, the accent unless it's tinted, as well as its colour,
         /// so selection shows by more than colour.
         public var outlinesSelection: Bool
+        /// The tone of the edge around a surface with the keyboard's focus, such as a focused field: the accent by
+        /// default. Pick another where the accent is too close to danger, which marks an invalid one.
+        public var focusTone: Tone
         /// Whether a surface whose tint marks a state, such as a chip in a tone, draws an edge in that tone: only with
         /// Differentiate Without Color on.
         private(set) var outlinesTintedStates = false
@@ -58,12 +63,14 @@ extension Theme {
         ///   - emphasized: The edge of a focused, invalid or outlined selected surface; at least thin.
         ///   - outlinesSelection: Whether a selected surface draws an edge in its tone, the accent unless it's
         ///     tinted.
+        ///   - focusTone: The tone of a focused surface's edge; the accent by default.
         ///   - separator: How thick a separator is; a hairline by default.
         ///   - width: The edge of each role at rest.
         public init(
             interactive: BorderWidth = .none,
             emphasized: BorderWidth = .thick,
             outlinesSelection: Bool = false,
+            focusTone: Tone = .accent,
             separator: BorderWidth = .hairline,
             width: (SurfaceRole) -> BorderWidth
         ) {
@@ -71,6 +78,7 @@ extension Theme {
             self.interactive = interactive
             self.emphasized = max(emphasized, .thin)
             self.outlinesSelection = outlinesSelection
+            self.focusTone = focusTone
             self.separator = separator
         }
 
@@ -106,9 +114,11 @@ extension Theme {
             }
         }
 
-        /// The edge of `role` at rest, at least ``interactive`` when people act on it.
-        func width(for role: SurfaceRole, isInteractive: Bool) -> BorderWidth {
-            isInteractive || role.isInteractive ? max(widths[role], interactive) : widths[role]
+        /// The edge of `role` at rest, or `resting` where a component's tokens give one, at least ``interactive``
+        /// when people act on it: the floor no override drops below, which Increase Contrast raises to thin.
+        func width(for role: SurfaceRole, isInteractive: Bool, resting: BorderWidth? = nil) -> BorderWidth {
+            let width = resting ?? widths[role]
+            return isInteractive || role.isInteractive ? max(width, interactive) : width
         }
 
         /// These edges as they are drawn with `settings`.

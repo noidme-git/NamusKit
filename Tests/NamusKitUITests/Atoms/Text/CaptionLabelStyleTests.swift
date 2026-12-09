@@ -15,8 +15,8 @@ struct CaptionLabelStyleTests {
     }
 
     @Test("The words and icon read as text on every surface, and the quieter caption on both bubbles too",
-          arguments: ThemeFamily.allCases)
-    func contrast(family: ThemeFamily) throws {
+          arguments: Theme.Family.allCases)
+    func contrast(family: Theme.Family) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for appearance in Appearance.allCases {
             let palette = theme.palette(for: appearance)

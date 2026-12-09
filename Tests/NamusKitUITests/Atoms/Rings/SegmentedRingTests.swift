@@ -56,9 +56,9 @@ struct SegmentedRingTests {
 
     @Test(
         "Arcs are as thick as the theme's emphasized edge; seen ones a step thinner with Differentiate Without Color",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func thickness(family: ThemeFamily) {
+    func thickness(family: Theme.Family) {
         let borders = family.theme.borders
         let emphasized = borders.emphasized
         #expect(SegmentedRingLook.thickness(isSeen: false, borders: borders, differentiatesWithoutColor: false)

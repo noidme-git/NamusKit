@@ -27,7 +27,8 @@ import SwiftUI
 /// Toggle("Unread", isOn: $showsUnreadOnly).toggleStyle(.chip)
 /// ```
 ///
-/// Its shape, edge and padding come from the theme. Its title stays on one line, and wraps at the accessibility text
+/// Its shape, edge, padding and type come from the theme, and an app changes them for every chip, or for the chips of
+/// one part of it, with ``ChipTokens``. Its title stays on one line, and wraps at the accessibility text
 /// sizes rather than being cut short. VoiceOver reads the symbol and title as one element, selected or not, and the
 /// accessory as its own elements, so a remove button keeps its name; a molecule that wants one element for all of it,
 /// such as a reaction's "Thumbs up, 3, including you", combines them and gives the label. A tone is colour alone, so
@@ -135,7 +136,7 @@ public struct Chip<Accessory: View>: View {
 
     /// The chip.
     public var body: some View {
-        ChipChrome(look: ChipLook(isSelected: isSelected, tone: tone), systemImage: systemImage) {
+        ChipChrome(isSelected: isSelected, tone: tone, isInteractive: false, systemImage: systemImage) {
             title
         } accessory: {
             accessory
@@ -228,14 +229,13 @@ struct ChipToggle: View {
         Button {
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
-            ChipChrome(look: ChipLook(isSelected: configuration.isOn, isInteractive: true), systemImage: nil) {
+            ChipChrome(isSelected: configuration.isOn, tone: nil, isInteractive: true, systemImage: nil) {
                 configuration.label
             } accessory: {
                 EmptyView()
             }
-            .viewAccessibility(ButtonChromeLook.labelAccessibility)
         }
-        .buttonStyle(ChipPressStyle())
+        .buttonStyle(MarkButtonStyle())
         .viewAccessibility(Self.accessibility(isOn: configuration.isOn))
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
@@ -257,8 +257,8 @@ extension ToggleStyle where Self == ChipToggleStyle {
     }
 }
 
-/// What a chip draws and what VoiceOver hears of it, by its state: its surface, its leading symbol, and how its title
-/// is read.
+/// What a chip draws and what VoiceOver hears of it, by its state and its tokens: its surface, its leading symbol, and
+/// how its title is read.
 struct ChipLook: Hashable {
     /// The symbol a selected chip leads with.
     static let selectionSymbol = "checkmark"
@@ -269,25 +269,20 @@ struct ChipLook: Hashable {
     let tone: Tone?
     /// Whether people act on the chip itself, as on a toggle.
     let isInteractive: Bool
+    /// The chip tokens where it's drawn: its material, edge and selected tone, over the theme's.
+    let tokens: ChipTokens
 
-    /// The look of a chip, selected or in a tone or neither; selection wins over a tone.
-    init(isSelected: Bool, tone: Tone? = nil, isInteractive: Bool = false) {
+    /// The look of a chip, selected or in a tone or neither, with `tokens`; selection wins over a tone.
+    init(isSelected: Bool, tone: Tone? = nil, isInteractive: Bool = false, tokens: ChipTokens = ChipTokens()) {
         self.isSelected = isSelected
         self.tone = isSelected ? nil : tone
         self.isInteractive = isInteractive
+        self.tokens = tokens
     }
 
-    /// The surface the chip asks for: the accent's while selected, its tone's, or the neutral chip. A chip's tone
-    /// marks a state, so with Differentiate Without Color it's outlined in its tone too, as selection is in the
-    /// accent.
+    /// The surface the chip asks for, as its tokens give it (``ChipTokens/request(isSelected:tone:isInteractive:)``).
     var request: SurfaceRequest {
-        SurfaceRequest(
-            role: .chip,
-            tint: tone,
-            isSelected: isSelected,
-            tintMarksState: tone != nil,
-            isInteractive: isInteractive
-        )
+        tokens.request(isSelected: isSelected, tone: tone, isInteractive: isInteractive)
     }
 
     /// The symbol before the title: the checkmark while selected, else the chip's own, if it has one.
@@ -302,20 +297,27 @@ struct ChipLook: Hashable {
     }
 }
 
-/// A chip's surface, type, padding and leading symbol, around any title, with the accessory after it.
+/// A chip's surface, type, padding and leading symbol, around any title, with the accessory after it, in the chip
+/// tokens where it's drawn.
 private struct ChipChrome<Title: View, Accessory: View>: View {
-    let look: ChipLook
+    let isSelected: Bool
+    let tone: Tone?
+    let isInteractive: Bool
     let systemImage: String?
     let title: Title
     let accessory: Accessory
 
     init(
-        look: ChipLook,
+        isSelected: Bool,
+        tone: Tone?,
+        isInteractive: Bool,
         systemImage: String?,
         @ViewBuilder title: () -> Title,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.look = look
+        self.isSelected = isSelected
+        self.tone = tone
+        self.isInteractive = isInteractive
         self.systemImage = systemImage
         self.title = title()
         self.accessory = accessory()
@@ -324,9 +326,11 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let padding = theme.density.controlPadding(.small)
-        HStack(spacing: theme.spacing.xSmall) {
-            HStack(spacing: theme.spacing.xSmall) {
+        let tokens = theme.components.chip
+        let metrics = ChipMetrics(tokens, in: theme)
+        let look = ChipLook(isSelected: isSelected, tone: tone, isInteractive: isInteractive, tokens: tokens)
+        HStack(spacing: metrics.spacing) {
+            HStack(spacing: metrics.spacing) {
                 if let symbol = look.symbol(systemImage) {
                     Icon(systemImage: symbol, coloring: .inherited)
                 }
@@ -335,18 +339,37 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
             .viewAccessibility(look.titleAccessibility)
             accessory
         }
-        .font(theme.typography.font(.subheadline).weight(.medium))
+        .textLook(metrics.text)
         .lineLimit(theme.labelLineLimit)
-        .padding(.horizontal, padding.horizontal)
-        .padding(.vertical, padding.vertical)
-        .surface(look.request)
+        .padding(.horizontal, metrics.padding.horizontal)
+        .padding(.vertical, metrics.padding.vertical)
+        .surface(look.request, in: metrics.shape)
     }
 }
 
-/// A chip under the finger: it dims.
-private struct ChipPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+#Preview("Chip") {
+    ThemesPreview {
+        Chip(String("Design"), systemImage: "paintbrush")
+        Chip(String("Design"), systemImage: "paintbrush", isSelected: true)
+        Chip(String("Hiking"), tone: .accent)
+        Chip(String("Hiking"), tone: .success)
+            .forcingAccessibility(.differentiatesWithoutColor)
+        Chip(String("👍"), tone: .accent) {
+            CountText(12)
+        }
+        Toggle(isOn: .constant(true)) { Text(verbatim: "Unread") }
+            .toggleStyle(.chip)
+        Toggle(isOn: .constant(false)) { Text(verbatim: "Unread") }
+            .toggleStyle(.chip)
+    }
+}
+
+#Preview("Chip with tokens") {
+    ThemesPreview {
+        Chip(String("Design"), systemImage: "paintbrush")
+        Chip(String("Design"), isSelected: true)
+            .componentTokens(\.chip, ChipTokens(shape: .roundedRectangle, selectedTone: .success))
+        Chip(String("Design"))
+            .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 2, horizontal: 8)))
     }
 }

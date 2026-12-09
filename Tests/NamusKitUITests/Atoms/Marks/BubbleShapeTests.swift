@@ -15,14 +15,14 @@ struct BubbleShapeTests {
     /// Near the body's top right corner: inside an 8-point corner, outside a 12-point one.
     static let topCorner = CGPoint(x: 190, y: 3)
 
-    static func path(_ side: HorizontalEdge, _ run: RunPosition, corners: Theme.Corners = .rounded) -> Path {
-        BubbleShape(side: side, run: run, corners: corners).path(in: rect)
+    static func path(_ side: HorizontalEdge, _ run: RunPosition, drawsTail: Bool = true) -> Path {
+        BubbleShape(side: side, run: run, corners: .rounded, drawsTail: drawsTail).path(in: rect)
     }
 
     @Test("The first item of a run, alone or not, points at its author with a tail; the rest keep the room for it",
           arguments: RunPosition.allCases)
     func tail(run: RunPosition) {
-        let shape = BubbleShape(side: .trailing, run: run, corners: .rounded)
+        let shape = BubbleShape(side: .trailing, run: run, corners: .rounded, drawsTail: true)
         let drawsTail = run == .first || run == .alone
         #expect(shape.drawsTail == drawsTail)
         #expect(shape.tailWidth == BubbleMetrics.tailWidth)
@@ -53,18 +53,32 @@ struct BubbleShapeTests {
 
     @Test("Without tails, bubbles keep no room for one and take the whole width")
     func tailless() {
-        var corners = Theme.Corners.rounded
-        corners.drawsBubbleTails = false
-        let shape = BubbleShape(side: .trailing, run: .first, corners: corners)
+        let shape = BubbleShape(side: .trailing, run: .first, corners: .rounded, drawsTail: false)
         #expect(shape.tailWidth == 0 && !shape.drawsTail)
-        #expect(Self.path(.trailing, .middle, corners: corners).contains(CGPoint(x: 196, y: 40)))
-        #expect(!Self.path(.trailing, .first, corners: corners).contains(Self.tailPoint))
+        #expect(Self.path(.trailing, .middle, drawsTail: false).contains(CGPoint(x: 196, y: 40)))
+        #expect(!Self.path(.trailing, .first, drawsTail: false).contains(Self.tailPoint))
+    }
+
+    @Test("Bubbles have tails unless the theme's or the subtree's bubble tokens turn them off, the nearest last")
+    func tailsFromTokens() {
+        let standard = ResolvedTheme(theme: .glass, settings: .standard)
+        #expect(BubbleShape(side: .trailing, run: .first, in: standard).drawsTail)
+        let tailless = Theme(components: Theme.Components(bubble: BubbleTokens(drawsTail: false)))
+        let themed = ResolvedTheme(theme: tailless, settings: .standard)
+        #expect(!BubbleShape(side: .trailing, run: .first, in: themed).drawsTail)
+        let restored = ResolvedTheme(
+            theme: tailless,
+            settings: .standard,
+            overrides: Theme.Components(bubble: BubbleTokens(drawsTail: true))
+        )
+        #expect(BubbleShape(side: .trailing, run: .first, in: restored).drawsTail)
+        #expect(BubbleShape(side: .leading, run: .middle, in: standard).radius == Theme.Corners.rounded.medium)
     }
 
     @Test("The radii are the theme's: medium, and small where the bubble meets its run, never more than medium")
     func radii() {
         for corners in [Theme.Corners.sharp, .rounded, .round] {
-            let shape = BubbleShape(side: .leading, run: .middle, corners: corners)
+            let shape = BubbleShape(side: .leading, run: .middle, corners: corners, drawsTail: true)
             #expect(shape.radius == corners.medium)
             #expect(shape.joinedRadius == min(corners.small, corners.medium))
         }
@@ -73,11 +87,13 @@ struct BubbleShapeTests {
     @Test("A short or narrow bubble keeps its corners inside it, and an inset shape sits inside the shape")
     func smallAndInset() {
         let short = CGRect(x: 0, y: 0, width: 40, height: 10)
-        let path = BubbleShape(side: .trailing, run: .alone, corners: .round).path(in: short)
+        let path = BubbleShape(side: .trailing, run: .alone, corners: .round, drawsTail: true).path(in: short)
         #expect(short.contains(path.boundingRect.insetBy(dx: 0.01, dy: 0.01)))
-        let inset = BubbleShape(side: .trailing, run: .first, corners: .rounded).inset(by: 2).path(in: Self.rect)
+        let inset = BubbleShape(side: .trailing, run: .first, corners: .rounded, drawsTail: true)
+            .inset(by: 2)
+            .path(in: Self.rect)
         #expect(Self.rect.insetBy(dx: 1.99, dy: 1.99).contains(inset.boundingRect))
-        #expect(BubbleShape(side: .trailing, run: .first, corners: .rounded).path(in: .zero).isEmpty)
+        #expect(BubbleShape(side: .trailing, run: .first, corners: .rounded, drawsTail: true).path(in: .zero).isEmpty)
     }
 
     /// Drawn on screen, the shape follows the layout's direction: a trailing tail points right in a left-to-right
@@ -85,7 +101,7 @@ struct BubbleShapeTests {
     @Test("A trailing bubble's tail points at the trailing edge in either direction",
           arguments: [LayoutDirection.leftToRight, .rightToLeft])
     func mirrorsOnScreen(direction: LayoutDirection) throws {
-        let view = BubbleShape(side: .trailing, run: .first, corners: .rounded)
+        let view = BubbleShape(side: .trailing, run: .first, corners: .rounded, drawsTail: true)
             .fill(Color.red)
             .frame(width: 100, height: 40)
             .environment(\.layoutDirection, direction)

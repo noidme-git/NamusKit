@@ -33,7 +33,7 @@ extension IconStyle where Value == Color {
         case .tone(let tone)?:
             self.init(coloring: coloring, tone: tone, in: theme.palette)
         case .color(let color)?:
-            let light = theme.theme.palette(for: Appearance(colorScheme: .light, contrast: theme.settings.contrast))
+            let light = theme.palette(for: .light)
             self.init(glyph: Color(GlyphOnAppColor(fill: color, darkText: light.primaryText)), fill: color)
         case nil:
             self.init(coloring: coloring, tone: nil, in: theme.palette)

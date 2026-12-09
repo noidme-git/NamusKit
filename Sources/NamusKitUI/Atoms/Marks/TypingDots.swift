@@ -14,7 +14,7 @@ import SwiftUI
 /// ```swift
 /// TypingDots()
 ///     .padding(theme.spacing.medium)
-///     .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, corners: theme.corners))
+///     .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, in: theme))
 ///     .accessibilityElement()
 ///     .accessibilityLabel(Text("Ada is typing"))
 /// ```
@@ -29,12 +29,12 @@ public struct TypingDots: View {
     public init() {}
 
     @Environment(\.resolvedTheme) private var theme
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The dots.
     public var body: some View {
-        let pulse = theme.motion.pulse
-        let metrics = TypingDotsMetrics(spacing: theme.spacing, textScale: textScale / 100)
+        let pulse = theme.pulse
+        let metrics = TypingDotsMetrics(spacing: theme.spacing, textScale: textScale)
         let color = theme.palette.icon
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,

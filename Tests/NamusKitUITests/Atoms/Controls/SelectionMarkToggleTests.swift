@@ -31,8 +31,8 @@ struct SelectionMarkToggleTests {
           arguments: DynamicTypeSize.allCases)
     func stacksAtAccessibilitySizes(size: DynamicTypeSize) {
         let theme = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(dynamicTypeSize: size))
-        #expect(SelectionMarkToggleLook.stacksMark(in: theme) == size.isAccessibilitySize, "\(size)")
-        #expect(SelectionMarkToggleLook.stacksMark(in: theme) == (size >= .accessibility1))
+        #expect(theme.stacksContent == size.isAccessibilitySize, "\(size)")
+        #expect(theme.stacksContent == (size >= .accessibility1))
     }
 
     @Test("The label is the primary text colour, and the kit's disabled colour while disabled")

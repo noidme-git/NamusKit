@@ -77,3 +77,55 @@ extension Theme {
         }
     }
 }
+
+extension Theme {
+    /// The built-in families, each made from a brand: what a theme picker lists, and what an app's tests run over to
+    /// check its views in every look the kit ships.
+    ///
+    /// ```swift
+    /// @Test(arguments: Theme.Family.allCases)
+    /// func readsInEveryFamily(family: Theme.Family) {
+    ///     #expect(family.theme(brand: brand).verify().isEmpty)
+    /// }
+    /// ```
+    ///
+    /// The cases are in the order the families are listed, the default first.
+    public enum Family: String, Sendable, Hashable, CaseIterable {
+        /// ``Theme/glass``: Liquid Glass on the floating layer, solid content. The default.
+        case glass
+        /// ``Theme/solid``: opaque surfaces everywhere, small radii.
+        case solid
+        /// ``Theme/elevated``: opaque surfaces raised by role.
+        case elevated
+        /// ``Theme/outlined``: no fills on content, thin edges, more space.
+        case outlined
+        /// ``Theme/immersive``: media first, large radii, lively motion.
+        case immersive
+        /// ``Theme/highContrast``: no transparency, enhanced contrast, thick edges.
+        case highContrast
+
+        /// The family in the system's colours.
+        public var theme: Theme {
+            switch self {
+            case .glass: .glass
+            case .solid: .solid
+            case .elevated: .elevated
+            case .outlined: .outlined
+            case .immersive: .immersive
+            case .highContrast: .highContrast
+            }
+        }
+
+        /// The family in `brand`'s colours and type.
+        public func theme(brand: Brand) -> Theme {
+            switch self {
+            case .glass: .glass(brand: brand)
+            case .solid: .solid(brand: brand)
+            case .elevated: .elevated(brand: brand)
+            case .outlined: .outlined(brand: brand)
+            case .immersive: .immersive(brand: brand)
+            case .highContrast: .highContrast(brand: brand)
+            }
+        }
+    }
+}

@@ -8,7 +8,8 @@ import Testing
 /// The list lives with the tests, so the kit's own logging code names no component: ``LogCoverageTests`` draws each
 /// one under a log, and checks that this list holds every category the kit's sources declare.
 enum LoggedComponent: String, CaseIterable {
-    /// `.theme(_:)`: a theme installed or changed.
+    /// `.theme(_:)` and `componentTokens(_:_:)`: a theme installed or changed, and the components a part of the app
+    /// draws its own way.
     case theme
     /// ``ChipToggleStyle``: a chip turned on or off.
     case chip

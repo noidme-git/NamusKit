@@ -21,8 +21,12 @@ extension View {
     /// Place neighbouring floating surfaces in one `GlassEffectContainer`: where a theme draws them as glass, they're
     /// drawn together and can blend, since glass can't sample other glass.
     ///
-    /// A surface only draws, and writes nothing to the log. An input people type into takes
+    /// A surface only draws, and writes nothing to the log. It changes nothing VoiceOver reads: what's on it is read as
+    /// it is, and a selected or focused state is the view's to say, as its traits.
+    ///
+    /// Don't draw a text field with this alone: an input people type into takes
     /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
+    /// Don't add a second background under or over it: the surface is the view's one background.
     ///
     /// - Made of: the material, fill, edge and height the theme gives the role.
     /// - Used by: every component with a background: chips, fields, buttons, banners, cards.
@@ -94,7 +98,8 @@ extension View {
     }
 }
 
-/// What a view asks of a surface: its role, a tone to colour it in, its state, and what it carries.
+/// What a view asks of a surface: its role, a tone to colour it in, its state, what it carries, and what a
+/// component's tokens change about its role's look.
 struct SurfaceRequest: Hashable, Sendable {
     /// What the surface is for.
     var role: SurfaceRole
@@ -102,6 +107,8 @@ struct SurfaceRequest: Hashable, Sendable {
     var tint: Tone?
     /// Whether the surface is selected.
     var isSelected = false
+    /// The tone a selected surface takes: the accent unless a component's tokens pick another.
+    var selectedTone = Tone.accent
     /// Whether the surface's tint marks a state of what's on it, such as the reaction a person gave, rather than only
     /// colouring it: with Differentiate Without Color on, it's outlined in the tint's colour too, so the state shows
     /// by more than colour.
@@ -121,11 +128,17 @@ struct SurfaceRequest: Hashable, Sendable {
     /// wherever it isn't Liquid Glass, which shows its own, it takes a control's edge in the palette's outline colour,
     /// at least thin, so it stands out at 3:1 on any background, even where the theme draws no edges.
     var showsBoundary = false
+    /// The material a component's tokens draw the surface in, in place of its role's; nil for the role's. The
+    /// accessibility settings apply to it as to the role's (``ResolvedTheme/material(for:)``).
+    var material: Theme.SurfaceMaterial?
+    /// The edge a component's tokens give the surface at rest, in place of its role's; nil for the role's. It never
+    /// drops below the theme's edge for things people act on (``Theme/Borders/width(for:isInteractive:resting:)``).
+    var restingEdge: Theme.BorderWidth?
 
-    /// The tone the surface is coloured in: its tint, or the accent while selected; none for a disabled control,
-    /// which is neutral.
+    /// The tone the surface is coloured in: its tint, or its selected tone while selected; none for a disabled
+    /// control, which is neutral.
     var tone: Tone? {
-        content == .disabled ? nil : tint ?? (isSelected ? .accent : nil)
+        content == .disabled ? nil : tint ?? (isSelected ? selectedTone : nil)
     }
 
     /// Whether the surface's edge is a control's.
@@ -165,10 +178,10 @@ enum SurfaceContent: Hashable, CaseIterable, Sendable {
     }
 
     /// How opaque this content is drawn where it keeps colours of its own, as on glass, a system material or a
-    /// swatch: a disabled control's at half, which fades it on any background; any other at full. Where the content
-    /// takes a palette colour instead, the disabled one is ``text(in:)``'s.
-    var opacity: Double {
-        self == .disabled ? 0.5 : 1
+    /// swatch: a disabled control's at the theme's ``Theme/Opacities/disabled``, which fades it on any background; any
+    /// other at full. Where the content takes a palette colour instead, the disabled one is ``text(in:)``'s.
+    func opacity(in opacities: Theme.Opacities) -> Double {
+        self == .disabled ? opacities.disabled : 1
     }
 
     /// The text colour of this content on the palette's neutral surfaces.
@@ -246,5 +259,20 @@ private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
             )
             .glassEffect(look.glass, in: shape)
             .background(Color.black.opacity(look.dimming), in: shape)
+    }
+}
+
+#Preview("Surface") {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            ForEach(SurfaceRole.allCases, id: \.self) { role in
+                Text(verbatim: "\(role)")
+                    .padding()
+                    .surface(role)
+            }
+            Text(verbatim: "selected")
+                .padding()
+                .surface(.chip, isSelected: true)
+        }
     }
 }

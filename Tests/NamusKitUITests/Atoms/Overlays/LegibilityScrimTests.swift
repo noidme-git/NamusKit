@@ -34,9 +34,9 @@ struct LegibilityScrimTests {
     /// The high-contrast family promises text at 7:1, yet its scrim gave white text over photos only 4.5:1.
     @Test(
         "Each built-in theme takes the strength its text reads at, AAA with Increase Contrast",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func everyTheme(family: ThemeFamily) {
+    func everyTheme(family: Theme.Family) {
         let standard = ResolvedTheme(theme: family.theme, settings: .standard)
         let increased = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(contrast: .increased))
         let readsEnhanced = family == .highContrast

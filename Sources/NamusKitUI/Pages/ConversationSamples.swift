@@ -80,7 +80,7 @@ struct ConversationSampleView: View {
         case .typingDots:
             TypingDots()
                 .padding(theme.spacing.medium)
-                .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, corners: theme.corners))
+                .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, in: theme))
         case .captionLabel:
             Label(String("Forwarded"), systemImage: "arrowshape.turn.up.right")
                 .labelStyle(.caption)
@@ -130,7 +130,7 @@ struct ConversationSampleView: View {
 
     /// A message in a bubble on `side`, at `run`'s place in its run, on `role`'s surface.
     private func bubble(side: HorizontalEdge, run: RunPosition, role: SurfaceRole) -> some View {
-        let shape = BubbleShape(side: side, run: run, corners: theme.corners)
+        let shape = BubbleShape(side: side, run: run, in: theme)
         return Text(verbatim: Self.message)
             .padding(theme.spacing.small)
             .padding(side == .leading ? .leading : .trailing, shape.tailWidth)

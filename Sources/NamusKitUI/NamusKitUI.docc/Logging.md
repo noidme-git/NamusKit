@@ -45,6 +45,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | Category | Written by | Entries |
 |---|---|---|
 | `ui.theme` | `.theme(_:)` | `installed` and `changed`, with the theme's density, motion and haptics |
+| `ui.theme` | `componentTokens(_:_:)` | `overridden` and `overrideChanged`, with the component a part of the app draws its own way, never the values |
 | `ui.chip` | ``ChipToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.icon-button` | ``IconButton`` | `tapped`, with its style and role |
 | `ui.field` | `fieldSurface(isFocused:isInvalid:)` | `focusChanged`, `invalid` when it turns or shows up invalid, `valid` when it's valid again |

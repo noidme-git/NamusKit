@@ -7,7 +7,7 @@ struct ThemeFamilyTests {
 
     /// What each family draws for each role, in the order of `SurfaceRole.allCases`: background, card, field, chip,
     /// bar, floating control, sheet, menu, over media, outgoing bubble, incoming bubble.
-    static let materials: [ThemeFamily: [SurfaceMaterial]] = [
+    static let materials: [Theme.Family: [SurfaceMaterial]] = [
         .glass: [
             .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
             .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear),
@@ -32,15 +32,15 @@ struct ThemeFamilyTests {
         .highContrast: Array(repeating: .solid(elevation: 0), count: 9) + [.tinted(.accent), .solid(elevation: 0)]
     ]
 
-    @Test("Each family maps every role to its material", arguments: ThemeFamily.allCases)
-    func roleMapping(family: ThemeFamily) throws {
+    @Test("Each family maps every role to its material", arguments: Theme.Family.allCases)
+    func roleMapping(family: Theme.Family) throws {
         let expected = try #require(Self.materials[family])
         #expect(SurfaceRole.allCases.map { family.theme.surfaces[$0] } == expected)
     }
 
     /// Apple keeps Liquid Glass to the functional layer; content drawn on glass confuses the hierarchy.
-    @Test("No family puts glass on the content layer", arguments: ThemeFamily.allCases)
-    func glassOnlyFloats(family: ThemeFamily) {
+    @Test("No family puts glass on the content layer", arguments: Theme.Family.allCases)
+    func glassOnlyFloats(family: Theme.Family) {
         for role in SurfaceRole.allCases where !role.isFloating {
             if case .glass = family.theme.surfaces[role] {
                 Issue.record("\(family) draws \(role) on glass")
@@ -49,8 +49,8 @@ struct ThemeFamilyTests {
     }
 
     /// Clear glass keeps its label white over a 35% dim: over the app's own light content that reads at about 2.4:1.
-    @Test("Clear glass appears only over media, in every family", arguments: ThemeFamily.allCases)
-    func clearGlassOverMedia(family: ThemeFamily) {
+    @Test("Clear glass appears only over media, in every family", arguments: Theme.Family.allCases)
+    func clearGlassOverMedia(family: Theme.Family) {
         for role in SurfaceRole.allCases {
             if case .glass(let glass) = family.theme.surfaces[role], glass.isClear {
                 #expect(role == .overlayOnMedia, "\(family): \(role)")
@@ -83,8 +83,8 @@ struct ThemeFamilyTests {
         #expect(EnvironmentValues().theme == Theme.glass)
     }
 
-    @Test("Each family is made from a brand: its colours and type", arguments: ThemeFamily.allCases)
-    func madeFromABrand(family: ThemeFamily) {
+    @Test("Each family is made from a brand: its colours and type", arguments: Theme.Family.allCases)
+    func madeFromABrand(family: Theme.Family) {
         let brand = Brand(accent: 0x6B4FD8, tintsSurfaces: true, typography: Typography(design: .rounded))
         let theme = family.theme(brand: brand)
         #expect(theme.typography == brand.typography)
@@ -103,7 +103,7 @@ struct ThemeFamilyTests {
 
     @Test("The families are six different themes")
     func distinct() {
-        let themes = ThemeFamily.allCases.map(\.theme)
+        let themes = Theme.Family.allCases.map(\.theme)
         for (index, theme) in themes.enumerated() {
             for other in themes[(index + 1)...] {
                 #expect(theme != other)
@@ -111,8 +111,8 @@ struct ThemeFamilyTests {
         }
     }
 
-    @Test("Every family's palette reads, for a sweep of brands", arguments: ThemeFamily.allCases)
-    func contrastHolds(family: ThemeFamily) {
+    @Test("Every family's palette reads, for a sweep of brands", arguments: Theme.Family.allCases)
+    func contrastHolds(family: Theme.Family) {
         for accent in AccentSweep.seeds.prefix(24) {
             for tintsSurfaces in [false, true] {
                 let failures = family.theme(brand: Brand(accent: accent, tintsSurfaces: tintsSurfaces))
@@ -204,6 +204,37 @@ struct ThemeFamilyTests {
         }
         #expect(Theme.Elevation.raised.shadow(level: 9) == Theme.Elevation.raised.shadow(level: 4))
         #expect(Theme.Elevation.raised.lift(level: 4) == 1 && Theme.Elevation.flat.lift(level: 4) == 0)
+    }
+
+    @Test("A custom elevation casts its own shadows, the last past its end, and lifts in the dark as raised does")
+    func customShadows() {
+        let first = SurfaceShadow(radius: 1, yOffset: 1, opacity: 0.2)
+        let second = SurfaceShadow(radius: 4, yOffset: 2, opacity: 0.3)
+        let custom = Theme.Elevation.custom(levels: [first, second])
+        #expect(custom.shadow(level: 0) == nil)
+        #expect(custom.shadow(level: 1) == first)
+        #expect(custom.shadow(level: 2) == second)
+        #expect(custom.shadow(level: 4) == second)
+        #expect(Theme.Elevation.custom(levels: []).shadow(level: 3) == nil)
+        #expect(custom.lift(level: 2) == Theme.Elevation.raised.lift(level: 2))
+        #expect(custom.showsHeight && !Theme.Elevation.flat.showsHeight)
+        let theme = Theme(surfaces: .elevated, elevation: custom)
+        let card = SurfaceLook(SurfaceRequest(role: .card), in: theme, appearance: .light)
+        #expect(card.elevation == 1)
+        #expect(theme.elevation.shadow(level: card.elevation) == first)
+    }
+
+    @Test("A shadow keeps its opacity from 0 to 1 and its radius from 0")
+    func shadowBounds() {
+        #expect(SurfaceShadow(radius: -3, yOffset: 2, opacity: 1.5) == SurfaceShadow(radius: 0, yOffset: 2, opacity: 1))
+        var shadow = SurfaceShadow(radius: 2, yOffset: 1, opacity: 0.1)
+        shadow.opacity = -1
+        #expect(shadow.opacity == 0)
+        shadow.radius = -4
+        #expect(shadow.radius == 0)
+        shadow.radius = .nan
+        #expect(shadow.radius == 0)
+        #expect(SurfaceShadow(radius: .nan, yOffset: 0, opacity: 0.1).radius == 0)
     }
 
     @Test("Rows and fields are never shorter than the tap minimum, and grow at a comfortable density")

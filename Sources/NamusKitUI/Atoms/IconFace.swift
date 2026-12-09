@@ -41,7 +41,7 @@ struct IconFace: View {
     let shape: SurfaceShape?
     let fitsFrame: Bool
 
-    @ScaledMetric private var textScale: CGFloat
+    @TextScale private var textScale: CGFloat
     private let textStyle: Font.TextStyle
 
     init(
@@ -56,11 +56,11 @@ struct IconFace: View {
         self.shape = shape
         self.fitsFrame = fitsFrame
         self.textStyle = textStyle ?? IconMetrics.filledTextStyle
-        _textScale = ScaledMetric(wrappedValue: 100, relativeTo: textStyle ?? IconMetrics.filledTextStyle)
+        _textScale = TextScale(relativeTo: textStyle ?? IconMetrics.filledTextStyle)
     }
 
     var body: some View {
-        let side = shape.map { _ in IconMetrics.filledSide(textStyle: textStyle, textScale: textScale / 100) }
+        let side = shape.map { _ in IconMetrics.filledSide(textStyle: textStyle, textScale: textScale) }
         let layout = glyph.isDoubled
             ? AnyLayout(OverlappedPair(offset: IconMetrics.doubledOffset))
             : AnyLayout(ZStackLayout())

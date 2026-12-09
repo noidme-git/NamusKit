@@ -171,16 +171,21 @@ struct MotionTests {
         #expect(Theme.MotionStyle.expressive.animation(.standard) != Theme.MotionStyle.standard.animation(.standard))
     }
 
-    @Test("Reduced motion doesn't pulse; livelier motion pulses quicker, to the same depth")
+    @Test("Reduced motion doesn't pulse; livelier motion pulses quicker, to the theme's pulse floor")
     func pulses() throws {
-        #expect(Theme.MotionStyle.reduced.pulse == nil)
-        let calm = try #require(Theme.MotionStyle.calm.pulse)
-        let standard = try #require(Theme.MotionStyle.standard.pulse)
-        let expressive = try #require(Theme.MotionStyle.expressive.pulse)
-        #expect(calm.period > standard.period && standard.period > expressive.period)
-        for pulse in [calm, standard, expressive] {
-            #expect(pulse.minimumOpacity > 0 && pulse.minimumOpacity < 1)
+        #expect(Theme.MotionStyle.reduced.pulsePeriod == nil)
+        let calm = try #require(Theme.MotionStyle.calm.pulsePeriod)
+        let standard = try #require(Theme.MotionStyle.standard.pulsePeriod)
+        let expressive = try #require(Theme.MotionStyle.expressive.pulsePeriod)
+        #expect(calm > standard && standard > expressive)
+        for motion in [Theme.MotionStyle.calm, .standard, .expressive] {
+            let theme = ResolvedTheme(theme: Theme(motion: motion), settings: .standard)
+            let pulse = try #require(theme.pulse)
+            #expect(pulse.period == motion.pulsePeriod)
+            #expect(pulse.minimumOpacity == Theme.Opacities.standard.pulseFloor)
         }
+        let reduced = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(reducesMotion: true))
+        #expect(reduced.pulse == nil)
     }
 
     @Test("What the clock moves is drawn at most 30 times a second, below the display's full rate")

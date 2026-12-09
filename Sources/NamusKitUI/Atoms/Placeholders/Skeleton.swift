@@ -60,7 +60,7 @@ public struct SkeletonBlock: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The block.
     public var body: some View {
@@ -68,7 +68,7 @@ public struct SkeletonBlock: View {
             kind,
             width: width,
             height: height,
-            textHeight: SkeletonBlockMetrics.textHeight(textScale: textScale / 100)
+            textHeight: SkeletonBlockMetrics.textHeight(textScale: textScale)
         )
         SkeletonBlockMetrics.shape(kind, corners: theme.corners)
             .fill(theme.palette.fill)
@@ -170,7 +170,7 @@ private struct SkeletonModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let pulse = isLoading ? theme.motion.pulse : nil
+        let pulse = isLoading ? theme.pulse : nil
         let accessibility = SkeletonAccessibility(isLoading: isLoading)
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,

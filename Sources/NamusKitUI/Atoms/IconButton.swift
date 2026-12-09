@@ -6,7 +6,8 @@ import SwiftUI
 /// The name is required, so the button is never silent to VoiceOver, which reads it as a button, and Voice Control
 /// answers to it. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
 /// theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density, and grows with
-/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the words of
+/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. An app changes its sizes, symbol
+/// and shape for every icon button, or for one part of it, with ``IconButtonTokens``. Its styles use the words of
 /// SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those styles do.
 ///
 /// ```swift
@@ -24,7 +25,8 @@ import SwiftUI
 /// Don't use it for an action that needs words to be understood, such as "Place order": give that a button with a
 /// title.
 ///
-/// - Made of: a `Button` labelled by its name and symbol, in the style's surface or colours from the theme.
+/// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
+///   theme.
 /// - Used by: ``Banner``'s close button, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
@@ -160,7 +162,7 @@ public struct IconButton: View {
             Label {
                 title
             } icon: {
-                Image(systemName: systemImage)
+                Icon(systemImage: systemImage, coloring: .inherited)
             }
             .labelStyle(.iconOnly)
         }
@@ -231,27 +233,6 @@ enum IconButtonKind: Sendable, Hashable {
     }
 }
 
-/// The button's size: its width, which is also its height.
-enum IconButtonMetrics {
-    /// How far the button grows with Dynamic Type: with the text, up to twice its size.
-    static let growth = DynamicTypeGrowth.twice
-
-    /// A button `diameter` wide while text is drawn at `textScale` times its default size: it grows with larger
-    /// text, up to ``growth``'s maximum, and keeps its size for smaller text.
-    static func diameter(_ diameter: CGFloat, textScale: CGFloat) -> CGFloat {
-        growth.scaled(diameter, textScale: textScale)
-    }
-
-    /// The symbol's size as a share of the button's width: a little under half, so the symbol has room around it on
-    /// every surface, as the system's icon buttons do.
-    static let symbolScale: CGFloat = 0.45
-
-    /// The symbol's size inside a button `diameter` wide: ``symbolScale`` of it, in whole points.
-    static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
-        (diameter * symbolScale).rounded()
-    }
-}
-
 /// Draws an icon button in its style.
 private struct IconButtonChromeStyle: ButtonStyle {
     let style: IconButton.Style
@@ -268,17 +249,14 @@ private struct IconButtonChrome: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let diameter = IconButtonMetrics.diameter(
-            theme.density.iconButtonDiameter(controlSize),
-            textScale: textScale / 100
-        )
-        let shape = theme.corners.squareControl
+        let metrics = IconButtonMetrics(theme.components.iconButton, size: controlSize, in: theme, textScale: textScale)
+        let shape = metrics.shape
         let symbol = configuration.label
-            .font(theme.typography.font(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
-            .frame(width: diameter, height: diameter)
+            .textLook(metrics.symbol)
+            .frame(width: metrics.diameter, height: metrics.diameter)
         switch style.kind {
         case .floating(let backdrop, let tint):
             symbol
@@ -307,5 +285,28 @@ private struct IconButtonChrome: View {
                 .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
+    }
+}
+
+#Preview("Icon button") {
+    ThemesPreview {
+        IconButton(String("Share"), systemImage: "square.and.arrow.up") {}
+        IconButton(String("Add"), systemImage: "plus", style: .primary) {}
+        IconButton(String("Delete"), systemImage: "trash", style: .secondary, role: .destructive) {}
+        IconButton(String("Favourite"), systemImage: "star.fill", style: .borderless(.warning)) {}
+        IconButton(String("Close"), systemImage: "xmark", style: .floating) {}
+        IconButton(String("Close"), systemImage: "xmark", style: .floating(tint: .accent)) {}
+            .disabled(true)
+    }
+}
+
+#Preview("Icon button sizes") {
+    ThemesPreview {
+        ForEach(ControlSize.allCases, id: \.self) { size in
+            IconButton(String("Add"), systemImage: "plus", style: .secondary) {}
+                .controlSize(size)
+        }
+        IconButton(String("Add"), systemImage: "plus", style: .secondary) {}
+            .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
     }
 }

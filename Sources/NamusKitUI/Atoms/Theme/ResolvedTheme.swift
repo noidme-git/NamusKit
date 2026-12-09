@@ -77,11 +77,14 @@ public struct ResolvedTheme: Equatable, Sendable {
     public let theme: Theme
     /// The settings it's resolved for.
     let settings: AccessibilityPreferences
+    /// The component overrides of the part of the app it's resolved in, over the theme's own.
+    let overrides: Theme.Components
 
-    /// A theme resolved for `settings`.
-    init(theme: Theme, settings: AccessibilityPreferences) {
+    /// A theme resolved for `settings`, in a part of the app with `overrides`.
+    init(theme: Theme, settings: AccessibilityPreferences, overrides: Theme.Components = Theme.Components()) {
         self.theme = theme
         self.settings = settings
+        self.overrides = overrides
     }
 
     /// The colours to draw with. Each follows the appearance it's drawn in, Increase Contrast included.
@@ -104,6 +107,12 @@ public struct ResolvedTheme: Equatable, Sendable {
         theme.elevation
     }
 
+    /// The component tokens here: the theme's ``Theme/components``, with the overrides of the part of the app it's
+    /// drawn in over them, value by value, the nearest last. A nil value keeps the theme's standard one.
+    public var components: Theme.Components {
+        theme.components.overridden(by: overrides)
+    }
+
     /// The theme's haptics. The system's own setting is applied by the system.
     public var haptics: Theme.Haptics {
         theme.haptics
@@ -119,9 +128,39 @@ public struct ResolvedTheme: Equatable, Sendable {
         density.spacing
     }
 
+    /// The sizes controls share, at the resolved ``density``: the theme's ``Theme/Sizes`` scaled, padding in whole
+    /// points and sides and rings on the 2-point grid.
+    public var sizes: Theme.Sizes {
+        theme.sizes.scaled(for: density)
+    }
+
     /// The theme's motion, ``Theme/MotionStyle/reduced`` while Reduce Motion is on.
     public var motion: Theme.MotionStyle {
         theme.motion.resolved(for: settings)
+    }
+
+    /// How far the theme fades and settles controls to show their state. Draw a press with
+    /// ``pressedScale(isPressed:settles:)``, which applies Reduce Motion.
+    public var opacities: Theme.Opacities {
+        theme.opacities
+    }
+
+    /// How large a control is drawn: ``Theme/Opacities/pressedScale`` of its size while it's pressed, where it
+    /// settles and the resolved ``motion`` settles pressed controls; else its own size, as with Reduce Motion.
+    ///
+    /// - Parameters:
+    ///   - isPressed: Whether the control is pressed.
+    ///   - settles: Whether the control settles when pressed; `false` for one that doesn't, such as one on Liquid
+    ///     Glass, which answers a press itself.
+    public func pressedScale(isPressed: Bool, settles: Bool = true) -> CGFloat {
+        isPressed && settles && motion.settlesPressedControls ? opacities.pressedScale : 1
+    }
+
+    /// How something that waits pulses here, such as a placeholder while its content loads: at the resolved
+    /// ``motion``'s pace, down to the theme's ``Theme/Opacities/pulseFloor``; nil where motion is reduced, which
+    /// doesn't pulse.
+    var pulse: Theme.MotionStyle.Pulse? {
+        motion.pulsePeriod.map { Theme.MotionStyle.Pulse(period: $0, minimumOpacity: opacities.pulseFloor) }
     }
 
     /// The theme's edges, with Increase Contrast and Differentiate Without Color applied: at least a thin edge on
@@ -137,11 +176,11 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.increasesContrast ? .enhancedText : theme.textContrast
     }
 
-    /// An avatar's colours for the person `seed` picks, such as a stable identifier: the circle in their quiet surface
-    /// and the initials in their colour on it, at the theme's text contrast, the same for the same seed everywhere and
+    /// The colours of the person `seed` picks, such as a stable identifier: their quiet surface, such as an avatar's
+    /// circle, and their colour on it, at the theme's text contrast, the same for the same seed everywhere and
     /// following the appearance they're drawn in.
-    func avatarColors(seed: String) -> (background: Color, foreground: Color) {
-        let colors = theme.avatarColors(hue: PersonColor.hue(for: seed))
+    func personColors(seed: String) -> (background: Color, foreground: Color) {
+        let colors = theme.personColors(hue: PersonColor.hue(for: seed))
         return (
             Color(AdaptiveColor(values: AppearanceValues { colors[$0].background })),
             Color(AdaptiveColor(values: AppearanceValues { colors[$0].foreground }))
@@ -165,10 +204,27 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.differentiatesWithoutColor
     }
 
+    /// The exact colours of `colorScheme` at the contrast here, for a view that works out a colour of its own against
+    /// one appearance's palette, such as a glyph on a colour the app chose. Draw with ``palette``, which follows the
+    /// appearance by itself.
+    func palette(for colorScheme: ColorScheme) -> Palette<SRGBColor> {
+        theme.palette(for: Appearance(colorScheme: colorScheme, contrast: settings.contrast))
+    }
+
     /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to
     /// solid, which keeps its tint (``GlassSurface``).
     func material(for role: SurfaceRole) -> Theme.SurfaceMaterial {
-        let material = theme.surfaces[role]
+        resolved(theme.surfaces[role])
+    }
+
+    /// The material `request` is drawn in: the one its component's tokens give, or its role's, with Reduce
+    /// Transparency applied to either alike, after any override.
+    func material(for request: SurfaceRequest) -> Theme.SurfaceMaterial {
+        resolved(request.material ?? theme.surfaces[request.role])
+    }
+
+    /// `material` with the settings here: a system material turns solid with Reduce Transparency.
+    private func resolved(_ material: Theme.SurfaceMaterial) -> Theme.SurfaceMaterial {
         if settings.reducesTransparency, case .systemMaterial = material {
             return .solid(elevation: 0)
         }
@@ -189,6 +245,6 @@ extension EnvironmentValues {
     /// own views for the same reason. It's equal from one update to the next while neither the theme nor a setting
     /// changes, so reading it doesn't make a view draw again.
     public var resolvedTheme: ResolvedTheme {
-        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self))
+        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self), overrides: componentOverrides)
     }
 }

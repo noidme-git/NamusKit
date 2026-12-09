@@ -41,14 +41,15 @@ extension Theme {
             }
         }
 
-        /// How something that waits pulses in this style, such as a placeholder while its content loads: slower
-        /// where motion is calm, quicker where it's lively; nil where motion is reduced, which doesn't pulse.
-        var pulse: Pulse? {
+        /// How long one pulse of something that waits takes in this style, in seconds, such as a placeholder while
+        /// its content loads: slower where motion is calm, quicker where it's lively; nil where motion is reduced,
+        /// which doesn't pulse. How faint a pulse gets is the theme's ``Theme/Opacities/pulseFloor``.
+        var pulsePeriod: TimeInterval? {
             switch self {
             case .reduced: nil
-            case .calm: Pulse(period: 2, minimumOpacity: 0.45)
-            case .standard: Pulse(period: 1.6, minimumOpacity: 0.45)
-            case .expressive: Pulse(period: 1.2, minimumOpacity: 0.45)
+            case .calm: 2
+            case .standard: 1.6
+            case .expressive: 1.2
             }
         }
 
