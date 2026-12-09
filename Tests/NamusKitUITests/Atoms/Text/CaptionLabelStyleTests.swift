@@ -1,0 +1,52 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// The caption label: its look in each tone, that it reads, and what VoiceOver reads.
+@MainActor
+struct CaptionLabelStyleTests {
+    @Test("Without a tone it's the caption role; with one, caption type in the tone's text colour")
+    func looks() {
+        #expect(CaptionLabelStyle.look(tone: nil) == TextRole.caption.look)
+        for tone in Tone.allCases {
+            let look = CaptionLabelStyle.look(tone: tone)
+            #expect(look.textStyle == .caption && look.coloring == .tone(tone))
+        }
+    }
+
+    @Test("The words and icon read as text on every surface, and the quieter caption on both bubbles too",
+          arguments: ThemeFamily.allCases)
+    func contrast(family: ThemeFamily) {
+        let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
+        for appearance in Appearance.allCases {
+            let palette = theme.palette(for: appearance)
+            let increased = appearance.isIncreasedContrast || family == .highContrast
+            let needed: ContrastRequirement = increased ? .enhancedText : .text
+            let quiet = CaptionLabelStyle.look(tone: nil).color(in: palette)
+            let bubbles = BubbleSurfaceTests.bubbles.flatMap {
+                BubbleSurfaceTests.backgrounds($0, theme: theme, appearance: appearance)
+            }
+            for background in PersonColor.neutralSurfaces(of: palette) + bubbles {
+                #expect(needed.isMet(by: quiet.contrastRatio(with: background)), "\(family), \(appearance)")
+            }
+            for tone in Tone.allCases {
+                let toned = CaptionLabelStyle.look(tone: tone).color(in: palette)
+                for background in PersonColor.neutralSurfaces(of: palette) + [palette[tone].surface] {
+                    let ratio = toned.contrastRatio(with: background)
+                    #expect(needed.isMet(by: ratio), "\(family), \(tone), \(appearance)")
+                }
+            }
+        }
+    }
+
+    @Test("VoiceOver reads the words and skips the icon")
+    func reading() {
+        #expect(CaptionLabelStyle.iconReading == .hidden)
+    }
+
+    @Test("The style's shorthands are the style")
+    func shorthands() {
+        _ = CaptionLabelStyle.caption
+        _ = CaptionLabelStyle.caption(tone: .success)
+    }
+}
