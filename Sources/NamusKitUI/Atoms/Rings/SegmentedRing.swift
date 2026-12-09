@@ -24,11 +24,12 @@ import SwiftUI
 /// says it only by colour and shape. It writes nothing to the log; the view that shows the updates writes what people
 /// open.
 ///
-/// Its arcs are drawn as every ring in the kit is, the ring gauge's and the progress ring's too; a person's picture
-/// with their updates around it builds on it.
-///
 /// Don't use it for how far something has gone: that's a progress view with ``RingProgressViewStyle``, or a gauge
 /// with ``RingGaugeStyle``.
+///
+/// - Made of: the kit's ring renderer, as the ring gauge and the progress ring are, in the palette's accent and
+///   secondary text colours, as thick as the theme's emphasized edge.
+/// - Used by: a person's picture with their updates around it, in an app's update lists and chat headers.
 public struct SegmentedRing: View {
     private let seen: [Bool]
 
@@ -144,6 +145,6 @@ enum SegmentedRingLook {
             .frame(width: 56, height: 56)
         SegmentedRing(seen: [true, true])
             .frame(width: 56, height: 56)
-            .environment(\._accessibilityDifferentiateWithoutColor, true)
+            .forcingAccessibility(.differentiatesWithoutColor)
     }
 }

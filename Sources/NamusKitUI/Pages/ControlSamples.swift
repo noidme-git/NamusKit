@@ -183,7 +183,7 @@ struct ControlSampleView: View {
         case .segmentedRingDifferentiated:
             SegmentedRing(seen: [true, false, true, false])
                 .frame(width: Self.ringSide, height: Self.ringSide)
-                .environment(\._accessibilityDifferentiateWithoutColor, true)
+                .forcingAccessibility(.differentiatesWithoutColor)
         case .ringProgress:
             HStack(spacing: theme.spacing.large) {
                 ProgressView(value: 0) {

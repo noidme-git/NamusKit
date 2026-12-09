@@ -29,13 +29,17 @@ struct AccessibilityPreferences: Hashable, Sendable {
 }
 
 extension AccessibilityPreferences {
-    /// The settings of the place a view is drawn.
+    /// The settings of the place a view is drawn: the system's, with any a preview or sample forces on
+    /// (``ForcedAccessibility``).
     init(_ environment: EnvironmentValues) {
+        let forced = environment.forcedAccessibility
         self.init(
             contrast: environment.colorSchemeContrast,
-            reducesTransparency: environment.accessibilityReduceTransparency,
-            reducesMotion: environment.accessibilityReduceMotion,
-            differentiatesWithoutColor: environment.accessibilityDifferentiateWithoutColor,
+            reducesTransparency: environment.accessibilityReduceTransparency
+                || forced.contains(.reducesTransparency),
+            reducesMotion: environment.accessibilityReduceMotion || forced.contains(.reducesMotion),
+            differentiatesWithoutColor: environment.accessibilityDifferentiateWithoutColor
+                || forced.contains(.differentiatesWithoutColor),
             dynamicTypeSize: environment.dynamicTypeSize
         )
     }
