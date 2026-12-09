@@ -51,21 +51,25 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.banner` | ``Banner`` | `appeared`, `changed` and `disappeared`, with its tone and parts; `closed` when a person closes it |
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
+| `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
+| `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
+| `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`, each with the image's identifier redacted |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
-(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`). The app, or the view that owns the action, writes the
-change.
+(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
+(`legibilityScrim(edge:)`, ``FlowStack``, ``SliderThumb``, ``SliderTrack``, ``CapacityGaugeStyle``,
+``RingGaugeStyle`` and ``DigitBox``). The app, or the view that owns the action, writes the change.
 
 ### Levels
 
 | Level | What the kit writes |
 |---|---|
-| debug | Changes of state: a chip's value, a field's focus, a field valid again |
+| debug | Changes of state: a chip's value, a field's focus, a field valid again, content hidden or shown, an image loaded |
 | info | What people do: a tap, a toggle, closing a banner, asking what a verification badge means |
-| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed |
-| warning | Problems the view recovers from: a field that's invalid |
+| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed; a fallback used, such as no image loader |
+| warning | Problems the view recovers from: a field that's invalid, an image that didn't load |
 | error | Failures: an action the app gave a view that failed (no view takes one yet) |
 
 ### What entries never carry

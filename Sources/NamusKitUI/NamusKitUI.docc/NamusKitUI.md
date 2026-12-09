@@ -206,3 +206,20 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 - ``ImagePlaceholder``
 - ``SkeletonBlock``
+
+### Controls
+
+- ``SymbolToggleStyle``
+- ``Swatch``
+- ``SliderThumb``
+- ``SliderTrack``
+- ``DigitBox``
+
+### Gauges
+
+- ``CapacityGaugeStyle``
+- ``RingGaugeStyle``
+
+### Layout and overlays
+
+- ``FlowStack``
