@@ -223,12 +223,12 @@ private struct MediaBackdrop<Content: View>: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 ),
-                in: .rect(cornerRadius: theme.corners.large)
+                in: SurfaceShape.roundedRectangle(radius: theme.corners.large)
             )
     }
 }
 
-/// Every sample in one column, on the theme's grouped background.
+/// Every sample in one column, on the surface the theme gives a screen's background.
 struct ComponentGallery: View {
     @Environment(\.resolvedTheme) private var theme
 
@@ -246,7 +246,7 @@ struct ComponentGallery: View {
             }
             .padding(theme.spacing.large)
         }
-        .background(theme.palette.groupedBackground)
+        .surface(.background)
         .logsPresence(GallerySummary(sampleCount: ComponentSample.allCases.count), as: GalleryEvents.self)
     }
 }
