@@ -3,10 +3,10 @@ import Foundation
 extension Location {
     /// This location made as precise as `precision`, and no more.
     ///
-    /// A coarse precision snaps the coordinate to the centre of its geohash cell (``LocationPrecision/geohashLength``),
-    /// so every location in the cell gives the same coordinate, and widens the accuracy to cover the whole cell, so the
-    /// location still says honestly how far off it may be. The date stays. ``LocationPrecision/exact`` gives the location
-    /// as it is.
+    /// A coarse precision snaps the coordinate to the centre of its geohash cell
+    /// (``LocationPrecision/geohashLength``), so every location in the cell gives the same coordinate, and widens the
+    /// accuracy to cover the whole cell, so the location still says honestly how far off it may be. The date stays.
+    /// ``LocationPrecision/exact`` gives the location as it is.
     ///
     /// Coarsen a location before it leaves the device: someone who gets many coarse locations of a person who stays
     /// put learns only their cell, never where in it they are.

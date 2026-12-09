@@ -1,0 +1,162 @@
+import Foundation
+import NamusKitTesting
+import Testing
+@testable import NamusKitPlaces
+
+@Suite("Coarse locations and rounded distances")
+struct CoarseningAndRoundingTests {
+    // MARK: Coarsening
+
+    @Test("An exact location stays as it is")
+    func exactStays() {
+        let measured = location(Places.station, accuracy: 7, at: testStartDate)
+        #expect(measured.coarsened(to: .exact) == measured)
+        #expect(LocationPrecision.exact.coarsen(measured, after: nil) == measured)
+    }
+
+    @Test("A coarse location is its cell's centre, with an accuracy that covers the cell", arguments: [
+        LocationPrecision.approximate, .city
+    ])
+    func coarseSnapsToTheCell(precision: LocationPrecision) throws {
+        let length = try #require(precision.geohashLength)
+        let measured = location(Places.square, accuracy: 5, at: testStartDate)
+        let coarse = measured.coarsened(to: precision)
+        let cell = Geohash(Places.square, length: length)
+        #expect(coarse.coordinate == cell.center)
+        #expect(coarse.date == measured.date)
+        let bounds = cell.bounds
+        for corner in [
+            coordinate(bounds.north, bounds.east), coordinate(bounds.north, bounds.west),
+            coordinate(bounds.south, bounds.east), coordinate(bounds.south, bounds.west)
+        ] {
+            #expect(coarse.coordinate.distance(to: corner) <= coarse.accuracy)
+        }
+    }
+
+    @Test("Every location in a cell coarsens to the same coordinate, so none tells where in the cell it was")
+    func coarseHidesThePositionInTheCell() {
+        var random = SeededRandomNumberGenerator(seed: 31)
+        let cell = Geohash(Places.square, length: 6)
+        let bounds = cell.bounds
+        let coordinates = Set((0..<200).map { _ in
+            let point = coordinate(
+                .random(in: bounds.south..<bounds.north, using: &random),
+                .random(in: bounds.west..<bounds.east, using: &random)
+            )
+            return location(point, at: testStartDate).coarsened(to: .approximate).coordinate
+        })
+        #expect(coordinates == [cell.center])
+    }
+
+    @Test("A rough location keeps its own accuracy when it's wider than the cell")
+    func roughKeepsItsAccuracy() {
+        let rough = location(Places.square, accuracy: 9_000, at: testStartDate)
+        #expect(rough.coarsened(to: .approximate).accuracy == .meters(9_000))
+    }
+
+    @Test("Near the edge of the cell shared last, a share stays in that cell; well past it, it moves on")
+    func shareStaysInItsCellNearTheEdge() throws {
+        let precision = LocationPrecision.approximate
+        let cell = Geohash(Places.square, length: 6)
+        let bounds = cell.bounds
+        let first = precision.coarsen(location(cell.center, at: testStartDate), after: nil)
+        #expect(first.coordinate == cell.center)
+
+        // Just over the eastern edge, by a tenth of the cell: still the first cell.
+        let justOver = coordinate(cell.center.latitude, bounds.east + bounds.width * 0.1)
+        #expect(cell.contains(justOver) == false)
+        let near = precision.coarsen(location(justOver, at: testStartDate), after: first)
+        #expect(near.coordinate == cell.center)
+
+        // Past the margin, by half a cell: the next cell east.
+        let wellOver = coordinate(cell.center.latitude, bounds.east + bounds.width * 0.5)
+        let far = precision.coarsen(location(wellOver, at: testStartDate), after: first)
+        #expect(far.coordinate == Geohash(wellOver, length: 6).center)
+        #expect(far.coordinate == cell.neighbor(.east)?.center)
+    }
+
+    @Test("A share's coarse locations all have the same accuracy, inside the cell or just past its edge")
+    func shareAccuracyDoesNotTellTheEdge() {
+        let precision = LocationPrecision.city
+        let cell = Geohash(Places.square, length: 5)
+        let bounds = cell.bounds
+        let first = precision.coarsen(location(cell.center, accuracy: 5, at: testStartDate), after: nil)
+        let nearby = location(cell.center.moved(north: 100), accuracy: 5, at: testStartDate)
+        let inside = precision.coarsen(nearby, after: first)
+        let pastEdge = coordinate(bounds.north + bounds.height * 0.2, cell.center.longitude)
+        let beyond = precision.coarsen(location(pastEdge, accuracy: 5, at: testStartDate), after: first)
+        #expect(inside.coordinate == first.coordinate)
+        #expect(beyond.coordinate == first.coordinate)
+        #expect(inside.accuracy == first.accuracy)
+        #expect(beyond.accuracy == first.accuracy)
+        #expect(beyond.coordinate.distance(to: pastEdge) <= beyond.accuracy)
+    }
+
+    @Test("Each precision snaps to its own cell length")
+    func precisionLengths() {
+        #expect(LocationPrecision.exact.geohashLength == nil)
+        #expect(LocationPrecision.approximate.geohashLength == 6)
+        #expect(LocationPrecision.city.geohashLength == 5)
+    }
+
+    // MARK: Rounding
+
+    @Test("A distance below the precision's smallest step is shown as less than it", arguments: [
+        (0.0, LocationPrecision.exact, 10.0),
+        (9.9, .exact, 10),
+        (0, .approximate, 1_000),
+        (999, .approximate, 1_000),
+        (4_999, .city, 5_000),
+        (-20, .city, 5_000),
+        (.nan, .exact, 10)
+    ])
+    func lessThan(meters: Double, precision: LocationPrecision, bound: Double) {
+        #expect(Distance.meters(meters).rounded(for: precision) == .lessThan(.meters(bound)))
+    }
+
+    @Test("A longer distance is rounded to a step that grows with it, and never finer than the precision", arguments: [
+        (10.0, LocationPrecision.exact, 10.0),
+        (123, .exact, 120),
+        (987, .exact, 990),
+        (1_234, .exact, 1_200),
+        (12_345, .exact, 12_000),
+        (123_456, .exact, 120_000),
+        (1_000, .approximate, 1_000),
+        (1_499, .approximate, 1_000),
+        (1_500, .approximate, 2_000),
+        (12_345, .approximate, 12_000),
+        (5_000, .city, 5_000),
+        (7_400, .city, 5_000),
+        (7_600, .city, 10_000),
+        (23_000, .city, 25_000),
+        (123_456, .city, 120_000)
+    ])
+    func about(meters: Double, precision: LocationPrecision, shown: Double) {
+        #expect(Distance.meters(meters).rounded(for: precision) == .about(.meters(shown)))
+    }
+
+    @Test("A rounded distance is never shown finer than the precision, and never as zero")
+    func roundingProperties() {
+        var random = SeededRandomNumberGenerator(seed: 41)
+        for _ in 0..<2_000 {
+            let meters = Double.random(in: 0...500_000, using: &random)
+            for precision in LocationPrecision.allCases {
+                let shown = Distance.meters(meters).rounded(for: precision)
+                let step = Distance.smallestStep(for: precision).meters
+                #expect(shown.distance.meters >= step)
+                let multiple = shown.distance.meters / step
+                #expect(abs(multiple - multiple.rounded()) < 1e-9)
+                if case .about(let distance) = shown {
+                    let tolerance = max(step, Distance.step(forMeters: meters)) / 2
+                    #expect(abs(distance.meters - meters) <= tolerance + 1e-9)
+                }
+            }
+        }
+    }
+
+    @Test("The value shown is the bound or the rounded distance")
+    func shownDistance() {
+        #expect(RoundedDistance.lessThan(.kilometers(1)).distance == .kilometers(1))
+        #expect(RoundedDistance.about(.meters(120)).distance == .meters(120))
+    }
+}

@@ -1,8 +1,8 @@
 /// Where the device's location comes from: the person's permission, the location as it changes, and the regions the
 /// system watches for the app.
 ///
-/// ``SystemLocationSource`` is the device's, through Core Location; ``ScriptedLocationSource`` stands in for it in tests
-/// and previews, where the test decides where the device is. Apps use a source through the kit's services, a
+/// ``SystemLocationSource`` is the device's, through Core Location; ``ScriptedLocationSource`` stands in for it in
+/// tests and previews, where the test decides where the device is. Apps use a source through the kit's services, a
 /// ``Locator``, a ``LocationShare`` and a ``GeofenceMonitor``, which add timeouts, throttling, debouncing and logs, and
 /// rarely call it directly.
 ///

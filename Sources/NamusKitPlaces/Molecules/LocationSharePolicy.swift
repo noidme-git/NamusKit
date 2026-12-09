@@ -5,7 +5,8 @@ extension LocationShare {
     /// network.
     ///
     /// An update goes when the person has moved more than ``minimumDistance`` since the last one, but no sooner than
-    /// ``minimumInterval`` after it; a move within the interval waits for it to pass, and only the latest location goes.
+    /// ``minimumInterval`` after it; a move within the interval waits for it to pass, and only the latest location
+    /// goes.
     /// When the person hasn't moved, the last location goes again every ``heartbeatInterval``, so the other side knows
     /// the share is still on. Locations older than ``maximumLocationAge`` are left out: the system's first location can
     /// be one it kept from long ago.
@@ -48,16 +49,6 @@ extension LocationShare {
         /// The policy the kit's shares use unless told otherwise.
         public static let standard = Policy()
 
-        /// What to do with a new location, given the last one sent.
-        enum Step: Equatable {
-            /// Send it now.
-            case send
-            /// It moved, but too soon after the last update: send the latest location once the clock reads this.
-            case wait(until: Duration)
-            /// It hasn't moved far enough to send.
-            case skip
-        }
-
         /// Whether `location` is recent enough to share at `now`.
         func isFresh(_ location: Location, now: Date) -> Bool {
             now.timeIntervalSince(location.date) <= maximumLocationAge.timeInterval
@@ -65,12 +56,22 @@ extension LocationShare {
 
         /// What to do with `candidate`, a coarsened location, when `lastSent` went at the stopwatch reading
         /// `lastSentAt` and the stopwatch now reads `now`.
-        func step(for candidate: Location, lastSent: Location, lastSentAt: Duration, now: Duration) -> Step {
+        func step(for candidate: Location, lastSent: Location, lastSentAt: Duration, now: Duration) -> PacingStep {
             guard candidate.coordinate.distance(to: lastSent.coordinate) > minimumDistance else { return .skip }
             let earliest = lastSentAt + minimumInterval
             return now >= earliest ? .send : .wait(until: earliest)
         }
     }
+}
+
+/// What a share does with a new location, given the last one it sent.
+enum PacingStep: Equatable {
+    /// Send it now.
+    case send
+    /// It moved, but too soon after the last update: send the latest location once the stopwatch reads this.
+    case wait(until: Duration)
+    /// It hasn't moved far enough to send.
+    case skip
 }
 
 extension Duration {

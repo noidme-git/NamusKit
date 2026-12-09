@@ -7,7 +7,7 @@ import NamusKitCore
 /// let monitor = GeofenceMonitor(source: SystemLocationSource(log: log), log: log)
 /// try await monitor.add(Geofence(id: "home", region: Region(center: doorstep, radius: .meters(150))))
 /// for await event in monitor.events {
-///     notify(event.kind == .entered ? "Arrived home" : "Left home")
+///     notify(event.crossing == .entered ? "Arrived home" : "Left home")
 /// }
 /// ```
 ///
@@ -184,10 +184,10 @@ public actor GeofenceMonitor {
         let confirmation = tracker.confirm(generation)
         trackers[id] = tracker
         switch confirmation {
-        case .crossed(let kind, let date):
+        case .crossed(let crossing, let date):
             debounceTimers[id] = nil
-            log.info("The device \(public: kind.rawValue) \(redacted: id)")
-            eventsContinuation.yield(Event(geofenceID: id, kind: kind, date: date))
+            log.info("The device \(public: crossing.rawValue) \(redacted: id)")
+            eventsContinuation.yield(Event(geofenceID: id, crossing: crossing, date: date))
         case .learned(let state):
             debounceTimers[id] = nil
             log.debug("Learned the device is \(public: state.rawValue) \(redacted: id)")
@@ -198,6 +198,14 @@ public actor GeofenceMonitor {
 
     // MARK: Inside
 
+    /// Returns once every debounce running now has finished: for tests, which move the clock past the debounces
+    /// first, since a debounce that lasts quietly leaves nothing else to wait for.
+    func waitForDebounces() async {
+        for timer in Array(debounceTimers.values) {
+            await timer.value
+        }
+    }
+
     /// Keeps `geofence` with a fresh tracker, and listens to the system's reports.
     private func watch(_ geofence: Geofence, assuming state: RegionState) {
         let isReplacing = watched[geofence.id] != nil
@@ -206,7 +214,8 @@ public actor GeofenceMonitor {
         debounceTimers.removeValue(forKey: geofence.id)?.cancel()
         startListening()
         let verb: StaticString = isReplacing ? "Replaced" : "Watching"
-        log.info("\(public: verb) \(redacted: geofence.id), assuming \(public: state.rawValue); \(watched.count) of \(limit)")
+        let count = watched.count
+        log.info("\(public: verb) \(redacted: geofence.id), assuming \(public: state.rawValue); \(count) of \(limit)")
         if geofence.region.radius < Self.smallestReliableRadius {
             log.notice("\(redacted: geofence.id) is smaller than the system watches closely: it may report late")
         }

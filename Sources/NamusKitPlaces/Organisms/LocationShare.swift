@@ -33,40 +33,43 @@ public actor LocationShare {
     /// When updates go.
     public nonisolated let policy: Policy
     /// Where the share is in its life.
-    public private(set) var state: State = .ready
+    public internal(set) var state: State = .ready
 
-    private enum Ending {
+    /// When a share ends by itself.
+    enum Ending {
+        /// This long after it starts.
         case after(Duration)
-        case at(Date)
+        /// On this date.
+        case until(Date)
     }
 
-    private let ending: Ending
-    private let source: any LocationSource
-    private let sender: any LocationSender
-    private let stopwatch: Stopwatch
-    private let now: @Sendable () -> Date
-    private let log: Log
+    let ending: Ending
+    let source: any LocationSource
+    let sender: any LocationSender
+    let stopwatch: Stopwatch
+    let now: @Sendable () -> Date
+    let log: Log
 
-    private var nextSequence: Int
-    private var endDate: Date?
+    var nextSequence: Int
+    var endDate: Date?
     /// The coarsened location sent last, and when, by the stopwatch.
-    private var lastSent: Location?
-    private var lastSentAt = Duration.zero
+    var lastSent: Location?
+    var lastSentAt = Duration.zero
     /// The latest recent location, as measured.
-    private var latest: Location?
+    var latest: Location?
     /// The latest location that moved far enough but came too soon after the last update.
-    private var pending: Location?
-    private var isSendingFirst = false
-    private var startResult: Result<Void, PlacesError>?
-    private var startWaiter: CheckedContinuation<Result<Void, PlacesError>, Never>?
-    private var watching: Task<Void, Never>?
-    private var firstLocationTimer: Task<Void, Never>?
-    private var expiry: Task<Void, Never>?
-    private var updateTimer: Task<Void, Never>?
+    var pending: Location?
+    var isSendingFirst = false
+    var startResult: Result<Void, PlacesError>?
+    var startWaiter: CheckedContinuation<Result<Void, PlacesError>, Never>?
+    var watching: Task<Void, Never>?
+    var firstLocationTimer: Task<Void, Never>?
+    var expiry: Task<Void, Never>?
+    var updateTimer: Task<Void, Never>?
     /// The last update handed to the sender: each waits for the one before it.
-    private var lastSend: Task<Bool, Never>?
-    private var stateWatchers: [UInt64: AsyncStream<State>.Continuation] = [:]
-    private var lastWatcherID: UInt64 = 0
+    var lastSend: Task<Bool, Never>?
+    var stateWatchers: [UInt64: AsyncStream<State>.Continuation] = [:]
+    var lastWatcherID: UInt64 = 0
 
     /// Creates a share that runs for `duration` from when it starts.
     ///
@@ -130,7 +133,7 @@ public actor LocationShare {
         log: Log = .disabled
     ) {
         self.init(
-            ending: .at(endDate),
+            ending: .until(endDate),
             firstSequence: sequence,
             precision: precision,
             policy: policy,
@@ -142,7 +145,7 @@ public actor LocationShare {
         )
     }
 
-    private init(
+    init(
         ending: Ending,
         firstSequence: Int,
         precision: LocationPrecision,
@@ -186,7 +189,7 @@ public actor LocationShare {
         setState(.starting)
         let endDate = switch ending {
         case .after(let duration): now().addingTimeInterval(duration.timeInterval)
-        case .at(let date): date
+        case .until(let date): date
         }
         self.endDate = endDate
         guard endDate > now() else {
@@ -194,12 +197,7 @@ public actor LocationShare {
             await finish(.expired)
             return
         }
-        var permission = await source.permission
-        if permission.access == .notDetermined {
-            log.info("Asking for location permission whileInUse")
-            permission = await source.requestPermission(.whileInUse)
-            log.notice("Location permission after asking: \(public: permission.logName)")
-        }
+        let permission = await permissionToStart()
         guard state == .starting else { throw .cancelled }
         guard permission.allowsUpdates else {
             log.warning("Couldn't start the share: permission is \(public: permission.logName)")
@@ -207,23 +205,7 @@ public actor LocationShare {
             throw .notPermitted(permission.access)
         }
         log.info("Starting a share for \(remaining(until: endDate)) at \(public: precision.rawValue) precision")
-        startResult = nil
-        let updates = source.locationUpdates()
-        watching = Task {
-            for await update in updates {
-                await self.receive(update)
-            }
-            await self.sourceEnded()
-        }
-        let deadline = stopwatch.elapsed + policy.firstLocationTimeout
-        firstLocationTimer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            self.firstLocationTimedOut()
-        }
+        startFollowing()
         let result = await withTaskCancellationHandler {
             await waitForStart()
         } onCancel: {
@@ -266,286 +248,5 @@ public actor LocationShare {
             Task { await self.removeStateWatcher(id) }
         }
         return stream
-    }
-
-    // MARK: Following the location
-
-    private func receive(_ update: LocationUpdate) async {
-        switch update {
-        case .permissionChanged(let permission) where !permission.allowsUpdates:
-            log.notice("Location permission changed to \(public: permission.logName)")
-            switch state {
-            case .starting: failStart(.notPermitted(permission.access))
-            case .sharing: await end(.permissionRevoked)
-            case .ready, .ended: break
-            }
-        case .permissionChanged(let permission):
-            log.notice("Location permission changed to \(public: permission.logName)")
-        case .unavailable:
-            log.debug("The location is unavailable for now")
-        case .location(let location):
-            guard policy.isFresh(location, now: now()) else {
-                log.debug("Left out a location older than the maximum age")
-                return
-            }
-            switch state {
-            case .starting: await sendFirst(location)
-            case .sharing: await consider(location)
-            case .ready, .ended: break
-            }
-        }
-    }
-
-    private func sendFirst(_ location: Location) async {
-        guard !isSendingFirst else {
-            // The first update is on its way: this one waits for it.
-            pending = location
-            return
-        }
-        isSendingFirst = true
-        let shared = precision.coarsen(location, after: nil)
-        let sent = await send(.location(shared), kind: "first").value
-        isSendingFirst = false
-        guard state == .starting else { return }
-        guard sent else {
-            failStart(.sendFailed)
-            return
-        }
-        firstLocationTimer?.cancel()
-        firstLocationTimer = nil
-        latest = location
-        lastSent = shared
-        lastSentAt = stopwatch.elapsed
-        setState(.sharing)
-        startExpiry()
-        scheduleUpdateTimer()
-        finishStart(.success(()))
-        if let next = pending {
-            pending = nil
-            await consider(next)
-        }
-    }
-
-    /// Sends `location` if it moved far enough and the minimum interval has passed, holds it if it came too soon, and
-    /// leaves it out if it didn't move.
-    private func consider(_ location: Location) async {
-        guard state == .sharing, let lastSent else { return }
-        latest = location
-        let candidate = precision.coarsen(location, after: lastSent)
-        switch policy.step(for: candidate, lastSent: lastSent, lastSentAt: lastSentAt, now: stopwatch.elapsed) {
-        case .skip:
-            if pending != nil {
-                log.debug("Dropped a held move: the location came back")
-            }
-            pending = nil
-            log.debug("Left out a location that hadn't moved far enough")
-        case .wait:
-            let wasWaiting = pending != nil
-            pending = location
-            log.debug("Holding a move until the minimum interval has passed")
-            if !wasWaiting {
-                scheduleUpdateTimer()
-            }
-        case .send:
-            pending = nil
-            await sendLocation(candidate, kind: "move")
-        }
-    }
-
-    /// When the minimum interval after a held move, or the heartbeat, is due.
-    private func updateTimerFired() async {
-        guard state == .sharing, let lastSent else { return }
-        let elapsed = stopwatch.elapsed
-        if let held = pending, elapsed >= lastSentAt + policy.minimumInterval {
-            pending = nil
-            let candidate = precision.coarsen(held, after: lastSent)
-            if policy.step(for: candidate, lastSent: lastSent, lastSentAt: lastSentAt, now: elapsed) == .send {
-                await sendLocation(candidate, kind: "held move")
-                return
-            }
-        }
-        if elapsed >= lastSentAt + policy.heartbeatInterval {
-            let shared = latest.map { precision.coarsen($0, after: lastSent) } ?? lastSent
-            await sendLocation(shared, kind: "heartbeat")
-            return
-        }
-        scheduleUpdateTimer()
-    }
-
-    private func sendLocation(_ shared: Location, kind: StaticString) async {
-        lastSent = shared
-        lastSentAt = stopwatch.elapsed
-        scheduleUpdateTimer()
-        _ = await send(.location(shared), kind: kind).value
-    }
-
-    /// Wakes the share when the next held move or heartbeat is due.
-    private func scheduleUpdateTimer() {
-        updateTimer?.cancel()
-        let heartbeat = lastSentAt + policy.heartbeatInterval
-        let wake = pending == nil ? heartbeat : min(heartbeat, lastSentAt + policy.minimumInterval)
-        updateTimer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: wake)
-            } catch {
-                return
-            }
-            await self.updateTimerFired()
-        }
-    }
-
-    private func startExpiry() {
-        guard let endDate else { return }
-        let deadline = stopwatch.elapsed + remaining(until: endDate)
-        expiry = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            await self.end(.expired)
-        }
-    }
-
-    // MARK: Ending
-
-    /// Ends a share that's sharing.
-    private func end(_ reason: EndReason) async {
-        guard state == .sharing else { return }
-        await finish(reason)
-    }
-
-    /// Stops everything, and sends the end.
-    private func finish(_ reason: EndReason) async {
-        tearDown()
-        setState(.ended(reason))
-        log.info("Ended the share: \(public: reason.rawValue); the end is update \(nextSequence)")
-        _ = await send(.ended(reason), kind: "end", failureLevel: .error).value
-    }
-
-    private func sourceEnded() async {
-        switch state {
-        case .starting:
-            log.warning("The system stopped giving locations before the share started")
-            failStart(.locationUnavailable)
-        case .sharing:
-            log.warning("The system stopped giving locations")
-            await end(.locationUnavailable)
-        case .ready, .ended:
-            break
-        }
-    }
-
-    private func firstLocationTimedOut() {
-        guard state == .starting, !isSendingFirst else { return }
-        log.error("Couldn't start the share: no recent location within \(policy.firstLocationTimeout)")
-        failStart(.locationUnavailable)
-    }
-
-    private func cancelStart() {
-        guard state == .starting else { return }
-        log.info("The start was cancelled")
-        failStart(.cancelled)
-    }
-
-    /// Puts a share that's starting back to ready, and tells its start why.
-    private func failStart(_ error: PlacesError) {
-        guard state == .starting else { return }
-        tearDown()
-        setState(.ready)
-        finishStart(.failure(error))
-    }
-
-    private func tearDown() {
-        for task in [watching, firstLocationTimer, expiry, updateTimer] {
-            task?.cancel()
-        }
-        watching = nil
-        firstLocationTimer = nil
-        expiry = nil
-        updateTimer = nil
-        pending = nil
-    }
-
-    // MARK: Inside
-
-    private func waitForStart() async -> Result<Void, PlacesError> {
-        if let startResult {
-            return startResult
-        }
-        return await withCheckedContinuation { continuation in
-            startWaiter = continuation
-        }
-    }
-
-    private func finishStart(_ result: Result<Void, PlacesError>) {
-        if let startWaiter {
-            self.startWaiter = nil
-            startResult = nil
-            startWaiter.resume(returning: result)
-        } else {
-            startResult = result
-        }
-    }
-
-    /// Hands an update to the sender once the one before it has gone, and says whether it went.
-    private func send(
-        _ content: Update.Content,
-        kind: StaticString,
-        failureLevel: LogLevel = .warning
-    ) -> Task<Bool, Never> {
-        guard let endDate else { return Task { false } }
-        let update = Update(sequence: nextSequence, content: content, endDate: endDate, date: now())
-        nextSequence += 1
-        let previous = lastSend
-        let task = Task { [sender, log] in
-            _ = await previous?.value
-            do {
-                try await sender.send(update)
-                log.debug("Sent update \(update.sequence): \(public: kind)")
-                return true
-            } catch {
-                log.write("Couldn't send update \(update.sequence), the \(public: kind): \(error)", at: failureLevel)
-                return false
-            }
-        }
-        lastSend = task
-        return task
-    }
-
-    private func setState(_ newState: State) {
-        guard newState != state else { return }
-        state = newState
-        log.debug("The share is \(public: newState.logName)")
-        for watcher in stateWatchers.values {
-            watcher.yield(newState)
-        }
-        if case .ended = newState {
-            let watchers = stateWatchers.values
-            stateWatchers = [:]
-            for watcher in watchers {
-                watcher.finish()
-            }
-        }
-    }
-
-    private func removeStateWatcher(_ id: UInt64) {
-        stateWatchers[id] = nil
-    }
-
-    private func remaining(until endDate: Date) -> Duration {
-        .seconds(max(0, endDate.timeIntervalSince(now())))
-    }
-}
-
-extension LocationShare.State {
-    /// The state's name for logs: "ready", "starting", "sharing" or "ended".
-    var logName: String {
-        switch self {
-        case .ready: "ready"
-        case .starting: "starting"
-        case .sharing: "sharing"
-        case .ended(let reason): "ended (\(reason.rawValue))"
-        }
     }
 }

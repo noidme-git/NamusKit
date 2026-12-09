@@ -11,8 +11,8 @@ import Foundation
 /// let walk = here.distance(to: station)
 /// ```
 ///
-/// A coordinate isn't `CustomStringConvertible`, so a log message can't interpolate it with `public:` by accident: where
-/// someone is never goes into a log.
+/// A coordinate isn't `CustomStringConvertible`, so a log message can't interpolate it with `public:` by accident:
+/// where someone is never goes into a log.
 public struct Coordinate: Sendable, Hashable, Codable {
     /// Degrees north of the equator, from -90 (the South Pole) to 90 (the North Pole).
     public let latitude: Double

@@ -50,14 +50,15 @@ public final class ScriptedLocationSource: LocationSource {
         }
     }
 
+    /// The streams whose watchers a test can wait for.
+    private enum WatchedStream {
+        case locations
+        case regions
+    }
+
     /// A task waiting for the number of watchers of a stream to reach a count.
     private struct CountWaiter {
-        enum Stream {
-            case locations
-            case regions
-        }
-
-        let stream: Stream
+        let stream: WatchedStream
         let count: Int
         let continuation: CheckedContinuation<Void, Never>
     }
@@ -295,7 +296,7 @@ public final class ScriptedLocationSource: LocationSource {
         }
     }
 
-    private func removeWatcher(_ id: UInt64, of stream: CountWaiter.Stream) {
+    private func removeWatcher(_ id: UInt64, of stream: WatchedStream) {
         let ready = state.withLock { state in
             switch stream {
             case .locations: state.locationWatchers[id] = nil
@@ -306,7 +307,7 @@ public final class ScriptedLocationSource: LocationSource {
         ready.forEach { $0.resume() }
     }
 
-    private func waitForWatchers(of stream: CountWaiter.Stream, count: Int) async {
+    private func waitForWatchers(of stream: WatchedStream, count: Int) async {
         let id = state.withLock { $0.makeID() }
         await withTaskCancellationHandler {
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in

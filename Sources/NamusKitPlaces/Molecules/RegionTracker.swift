@@ -41,7 +41,7 @@ struct RegionTracker: Sendable {
     /// What a confirmation did.
     enum Confirmation: Equatable {
         /// The device crossed the edge: tell the app.
-        case crossed(GeofenceMonitor.Event.Kind, date: Date)
+        case crossed(GeofenceMonitor.Crossing, date: Date)
         /// The first side known, with nothing assumed before it: not a crossing.
         case learned(RegionState)
         /// The pending side was dropped or replaced meanwhile: nothing changes.

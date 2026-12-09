@@ -34,8 +34,8 @@ public struct Geohash: Sendable, Hashable, RawRepresentable, Codable {
     public let rawValue: String
 
     /// Reads a geohash, or gives nil when `rawValue` is empty, longer than ``maximumLength``, or has a character
-    /// outside the geohash alphabet (digits and lower-case letters except a, i, l and o). Upper-case letters are read as
-    /// lower-case.
+    /// outside the geohash alphabet (digits and lower-case letters except a, i, l and o). Upper-case letters are read
+    /// as lower-case.
     public init?(rawValue: String) {
         let lowercased = rawValue.lowercased()
         guard (1...Self.maximumLength).contains(lowercased.count),

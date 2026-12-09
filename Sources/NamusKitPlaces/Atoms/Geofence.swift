@@ -35,7 +35,7 @@ extension GeofenceMonitor {
         /// The geofence's identifier.
         public var geofenceID: String
         /// Which way the device crossed.
-        public var kind: Kind
+        public var crossing: Crossing
         /// When the system first saw the device on the new side.
         public var date: Date
 
@@ -43,20 +43,20 @@ extension GeofenceMonitor {
         ///
         /// - Parameters:
         ///   - geofenceID: The geofence's identifier.
-        ///   - kind: Which way the device crossed.
+        ///   - crossing: Which way the device crossed.
         ///   - date: When the system first saw the device on the new side.
-        public init(geofenceID: String, kind: Kind, date: Date) {
+        public init(geofenceID: String, crossing: Crossing, date: Date) {
             self.geofenceID = geofenceID
-            self.kind = kind
+            self.crossing = crossing
             self.date = date
         }
+    }
 
-        /// Which way the device crossed a geofence's edge.
-        public enum Kind: String, Sendable, Hashable, CaseIterable {
-            /// From outside to inside.
-            case entered
-            /// From inside to outside.
-            case exited
-        }
+    /// Which way the device crossed a geofence's edge.
+    public enum Crossing: String, Sendable, Hashable, CaseIterable {
+        /// From outside to inside.
+        case entered
+        /// From inside to outside.
+        case exited
     }
 }

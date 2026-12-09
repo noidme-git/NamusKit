@@ -127,21 +127,8 @@ public struct Locator: Sendable {
         for await event in events {
             switch event {
             case .update(let update):
-                switch search.receive(update, now: now()) {
-                case .found(let location):
-                    log.info("Found the location")
+                if let location = try take(search.receive(update, now: now())) {
                     return location
-                case .rough(let isBest):
-                    log.debug("Kept looking: a location was rougher than the precision needs (best so far: \(isBest))")
-                case .stale:
-                    log.debug("Left out a location older than the maximum age")
-                case .unavailable:
-                    log.debug("The location is unavailable for now")
-                case .permissionChanged(let permission) where !permission.allowsUpdates:
-                    log.warning("Stopped looking: permission changed to \(public: permission.logName)")
-                    throw .notPermitted(permission.access)
-                case .permissionChanged(let permission):
-                    log.notice("Location permission changed to \(public: permission.logName)")
                 }
             case .sourceEnded:
                 return try fallBack(on: search, reason: "the system stopped giving locations")
@@ -151,6 +138,27 @@ public struct Locator: Sendable {
         }
         log.debug("Stopped looking: the task was cancelled")
         throw .cancelled
+    }
+
+    /// The location a search found with `step`, or nil to keep looking.
+    private func take(_ step: LocationSearch.Step) throws(PlacesError) -> Location? {
+        switch step {
+        case .found(let location):
+            log.info("Found the location")
+            return location
+        case .rough(let isBest):
+            log.debug("Kept looking: a location was rougher than the precision needs (best so far: \(isBest))")
+        case .stale:
+            log.debug("Left out a location older than the maximum age")
+        case .unavailable:
+            log.debug("The location is unavailable for now")
+        case .permissionChanged(let permission) where !permission.allowsUpdates:
+            log.warning("Stopped looking: permission changed to \(public: permission.logName)")
+            throw .notPermitted(permission.access)
+        case .permissionChanged(let permission):
+            log.notice("Location permission changed to \(public: permission.logName)")
+        }
+        return nil
     }
 
     /// The best location a search kept, when it ended without one good enough for `reason`.

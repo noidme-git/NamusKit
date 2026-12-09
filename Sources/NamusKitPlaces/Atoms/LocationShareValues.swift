@@ -29,14 +29,14 @@ extension LocationShare {
             self.endDate = endDate
             self.date = date
         }
+    }
 
-        /// What an update says.
-        public enum Content: Sendable, Hashable, Codable {
-            /// Where the person is, as precise as the share's precision allows.
-            case location(Location)
-            /// The share is over, and why.
-            case ended(EndReason)
-        }
+    /// What a share's update says.
+    public enum Content: Sendable, Hashable, Codable {
+        /// Where the person is, as precise as the share's precision allows.
+        case location(Location)
+        /// The share is over, and why.
+        case ended(EndReason)
     }
 
     /// Why a share ended.
