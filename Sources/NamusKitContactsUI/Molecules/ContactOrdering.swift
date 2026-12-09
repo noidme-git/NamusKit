@@ -1,0 +1,114 @@
+import Foundation
+import NamusKitContacts
+
+/// How a contact list orders, groups and finds people, by its ``ContactListPolicy``.
+struct ContactOrdering: Sendable {
+    /// The title of the section for names that don't start with a letter, and for people with no name.
+    static let otherSectionTitle = "#"
+
+    /// How names compare: ignoring case, accents and width, with numbers in the order of their values.
+    private static let comparison: String.CompareOptions = [
+        .caseInsensitive, .diacriticInsensitive, .widthInsensitive, .numeric
+    ]
+
+    /// How a search matches a name: ignoring case, accents and width.
+    private static let matching: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+
+    let policy: ContactListPolicy
+
+    // MARK: Order
+
+    /// `contacts` in the policy's order.
+    func sorted(_ contacts: [Contact]) -> [Contact] {
+        contacts.sorted(by: precedes)
+    }
+
+    /// Whether `lhs` comes before `rhs`: by the policy's order, then by fingerprint, so equal names keep one order.
+    func precedes(_ lhs: Contact, _ rhs: Contact) -> Bool {
+        switch policy.sorting {
+        case .name:
+            switch (Self.chosenName(of: lhs), Self.chosenName(of: rhs)) {
+            case let (left?, right?):
+                let order = left.compare(right, options: Self.comparison, range: nil, locale: policy.locale)
+                if order != .orderedSame { return order == .orderedAscending }
+            case (.some, nil):
+                return true
+            case (nil, .some):
+                return false
+            case (nil, nil):
+                break
+            }
+        case .recentlyAdded:
+            if lhs.dateAdded != rhs.dateAdded { return lhs.dateAdded > rhs.dateAdded }
+        }
+        return lhs.id < rhs.id
+    }
+
+    /// The name the person chose or the contact gave, whichever shows; nil for a contact known only by their
+    /// fingerprint.
+    static func chosenName(of contact: Contact) -> String? {
+        contact.nickname ?? contact.profile.name
+    }
+
+    // MARK: Sections
+
+    /// `contacts` in the policy's order and sections, each made into the summary a row shows. A list with nobody in
+    /// it has no sections.
+    func sections(of contacts: [Contact], summary: (Contact) -> PersonSummary) -> [ContactSection] {
+        let ordered = sorted(contacts)
+        guard !ordered.isEmpty else { return [] }
+        switch policy.grouping {
+        case .ungrouped:
+            return [ContactSection(title: "", people: ordered.map(summary))]
+        case .initial:
+            var groups: [String: [PersonSummary]] = [:]
+            for contact in ordered {
+                groups[initial(of: Self.chosenName(of: contact)), default: []].append(summary(contact))
+            }
+            return groups.keys.sorted(by: titlePrecedes).map { title in
+                ContactSection(title: title, people: groups[title] ?? [])
+            }
+        }
+    }
+
+    /// The section a name goes under: its first letter without its accent, in capitals, or ``otherSectionTitle`` for
+    /// a name that doesn't start with a letter, and for none.
+    ///
+    /// Only the letter's first scalar counts, so a letter with a vowel sign, as in Indic scripts, goes under its
+    /// consonant.
+    func initial(of name: String?) -> String {
+        guard let first = name?.first, first.isLetter else { return Self.otherSectionTitle }
+        let folded = String(first)
+            .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: policy.locale)
+            .uppercased(with: policy.locale)
+        guard let scalar = folded.unicodeScalars.first, scalar.properties.isAlphabetic else {
+            return Self.otherSectionTitle
+        }
+        return String(scalar)
+    }
+
+    /// Whether the section titled `lhs` comes before the one titled `rhs`: in the locale's alphabet, with
+    /// ``otherSectionTitle`` last.
+    func titlePrecedes(_ lhs: String, _ rhs: String) -> Bool {
+        if lhs == Self.otherSectionTitle || rhs == Self.otherSectionTitle {
+            return rhs == Self.otherSectionTitle && lhs != rhs
+        }
+        let order = lhs.compare(rhs, options: Self.comparison, range: nil, locale: policy.locale)
+        return order == .orderedSame ? lhs < rhs : order == .orderedAscending
+    }
+
+    // MARK: Search
+
+    /// The search `text` asks for: its words without the spaces around them; nil when there's nothing to search for.
+    static func query(from text: String) -> String? {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return query.isEmpty ? nil : query
+    }
+
+    /// Whether `person` has a name holding `query`: the name shown, or the name they gave themselves.
+    func matches(_ person: PersonSummary, query: String) -> Bool {
+        [person.name, person.profileName].contains { name in
+            name?.range(of: query, options: Self.matching, range: nil, locale: policy.locale) != nil
+        }
+    }
+}
