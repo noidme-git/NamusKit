@@ -19,10 +19,10 @@ root=$(cd "$here/../.." && pwd)
 swift=${SWIFT:-swift}
 
 echo "== The gate's own tests"
-python3 -I -m unittest discover -s "$here" -p 'test_*.py'
+python3 -I -B -m unittest discover -s "$here" -p 'test_*.py'
 
 echo "== Every word is reviewed"
-python3 -I "$here/catalogs.py" "$root"
+python3 -I -B "$here/catalogs.py" "$root"
 
 echo "== The built translations"
 cd "$root"
