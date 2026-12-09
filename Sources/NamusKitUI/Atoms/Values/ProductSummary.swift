@@ -13,13 +13,14 @@ import SwiftUI
 ///     image: ImageReference(id: product.photoURL.absoluteString, accessibilityLabel: Text("Front")),
 ///     price: Price(amount: 499, currencyCode: "INR"),
 ///     originalPrice: Price(amount: 999, currencyCode: "INR"),
+///     highlights: [.init(Text("Bestseller"))],
 ///     stock: .limited(remaining: 3),
 ///     isSponsored: false
 /// )
 /// ```
 public struct ProductSummary: Sendable, Equatable, Identifiable {
     /// A short highlight on a product, such as "Bestseller" or "New", in a tone.
-    public struct Badge: Sendable, Equatable {
+    public struct Highlight: Sendable, Equatable {
         /// The highlight's words.
         public var title: Text
         /// What the highlight's colour means.
@@ -51,7 +52,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     /// What buyers rated it; nil to show no rating.
     public var rating: RatingSummary?
     /// Highlights shown on the card, in order.
-    public var badges: [Badge]
+    public var highlights: [Highlight]
     /// Whether it can be bought now.
     public var stock: StockStatus
     /// Whether the product is shown because someone paid for it; a sponsored product is always labelled.
@@ -69,7 +70,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
     ///   - price: What it costs now, or nil for no price.
     ///   - originalPrice: What it cost before, or its list price; none by default.
     ///   - rating: What buyers rated it; none by default.
-    ///   - badges: Highlights shown on the card; none by default.
+    ///   - highlights: Highlights shown on the card; none by default.
     ///   - stock: Whether it can be bought now; in stock by default.
     ///   - isSponsored: Whether someone paid for it to be shown. It has no default, so no paid placement goes
     ///     unlabelled by accident.
@@ -82,7 +83,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         price: Price?,
         originalPrice: Price? = nil,
         rating: RatingSummary? = nil,
-        badges: [Badge] = [],
+        highlights: [Highlight] = [],
         stock: StockStatus = .inStock,
         isSponsored: Bool,
         swatches: [SwatchFill] = []
@@ -94,7 +95,7 @@ public struct ProductSummary: Sendable, Equatable, Identifiable {
         self.price = price
         self.originalPrice = originalPrice
         self.rating = rating
-        self.badges = badges
+        self.highlights = highlights
         self.stock = stock
         self.isSponsored = isSponsored
         self.swatches = swatches

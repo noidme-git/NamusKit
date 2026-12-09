@@ -4,11 +4,11 @@ import SwiftUI
 /// verification.
 ///
 /// ```swift
-/// ProgressStep(id: "packed", title: Text("Packed"), date: packedDate, state: .complete)
+/// ProgressStep(id: "packed", title: Text("Packed"), date: packedDate, status: .complete)
 /// ```
 public struct ProgressStep: Sendable, Equatable, Identifiable {
     /// Where a step is in its process.
-    public enum State: Sendable, Hashable, CaseIterable {
+    public enum Status: Sendable, Hashable, CaseIterable {
         /// Not reached yet.
         case upcoming
         /// The step the process is at now.
@@ -28,7 +28,7 @@ public struct ProgressStep: Sendable, Equatable, Identifiable {
     /// When the step happened, or is expected to; nil when there's no date to show.
     public var date: Date?
     /// Where the step is in its process.
-    public var state: State
+    public var status: Status
 
     /// Creates a step.
     ///
@@ -37,12 +37,12 @@ public struct ProgressStep: Sendable, Equatable, Identifiable {
     ///   - title: What the step is called.
     ///   - detail: More about the step; none by default.
     ///   - date: When it happened or is expected; none by default.
-    ///   - state: Where the step is in its process.
-    public init(id: String, title: Text, detail: Text? = nil, date: Date? = nil, state: State) {
+    ///   - status: Where the step is in its process.
+    public init(id: String, title: Text, detail: Text? = nil, date: Date? = nil, status: Status) {
         self.id = id
         self.title = title
         self.detail = detail
         self.date = date
-        self.state = state
+        self.status = status
     }
 }

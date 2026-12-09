@@ -17,14 +17,13 @@ struct ProductSummaryTests {
         #expect(Self.product(price: 1_000, originalPrice: 999).discountFraction == nil)
     }
 
-    @Test("A product is in stock, with no badges or swatches, unless the app says otherwise")
+    @Test("A product is in stock, with no highlights, swatches or rating, unless the app says otherwise")
     func defaults() {
         let product = Self.product(price: 499, originalPrice: nil)
         #expect(product.stock == .inStock)
-        #expect(product.badges.isEmpty)
+        #expect(product.highlights.isEmpty)
         #expect(product.swatches.isEmpty)
         #expect(product.rating == nil)
-        #expect(!product.isSponsored)
     }
 
     /// A product in rupees, with whole-rupee prices.

@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// ```swift
 /// ShipmentStage(
-///     ProgressStep(id: "out-for-delivery", title: Text("Out for delivery"), date: attempt, state: .current),
+///     ProgressStep(id: "out-for-delivery", title: Text("Out for delivery"), date: attempt, status: .current),
 ///     exception: Text("Delivery attempted. We'll try again tomorrow.")
 /// )
 /// ```
