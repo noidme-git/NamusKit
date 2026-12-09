@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -31,5 +31,25 @@ struct CountTextTests {
     @Test("A count below zero shows as zero", arguments: [(-3, 0), (0, 0), (5, 5), (Int.max, Int.max)])
     func belowZero(count: Int, shown: Int) {
         #expect(CountFormat.shown(count) == shown)
+    }
+
+    /// A noun given as one `Text` could agree with the count only if the app picked its form itself, and in the short
+    /// form it never saw the number.
+    @MainActor
+    @Test("The noun is given the exact count to take its form from, in both notations and for VoiceOver", arguments: [
+        (1_999, CountText.Notation.compact, 1_999),
+        (1, .exact, 1),
+        (1_204, .exact, 1_204),
+        (-3, .compact, 0)
+    ])
+    func nounCount(count: Int, notation: CountText.Notation, given: Int) {
+        var counts: [Int] = []
+        let noun = { (count: Int) -> Text in
+            counts.append(count)
+            return Text(verbatim: "ratings")
+        }
+        _ = CountText.shown(count, noun: noun, notation: notation, isParenthesized: false)
+        _ = CountText.spoken(count, noun: noun)
+        #expect(counts == [given, given])
     }
 }

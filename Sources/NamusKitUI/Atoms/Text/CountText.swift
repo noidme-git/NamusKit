@@ -8,9 +8,13 @@ import SwiftUI
 /// 1,999 reads "1.9K". VoiceOver always reads the exact number. A count below zero reads as zero. The view only
 /// draws, and writes nothing to the log.
 ///
+/// The noun takes the form the count needs, which only a language's own plural rules can pick: give it from a key in
+/// your String Catalog that varies by plural, such as "bids %lld" with "bid" for one and "bids" for other. The
+/// variations needn't show the number, which the view writes before the noun.
+///
 /// ```swift
-/// CountText(1_204, notation: .compact, isParenthesized: true)       // (1.2K)
-/// CountText(bids, noun: bids == 1 ? Text("bid") : Text("bids"))      // 14 bids
+/// CountText(1_204, notation: .compact, isParenthesized: true) // (1.2K)
+/// CountText(bids) { count in Text("bids \(count)") }          // 14 bids
 /// ```
 public struct CountText: View {
     /// How a count's number is written.
@@ -23,22 +27,27 @@ public struct CountText: View {
 
     private let count: Int
     private let notation: Notation
-    private let noun: Text?
     private let isParenthesized: Bool
+    private let noun: ((Int) -> Text)?
 
     /// Creates the text of a count.
     ///
     /// - Parameters:
     ///   - count: How many there are; below zero reads as zero.
-    ///   - noun: What's counted, in the app's words and in the form the count takes, such as `Text("ratings")`;
-    ///     none by default.
     ///   - notation: How the number is written; exact by default.
     ///   - isParenthesized: Whether the count is shown in parentheses, as beside a rating: "(1.2K)".
-    public init(_ count: Int, noun: Text? = nil, notation: Notation = .exact, isParenthesized: Bool = false) {
+    ///   - noun: What's counted, in the app's words, in the form the count it's given needs. It's given the exact
+    ///     count, in the short form too, and zero for a count below zero. None by default.
+    public init(
+        _ count: Int,
+        notation: Notation = .exact,
+        isParenthesized: Bool = false,
+        noun: ((Int) -> Text)? = nil
+    ) {
         self.count = count
         self.notation = notation
-        self.noun = noun
         self.isParenthesized = isParenthesized
+        self.noun = noun
     }
 
     /// The count.
@@ -49,16 +58,18 @@ public struct CountText: View {
     }
 
     /// The count as it's shown.
-    static func shown(_ count: Int, noun: Text?, notation: Notation, isParenthesized: Bool) -> Text {
-        let number = Text(CountFormat.shown(count), format: CountFormat.style(for: notation))
-        let counted = noun.map { Self.counted(number, noun: $0) } ?? number
+    static func shown(_ count: Int, noun: ((Int) -> Text)?, notation: Notation, isParenthesized: Bool) -> Text {
+        let exact = CountFormat.shown(count)
+        let number = Text(exact, format: CountFormat.style(for: notation))
+        let counted = noun.map { Self.counted(number, noun: $0(exact)) } ?? number
         return isParenthesized ? Self.parenthesized(counted) : counted
     }
 
     /// The count as VoiceOver reads it: every digit, and the noun.
-    static func spoken(_ count: Int, noun: Text?) -> Text {
-        let number = Text(CountFormat.shown(count), format: CountFormat.style(for: .exact))
-        return noun.map { Self.counted(number, noun: $0) } ?? number
+    static func spoken(_ count: Int, noun: ((Int) -> Text)?) -> Text {
+        let exact = CountFormat.shown(count)
+        let number = Text(exact, format: CountFormat.style(for: .exact))
+        return noun.map { Self.counted(number, noun: $0(exact)) } ?? number
     }
 
     /// "1.2K ratings".
@@ -101,8 +112,8 @@ enum CountFormat {
         VStack(alignment: .leading) {
             CountText(1_204)
             CountText(1_204, notation: .compact, isParenthesized: true)
-            CountText(1_999, noun: Text(verbatim: "ratings"), notation: .compact)
-            CountText(14, noun: Text(verbatim: "bids"))
+            CountText(1_999, notation: .compact) { _ in Text(verbatim: "ratings") }
+            CountText(14) { _ in Text(verbatim: "bids") }
         }
         .textRole(.secondary)
     }

@@ -53,7 +53,7 @@ struct TextSampleView: View {
         case .countTextCompact:
             CountText(1_204, notation: .compact, isParenthesized: true)
         case .countTextNoun:
-            CountText(14, noun: Text(verbatim: "bids"))
+            CountText(14) { _ in Text(verbatim: "bids") }
         case .countdown:
             CountdownSample(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
