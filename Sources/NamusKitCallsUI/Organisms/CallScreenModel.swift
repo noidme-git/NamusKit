@@ -81,8 +81,8 @@ public final class CallScreenModel {
     /// The latest action that didn't happen, until ``dismissFailure()``.
     public internal(set) var failure: CallScreenFailure?
 
-    /// How the app shows the people its calls are with. Set a new one when a name or a picture changes: the screen shows
-    /// it at once.
+    /// How the app shows the people its calls are with. Set a new one when a name or a picture changes: the screen
+    /// shows it at once.
     public var directory: any ParticipantDirectory {
         didSet {
             refresh()
@@ -122,6 +122,8 @@ public final class CallScreenModel {
     @ObservationIgnored var participantMedia: [UUID: [CallHandle: ParticipantMedia]] = [:]
     /// Each call's connection quality, as it settles.
     @ObservationIgnored var qualities: [UUID: QualitySettling] = [:]
+    /// The call ringing here that the screen last knew of, so a new one takes the screen back once.
+    @ObservationIgnored var ringingHereID: UUID?
     /// Whether the model follows the center's updates.
     @ObservationIgnored var isFollowing = false
 
@@ -149,6 +151,17 @@ public final class CallScreenModel {
         var isMuted = false
         var video: CallParticipant.Video = .off
         var isSpeaking = false
+
+        /// Takes what the app reported; leaving changes nothing here, as it takes the person off the call.
+        mutating func apply(_ change: CallParticipant.Change) {
+            switch change {
+            case .joined: isJoined = true
+            case .left: break
+            case .muted(let isMuted): self.isMuted = isMuted
+            case .video(let video): self.video = video
+            case .speaking(let isSpeaking): self.isSpeaking = isSpeaking
+            }
+        }
     }
 
     /// Creates a model. It follows no calls until ``start()``.
@@ -285,48 +298,19 @@ public final class CallScreenModel {
         }
         trackConnecting()
         let shown = focus.shown ?? ending?.call
+        updateMinimized(showing: shown)
         if shown?.id != call?.id {
-            if shown == nil || shown?.state == .incomingRinging {
-                // A call ringing here takes the screen; with no call left, the next one starts full screen.
-                isMinimized = false
-            }
             if let shown {
                 log.debug("Shows call \(redacted: shown.id), \(public: shown.state.logName)")
             } else {
                 log.debug("Shows no call")
             }
         }
-        let newStatus = shown.map(status(of:))
-        let newParticipants = shown.map(participants(in:)) ?? []
-        let newControls = shown.map { controlPolicy.controls(for: context(of: $0)) } ?? []
-        let newWaitingCall = focus.waiting.map(waitingCall(for:))
-        let newQuality = shown.flatMap { qualities[$0.id]?.shown }
-        let newPresentation = presentationPolicy.presentation(of: shown, isMinimized: isMinimized)
-
         if call != shown {
             call = shown
         }
-        if status != newStatus {
-            status = newStatus
-            if let shown, let newStatus {
-                log.debug("Call \(redacted: shown.id) shows \(public: newStatus.logName)")
-            }
-        }
-        if participants != newParticipants {
-            participants = newParticipants
-        }
-        if controls != newControls {
-            controls = newControls
-        }
-        if waitingCall != newWaitingCall {
-            waitingCall = newWaitingCall
-            if let newWaitingCall {
-                log.debug("Call \(redacted: newWaitingCall.id) waits, \(public: newWaitingCall.status.logName)")
-            }
-        }
-        if connectionQuality != newQuality {
-            connectionQuality = newQuality
-        }
+        show(shown, waiting: focus.waiting)
+        let newPresentation = presentationPolicy.presentation(of: shown, isMinimized: isMinimized)
         if presentation != newPresentation {
             presentation = newPresentation
             log.notice("The call shows as \(public: newPresentation.logName)")
@@ -337,159 +321,49 @@ public final class CallScreenModel {
         scheduleStillConnecting(shown)
     }
 
-    /// The status `call` shows.
-    func status(of call: Call) -> CallStatus {
-        CallStatus(
-            call,
-            isRingingRemotely: ringingRemotely.contains(call.id),
-            isStillConnecting: isStillConnecting(call.id),
-            now: now()
-        )
-    }
-
-    /// Everyone else on `call`, in order.
-    func participants(in call: Call) -> [CallParticipant] {
-        let media = participantMedia[call.id] ?? [:]
-        let firstMedia = media[call.handle] ?? ParticipantMedia()
-        var participants = [participant(
-            call.handle,
-            summary: directory.summary(of: call.handle, displayName: call.displayName),
-            media: firstMedia,
-            isJoined: firstMedia.isJoined || call.connectedDate != nil
-        )]
-        for handle in addedParticipants[call.id] ?? [] {
-            let handleMedia = media[handle] ?? ParticipantMedia()
-            participants.append(participant(
-                handle,
-                summary: directory.summary(of: handle, displayName: nil),
-                media: handleMedia,
-                isJoined: handleMedia.isJoined
-            ))
-        }
-        return participants
-    }
-
-    private func participant(
-        _ handle: CallHandle,
-        summary: ParticipantSummary,
-        media: ParticipantMedia,
-        isJoined: Bool
-    ) -> CallParticipant {
-        CallParticipant(
-            id: handle,
-            summary: summary,
-            isJoined: isJoined,
-            isMuted: media.isMuted,
-            video: media.video,
-            isSpeaking: media.isSpeaking
-        )
-    }
-
-    /// The second call beside the one shown, as the screen offers it.
-    func waitingCall(for call: Call) -> WaitingCall {
-        WaitingCall(
-            id: call.id,
-            participant: directory.summary(of: call.handle, displayName: call.displayName),
-            status: status(of: call)
-        )
-    }
-
-    /// What the control policy decides by, for `call`.
-    func context(of call: Call) -> CallControlPolicy.Context {
-        CallControlPolicy.Context(
-            state: call.state,
-            hasVideo: call.hasVideo,
-            isMuted: call.isMuted,
-            audioRoute: audioRoute,
-            isCameraOn: isCameraOn,
-            participantCount: 1 + (addedParticipants[call.id]?.count ?? 0),
-            ending: CallEnding(call)
-        )
-    }
-
-    // MARK: Timing
-
-    /// Notes when each call started connecting, and forgets it once the call is through.
-    private func trackConnecting() {
-        for call in liveCalls {
-            switch call.state {
-            case .connecting:
-                if connectingSince[call.id] == nil {
-                    connectingSince[call.id] = stopwatch.elapsed
-                }
-            case .held:
-                break
-            default:
-                connectingSince[call.id] = nil
+    /// Brings the full screen back for a call that starts ringing here, shown or waiting, unless it rings on the
+    /// system's screen; and for the next call, once no call is left.
+    private func updateMinimized(showing shown: Call?) {
+        let ringingHere = liveCalls.first { $0.state == .incomingRinging }
+        if ringingHere?.id != ringingHereID {
+            ringingHereID = ringingHere?.id
+            if ringingHere != nil, isMinimized, !presentationPolicy.ringsOnSystemScreen {
+                isMinimized = false
+                log.debug("A call rings here: the call screen comes back")
             }
         }
-    }
-
-    /// Whether the call has connected for longer than the policy's patience.
-    func isStillConnecting(_ id: UUID) -> Bool {
-        guard let since = connectingSince[id] else { return false }
-        return stopwatch.elapsed - since >= presentationPolicy.stillConnectingAfter
-    }
-
-    /// Runs the timer that turns "Connecting…" into "Still connecting…" for the shown call, while it's needed.
-    private func scheduleStillConnecting(_ shown: Call?) {
-        guard let shown, shown.state == .connecting, let since = connectingSince[shown.id],
-              !isStillConnecting(shown.id) else {
-            if stillConnectingCallID != nil {
-                stillConnectingCallID = nil
-                tasks.cancel(.stillConnecting)
-            }
-            return
+        if shown == nil {
+            isMinimized = false
         }
-        guard stillConnectingCallID != shown.id else { return }
-        stillConnectingCallID = shown.id
-        let deadline = since + presentationPolicy.stillConnectingAfter
-        let id = shown.id
-        tasks.run(.stillConnecting, Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
+    }
+
+    /// Sets what the screen shows of `shown` and of the call waiting beside it, changing only what changed.
+    private func show(_ shown: Call?, waiting: Call?) {
+        let newStatus = shown.map(status(of:))
+        if status != newStatus {
+            status = newStatus
+            if let shown, let newStatus {
+                log.debug("Call \(redacted: shown.id) shows \(public: newStatus.logName)")
             }
-            self?.stillConnectingDeadlinePassed(for: id)
-        })
-    }
-
-    private func stillConnectingDeadlinePassed(for id: UUID) {
-        guard stillConnectingCallID == id else { return }
-        stillConnectingCallID = nil
-        log.debug("Call \(redacted: id) is still connecting after \(presentationPolicy.stillConnectingAfter)")
-        refresh()
-    }
-
-    /// Runs the timer that takes the end that shows away, for as long as the policy shows it; none when it stays
-    /// until the person closes it.
-    func scheduleEndClosing() {
-        guard let ending, let callEnding = CallEnding(ending.call) else {
-            tasks.cancel(.closingEnd)
-            return
         }
-        guard let duration = presentationPolicy.displayDuration(of: callEnding, isMinimized: isMinimized) else {
-            tasks.cancel(.closingEnd)
-            log.debug("The end of call \(redacted: ending.call.id) stays until it's closed")
-            return
+        let newParticipants = shown.map(participants(in:)) ?? []
+        if participants != newParticipants {
+            participants = newParticipants
         }
-        let deadline = ending.endedAt + duration
-        let id = ending.call.id
-        tasks.run(.closingEnd, Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
+        let newControls = shown.map { controlPolicy.controls(for: context(of: $0)) } ?? []
+        if controls != newControls {
+            controls = newControls
+        }
+        let newWaitingCall = waiting.map(waitingCall(for:))
+        if waitingCall != newWaitingCall {
+            waitingCall = newWaitingCall
+            if let newWaitingCall {
+                log.debug("Call \(redacted: newWaitingCall.id) waits, \(public: newWaitingCall.status.logName)")
             }
-            self?.endDisplayed(for: id)
-        })
-    }
-
-    private func endDisplayed(for id: UUID) {
-        guard ending?.call.id == id else { return }
-        ending = nil
-        log.debug("The end of call \(redacted: id) has shown its time: it goes")
-        refresh()
+        }
+        let newQuality = shown.flatMap { qualities[$0.id]?.shown }
+        if connectionQuality != newQuality {
+            connectionQuality = newQuality
+        }
     }
 }

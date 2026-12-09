@@ -224,7 +224,8 @@ public final class CallHistoryModel {
             return
         }
         keep([record])
-        log.debug("Recorded call \(redacted: call.id): \(public: record.direction.logName), \(public: record.endReason.logName)")
+        let direction = record.direction.logName
+        log.debug("Recorded call \(redacted: call.id): \(public: direction), \(public: record.endReason.logName)")
         rebuildEntries()
         save()
     }
@@ -290,7 +291,8 @@ public final class CallHistoryModel {
         var entries: [CallSummary] = []
         for run in folding.runs(of: records) {
             let newest = run[0]
-            let entry = CallSummary(run, participant: directory.summary(of: newest.handle, displayName: newest.displayName))
+            let participant = directory.summary(of: newest.handle, displayName: newest.displayName)
+            let entry = CallSummary(run, participant: participant)
             runs[entry.id] = run
             entries.append(entry)
         }

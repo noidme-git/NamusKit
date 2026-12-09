@@ -52,7 +52,8 @@ public struct CallPresentationPolicy: Sendable, Hashable {
         reasonDisplayDuration: Duration = .seconds(2)
     ) {
         precondition(stillConnectingAfter >= .zero, "A wait can't be negative.")
-        precondition(hangUpDisplayDuration >= .zero && reasonDisplayDuration >= .zero, "A display time can't be negative.")
+        precondition(hangUpDisplayDuration >= .zero, "A display time can't be negative.")
+        precondition(reasonDisplayDuration >= .zero, "A display time can't be negative.")
         self.ringsOnSystemScreen = ringsOnSystemScreen
         self.showsNamesOnSystemScreen = showsNamesOnSystemScreen
         self.minimizesVideoToTile = minimizesVideoToTile

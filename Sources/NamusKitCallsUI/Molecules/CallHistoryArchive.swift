@@ -75,13 +75,15 @@ enum CallHistoryArchive {
             startDate = record.startDate
             connectedDate = record.connectedDate
             endedDate = record.endedDate
-            endReason = Self.name(of: record.endReason)
+            endReason = record.endReason.archiveName
         }
 
         /// The record, or nil when a word in the entry isn't one the kit writes.
         var record: CallRecord? {
             guard let kind = Self.kind(named: handleKind),
-                  let reason = CallEndReason.allCases.first(where: { Self.name(of: $0) == endReason }) else { return nil }
+                  let reason = CallEndReason.allCases.first(where: { $0.archiveName == endReason }) else {
+                return nil
+            }
             let direction: Call.Direction
             switch self.direction {
             case "incoming": direction = .incoming
@@ -109,25 +111,6 @@ enum CallHistoryArchive {
             }
         }
 
-        /// A reason's word in the file: its case's name, kept here so the file's words never change with the logs'.
-        private static func name(of reason: CallEndReason) -> String {
-            switch reason {
-            case .hungUp: "hungUp"
-            case .declined: "declined"
-            case .remoteHungUp: "remoteHungUp"
-            case .remoteDeclined: "remoteDeclined"
-            case .remoteBusy: "remoteBusy"
-            case .busy: "busy"
-            case .unanswered: "unanswered"
-            case .silenced: "silenced"
-            case .couldNotConnect: "couldNotConnect"
-            case .connectionLost: "connectionLost"
-            case .failed: "failed"
-            case .answeredElsewhere: "answeredElsewhere"
-            case .declinedElsewhere: "declinedElsewhere"
-            }
-        }
-
         private static func kind(named name: String) -> CallHandle.Kind? {
             switch name {
             case "generic": .generic
@@ -135,6 +118,28 @@ enum CallHistoryArchive {
             case "emailAddress": .emailAddress
             default: nil
             }
+        }
+    }
+}
+
+extension CallEndReason {
+    /// The reason's word in a history's file: its case's name, kept apart from the logs' names so the file's words
+    /// never change with them.
+    fileprivate var archiveName: String {
+        switch self {
+        case .hungUp: "hungUp"
+        case .declined: "declined"
+        case .remoteHungUp: "remoteHungUp"
+        case .remoteDeclined: "remoteDeclined"
+        case .remoteBusy: "remoteBusy"
+        case .busy: "busy"
+        case .unanswered: "unanswered"
+        case .silenced: "silenced"
+        case .couldNotConnect: "couldNotConnect"
+        case .connectionLost: "connectionLost"
+        case .failed: "failed"
+        case .answeredElsewhere: "answeredElsewhere"
+        case .declinedElsewhere: "declinedElsewhere"
         }
     }
 }

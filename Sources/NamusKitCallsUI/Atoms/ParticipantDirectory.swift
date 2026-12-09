@@ -26,8 +26,8 @@ public protocol ParticipantDirectory: Sendable {
 }
 
 extension ParticipantDirectory {
-    /// How the kit shows the person whose calls carry `handle`: as the directory knows them, else by the name their call
-    /// carries, cleaned as a contact's name is, else by a phone number or email address handle as it is, else as
+    /// How the kit shows the person whose calls carry `handle`: as the directory knows them, else by the name their
+    /// call carries, cleaned as a contact's name is, else by a phone number or email address handle as it is, else as
     /// "Unknown". A generic handle is never shown: only the app can read it.
     func summary(of handle: CallHandle, displayName: String?) -> ParticipantSummary {
         if let known = participant(for: handle) {

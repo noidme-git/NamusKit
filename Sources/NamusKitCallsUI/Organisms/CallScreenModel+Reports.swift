@@ -94,45 +94,44 @@ extension CallScreenModel {
             log.debug("Call \(redacted: id) isn't live: \(public: change.logName) changes nothing")
             return
         }
-        let isFirst = handle == live.handle
-        let isAdded = addedParticipants[id]?.contains(handle) == true
+        let isOnCall = handle == live.handle || addedParticipants[id]?.contains(handle) == true
         switch change {
-        case .joined:
-            if !isFirst, !isAdded {
-                addedParticipants[id, default: []].append(handle)
-                log.debug("\(redacted: handle.value) joined call \(redacted: id) without being added here")
-            }
+        case .joined where !isOnCall:
+            addedParticipants[id, default: []].append(handle)
+            log.debug("\(redacted: handle.value) joined call \(redacted: id) without being added here")
         case .left:
-            guard !isFirst else {
-                log.debug("The person call \(redacted: id) is with doesn't leave it: its end says so")
-                return
-            }
-            guard isAdded else {
-                log.debug("\(redacted: handle.value) isn't on call \(redacted: id): their leaving changes nothing")
-                return
-            }
-            addedParticipants[id]?.removeAll { $0 == handle }
-            participantMedia[id]?[handle] = nil
-            log.debug("\(redacted: handle.value) left call \(redacted: id)")
-            refresh()
+            participantLeft(handle, call: live)
             return
         case .muted, .video, .speaking:
-            guard isFirst || isAdded else {
+            guard isOnCall else {
                 log.debug("\(redacted: handle.value) isn't on call \(redacted: id): \(public: change.logName) ignored")
                 return
             }
+        case .joined:
+            break
         }
-        var media = participantMedia[id]?[handle] ?? ParticipantMedia()
-        switch change {
-        case .joined: media.isJoined = true
-        case .left: break
-        case .muted(let isMuted): media.isMuted = isMuted
-        case .video(let video): media.video = video
-        case .speaking(let isSpeaking): media.isSpeaking = isSpeaking
-        }
-        guard participantMedia[id]?[handle] != media else { return }
+        let before = participantMedia[id]?[handle]
+        var media = before ?? ParticipantMedia()
+        media.apply(change)
+        guard before != media else { return }
         participantMedia[id, default: [:]][handle] = media
         log.debug("\(redacted: handle.value) in call \(redacted: id): \(public: change.logName)")
+        refresh()
+    }
+
+    /// Someone added to `call` left it; the person it's with doesn't leave it, as its end says so.
+    private func participantLeft(_ handle: CallHandle, call: Call) {
+        guard handle != call.handle else {
+            log.debug("The person call \(redacted: call.id) is with doesn't leave it: its end says so")
+            return
+        }
+        guard addedParticipants[call.id]?.contains(handle) == true else {
+            log.debug("\(redacted: handle.value) isn't on call \(redacted: call.id): their leaving changes nothing")
+            return
+        }
+        addedParticipants[call.id]?.removeAll { $0 == handle }
+        participantMedia[call.id]?[handle] = nil
+        log.debug("\(redacted: handle.value) left call \(redacted: call.id)")
         refresh()
     }
 }

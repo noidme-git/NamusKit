@@ -12,8 +12,8 @@ public struct CallParticipant: Sendable, Hashable, Identifiable {
     public enum Video: Sendable, Hashable, CaseIterable {
         /// Their camera is off: the screen shows their avatar.
         case off
-        /// Their video comes through.
-        case on
+        /// Their video comes through, live.
+        case live
         /// Their camera is on, but their video is paused, such as while the connection is weak.
         case paused
     }
@@ -83,7 +83,7 @@ extension CallParticipant.Video {
     var logName: String {
         switch self {
         case .off: "off"
-        case .on: "on"
+        case .live: "live"
         case .paused: "paused"
         }
     }

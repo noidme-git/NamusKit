@@ -344,7 +344,7 @@ extension CallScreenModel {
     func fail(_ operation: CallScreenFailure.Operation, _ error: any Error, call id: UUID? = nil) {
         if let error = error as? CallError, Self.isTooLate(error) {
             if let id {
-                log.warning("Couldn't \(public: operation.logName) call \(redacted: id), which is over: \(error)")
+                log.warning("Couldn't \(public: operation.logName) for call \(redacted: id), which is over: \(error)")
             } else {
                 log.warning("Couldn't \(public: operation.logName): the call is over: \(error)")
             }
@@ -352,7 +352,7 @@ extension CallScreenModel {
         }
         failure = CallScreenFailure(operation: operation, error: error)
         if let id {
-            log.error("Couldn't \(public: operation.logName) call \(redacted: id): \(error)")
+            log.error("Couldn't \(public: operation.logName) for call \(redacted: id): \(error)")
         } else {
             log.error("Couldn't \(public: operation.logName): \(error)")
         }
