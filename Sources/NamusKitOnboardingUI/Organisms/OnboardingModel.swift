@@ -24,7 +24,7 @@ import Observation
 ///         Group {
 ///             switch onboarding.currentStep {
 ///             case .welcome?: WelcomePage(onContinue: onboarding.advance)
-///             case .permission?: PermissionPage(ask: onboarding.currentAsk, model: onboarding)
+///             case .permission?: PermissionPage(onboarding: onboarding)
 ///             case .finish?: FinishPage(onDone: onboarding.advance)
 ///             default: EmptyView()
 ///             }
@@ -75,22 +75,33 @@ public final class OnboardingModel {
 
     // MARK: The session
 
+    // `history` and `revisited` stay observed: ``canGoBack`` and ``visibleSteps`` read them.
+
     /// The steps shown before the current one in this session, for ``goBack()``.
-    @ObservationIgnored var history: [OnboardingStep] = []
+    var history: [OnboardingStep] = []
     /// Every step shown in this session, which shows again going forward after the person went back.
-    @ObservationIgnored var revisited: Set<OnboardingStep> = []
+    var revisited: Set<OnboardingStep> = []
     /// Whether ``start()`` is reading the statuses.
     @ObservationIgnored var isStarting = false
+    /// The last order number given to a status read or write: each read takes one as it starts, and each answer
+    /// from a prompt takes one as it arrives.
+    @ObservationIgnored var lastStatusOrder = 0
+    /// The order number of the status kept for each permission, so a read that began before a newer status was
+    /// kept can't replace it.
+    @ObservationIgnored var statusOrders: [Permission: Int] = [:]
 
     /// Creates a model, reading the person's progress from `store`.
     ///
     /// - Parameters:
     ///   - policy: The flow's steps and rules.
-    ///   - permissions: A source for every permission the policy's steps ask for: ``NotificationPermission``,
-    ///     ``SystemContactsPermission`` and ``LocationPermission`` in the app.
+    ///   - permissions: A source for every permission the policy's steps ask for: ``NotificationPermissionSource``,
+    ///     ``SystemContactsPermissionSource`` and ``LocationPermissionSource`` in the app.
     ///   - store: Where the progress is kept, such as Core's `UserDefaultsKeyValueStore`.
     ///   - key: The key the progress is saved under in `store`.
     ///   - log: Where the model writes what it does, under "onboarding-ui"; nothing by default.
+    ///
+    /// - Precondition: `permissions` has one source for each permission, and one for every permission the policy's
+    ///   steps ask for. Breaking this stops the app, in release builds too.
     public init(
         policy: OnboardingPolicy,
         permissions: [any PermissionSource] = [],
@@ -118,14 +129,14 @@ public final class OnboardingModel {
     // MARK: Derived state
 
     /// The current step's permission as a screen shows it; nil when the current step asks for none.
-    public var currentAsk: PermissionAsk? {
-        currentStep?.permission.flatMap(ask(for:))
+    public var currentPermissionState: PermissionState? {
+        currentStep?.permission.flatMap(permissionState(for:))
     }
 
     /// `permission` as a screen shows it, with its status as last read; nil until ``start()`` or
     /// ``refreshPermissions()`` reads it, and for a permission the model has no source for.
-    public func ask(for permission: Permission) -> PermissionAsk? {
-        statuses[permission].map { PermissionAsk(permission: permission, status: $0) }
+    public func permissionState(for permission: Permission) -> PermissionState? {
+        statuses[permission].map { PermissionState(permission: permission, status: $0) }
     }
 
     /// Whether the person may skip the current step.
@@ -242,14 +253,33 @@ public final class OnboardingModel {
     // MARK: Permissions
 
     /// Reads `permission`'s status from its source, noting a change.
+    ///
+    /// A read that began before a newer status was kept, such as the answer to a prompt that arrived while the
+    /// source was being read, is dropped: what it read is older than what the model knows.
     func read(_ permission: Permission) async {
         guard let source = sources[permission] else { return }
+        let order = nextStatusOrder()
         let status = await source.status
-        update(permission, to: status)
+        guard order > statusOrders[permission, default: 0] else {
+            log.debug("Dropping a read of permission \(permission: permission) that began before a newer status")
+            return
+        }
+        keep(status, for: permission, order: order)
     }
 
-    /// Keeps `status` as `permission`'s, noting a change from the status read before.
+    /// Keeps `status`, just learned, as `permission`'s, noting a change from the status kept before.
     func update(_ permission: Permission, to status: PermissionStatus) {
+        keep(status, for: permission, order: nextStatusOrder())
+    }
+
+    /// The next order number for a status read or write.
+    private func nextStatusOrder() -> Int {
+        lastStatusOrder += 1
+        return lastStatusOrder
+    }
+
+    private func keep(_ status: PermissionStatus, for permission: Permission, order: Int) {
+        statusOrders[permission] = order
         let previous = statuses[permission]
         statuses[permission] = status
         if let previous, previous != status {

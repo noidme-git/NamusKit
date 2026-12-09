@@ -2,10 +2,10 @@ import NamusKitUI
 
 /// Where one permission's status comes from, and how to ask the person for it.
 ///
-/// The kit connects each ``Permission`` to the kit that needs it: ``NotificationPermission`` asks through
-/// NamusKitNotifications' `Notifier`, ``LocationPermission`` through NamusKitPlaces' `Locator`, and
-/// ``SystemContactsPermission`` through Apple's Contacts framework. ``ScriptedPermissionSource`` stands in for any of
-/// them in tests and previews.
+/// The kit connects each ``Permission`` to the kit that needs it: ``NotificationPermissionSource`` asks through
+/// NamusKitNotifications' `Notifier`, ``LocationPermissionSource`` through NamusKitPlaces' `Locator`, and
+/// ``SystemContactsPermissionSource`` through Apple's Contacts framework. ``ScriptedPermissionSource`` stands in for
+/// any of them in tests and previews.
 ///
 /// Each method does what the system does, and nothing more: an ``OnboardingModel`` decides when to ask.
 public protocol PermissionSource: Sendable {

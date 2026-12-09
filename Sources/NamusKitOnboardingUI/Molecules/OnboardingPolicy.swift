@@ -16,7 +16,7 @@ import NamusKitUI
 ///   stops the flow. The app keeps working without the permission, and the feature that needs it explains again
 ///   when the person uses it.
 /// - **Asking only what the system can still ask.** A permission step shows only while the system can show its
-///   prompt (``PermissionAsk/Action/request``). One the person already answered, such as in an earlier session or
+///   prompt (``PermissionState/Action/request``). One the person already answered, such as in an earlier session or
 ///   from a feature's own prompt, or one something else doesn't allow, is passed over: the system wouldn't ask again,
 ///   and a screen asking anyway would only be in the way.
 /// - **Resuming.** A person who leaves halfway comes back to the first step they neither completed nor skipped,
@@ -30,7 +30,7 @@ public struct OnboardingPolicy: Sendable, Hashable {
     public let optionalSteps: Set<OnboardingStep>
 
     /// What follows when the person refuses a permission at its step.
-    public var afterRefusal: RefusalResponse
+    public let afterRefusal: RefusalResponse
 
     /// Creates a policy.
     ///
@@ -40,6 +40,10 @@ public struct OnboardingPolicy: Sendable, Hashable {
     ///   - optionalSteps: The steps besides the permission steps the person may skip, from `steps`. Permission steps
     ///     may always be skipped; ``OnboardingStep/finish`` never may.
     ///   - afterRefusal: What follows a refusal: the next step by default.
+    ///
+    /// - Precondition: `steps` isn't empty and has no step twice, ``OnboardingStep/finish`` is last if it's there,
+    ///   and `optionalSteps` are steps of the flow other than ``OnboardingStep/finish``. A policy that breaks these
+    ///   stops the app, in release builds too: build it in code, not from data that comes from elsewhere.
     public init(
         steps: [OnboardingStep],
         optionalSteps: Set<OnboardingStep> = [],
@@ -136,8 +140,8 @@ public struct OnboardingPolicy: Sendable, Hashable {
     /// Whether `step` asks for a permission the system can't ask for now.
     private func isPassedOver(_ step: OnboardingStep, statuses: [Permission: PermissionStatus]) -> Bool {
         guard let permission = step.permission else { return false }
-        let ask = PermissionAsk(permission: permission, status: statuses[permission] ?? .notDetermined)
-        return ask.action != .request
+        let state = PermissionState(permission: permission, status: statuses[permission] ?? .notDetermined)
+        return state.action != .request
     }
 
     private func move(

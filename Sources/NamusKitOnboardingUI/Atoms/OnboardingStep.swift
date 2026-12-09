@@ -7,7 +7,7 @@ public enum OnboardingStep: Sendable, Hashable, Identifiable {
     case welcome
     /// The person sets up how they appear, such as the name they go by.
     case profile
-    /// An explanation of why the app asks for a permission, then the system's prompt, as ``PermissionAsk`` describes.
+    /// An explanation of why the app asks for a permission, then the system's prompt, as ``PermissionState`` describes.
     case permission(Permission)
     /// A step of the app's own, such as choosing a theme, named by a stable identifier like `"theme"`.
     ///

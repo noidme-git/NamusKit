@@ -14,12 +14,16 @@ The kit has no views of its own. Each step is a screen of the app's, made of Nam
   person who leaves halfway comes back where they left, and one who finished never sees the flow again.
 - **Permissions, as Apple asks.** A permission step explains first, and its one button shows the system's prompt.
   Every permission step may be skipped, a refusal never blocks the app, a permission already answered is never asked
-  again, and after a refusal the step can show the way to Settings. A ``PermissionAsk`` says what a permission screen
-  offers; its status is NamusKitUI's `PermissionStatus`, which this kit maps from each framework's own type.
+  again, and after a refusal the step can show the way to Settings. A ``PermissionState`` is a permission as a screen
+  shows it: its status, NamusKitUI's `PermissionStatus`, which the sources map from each framework's own type, and
+  the one action the screen offers.
 
-Each permission comes from a ``PermissionSource``: ``NotificationPermission`` through NamusKitNotifications'
-`Notifier`, ``LocationPermission`` through NamusKitPlaces' `Locator`, and ``SystemContactsPermission`` through Apple's
-Contacts framework. ``ScriptedPermissionSource`` stands in for any of them in tests and previews.
+Each permission comes from a ``PermissionSource``: ``NotificationPermissionSource`` through NamusKitNotifications'
+`Notifier`, ``LocationPermissionSource`` through NamusKitPlaces' `Locator`, and ``SystemContactsPermissionSource``
+through Apple's Contacts framework. ``ScriptedPermissionSource`` stands in for any of them in tests and previews.
+
+``Permission/contacts`` is the device's address book, the setting Apple calls Contacts. It isn't NamusKitContacts,
+which keeps the people an app knows for itself and needs no permission.
 
 ### Getting started
 
@@ -33,8 +37,8 @@ let policy = OnboardingPolicy(
 let onboarding = OnboardingModel(
     policy: policy,
     permissions: [
-        NotificationPermission(notifier: notifier),
-        LocationPermission(locator: locator),
+        NotificationPermissionSource(notifier: notifier),
+        LocationPermissionSource(locator: locator),
     ],
     store: UserDefaultsKeyValueStore(),
     log: log
@@ -52,15 +56,14 @@ struct PermissionPage: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if let ask = onboarding.currentAsk {
+        if let state = onboarding.currentPermissionState {
             VStack {
                 Text("Turn on notifications to know when something new arrives.")
-                switch ask.action {
+                switch state.action {
                 case .request?:
                     Button("Continue") { Task { await onboarding.requestPermission() } }
                 case .openSettings?:
                     Button("Open Settings") {
-                        onboarding.settingsOpened(for: ask.permission)
                         openURL(URL(string: UIApplication.openSettingsURLString)!)
                     }
                 case nil:
@@ -76,15 +79,16 @@ struct PermissionPage: View {
 ```
 
 Call ``OnboardingModel/refreshPermissions()`` as the app comes back to the front, so a permission turned on in
-Settings moves the flow on.
+Settings moves the flow on. The app opens Settings itself, and logs the visit if it wants to; the refresh logs what
+changed.
 
 ### Logging
 
 ``OnboardingModel`` writes under "onboarding-ui": every step shown, continued from, skipped or gone back to, each
-permission asked for and its answer, and the progress read and saved. ``SystemContactsPermission`` writes its ask
-and answer under "onboarding-ui.permissions"; ``NotificationPermission`` and ``LocationPermission`` leave theirs to
-the `Notifier` and the `Locator`. No entry holds a name or anything the person typed, and the identifiers of the
-app's own steps are redacted.
+permission asked for and its answer, each status read that changed or came too late, and the progress read and saved.
+``SystemContactsPermissionSource`` writes its prompt and answer under "onboarding-ui.contacts";
+``NotificationPermissionSource`` and ``LocationPermissionSource`` leave theirs to the `Notifier` and the `Locator`. No
+entry holds a name or anything the person typed, and the identifiers of the app's own steps are redacted.
 
 ## Topics
 
@@ -99,9 +103,9 @@ app's own steps are redacted.
 ### Permissions
 
 - ``Permission``
-- ``PermissionAsk``
+- ``PermissionState``
 - ``PermissionSource``
-- ``NotificationPermission``
-- ``LocationPermission``
-- ``SystemContactsPermission``
+- ``NotificationPermissionSource``
+- ``LocationPermissionSource``
+- ``SystemContactsPermissionSource``
 - ``ScriptedPermissionSource``

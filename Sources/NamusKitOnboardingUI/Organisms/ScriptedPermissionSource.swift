@@ -96,7 +96,7 @@ public final class ScriptedPermissionSource: PermissionSource {
             throw failure
         }
         return state.withLock { state in
-            if PermissionAsk(permission: permission, status: state.status).action == .request {
+            if PermissionState(permission: permission, status: state.status).action == .request {
                 state.promptCount += 1
                 state.status = state.answer
             }

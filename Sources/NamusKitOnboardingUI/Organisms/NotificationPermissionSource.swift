@@ -5,12 +5,12 @@ import NamusKitUI
 ///
 /// ```swift
 /// let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), log: log)
-/// let notifications = NotificationPermission(notifier: notifier)
+/// let notifications = NotificationPermissionSource(notifier: notifier)
 /// ```
 ///
 /// Quiet, provisional notifications read as ``PermissionStatus/limited``, and the system can still ask for them in
 /// full. The notifier writes the ask and the answer to its own log, under "notifications".
-public struct NotificationPermission: PermissionSource {
+public struct NotificationPermissionSource: PermissionSource {
     /// ``Permission/notifications``.
     public var permission: Permission { .notifications }
 

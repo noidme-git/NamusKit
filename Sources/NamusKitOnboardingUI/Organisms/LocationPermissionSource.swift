@@ -5,29 +5,26 @@ import NamusKitUI
 ///
 /// ```swift
 /// let locator = Locator(source: SystemLocationSource(log: log), log: log)
-/// let location = LocationPermission(locator: locator)
+/// let location = LocationPermissionSource(locator: locator)
 /// ```
 ///
-/// Onboarding asks for access while the app is in use, as Apple recommends: an app that needs access at any time, such
-/// as for geofences, asks for it later, when the person turns on the feature that needs it. Access with Precise
-/// Location off reads as ``PermissionStatus/limited``. The locator writes the ask and the answer to its own log,
+/// Onboarding asks for access while the app is in use, as Apple recommends, and only that: access while in use reads
+/// as ``PermissionStatus/authorized``, so the step is done once the person allows it. An app that needs access at any
+/// time, such as for geofences, asks the `Locator` for always access later, when the person turns on the feature that
+/// needs it. Access with Precise Location off reads as ``PermissionStatus/limited``, and Location Services turned off
+/// for the whole device as ``PermissionStatus/restricted``. The locator writes the ask and the answer to its own log,
 /// under "places".
-public struct LocationPermission: PermissionSource {
+public struct LocationPermissionSource: PermissionSource {
     /// ``Permission/location``.
     public var permission: Permission { .location }
 
     private let locator: Locator
-    private let scope: LocationAuthorization.Scope
 
     /// Creates the source.
     ///
-    /// - Parameters:
-    ///   - locator: The app's locator.
-    ///   - scope: When the app asks to have the location: while it's in use by default. Asking for always access
-    ///     before the person has answered shows the while-in-use prompt first, as the system does.
-    public init(locator: Locator, scope: LocationAuthorization.Scope = .whileInUse) {
+    /// - Parameter locator: The app's locator.
+    public init(locator: Locator) {
         self.locator = locator
-        self.scope = scope
     }
 
     /// Whether the person lets the app know where the device is now.
@@ -37,8 +34,9 @@ public struct LocationPermission: PermissionSource {
         }
     }
 
-    /// Asks the person to let the app have their location, if the system can still ask. Never throws.
+    /// Asks the person to let the app have their location while it's in use, if the system can still ask. Never
+    /// throws.
     public func request() async throws -> PermissionStatus {
-        PermissionStatus(await locator.requestAuthorization(scope))
+        PermissionStatus(await locator.requestAuthorization(.whileInUse))
     }
 }
