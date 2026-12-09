@@ -16,11 +16,12 @@ extension View {
     ///     .fieldSurface(isFocused: isEmailFocused, isInvalid: !email.isEmpty && !isValid(email))
     /// ```
     ///
-    /// For an input with its own layout, such as one box of a code, draw it on `.surface(.field, isFocused:isInvalid:)`
-    /// instead.
+    /// It's the kit's one way to draw an input people type into, and the one that writes an input's state to the log:
+    /// under "ui.field", a field that turns invalid, or shows up invalid, at warning, and focus changes and a field
+    /// that turns valid again at debug. Never what's typed in it.
     ///
-    /// The field writes to the log under "ui.field": a field that turns invalid, or shows up invalid, at warning, and
-    /// focus changes and a field that turns valid again at debug. Never what's typed in it.
+    /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log. Use it for a
+    /// part of an input, such as one box of a code, whose owner writes the input's state once, not once per part.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
     }

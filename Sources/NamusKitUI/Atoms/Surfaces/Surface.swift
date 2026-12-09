@@ -21,6 +21,9 @@ extension View {
     /// Place neighbouring floating surfaces in one `GlassEffectContainer`: where a theme draws them as glass, they're
     /// drawn together and can blend, since glass can't sample other glass.
     ///
+    /// A surface only draws, and writes nothing to the log. An input people type into takes
+    /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
+    ///
     /// - Parameters:
     ///   - role: What the surface is for.
     ///   - isSelected: Whether the surface is selected: it takes the accent's colours, and an accent edge where the
