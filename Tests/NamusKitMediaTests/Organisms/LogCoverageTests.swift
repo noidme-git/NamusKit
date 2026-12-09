@@ -9,8 +9,9 @@ import Testing
 ///
 /// The tests name every file "zebra-…" in a directory whose name holds an identifier, and check that no message shows
 /// that word, a path, or a run of hex digits as long as part of an identifier. They drive ``PhotoProcessor``,
-/// ``VideoTranscoder``, ``FileChunker`` and ``ChunkAssembler``, so they sit with the organisms. A video whose sound the
-/// encoder won't write again, which the transcoder notes as it writes the video silent, isn't driven: no generated
+/// ``VideoTranscoder``, ``FileChunker`` and ``ChunkAssembler``, and the values read from a file (``VideoDetails``,
+/// ``VoiceNoteDetails`` and ``ContentHash``), so they sit with the organisms, the highest level. A video whose sound
+/// the encoder won't write again, which the transcoder notes as it writes the video silent, isn't driven: no generated
 /// video makes the system's encoder refuse its sound.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -101,12 +102,43 @@ extension LogCoverageTests {
         let category = "media.videos"
         expectEntry(.info, category, "Transcoding a video to H.264, at most 160 pixels and 200000 bits a second")
         expectEntry(.debug, category, "Read a video of 320×240")
+        expectEntry(.debug, category, " ms, with sound false")
         expectEntry(.info, category, "Transcoded a video to 160×120")
         expectEntry(.warning, category, "Turned down a transcode: the destination is the source itself")
         expectEntry(.error, category, "A video transcode ended without a file: MediaError.fileAccessFailed")
         expectEntry(.warning, category, "A video transcode ended without a file: MediaError.unreadable")
         expectEntry(.debug, category, "Took a poster frame of 100×")
         expectEntry(.warning, category, "Couldn't take a poster frame: MediaError.unreadable")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - Reading files
+
+extension LogCoverageTests {
+    @Test func readingAFileIntoAValueLogsWhatWasReadAndWhatCouldNotBe() async throws {
+        let note = directory.file("zebra-note.wav")
+        try Fixtures.writeAudio(to: note, frameCount: 16_000) { _ in 0 }
+        let clip = directory.file("zebra-clip.mp4")
+        try await Fixtures.writeVideo(to: clip, width: 320, height: 240, frameCount: 10)
+        let notAudio = try directory.write(Data("zebra".utf8), to: "zebra-notes.m4a")
+        let notAVideo = try directory.write(Data("zebra".utf8), to: "zebra-notes.mp4")
+        let missing = directory.file("zebra-missing.bin")
+
+        _ = try await VoiceNoteDetails(contentsOf: note, barCount: 16, log: log)
+        await #expect(throws: MediaError.unreadable) { try await VoiceNoteDetails(contentsOf: notAudio, log: log) }
+        _ = try await VideoDetails(contentsOf: clip, log: log)
+        await #expect(throws: MediaError.unreadable) { try await VideoDetails(contentsOf: notAVideo, log: log) }
+        _ = try await ContentHash(contentsOf: notAudio, log: log)
+        await #expect(throws: MediaError.fileAccessFailed) { try await ContentHash(contentsOf: missing, log: log) }
+
+        expectEntry(.debug, "media.voice-notes", "Read a voice note of ")
+        expectEntry(.debug, "media.voice-notes", " bytes, in 16 bars")
+        expectEntry(.warning, "media.voice-notes", "Couldn't read a voice note: MediaError.unreadable")
+        expectEntry(.debug, "media.videos", "Read the details of a video of 320×240, ")
+        expectEntry(.warning, "media.videos", "Couldn't read a video's details: MediaError.unreadable")
+        expectEntry(.debug, "media.hashes", "Hashed a file of 5 bytes")
+        expectEntry(.error, "media.hashes", "Couldn't hash a file: MediaError.fileAccessFailed")
         expectNothingPersonal()
     }
 }
@@ -266,8 +298,12 @@ extension LogCoverageTests {
             #expect(categories.contains(entry.category), "\(entry.category)", sourceLocation: sourceLocation)
             let showsFile = entry.message.lowercased().contains("zebra") || entry.message.contains("/")
             #expect(showsFile == false, "\(entry.message)", sourceLocation: sourceLocation)
-            let hexRun = entry.message.firstMatch(of: /[0-9a-fA-F]{8}/)
-            #expect(hexRun == nil, "\(entry.message)", sourceLocation: sourceLocation)
+            // A hash or an identifier in the clear shows eight or more hex digits in a row, with a letter among them,
+            // which a number, such as a byte count or a duration, never has.
+            let showsHash = entry.message.matches(of: /[0-9a-fA-F]{8,}/).contains { run in
+                run.output.contains(where: \.isLetter)
+            }
+            #expect(showsHash == false, "\(entry.message)", sourceLocation: sourceLocation)
         }
     }
 }
@@ -279,11 +315,13 @@ enum LogCoverage {
         "PhotoProcessor": "media.photos",
         "VideoTranscoder": "media.videos",
         "FileChunker": "media.chunker",
-        "ChunkAssembler": "media.assembler"
+        "ChunkAssembler": "media.assembler",
+        "VideoDetails": "media.videos",
+        "VoiceNoteDetails": "media.voice-notes",
+        "ContentHash": "media.hashes"
     ]
 
-    /// The public types that don't log, and why. Reading a file into a value is the caller's to log, as the
-    /// processors and chunkers here do.
+    /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
         "MediaOperation": "A value that runs work and reports its progress: the work it runs logs.",
         "MediaError": "A value: the error this kit throws, which each part logs by its case at its own level.",
@@ -301,11 +339,11 @@ enum LogCoverage {
         "Placeholder": "A value: a tiny image and its encoding, made by the processor, which logs it.",
         "VideoCodec": "A value.",
         "VideoSettings": "A value: settings and the maths of a byte limit.",
-        "VideoDetails": "A value read from a file, which throws for its caller to log.",
         "VoiceNoteSettings": "A value.",
-        "VoiceNoteDetails": "A value read from a file, which throws for its caller to log.",
-        "Waveform": "A value: maths on audio levels.",
-        "ContentHash": "A value: a SHA-256, from bytes or a file, which throws for its caller to log.",
+        "Waveform": """
+            A value and its maths on audio levels: the recording it's measured from is read by \
+            VoiceNoteDetails, which logs it.
+            """,
         "ChunkManifest": "A value and its encoding: pure value code.",
         "Chunk": "A value whose bytes stay out of logs: the chunker and the assembler log its number."
     ]

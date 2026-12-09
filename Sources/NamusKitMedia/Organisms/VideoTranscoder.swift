@@ -56,8 +56,8 @@ public struct VideoTranscoder: Sendable {
             do throws(MediaError) {
                 let details = try await write(source, to: destination, settings: settings, reporter: reporter)
                 log.info("""
-                    Transcoded a video to \(public: details.pixelSize), \(details.duration), \(details.byteCount) \
-                    bytes, with sound \(details.hasAudio)
+                    Transcoded a video to \(public: details.pixelSize), \(details.duration.wholeMilliseconds) ms, \
+                    \(details.byteCount) bytes, with sound \(details.hasAudio)
                     """)
                 return details
             } catch {
@@ -76,7 +76,8 @@ public struct VideoTranscoder: Sendable {
     ) async throws(MediaError) -> VideoDetails {
         let tracks = try await VideoTracks(AVURLAsset(url: source))
         log.debug("""
-            Read a video of \(public: tracks.uprightSize), \(tracks.duration), with sound \(tracks.audio != nil)
+            Read a video of \(public: tracks.uprightSize), \(tracks.duration.wholeMilliseconds) ms, with sound \
+            \(tracks.audio != nil)
             """)
         try tracks.check(limits)
         guard !OutputFile.isSameFile(source, destination) else {

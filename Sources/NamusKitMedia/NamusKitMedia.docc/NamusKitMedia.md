@@ -28,8 +28,10 @@ Long work, such as a transcode or hashing a large file, is a ``MediaOperation``:
 cancelling it leaves no partial file behind. Every error is a ``MediaError``, which writes nothing personal in a log.
 
 Give each of them the app's NamusKitCore `Log` to see what they do: photos write under "media.photos", videos under
-"media.videos", and chunks under "media.chunker" and "media.assembler". They write sizes, lengths, byte counts and
-chunk numbers, never a file's name, a pixel, a frame or a byte of what's sent. Media that anyone could send and this
+"media.videos", and chunks under "media.chunker" and "media.assembler". The values read from a file take one too:
+``VideoDetails`` writes under "media.videos", ``VoiceNoteDetails`` under "media.voice-notes", and ``ContentHash``
+under "media.hashes". They write sizes, lengths, byte counts and chunk numbers, never a file's name, a hash, a pixel, a
+frame or a byte of what's sent. Media that anyone could send and this
 kit turns down is a warning; a failure on the device is an error.
 
 ## Getting started

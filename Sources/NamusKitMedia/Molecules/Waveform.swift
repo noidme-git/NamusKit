@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import NamusKitCore
 
 /// How loud a recording is along its length, as a row of bars: what a voice note's bubble draws before it plays.
 ///
@@ -120,19 +121,39 @@ public struct VoiceNoteDetails: Sendable, Hashable {
     ///
     /// A silent recording has a waveform of zeros.
     ///
+    /// - Parameters:
+    ///   - url: The recording.
+    ///   - barCount: How many bars the waveform has.
+    ///   - log: Where to write what was read, or why it couldn't be, under "media.voice-notes": its length, size and
+    ///     bars, never the file's name or what it holds.
     /// - Throws: ``MediaError/unreadable`` when it isn't audio, ``MediaError/fileAccessFailed`` when the file can't be
     ///   read, and ``MediaError/cancelled``.
     /// - Precondition: `barCount` is larger than zero and at most ``Waveform/maximumBarCount``.
     @concurrent
-    public init(contentsOf url: URL, barCount: Int = 64) async throws(MediaError) {
+    public init(contentsOf url: URL, barCount: Int = 64, log: Log = .disabled) async throws(MediaError) {
         precondition((1...Waveform.maximumBarCount).contains(barCount), "A bar count must be within 1...1024")
+        var log = log
+        log.category = "media.voice-notes"
+        do throws(MediaError) {
+            self = try Self.read(url, barCount: barCount)
+        } catch {
+            log.write("Couldn't read a voice note: \(error)", at: error.logLevel)
+            throw error
+        }
+        log.debug("""
+            Read a voice note of \(duration.wholeMilliseconds) ms, \(byteCount) bytes, in \(waveform.barCount) bars
+            """)
+    }
+
+    /// The details of the audio file at `url`, as ``init(contentsOf:barCount:log:)`` describes.
+    private static func read(_ url: URL, barCount: Int) throws(MediaError) -> VoiceNoteDetails {
         let byteCount = try FileReading.byteCount(of: url)
         let file: AVAudioFile
         do { file = try AVAudioFile(forReading: url) } catch { throw .unreadable }
         let sampleRate = file.processingFormat.sampleRate
         guard sampleRate > 0 else { throw .unreadable }
         let waveform = try Waveform.analyzing(file, barCount: barCount)
-        self.init(
+        return VoiceNoteDetails(
             duration: .seconds(Double(file.length) / sampleRate),
             waveform: waveform,
             byteCount: byteCount
