@@ -145,7 +145,6 @@ private struct HoldActionModifier: ViewModifier {
                         }
                 }
                 .allowsHitTesting(false)
-                .accessibilityHidden(true)
             }
             .haptic(.impact, trigger: completions)
     }

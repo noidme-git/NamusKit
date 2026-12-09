@@ -46,7 +46,6 @@ struct RingRenderer: View {
                     .fill(arc.color)
             }
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -132,12 +131,18 @@ struct RingArc: Shape {
 
 /// A value shown inside a ring, such as "60%": in the caption type, shrinking to fit the square inside the ring as far
 /// as ``RingMetrics/minimumLabelScale`` of its size, and not shown where it can't fit even then. VoiceOver skips it:
-/// the ring's element reads its value.
+/// the ring's element reads its value, so a ring whose element joins its parts' labels, as a progress ring's does,
+/// doesn't read the value twice.
 struct RingValueLabel<Label: View>: View {
     /// The width of the ring it sits in.
     let side: CGFloat
     /// The value's words.
     let label: Label
+
+    /// What VoiceOver hears of the value inside a ring: nothing, since the ring's element reads its value.
+    nonisolated static var accessibility: ViewAccessibility {
+        .hidden
+    }
 
     var body: some View {
         let labelSide = RingMetrics.labelSide(side)
@@ -152,7 +157,7 @@ struct RingValueLabel<Label: View>: View {
             Color.clear.frame(width: 0, height: 0)
         }
         .frame(width: labelSide, height: labelSide)
-        .accessibilityHidden(true)
+        .viewAccessibility(Self.accessibility)
     }
 }
 

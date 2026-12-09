@@ -46,7 +46,7 @@ struct RingProgressTests {
 
     /// The percentage itself is a ``PercentReading``, a whole percentage rounded down, which `PercentReadingTests`
     /// checks in full; this reads it in English.
-    @Test("VoiceOver reads the ring as one element, its labels, then a whole percentage, and hears it changes often",
+    @Test("VoiceOver reads the ring as one element, by its label, then a whole percentage, and hears it changes often",
           arguments: [(0.0, "0%"), (0.4, "40%"), (0.996, "99%"), (1.0, "100%")])
     func determinateReading(fraction: Double, spoken: String) {
         let accessibility = RingProgressLook.accessibility(fraction: fraction)
@@ -58,6 +58,27 @@ struct RingProgressTests {
         #expect(!accessibility.isHidden)
         #expect(accessibility.actions.isEmpty)
         #expect(!accessibility.isControl)
+    }
+
+    /// The current value's label was hidden by a modifier of its own, outside the seam, so a ring that read it into
+    /// its element, and so said the percentage twice, failed nothing.
+    @Test("Drawn, the ring applies its one element, and its current value's label is left out of it")
+    @MainActor
+    func drawnReading() {
+        let ring = ProgressView(value: 0.4) {
+            Text(verbatim: "Sending")
+        } currentValueLabel: {
+            Text(verbatim: "40%")
+        }
+        .progressViewStyle(.ring)
+        let applied = AppliedAccessibilityReading.values(in: ring)
+        #expect(applied.contains(RingProgressLook.accessibility(fraction: 0.4)))
+        #expect(applied.contains(RingValueLabel<Text>.accessibility))
+        #expect(RingValueLabel<Text>.accessibility.isHidden)
+        let withoutValueLabel = AppliedAccessibilityReading.values(
+            in: ProgressView(value: 0.4) { Text(verbatim: "Sending") }.progressViewStyle(.ring)
+        )
+        #expect(withoutValueLabel == [RingProgressLook.accessibility(fraction: 0.4)], "only the value's label hides")
     }
 
     @Test("Without a fraction, VoiceOver reads \"In progress\", from the kit's own words")

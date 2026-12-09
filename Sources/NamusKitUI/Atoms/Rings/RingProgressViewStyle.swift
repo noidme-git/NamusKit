@@ -149,9 +149,9 @@ enum RingProgressLook {
         return turn < 0 ? turn + 1 : turn
     }
 
-    /// What VoiceOver reads of the ring: one element, joining the progress view's label and the current value's, then
-    /// its value, a whole percentage, rounded down, or "In progress" without a fraction; and that the value changes
-    /// often.
+    /// What VoiceOver reads of the ring: one element, read by the progress view's label, the current value's label
+    /// left to the eye, then its value, a whole percentage, rounded down, or "In progress" without a fraction; and that
+    /// the value changes often.
     static func accessibility(fraction: Double?) -> ViewAccessibility {
         ViewAccessibility(
             element: .combined,

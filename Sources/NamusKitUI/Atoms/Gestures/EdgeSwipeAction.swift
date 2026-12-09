@@ -195,7 +195,6 @@ private struct EdgeSwipeActionModifier: ViewModifier {
                     .scaleEffect(EdgeSwipeLook.symbolScale(progress: progress, motion: theme.motion))
                     .opacity(EdgeSwipeLook.symbolOpacity(progress: progress))
                     .padding(.horizontal, theme.spacing.large)
-                    .accessibilityHidden(true)
             }
             .simultaneousGesture(swipe, including: isEnabled ? .all : .subviews)
             .haptic(.impact, trigger: drag.isArmed) { _, isArmed in isArmed }
