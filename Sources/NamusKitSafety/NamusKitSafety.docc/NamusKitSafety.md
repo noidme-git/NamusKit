@@ -11,25 +11,46 @@ says what happened, never words, so the sender writes it in the app's voice and 
 
 - **SOS.** An ``SOS`` counts down for a few seconds the person can cancel, then alerts everyone with where they are,
   found with NamusKitPlaces' `Locator`. It looks for the location from the start of the countdown, waits a little
-  for it, goes without it if it isn't found in time, and sends it as soon as it is. While it's on, newer locations
-  follow; when the person stops it, an all-clear takes the place of whatever hasn't gone yet.
+  for it, goes without it if it isn't found in time, and sends it as soon as it is. While it's ongoing, newer
+  locations follow; when the person stops it, an all-clear follows the SOS and takes the place of the locations that
+  haven't gone yet.
 - **Check-ins.** A ``CheckInTimer`` asks the person to check in on a plan: once, such as for a walk home, every few
   hours, or at set times. A check-in they miss, once its grace period runs out too, goes to the recipients the same
-  way, and their next check-in sends the all-clear. They can snooze one, or stop the check-ins.
-- **Reminders.** A ``ReminderSchedule`` schedules safety reminders through NamusKitNotifications' `Notifier`, kept
-  apart from the app's other notifications. The check-in timer uses one to prompt the person ahead of time, and
+  way, and their next check-in sends the all-clear. They can snooze one, or stop the check-ins. An
+  ``EscalationScheduler`` hands each missed check-in to the app's server ahead of time, so it goes even when the app
+  can't send it.
+- **Reminders.** ``Reminders`` schedules safety reminders through NamusKitNotifications' `Notifier`, kept apart from
+  the app's other notifications. The check-in timer uses it to prompt the person ahead of time, and
   ``CheckInActions`` puts "I'm safe" and "Snooze" buttons on those prompts.
 
-Nothing fails silently. Each alert goes to each recipient one at a time, in order, and is tried again with a growing
-wait until it goes, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and says so. Every
-step shows in the ``Incident`` that the SOS's and the timer's states carry, for a screen to show. Given a store, both
-keep what they need for the next launch, so an SOS that's on, an open missed check-in, or an alert still on its way
-carries on after the app is closed, and a check-in missed meanwhile is caught up at once.
+Each alert goes to each recipient one at a time, in order, and is tried again with a growing wait until the app's
+sender accepts it, or, with a limit in its ``SafetyAlert/RetryPolicy``, until the kit gives up and says so. Every step
+shows in the ``Incident`` that the SOS's and the timer's states carry, for a screen to show. An ``AlertPolicy`` sets
+how precise the location in the alerts is, how often a newer one follows, and how alerts are tried again. Given a
+store, both keep what they need for the next launch, so an SOS that's ongoing, an open missed check-in, or an alert
+still on its way carries on when the app runs again.
 
 Time runs on the clock the app injects, so tests move it by hand and never sleep. Give each part the app's
 NamusKitCore `Log` to see every step: the SOS writes under "safety.sos", the timer under "safety.check-ins", reminders
 under "safety.reminders" and the prompts' buttons under "safety.check-in-actions". Recipients, incidents, alerts and
-reminders appear only as redacted identifiers, and never a place, a name or a text.
+reminders appear only as redacted identifiers, and never a place, a name, a text or the time of a check-in.
+
+## Limits
+
+Everything the kit does, it does while the app runs. While the app is suspended or closed, no check-in falls due, no
+missed check-in goes, no alert is tried again and no newer location follows; it all carries on only when the app runs
+again. The prompts still show, as the system shows them on its own. Plan for it:
+
+- **A check-in the recipients can rely on needs a server.** A missed check-in happens to exactly the person who can't
+  open the app. Give the ``CheckInTimer`` an ``EscalationScheduler`` that hands each missed check-in to the app's
+  server, which sends it unless the person checks in first.
+- **Hand alerts to a server that keeps them.** Return from the ``AlertSender`` only once a server holds the alert, so
+  what the sender has accepted reaches the recipient without the app.
+- **Follow the location in the background for an SOS.** Give the SOS's locator a `SystemLocationSource` made with
+  `updatesInBackground: true`, and turn on the location background mode, so newer locations follow while the phone is
+  locked in a pocket. Without them, they follow only while the app is in front.
+- **Keep the store private.** What the SOS and the timer keep holds the people they alert and the person's location:
+  give them a `DiskFileStore` with data protection, left out of backups.
 
 ## Getting started
 
@@ -50,8 +71,14 @@ struct MessagingAlertSender: AlertSender {
 Create the SOS once, where the app starts, and start it from a button:
 
 ```swift
-let locator = Locator(source: SystemLocationSource(log: log), log: log)
-let sos = SOS(sender: sender, locator: locator, store: settings, log: log)
+let safetyFiles = DiskFileStore(
+    directory: .applicationSupportDirectory.appending(path: "Safety"),
+    protection: .completeUntilFirstUserAuthentication,
+    isExcludedFromBackup: true
+)
+let source = SystemLocationSource(updatesInBackground: true, log: log)
+let locator = Locator(source: source, log: log)
+let sos = SOS(sender: sender, locator: locator, store: safetyFiles, log: log)
 
 try sos.start(alerting: family.map { Recipient(id: $0.id) })   // counts down 5 seconds
 sos.cancel()                                                 // a mistake: nothing goes
@@ -61,16 +88,18 @@ sos.stop()                                                   // safe now: the al
 Show its ``SOS/state``: counting down, active with how each recipient's alerts are getting on, ended, or failed with
 the reason.
 
-Run check-ins with prompts the person can answer from the notification:
+Run check-ins with prompts the person can answer from the notification, and a server that sends a missed check-in
+when the app can't:
 
 ```swift
-let reminders = ReminderSchedule(notifier: notifier, log: log)
+let reminders = Reminders(notifier: notifier, log: log)
 let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "In 10 minutes", log: log)
 let checkIns = CheckInTimer(
     sender: sender,
     locator: locator,
     prompts: actions.prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
-    store: settings,
+    escalations: serverEscalations,
+    store: safetyFiles,
     log: log
 )
 actions.register(into: &registry, for: checkIns)
@@ -100,14 +129,16 @@ checkIns.register(into: &registry)
 
 - ``CheckInTimer``
 - ``CheckInActions``
+- ``EscalationScheduler``
 
 ### Alerts
 
 - ``SafetyAlert``
 - ``Recipient``
 - ``AlertSender``
+- ``AlertPolicy``
 - ``SafetyError``
 
 ### Reminders
 
-- ``ReminderSchedule``
+- ``Reminders``
