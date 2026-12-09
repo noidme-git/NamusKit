@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it,
-/// which is also the name Voice Control answers to; what activating it does and the actions it offers by name in
-/// place of a gesture, which Voice Control and Full Keyboard Access offer too; and, for a control, the least area it
-/// takes taps over.
+/// which is also the name Voice Control answers to, with any other names it answers to; what activating it does and the
+/// actions it offers by name in place of a gesture, which Voice Control and Full Keyboard Access offer too; and, for a
+/// control, the least area it takes taps over.
 ///
 /// The one seam between the kit's views and VoiceOver, as a view's events are between it and the log. Each view works
 /// out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, or, where it offers
@@ -196,12 +196,18 @@ struct ViewAccessibility: Equatable, Sendable {
     var activation: ActionValue?
     /// The actions offered under a name in place of the view's gestures, in the order they're listed.
     var actions: [NamedAction] = []
+    /// The names Voice Control answers to, the first the one it shows over the view; empty to answer to the label
+    /// alone. A control that shows only a symbol lists its label first, then any other name people might say for it.
+    var inputLabels: [Words] = []
     /// For a control, the least it takes taps over in each direction, ``HitArea/minimumSize``; nil for a view people
     /// don't act on, which takes taps only where it draws.
     var minimumHitSide: CGFloat?
     /// Whether a long press at the largest text sizes shows the view large, for a view that doesn't grow with the
     /// text, as a tab bar's items don't.
     var showsLargeContentViewer = false
+    /// Where VoiceOver reads the view among the views beside it: those with a higher priority first, and those with
+    /// the same in the order they're drawn, as they are at 0.
+    var sortPriority: Double = 0
 
     /// Decoration, or a part the view around it reads: VoiceOver skips it.
     static let hidden = ViewAccessibility(isHidden: true)
@@ -308,12 +314,15 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         let label = accessibility.label.words?.text(in: locale)
         let value = accessibility.value?.text(in: locale)
         let hint = accessibility.hint?.text(in: locale)
+        let inputLabels = accessibility.inputLabels.map { $0.text(in: locale) }
         return activated(largeContent(hitArea(labelled(element(content)))))
             .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
             .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
             .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
+            .accessibilityInputLabels(inputLabels, isEnabled: !inputLabels.isEmpty)
             .accessibilityAddTraits(accessibility.traits)
             .accessibilityHidden(accessibility.isHidden)
+            .accessibilitySortPriority(accessibility.sortPriority)
             .accessibilityActions {
                 ForEach(accessibility.actions, id: \.action) { named in
                     Button {

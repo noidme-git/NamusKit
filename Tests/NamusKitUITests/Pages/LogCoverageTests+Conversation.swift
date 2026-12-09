@@ -41,16 +41,18 @@ extension LogCoverageTests {
     // swiftlint:enable cyclomatic_complexity
 
     /// Runs a ``QRCodeImage``'s drawing outcomes through the events its task writes: a code drawn, one too long, and
-    /// one Core Image couldn't draw, each from the app's words, which never reach the log.
+    /// one Core Image couldn't draw, each from the app's words, which never reach the log; then someone copying it.
     static func driveQRCode(_ log: Log) -> [Written] {
         let events = QRCodeEvents(log: log)
         events.drawn(QRCodeRendering.draw(appText))
         events.drawn(QRCodeRendering.draw(String(repeating: appText, count: 300)))
         events.drawn(.failed)
+        events.copied()
         return [
             Written(.debug, "drawn"),
             Written(.warning, "tooLong"),
-            Written(.error, "drawFailed")
+            Written(.error, "drawFailed"),
+            Written(.info, "copied")
         ]
     }
 }

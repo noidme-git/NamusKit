@@ -23,14 +23,28 @@ struct BannerTests {
         #expect(sink.entries.map(\.message) == ["closed"])
     }
 
-    @Test("A banner's summary has its tone and which parts it has")
+    @Test("A banner's summary has its tone, which parts it has and when it announces itself")
     func summary() {
         let full = Banner("Offline", message: Text("Retrying"), tone: .warning, isPresented: .constant(true)) {
             Button("Settings") {}
         }
-        #expect(full.summary == BannerSummary(tone: .warning, hasMessage: true, hasActions: true, isClosable: true))
+        let announced = BannerSummary(
+            tone: .warning,
+            hasMessage: true,
+            hasActions: true,
+            isClosable: true,
+            announces: .whenPresented
+        )
+        #expect(full.summary(announces: .whenPresented) == announced)
         let plain = Banner("Saved", tone: .success)
-        #expect(plain.summary == BannerSummary(tone: .success, hasMessage: false, hasActions: false, isClosable: false))
+        let quiet = BannerSummary(
+            tone: .success,
+            hasMessage: false,
+            hasActions: false,
+            isClosable: false,
+            announces: .never
+        )
+        #expect(plain.summary(announces: .never) == quiet)
     }
 
     /// The X was a small glyph in the secondary text colour. It's the kit's borderless icon button now, small, in the
@@ -76,5 +90,97 @@ struct BannerAccessibilityTests {
         #expect(accessibility.label == .own)
         #expect(accessibility.value == nil)
         #expect(!accessibility.isHidden)
+    }
+
+    /// A banner that appeared was never announced, so VoiceOver users didn't hear that the connection dropped.
+    @Test("A banner's title and message are one element, which VoiceOver moves to as the banner appears")
+    func words() {
+        let words = AppliedAccessibilityReading.values(in: Banner("Offline", message: Text(verbatim: "Retrying")))
+        #expect(words.contains(Banner<EmptyView>.wordsAccessibility))
+        #expect(Banner<EmptyView>.wordsAccessibility.element == .combined)
+        #expect(Banner<EmptyView>.wordsAccessibility.label == .own)
+    }
+
+    @Test("Banners announce themselves when presented, unless a view says otherwise for those below it")
+    func announcing() {
+        #expect(EnvironmentValues().bannerAnnouncement == .whenPresented)
+        let sink = InMemoryLogSink()
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        _ = Stage(Banner("Offline", tone: .warning).bannerAnnounces(.never).log(log))
+        #expect(sink.entries.map(\.message).contains {
+            $0.hasPrefix("appeared") && $0.hasSuffix("announces=never")
+        })
+    }
+
+    /// What happens to a banner in a test: it appears, leaves the screen while still presented (a list scrolls, a
+    /// screen pushes over it, a tab switches), or is hidden by its `isPresented`.
+    enum Step {
+        case appears, leaves, isHidden
+    }
+
+    /// Whether a banner made shown, or hidden where `startsHidden`, announces itself at each appearance in `steps`.
+    static func announcements(
+        startsHidden: Bool = false,
+        _ announcing: BannerAnnouncement,
+        _ steps: [Step]
+    ) -> [Bool] {
+        var presentation = BannerPresentation(startsHidden: startsHidden)
+        var announced: [Bool] = []
+        for step in steps {
+            switch step {
+            case .appears: announced.append(presentation.appeared(announcing: announcing))
+            case .leaves: presentation.disappeared(isPresented: true)
+            case .isHidden: presentation.disappeared(isPresented: false)
+            }
+        }
+        return announced
+    }
+
+    /// A banner moved VoiceOver to itself on every appearance, so scrolling it back into a list, going back to its
+    /// screen or switching tabs pulled VoiceOver away from where the person was.
+    @Test("A banner that comes back into view without being presented again stays quiet", arguments: [
+        BannerAnnouncement.whenPresented, .whenFirstShown
+    ])
+    func reappearingIsQuiet(announcing: BannerAnnouncement) {
+        let returns: [Step] = [.leaves, .appears, .leaves, .appears]
+        #expect(Self.announcements(announcing, [.appears] + returns).dropFirst() == [false, false])
+        #expect(Self.announcements(startsHidden: true, announcing, [.appears] + returns) == [true, false, false])
+    }
+
+    @Test("A banner announces itself each time its isPresented turns true, and not when it shows from the start")
+    func presenting() {
+        let shown = Self.announcements(.whenPresented, [.appears, .isHidden, .appears, .isHidden, .appears])
+        #expect(shown == [false, true, true])
+        #expect(Self.announcements(startsHidden: true, .whenPresented, [.appears]) == [true])
+    }
+
+    @Test("A banner the app asks to announce its first appearance does so once, and again only when presented")
+    func firstShown() {
+        let steps: [Step] = [.appears, .leaves, .appears, .isHidden, .appears]
+        #expect(Self.announcements(.whenFirstShown, steps) == [true, false, true])
+    }
+
+    @Test("A banner set never to announce itself stays quiet, presented or not")
+    func never() {
+        let steps: [Step] = [.appears, .isHidden, .appears, .leaves, .appears]
+        #expect(Self.announcements(startsHidden: true, .never, steps) == [false, false, false])
+    }
+
+    /// VoiceOver moved to every banner, which takes the person away from what they were reading; a status message
+    /// should be spoken where it can be, and VoiceOver moved only where the kit can't read the title back.
+    @Test("A banner speaks a title it can read and moves VoiceOver only to a title it can't")
+    func cue() {
+        #expect(BannerPresentation.cue(spokenTitle: "Offline") == .speak("Offline"))
+        #expect(BannerPresentation.cue(spokenTitle: nil) == .moveFocus)
+        #expect(Banner(String("Offline")).speaksTitle)
+        #expect(Banner(LocalizedStringResource("Offline")).speaksTitle)
+        #expect(!Banner(Text(verbatim: "Offline")).speaksTitle)
+    }
+
+    @Test("A spoken title is the string as it is, or the resource in the banner's locale")
+    func spokenTitle() {
+        #expect(BannerSpokenTitle.plain("Offline").resolved(in: Locale(identifier: "hi")) == "Offline")
+        let resource = LocalizedStringResource("Close", bundle: #bundle)
+        #expect(BannerSpokenTitle.resource(resource).resolved(in: Locale(identifier: "en")) == "Close")
     }
 }

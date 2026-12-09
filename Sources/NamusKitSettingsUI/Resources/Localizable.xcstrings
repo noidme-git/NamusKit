@@ -1,0 +1,286 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "This can't be empty." : {
+      "comment" : "Under a text setting that needs some text, when the person left it empty.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This can't be empty."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह खाली नहीं हो सकता।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இது காலியாக இருக்கக்கூடாது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇది ఖాళీగా ఉండకూడదు."
+          }
+        }
+      }
+    },
+    "This file isn't a settings backup, or it's damaged." : {
+      "comment" : "The person chose a file to import settings from that isn't a settings backup.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn't a settings backup, or it's damaged."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह फ़ाइल सेटिंग्स का बैकअप नहीं है, या खराब हो गई है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்தக் கோப்பு அமைப்புகளின் காப்புப்பிரதி அல்ல, அல்லது சேதமடைந்துள்ளது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ ఫైల్ సెట్టింగ్‌ల బ్యాకప్ కాదు, లేదా పాడైపోయింది."
+          }
+        }
+      }
+    },
+    "This number is out of range." : {
+      "comment" : "A number setting was given a number below its lowest or above its highest.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This number is out of range."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह संख्या सीमा से बाहर है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த எண் வரம்புக்கு வெளியே உள்ளது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ సంఖ్య పరిధికి వెలుపల ఉంది."
+          }
+        }
+      }
+    },
+    "This option isn't available." : {
+      "comment" : "A choice setting was given an option it doesn't offer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This option isn't available."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह विकल्प उपलब्ध नहीं है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த விருப்பம் கிடைக்கவில்லை."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ ఎంపిక అందుబాటులో లేదు."
+          }
+        }
+      }
+    },
+    "This setting isn't available." : {
+      "comment" : "A settings screen asked for a setting the app doesn't have, or used it in a way it can't be.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This setting isn't available."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह सेटिंग उपलब्ध नहीं है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த அமைப்பு கிடைக்கவில்லை."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ సెట్టింగ్ అందుబాటులో లేదు."
+          }
+        }
+      }
+    },
+    "This settings backup is from a newer version. Update the app to use it." : {
+      "comment" : "The person chose a settings backup made by a newer version of the app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This settings backup is from a newer version. Update the app to use it."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सेटिंग्स का यह बैकअप नए वर्ज़न का है। इसे इस्तेमाल करने के लिए ऐप अपडेट करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த அமைப்புகள் காப்புப்பிரதி புதிய பதிப்பிலிருந்து வந்தது. இதைப் பயன்படுத்த ஆப்ஸைப் புதுப்பிக்கவும்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ సెట్టింగ్‌ల బ్యాకప్ కొత్త వెర్షన్‌ది. దీన్ని ఉపయోగించడానికి యాప్‌ను అప్‌డేట్ చేయండి."
+          }
+        }
+      }
+    },
+    "This value doesn't fit this setting." : {
+      "comment" : "A setting was given a value of the wrong kind, such as text for a switch.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This value doesn't fit this setting."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह मान इस सेटिंग के लिए सही नहीं है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த மதிப்பு இந்த அமைப்புக்குப் பொருந்தாது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ విలువ ఈ సెట్టింగ్‌కు సరిపోదు."
+          }
+        }
+      }
+    },
+    "Use at most %lld characters." : {
+      "comment" : "Under a text setting whose text is too long. The parameter is the most characters allowed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Use at most %lld character."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Use at most %lld characters."
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "अधिकतम %lld अक्षर इस्तेमाल करें।"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "अधिकतम %lld अक्षर इस्तेमाल करें।"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "அதிகபட்சம் %lld எழுத்தைப் பயன்படுத்தவும்."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "அதிகபட்சம் %lld எழுத்துகளைப் பயன்படுத்தவும்."
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "గరిష్ఠంగా %lld అక్షరాన్ని ఉపయోగించండి."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "గరిష్ఠంగా %lld అక్షరాలను ఉపయోగించండి."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
