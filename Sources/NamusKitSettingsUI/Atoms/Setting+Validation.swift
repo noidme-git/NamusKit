@@ -65,7 +65,12 @@ extension Setting {
     ) throws(SettingsError) -> Double {
         guard number.isFinite, range.contains(number) else { throw .outOfRange(key) }
         guard let step, step.isFinite, step > 0 else { return number }
-        let snapped = range.lowerBound + ((number - range.lowerBound) / step).rounded() * step
+        var steps = ((number - range.lowerBound) / step).rounded()
+        // A range whose upper bound isn't on a step ends at the last step below it.
+        if range.lowerBound + steps * step > range.upperBound + step * 1e-9 {
+            steps -= 1
+        }
+        let snapped = range.lowerBound + steps * step
         // A number already on a step stays exactly as it is, so a default such as 0.3 on steps of 0.1 isn't turned
         // into 0.30000000000000004; one that's moved is rounded well below the step's own digits for the same reason.
         if abs(snapped - number) <= step * 1e-9 { return number }
