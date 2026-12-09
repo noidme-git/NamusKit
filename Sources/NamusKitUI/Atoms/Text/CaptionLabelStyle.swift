@@ -3,9 +3,10 @@ import SwiftUI
 /// A label as a small icon and a few words on one line, in caption type: "Forwarded", "Edited", "Sponsored",
 /// "End-to-end encrypted", "Verified purchase".
 ///
-/// The icon and the words take the caption's quieter text colour, or a tone's text colour, which read on every
-/// surface of the theme, bubbles included; both grow with Dynamic Type, and long words wrap under the first line
-/// rather than being cut.
+/// The icon and the words take the caption's quieter text colour, which reads on every surface of the theme, bubbles
+/// included, or a tone's text colour, which reads on the neutral surfaces and the tone's own; both grow with Dynamic
+/// Type, and long words wrap under the first line rather than being cut. On the outgoing bubble, which is in the
+/// accent, use the quieter colour or the accent.
 ///
 /// ```swift
 /// Label("Forwarded", systemImage: "arrowshape.turn.up.right")
