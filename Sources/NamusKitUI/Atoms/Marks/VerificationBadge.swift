@@ -46,7 +46,7 @@ public struct VerificationBadge: View {
             } label: {
                 VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
             }
-            .buttonStyle(VerificationBadgeButtonStyle())
+            .buttonStyle(MarkButtonStyle())
             .accessibilityHint(Self.explainHint)
         } else {
             VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
@@ -173,15 +173,6 @@ private struct VerificationBadgeMark: View {
         .font(theme.typography.font(.footnote).weight(.medium))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(kind.badgeTitle)
-    }
-}
-
-/// A badge that explains when tapped: no chrome, taps over the minimum area, and a dimmed press.
-private struct VerificationBadgeButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .minimumHitArea()
-            .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }
 

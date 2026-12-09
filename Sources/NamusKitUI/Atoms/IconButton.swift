@@ -237,7 +237,7 @@ private struct IconButtonChrome: View {
             theme.density.iconButtonDiameter(controlSize),
             textScale: textScale / 100
         )
-        let shape = theme.corners.iconButton
+        let shape = theme.corners.squareControl
         let symbol = configuration.label
             .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
