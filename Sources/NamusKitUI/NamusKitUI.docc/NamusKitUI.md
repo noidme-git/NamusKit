@@ -236,3 +236,5 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 ### Layout and overlays
 
 - ``FlowStack``
+- ``SwiftUI/View/legibilityScrim(edge:)``
+- ``SwiftUI/View/concealed(_:label:)``
