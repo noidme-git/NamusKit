@@ -11,10 +11,13 @@ struct SliderTrackTests {
         #expect(SliderTrackLook.span(filled) == expected)
     }
 
-    @Test("A share that isn't a number counts as the track's start")
-    func notANumber() {
-        let filled = ClosedRange(uncheckedBounds: (lower: Double.nan, upper: 0.5))
-        #expect(SliderTrackLook.span(filled) == 0...0.5)
+    /// A range with a bound that isn't a number traps in a debug build, as soon as it's made, so the share is checked
+    /// on its own.
+    @Test("A share is kept within the track, and one that isn't a number counts as the track's start", arguments: [
+        (-0.5, 0.0), (0.0, 0.0), (0.4, 0.4), (1.0, 1.0), (1.5, 1.0), (.nan, 0.0)
+    ])
+    func share(value: Double, expected: Double) {
+        #expect(SliderTrackLook.share(value) == expected)
     }
 
     @Test("The filled part is the tone's text colour, or the kit's disabled colour while disabled",
@@ -95,11 +98,5 @@ struct SliderThumbTests {
         #expect(SliderThumbLook.scale(isDragging: false, drawsGlass: false, motion: .standard) == 1)
         #expect(SliderThumbLook.scale(isDragging: true, drawsGlass: true, motion: .standard) == 1)
         #expect(SliderThumbLook.scale(isDragging: true, drawsGlass: false, motion: .reduced) == 1)
-    }
-
-    @Test("The slider's parts grow with larger text, up to half as large again, and keep their size for smaller text",
-          arguments: [(CGFloat(0.8), CGFloat(28)), (1, 28), (1.25, 35), (3, 42), (.nan, 28)])
-    func growth(textScale: CGFloat, side: CGFloat) {
-        #expect(SliderMetrics.scaled(SliderMetrics.thumbSide, textScale: textScale) == side)
     }
 }

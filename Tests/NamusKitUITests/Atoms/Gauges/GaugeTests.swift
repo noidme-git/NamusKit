@@ -24,15 +24,6 @@ struct GaugeTests {
         #expect(GaugeLook.spokenFraction(value).formatted(format) == spoken)
     }
 
-    @Test("A ring's size follows the control size, and grows with larger text up to half as large again")
-    func ringSize() {
-        #expect(RingGaugeMetrics.side(.regular, textScale: 1) == 52)
-        #expect(RingGaugeMetrics.side(.mini, textScale: 1) < RingGaugeMetrics.side(.small, textScale: 1))
-        #expect(RingGaugeMetrics.side(.large, textScale: 1) < RingGaugeMetrics.side(.extraLarge, textScale: 1))
-        #expect(RingGaugeMetrics.side(.regular, textScale: 0.8) == 52)
-        #expect(RingGaugeMetrics.side(.regular, textScale: 3) == 78)
-    }
-
     @Test("An empty ring draws nothing, and a full one a closed band a tenth as thick as it's wide")
     func ringArc() {
         let rect = CGRect(x: 0, y: 0, width: 100, height: 100)

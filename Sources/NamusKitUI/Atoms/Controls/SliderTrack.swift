@@ -37,7 +37,7 @@ public struct SliderTrack: View {
 
     /// The track.
     public var body: some View {
-        let thickness = SliderMetrics.scaled(SliderMetrics.trackThickness, textScale: textScale / 100)
+        let thickness = SliderMetrics.growth.scaled(SliderMetrics.trackThickness, textScale: textScale / 100)
         let shape = theme.corners.smallControl
         let span = SliderTrackLook.span(filled)
         shape
@@ -59,13 +59,16 @@ public struct SliderTrack: View {
 /// What a track fills, and in which colour, from any palette: the view reads it from a `Palette<Color>`, and the tests
 /// check it on a `Palette<SRGBColor>`.
 enum SliderTrackLook {
-    /// `filled` kept within the whole track, 0 to 1; a share that isn't a number counts as 0.
+    /// `filled` kept within the whole track, 0 to 1.
     static func span(_ filled: ClosedRange<Double>) -> ClosedRange<Double> {
-        func kept(_ share: Double) -> Double {
-            share.isNaN ? 0 : min(max(share, 0), 1)
-        }
-        let lower = kept(filled.lowerBound)
-        return lower...max(lower, kept(filled.upperBound))
+        let lower = share(filled.lowerBound)
+        return lower...max(lower, share(filled.upperBound))
+    }
+
+    /// `value` as a share of the track, kept within 0 to 1; a value that isn't a number counts as 0. (A range can't
+    /// hold one in a debug build, but `ClosedRange(uncheckedBounds:)` makes one in a release build.)
+    static func share(_ value: Double) -> Double {
+        value.isNaN ? 0 : min(max(value, 0), 1)
     }
 
     /// The colour of the filled part: the tone's text colour, or the kit's disabled colour while disabled.

@@ -2,9 +2,9 @@ import SwiftUI
 
 /// What the kit's gauge styles share: how a gauge's value is kept in range, and how VoiceOver reads it.
 enum GaugeLook {
-    /// `value` kept within 0 to 1; a value that isn't a number counts as 0.
+    /// `value` kept within 0 to 1, as the share of a track it fills; a value that isn't a number counts as 0.
     static func fraction(_ value: Double) -> Double {
-        value.isNaN ? 0 : min(max(value, 0), 1)
+        SliderTrackLook.share(value)
     }
 
     /// How far below a whole percentage a share may fall from floating-point error and still count as it, so 0.29

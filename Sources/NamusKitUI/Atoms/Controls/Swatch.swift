@@ -8,8 +8,9 @@ import SwiftUI
 /// white swatch visible on a white screen. Selected, a ring in the accent's colour surrounds it, with a gap, so
 /// selection shows by shape as well as colour; the ring's room is kept either way, so selecting one doesn't move the
 /// others. Unavailable, such as sold out in that colour, it's struck through, with a halo that keeps the line visible
-/// on any colour. Disabled, as `.disabled(true)` makes it, it fades. It grows with Dynamic Type, up to half as large
-/// again, and takes taps over at least ``HitArea/minimumSize`` when it's a button's label.
+/// on any colour. Disabled, as `.disabled(true)` makes it, it fades. Its colour's size follows the control size and
+/// the theme's density, 28 points across at the regular ones; it grows with Dynamic Type, up to half as large again,
+/// and takes taps over at least ``HitArea/minimumSize`` when it's a button's label.
 ///
 /// ```swift
 /// Button { colour = option } label: {
@@ -43,11 +44,13 @@ public struct Swatch: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.controlSize) private var controlSize
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     /// The swatch.
     public var body: some View {
         let metrics = SwatchMetrics(
+            baseSide: theme.density.controlSide(controlSize),
             textScale: textScale / 100,
             borders: theme.borders,
             spacing: theme.spacing,
@@ -108,10 +111,8 @@ struct SwatchLook<Value> {
 
 /// The sizes of a swatch's parts, in points.
 struct SwatchMetrics: Hashable {
-    /// The colour's side at the default text size.
-    static let baseFaceSide: CGFloat = 28
     /// How far a swatch grows with Dynamic Type: with the text, up to half as large again.
-    static let maximumGrowth: CGFloat = 1.5
+    static let growth = DynamicTypeGrowth.halfAgain
 
     /// The colour's side.
     let faceSide: CGFloat
@@ -126,11 +127,11 @@ struct SwatchMetrics: Hashable {
     /// The line with its halo: a thin edge either side of it.
     let strikeHaloWidth: CGFloat
 
-    /// The metrics of a swatch while text is drawn at `textScale` times its default size, with the theme's `borders`
-    /// and `spacing`, on a screen of `displayScale` pixels a point.
-    init(textScale: CGFloat, borders: Theme.Borders, spacing: Spacing, displayScale: CGFloat) {
-        let growth = textScale.isFinite ? min(max(textScale, 1), Self.maximumGrowth) : 1
-        faceSide = (Self.baseFaceSide * growth).rounded()
+    /// The metrics of a swatch whose colour is `baseSide` across at the default text size, while text is drawn at
+    /// `textScale` times that size, with the theme's `borders` and `spacing`, on a screen of `displayScale` pixels a
+    /// point.
+    init(baseSide: CGFloat, textScale: CGFloat, borders: Theme.Borders, spacing: Spacing, displayScale: CGFloat) {
+        faceSide = Self.growth.scaled(baseSide, textScale: textScale)
         ringWidth = borders.emphasized.points(displayScale: displayScale)
         gap = spacing.xxSmall
         edgeWidth = max(borders.interactive, .hairline).points(displayScale: displayScale)

@@ -4,8 +4,11 @@ import Testing
 @testable import NamusKitUI
 
 struct SwatchTests {
+    private static let baseSide = Theme.Density.regular.controlSide(.regular)
+
     private static func metrics(borders: Theme.Borders = .standard, displayScale: CGFloat = 2) -> SwatchMetrics {
         SwatchMetrics(
+            baseSide: baseSide,
             textScale: 1,
             borders: borders,
             spacing: Theme.Density.regular.spacing,
@@ -16,11 +19,11 @@ struct SwatchTests {
     @Test("A swatch keeps room for its ring around the colour, selected or not")
     func metrics() {
         let metrics = Self.metrics()
-        #expect(metrics.faceSide == SwatchMetrics.baseFaceSide)
+        #expect(metrics.faceSide == Self.baseSide)
         #expect(metrics.ringWidth == 2)
         #expect(metrics.gap == 2)
         #expect(metrics.ringInset == 4)
-        #expect(metrics.side == SwatchMetrics.baseFaceSide + 8)
+        #expect(metrics.side == Self.baseSide + 8)
     }
 
     @Test("A swatch grows with larger text, up to half as large again", arguments: [
@@ -28,6 +31,7 @@ struct SwatchTests {
     ])
     func growth(textScale: CGFloat, faceSide: CGFloat) {
         let metrics = SwatchMetrics(
+            baseSide: Self.baseSide,
             textScale: textScale,
             borders: .standard,
             spacing: Theme.Density.regular.spacing,

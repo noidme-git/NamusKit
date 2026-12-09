@@ -200,12 +200,12 @@ enum IconButtonKind: Sendable, Hashable {
 /// The button's size: its width, which is also its height.
 enum IconButtonMetrics {
     /// How far the button grows with Dynamic Type: with the text, up to twice its size.
-    static let maximumGrowth: CGFloat = 2
+    static let growth = DynamicTypeGrowth.twice
 
     /// A button `diameter` wide while text is drawn at `textScale` times its default size: it grows with larger
-    /// text, up to ``maximumGrowth``, and keeps its size for smaller text.
+    /// text, up to ``growth``'s maximum, and keeps its size for smaller text.
     static func diameter(_ diameter: CGFloat, textScale: CGFloat) -> CGFloat {
-        (diameter * min(max(textScale, 1), maximumGrowth)).rounded()
+        growth.scaled(diameter, textScale: textScale)
     }
 
     /// The symbol's size inside a button `diameter` wide.

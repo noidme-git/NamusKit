@@ -5,8 +5,8 @@ import SwiftUI
 ///
 /// The whole ring is the palette's neutral fill, and the filled arc the style's tone's text colour, which stands out at
 /// 3:1 or more on every surface. The ring is as thick as a tenth of its width, with round ends. Its size follows the
-/// control size, 52 points across at the regular size, from 32 at `.mini` to 80 at `.extraLarge`, and grows with
-/// Dynamic Type up to half as large again. The gauge's label sits below it in the theme's footnote type and the
+/// control size and the theme's density, 52 points across at the regular ones, from 32 at `.mini` to 80 at
+/// `.extraLarge`, and grows with Dynamic Type up to half as large again. The gauge's label sits below it in the theme's footnote type and the
 /// secondary text colour, and the current value's label inside it, in the caption type, shrinking to fit.
 ///
 /// ```swift
@@ -60,7 +60,7 @@ private struct RingGauge: View {
     @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
 
     var body: some View {
-        let side = RingGaugeMetrics.side(controlSize, textScale: textScale / 100)
+        let side = RingGaugeMetrics.growth.scaled(theme.density.gaugeDiameter(controlSize), textScale: textScale / 100)
         VStack(spacing: theme.spacing.xSmall) {
             ZStack {
                 RingArc(fraction: 1)
@@ -83,33 +83,15 @@ private struct RingGauge: View {
     }
 }
 
-/// The sizes of a ring gauge.
+/// The proportions of a ring gauge, whose width the theme's density gives (``Theme/Density/gaugeDiameter(_:)``).
 enum RingGaugeMetrics {
     /// How far the ring grows with Dynamic Type: with the text, up to half as large again.
-    static let maximumGrowth: CGFloat = 1.5
+    static let growth = DynamicTypeGrowth.halfAgain
     /// The ring's thickness, as a share of its width.
     static let thicknessShare: CGFloat = 0.1
     /// How far the value inside the ring may shrink to fit it.
     static let minimumLabelScale: CGFloat = 0.6
 
-    /// The ring's width at `size` and the default text size.
-    static func baseSide(_ size: ControlSize) -> CGFloat {
-        switch size {
-        case .mini: 32
-        case .small: 40
-        case .regular: 52
-        case .large: 64
-        case .extraLarge: 80
-        @unknown default: 52
-        }
-    }
-
-    /// The ring's width at `size`, while text is drawn at `textScale` times its default size, in whole points: grown
-    /// with larger text, up to ``maximumGrowth``, and kept for smaller text.
-    static func side(_ size: ControlSize, textScale: CGFloat) -> CGFloat {
-        let growth = textScale.isFinite ? min(max(textScale, 1), maximumGrowth) : 1
-        return (baseSide(size) * growth).rounded()
-    }
 }
 
 /// The part of a ring from the top, clockwise, to `fraction` of the way round, as a filled shape a tenth as thick as
