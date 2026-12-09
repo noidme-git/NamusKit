@@ -198,7 +198,8 @@ struct LogCoverageTests {
         files.isLocked = true
         await #expect(throws: TestFileStore.Unavailable.self) { try await store(ada, files: files).snapshot() }
         files.isLocked = false
-        files["contacts"] = Data("not contacts".utf8)
+        // The format's version, then bytes that aren't its JSON.
+        files["contacts"] = Data([1]) + Data("not contacts".utf8)
         await #expect(throws: ContactsError.malformedStoredData) { try await store(ada, files: files).snapshot() }
 
         let category = "contacts"
