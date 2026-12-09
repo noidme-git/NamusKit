@@ -17,7 +17,7 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 | Identity | Identity |
 | Base | Core, Wire |
 
-UI depends on nothing but Apple's frameworks, so any app can use the look on its own. Testing may import any kit
+UI depends only on Core, for its `Log`, so any app can use the look with Core alone. Testing may import any kit
 it provides doubles for, and nothing imports Testing except test targets.
 
 ## The kits
@@ -45,7 +45,7 @@ it provides doubles for, and nothing imports Testing except test targets.
 | 19 | NamusKitSafety | Domain | SOS, check-ins, reminders | 4 |
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
-| 22 | NamusKitUI | Design | the design system: tokens, themes and brands, Liquid Glass surfaces, atoms, molecules, organisms | 1 |
+| 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
 | 23 | NamusKitChatUI | Screens | a conversation screen's parts: bubbles, composer, reactions, replies | 5 |
 | 24 | NamusKitChatsUI | Screens | an inbox list: rows, filters, search | 5 |
 | 25 | NamusKitCallsUI | Screens | call screens and the call bar | 5 |
@@ -79,10 +79,21 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
-  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
+  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.surface(_:)`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).
 - **Small and composable.** Prefer a few general types that combine over many special-purpose ones. Public only what
   an app needs.
+
+## Themes
+
+NamusKitUI's `Theme` decides every visual choice: the palette from a `Brand`, type, the material of each surface
+role, corners, borders, elevation, density, motion and haptics. Six families ship, each made from a brand: `.glass`
+(the default: Liquid Glass on the floating layer, solid content), `.solid`, `.elevated`, `.outlined`, `.immersive`
+and `.highContrast`; an app mixes the same parts into its own theme. Views ask for a `SurfaceRole`
+(`.surface(.card)`), never a material, and take corners, spacing, edges and motion from the theme, so no widget
+hard-codes a radius, a colour or a space, and none calls Liquid Glass directly. The theme applies Increase Contrast,
+Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type once, for every view. Every
+component is checked in every family, light and dark.
 
 ## Rules every kit follows
 
@@ -94,7 +105,10 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
-- **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)).
+- **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)). Code that logs takes
+  a `Log` (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error
+  summaries. SwiftUI views get theirs from the environment instead, which an app sets once with `.log(_:)`, and write
+  under "ui.<component>" from actions, `onChange`, `task` and `onAppear`, never from `body`.
 - **Accessible and localised (UI).** Dynamic Type, VoiceOver labels, and strings in the kit's own String Catalog.
 - **Platforms.** iOS 26 and macOS 26 or later, one code path, no `#available` checks for older systems.
 

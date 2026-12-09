@@ -1,21 +1,28 @@
+import NamusKitCore
 import SwiftUI
 
-/// A round button showing only a symbol, with a name for VoiceOver and pointer tooltips.
+/// A button showing only a symbol, with a name for VoiceOver and pointer tooltips.
 ///
-/// The name is required, so the button is never silent to VoiceOver. The circle's size follows `controlSize` and
-/// grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the
-/// words of SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those
-/// styles do.
+/// The name is required, so the button is never silent to VoiceOver. It's as tall as it's wide: a circle where the
+/// theme's controls are capsules, else a square with the theme's medium corners, as its buttons have. Its size follows
+/// `controlSize` and the theme's density, and grows with Dynamic Type; taps count over at least
+/// ``HitArea/minimumSize`` in each direction. Its styles use the words of SwiftUI's and the kit's button styles, and a
+/// destructive role draws any of them in danger, as those styles do.
 ///
 /// ```swift
-/// IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
-/// IconButton("Close", systemImage: "xmark", style: .glassSurface(.clear)) { close() }
+/// IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) { share() }
+/// IconButton("Close", systemImage: "xmark", style: .floating(over: .media)) { close() }
 /// IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { delete() }
 /// IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { favourite() }
 /// ```
+///
+/// Like the system's buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`.
+///
+/// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
+/// or its symbol, which the app chose.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
-    /// ``secondary`` or ``glassSurface``, as the kit's button styles are; in the accent or in another tone.
+    /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.
     public struct Style: Sendable, Hashable {
         /// What draws the button.
         let kind: IconButtonKind
@@ -28,28 +35,32 @@ public struct IconButton: View {
             Style(kind: .solid(.borderless, tone))
         }
 
-        /// The symbol on a circle of the accent's fill, as ``PrimaryButtonStyle`` draws a button.
+        /// The symbol on the accent's fill, as ``PrimaryButtonStyle`` draws a button.
         public static let primary = Style(kind: .solid(.prominent, .accent))
 
-        /// The symbol on a circle of `tone`'s fill.
+        /// The symbol on `tone`'s fill.
         public static func primary(_ tone: Tone) -> Style {
             Style(kind: .solid(.prominent, tone))
         }
 
-        /// The symbol on a circle of the accent's quiet surface, as ``SecondaryButtonStyle`` draws a button.
+        /// The symbol on the accent's quiet surface, as ``SecondaryButtonStyle`` draws a button.
         public static let secondary = Style(kind: .solid(.tinted, .accent))
 
-        /// The symbol on a circle of `tone`'s quiet surface.
+        /// The symbol on `tone`'s quiet surface.
         public static func secondary(_ tone: Tone) -> Style {
             Style(kind: .solid(.tinted, tone))
         }
 
-        /// The symbol on a circle of regular glass, as ``GlassSurfaceButtonStyle`` draws a button.
-        public static let glassSurface = Style(kind: .glassSurface(.regular))
+        /// The symbol on the theme's floating surface, as ``FloatingButtonStyle`` draws a button.
+        public static let floating = Style(kind: .floating(.content, tint: nil))
 
-        /// The symbol on a circle of `glass`, such as `.clear` over a photo, or `.regular.tinted()`.
-        public static func glassSurface(_ glass: GlassSurface) -> Style {
-            Style(kind: .glassSurface(glass))
+        /// The symbol on the theme's surface for controls over `backdrop`, tinted with `tint` if one is given, such as
+        /// `.floating(over: .media)` over a photo.
+        public static func floating(
+            over backdrop: FloatingButtonStyle.Backdrop = .content,
+            tint: Tone? = nil
+        ) -> Style {
+            Style(kind: .floating(backdrop, tint: tint))
         }
     }
 
@@ -115,9 +126,13 @@ public struct IconButton: View {
         self.action = action
     }
 
+    @EnvironmentLog private var log
+
     /// The button.
     public var body: some View {
-        Button(role: role, action: action) {
+        Button(role: role) {
+            tap(log: log)
+        } label: {
             Label {
                 title
             } icon: {
@@ -128,39 +143,72 @@ public struct IconButton: View {
         .buttonStyle(IconButtonChromeStyle(style: style))
         .help(title)
     }
+
+    /// What a tap does: writes it to `log`, then runs the action.
+    func tap(log: Log) {
+        IconButtonEvents(log: log).tapped(style: style, role: role)
+        action()
+    }
+}
+
+/// What an icon button writes to the log, under "ui.icon-button": a tap, through ``IconButton/tap(log:)``.
+struct IconButtonEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the icon button's category.
+    init(log: Log) {
+        self.log = log.component(.iconButton)
+    }
+
+    /// A person tapped the button.
+    func tapped(style: IconButton.Style, role: ButtonRole?) {
+        log.info("tapped style=\(public: style.kind.name) role=\(public: Self.name(of: role))")
+    }
+
+    /// The role's name: "none" without one.
+    static func name(of role: ButtonRole?) -> String {
+        guard let role else { return "none" }
+        return switch role {
+        case .destructive: "destructive"
+        case .cancel: "cancel"
+        case .confirm: "confirm"
+        case .close: "close"
+        default: "other"
+        }
+    }
 }
 
 /// What draws an icon button.
 enum IconButtonKind: Sendable, Hashable {
     /// The symbol in a tone, on its fill or quiet surface, or alone for borderless emphasis.
     case solid(ButtonEmphasis, Tone)
-    /// The symbol on a circle of glass.
-    case glassSurface(GlassSurface)
-}
+    /// The symbol on a floating surface, over a backdrop, tinted or not.
+    case floating(FloatingButtonStyle.Backdrop, tint: Tone?)
 
-/// The circle's diameter at each control size, before Dynamic Type.
-enum IconButtonMetrics {
-    static func diameter(_ size: ControlSize) -> CGFloat {
-        switch size {
-        case .mini: 24
-        case .small: 30
-        case .regular: 36
-        case .large: 44
-        case .extraLarge: 52
-        @unknown default: 36
+    /// The style's name, as the button's styles are called: "primary", "floatingOverMedia" and so on.
+    var name: String {
+        switch self {
+        case .solid(.prominent, _): "primary"
+        case .solid(.tinted, _): "secondary"
+        case .solid(.borderless, _): "borderless"
+        case .floating(.content, _): "floating"
+        case .floating(.media, _): "floatingOverMedia"
         }
     }
+}
 
-    /// How far the circle grows with Dynamic Type: with the text, up to twice its size.
+/// The button's size: its width, which is also its height.
+enum IconButtonMetrics {
+    /// How far the button grows with Dynamic Type: with the text, up to twice its size.
     static let maximumGrowth: CGFloat = 2
 
-    /// The circle's diameter at `size` while text is drawn at `textScale` times its default size: it grows with
-    /// larger text, up to ``maximumGrowth``, and keeps its size for smaller text.
-    static func diameter(_ size: ControlSize, textScale: CGFloat) -> CGFloat {
-        (diameter(size) * min(max(textScale, 1), maximumGrowth)).rounded()
+    /// A button `diameter` wide while text is drawn at `textScale` times its default size: it grows with larger
+    /// text, up to ``maximumGrowth``, and keeps its size for smaller text.
+    static func diameter(_ diameter: CGFloat, textScale: CGFloat) -> CGFloat {
+        (diameter * min(max(textScale, 1), maximumGrowth)).rounded()
     }
 
-    /// The symbol's size inside a circle of `diameter`.
+    /// The symbol's size inside a button `diameter` wide.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
         (diameter * 0.45).rounded()
     }
@@ -179,27 +227,34 @@ private struct IconButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let style: IconButton.Style
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     var body: some View {
-        let diameter = IconButtonMetrics.diameter(controlSize, textScale: textScale / 100)
+        let diameter = IconButtonMetrics.diameter(
+            theme.density.iconButtonDiameter(controlSize),
+            textScale: textScale / 100
+        )
+        let shape = theme.corners.iconButton
         let symbol = configuration.label
             .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
         switch style.kind {
-        case .glassSurface(let glass):
+        case .floating(let backdrop, let tint):
             symbol
-                .glassSurface(
-                    glass.interactive(),
-                    in: Circle(),
-                    carrying: GlassContentKind(role: configuration.role, isEnabled: isEnabled)
+                .surface(
+                    SurfaceRequest(
+                        role: backdrop.role,
+                        tint: tint,
+                        isInteractive: true,
+                        content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
+                    ),
+                    in: shape
                 )
                 .minimumHitArea()
-                .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+                .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
         case .solid(let emphasis, let tone):
             let colors = ButtonColors.colors(
                 emphasis,
@@ -207,14 +262,12 @@ private struct IconButtonChrome: View {
                 isEnabled: isEnabled,
                 in: theme.palette
             )
-            let isSettling = configuration.isPressed && emphasis != .borderless
             symbol
                 .foregroundStyle(colors.label)
-                .background(colors.fill ?? .clear, in: Circle())
+                .background(colors.fill ?? .clear, in: shape)
+                .controlEdge(in: shape, isShown: emphasis != .borderless)
                 .minimumHitArea()
-                .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-                .scaleEffect(ButtonPress.scale(isPressed: isSettling, reduceMotion: reduceMotion))
-                .animation(Motion.quick.animation(reduceMotion: reduceMotion), value: configuration.isPressed)
+                .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
     }
 }

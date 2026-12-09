@@ -15,7 +15,7 @@ struct PackageLayoutTests {
 
     /// Kits whose move into the five levels hasn't merged yet. Delete a kit's name as its move merges: a test below
     /// fails once a listed kit follows the layout, so the list can't outlive the move.
-    static let movesInProgress: Set<String> = ["NamusKitUI"]
+    static let movesInProgress: Set<String> = []
 
     /// A kit that follows the layout: code in three levels, and a placeholder keeping each of the other two.
     let tidy = [

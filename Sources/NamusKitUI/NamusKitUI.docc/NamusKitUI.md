@@ -1,6 +1,6 @@
 # ``NamusKitUI``
 
-A design system for SwiftUI apps: tokens, themes made from a brand, Liquid Glass surfaces, and accessible components.
+A design system for SwiftUI apps: switchable themes made from a brand, surfaces by role, and accessible components.
 
 ## Overview
 
@@ -8,15 +8,25 @@ An app describes itself in a ``Brand``: an accent colour, its status colours, ne
 type. A ``Theme`` works out the rest: a palette for light and dark, at standard and increased contrast, in which every
 text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A colour that already reads is kept
 exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
-from palettes drawn by hand instead, with ``Theme/init(typography:palette:)``, and checks them with
+from palettes drawn by hand instead, with
+``Theme/init(typography:surfaces:corners:borders:elevation:density:motion:haptics:palette:)``, and checks them with
 ``Theme/contrastFailures()``.
 
-The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
-themselves to VoiceOver, and take taps over Apple's minimum area. With Reduce Motion they stop settling when pressed
-and change with a short ease instead of a spring; views that come and go with `motionTransition(_:)` fade instead
-of moving. Glass surfaces are Apple's Liquid Glass, solid with Reduce Transparency.
+A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque
+surface at a height, a system material, or only an edge), corners, borders, elevation, density, motion and haptics.
+Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme/solid``, ``Theme/elevated``,
+``Theme/outlined``, ``Theme/immersive`` and ``Theme/highContrast``. Views ask for a ``SurfaceRole`` with
+`surface(_:isSelected:isFocused:isInvalid:isInteractive:)`, never for a material, so every view follows the theme.
+See <doc:Themes>.
 
-The kit depends on nothing but Apple's frameworks, on iOS 26 and macOS 26.
+The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
+themselves to VoiceOver, and take taps over Apple's minimum area. The theme applies the accessibility settings once
+for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type.
+
+The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
+gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
+
+The kit depends only on NamusKitCore, for its `Log`, on iOS 26 and macOS 26.
 
 ### Getting started
 
@@ -25,7 +35,7 @@ Make a theme from your brand once, and install it at the root of each scene:
 ```swift
 @main
 struct ExampleApp: App {
-    private let theme = Theme(brand: Brand(accent: 0x6B4FD8, typography: Typography(design: .rounded)))
+    private let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8, typography: Typography(design: .rounded)))
 
     var body: some Scene {
         WindowGroup {
@@ -35,19 +45,20 @@ struct ExampleApp: App {
 }
 ```
 
-Draw with the theme's palette and the kit's tokens. The palette's colours follow the appearance they're drawn in:
+Draw with the resolved theme's palette, spacing, motion and surfaces: ``ResolvedTheme`` is the theme with the
+accessibility settings where it's drawn applied, and the palette's colours follow the appearance they're drawn in:
 
 ```swift
 struct Summary: View {
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xSmall) {
+        VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
             Text("Storage").textStyle(.headline)
             Text("12 GB of 64 GB used").foregroundStyle(theme.palette.secondaryText)
         }
-        .padding(Spacing.large)
-        .background(theme.palette.surface, in: .rect(cornerRadius: CornerRadius.large))
+        .padding(theme.spacing.large)
+        .surface(.card)
     }
 }
 ```
@@ -58,7 +69,7 @@ Use the components and styles:
 Button("Continue") { next() }
     .buttonStyle(.primary)
 
-IconButton("Share", systemImage: "square.and.arrow.up", style: .glassSurface) { share() }
+IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) { share() }
 
 ListRow(contact.name, subtitle: Text(contact.status)) {
     Avatar(contact.name, colorSeed: contact.id)
@@ -71,12 +82,14 @@ Toggle("Unread", isOn: $showsUnreadOnly).toggleStyle(.chip)
 EmptyState("No Messages", systemImage: "tray", description: Text("New messages appear here."))
 ```
 
-Put floating controls on glass, and check your brand's palette in your own tests:
+Put floating controls on the floating surface, which the glass family draws as Liquid Glass, and check your brand's
+palette in your own tests:
 
 ```swift
-controls.glassSurface(.regular.interactive(), in: .capsule)
+Button("Done") { finish() }
+    .buttonStyle(.floating(tint: .accent))
 
-#expect(Theme(brand: brand).contrastFailures().isEmpty)
+#expect(Theme.glass(brand: brand).contrastFailures().isEmpty)
 ```
 
 ### Words
@@ -101,23 +114,49 @@ String Catalog, in English, Hindi, Tamil and Telugu. To add a language, add it t
 
 ### Keeping views still
 
-A theme is one reference to palettes and fonts made once, and two themes that draw the same are equal (the same type
-and the same colours in every appearance, as two themes from equal brands have), so a root that updates often hands
-down equal values and nothing below it is drawn again. Build a theme once (a `static let` or
-`@State`), not in a view's `body`. Views read it through the single environment value `\.theme`, which only
-`.theme(_:)` sets.
+A theme is one reference to palettes and fonts made once, plus a few small values for its parts, and two themes that
+draw the same are equal (the same parts, the same type and the same colours in every appearance, as two themes from
+equal brands have), so a root that updates often hands down equal values and nothing below it is drawn again. Build a
+theme once (a `static let` or `@State`), not in a view's `body`. Views read it through `\.resolvedTheme`, made from
+`\.theme`, which only `.theme(_:)` sets, and the accessibility settings; it stays equal while neither changes.
 
 ## Topics
+
+### Essentials
+
+- <doc:Themes>
+- <doc:Logging>
 
 ### Themes
 
 - ``Theme``
+- ``ResolvedTheme``
 - ``Brand``
 - ``Typography``
 - ``Palette``
 - ``ToneColors``
 - ``Tone``
 - ``Appearance``
+
+### Theme parts
+
+- ``Theme/Surfaces``
+- ``Theme/SurfaceMaterial``
+- ``Theme/MaterialThickness``
+- ``Theme/Corners``
+- ``Theme/ControlShape``
+- ``Theme/Borders``
+- ``Theme/BorderWidth``
+- ``Theme/Elevation``
+- ``Theme/Density``
+- ``Theme/MotionStyle``
+- ``Theme/Haptics``
+- ``Theme/HapticEvent``
+
+### Surfaces
+
+- ``SurfaceRole``
+- ``GlassSurface``
 
 ### Colour and contrast
 
@@ -128,20 +167,15 @@ down equal values and nothing below it is drawn again. Build a theme once (a `st
 ### Tokens
 
 - ``Spacing``
-- ``CornerRadius``
 - ``Motion``
 - ``HitArea``
 - ``AvatarSize``
-
-### Glass
-
-- ``GlassSurface``
-- ``GlassSurfaceButtonStyle``
 
 ### Buttons
 
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
+- ``FloatingButtonStyle``
 - ``IconButton``
 
 ### Components

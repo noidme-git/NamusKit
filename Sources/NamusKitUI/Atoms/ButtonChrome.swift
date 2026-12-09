@@ -38,102 +38,151 @@ enum ButtonColors {
     }
 }
 
-extension GlassContentKind {
-    /// What a button's label is to the glass it sits on: disabled whatever its role, else destructive or standard.
-    init(role: ButtonRole?, isEnabled: Bool) {
-        if !isEnabled {
-            self = .disabled
-        } else if role == .destructive {
-            self = .destructive
-        } else {
-            self = .standard
-        }
-    }
-}
-
-/// A button's padding and type at each control size.
+/// A button's padding and type at each control size, at the theme's density.
 struct ButtonMetrics: Hashable {
-    /// The space above and below the label.
-    let vertical: CGFloat
-    /// The space before and after the label.
-    let horizontal: CGFloat
+    /// The space around the label.
+    let padding: ControlPadding
     /// The text style of the label.
     let textStyle: Font.TextStyle
 
-    init(_ size: ControlSize) {
-        switch size {
-        case .mini: (vertical, horizontal, textStyle) = (Spacing.xSmall, Spacing.small, .caption)
-        case .small: (vertical, horizontal, textStyle) = (6, Spacing.medium, .subheadline)
-        case .regular: (vertical, horizontal, textStyle) = (10, Spacing.large, .body)
-        case .large: (vertical, horizontal, textStyle) = (14, 20, .body)
-        case .extraLarge: (vertical, horizontal, textStyle) = (18, Spacing.xLarge, .title3)
-        @unknown default: (vertical, horizontal, textStyle) = (10, Spacing.large, .body)
+    init(_ size: ControlSize, density: Theme.Density) {
+        padding = density.controlPadding(size)
+        textStyle = switch size {
+        case .mini: .caption
+        case .small: .subheadline
+        case .regular, .large: .body
+        case .extraLarge: .title3
+        @unknown default: .body
         }
+    }
+
+    /// The space before and after the label: the vertical space on a round button, which keeps it round.
+    func horizontalPadding(in shape: ButtonBorderShape) -> CGFloat {
+        shape == .circle ? padding.vertical : padding.horizontal
     }
 }
 
-/// What a pressed button does: it dims, and settles a little unless Reduce Motion is on.
+/// What a pressed button does: it dims, and settles a little unless motion is reduced.
 enum ButtonPress {
     static let opacity = 0.75
     static let scale: CGFloat = 0.97
 
-    static func scale(isPressed: Bool, reduceMotion: Bool) -> CGFloat {
-        isPressed && !reduceMotion ? scale : 1
+    static func scale(isPressed: Bool, motion: Theme.MotionStyle) -> CGFloat {
+        isPressed && motion.settlesPressedControls ? scale : 1
     }
 }
 
-/// A button filled with a solid colour: a tone's fill (prominent) or its surface (tinted).
+extension View {
+    /// What a pressed button does, in the theme's quick motion: it dims, and settles a little when `settles` is
+    /// `true` and motion isn't reduced. Liquid Glass answers a press itself, so a button drawn on it doesn't settle.
+    func pressResponse(isPressed: Bool, settles: Bool = true) -> some View {
+        modifier(PressResponse(isPressed: isPressed, settles: settles))
+    }
+}
+
+private struct PressResponse: ViewModifier {
+    let isPressed: Bool
+    let settles: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isPressed ? ButtonPress.opacity : 1)
+            .scaleEffect(ButtonPress.scale(isPressed: isPressed && settles, motion: theme.motion))
+            .animation(theme.motion.animation(.quick), value: isPressed)
+    }
+}
+
+/// A button filled with a solid colour: a tone's fill (prominent) or its surface (tinted), in the theme's button
+/// shape unless the style gives one, with the theme's edge for controls.
 struct SolidButtonChrome: View {
     let configuration: ButtonStyleConfiguration
     let emphasis: ButtonEmphasis
     let tone: Tone
-    let shape: ButtonBorderShape
+    let shape: ButtonBorderShape?
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize)
+        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let shape = shape ?? theme.corners.button
         let tone = ButtonColors.tone(tone, role: configuration.role)
         let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
-        let isCircle = shape == .circle
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))
             .multilineTextAlignment(.center)
             .foregroundStyle(colors.label)
-            .padding(.vertical, metrics.vertical)
-            .padding(.horizontal, isCircle ? metrics.vertical : metrics.horizontal)
+            .padding(.vertical, metrics.padding.vertical)
+            .padding(.horizontal, metrics.horizontalPadding(in: shape))
             .background(colors.fill ?? .clear, in: shape)
+            .controlEdge(in: shape)
             .minimumHitArea()
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
-            .scaleEffect(ButtonPress.scale(isPressed: configuration.isPressed, reduceMotion: reduceMotion))
-            .animation(Motion.quick.animation(reduceMotion: reduceMotion), value: configuration.isPressed)
+            .pressResponse(isPressed: configuration.isPressed)
     }
 }
 
-/// A button on a glass surface. The surface colours the label for what it draws, from the button's role and state.
-struct GlassButtonChrome: View {
+/// A button on a floating surface: the surface the theme gives its backdrop's role, interactive, in the theme's button
+/// shape unless the style gives one. The surface colours the label for what it draws, from the button's role and
+/// state. Pressed, it dims, and settles as a solid button does unless the surface is Liquid Glass, which answers the
+/// press itself.
+struct FloatingButtonChrome: View {
     let configuration: ButtonStyleConfiguration
-    let glass: GlassSurface
-    let shape: ButtonBorderShape
+    let backdrop: FloatingButtonStyle.Backdrop
+    let tint: Tone?
+    let shape: ButtonBorderShape?
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize)
-        let label = GlassContentKind(role: configuration.role, isEnabled: isEnabled)
-        let isCircle = shape == .circle
+        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let shape = shape ?? theme.corners.button
         configuration.label
             .font(theme.typography.font(metrics.textStyle).weight(.semibold))
             .multilineTextAlignment(.center)
-            .padding(.vertical, metrics.vertical)
-            .padding(.horizontal, isCircle ? metrics.vertical : metrics.horizontal)
-            .glassSurface(glass.interactive(), in: shape, carrying: label)
+            .padding(.vertical, metrics.padding.vertical)
+            .padding(.horizontal, metrics.horizontalPadding(in: shape))
+            .surface(
+                SurfaceRequest(
+                    role: backdrop.role,
+                    tint: tint,
+                    isInteractive: true,
+                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
+                ),
+                in: shape
+            )
             .minimumHitArea()
-            .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+            .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
+    }
+}
+
+extension View {
+    /// The theme's edge for a control drawn in solid colours, in `shape`: the palette's control outline at the
+    /// theme's width for anything people act on, or none; none at all when `isShown` is `false`, as for a borderless
+    /// control, which has no shape to outline.
+    func controlEdge(in shape: some InsettableShape, isShown: Bool = true) -> some View {
+        modifier(ControlEdgeModifier(shape: shape, isShown: isShown))
+    }
+}
+
+private struct ControlEdgeModifier<Outline: InsettableShape>: ViewModifier {
+    let shape: Outline
+    let isShown: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        let width = isShown ? theme.borders.interactive : .none
+        content.overlay(
+            shape.strokeBorder(
+                width == .none ? .clear : theme.palette.outline,
+                lineWidth: width.points(displayScale: displayScale)
+            )
+        )
     }
 }
