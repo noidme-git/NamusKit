@@ -46,6 +46,23 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func pagesHoldingMessagesShownLog() async {
+        // "m1" and "m2" were sent at the same moment, "m1" kept first.
+        let service = ScriptedConversationService(
+            messages: [zebraIncoming("m0", at: 0), zebraIncoming("m1", at: 1), zebraIncoming("m2", at: 1)]
+        )
+        let model = loggedModel(service, pageSize: 1)
+        await model.start()
+        var edited = zebraIncoming("m1", at: 1)
+        edited.body.text = "zebra edited"
+        await service.deliver(edited)
+        #expect(await eventually { model.item("zebra-m1") != nil })
+        await model.loadOlderMessages()
+
+        expectEntry(.debug, "Moved 1 messages shown out of the store's order to their place in the page read")
+        expectNothingPersonal()
+    }
+
     @Test func jumpsThatReadNoPageLog() async {
         let service = ScriptedConversationService(
             messages: (0..<4).map { zebraIncoming("m\($0)", at: Double($0)) }

@@ -73,9 +73,10 @@ extension ConversationModel {
             let read = deduplicated(page)
             let hasMore = page.count >= pageSize
             guard await lookUpQuotes(quotedIDs(in: read), in: session) else { return false }
+            let placed = moveShownMessages(into: read)
             // Changes that came while the page and its quotes were read are newer than the copies read.
             let held = heldChanges.count
-            let older = heldChanges.applied(to: read, excluding: Set(messages.map(\.id)), reachesStart: !hasMore)
+            let older = heldChanges.applied(to: placed, excluding: Set(messages.map(\.id)), reachesStart: !hasMore)
             messages.insert(contentsOf: older, at: messages.startIndex)
             hasOlderMessages = hasMore
             isLoadingOlderMessages = false
@@ -98,6 +99,28 @@ extension ConversationModel {
             log.error("Couldn't read older messages of \(redacted: conversationID): \(error)")
             return false
         }
+    }
+
+    /// Moves the messages shown that `page` holds too out of those shown, to their place in it, at the copy shown.
+    ///
+    /// The store orders messages sent at one moment as it saved them, but a message arriving among those shown is
+    /// placed by its sent date alone: one sent at the same moment as the oldest shown goes after it, though the store
+    /// may keep it before, as it does an older message that changed. The page before the oldest then holds it again.
+    /// It moves to the page's place, so it shows once and in the store's order, and the next page reads on from
+    /// before it. The copy shown stays, as the latest the model has.
+    ///
+    /// - Returns: The page, with the copies shown in place of those read.
+    private func moveShownMessages(into page: [Message]) -> [Message] {
+        let pageIDs = Set(page.map(\.id))
+        var moved: [Message.ID: Message] = [:]
+        messages.removeAll { message in
+            guard pageIDs.contains(message.id) else { return false }
+            moved[message.id] = message
+            return true
+        }
+        guard !moved.isEmpty else { return page }
+        log.debug("Moved \(moved.count) messages shown out of the store's order to their place in the page read")
+        return page.map { moved[$0.id] ?? $0 }
     }
 
     // MARK: Read marks

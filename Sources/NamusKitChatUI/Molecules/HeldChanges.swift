@@ -58,7 +58,7 @@ struct HeldChanges {
     ///   - reachesStart: Whether the page reaches the conversation's first message, so every message older than
     ///     those shown belongs in it.
     func applied(to page: [Message], excluding shown: Set<Message.ID>, reachesStart: Bool) -> [Message] {
-        var messages = page.compactMap { applied(to: $0) }
+        var messages = page.filter { !shown.contains($0.id) }.compactMap { applied(to: $0) }
         let present = Set(page.map(\.id)).union(shown)
         let oldest = page.first?.sentDate
         let arrivals = saved.values

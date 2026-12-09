@@ -67,6 +67,16 @@ struct HeldChangesTests {
         #expect(held.applied(to: page, excluding: [id("shown")], reachesStart: false).count == page.count)
     }
 
+    @Test("A message the page holds that's shown already is left out, even when it changed during the read")
+    func shownPageMessageStaysOut() {
+        var held = HeldChanges()
+        var edited = page[1]
+        edited.body.text = "Edited"
+        held.save(edited)
+        let result = held.applied(to: page, excluding: [id("p1")], reachesStart: false)
+        #expect(result.map(\.id) == [id("p0"), id("p2")])
+    }
+
     @Test("An empty page adds arrivals only when it reaches the start")
     func emptyPage() {
         var held = HeldChanges()
