@@ -61,10 +61,16 @@ private struct SnapsToCornersModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let resting = CornerSnap.resting(corner, allowed: allowed)
-        let element = CornerSnap.element(resting: resting, allowed: allowed, layoutDirection: layoutDirection)
+        let accessibility = CornerSnap.accessibility(
+            resting: resting,
+            allowed: allowed,
+            layoutDirection: layoutDirection
+        )
         let space = space
         content
-            .minimumHitArea(element.hitSide)
+            .viewAccessibility(accessibility) { (corner: ScreenCorner) in
+                withAnimation(theme.motion.animation(.standard)) { self.corner = corner }
+            }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .named(space))
             } action: { frame in
@@ -81,9 +87,6 @@ private struct SnapsToCornersModifier: ViewModifier {
             }
             .coordinateSpace(.named(space))
             .haptic(.selection, trigger: resting)
-            .accessibleElement(element) { corner in
-                withAnimation(theme.motion.animation(.standard)) { self.corner = corner }
-            }
             .onChange(of: isDragging) { _, isDragging in
                 // A drag the system cancelled ends without `onEnded`: the view settles back where it rested.
                 guard !isDragging, translation != .zero else { return }
@@ -172,43 +175,43 @@ enum CornerSnap {
     }
 
     /// The moves offered in place of the drag: one to each allowed corner but the one it rests in, named as the
-    /// screen shows it; taps over the minimum area.
-    static func element(
+    /// screen shows it; the view keeps its own label, and takes taps over the minimum area.
+    static func accessibility(
         resting: ScreenCorner,
         allowed: ScreenCorner.Set,
         layoutDirection: LayoutDirection
-    ) -> AccessibleElement<ScreenCorner> {
-        AccessibleElement(
+    ) -> ViewAccessibility {
+        ViewAccessibility(
             actions: allowed.corners.filter { $0 != resting }.map { corner in
-                .init(name: actionName(corner, layoutDirection: layoutDirection), action: corner)
+                .init(.kit(actionName(corner, layoutDirection: layoutDirection)), runs: corner)
             },
-            hitSide: HitArea.minimumSize
+            minimumHitSide: HitArea.minimumSize
         )
     }
 
     /// The name of the move to `corner`, as the screen shows it in `layoutDirection`: "Move to top left" and so on.
-    static func actionName(_ corner: ScreenCorner, layoutDirection: LayoutDirection) -> Text {
+    static func actionName(_ corner: ScreenCorner, layoutDirection: LayoutDirection) -> LocalizedStringResource {
         switch (corner.isTop, corner.isOnLeft(in: layoutDirection)) {
         case (true, true):
-            Text(
+            LocalizedStringResource(
                 "Move to top left",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the top left corner."
             )
         case (true, false):
-            Text(
+            LocalizedStringResource(
                 "Move to top right",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the top right corner."
             )
         case (false, true):
-            Text(
+            LocalizedStringResource(
                 "Move to bottom left",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the bottom left corner."
             )
         case (false, false):
-            Text(
+            LocalizedStringResource(
                 "Move to bottom right",
                 bundle: #bundle,
                 comment: "An action moving a floating view, such as your camera in a call, to the bottom right corner."

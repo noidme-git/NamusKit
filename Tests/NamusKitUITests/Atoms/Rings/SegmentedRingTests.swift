@@ -88,9 +88,9 @@ struct SegmentedRingTests {
 
     @Test("VoiceOver skips the ring, and it takes no taps: the element it sits in says what it shows")
     func accessibility() {
-        let element = SegmentedRingLook.element
-        #expect(element.isHidden)
-        #expect(element.actions.isEmpty)
-        #expect(element.hitSide == 0)
+        let accessibility = SegmentedRingLook.accessibility
+        #expect(accessibility == .hidden)
+        #expect(accessibility.actions.isEmpty)
+        #expect(!accessibility.isControl)
     }
 }

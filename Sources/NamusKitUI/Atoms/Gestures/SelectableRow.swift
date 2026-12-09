@@ -44,7 +44,7 @@ private struct SelectableRowModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let element = SelectableRowLook.element(isSelecting: isSelecting, isSelected: isSelected)
+        let accessibility = SelectableRowLook.accessibility(isSelecting: isSelecting, isSelected: isSelected)
         HStack(spacing: theme.spacing.medium) {
             if isSelecting {
                 SelectionMark(isSelected: isSelected, style: .multiple)
@@ -56,28 +56,31 @@ private struct SelectableRowModifier: ViewModifier {
         .overlay {
             // The one target while selecting; it takes no taps otherwise, so the row's own controls do.
             Color.clear
-                .contentShape(Rectangle())
-                .minimumHitArea(element.hitSide)
+                .viewAccessibility(SelectableRowLook.target)
                 .onTapGesture { isSelected.toggle() }
                 .allowsHitTesting(isSelecting)
-                .accessibilityHidden(true)
         }
-        .accessibilityElement(children: isSelecting ? .combine : .contain)
-        .accessibleElement(element) { _ in isSelected.toggle() }
+        .viewAccessibility(accessibility) { (_: ActionSource) in isSelected.toggle() }
         .motion(.standard, value: isSelecting)
     }
 }
 
-/// What assistive technologies get from a selectable row.
+/// What assistive technologies and touch get from a selectable row.
 enum SelectableRowLook {
-    /// While selecting, a button, selected while it's ticked, that activating ticks or unticks, and that takes taps
-    /// over the minimum area; otherwise nothing added to the row, whose own elements VoiceOver reads and acts on.
-    static func element(isSelecting: Bool, isSelected: Bool) -> AccessibleElement<ActionSource> {
-        guard isSelecting else { return AccessibleElement() }
-        return AccessibleElement(
+    /// The one target over the row, which takes the taps while its list selects: a part of the row, which VoiceOver
+    /// skips since it reads the row, taking taps over at least ``HitArea/minimumSize``. It's the same while the list
+    /// doesn't select, when it takes no taps at all.
+    static let target = ViewAccessibility.controlPart
+
+    /// While selecting, one element joining the row's words, read as a button, selected while it's ticked, that
+    /// activating ticks or unticks; otherwise a group whose parts VoiceOver reads and acts on as before. Either way
+    /// the row keeps its own words, and only the target over it takes taps.
+    static func accessibility(isSelecting: Bool, isSelected: Bool) -> ViewAccessibility {
+        guard isSelecting else { return ViewAccessibility(element: .container) }
+        return ViewAccessibility(
+            element: .combined,
             traits: isSelected ? [.isButton, .isSelected] : .isButton,
-            activation: .accessibilityAction,
-            hitSide: HitArea.minimumSize
+            activation: .init(ActionSource.accessibilityAction)
         )
     }
 }

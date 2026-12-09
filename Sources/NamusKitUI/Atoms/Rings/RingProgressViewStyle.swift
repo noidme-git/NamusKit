@@ -105,8 +105,7 @@ private struct RingProgress: View {
                     .textRole(.footnote)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibleElement(RingProgressLook.element(fraction: fraction))
+        .viewAccessibility(RingProgressLook.accessibility(fraction: fraction))
     }
 }
 
@@ -150,18 +149,20 @@ enum RingProgressLook {
         return turn < 0 ? turn + 1 : turn
     }
 
-    /// What VoiceOver reads besides the progress view's label: a whole percentage, rounded down, or "In progress"
-    /// without a fraction; and that the value changes often.
-    static func element(fraction: Double?) -> AccessibleElement<Never> {
-        AccessibleElement(
-            value: fraction.map(PercentReading.spokenValue) ?? inProgress,
+    /// What VoiceOver reads of the ring: one element, joining the progress view's label and the current value's, then
+    /// its value, a whole percentage, rounded down, or "In progress" without a fraction; and that the value changes
+    /// often.
+    static func accessibility(fraction: Double?) -> ViewAccessibility {
+        ViewAccessibility(
+            element: .combined,
+            value: fraction.map(PercentReading.spokenValue) ?? .kit(inProgress),
             traits: .updatesFrequently
         )
     }
 
     /// VoiceOver's value for a task that can't say how far it's gone.
-    static var inProgress: Text {
-        Text(
+    static var inProgress: LocalizedStringResource {
+        LocalizedStringResource(
             "In progress",
             bundle: #bundle,
             comment: "VoiceOver's value for a progress ring whose task can't say how far it has gone yet."

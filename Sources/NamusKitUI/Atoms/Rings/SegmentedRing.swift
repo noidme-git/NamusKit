@@ -62,7 +62,7 @@ public struct SegmentedRing: View {
             hasRoundEnds: false
         )
         .aspectRatio(1, contentMode: .fit)
-        .accessibleElement(SegmentedRingLook.element)
+        .viewAccessibility(SegmentedRingLook.accessibility)
     }
 }
 
@@ -75,9 +75,7 @@ enum SegmentedRingLook {
     static let gapShare = 0.2
 
     /// VoiceOver skips the ring; the element it sits in says what it shows.
-    static var element: AccessibleElement<Never> {
-        .hidden
-    }
+    static let accessibility = ViewAccessibility.hidden
 
     /// The gap between two items of `count`, in turns: none for one item, else the widest gap, or a fifth of each
     /// item's arc where that's narrower.

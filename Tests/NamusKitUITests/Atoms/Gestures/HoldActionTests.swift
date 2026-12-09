@@ -110,15 +110,17 @@ struct HoldActionTests {
     /// double tap does, doesn't act; the owner's choice between this and asking to confirm is still open.
     @Test("Assistive technologies offer the action by name, \"Confirm\" or the app's, never while disabled")
     func accessibility() {
-        let element = HoldLook.element(label: nil, isEnabled: true)
-        #expect(element.actions == [.init(name: HoldLook.confirm, action: .accessibilityAction)])
-        #expect(element.activation == nil, "a double tap doesn't act")
-        #expect(element.label == nil, "the view keeps its own label")
-        #expect(element.traits.isEmpty)
-        #expect(element.hitSide >= HitArea.minimumSize)
+        let accessibility = HoldLook.accessibility(label: nil, isEnabled: true)
+        #expect(accessibility.actions == [.init(.kit(HoldLook.confirm), runs: ActionSource.accessibilityAction)])
+        #expect(accessibility.actions.map(\.name.english) == ["Confirm"])
+        #expect(accessibility.activation == nil, "a double tap doesn't act")
+        #expect(accessibility.label == .own, "the view keeps its own label")
+        #expect(accessibility.element == .asDrawn)
+        #expect(accessibility.traits.isEmpty)
+        #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
         let send = Text(verbatim: "Send alert")
-        #expect(HoldLook.element(label: send, isEnabled: true).actions.map(\.name) == [send])
-        #expect(HoldLook.element(label: send, isEnabled: false).actions.isEmpty)
+        #expect(HoldLook.accessibility(label: send, isEnabled: true).actions.map(\.name) == [.given(send)])
+        #expect(HoldLook.accessibility(label: send, isEnabled: false).actions.isEmpty)
         #expect(StringCatalogTests.kitWords.contains("Confirm"))
     }
 

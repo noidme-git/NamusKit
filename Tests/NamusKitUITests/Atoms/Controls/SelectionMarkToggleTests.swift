@@ -3,19 +3,28 @@ import Testing
 @testable import NamusKitUI
 
 struct SelectionMarkToggleTests {
-    @Test("VoiceOver reads a toggle by its own label, selected while it's on, and it takes taps over the minimum area")
+    @Test("VoiceOver reads a toggle by its own label, selected while it's on, and its row takes taps as a button's")
     func accessibility() {
-        let off = SelectionMarkToggleLook.element(isOn: false)
-        #expect(off.label == nil, "the toggle's own label, which Voice Control and the keyboard know it by too")
+        let off = SelectionMarkToggleLook.accessibility(isOn: false)
+        #expect(off.label == .own, "the toggle's own label, which Voice Control and the keyboard know it by too")
         #expect(off.value == nil)
         #expect(off.traits == .isToggle)
         #expect(!off.isHidden)
         #expect(off.actions.isEmpty)
-        #expect(off.inputLabels.isEmpty)
-        #expect(off.hitSide >= HitArea.minimumSize)
-        let whileOn = SelectionMarkToggleLook.element(isOn: true)
+        #expect(off.activation == nil, "the button's own action")
+        let whileOn = SelectionMarkToggleLook.accessibility(isOn: true)
         #expect(whileOn.traits == [.isToggle, .isSelected])
-        #expect(whileOn.hitSide >= HitArea.minimumSize)
+        #expect((ButtonChromeLook.labelAccessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
+    }
+
+    @Test("Drawn, the checkbox gives its row's button the minimum tap area and reads as a toggle")
+    @MainActor
+    func appliesItsReading() {
+        let applied = AppliedAccessibilityReading.values(
+            in: Toggle(isOn: .constant(true)) { Text(verbatim: "Select all") }.toggleStyle(.selectionMark)
+        )
+        #expect(applied.contains(SelectionMarkToggleLook.accessibility(isOn: true)))
+        #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }
 
     @Test("The mark sits beside the label, and above it at the accessibility text sizes, as side-by-side parts stack",

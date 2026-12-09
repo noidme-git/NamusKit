@@ -104,17 +104,20 @@ struct SnapsToCornersTests {
 
     @Test("Assistive technologies offer a move to every other allowed corner, named as the screen shows it")
     func accessibility() {
-        let element = CornerSnap.element(resting: .bottomTrailing, allowed: .all, layoutDirection: .leftToRight)
-        #expect(element.actions.map(\.action) == [.topLeading, .topTrailing, .bottomLeading])
-        #expect(element.actions.map(\.name) == [
-            CornerSnap.actionName(.topLeading, layoutDirection: .leftToRight),
-            CornerSnap.actionName(.topTrailing, layoutDirection: .leftToRight),
-            CornerSnap.actionName(.bottomLeading, layoutDirection: .leftToRight)
-        ])
-        #expect(element.label == nil, "the view keeps its own label")
-        #expect(element.hitSide >= HitArea.minimumSize)
-        let topOnly = CornerSnap.element(resting: .topLeading, allowed: .top, layoutDirection: .leftToRight)
-        #expect(topOnly.actions.map(\.action) == [.topTrailing])
+        let accessibility = CornerSnap.accessibility(
+            resting: .bottomTrailing,
+            allowed: .all,
+            layoutDirection: .leftToRight
+        )
+        #expect(accessibility.actions.map { $0.action.value(as: ScreenCorner.self) }
+            == [.topLeading, .topTrailing, .bottomLeading])
+        #expect(accessibility.actions.map(\.name.english)
+            == ["Move to top left", "Move to top right", "Move to bottom left"])
+        #expect(accessibility.label == .own, "the view keeps its own label")
+        #expect(accessibility.activation == nil)
+        #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
+        let topOnly = CornerSnap.accessibility(resting: .topLeading, allowed: .top, layoutDirection: .leftToRight)
+        #expect(topOnly.actions.map { $0.action.value(as: ScreenCorner.self) } == [.topTrailing])
     }
 
     @Test("A move's name says where it goes on the screen: the leading corner is the right in right-to-left languages")

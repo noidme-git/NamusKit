@@ -63,7 +63,6 @@ struct SelectionMarkToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
-        let element = SelectionMarkToggleLook.element(isOn: isOn)
         let layout = SelectionMarkToggleLook.stacksMark(in: theme)
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xSmall))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small))
@@ -81,7 +80,7 @@ struct SelectionMarkToggle: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MarkButtonStyle())
-        .accessibleElement(element)
+        .viewAccessibility(SelectionMarkToggleLook.accessibility(isOn: isOn))
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
@@ -103,9 +102,11 @@ enum SelectionMarkToggleLook {
         isEnabled ? palette.primaryText : SurfaceContent.disabled.text(in: palette)
     }
 
-    /// What VoiceOver reads besides the label: a toggle, and selected while it's on; taken over the minimum area.
-    static func element(isOn: Bool) -> AccessibleElement<Never> {
-        AccessibleElement(traits: isOn ? [.isToggle, .isSelected] : .isToggle, hitSide: HitArea.minimumSize)
+    /// What VoiceOver hears of the toggle: its own label, which Voice Control and Full Keyboard Access know it by too,
+    /// as a toggle, selected while it's on. Its row, the button's label, takes taps over the minimum area as every
+    /// kit button's label does (``ButtonChromeLook/labelAccessibility``).
+    static func accessibility(isOn: Bool) -> ViewAccessibility {
+        .toggle(isOn: isOn)
     }
 }
 

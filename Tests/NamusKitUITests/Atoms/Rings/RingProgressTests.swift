@@ -45,27 +45,27 @@ struct RingProgressTests {
     }
 
     /// The percentage itself is a ``PercentReading``, a whole percentage rounded down, which `PercentReadingTests`
-    /// checks; a formatted `Text` can't be compared with another, so this checks that it's that reading and not the
-    /// other.
-    @Test("VoiceOver reads the label, then a percentage, and hears that it changes often")
-    func determinateReading() {
-        for fraction in [0.0, 0.4, 0.996, 1.0] {
-            let element = RingProgressLook.element(fraction: fraction)
-            #expect(element.label == nil, "the progress view's own label")
-            #expect(element.value != nil)
-            #expect(element.value != RingProgressLook.inProgress)
-            #expect(element.traits == .updatesFrequently)
-            #expect(!element.isHidden)
-            #expect(element.actions.isEmpty)
-            #expect(element.hitSide == 0)
-        }
+    /// checks in full; this reads it in English.
+    @Test("VoiceOver reads the ring as one element, its labels, then a whole percentage, and hears it changes often",
+          arguments: [(0.0, "0%"), (0.4, "40%"), (0.996, "99%"), (1.0, "100%")])
+    func determinateReading(fraction: Double, spoken: String) {
+        let accessibility = RingProgressLook.accessibility(fraction: fraction)
+        #expect(accessibility.element == .combined)
+        #expect(accessibility.label == .own, "the progress view's own label")
+        #expect(accessibility.value == PercentReading.spokenValue(fraction))
+        #expect(accessibility.englishValue == spoken)
+        #expect(accessibility.traits == .updatesFrequently)
+        #expect(!accessibility.isHidden)
+        #expect(accessibility.actions.isEmpty)
+        #expect(!accessibility.isControl)
     }
 
     @Test("Without a fraction, VoiceOver reads \"In progress\", from the kit's own words")
     func indeterminateReading() {
-        let element = RingProgressLook.element(fraction: nil)
-        #expect(element.value == RingProgressLook.inProgress)
-        #expect(element.traits == .updatesFrequently)
+        let accessibility = RingProgressLook.accessibility(fraction: nil)
+        #expect(accessibility.value == .kit(RingProgressLook.inProgress))
+        #expect(accessibility.englishValue == "In progress")
+        #expect(accessibility.traits == .updatesFrequently)
         #expect(StringCatalogTests.kitWords.contains("In progress"))
     }
 
@@ -88,7 +88,7 @@ struct RingProgressTests {
         for testCase in ContrastCases.cases {
             for tone in Tone.allCases {
                 for isEnabled in [true, false] {
-                    let colour = SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: testCase.palette)
+                    let colour = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: testCase.palette)
                     for surface in testCase.surfaces {
                         let ratio = colour.contrastRatio(with: surface)
                         #expect(testCase.nonText.isMet(by: ratio), "\(testCase.name), \(tone), \(isEnabled): \(ratio)")

@@ -1,13 +1,17 @@
 import SwiftUI
 
 /// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it,
-/// which is also the name Voice Control answers to, and, for a control, the least area it takes taps over.
+/// which is also the name Voice Control answers to; what activating it does and the actions it offers by name in
+/// place of a gesture, which Voice Control and Full Keyboard Access offer too; and, for a control, the least area it
+/// takes taps over.
 ///
 /// The one seam between the kit's views and VoiceOver, as a view's events are between it and the log. Each view works
-/// out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, the one place the
-/// kit's accessibility modifiers are written. Its words are ``Words``, kept as what they're made of, so a test reads
-/// them in any language without a screen reader. The tests check the value each view works out, and, through
-/// ``AppliedAccessibility``, that the view drawn applies it, as they check what the view writes to the log.
+/// out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, or, where it offers
+/// actions, `viewAccessibility(_:perform:)`: the one place the kit's accessibility modifiers are written. Its words
+/// are ``Words``, kept as what they're made of, so a test reads them in any language without a screen reader, and its
+/// actions are ``ActionValue``s, kept as the view's own action values, so a test reads which action each runs. The
+/// tests check the value each view works out, and, through ``AppliedAccessibility``, that the view drawn applies it,
+/// as they check what the view writes to the log.
 ///
 /// ```swift
 /// static func accessibility(for status: DeliveryStatus) -> ViewAccessibility {
@@ -16,6 +20,14 @@ import SwiftUI
 ///
 /// var body: some View {
 ///     mark.viewAccessibility(Self.accessibility(for: status))
+/// }
+/// ```
+///
+/// A view whose gesture does something offers it by name, and is told which of its actions was chosen:
+///
+/// ```swift
+/// content.viewAccessibility(HoldLook.accessibility(label: label, isEnabled: isEnabled)) { (source: ActionSource) in
+///     action(source)
 /// }
 /// ```
 struct ViewAccessibility: Equatable, Sendable {
@@ -81,6 +93,55 @@ struct ViewAccessibility: Equatable, Sendable {
         }
     }
 
+    /// Which of a view's actions an accessibility action runs: a value of the view's own action type, such as the
+    /// ``ActionSource`` a gesture modifier tells its action, or the corner a floating view moves to, compared by value.
+    ///
+    /// It's kept as that value, so the value stays `Equatable` and `Sendable` whatever a view's actions are, and
+    /// `viewAccessibility(_:perform:)` hands it back to the view as its own type.
+    struct ActionValue: Hashable, Sendable {
+        private let base: any Hashable & Sendable
+
+        /// The action `value` names.
+        init(_ value: some Hashable & Sendable) {
+            base = value
+        }
+
+        /// The value as `type`; nil where it's a value of another type.
+        func value<Value>(as type: Value.Type) -> Value? {
+            base as? Value
+        }
+
+        /// Whether two name the same action: equal values of one type.
+        static func == (lhs: ActionValue, rhs: ActionValue) -> Bool {
+            lhs.hashable == rhs.hashable
+        }
+
+        /// Hashes the value, as equal values hash alike.
+        func hash(into hasher: inout Hasher) {
+            hasher.combine(hashable)
+        }
+
+        /// The value, type-erased for comparing and hashing.
+        private var hashable: AnyHashable {
+            AnyHashable(base)
+        }
+    }
+
+    /// An action offered under a name in place of a gesture: VoiceOver lists it in its Actions rotor, and Voice Control
+    /// and Full Keyboard Access offer it too.
+    struct NamedAction: Equatable, Sendable {
+        /// What the action does, never how it's done with a gesture: "Reply", not "Swipe to reply".
+        let name: Words
+        /// Which of the view's actions it runs.
+        let action: ActionValue
+
+        /// The action that runs `action`, offered under `name`.
+        init(_ name: Words, runs action: some Hashable & Sendable) {
+            self.name = name
+            self.action = ActionValue(action)
+        }
+    }
+
     /// Where the label VoiceOver reads comes from.
     enum Label: Equatable, Sendable {
         /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
@@ -106,6 +167,16 @@ struct ViewAccessibility: Equatable, Sendable {
         case ignoringParts
         /// A group whose parts keep their own labels and traits.
         case container
+
+        /// How SwiftUI makes the element from the view's parts; nil where it leaves them as they're drawn.
+        var children: AccessibilityChildBehavior? {
+            switch self {
+            case .asDrawn: nil
+            case .combined: .combine
+            case .ignoringParts: .ignore
+            case .container: .contain
+            }
+        }
     }
 
     /// Whether VoiceOver skips the view: decoration, or a part that the view around it reads.
@@ -120,6 +191,11 @@ struct ViewAccessibility: Equatable, Sendable {
     var hint: Words?
     /// The traits VoiceOver hears besides the view's own, such as selected, or a toggle.
     var traits: AccessibilityTraits = []
+    /// Which of the view's actions activating it runs, as a double tap in VoiceOver does, for a view whose tap is a
+    /// gesture of the kit's own; nil leaves activating the view as it is, such as a button's action.
+    var activation: ActionValue?
+    /// The actions offered under a name in place of the view's gestures, in the order they're listed.
+    var actions: [NamedAction] = []
     /// For a control, the least it takes taps over in each direction, ``HitArea/minimumSize``; nil for a view people
     /// don't act on, which takes taps only where it draws.
     var minimumHitSide: CGFloat?
@@ -173,49 +249,103 @@ struct AppliedAccessibility: PreferenceKey {
 
 extension View {
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
-    /// accessibility.
+    /// accessibility. For a view that offers no actions of its own; one that does applies it with
+    /// `viewAccessibility(_:perform:)`.
     func viewAccessibility(_ accessibility: ViewAccessibility) -> some View {
-        modifier(ViewAccessibilityModifier(accessibility: accessibility, configurationLabel: EmptyView()))
+        viewAccessibility(accessibility, configurationLabel: EmptyView())
     }
 
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says, reading `configurationLabel`, a style's
     /// label, where its label is ``ViewAccessibility/Label/configuration``.
     func viewAccessibility(_ accessibility: ViewAccessibility, configurationLabel: some View) -> some View {
-        modifier(ViewAccessibilityModifier(accessibility: accessibility, configurationLabel: configurationLabel))
+        modifier(
+            ViewAccessibilityModifier(
+                accessibility: accessibility,
+                configurationLabel: configurationLabel,
+                perform: { _ in assertionFailure("An accessibility action ran on a view that doesn't perform any") }
+            )
+        )
+    }
+
+    /// Gives VoiceOver, Voice Control and touch what `accessibility` says, and runs `perform` with the action's value
+    /// when activating the view, or one of its named actions, asks for one: the view's own action type, such as the
+    /// ``ActionSource`` a gesture modifier tells its action.
+    func viewAccessibility<Action: Hashable & Sendable>(
+        _ accessibility: ViewAccessibility,
+        perform: @escaping (Action) -> Void
+    ) -> some View {
+        modifier(
+            ViewAccessibilityModifier(
+                accessibility: accessibility,
+                configurationLabel: EmptyView(),
+                perform: { value in
+                    guard let action = value.value(as: Action.self) else {
+                        assertionFailure("An accessibility action isn't one of the view's own")
+                        return
+                    }
+                    perform(action)
+                }
+            )
+        )
     }
 }
 
-/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its element, label source, tap area
-/// and large content viewer are fixed for each kind of view, so the branches below never change for a view while
-/// it's shown, and it keeps its identity.
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its label source, tap area and large
+/// content viewer are fixed for each kind of view, and whether its parts make one element or are left as drawn, so the
+/// branches below never change for a view while it's shown, and it keeps its identity: the kind of element, the
+/// activation and the named actions change only values.
 private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
     let accessibility: ViewAccessibility
     let configurationLabel: ConfigurationLabel
+    let perform: (ViewAccessibility.ActionValue) -> Void
 
     @Environment(\.locale) private var locale
 
     func body(content: Content) -> some View {
         let accessibility = accessibility
+        let locale = locale
+        let perform = perform
         let label = accessibility.label.words?.text(in: locale)
         let value = accessibility.value?.text(in: locale)
         let hint = accessibility.hint?.text(in: locale)
-        return largeContent(hitArea(labelled(element(content))))
+        return activated(largeContent(hitArea(labelled(element(content)))))
             .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
             .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
             .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
             .accessibilityAddTraits(accessibility.traits)
             .accessibilityHidden(accessibility.isHidden)
+            .accessibilityActions {
+                ForEach(accessibility.actions, id: \.action) { named in
+                    Button {
+                        perform(named.action)
+                    } label: {
+                        named.name.text(in: locale)
+                    }
+                }
+            }
             .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
     }
 
     @ViewBuilder
     private func element(_ content: Content) -> some View {
-        switch accessibility.element {
-        case .asDrawn: content
-        case .combined: content.accessibilityElement(children: .combine)
-        case .ignoringParts: content.accessibilityElement(children: .ignore)
-        case .container: content.accessibilityElement(children: .contain)
+        if let children = accessibility.element.children {
+            content.accessibilityElement(children: children)
+        } else {
+            content
         }
+    }
+
+    /// Makes activating the view run ``perform`` with the activation's action, or leaves activating it as it is where
+    /// there's none. SwiftUI's activation has no switch of its own, so where there's none the view gets an attachment
+    /// that adds nothing, of the same type: a change of activation never changes the view's structure.
+    private func activated<Activated: View>(
+        _ content: Activated
+    ) -> ModifiedContent<Activated, AccessibilityAttachmentModifier> {
+        if let activation = accessibility.activation {
+            let perform = perform
+            return content.accessibilityAction { perform(activation) }
+        }
+        return content.accessibilityHidden(false, isEnabled: false)
     }
 
     @ViewBuilder

@@ -120,19 +120,21 @@ struct EdgeSwipeActionTests {
     @Test("VoiceOver, Voice Control and the keyboard offer the action by its name, never while disabled")
     func accessibility() {
         let reply = Text(verbatim: "Reply")
-        let element = EdgeSwipeLook.element(label: reply, isEnabled: true)
-        #expect(element.actions.map(\.name) == [reply])
-        #expect(element.activation == nil, "the item's own activation")
-        #expect(element.label == nil, "the item keeps its own label")
-        #expect(element.value == nil)
-        #expect(element.traits.isEmpty)
-        #expect(!element.isHidden)
-        #expect(EdgeSwipeLook.element(label: reply, isEnabled: false).actions.isEmpty)
+        let accessibility = EdgeSwipeLook.accessibility(label: reply, isEnabled: true)
+        #expect(accessibility.actions.map(\.name) == [.given(reply)])
+        #expect(accessibility.activation == nil, "the item's own activation")
+        #expect(accessibility.label == .own, "the item keeps its own label")
+        #expect(accessibility.element == .asDrawn)
+        #expect(accessibility.value == nil)
+        #expect(accessibility.traits.isEmpty)
+        #expect(!accessibility.isHidden)
+        #expect(!accessibility.isControl, "the item takes taps as it did")
+        #expect(EdgeSwipeLook.accessibility(label: reply, isEnabled: false).actions.isEmpty)
     }
 
     @Test("The named action tells the action it came from assistive technologies, so the app can log its source")
     func namedActionSource() {
-        let element = EdgeSwipeLook.element(label: Text(verbatim: "Reply"), isEnabled: true)
-        #expect(element.actions.map(\.action) == [.accessibilityAction])
+        let accessibility = EdgeSwipeLook.accessibility(label: Text(verbatim: "Reply"), isEnabled: true)
+        #expect(accessibility.actions.map { $0.action.value(as: ActionSource.self) } == [.accessibilityAction])
     }
 }

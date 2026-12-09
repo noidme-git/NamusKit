@@ -199,7 +199,7 @@ private struct EdgeSwipeActionModifier: ViewModifier {
             }
             .simultaneousGesture(swipe, including: isEnabled ? .all : .subviews)
             .haptic(.impact, trigger: drag.isArmed) { _, isArmed in isArmed }
-            .accessibleElement(EdgeSwipeLook.element(label: label, isEnabled: isEnabled)) { source in action(source) }
+            .viewAccessibility(EdgeSwipeLook.accessibility(label: label, isEnabled: isEnabled), perform: action)
             .onChange(of: isDragging) { _, isDragging in
                 // A drag the system cancelled ends without `onEnded`: the view slides back, and nothing runs.
                 guard !isDragging, drag.phase != .idle else { return }
@@ -341,8 +341,8 @@ enum EdgeSwipeLook {
 
     /// The action offered under `label` in place of the swipe, while the view is enabled, which tells the action it
     /// came from there. The view keeps its own label, value, traits and activation.
-    static func element(label: Text, isEnabled: Bool) -> AccessibleElement<ActionSource> {
-        AccessibleElement(actions: isEnabled ? [.init(name: label, action: .accessibilityAction)] : [])
+    static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
+        ViewAccessibility(actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [])
     }
 }
 

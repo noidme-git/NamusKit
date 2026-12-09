@@ -119,13 +119,12 @@ private struct HoldActionModifier: ViewModifier {
     @State private var completions = 0
 
     func body(content: Content) -> some View {
-        let element = HoldLook.element(label: label, isEnabled: isEnabled)
         let clock = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,
             paused: progress == nil || !hold.isHolding
         )
         content
-            .minimumHitArea(element.hitSide)
+            .viewAccessibility(HoldLook.accessibility(label: label, isEnabled: isEnabled), perform: action)
             .onLongPressGesture(
                 minimumDuration: HoldLook.seconds(duration),
                 maximumDistance: HoldLook.maximumDistance
@@ -146,7 +145,6 @@ private struct HoldActionModifier: ViewModifier {
                 .accessibilityHidden(true)
             }
             .haptic(.impact, trigger: completions)
-            .accessibleElement(element) { source in action(source) }
     }
 
     /// Sets `progress` to `shown`, moving to it at the hold's even pace; nothing once the hold has ended.
@@ -255,18 +253,19 @@ enum HoldLook {
     }
 
     /// The action offered by name in place of the hold, while the view is enabled, which tells the action it came
-    /// from there; taps over the minimum area. Activating the view, as a double tap does, isn't the action: choosing
-    /// it by name is the deliberate step.
-    static func element(label: Text?, isEnabled: Bool) -> AccessibleElement<ActionSource> {
-        AccessibleElement(
-            actions: isEnabled ? [.init(name: label ?? confirm, action: .accessibilityAction)] : [],
-            hitSide: HitArea.minimumSize
+    /// from there; the view keeps its own label, and takes taps over the minimum area. Activating the view, as a
+    /// double tap does, isn't the action: choosing it by name is the deliberate step.
+    static func accessibility(label: Text?, isEnabled: Bool) -> ViewAccessibility {
+        let name = label.map(ViewAccessibility.Words.given) ?? .kit(confirm)
+        return ViewAccessibility(
+            actions: isEnabled ? [.init(name, runs: ActionSource.accessibilityAction)] : [],
+            minimumHitSide: HitArea.minimumSize
         )
     }
 
     /// The action's name when the app gives none.
-    static var confirm: Text {
-        Text(
+    static var confirm: LocalizedStringResource {
+        LocalizedStringResource(
             "Confirm",
             bundle: #bundle,
             comment: """
