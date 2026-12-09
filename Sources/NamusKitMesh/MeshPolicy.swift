@@ -83,11 +83,13 @@ extension Mesh {
         /// The most peers the mesh keeps track of at once. At least 1.
         ///
         /// Identities cost nothing to make, so this bounds what one device announcing many of them can make the mesh
-        /// hold, and the room is shared fairly among the neighbours announces come through, so a device in range
-        /// filling its share can't crowd out the peers reached through others. A device linked twice, once in each
-        /// Bluetooth role, is one neighbour with one share. When it's full, a new peer is left out when its neighbour
-        /// already holds its share, this number divided by the neighbours; otherwise it takes the place of the peer
-        /// heard longest ago through the neighbour holding the most. Peers linked directly always stay.
+        /// hold, and the room is shared fairly among the neighbours announces come through. A neighbour is an identity
+        /// proved on a link, and a link that proves none counts as one of its own. So a device linked twice, once in
+        /// each Bluetooth role, that proves one identity on both links is one neighbour with one share, and any device
+        /// has at most one share for each link it opens, however many identities it makes. When it's full, a new peer
+        /// is left out when its neighbour already holds its share, this number divided by the neighbours; otherwise it
+        /// takes the place of the peer heard longest ago through the neighbour holding the most, so a neighbour's
+        /// peers make room for another's only while it holds at least as many. Peers linked directly always stay.
         ///
         /// A peer left out is as good as unknown: the mesh can't check the signatures on its messages, so it neither
         /// delivers nor relays them, and it can't send to it.

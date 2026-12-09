@@ -5,6 +5,8 @@ import NamusKitIdentity
 ///
 /// Links aren't devices. Over Bluetooth two devices are often linked twice, once in each role, so links that proved
 /// the same identity lead to one neighbour. A link that hasn't proved an identity counts as a neighbour of its own.
+/// Nothing else tells two links to one device from links to two devices, so a device that proves a different
+/// identity on each of its links, or none, counts once for each link.
 struct Neighborhood: Sendable {
     /// A device linked to this one: the identity it proved, or its link until it proves one.
     enum Neighbor: Sendable, Hashable {

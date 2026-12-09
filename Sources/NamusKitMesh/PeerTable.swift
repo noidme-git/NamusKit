@@ -11,10 +11,13 @@ import NamusKitIdentity
 /// The table holds at most `capacity` peers, and shares that room fairly among the neighbours announces come through:
 /// hop counts are the announcer's word, and identities cost nothing to make, so one device in range could otherwise
 /// fill the table with peers that look closer than every real one. A peer counts against the neighbour at the other
-/// end of the link its announce came over, so a device linked twice, as Bluetooth devices often are, still has one
-/// share. When the table is full, a new peer is refused when its neighbour already holds its share, the capacity
-/// divided by the neighbours, of the peers not linked directly. Otherwise it takes the place of a peer from the
-/// neighbour holding the most: the one heard longest ago, the farthest among equals.
+/// end of the link its announce came over: the identity that link proved, or the link itself when it proved none (see
+/// `Neighborhood`). So a device linked twice, as Bluetooth devices often are, that proves one identity on both links
+/// has one share, and any device has at most one share for each link it opens: what a flooder can take is bounded by
+/// its links, not its identities. When the table is full, a new peer is refused when its neighbour already holds its
+/// share, the capacity divided by the neighbours, of the peers not linked directly. Otherwise it takes the place of a
+/// peer from the neighbour holding the most: the one heard longest ago, the farthest among equals. So a neighbour's
+/// peers make room for another's only while it holds at least as many.
 struct PeerTable: Sendable {
     struct Record: Sendable, Hashable {
         var identity: PublicIdentity

@@ -24,13 +24,17 @@ devices in one process for tests.
   neighbour.
 - **Bounds.** The mesh holds at most ``Mesh/Policy/maximumPeers`` peers, a bounded number of packets it has seen,
   relays waiting and messages waiting for their sender's announce, so a device announcing many identities or sending
-  junk can't make it grow without limit. Peers share that room fairly by the neighbour their announces came through,
-  a device linked twice counting once, and the packets seen share it by the link they came over, then by the identity
-  that signed them. So a device in range flooding, under one identity or ever new ones, crowds out only peers
-  announced through it and packets that came over its own links, and can't make a packet it captured from another
-  device new again. What a bounded memory can't stop is a flood that comes over the same link as the packet, from the
-  device at its other end or beyond it: that can push the packet out, so a copy replayed within
-  ``Mesh/Policy/packetLifetime`` is taken again.
+  junk can't make it grow without limit. That room is shared fairly, so a device in range flooding, under one
+  identity or ever new ones, can't take all of it. Peers share it by the neighbour their announces came through:
+  one share for each identity proved on a link, and one for each link that proves none. A device linked twice that
+  proves one identity on both links holds one share, and no device adds peers past one share for each link it opens,
+  however many identities it makes. A neighbour's peers make room for another's only while it holds at least as
+  many. The packets seen share the room by the link they came over, then by the identity that signed them: a link
+  holding no more than an equal share keeps every packet, and a flood over one link pushes out another's only while
+  that one holds more, its chattiest signers' oldest packets first. What a bounded memory can't stop is a flood
+  pushing out packets from a link busier than its share, or that came over the flooding link itself, from the device
+  at its other end or beyond it: a copy of such a packet replayed within ``Mesh/Policy/packetLifetime`` is taken
+  again.
 - **Fragments.** A packet longer than a link's datagrams is split for that link and joined at its other end, so
   links of any length mix. Fragments that stop coming are dropped after ``Mesh/Policy/fragmentTimeout``.
 - **Write queues.** Each link has its own queue, written as fast as the radio takes datagrams. Announces go first,
