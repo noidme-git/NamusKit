@@ -6,26 +6,6 @@ import Testing
 /// NIP-42: the relay challenges the client for credentials; the client answers with a kind 22242 response per key.
 @Suite(.timeLimit(.minutes(1)))
 struct RelayCredentialTests {
-    /// Reads the client's challenge response, and checks it answers `challenge` for `key` on the test relay.
-    private func readChallengeResponse(
-        on socket: ScriptedSocket,
-        challenge: String,
-        key: PrivateKey,
-        sourceLocation: SourceLocation = #_sourceLocation
-    ) async throws -> Event {
-        guard case .challengeResponse(let event) = try await socket.nextClientMessage() else {
-            Issue.record("Expected a challenge response", sourceLocation: sourceLocation)
-            throw CancellationError()
-        }
-        #expect(event.kind == .challengeResponse, sourceLocation: sourceLocation)
-        #expect(event.author == key.publicKey, sourceLocation: sourceLocation)
-        #expect(event.tags == [Event.Tag("relay", [relayURL.absoluteString]), Event.Tag("challenge", [challenge])],
-                sourceLocation: sourceLocation)
-        #expect(event.createdAt == fixedNow, sourceLocation: sourceLocation)
-        #expect(event.content.isEmpty, sourceLocation: sourceLocation)
-        return event
-    }
-
     @Test func aSubscriptionRefusedForWantOfCredentialsGoesAgainOnceAKeyIsAccepted() async throws {
         let harness = RelayHarness(credentials: [alice])
         let socket = try await harness.open()
@@ -142,48 +122,6 @@ struct RelayCredentialTests {
         #expect(await updates.next() == .closed(refusal, relay: relayURL))
     }
 
-    @Test func aRefusalWithNoChallengeIsFinalOnceTheCredentialTimeoutPasses() async throws {
-        let harness = RelayHarness(credentials: [alice])
-        let socket = try await harness.open()
-        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
-        _ = try await socket.nextClientMessage()
-        let event = try makeEvent()
-        let publishing = Task { await harness.relay.publish(event) }
-        _ = try await socket.nextClientMessage()
-
-        let refusal = RelayReason("auth-required: log in")
-        socket.deliver(.closed(subscriptionID: "all", reason: refusal))
-        socket.deliver(.eventResult(eventID: event.id, isAccepted: false, reason: refusal))
-        // The publish's timeout and the challenge's deadline, both 10 seconds.
-        await waitUntil { harness.clock.pendingWaits.filter { $0 == .seconds(10) }.count == 2 }
-        harness.clock.advance(by: .seconds(10))
-
-        #expect(await publishing.value == .refused(refusal))
-        var updates = subscription.makeAsyncIterator()
-        #expect(await updates.next() == .closed(refusal, relay: relayURL))
-        #expect(await updates.next() == nil)
-    }
-
-    @Test func aChallengeAfterTheRefusalStillLiftsItWithinTheTimeout() async throws {
-        let harness = RelayHarness(credentials: [alice])
-        let socket = try await harness.open()
-        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
-        _ = try await socket.nextClientMessage()
-
-        socket.deliver(.closed(subscriptionID: "all", reason: RelayReason("auth-required: log in")))
-        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
-        socket.deliver(.challenge("challenge-1"))
-        socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice))
-        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
-
-        // The deadline passing later changes nothing: the socket was challenged.
-        harness.clock.advance(by: .seconds(10))
-        let event = try makeEvent()
-        socket.deliver(.event(subscriptionID: "all", event))
-        var updates = subscription.makeAsyncIterator()
-        #expect(await updates.next() == .event(event, relay: relayURL))
-    }
-
     @Test func everyKeyIsPresented() async throws {
         let harness = RelayHarness(credentials: [alice, bob])
         let socket = try await harness.open()
@@ -272,4 +210,24 @@ struct RelayCredentialTests {
         socket.acknowledge(try await readChallengeResponse(on: socket, challenge: "challenge-2", key: bob))
         await waitUntil { await harness.relay.acceptedKeys == [bob.publicKey] }
     }
+}
+
+/// Reads the client's challenge response, and checks it answers `challenge` for `key` on the test relay.
+func readChallengeResponse(
+    on socket: ScriptedSocket,
+    challenge: String,
+    key: PrivateKey,
+    sourceLocation: SourceLocation = #_sourceLocation
+) async throws -> Event {
+    guard case .challengeResponse(let event) = try await socket.nextClientMessage() else {
+        Issue.record("Expected a challenge response", sourceLocation: sourceLocation)
+        throw CancellationError()
+    }
+    #expect(event.kind == .challengeResponse, sourceLocation: sourceLocation)
+    #expect(event.author == key.publicKey, sourceLocation: sourceLocation)
+    #expect(event.tags == [Event.Tag("relay", [relayURL.absoluteString]), Event.Tag("challenge", [challenge])],
+            sourceLocation: sourceLocation)
+    #expect(event.createdAt == fixedNow, sourceLocation: sourceLocation)
+    #expect(event.content.isEmpty, sourceLocation: sourceLocation)
+    return event
 }

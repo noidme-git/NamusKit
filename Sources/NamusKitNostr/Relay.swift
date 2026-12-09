@@ -56,12 +56,13 @@ public actor Relay {
     var channels: [String: SubscriptionChannel] = [:]
     /// Events waiting for the relay's answer, by ID.
     var publications: [Event.ID: PendingPublication] = [:]
-    /// The last token given to a subscription or a publish; tokens are never reused.
+    /// The last token given to a subscription, a publish or a credential deadline; tokens are never reused.
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
     var queuedCloses: [String: Int] = [:]
-    /// The timer that makes refusals for want of credentials final when the socket gets no challenge.
-    var challengeDeadline: (socket: UInt64, task: Task<Void, Never>)?
+    /// The timer that bounds the wait for the relay on the current socket's credentials: for a challenge after a
+    /// refusal for want of them, or for its verdicts on the responses.
+    var credentialDeadline: CredentialDeadline?
     private var reading: Task<Void, Never>?
     private var sending: Task<Void, Never>?
 
@@ -94,12 +95,20 @@ public actor Relay {
             try await clock.sleep(for: duration)
         }
         self.sleep = sleep
+        let start = clock.now
+        let elapsed: @Sendable () -> Duration = { start.duration(to: clock.now) }
         var log = log
         log.category = "nostr"
         self.log = log
         let session = RelaySession()
         session.withState { $0.credentials = credentials }
         self.session = session
+        var connectionConfiguration = configuration.connection
+        if configuration.challengeTimeout > .zero {
+            // A new socket's setup may wait for the challenge, then for the verdicts: the attempt allows for both.
+            connectionConfiguration.authenticationTimeout += configuration.challengeTimeout
+                + configuration.credentialTimeout
+        }
         connection = WebSocketConnection(
             request: URLRequest(url: url),
             connector: connector,
@@ -109,10 +118,11 @@ public actor Relay {
                 challengeTimeout: configuration.challengeTimeout,
                 verdictTimeout: configuration.credentialTimeout,
                 sleep: sleep,
+                elapsed: elapsed,
                 now: now
             ),
             networkMonitor: networkMonitor,
-            configuration: configuration.connection,
+            configuration: connectionConfiguration,
             clock: clock,
             log: log
         )
@@ -126,7 +136,7 @@ public actor Relay {
     deinit {
         reading?.cancel()
         sending?.cancel()
-        challengeDeadline?.task.cancel()
+        credentialDeadline?.task.cancel()
         for channel in channels.values {
             channel.continuation.finish()
         }

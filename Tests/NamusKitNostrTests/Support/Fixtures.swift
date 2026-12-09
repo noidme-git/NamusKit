@@ -52,12 +52,13 @@ struct RelayHarness {
         url: URL = relayURL,
         credentials: [PrivateKey] = [],
         configuration: Relay.Configuration = .testing,
+        networkMonitor: (any NetworkMonitor)? = nil,
         log: Log = .disabled
     ) {
         relay = Relay(
             url: url,
             connector: server,
-            networkMonitor: nil,
+            networkMonitor: networkMonitor,
             credentials: credentials,
             configuration: configuration,
             clock: clock,

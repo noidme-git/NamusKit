@@ -51,6 +51,15 @@ final class RelaySession: Sendable {
             credentialPhase = pending.isEmpty ? .settled(accepted: []) : .answering(pending: pending, accepted: [])
         }
 
+        /// Ends the wait for the relay on this socket, and returns the phase it ended: keys still waiting for a
+        /// verdict count as refused, and a socket never challenged has none accepted. Either way, a refusal for want
+        /// of credentials is final from now on, until a new challenge starts answering again.
+        mutating func settle() -> CredentialPhase {
+            let ended = credentialPhase
+            credentialPhase = .settled(accepted: ended.acceptedKeys)
+            return ended
+        }
+
         /// Takes the relay's verdict on the response with `id`, and returns the key it was for, or `nil` when it
         /// answered no response waiting on this socket.
         mutating func takeVerdict(on id: Event.ID, isAccepted: Bool) -> PublicKey? {
@@ -132,9 +141,11 @@ struct RelaySocketSetup: SocketAuthenticator {
     let relayURL: URL
     /// How long to wait for a challenge before going on without one; zero to not wait.
     let challengeTimeout: Duration
-    /// How long to wait for the relay's verdict on the credentials.
+    /// How long to wait, in all, for the relay's verdicts on the credentials.
     let verdictTimeout: Duration
     let sleep: @Sendable (Duration) async throws -> Void
+    /// How long it has been since the relay was made, on its clock: what a wait's time left is measured with.
+    let elapsed: @Sendable () -> Duration
     let now: @Sendable () -> Date
 
     func authenticate(_ socket: PendingSocket) async throws {
@@ -155,8 +166,9 @@ struct RelaySocketSetup: SocketAuthenticator {
         }
     }
 
-    /// Sends one response for each key, and waits for the relay's verdicts, passing on whatever else it sends
-    /// meanwhile. Keys it gives no verdict on in time count as refused, so the phase is always settled after.
+    /// Sends one response for each key, and waits at most ``verdictTimeout`` in all for the relay's verdicts,
+    /// passing on whatever else it sends meanwhile. Keys it gives no verdict on in time count as refused, so the phase
+    /// is always settled after.
     private func respond(to challenge: String, with credentials: [PrivateKey], on socket: PendingSocket) async throws {
         var pending: [Event.ID: PublicKey] = [:]
         var responses: [Event] = []
@@ -169,7 +181,10 @@ struct RelaySocketSetup: SocketAuthenticator {
         for response in responses {
             try await socket.send(.text(ClientMessage.challengeResponse(response).encoded()))
         }
-        while !pending.isEmpty, let message = try await receive(on: socket, within: verdictTimeout) {
+        let deadline = elapsed() + verdictTimeout
+        while !pending.isEmpty {
+            let timeLeft = deadline - elapsed()
+            guard timeLeft > .zero, let message = try await receive(on: socket, within: timeLeft) else { break }
             if case .eventResult(let id, let isAccepted, _)? = try? RelayMessage(parsing: message.text ?? ""),
                pending.removeValue(forKey: id) != nil {
                 _ = session.withState { $0.takeVerdict(on: id, isAccepted: isAccepted) }
@@ -177,9 +192,7 @@ struct RelaySocketSetup: SocketAuthenticator {
                 socket.forward(message)
             }
         }
-        session.withState { state in
-            state.credentialPhase = .settled(accepted: state.acceptedKeys)
-        }
+        _ = session.withState { $0.settle() }
     }
 
     /// The next message on `socket`, or `nil` when none comes within `limit`. A message that comes just as the time
