@@ -1,6 +1,7 @@
+import CryptoKit
 import Foundation
 import NamusKitCore
-import NamusKitIdentity
+@testable import NamusKitIdentity
 import Testing
 @testable import NamusKitContacts
 
@@ -23,6 +24,15 @@ struct LogCoverageTests {
     /// The log every store is given: every level, and the test's redactor.
     var log: Log {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
+    }
+
+    /// The test's log, also passing each entry to `continuation` as it's written, for a test to wait for one that a
+    /// task the store started writes later.
+    func log(alsoTo continuation: AsyncStream<LogEntry>.Continuation) -> Log {
+        let sinks: [any LogSink] = [sink, StreamingLogSink(continuation: continuation)]
+        return Log(category: "app", sink: FanOutLogSink(sinks), minimumLevel: .debug, redactor: redactor, now: {
+            .distantPast
+        })
     }
 
     /// A store for `identity`, logging to the test's log when `isLogged`.
@@ -77,6 +87,56 @@ struct LogCoverageTests {
         ])
         expectNothingPersonal()
         withExtendedLifetime(updates) {}
+    }
+
+    @Test func aStoreLogsTheStreamsOfUpdatesItEnds() async throws {
+        let (written, writing) = AsyncStream.makeStream(of: LogEntry.self)
+        let watched = log(alsoTo: writing)
+        let contacts = ContactStore(identity: ada, files: TestFileStore(), now: clock.reading, log: watched)
+        // Dropped at once: the stream ends, and the store hears of it on a task of its own.
+        _ = try await contacts.updates()
+        for await entry in written where entry.message.hasPrefix("Ended a stream") {
+            break
+        }
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(.debug, "contacts", "No contacts file yet: starting empty"),
+            Written(.debug, "contacts", "Started a stream of updates: 1 open"),
+            Written(.debug, "contacts", "Ended a stream of updates: 0 open")
+        ])
+        expectNothingPersonal()
+    }
+
+    @Test func aStoreLogsTheRequestItTakesBackWithAContact() async throws {
+        let contacts = store(ada)
+        try await contacts.save(Contact(publicIdentity: bob.publicIdentity, dateAdded: clock.now))
+        // Asking a contact again makes a request, as when their acceptance of an earlier one never arrived.
+        _ = try await contacts.makeRequest(to: bob.publicIdentity)
+        try await contacts.remove(bob.fingerprint)
+
+        let category = "contacts"
+        #expect(sink.entries.map(Written.init).filter { $0.message.contains(token(bob)) } == [
+            Written(.info, category, "Saved the contact \(token(bob))"),
+            Written(.info, category, "Made a request to \(token(bob)), with an invite: false, in person: false"),
+            Written(.debug, category, "Taking back the request to \(token(bob)) with the contact"),
+            Written(.info, category, "Removed the contact \(token(bob))")
+        ])
+        expectNothingPersonal()
+    }
+
+    @Test func aStoreLogsAMessageItCantSeal() async throws {
+        let contacts = store(ada)
+        // A key of small order, which no public initialiser makes: sealing to it fails.
+        let smallOrder = PublicAgreementKey(try Curve25519.KeyAgreement.PublicKey(rawRepresentation: Data(count: 32)))
+        let unreachable = PublicIdentity(verifyingKey: dan.publicIdentity.verifyingKey, agreementKey: smallOrder)
+        await #expect(throws: IdentityError.sealingFailed) { try await contacts.makeRequest(to: unreachable) }
+
+        let id = redactor.redact(unreachable.fingerprint)
+        #expect(sink.entries.map(Written.init).filter { $0.level > .info } == [
+            Written(.error, "contacts", "Couldn't seal a message to \(id): IdentityError.sealingFailed")
+        ])
+        #expect(try await contacts.snapshot().requests.isEmpty)
+        expectNothingPersonal()
     }
 
     @Test func aStoreLogsTheRequestsItMakesAnswersAndTakesBack() async throws {
@@ -173,7 +233,7 @@ struct LogCoverageTests {
         #expect(sink.entries.map(Written.init) == [
             Written(.debug, "contacts", "No contacts file yet: starting empty"),
             Written(.info, "contacts", "Blocked \(token(bob))"),
-            Written(.error, "contacts", "Couldn't block \(token(cat)): the block list is full"),
+            Written(.warning, "contacts", "Couldn't block \(token(cat)): the block list is full"),
             Written(.warning, "contacts", "Didn't block your own identity"),
             Written(.warning, "contacts", "Didn't make a request to \(token(bob)): you blocked them"),
             Written(.debug, "contacts", "Unblocked nothing: \(token(cat)) isn't blocked"),
@@ -237,6 +297,15 @@ struct LogCoverageTests {
 // MARK: - Helpers
 
 extension LogCoverageTests {
+    /// A sink that passes each entry on to a stream as it's written.
+    struct StreamingLogSink: LogSink {
+        let continuation: AsyncStream<LogEntry>.Continuation
+
+        func record(_ entry: LogEntry) {
+            continuation.yield(entry)
+        }
+    }
+
     /// One entry as a test expects it.
     struct Written: Equatable, CustomStringConvertible {
         let level: LogLevel
