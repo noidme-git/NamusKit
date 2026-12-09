@@ -9,7 +9,8 @@ import Testing
 ///
 /// Each test sends to paths and queries that name "alice", with credentials and signatures that hold "s3cr3t", and
 /// checks that no message shows them. The tests drive the client and its middleware, routes and budget, so they sit
-/// with the organisms.
+/// with the organisms; those that drive the middleware on its own sit with the molecules. What no test can bring
+/// about is listed in ``LogCoverage/undriven``.
 @Suite(.tags(.networking), .timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -78,7 +79,11 @@ struct LogCoverageTests {
         let server = StubServer([.status(429, headers: ["Retry-After": "2"])], otherwise: .status(201))
         let budget = WriteBudget(burst: 5, refillPerSecond: 1, clock: clock, log: log)
         try await makeClient(server, writeBudget: budget, clock: clock, log: log).send(personal(.post))
-        expectEntry(.warning, "api", "POST was refused as one write too many: emptying the write budget")
+        expectEntry(
+            .warning,
+            "api",
+            "POST was refused as one write too many: emptying the write budget, and holding writes for 2.0 seconds"
+        )
         expectEntry(.notice, "api.write-budget", "Emptied the budget, and holding every write for 2.0 seconds")
         expectEntry(.warning, "api", "POST attempt 1 failed (APIError.unacceptableStatus 429); retrying in")
         expectEntry(.info, "api", "POST succeeded after 2 attempt(s)")
@@ -169,7 +174,11 @@ struct LogCoverageTests {
         let category = "api.authorization"
         expectEntry(.error, category, "Couldn't renew the credential, for 1 waiting request(s): TestFailure")
         expectEntry(.error, category, "Couldn't get a newer credential: TestFailure")
-        expectEntry(.debug, category, "The server refused the credential, and there's no way to renew it")
+        expectEntry(
+            .debug,
+            category,
+            "The server refused the credential, and there's no way to renew it: keeping the 401"
+        )
         expectEntry(.notice, category, "Renewing gave no credential: keeping the 401")
         expectEntry(.error, category, "Couldn't get the credential in use: TestFailure")
         expectEntry(.debug, category, "No credential in use: sending the request without one")
@@ -250,11 +259,21 @@ struct LogCoverageTests {
             newRequest: downgrade
         )
         #expect(followed == nil)
+        var nowhere = URLRequest(url: source)
+        nowhere.url = nil
+        let followedNowhere = await RedirectGuard(log: log).urlSession(
+            session,
+            task: session.dataTask(with: source),
+            willPerformHTTPRedirection: response,
+            newRequest: nowhere
+        )
+        #expect(followedNowhere == nil)
 
         let category = "api.redirects"
         expectEntry(.notice, category, "Followed a 302 redirect to another origin, leaving")
         expectEntry(.debug, category, "Followed a 302 redirect within its origin")
         expectEntry(.warning, category, "Didn't follow a 301 redirect from https to another scheme")
+        expectEntry(.warning, category, "Didn't follow a 301 redirect without a URL")
         expectNothingPersonal(server, elsewhere)
     }
 }
