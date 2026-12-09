@@ -75,9 +75,8 @@ extension LiveLocationModel {
             )))
         }
         if !starting.isEmpty {
-            log.info(
-                "Starting \(starting.count) shares for \(selectedDuration) at \(public: selectedPrecision.rawValue) precision"
-            )
+            let precision = selectedPrecision.rawValue
+            log.info("Starting \(starting.count) shares for \(selectedDuration) at \(public: precision) precision")
         }
         errors += await startAll(starting)
         if let first = errors.first {

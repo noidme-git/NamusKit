@@ -3,13 +3,14 @@ import NamusKitPlaces
 /// Sends live-location updates to the people they're for: the app's own way of reaching a chat or a person, such as
 /// its messaging.
 ///
-/// A ``LiveLocationModel`` runs one NamusKitPlaces `LocationShare` for each recipient, and hands every update of each to
-/// this delivery, one at a time and in order, with the share it belongs to. Updates carry where the person is: send
-/// them end-to-end encrypted, give each send a time limit of its own, and let it end early when its task is cancelled.
+/// A ``LiveLocationModel`` runs one NamusKitPlaces `LocationShare` for each recipient, and hands every update of each
+/// to this delivery, one at a time and in order, with the share it belongs to. Updates carry where the person is:
+/// send them end-to-end encrypted, give each send a time limit of its own, and let it end early when its task is
+/// cancelled.
 ///
 /// The share's identifier stays the same when the person extends a share, and its updates go on numbered after the
-/// ones before, with the later end date: the receiving side keeps showing one share, with more time. A new share to the
-/// same recipient has a new identifier and numbers its updates from zero.
+/// ones before, with the later end date: the receiving side keeps showing one share, with more time. A new share to
+/// the same recipient has a new identifier and numbers its updates from zero.
 ///
 /// ```swift
 /// struct ChatDelivery: LocationShareDelivery {

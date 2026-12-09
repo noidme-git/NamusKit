@@ -6,8 +6,8 @@ extension PermissionStatus {
     ///
     /// Access while in use or always is ``authorized``, unless the person turned Precise Location off, which is
     /// ``limited``: the app gets only an approximate location. Location Services turned off for the whole device is
-    /// ``denied``, as only the person can turn them on again, in Settings; a model's ``PlacesUIError/notAuthorized(_:)``
-    /// keeps the difference, for a screen that says which switch to turn.
+    /// ``denied``, as only the person can turn them on again, in Settings; a model's
+    /// ``PlacesUIError/notAuthorized(_:)`` keeps the difference, for a screen that says which switch to turn.
     public init(_ authorization: LocationAuthorization) {
         switch authorization.access {
         case .notDetermined: self = .notDetermined

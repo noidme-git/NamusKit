@@ -7,9 +7,9 @@ import Observation
 /// The model behind nearby channels: the geohash cells around the person for a radius, found from their location no
 /// more precisely than the cells need, and kept up to date as they move.
 ///
-/// - **Channels.** ``channels`` are the cell the person is in, first, and the eight around it, of the length whose cells
-///   are at least ``radius`` across, so together they hold everyone within the radius. Subscribe to all of them and
-///   post to ``currentChannel``. The whole block of nine is always given, never only the cells the radius touches,
+/// - **Channels.** ``channels`` are the cell the person is in, first, and the eight around it, of the length whose
+///   cells are at least ``radius`` across, so together they hold everyone within the radius. Subscribe to all of them
+///   and post to ``currentChannel``. The whole block of nine is always given, never only the cells the radius touches,
 ///   which would tell where in their cell the person is.
 /// - **As little location as it takes.** The model finds the location at the coarsest precision that still puts it in
 ///   the right cell: a district's for cells of 5 characters or fewer, a neighbourhood's for 6, exact only for smaller

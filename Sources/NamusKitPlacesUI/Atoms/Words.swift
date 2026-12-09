@@ -7,7 +7,11 @@ enum Words {
     // MARK: Sharing
 
     static var starting: Text {
-        Text("Starting live location…", bundle: #bundle, comment: "A live location share waiting for its first location.")
+        Text(
+            "Starting live location…",
+            bundle: #bundle,
+            comment: "A live location share waiting for its first location."
+        )
     }
 
     static var sharing: Text {
@@ -19,7 +23,7 @@ enum Words {
         Text(
             "\(left, format: .units(allowed: [.hours, .minutes], width: .abbreviated)) left",
             bundle: #bundle,
-            comment: "How long a live location share has left, rounded up to a minute. The argument is the time: 45 min."
+            comment: "How long a live location share has left, rounded up to a minute. The argument is: 45 min."
         )
     }
 
@@ -87,7 +91,7 @@ enum Words {
         return Text(
             "Within about \(size, format: .measurement(width: .abbreviated, usage: .road))",
             bundle: #bundle,
-            comment: "Under a coarse precision: how wide the area it narrows the person down to is. The argument is 1 km."
+            comment: "Under a coarse precision: how wide the area it narrows the person to. The argument is: 1 km."
         )
     }
 

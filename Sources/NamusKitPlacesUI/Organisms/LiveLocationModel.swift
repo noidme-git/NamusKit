@@ -25,7 +25,12 @@ import Observation
 /// screen is showing.
 ///
 /// ```swift
-/// let sharing = LiveLocationModel(source: SystemLocationSource(log: log), delivery: ChatDelivery(messenger), store: settings, log: log)
+/// let sharing = LiveLocationModel(
+///     source: SystemLocationSource(log: log),
+///     delivery: ChatDelivery(messenger: messenger),
+///     store: settings,
+///     log: log
+/// )
 /// await sharing.restore()
 ///
 /// sharing.toggleRecipient(chat.id)

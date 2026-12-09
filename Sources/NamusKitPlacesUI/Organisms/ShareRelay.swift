@@ -115,7 +115,8 @@ final class ShareRelay: LocationSender {
             log.debug("Update \(update.sequence) of share \(redacted: shareID) was cancelled on its way")
             throw CancellationError()
         } catch {
-            log.warning("Couldn't hand \(public: kind) update \(update.sequence) of share \(redacted: shareID) to the delivery: \(error)")
+            let sequence = update.sequence
+            log.warning("Couldn't hand \(public: kind) update \(sequence) of share \(redacted: shareID): \(error)")
             throw error
         }
         log.debug("Handed \(public: kind) update \(update.sequence) of share \(redacted: shareID) to the delivery")
