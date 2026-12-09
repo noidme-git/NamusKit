@@ -30,35 +30,6 @@
         }
       }
     },
-    "%@ left" : {
-      "comment" : "VoiceOver's reading of a countdown: the time left in words, such as 2 hours, 14 minutes left.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ left"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ बाकी"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ மீதமுள்ளது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@ మిగిలి ఉంది"
-          }
-        }
-      }
-    },
     "%@ off" : {
       "comment" : "A badge's discount, such as 50% off. The percent is already written as the language writes one.",
       "localizations" : {
@@ -320,31 +291,31 @@
         }
       }
     },
-    "Less than a minute left" : {
-      "comment" : "VoiceOver's reading of a countdown in its last minute.",
+    "Less than a minute" : {
+      "comment" : "VoiceOver's value for a countdown in its last minute, read after its name, Time left.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Less than a minute left"
+            "value" : "Less than a minute"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "एक मिनट से कम बाकी"
+            "value" : "एक मिनट से कम"
           }
         },
         "ta" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ஒரு நிமிடத்துக்கும் குறைவாக உள்ளது"
+            "value" : "ஒரு நிமிடத்துக்கும் குறைவு"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ఒక నిమిషం కంటే తక్కువ మిగిలి ఉంది"
+            "value" : "ఒక నిమిషం కంటే తక్కువ"
           }
         }
       }
@@ -490,6 +461,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "స్టాక్‌లో లేదు"
+          }
+        }
+      }
+    },
+    "Time left" : {
+      "comment" : "VoiceOver's name for a countdown; its value is the time left, such as 2 hours, 14 minutes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शेष समय"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மீதமுள்ள நேரம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మిగిలిన సమయం"
           }
         }
       }

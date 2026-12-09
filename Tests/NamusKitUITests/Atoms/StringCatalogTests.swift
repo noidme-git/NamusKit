@@ -9,8 +9,8 @@ struct StringCatalogTests {
     static let kitWords: Set<String> = [
         "Close", "More than %lld", "%lld+",
         // Text, prices and counts.
-        "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "%@ left",
-        "Less than a minute left", "In stock", "Only %lld left", "Out of stock", "Not available here"
+        "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
+        "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here"
     ]
 
     let catalog: StringCatalog

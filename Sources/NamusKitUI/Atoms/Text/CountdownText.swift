@@ -6,7 +6,9 @@ import SwiftUI
 ///
 /// The countdown shows only the end it's given: it never makes one up, never restarts, and never moves an end to
 /// hurry anyone. The system counts the seconds without drawing the view again; the view updates once a minute, for
-/// VoiceOver, which reads the time left in words, such as "2 hours, 14 minutes left", and at each change of phase.
+/// VoiceOver, and at each change of phase. VoiceOver calls it "Time left", and reads the time left in words as its
+/// value, such as "2 hours, 14 minutes", then the app's words for the end. A view around it can give it a label of
+/// its own, such as "Sale ends in", and keep the changing value.
 ///
 /// It writes to the log under "ui.countdown", at debug: its phase as it appears, and each change of phase, never its
 /// ticks or its end.
@@ -106,8 +108,18 @@ struct CountdownSchedule: TimelineSchedule {
     }
 }
 
-/// How a countdown reads to VoiceOver.
+/// How a countdown reads to VoiceOver: a label that stays, and the time left as its value.
 enum CountdownSpeech {
+    /// What VoiceOver hears as a countdown's value at one moment.
+    enum Value: Hashable {
+        /// This much time left, rounded down to the minute.
+        case timeLeft(Duration)
+        /// Some time left, but less than a minute.
+        case underAMinute
+        /// No time left.
+        case ended
+    }
+
     /// The style the time left is read in: "2 hours, 14 minutes", rounded down to the minute.
     static let style = Duration.UnitsFormatStyle(
         allowedUnits: [.days, .hours, .minutes],
@@ -116,10 +128,37 @@ enum CountdownSpeech {
         fractionalPart: .hide(rounded: .down)
     )
 
-    /// The time left at `now` to `end`, rounded down to the minute, or nil when it's less than a minute.
-    static func minutesLeft(now: Date, end: Date) -> Duration? {
-        let minutes = (end.timeIntervalSince(now) / 60).rounded(.down)
-        return minutes >= 1 ? .seconds(minutes * 60) : nil
+    /// The value at `now` of a countdown to `end`.
+    static func value(now: Date, end: Date) -> Value {
+        let left = end.timeIntervalSince(now)
+        guard left > 0 else { return .ended }
+        let minutes = (left / 60).rounded(.down)
+        return minutes >= 1 ? .timeLeft(.seconds(minutes * 60)) : .underAMinute
+    }
+
+    /// "Time left": what VoiceOver calls a countdown in every phase.
+    static var label: Text {
+        Text(
+            "Time left",
+            bundle: #bundle,
+            comment: "VoiceOver's name for a countdown; its value is the time left, such as 2 hours, 14 minutes."
+        )
+    }
+
+    /// "2 hours, 14 minutes", "Less than a minute", or `endedText`: the value VoiceOver reads.
+    static func spoken(_ value: Value, endedText: Text) -> Text {
+        switch value {
+        case .timeLeft(let left):
+            Text(left, format: style)
+        case .underAMinute:
+            Text(
+                "Less than a minute",
+                bundle: #bundle,
+                comment: "VoiceOver's value for a countdown in its last minute, read after its name, Time left."
+            )
+        case .ended:
+            endedText
+        }
     }
 }
 
@@ -141,10 +180,11 @@ private struct CountdownFace: View {
             } else {
                 Text(timerInterval: min(now, end)...end, countsDown: true)
                     .monospacedDigit()
-                    .accessibilityLabel(Self.spokenTimeLeft(now: now, end: end))
-                    .accessibilityAddTraits(.updatesFrequently)
             }
         }
+        .accessibilityLabel(CountdownSpeech.label)
+        .accessibilityValue(CountdownSpeech.spoken(CountdownSpeech.value(now: now, end: end), endedText: endedText))
+        .accessibilityAddTraits(phase == .ended ? [] : .updatesFrequently)
         .foregroundStyle(phase.color(in: theme.palette))
         .textRole(.emphasis)
         .animation(theme.motion.animation(.standard), value: phase)
@@ -154,22 +194,6 @@ private struct CountdownFace: View {
         .onChange(of: phase) { _, phase in
             CountdownEvents(log: log).changed(to: phase)
         }
-    }
-
-    /// "2 hours, 14 minutes left", or "Less than a minute left".
-    private static func spokenTimeLeft(now: Date, end: Date) -> Text {
-        guard let left = CountdownSpeech.minutesLeft(now: now, end: end) else {
-            return Text(
-                "Less than a minute left",
-                bundle: #bundle,
-                comment: "VoiceOver's reading of a countdown in its last minute."
-            )
-        }
-        return Text(
-            "\(left, format: CountdownSpeech.style) left",
-            bundle: #bundle,
-            comment: "VoiceOver's reading of a countdown: the time left in words, such as 2 hours, 14 minutes left."
-        )
     }
 }
 

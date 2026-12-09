@@ -62,16 +62,28 @@ struct CountdownTextTests {
         #expect(Array(CountdownSchedule(end: Self.end).entries(from: Self.end, mode: .normal)) == [Self.end])
     }
 
-    @Test("VoiceOver hears the time left rounded down to the minute, and nothing under a minute", arguments: [
-        (8_130.0, Duration.seconds(8_100) as Duration?),
-        (60, .seconds(60)),
-        (119, .seconds(60)),
-        (59, nil),
-        (0, nil),
-        (-30, nil)
+    /// The value changes while the label, "Time left", stays: a view around the countdown can label it in its own
+    /// words, such as "Sale ends in", and VoiceOver still reads the time left.
+    @Test("VoiceOver's value is the time left rounded down to the minute, under a minute, or ended", arguments: [
+        (8_130.0, CountdownSpeech.Value.timeLeft(.seconds(8_100))),
+        (60, .timeLeft(.seconds(60))),
+        (119, .timeLeft(.seconds(60))),
+        (59, .underAMinute),
+        (1, .underAMinute),
+        (0, .ended),
+        (-30, .ended)
     ])
-    func minutesLeft(secondsLeft: TimeInterval, spoken: Duration?) {
-        #expect(CountdownSpeech.minutesLeft(now: Self.end.addingTimeInterval(-secondsLeft), end: Self.end) == spoken)
+    func spokenValue(secondsLeft: TimeInterval, value: CountdownSpeech.Value) {
+        #expect(CountdownSpeech.value(now: Self.end.addingTimeInterval(-secondsLeft), end: Self.end) == value)
+    }
+
+    @Test("VoiceOver's value says the countdown ended exactly when its phase does", arguments: [
+        3_601.0, 3_600, 61, 59, 1, 0, -1
+    ])
+    func valueFollowsPhase(secondsLeft: TimeInterval) {
+        let now = Self.end.addingTimeInterval(-secondsLeft)
+        let isEnded = CountdownSpeech.value(now: now, end: Self.end) == .ended
+        #expect(isEnded == (CountdownPhase(now: now, end: Self.end) == .ended))
     }
 
     @Test("VoiceOver hears the time left in words, in at most two units", arguments: [
