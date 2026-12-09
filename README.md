@@ -132,6 +132,13 @@ Kits ready on `main`:
   and shows who's typing, timed out on an injected clock. Policies say when messages run together and which actions a
   message allows; the app hands over names and media descriptions through directories, and the log carries only
   redacted identifiers.
+- **NamusKitChatsUI** (Screens): the model behind an inbox, drawing nothing itself: it lists the conversations the
+  Messaging kit's store holds as rows (the name from the contacts or the group, the last message in a few words, its
+  time, ticks, unread count and the person's marks), follows the stores as messages arrive and names change, filters
+  by unread, groups, contacts, folders, the archive and requests, and pins, mutes, archives, marks read or unread and
+  removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
+  which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
+  the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
