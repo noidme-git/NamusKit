@@ -117,7 +117,7 @@ for the kit's kinds, such as "Photo verified", and its hint, "Shows what was che
 placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progress ring that can't say how far it's
 gone, "In progress", what it hears of a segmented ring, such as "3 new" or "All seen", the actions offered in place of
 gestures: "Move to top left" and the other corners, and "Copy" on a QR code, the hint on a control people press and
-hold, "Actions available", and the other name Voice Control answers to for a banner's close button, "Dismiss". A word
+hold, "Choose it from the actions; a double tap does nothing", and the other name Voice Control answers to for a banner's close button, "Dismiss". A word
 that holds a count has a form for one and a form for several in each language. To add a language, add it to every word
 in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages, and the
 release gate (CONTRIBUTING.md) that a speaker has reviewed each one.
@@ -299,6 +299,9 @@ ends with what it's made of and what uses it.
 
 - ``ListRow``
 - ``Banner``
+- ``BannerAnnouncement``
 - ``SwiftUI/View/bannerAnnounces(_:)``
 - ``EmptyState``
 - ``QRCodeImage``
+- ``QRCodeCopy``
+- ``SwiftUI/View/qrCodeCopyable(_:)``
