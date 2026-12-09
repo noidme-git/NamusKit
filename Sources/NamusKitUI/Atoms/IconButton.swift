@@ -242,9 +242,13 @@ enum IconButtonMetrics {
         growth.scaled(diameter, textScale: textScale)
     }
 
-    /// The symbol's size inside a button `diameter` wide.
+    /// The symbol's size as a share of the button's width: a little under half, so the symbol has room around it on
+    /// every surface, as the system's icon buttons do.
+    static let symbolScale: CGFloat = 0.45
+
+    /// The symbol's size inside a button `diameter` wide: ``symbolScale`` of it, in whole points.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
-        (diameter * 0.45).rounded()
+        (diameter * symbolScale).rounded()
     }
 }
 

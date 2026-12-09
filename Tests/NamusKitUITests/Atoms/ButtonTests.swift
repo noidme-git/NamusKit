@@ -168,9 +168,10 @@ struct IconButtonTests {
         }
     }
 
-    @Test("The symbol fills a little under half the button", arguments: [24, 36, 44, 88] as [CGFloat])
+    @Test("The symbol fills a little under half the button, in whole points", arguments: [24, 36, 44, 88] as [CGFloat])
     func symbolSize(diameter: CGFloat) {
         let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
+        #expect(size == (diameter * IconButtonMetrics.symbolScale).rounded())
         #expect(size > diameter * 0.4)
         #expect(size < diameter * 0.5)
     }
