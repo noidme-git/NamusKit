@@ -41,7 +41,9 @@ public final class MuteList: Sendable {
     ///   - directory: The directory in `store` the list keeps its files in, which nothing else may use.
     ///   - policy: What a mute does to a notification in a muted thread; ``MutePolicy/standard`` by default.
     ///   - now: The clock that says whether a mute has ended.
-    ///   - log: Where the list notes what it does, with thread identifiers redacted.
+    ///   - log: Where the list notes what it does, under the "notifications.mutes" category: threads muted and
+    ///     unmuted, mutes that ended, the effect of a mute on a notification, and mutes it couldn't read or save.
+    ///     Thread identifiers are redacted.
     public init(
         store: any FileStore,
         directory: String = "notification-mutes",
@@ -50,7 +52,7 @@ public final class MuteList: Sendable {
         log: Log = .disabled
     ) {
         var log = log
-        log.category = "notification-mutes"
+        log.category = "notifications.mutes"
         self.policy = policy
         self.store = store
         self.directory = directory
@@ -63,20 +65,36 @@ public final class MuteList: Sendable {
     ///
     /// - Throws: What the store throws when it can't save the mute, such as when the disk is full.
     public func mute(_ thread: String, until end: Date = .distantFuture) throws {
-        guard end > now() else {
+        let date = now()
+        guard end > date else {
+            log.debug("Unmuting \(redacted: thread) in place of muting it: the end has passed")
             try unmute(thread)
             return
         }
-        try store.save(Self.encode(end), to: path(for: thread))
-        log.debug("Muted \(redacted: thread)")
+        do {
+            try store.save(Self.encode(end), to: path(for: thread))
+        } catch {
+            log.error("Couldn't mute \(redacted: thread): \(error)")
+            throw error
+        }
+        if end == .distantFuture {
+            log.info("Muted \(redacted: thread) until it's unmuted")
+        } else {
+            log.info("Muted \(redacted: thread) for \(Duration.seconds(end.timeIntervalSince(date)))")
+        }
     }
 
     /// Unmutes `thread`. Does nothing when it isn't muted.
     ///
     /// - Throws: What the store throws when it can't remove the mute.
     public func unmute(_ thread: String) throws {
-        try store.remove(path(for: thread))
-        log.debug("Unmuted \(redacted: thread)")
+        do {
+            try store.remove(path(for: thread))
+        } catch {
+            log.error("Couldn't unmute \(redacted: thread): \(error)")
+            throw error
+        }
+        log.info("Unmuted \(redacted: thread)")
     }
 
     /// Whether `thread` is muted now. A thread whose mute can't be read now, such as before the device's first
@@ -93,7 +111,12 @@ public final class MuteList: Sendable {
         guard end <= now() else { return end }
         // Ended: tidy its own file away, unless it was muted again meanwhile.
         if let current = loadEnd(path), current <= now() {
-            try? store.remove(path)
+            do {
+                try store.remove(path)
+                log.debug("Tidied away the ended mute on \(redacted: thread)")
+            } catch {
+                log.warning("Couldn't tidy away the ended mute on \(redacted: thread): \(error)")
+            }
         }
         return nil
     }
@@ -111,7 +134,12 @@ public final class MuteList: Sendable {
     ///
     /// - Throws: What the store throws when it can't remove the list's directory; some threads may stay muted.
     public func removeAll() throws {
-        try store.remove(directory)
+        do {
+            try store.remove(directory)
+        } catch {
+            log.error("Couldn't unmute every thread: \(error)")
+            throw error
+        }
         log.info("Unmuted every thread")
     }
 
@@ -128,7 +156,9 @@ public final class MuteList: Sendable {
     /// The mute on `content`'s thread now, if there's one: what it does to the content, and when it ends.
     func activeMute(on content: NotificationContent) -> (effect: MutePolicy.Effect, end: Date)? {
         guard let thread = content.threadIdentifier, let end = muteEnd(for: thread) else { return nil }
-        return (policy.effect(on: content), end)
+        let effect = policy.effect(on: content)
+        log.debug("The mute on \(redacted: thread) decides: \(public: String(describing: effect))")
+        return (effect, end)
     }
 
     private func loadEnd(_ path: String) -> Date? {
@@ -136,10 +166,15 @@ public final class MuteList: Sendable {
         do {
             data = try store.load(path)
         } catch {
-            log.warning("Couldn't read a mute: \(error)")
+            log.warning("Couldn't read a mute, so its thread counts as not muted: \(error)")
             return nil
         }
-        return data.flatMap(Self.decode)
+        guard let data else { return nil }
+        guard let end = Self.decode(data) else {
+            log.warning("Couldn't decode a mute, so its thread counts as not muted")
+            return nil
+        }
+        return end
     }
 
     // MARK: Saving

@@ -172,6 +172,9 @@ final class EventChannel: Sendable {
 /// event, the loop ending, and the time limit.
 final class EventHandling: Sendable {
     private struct State {
+        /// Whether a call to ``finish(onClaim:)`` has taken the finish: any later one does nothing.
+        var isClaimed = false
+        /// Whether the claiming call is done, so waiters return.
         var isFinished = false
         var waiters: [CheckedContinuation<Void, Never>] = []
     }
@@ -180,16 +183,23 @@ final class EventHandling: Sendable {
 
     /// Marks the event handled and wakes whoever waits for it.
     ///
+    /// - Parameter onClaim: Runs only when this call is the one that finishes it, before anyone waiting wakes, so what
+    ///   it notes about why is written before the system hears.
     /// - Returns: Whether this call finished it: false when it was finished already.
     @discardableResult
-    func finish() -> Bool {
-        let waiters = state.withLock { state -> [CheckedContinuation<Void, Never>]? in
-            guard !state.isFinished else { return nil }
+    func finish(onClaim: () -> Void = {}) -> Bool {
+        let isClaimed = state.withLock { state in
+            guard !state.isClaimed else { return false }
+            state.isClaimed = true
+            return true
+        }
+        guard isClaimed else { return false }
+        onClaim()
+        let waiters = state.withLock { state in
             state.isFinished = true
             defer { state.waiters = [] }
             return state.waiters
         }
-        guard let waiters else { return false }
         for waiter in waiters {
             waiter.resume()
         }

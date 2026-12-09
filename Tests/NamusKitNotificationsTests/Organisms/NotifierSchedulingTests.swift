@@ -222,25 +222,4 @@ struct NotifierSchedulingTests {
         #expect(try await notifier.schedule(.message("Next"), id: "m2") == .scheduled)
         #expect(scheduler.delivered.map(\.id) == ["m2"])
     }
-
-    // MARK: Logs
-
-    @Test func logsCarryNoIdentifiersOrText() async throws {
-        let sink = InMemoryLogSink()
-        let log = Log(category: "notifications", sink: sink, minimumLevel: .debug, redactor: Redactor())
-        let scheduler = makeScheduler()
-        let mutes = MuteList(store: InMemoryFileStore(), now: date.clock, log: log)
-        let notifier = Notifier(scheduler: scheduler, mutes: mutes, now: date.clock, log: log)
-        try mutes.mute("chat-9")
-
-        try await notifier.schedule(.message("Secret plans"), id: "message-4242")
-        try await notifier.schedule(.message("Muted plans", thread: "chat-9"), id: "message-4343")
-        await notifier.removeDelivered(inThread: "chat-7")
-
-        let text = sink.entries.map(\.message).joined(separator: "\n")
-        #expect(!sink.entries.isEmpty)
-        for secret in ["Secret plans", "Muted plans", "Sam", "message-4242", "message-4343", "chat-7", "chat-9"] {
-            #expect(!text.contains(secret))
-        }
-    }
 }

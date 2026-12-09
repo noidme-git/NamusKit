@@ -53,7 +53,9 @@ public final class PushContentRewriter: Sendable {
     ///
     /// - Parameters:
     ///   - mutes: The threads the person has muted, and what a mute does to their pushes; nil for none.
-    ///   - log: Where the rewriter notes failures and timeouts, never any text from a push.
+    ///   - log: Where the rewriter notes each push it changes and how it was shown, under the
+    ///     "notifications.push-content" category: changed, as it came, quietly for a mute, after a failure, or when
+    ///     time ran out. Push identifiers are redacted, and no text from a push is ever written.
     ///   - rewrite: Your change to a push: given the push as it came, it returns the content to show instead, or nil
     ///     to show it as it came.
     public init(
@@ -62,7 +64,7 @@ public final class PushContentRewriter: Sendable {
         rewrite: @escaping @Sendable (_ push: NotificationRequest) async throws -> NotificationContent?
     ) {
         var log = log
-        log.category = "push-content"
+        log.category = "notifications.push-content"
         self.rewriting = rewrite
         self.mutes = mutes
         self.log = log
@@ -84,8 +86,10 @@ public final class PushContentRewriter: Sendable {
         for session in expiring {
             session.expire()
         }
-        if !expiring.isEmpty {
-            log.notice("Showed \(expiring.count) pushes as they came: the time to change them ran out")
+        if expiring.isEmpty {
+            log.debug("The time to change pushes ran out with none being changed")
+        } else {
+            log.notice("Showed \(expiring.count) push(es) as they came: the time to change them ran out")
         }
     }
 
@@ -96,11 +100,14 @@ public final class PushContentRewriter: Sendable {
         contentHandler: @escaping (UNNotificationContent) -> Void
     ) -> Task<Void, Never> {
         let push = NotificationRequest(id: request.identifier, content: NotificationContent(request.content))
+        log.info("Changing push \(redacted: push.id)")
         let session = Session(
+            id: push.id,
             original: SystemObject(request.content),
             snapshot: push.content,
             handler: SystemCallback(contentHandler),
-            mutes: mutes
+            mutes: mutes,
+            log: log
         )
         let number = state.withLock { state in
             defer { state.nextSession += 1 }
@@ -112,7 +119,7 @@ public final class PushContentRewriter: Sendable {
             do {
                 changed = try await rewriting(push)
             } catch {
-                log.warning("Showed a push as it came: changing it failed with \(error)")
+                log.warning("Showing push \(redacted: push.id) as it came: changing it failed with \(error)")
                 changed = nil
             }
             session.finish(with: changed)
@@ -126,22 +133,28 @@ public final class PushContentRewriter: Sendable {
 /// One push being changed: it hands the system the result once, whichever comes first of the change and the time
 /// running out.
 private final class Session: Sendable {
+    private let id: String
     private let original: SystemObject<UNNotificationContent>
     private let snapshot: NotificationContent
     private let handler: Mutex<SystemCallback<UNNotificationContent>?>
     private let task = Mutex<Task<Void, Never>?>(nil)
     private let mutes: MuteList?
+    private let log: Log
 
     init(
+        id: String,
         original: SystemObject<UNNotificationContent>,
         snapshot: NotificationContent,
         handler: SystemCallback<UNNotificationContent>,
-        mutes: MuteList?
+        mutes: MuteList?,
+        log: Log
     ) {
+        self.id = id
         self.original = original
         self.snapshot = snapshot
         self.handler = Mutex(handler)
         self.mutes = mutes
+        self.log = log
     }
 
     func setTask(_ task: Task<Void, Never>) {
@@ -169,13 +182,16 @@ private final class Session: Sendable {
         var shown = shown
         if let mutes, mutes.effect(on: shown) != .deliver {
             // Quiet, or held back: an extension can't hold a push back, so it arrives quietly.
+            log.debug("Showing push \(redacted: id) quietly: its thread is muted")
             shown = shown.quieted
         }
         guard shown != snapshot,
               let content = original.object.mutableCopy() as? UNMutableNotificationContent else {
+            log.debug("Showed push \(redacted: id) as it came")
             return original.object
         }
         content.apply(shown, changedFrom: snapshot)
+        log.debug("Showed push \(redacted: id) changed")
         return content
     }
 }

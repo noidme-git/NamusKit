@@ -151,7 +151,8 @@ struct SearchIndexFileTests {
             try execute("DROP TABLE terms; PRAGMA user_version = \(version)", onFileAt: url)
 
             let sink = InMemoryLogSink()
-            let index = SearchIndex(storage: storage, log: Log(category: "search", sink: sink, now: { start }))
+            let log = Log(category: "search", sink: sink, minimumLevel: .notice, now: { start })
+            let index = SearchIndex(storage: storage, log: log)
             #expect(try await index.ids(for: "gate") == ["a"])
             #expect(try await index.count() == 2)
             #expect(try integers("PRAGMA user_version", onFileAt: url) == [Int64(IndexSchema.version)])
@@ -169,7 +170,7 @@ struct SearchIndexFileTests {
             try execute("UPDATE index_info SET value = 'older keys' WHERE name = 'keys'", onFileAt: url)
 
             let sink = InMemoryLogSink()
-            let log = Log(category: "search", sink: sink, now: { start })
+            let log = Log(category: "search", sink: sink, minimumLevel: .notice, now: { start })
             #expect(try await SearchIndex(storage: storage, log: log).ids(for: "gate") == ["a"])
             #expect(try await SearchIndex(storage: storage, log: log).count() == 2)
             #expect(sink.entries.map(\.level) == [.notice])
@@ -209,13 +210,9 @@ struct SearchIndexFileTests {
     @Test func aDamagedFileIsReplacedWithAnEmptyIndex() async throws {
         try await withStore { store in
             try store.save(Data(repeating: 0x41, count: 4_096), to: "index.sqlite")
-            let sink = InMemoryLogSink()
-            let index = SearchIndex(
-                storage: .file(path: "index.sqlite", files: store),
-                log: Log(category: "search", sink: sink, now: { start })
-            )
+            // What the index logs about the damaged file is LogCoverageTests' to check.
+            let index = SearchIndex(storage: .file(path: "index.sqlite", files: store))
             await #expect(throws: SearchError.unreadableIndex) { try await index.results(for: "gate") }
-            #expect(sink.entries.map(\.level) == [.warning])
             #expect(try await index.count() == 0)
             try await index.save(message("a", "the gate"))
             #expect(try await index.ids(for: "gate") == ["a"])

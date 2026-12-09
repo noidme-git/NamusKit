@@ -234,7 +234,7 @@ struct PushContentRewriterTests {
 }
 
 /// What a rewriter handed the system, as the system's content handler receives it.
-private final class HandedContent: Sendable {
+final class HandedContent: Sendable {
     private let contents = Mutex<[SystemObject<UNNotificationContent>]>([])
 
     /// The content handler to give the rewriter.
