@@ -59,7 +59,7 @@ extension LocationShare {
         log.notice("Location permission changed to \(public: permission.logName)")
         guard !permission.allowsUpdates else { return }
         switch state {
-        case .starting: failStart(.notPermitted(permission.access))
+        case .starting: failStart(.notPermitted(permission.access), endingAs: .permissionRevoked)
         case .sharing: await end(.permissionRevoked)
         case .ready, .ended: break
         }
@@ -77,7 +77,7 @@ extension LocationShare {
         isSendingFirst = false
         guard state == .starting else { return }
         guard sent else {
-            failStart(.sendFailed)
+            failStart(.sendFailed, endingAs: .stopped)
             return
         }
         firstLocationTimer?.cancel()

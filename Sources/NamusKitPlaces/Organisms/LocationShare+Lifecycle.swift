@@ -11,17 +11,22 @@ extension LocationShare {
 
     /// Stops everything, and sends the end.
     func finish(_ reason: EndReason) async {
+        _ = await close(reason).value
+    }
+
+    /// Stops everything, and hands the end to the sender after every update before it.
+    func close(_ reason: EndReason) -> Task<Bool, Never> {
         tearDown()
         setState(.ended(reason))
         log.info("Ended the share: \(public: reason.rawValue); the end is update \(nextSequence)")
-        _ = await send(.ended(reason), kind: "end", failureLevel: .error).value
+        return send(.ended(reason), kind: "end", failureLevel: .error)
     }
 
     func sourceEnded() async {
         switch state {
         case .starting:
             log.warning("The system stopped giving locations before the share started")
-            failStart(.locationUnavailable)
+            failStart(.locationUnavailable, endingAs: .locationUnavailable)
         case .sharing:
             log.warning("The system stopped giving locations")
             await end(.locationUnavailable)
@@ -33,20 +38,27 @@ extension LocationShare {
     func firstLocationTimedOut() {
         guard state == .starting, !isSendingFirst else { return }
         log.error("Couldn't start the share: no recent location within \(policy.firstLocationTimeout)")
-        failStart(.locationUnavailable)
+        failStart(.locationUnavailable, endingAs: .locationUnavailable)
     }
 
+    /// When the starting task is cancelled. A first update already on its way is let finish.
     func cancelStart() {
-        guard state == .starting else { return }
+        guard state == .starting, !isSendingFirst else { return }
         log.info("The start was cancelled")
-        failStart(.cancelled)
+        failStart(.cancelled, endingAs: .stopped)
     }
 
-    /// Puts a share that's starting back to ready, and tells its start why.
-    func failStart(_ error: PlacesError) {
+    /// Tells a share's start why it failed. Before the first update goes, the share is ready to start again; once
+    /// it's on its way, the other side has the share, so the share ends, as `reason` says, with an end after it.
+    func failStart(_ error: PlacesError, endingAs reason: EndReason) {
         guard state == .starting else { return }
-        tearDown()
-        setState(.ready)
+        if isSendingFirst {
+            log.notice("The share's start failed with its first update on its way: ending it")
+            _ = close(reason)
+        } else {
+            tearDown()
+            setState(.ready)
+        }
         finishStart(.failure(error))
     }
 

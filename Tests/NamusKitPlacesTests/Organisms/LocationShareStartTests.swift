@@ -151,6 +151,64 @@ struct LocationShareStartTests {
         #expect(harness.sender.updates.isEmpty)
     }
 
+    @Test("Stopping while the first update is on its way ends the share with an end after it")
+    func stopWhileTheFirstUpdateGoes() async throws {
+        let gated = GatedShare()
+        let (share, source, sender) = (gated.share, gated.source, gated.sender)
+        source.report(location(Places.station, at: testStartDate))
+        let starting = Task { try await share.start() }
+        await sender.waitForStarts(count: 1)
+        let stopping = Task { await share.stop() }
+
+        await #expect(throws: PlacesError.cancelled) { try await starting.value }
+        #expect(await share.state == .ended(.stopped))
+        #expect(sender.started == [0])
+        sender.releaseOne()
+        await sender.waitForStarts(count: 2)
+        #expect(sender.started == [0, 1])
+        sender.releaseOne()
+        await stopping.value
+        #expect(sender.finished == [0, 1])
+    }
+
+    @Test("Cancelling the starting task while the first update is on its way lets it finish, and the share is on")
+    func cancelWhileTheFirstUpdateGoes() async throws {
+        let gated = GatedShare()
+        let (share, source, sender) = (gated.share, gated.source, gated.sender)
+        source.report(location(Places.station, at: testStartDate))
+        let starting = Task { try await share.start() }
+        await sender.waitForStarts(count: 1)
+        starting.cancel()
+        sender.releaseOne()
+
+        try await starting.value
+        #expect(await share.state == .sharing)
+        let stopping = Task { await share.stop() }
+        await sender.waitForStarts(count: 2)
+        sender.releaseOne()
+        await stopping.value
+        #expect(sender.finished == [0, 1])
+    }
+
+    /// A share whose sender holds each update until the test lets it go.
+    struct GatedShare {
+        let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+        let sender = GatedSender()
+        let share: LocationShare
+
+        init() {
+            let clock = ManualClock(startDate: testStartDate)
+            share = LocationShare(
+                duration: .seconds(3_600),
+                precision: .exact,
+                source: source,
+                sender: sender,
+                clock: clock,
+                now: { clock.date }
+            )
+        }
+    }
+
     @Test("Stopping a share that never started ends it")
     func stopBeforeStart() async {
         let harness = ShareHarness()

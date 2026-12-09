@@ -7,8 +7,8 @@ import Foundation
 enum Places {
     /// A railway station in London.
     static let station = coordinate(51.5308, -0.1238)
-    /// A square in Bengaluru.
-    static let square = coordinate(12.9716, 77.5946)
+    /// A harbour landmark in Sydney, south of the equator and east of the prime meridian.
+    static let square = coordinate(-33.8568, 151.2153)
     /// A point in the ocean on the equator and the prime meridian.
     static let nullIsland = coordinate(0, 0)
     /// The well-known example of the geohash "u4pruydqqvj".

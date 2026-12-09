@@ -175,7 +175,10 @@ public actor LocationShare {
     ///
     /// When the app hasn't asked yet, it asks the person for while-in-use access first. Then it waits, up to the
     /// policy's ``Policy/firstLocationTimeout``, for a recent location, and hands it to the sender. A start that throws
-    /// sends nothing and leaves the share ``State/ready``, to start again; one stopped meanwhile leaves it ended.
+    /// before handing over its first update leaves the share ``State/ready``, to start again; one stopped meanwhile
+    /// leaves it ended. Once the first update is with the sender, the other side has the share: stopping it then, or
+    /// the person taking permission away, ends it with an end update after the first, and cancelling the task lets the
+    /// first update finish.
     ///
     /// - Throws: ``PlacesError/alreadyStarted`` when the share has started before; ``PlacesError/notPermitted(_:)``
     ///   when the person doesn't let the app have their location; ``PlacesError/locationUnavailable`` when no recent
@@ -221,6 +224,11 @@ public actor LocationShare {
         case .ready:
             log.info("Stopped a share that hadn't started")
             setState(.ended(.stopped))
+        case .starting where isSendingFirst:
+            log.info("Stopped the share while its first update was on its way")
+            let end = close(.stopped)
+            finishStart(.failure(.cancelled))
+            _ = await end.value
         case .starting:
             log.info("Stopped the share while it was starting")
             tearDown()
