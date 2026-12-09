@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// The amount is formatted, never worked out: the view shows the ``Price`` it's given, grouped and with the currency
 /// symbol of the environment's locale, so ₹100000 reads "₹1,00,000" in India. A whole amount shows no minor units
-/// (₹499, $5) and any other shows them all (₹499.50), so a price is never rounded. VoiceOver reads the currency's
-/// full name, such as "499 Indian rupees". The view only draws, and writes nothing to the log.
+/// (₹499, $5); any other shows the currency's minor units (₹499.50) and every further digit it has (₹0.995, as a
+/// unit price can be), so a price is never rounded. VoiceOver reads the currency's full name, such as
+/// "499 Indian rupees". The view only draws, and writes nothing to the log.
 ///
 /// ```swift
 /// PriceText(product.price)
@@ -101,10 +102,13 @@ public struct PriceText: View {
 /// How the kit writes an amount of money: the one owner of the rule, for every view that shows a ``Price``.
 enum PriceFormat {
     /// The style an amount is shown in: the currency's symbol, grouped as the locale groups numbers, with no minor
-    /// units for a whole amount and all of them otherwise. SwiftUI gives it the environment's locale.
+    /// units for a whole amount, and otherwise the currency's minor units and as many more digits as the amount has,
+    /// so it's never rounded. SwiftUI gives it the environment's locale.
     static func shownStyle(for price: Price) -> Decimal.FormatStyle.Currency {
         let style = Decimal.FormatStyle.Currency(code: price.currencyCode)
-        return isWhole(price.amount) ? style.precision(.fractionLength(0)) : style
+        let digits = fractionDigits(of: price.amount)
+        guard digits > 0 else { return style.precision(.fractionLength(0)) }
+        return digits > minorUnits(of: price.currencyCode) ? style.precision(.fractionLength(digits)) : style
     }
 
     /// The style VoiceOver reads an amount in: the same digits, with the currency's full name, such as
@@ -118,12 +122,26 @@ enum PriceFormat {
         price.amount == 0
     }
 
-    /// Whether `amount` has no fractional part.
-    static func isWhole(_ amount: Decimal) -> Bool {
+    /// How many digits after the decimal point `amount` needs to be written exactly: none for a whole amount, 1 for
+    /// 499.50, 3 for 0.995.
+    static func fractionDigits(of amount: Decimal) -> Int {
         var exact = amount
-        var whole = Decimal()
-        NSDecimalRound(&whole, &exact, 0, .down)
-        return whole == amount
+        var rounded = Decimal()
+        for digits in 0..<max(-amount.exponent, 0) {
+            NSDecimalRound(&rounded, &exact, digits, .plain)
+            if rounded == amount { return digits }
+        }
+        return max(-amount.exponent, 0)
+    }
+
+    /// The digits after the decimal point the currency's amounts are written with, from the system's currency data:
+    /// 2 for the rupee and the dollar, 0 for the yen, 3 for the Kuwaiti dinar.
+    static func minorUnits(of currencyCode: String) -> Int {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en")
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currencyCode
+        return formatter.maximumFractionDigits
     }
 
     /// "Free", for an amount of zero.
