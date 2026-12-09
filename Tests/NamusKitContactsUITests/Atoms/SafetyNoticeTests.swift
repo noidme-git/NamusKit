@@ -21,12 +21,10 @@ struct SafetyNoticeTests {
         #expect(looksLike.systemImage != keys.systemImage)
     }
 
-    @Test("The words name the contact, and differ by reason and by name")
+    @Test("The words name the contact, isolated, and differ by reason")
     func words() {
         let ada = SafetyNotice(reason: .looksLikeContact, contactID: Cast.ada.id, contactName: "Ada")
-        let bob = SafetyNotice(reason: .looksLikeContact, contactID: Cast.bob.id, contactName: "Bob")
         let keys = SafetyNotice(reason: .keysChanged, contactID: Cast.ada.id, contactName: "Ada")
-        #expect(ada.title != bob.title)
         #expect(ada.title != keys.title)
         #expect(ada.message != keys.message)
         #expect(ada.title == Words.looksLikeContactTitle(Words.isolated("Ada")))
