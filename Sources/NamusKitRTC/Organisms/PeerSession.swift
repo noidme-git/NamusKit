@@ -78,6 +78,8 @@ public actor PeerSession {
     /// The most candidates taken from the other side in one ICE generation, and the most kept waiting for a
     /// description.
     public static let maximumRemoteCandidates = 64
+    /// The most replaced ICE generations of the other side's whose late candidates a session knows to drop.
+    static let maximumRetiredGenerations = 16
 
     /// The session's identifier, written redacted in its logs.
     public nonisolated let id: UUID
@@ -140,6 +142,9 @@ public actor PeerSession {
     /// The username fragment of the other side's present ICE generation, from its description.
     var remoteUsernameFragment: String?
     var heldOffer: SessionDescription?
+    /// The username fragments of the other side's last generations an ICE restart replaced, oldest first: their late
+    /// candidates are dropped rather than kept.
+    var retiredRemoteFragments: [String] = []
     /// Remote candidates waiting for a description: the first, or their generation's.
     var pendingRemoteCandidates: [ICECandidate] = []
     /// The remote candidates taken in the present generation, by key.

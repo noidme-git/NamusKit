@@ -114,9 +114,13 @@ extension PeerSession {
 
     /// Takes a candidate from the other side. One that comes before the other side's description, or before the
     /// description of its ICE generation, is kept until that's set; one taken in its generation already is ignored,
-    /// as are any past ``maximumRemoteCandidates`` in a generation.
+    /// as are one of a generation an ICE restart replaced and any past ``maximumRemoteCandidates`` in a generation.
     public func receive(_ candidate: ICECandidate) async {
         guard !isClosed else { return }
+        if let fragment = candidate.usernameFragment, retiredRemoteFragments.contains(fragment) {
+            log.debug("Session \(redacted: id) dropped a remote candidate of a past ICE generation")
+            return
+        }
         guard let connection, remoteDescription != nil, isOfPresentGeneration(candidate) else {
             hold(candidate)
             return

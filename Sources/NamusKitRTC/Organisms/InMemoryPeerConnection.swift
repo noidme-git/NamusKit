@@ -150,12 +150,13 @@ public final class InMemoryPeerConnection: PeerConnection {
     }
 
     /// Sets the local description and gathers the engine's candidates for it, putting them in it if the engine
-    /// describes its candidates.
+    /// describes its candidates. Each ICE generation gathers on new ports, as WebRTC's new sockets after a restart do.
     public func setLocalDescription(_ description: SessionDescription) async throws(RTCError) {
         try check(.setLocalDescription)
         guard description.sdp.hasPrefix("v=") else { throw .invalidDescription }
-        let candidates = engine?.candidates ?? []
         let describesCandidates = engine?.describesCandidates ?? true
+        let generation = state.withLock { $0.iceGeneration }
+        let candidates = Self.candidates(engine?.candidates ?? [], inGeneration: generation)
         state.withLock { state in
             let lines = describesCandidates ? candidates.map { "a=" + $0.line } : []
             var sdp = SDPLines(description.sdp)

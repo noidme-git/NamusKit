@@ -85,6 +85,24 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test("An ICE restart logs on both sides, and a replaced generation's late candidate is dropped")
+    func restartsLog() async throws {
+        let caller = session(.caller)
+        let callee = session(.callee(.contact))
+        try await caller.receive(callee.answer(caller.offer()))
+        let firstFragment = try #require(await caller.remoteUsernameFragment)
+        try await caller.receive(callee.answer(caller.offer(restartsICE: true)))
+        await caller.receive(.sample(Lines.hostIPv6 + " ufrag \(firstFragment)"))
+        await caller.close()
+        await callee.close()
+
+        let category = "rtc.session"
+        expectEntry(.info, category, "answers an offer that restarts ICE")
+        expectEntry(.debug, category, "takes the other side's new ICE generation")
+        expectEntry(.debug, category, "dropped a remote candidate of a past ICE generation")
+        expectNothingPersonal()
+    }
+
     @Test("A stranger's call logs that it waits; bad input and failures log as warnings and errors")
     func sessionDecisionsAndFailures() async throws {
         let stranger = session(.callee(.stranger))

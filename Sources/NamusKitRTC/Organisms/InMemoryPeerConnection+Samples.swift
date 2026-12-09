@@ -36,6 +36,23 @@ extension InMemoryPeerConnection {
         "n\(number)g\(iceGeneration)"
     }
 
+    /// `candidates` as ICE generation `iceGeneration` gathers them: the first on their own ports, each later one on
+    /// ports moved along by its number, so every generation's candidates have keys of their own.
+    static func candidates(_ candidates: [ICECandidate], inGeneration iceGeneration: Int) -> [ICECandidate] {
+        guard iceGeneration > 0 else { return candidates }
+        return candidates.compactMap { candidate in
+            var fields = candidate.line.split(separator: " ").map(String.init)
+            guard let port = Int(fields[5]) else { return nil }
+            let ports = 1024..<65_536
+            fields[5] = String(ports.lowerBound + (port - ports.lowerBound + iceGeneration * 16) % ports.count)
+            return try? ICECandidate(
+                line: fields.joined(separator: " "),
+                mediaID: candidate.mediaID,
+                mediaIndex: candidate.mediaIndex
+            )
+        }
+    }
+
     /// The connection number in a description's origin line.
     static func number(in sdp: String) -> Int? {
         let origin = SDPLines(sdp).lines.first { $0.hasPrefix("o=") }

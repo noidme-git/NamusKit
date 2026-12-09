@@ -163,8 +163,42 @@ extension PeerSessionTests {
         await caller.receive(.sample(Lines.hostIPv4 + " ufrag \(firstFragment)"))
         let key = ICECandidate.sample(Lines.hostIPv6).key
         #expect(connection.remoteCandidates.map(\.key) == [key, key])
-        try await caller.receive(callee.answer(caller.offer(restartsICE: true)))
+        #expect(await caller.pendingRemoteCandidates.isEmpty)
+        for _ in 1...3 {
+            try await caller.receive(callee.answer(caller.offer(restartsICE: true)))
+        }
+        // Stragglers of every replaced generation are dropped, never kept waiting for a description that won't come.
+        await caller.receive(.sample(Lines.hostIPv4 + " ufrag \(firstFragment)"))
+        await caller.receive(.sample(Lines.hostIPv4 + " ufrag \(secondFragment)"))
+        #expect(await caller.pendingRemoteCandidates.isEmpty)
         #expect(connection.remoteCandidates.count == 2)
+    }
+
+    @Test(
+        "A callee answering an ICE restart offers, and waits for, the new generation's IPv6 host candidates",
+        arguments: [true, false]
+    )
+    func remoteRestartGathersAgain(describesCandidates: Bool) async throws {
+        let lines = [Lines.hostIPv6(1, network: 1), Lines.hostIPv6(2, network: 1), Lines.hostIPv4]
+        let engine = InMemoryPeerConnectionEngine(
+            candidates: lines.map(ICECandidate.sample),
+            describesCandidates: describesCandidates
+        )
+        let (caller, callee) = try await connectedCall(engine)
+        // The first generation's candidates, gathered for the provisional and the final answer, are all in.
+        #expect(await eventually { await callee.gathering?.hosts == 2 * lines.count })
+
+        let answer = try await callee.answer(caller.offer(restartsICE: true))
+        // The restart answer's wait counts its own generation's candidates only.
+        #expect(await eventually { await callee.gathering?.hosts == lines.count })
+        let trickled = await callee.signalsUntilClosed().compactMap { signal -> ICECandidate? in
+            if case .candidate(let candidate) = signal { candidate } else { nil }
+        }
+        let offered = candidateLines(answer).map(ICECandidate.sample) + trickled
+        let firstGeneration = Set(engine.candidates.map(\.key))
+        let ipv6Hosts = offered.filter { $0.kind == .host && $0.addressFamily == .ipv6 }
+        #expect(ipv6Hosts.count == 2)
+        #expect(ipv6Hosts.allSatisfy { !firstGeneration.contains($0.key) })
     }
 
     // MARK: Media

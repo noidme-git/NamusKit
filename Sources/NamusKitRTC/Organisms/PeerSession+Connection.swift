@@ -70,10 +70,16 @@ extension PeerSession {
         return .success(connection)
     }
 
-    /// Answers `offer` as `kind`.
+    /// Answers `offer` as `kind`. An offer that restarts ICE, with a new username fragment after one was set, restarts
+    /// it here too: WebRTC gathers the answer's candidates on new sockets, so they're decided and waited for afresh.
     func answer(_ offer: SessionDescription, as kind: SessionDescription.Kind) async throws(RTCError) {
         let connection = try await openConnection(gathersAhead: false)
+        let restartsICE = remoteDescription != nil && SDPLines(offer.sdp).usernameFragment != remoteUsernameFragment
         try await setRemote(offer, on: connection)
+        if restartsICE {
+            log.info("Session \(redacted: id) answers an offer that restarts ICE")
+            startGatheringAgain()
+        }
         try await makeAnswer(on: connection, as: kind)
     }
 
@@ -189,7 +195,8 @@ extension PeerSession {
     }
 
     /// Sets the other side's description. One with a new ICE username fragment starts a new remote generation: the
-    /// candidates taken and their count start again, and those kept for it are added.
+    /// candidates taken and their count start again, those kept for it are added, and the replaced generation's are
+    /// dropped as they come.
     func setRemote(_ description: SessionDescription, on connection: any PeerConnection) async throws(RTCError) {
         do {
             try await connection.setRemoteDescription(tuner.tunedRemote(description))
@@ -200,11 +207,17 @@ extension PeerSession {
             throw error
         }
         let fragment = SDPLines(description.sdp).usernameFragment
-        let previous = remoteUsernameFragment
-        if remoteDescription != nil, fragment != previous {
+        if remoteDescription != nil, fragment != remoteUsernameFragment {
             log.debug("Session \(redacted: id) takes the other side's new ICE generation")
             remoteCandidateKeys = []
-            pendingRemoteCandidates.removeAll { previous != nil && $0.usernameFragment == previous }
+            // A replaced generation has no candidates kept: they're dropped as they come (receive(_:)).
+            if let previous = remoteUsernameFragment {
+                retiredRemoteFragments.append(previous)
+                retiredRemoteFragments.removeFirst(
+                    max(0, retiredRemoteFragments.count - Self.maximumRetiredGenerations)
+                )
+            }
+            retiredRemoteFragments.removeAll { $0 == fragment }
         }
         remoteUsernameFragment = fragment
         remoteDescription = description
