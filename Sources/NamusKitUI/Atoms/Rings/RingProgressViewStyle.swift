@@ -1,0 +1,174 @@
+import SwiftUI
+
+/// A progress view drawn as a ring: how far a task has gone, such as a photo sending or a file downloading, filling
+/// clockwise from the top, or a quarter arc turning while the task can't say how far it's gone.
+///
+/// Determinate, the ring fills to the progress view's value, easing to each new value in the theme's motion, and never
+/// shows less than a short arc, so a task that has only started still shows. Indeterminate, a quarter of the ring
+/// turns once a second; where motion is reduced, by Reduce Motion or the theme, it stays still at the top. The whole
+/// ring is the palette's neutral fill and the arc the tone's text colour, which stands out at 3:1 or more on every
+/// surface; disabled, as `.disabled(true)` makes it, the arc takes the kit's disabled colour. It's as wide as a
+/// ``RingGaugeStyle`` ring, by the control size and the theme's density, and grows with Dynamic Type up to half as
+/// large again. The progress view's label sits below it, in the theme's footnote type, and its current value's label
+/// inside it, shrinking to fit or not shown where it can't.
+///
+/// ```swift
+/// ProgressView(value: upload.fractionCompleted) {
+///     Text("Sending photo")
+/// }
+/// .progressViewStyle(.ring)
+///
+/// ProgressView()
+///     .progressViewStyle(.ring(tone: .success))
+///     .controlSize(.small)
+/// ```
+///
+/// VoiceOver reads it as one element: its label, then how far it's gone as a whole percentage, rounded down so it says
+/// "100 percent" only when the task is done, or "In progress" while it can't say; it reports that the value changes
+/// often, and reads it again when people ask. It doesn't read the current value's label. It writes nothing to the
+/// log; the task's owner writes its progress.
+///
+/// Use it for a task's progress. For a value that isn't a task, such as how complete a profile is, use a gauge with
+/// ``RingGaugeStyle``; for several items, such as updates seen and not, ``SegmentedRing``.
+public struct RingProgressViewStyle: ProgressViewStyle {
+    private let tone: Tone
+
+    /// Creates the style.
+    ///
+    /// - Parameter tone: The colour of the arc: the accent by default.
+    public init(tone: Tone = .accent) {
+        self.tone = tone
+    }
+
+    /// Draws the progress view.
+    public func makeBody(configuration: Configuration) -> some View {
+        RingProgress(configuration: configuration, tone: tone)
+    }
+}
+
+extension ProgressViewStyle where Self == RingProgressViewStyle {
+    /// A ring that fills with a task's progress, in the accent.
+    public static var ring: RingProgressViewStyle {
+        RingProgressViewStyle()
+    }
+
+    /// A ring that fills with a task's progress, in `tone`.
+    public static func ring(tone: Tone) -> RingProgressViewStyle {
+        RingProgressViewStyle(tone: tone)
+    }
+}
+
+/// A progress ring, drawn by the kit's ring renderer, its value inside, and its label below.
+private struct RingProgress: View {
+    let configuration: ProgressViewStyleConfiguration
+    let tone: Tone
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
+
+    var body: some View {
+        let side = RingMetrics.side(controlSize, density: theme.density, textScale: textScale / 100)
+        let fraction = configuration.fractionCompleted
+        let motion = theme.motion
+        let color = SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)
+        let isTurning = RingProgressLook.isTurning(fraction: fraction, motion: motion)
+        VStack(spacing: theme.spacing.xSmall) {
+            TimelineView(.animation(paused: !isTurning)) { context in
+                let span = RingProgressLook.span(fraction: fraction, at: context.date, motion: motion)
+                ZStack {
+                    RingRenderer(track: theme.palette.fill, arcs: [
+                        RingRenderer.Arc(start: span.lowerBound, end: span.upperBound, color: color)
+                    ])
+                    if let currentValueLabel = configuration.currentValueLabel {
+                        RingValueLabel(side: side, label: currentValueLabel)
+                    }
+                }
+            }
+            .frame(width: side, height: side)
+            .animation(motion.animation(.standard), value: fraction)
+            if let label = configuration.label {
+                label
+                    .textRole(.footnote)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibleElement(RingProgressLook.element(fraction: fraction))
+    }
+}
+
+/// What a progress ring draws and what VoiceOver reads of it.
+enum RingProgressLook {
+    /// The shortest arc a determinate ring shows, in turns, so a task that has only started still shows.
+    static let minimumVisibleShare = 0.02
+    /// How much of the ring an indeterminate arc covers: a quarter.
+    static let indeterminateShare = 0.25
+    /// How long an indeterminate arc takes to turn once, in seconds.
+    static let turnDuration: TimeInterval = 1
+
+    /// Whether the ring turns: only while it can't say how far its task has gone, and only where motion isn't
+    /// reduced.
+    static func isTurning(fraction: Double?, motion: Theme.MotionStyle) -> Bool {
+        fraction == nil && motion != .reduced
+    }
+
+    /// Where the arc runs at `date`, in turns clockwise from the top: from the top to `fraction`, kept within 0 and 1
+    /// and never shorter than ``minimumVisibleShare``; or, without a fraction, a quarter turning once a
+    /// ``turnDuration``, still at the top where motion is reduced.
+    static func span(fraction: Double?, at date: Date, motion: Theme.MotionStyle) -> ClosedRange<Double> {
+        if let fraction {
+            return 0...max(GaugeLook.fraction(fraction), minimumVisibleShare)
+        }
+        let start = isTurning(fraction: nil, motion: motion) ? turn(at: date) : 0
+        return start...(start + indeterminateShare)
+    }
+
+    /// How far round an indeterminate arc has turned at `date`, from 0 at the top to just under 1.
+    static func turn(at date: Date) -> Double {
+        let turn = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: turnDuration) / turnDuration
+        return turn < 0 ? turn + 1 : turn
+    }
+
+    /// What VoiceOver reads besides the progress view's label: a whole percentage, rounded down, or "In progress"
+    /// without a fraction; and that the value changes often.
+    static func element(fraction: Double?) -> AccessibleElement<Never> {
+        AccessibleElement(
+            value: fraction.map(GaugeLook.spokenValue) ?? inProgress,
+            traits: .updatesFrequently
+        )
+    }
+
+    /// VoiceOver's value for a task that can't say how far it's gone.
+    static var inProgress: Text {
+        Text(
+            "In progress",
+            bundle: #bundle,
+            comment: "VoiceOver's value for a progress ring whose task can't say how far it has gone yet."
+        )
+    }
+}
+
+#Preview("Ring progress") {
+    ThemesPreview {
+        ProgressView(value: 0) {
+            Text(verbatim: "Starting")
+        }
+        .progressViewStyle(.ring)
+        ProgressView(value: 0.4) {
+            Text(verbatim: "Sending")
+        } currentValueLabel: {
+            Text(verbatim: "40%")
+        }
+        .progressViewStyle(.ring)
+        ProgressView(value: 1) {
+            Text(verbatim: "Sent")
+        }
+        .progressViewStyle(.ring(tone: .success))
+        ProgressView()
+            .progressViewStyle(.ring)
+        ProgressView(value: 0.6)
+            .progressViewStyle(.ring)
+            .disabled(true)
+    }
+}

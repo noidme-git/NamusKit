@@ -122,6 +122,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case symbolToggle = "symbol-toggle"
     /// ``Swatch``: a pattern's image loaded, failed, or with no loader to load it.
     case swatch
+    /// ``SelectionMarkToggleStyle``: a checkbox turned on or off.
+    case selectionMarkToggle = "selection-mark-toggle"
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

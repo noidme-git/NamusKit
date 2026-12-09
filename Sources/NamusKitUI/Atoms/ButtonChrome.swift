@@ -81,11 +81,14 @@ extension View {
 }
 
 /// A button whose label is a mark or a symbol, such as a verification badge that explains itself or a symbol toggle:
-/// no chrome of its own, taps over the minimum area, and a dimmed press.
+/// no chrome of its own, taps over at least `hitSide` (the minimum area by default), and a dimmed press.
 struct MarkButtonStyle: ButtonStyle {
+    /// The least width and height of the area the button takes taps in.
+    var hitSide = HitArea.minimumSize
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .minimumHitArea()
+            .minimumHitArea(hitSide)
             .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }

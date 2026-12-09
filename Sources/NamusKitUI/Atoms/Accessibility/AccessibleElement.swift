@@ -81,3 +81,9 @@ extension View {
         accessibleElement(element) { _ in }
     }
 }
+
+/// The action of a view that offers just one under a name, such as a swipe's or a hold's.
+enum SingleAction: Hashable {
+    /// Do what the gesture does.
+    case perform
+}

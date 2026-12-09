@@ -16,14 +16,29 @@ extension View {
     }
 }
 
+extension View {
+    /// Plays the theme's haptic for `event` when `trigger` changes and `condition` holds for its old and new values,
+    /// such as only when a drag crosses its threshold, not when it falls back or ends.
+    func haptic<Trigger: Equatable>(
+        _ event: Theme.HapticEvent,
+        trigger: Trigger,
+        condition: @escaping (_ oldValue: Trigger, _ newValue: Trigger) -> Bool
+    ) -> some View {
+        modifier(HapticModifier(event: event, trigger: trigger, condition: condition))
+    }
+}
+
 private struct HapticModifier<Trigger: Equatable>: ViewModifier {
     let event: Theme.HapticEvent
     let trigger: Trigger
+    var condition: (Trigger, Trigger) -> Bool = { _, _ in true }
 
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
         let feedback = theme.haptics.feedback(for: event)
-        content.sensoryFeedback(trigger: trigger) { _, _ in feedback }
+        content.sensoryFeedback(trigger: trigger) { oldValue, newValue in
+            condition(oldValue, newValue) ? feedback : nil
+        }
     }
 }

@@ -1,0 +1,111 @@
+import NamusKitCore
+import SwiftUI
+
+/// A toggle drawn as a checkbox beside its label: consent to one purpose, agreeing to terms, "select all". It looks
+/// and works the same on iOS and macOS, unlike SwiftUI's own checkbox style, which is macOS-only.
+///
+/// The mark is a ``SelectionMark`` for several choices: an empty box in the palette's outline colour while off, and a
+/// box with a check in it in the accent while on, so on and off differ by shape as well as colour. The label sits
+/// beside it in the theme's body type and wraps over as many lines as it needs; at accessibility text sizes the mark
+/// sits above the label instead, as the system's own toggles stack. A tap anywhere on the row turns it over, over at
+/// least ``HitArea/minimumSize``; each change plays the theme's selection haptic and moves in its quick motion, or
+/// fades where motion is reduced. Disabled, as `.disabled(true)` makes it, the mark and the label take the kit's
+/// disabled colour.
+///
+/// ```swift
+/// @State private var sharesLocation = false
+///
+/// Toggle(isOn: $sharesLocation) {
+///     Text("Share my location with my trusted contacts")
+/// }
+/// .toggleStyle(.selectionMark)
+/// ```
+///
+/// VoiceOver reads it as one toggle, by its label, and as selected while it's on; Voice Control and Full Keyboard
+/// Access know it by its label too. The whole row is one button, so a link inside the label doesn't open on its own:
+/// put a link to the terms beside the toggle, where it's an element of its own.
+///
+/// Start a consent toggle off, and give one purpose per toggle, so each is a clear choice the person makes. Don't use
+/// it for a setting that acts at once, such as turning a feature on: that's a switch.
+///
+/// It writes to the log under "ui.selection-mark-toggle": each tap at info, and each change of its value, by a person
+/// or by the app, at debug. Never its label.
+public struct SelectionMarkToggleStyle: ToggleStyle {
+    /// Creates the style.
+    public init() {}
+
+    /// Draws the toggle.
+    public func makeBody(configuration: Configuration) -> some View {
+        SelectionMarkToggle(configuration: configuration)
+    }
+}
+
+extension ToggleStyle where Self == SelectionMarkToggleStyle {
+    /// A toggle drawn as a checkbox beside its label, such as consent or agreeing to terms.
+    public static var selectionMark: SelectionMarkToggleStyle {
+        SelectionMarkToggleStyle()
+    }
+}
+
+/// A checkbox toggle's mark and label, its haptic, and what it writes to the log.
+struct SelectionMarkToggle: View {
+    let configuration: ToggleStyleConfiguration
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @EnvironmentLog private var log
+
+    var body: some View {
+        let isOn = configuration.isOn
+        let element = SelectionMarkToggleLook.element(isOn: isOn)
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xSmall))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small))
+        Button {
+            ToggleEvents(log: log, component: .selectionMarkToggle).toggle(configuration.$isOn)
+        } label: {
+            layout {
+                SelectionMark(isSelected: isOn, style: .multiple)
+                configuration.label
+                    .font(theme.typography.font(.body))
+                    .foregroundStyle(SelectionMarkToggleLook.labelColor(isEnabled: isEnabled, in: theme.palette))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MarkButtonStyle(hitSide: element.hitSide))
+        .accessibleElement(element)
+        .haptic(.selection, trigger: isOn)
+        .onChange(of: isOn) { _, isOn in
+            ToggleEvents(log: log, component: .selectionMarkToggle).changed(isOn: isOn)
+        }
+    }
+}
+
+/// What a checkbox toggle draws besides its mark, and what assistive technologies get from it.
+enum SelectionMarkToggleLook {
+    /// The colour of the label: the palette's primary text colour, or the kit's disabled colour while disabled, both
+    /// of which read on every surface.
+    static func labelColor<Value>(isEnabled: Bool, in palette: Palette<Value>) -> Value {
+        isEnabled ? palette.primaryText : SurfaceContent.disabled.text(in: palette)
+    }
+
+    /// What VoiceOver reads besides the label: a toggle, and selected while it's on; taken over the minimum area.
+    static func element(isOn: Bool) -> AccessibleElement<Never> {
+        AccessibleElement(traits: isOn ? [.isToggle, .isSelected] : .isToggle, hitSide: HitArea.minimumSize)
+    }
+}
+
+#Preview("Selection mark toggle") {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            Toggle(isOn: .constant(false)) { Text(verbatim: "Share my location with my trusted contacts") }
+            Toggle(isOn: .constant(true)) { Text(verbatim: "Select all") }
+            Toggle(isOn: .constant(false)) { Text(verbatim: "Email me offers") }
+                .disabled(true)
+        }
+        .toggleStyle(.selectionMark)
+        .frame(width: 220)
+    }
+}
