@@ -30,6 +30,10 @@ public actor InMemoryMarketplace: Marketplace {
         case complete
         /// Charges and signs a purchase whose signature doesn't verify, as a tampered one wouldn't.
         case completeUnverified
+        /// Keeps the person's current subscription in the product's group and answers with its purchase, as the App
+        /// Store does for a downgrade, which starts at the next renewal. Send the new subscription's purchase with
+        /// ``send(_:)`` when it starts. Without a current subscription in the group, completes the purchase.
+        case changeAtRenewal
         /// Waits for approval, such as Ask to Buy. Approve it later by sending the purchase with ``send(_:)``.
         case pending
         /// The person closes the payment sheet.
@@ -244,6 +248,12 @@ public actor InMemoryMarketplace: Marketplace {
             return .completed(complete(.verified(newPurchase(of: product, options: options))))
         case .completeUnverified:
             return .completed(complete(.unverified(newPurchase(of: product, options: options))))
+        case .changeAtRenewal:
+            if let groupID = product.subscription?.groupID,
+               let current = held.entitlements.last(where: { $0.unsafeValue.subscriptionGroupID == groupID }) {
+                return .completed(current)
+            }
+            return .completed(complete(.verified(newPurchase(of: product, options: options))))
         case .pending:
             return .pending
         case .cancel:

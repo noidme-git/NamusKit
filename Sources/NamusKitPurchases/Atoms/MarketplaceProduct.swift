@@ -179,6 +179,11 @@ public struct IntroductoryOffer: Sendable, Hashable {
     }
 }
 
+extension MarketplaceProduct {
+    /// Whether the product is an auto-renewable subscription, which moves within its group.
+    var isAutoRenewable: Bool { kind == .autoRenewableSubscription }
+}
+
 extension BillingPeriod {
     /// When a period that starts at `date` ends, in the Gregorian calendar in UTC.
     func end(from date: Date) -> Date {

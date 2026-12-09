@@ -169,6 +169,10 @@ public actor PurchaseCenter {
     /// in ``entitlements``. When `handle` throws, the purchase is still ``PurchaseOutcome/purchased(_:)``, since the
     /// person paid: it stays unfinished and goes to `handle` again at the next ``start()`` or ``restore()``.
     ///
+    /// A move to another subscription in the same group that starts at the next renewal, such as a downgrade, ends
+    /// as ``PurchaseOutcome/scheduled(_:)``: the marketplace answers with the current subscription's purchase, which
+    /// was handled when it was bought.
+    ///
     /// - Parameters:
     ///   - product: The product, as ``products(for:)`` returned it.
     ///   - options: How many to buy, and the app's account identifier to tie the purchase to.
@@ -202,6 +206,14 @@ public actor PurchaseCenter {
         case .completed(.unverified(let purchase)):
             log.error("Purchase \(redacted: purchase.id) of \(redacted: product.id) failed verification")
             return .failed(.verificationFailed)
+        case .completed(.verified(let purchase)) where purchase.productID != product.id && product.isAutoRenewable:
+            // A downgrade answers with the current subscription's own transaction: nothing new to hand to the app.
+            log.info("""
+                Buying \(redacted: product.id) changes the subscription when purchase \(redacted: purchase.id) \
+                renews
+                """)
+            await refreshEntitlements()
+            return .scheduled(purchase)
         case .completed(.verified(let purchase)):
             log.info("Bought \(redacted: product.id) as purchase \(redacted: purchase.id)")
             await handleAndFinish(purchase)
