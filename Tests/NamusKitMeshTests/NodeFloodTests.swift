@@ -4,7 +4,7 @@ import NamusKitIdentity
 import Testing
 
 /// How a node holds up when a device in range floods it with identities or signed packets: what it holds stays
-/// bounded, and the flood pushes out only what came over the flooder's own link.
+/// bounded, and the flood can't push out what came over a link holding no more than its share.
 @Suite struct NodeFloodTests: TwoNodeTesting {
     let alice = Identity()
     let bob = Identity()
@@ -91,6 +91,6 @@ import Testing
         #expect(elapsed < policy.packetLifetime, "the replay below is still fresh")
         _ = bobNode.takeOutputs()
         deliver(captured, to: &bobNode, over: malloryLink, at: moment(elapsed))
-        #expect(bobNode.takeOutputs().messages.isEmpty, "Mallory's flood pushed out only keys that came over its link")
+        #expect(bobNode.takeOutputs().messages.isEmpty, "Alice's link holds less than its share: it lost no keys")
     }
 }

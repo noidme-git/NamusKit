@@ -10,13 +10,16 @@ import NamusKitIdentity
 /// When it's full, the room is shared by the link each key came over, which a device can't make more of as it can
 /// identities: the key that goes is from the link holding the most, and within that link it's the oldest key of the
 /// identity that signed the most there. Among links or identities holding as many, the one that came to hold that many
-/// first gives way. This device's own packets came over no link and count against none. So a device in range flooding
-/// signed packets, under one identity or ever new ones, pushes out only keys that came over its own links, and can't
-/// make a packet it captured from someone else new again.
+/// first gives way. This device's own packets came over no link and share the room as one more link.
 ///
-/// What it can't stop: a flood relayed over the same link as another's packet, by the device at its other end or
-/// from beyond it, can push that packet's key out, under ever new identities, so the packet is taken again when it's
-/// replayed within its lifetime.
+/// That's a fair share, not a wall between links. A link holding no more than an equal share of the room, the capacity
+/// divided by the links holding keys, the new key's link included, never loses a key to make room. A flood over one
+/// link, under one identity or ever new ones, pushes out another link's keys only while that link holds more than the
+/// flooding one, its chattiest signers' oldest keys first, and stops once it holds no more.
+///
+/// What it can't stop, then: a flood pushing out keys from a link that holds more than its share, its newest ones
+/// included once older ones are gone, and keys that came over the flooding link itself, from the device at its other
+/// end or from beyond it. A packet whose key was pushed out is taken again when it's replayed while still fresh.
 ///
 /// Times are on a monotonic clock: `now` never goes back from one call to the next.
 struct SeenPackets: Sendable {

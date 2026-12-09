@@ -68,9 +68,9 @@ import Testing
         #expect(!seen.contains(key(1, sender: 4), at: .seconds(6)))
     }
 
-    @Test func aFloodUnderNewIdentitiesPushesOutOnlyKeysFromItsOwnLink() {
+    @Test func aFloodUnderNewIdentitiesLeavesLinksWithinTheirShareAlone() {
         var seen = SeenPackets(capacity: 6, lifetime: .seconds(240))
-        // Two packets from a chatty neighbour, and one of this device's own.
+        // Two packets from a chatty neighbour, and one of this device's own: within their shares of two.
         seen.insert(key(1), signedBy: signer, over: link, at: .zero)
         seen.insert(key(2), signedBy: signer, over: link, at: .zero)
         seen.insert(key(3), signedBy: other, over: nil, at: .zero)
@@ -99,6 +99,33 @@ import Testing
         #expect(!seen.contains(key(1), at: .seconds(5)), "now its link holds the most")
         #expect(seen.contains(key(3), at: .seconds(5)))
         #expect(seen.contains(key(4), at: .seconds(5)))
+    }
+
+    @Test func aFloodTrimsABusyLinkOnlyDownToItsOwnCountAndAQuietLinkLosesNothing() {
+        var seen = SeenPackets(capacity: 12, lifetime: .seconds(240))
+        let quiet = Identity().fingerprint
+        let floodLink = Mesh.LinkID.random()
+        // A busy link holding ten of the twelve, eight of them from one chatty signer, and a quiet link holding two.
+        for id in UInt64(1) ... 8 {
+            seen.insert(key(id), signedBy: signer, over: link, at: .zero)
+        }
+        seen.insert(key(9, sender: 2), signedBy: other, over: link, at: .zero)
+        seen.insert(key(10, sender: 2), signedBy: other, over: link, at: .zero)
+        seen.insert(key(1, sender: 3), signedBy: quiet, over: otherLink, at: .zero)
+        seen.insert(key(2, sender: 3), signedBy: quiet, over: otherLink, at: .zero)
+        // A flood over a third link, a new identity for every packet.
+        for id in UInt64(100) ..< 120 {
+            seen.insert(key(id, sender: id), signedBy: Identity().fingerprint, over: floodLink, at: .seconds(1))
+        }
+        let now = Duration.seconds(1)
+        #expect(seen.count == 12)
+        #expect(seen.contains(key(1, sender: 3), at: now), "the quiet link holds less than its share of four")
+        #expect(seen.contains(key(2, sender: 3), at: now))
+        let chattyLeft = (UInt64(1) ... 8).filter { seen.contains(key($0), at: now) }
+        let otherLeft = (UInt64(9) ... 10).filter { seen.contains(key($0, sender: 2), at: now) }
+        let floodLeft = (UInt64(100) ..< 120).filter { seen.contains(key($0, sender: $0), at: now) }
+        #expect(chattyLeft + otherLeft == [6, 7, 8, 9, 10], "down to the flood's count, the chattiest's oldest first")
+        #expect(floodLeft == [115, 116, 117, 118, 119], "then the flood pushes out its own")
     }
 
     @Test func expiredKeysLeaveBeforeAnyIsPushedOut() {
