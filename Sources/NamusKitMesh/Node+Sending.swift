@@ -128,7 +128,7 @@ extension Node {
         } catch {
             throw .signingFailed
         }
-        seen.insert(packet.key, signedBy: fingerprint, at: now.elapsed)
+        seen.insert(packet.key, signedBy: fingerprint, over: nil, at: now.elapsed)
         return packet
     }
 

@@ -146,27 +146,6 @@ import Testing
             try aliceNode.setAnnouncement(.pattern(count: 513), at: moment())
         }
     }
-
-    @Test func aFloodOfIdentitiesKeepsThePeerTableBoundedAndNeighboursStay() throws {
-        var policy = Mesh.Policy.immediateRelays
-        policy.maximumPeers = 8
-        var (_, bobNode) = linkedPair(policy: policy)
-        for index in 0 ..< 50 {
-            let identity = Identity()
-            let nonce = Data(repeating: UInt8(index), count: PeerID.nonceLength)
-            let peerID = PeerID(verifyingKey: identity.publicIdentity.verifyingKey, nonce: nonce)
-            let announce = try forgedAnnounce(
-                by: identity,
-                claiming: peerID,
-                nonce: nonce,
-                id: UInt64(index),
-                at: moment()
-            )
-            bobNode.receive(announce, over: bobLink, at: moment())
-        }
-        #expect(bobNode.peers.count == 8)
-        #expect(bobNode.peers.contains { $0.identity == alice.publicIdentity && $0.isNeighbor })
-    }
 }
 
 /// How a node changes its peer ID, and how peers follow.

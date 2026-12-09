@@ -132,7 +132,7 @@ extension Node {
             break
         }
         // Only an announce taken goes in: one refused or stale is no more than junk, and mustn't push others out.
-        seen.insert(packet.key, signedBy: peer, at: now.elapsed)
+        seen.insert(packet.key, signedBy: peer, over: link, at: now.elapsed)
         releaseHeldMessages(from: packet.sender, at: now)
         scheduleRelay(of: packet, from: link, at: now)
     }
@@ -167,7 +167,7 @@ extension Node {
         over link: Mesh.LinkID,
         at now: Moment
     ) {
-        seen.insert(packet.key, signedBy: sender.fingerprint, at: now.elapsed)
+        seen.insert(packet.key, signedBy: sender.fingerprint, over: link, at: now.elapsed)
         let isForThisDevice = packet.recipient.map { isOwn($0, at: now) } ?? true
         if isForThisDevice {
             outputs.messages.append(Mesh.Message(

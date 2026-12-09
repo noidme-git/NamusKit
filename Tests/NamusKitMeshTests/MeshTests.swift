@@ -170,7 +170,7 @@ struct MeshTests {
         _ = await waitForPeers(1, of: meshA)
 
         await meshA.stop()
-        let stopped = await meshA.state
+        let stopped = meshA.state
         #expect(!stopped.isRunning)
         #expect(stopped.peers.isEmpty)
         await #expect(throws: MeshError.notRunning) { try await meshA.broadcast(Data([1])) }

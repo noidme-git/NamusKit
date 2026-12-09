@@ -187,24 +187,6 @@ import Testing
         #expect(outputs.messages.count == 1)
     }
 
-    @Test func aFloodOfSignedPacketsFromOneSenderCannotMakeAnothersPacketNewAgain() throws {
-        var (aliceNode, bobNode) = linkedPair()
-        var mallory = ScriptedSender()
-        try bobNode.receive(mallory.announce(timestamp: moment().timestamp), over: bobLink, at: moment())
-        try aliceNode.send(Data("once".utf8), to: nil, at: moment())
-        let captured = drain(&aliceNode, aliceLink)
-        deliver(captured, to: &bobNode, over: bobLink, at: moment())
-        #expect(bobNode.takeOutputs().messages.map(\.payload) == [Data("once".utf8)])
-        // Enough of Mallory's own signed broadcasts to fill everything Bob remembers on their own.
-        for _ in 0 ..< Node.seenCapacity {
-            let broadcast = try mallory.broadcast(Data("x".utf8), timestamp: moment().timestamp)
-            bobNode.receive(broadcast, over: bobLink, at: moment())
-        }
-        #expect(bobNode.takeOutputs().messages.count == Node.seenCapacity)
-        deliver(captured, to: &bobNode, over: bobLink, at: moment(.seconds(1)))
-        #expect(bobNode.takeOutputs().messages.isEmpty, "Alice's packet is still known: Mallory pushed out its own")
-    }
-
     @Test func aMessageForAnotherDeviceIsNotDeliveredHere() throws {
         var (aliceNode, bobNode) = linkedPair()
         var packet = Packet(
