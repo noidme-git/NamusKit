@@ -19,7 +19,8 @@ import SwiftUI
 /// Don't use it as a control by itself: a control people rate with puts each symbol in a button, which takes the tap
 /// and names the rating.
 ///
-/// - Made of: an SF Symbol drawn empty, and filled over it to its share, in the palette's colours.
+/// - Made of: an ``Icon`` drawn empty in the colour for marks, and the same ``Icon`` filled in the tone over it, to its
+///   share.
 /// - Used by: an app's ratings, a row of them per rating.
 public struct RatingSymbol: View {
     /// How large a rating symbol is.
@@ -59,22 +60,17 @@ public struct RatingSymbol: View {
         self.size = size
     }
 
-    @Environment(\.resolvedTheme) private var theme
-
     /// The symbol.
     public var body: some View {
-        Image(systemName: systemImage)
+        Icon(systemImage: systemImage, coloring: .neutral, textStyle: size.textStyle)
             .symbolVariant(.none)
-            .foregroundStyle(theme.palette.icon)
             .overlay {
-                Image(systemName: systemImage)
+                Icon(systemImage: systemImage, coloring: .tone(tone), textStyle: size.textStyle)
                     .symbolVariant(.fill)
-                    .foregroundStyle(theme.palette[tone].text)
                     .mask(alignment: .leading) {
                         LeadingShare(share: fill.share)
                     }
             }
-            .font(theme.typography.font(size.textStyle))
             .viewAccessibility(Self.accessibility)
     }
 

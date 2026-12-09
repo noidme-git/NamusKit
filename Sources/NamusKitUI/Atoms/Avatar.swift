@@ -94,16 +94,14 @@ private struct AvatarMark: View {
     let systemImage: String?
     let diameter: CGFloat
 
-    @Environment(\.resolvedTheme) private var theme
-
     var body: some View {
         if initials.isEmpty {
             // The icon takes the font around it, sized to the circle, and the person's text colour.
             Icon(systemImage: systemImage ?? AvatarLook.placeholderSymbol, coloring: .inherited)
-                .font(theme.typography.font(size: diameter * AvatarLook.symbolScale, weight: AvatarLook.weight))
+                .textLook(AvatarLook.mark(pointSize: diameter * AvatarLook.symbolScale))
         } else {
             Text(verbatim: initials)
-                .font(theme.typography.font(size: diameter * AvatarLook.initialsScale, weight: AvatarLook.weight))
+                .textLook(AvatarLook.mark(pointSize: diameter * AvatarLook.initialsScale))
                 .lineLimit(1)
                 .minimumScaleFactor(AvatarLook.minimumInitialsScale)
                 .padding(.horizontal, diameter * AvatarLook.initialsInset)
@@ -148,9 +146,10 @@ enum AvatarLook {
     static let initialsInset: CGFloat = 0.1
     /// How far initials shrink to fit before they're cut.
     static let minimumInitialsScale: CGFloat = 0.5
-    /// The weight of the initials and symbol.
-    static var weight: Font.Weight {
-        .semibold
+    /// The look of the initials or symbol at `pointSize`: a label's weight, in the person's colour, which the avatar
+    /// gives them.
+    static func mark(pointSize: CGFloat) -> TextLook {
+        TextLook(.label, pointSize: pointSize, coloring: .inherited)
     }
     /// The symbol for a name without initials: a person's silhouette.
     static let placeholderSymbol = "person.fill"

@@ -53,7 +53,7 @@ public struct StepMarker: View {
         let look = StepMarkerLook(status: status, number: number, in: theme.palette)
         let shape = theme.corners.smallControl
         StepMarkerContent(mark: look.mark)
-            .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
+            .textLook(.markLabel)
             .lineLimit(1)
             .minimumScaleFactor(StepMarkerMetrics.minimumNumberScale)
             .foregroundStyle(look.content)

@@ -67,7 +67,7 @@ public struct SwipeStamp: View {
         let shape = SurfaceShape.roundedRectangle(radius: theme.corners.medium)
         let padding = theme.sizes.controlPadding(.regular)
         title
-            .font(theme.typography.font(.title).weight(.heavy))
+            .textLook(TextLook(.display, coloring: .inherited))
             .lineLimit(1)
             .minimumScaleFactor(SwipeStampMetrics.minimumTitleScale)
             .padding(.horizontal, padding.horizontal)

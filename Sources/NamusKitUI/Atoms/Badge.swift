@@ -230,7 +230,7 @@ public struct Badge: View {
         let palette = theme.palette
         let isMuted = prominence == .decreased
         return content
-            .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
+            .textLook(.markLabel)
             .lineLimit(theme.labelLineLimit)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
             .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)

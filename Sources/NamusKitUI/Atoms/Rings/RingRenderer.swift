@@ -148,7 +148,7 @@ struct RingValueLabel<Label: View>: View {
         ViewThatFits {
             ShrinkingLayout(minimumScale: RingMetrics.minimumLabelScale) {
                 label
-                    .textLook(TextLook(.caption, weight: .semibold, usesMonospacedDigits: true))
+                    .textLook(TextLook(.label, textStyle: .caption, usesMonospacedDigits: true, coloring: .primary))
                     .lineLimit(1)
                     .minimumScaleFactor(RingMetrics.minimumLabelScale)
             }

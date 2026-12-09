@@ -133,7 +133,7 @@ enum ConcealedLook {
     static let symbol = "lock.fill"
 
     /// The cover's type: the footnote style, semibold, in the colour of what it sits on.
-    static let text = TextLook(.footnote, weight: .semibold, coloring: .inherited)
+    static let text = TextLook(.label, textStyle: .footnote, coloring: .inherited)
 
     /// The share of a view's longer side that its blur spreads over while hidden: an eighth, which leaves a photo
     /// only colours and a line of text nothing.

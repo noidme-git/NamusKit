@@ -1,35 +1,59 @@
 import SwiftUI
 
-/// A brand's type: the system font in one of its designs, or a custom font family. Every size is one of the
-/// system's text styles, so all text follows Dynamic Type.
+/// A brand's type: the system font in one of its designs, or a custom font family, and the weight of each
+/// ``TextRole``. Every size is one of the system's text styles, so all text follows Dynamic Type.
 ///
 /// ```swift
-/// Typography(design: .rounded)          // the system font, rounded
-/// Typography(fontFamily: "Inter")       // a font family the app bundles and registers
+/// Typography(design: .rounded)                         // the system font, rounded
+/// Typography(fontFamily: "Inter")                      // a font family the app bundles and registers
+/// Typography(weights: [.label: .bold, .title: .bold])  // heavier buttons and titles
 /// ```
 ///
 /// A custom family is sized at each text style's default size and scales with it. The family should include the
 /// weights the app uses; SwiftUI picks them by weight within the family.
+///
+/// Weights are the theme's one place for how heavy text is: the kit's views take every weight from here, by role,
+/// so changing a role's weight changes every view that draws text in that role.
 public struct Typography: Sendable, Hashable {
     /// The design of the system font. Ignored when ``fontFamily`` is set.
     public let design: Font.Design
     /// The name of a custom font family, or `nil` for the system font.
     public let fontFamily: String?
+    /// The weights the brand gives roles, in place of their standard ones.
+    private let weights: [TextRole: Font.Weight]
 
     /// Type in the system font, in `design`.
-    public init(design: Font.Design = .default) {
+    ///
+    /// - Parameters:
+    ///   - design: The design of the system font.
+    ///   - weights: The weight of each role whose standard weight you change; the others keep theirs.
+    public init(design: Font.Design = .default, weights: [TextRole: Font.Weight] = [:]) {
         self.design = design
         fontFamily = nil
+        self.weights = weights
     }
 
     /// Type in a custom font family the app bundles and registers, scaled with the system's text styles.
-    public init(fontFamily: String) {
+    ///
+    /// - Parameters:
+    ///   - fontFamily: The family's name, as the app registers it.
+    ///   - weights: The weight of each role whose standard weight you change; the others keep theirs.
+    public init(fontFamily: String, weights: [TextRole: Font.Weight] = [:]) {
         design = .default
         self.fontFamily = fontFamily
+        self.weights = weights
     }
 
-    /// The system font, in its default design.
+    /// The system font, in its default design, at the standard weights.
     public static let standard = Typography()
+
+    /// The weight of text in `role`: the one this type gives it, else the role's standard weight. Semibold for
+    /// ``TextRole/title``, ``TextRole/emphasis``, ``TextRole/price`` and ``TextRole/label``, medium for
+    /// ``TextRole/tag`` and heavy for ``TextRole/display``; nil for the other roles, which keep their text style's
+    /// own weight (a headline is already emphasised).
+    public func weight(for role: TextRole) -> Font.Weight? {
+        weights[role] ?? role.standardWeight
+    }
 
     /// The font for text in `style`.
     public func font(_ style: Font.TextStyle) -> Font {
@@ -41,7 +65,7 @@ public struct Typography: Sendable, Hashable {
 
     /// The font at `size` points and `weight`, in the brand's family or design, for type sized by something other
     /// than text, such as the initials that fill an avatar's circle. It doesn't follow Dynamic Type: what sizes it
-    /// does.
+    /// does. Views reach it through ``TextLook``, which picks the weight by role.
     func font(size: CGFloat, weight: Font.Weight) -> Font {
         guard let fontFamily else {
             return .system(size: size, weight: weight, design: design)

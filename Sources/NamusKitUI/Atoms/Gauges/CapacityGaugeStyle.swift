@@ -70,11 +70,11 @@ private struct CapacityGauge: View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
             labels {
                 configuration.label
-                    .textLook(TextLook(.footnote))
+                    .textLook(TextLook(.footnote, coloring: .primary))
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let currentValueLabel = configuration.currentValueLabel {
                     currentValueLabel
-                        .textLook(TextLook(.footnote, usesMonospacedDigits: true, coloring: .secondary))
+                        .textLook(TextLook(.footnote, usesMonospacedDigits: true))
                 }
             }
             FilledTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)

@@ -334,7 +334,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
             .viewAccessibility(look.titleAccessibility)
             accessory
         }
-        .font(theme.typography.font(.subheadline).weight(.medium))
+        .textLook(TextLook(.tag, coloring: .inherited))
         .lineLimit(theme.labelLineLimit)
         .padding(.horizontal, padding.horizontal)
         .padding(.vertical, padding.vertical)

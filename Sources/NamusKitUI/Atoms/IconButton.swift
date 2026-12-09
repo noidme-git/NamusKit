@@ -267,6 +267,12 @@ enum IconButtonMetrics {
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
         (diameter * symbolScale).rounded()
     }
+
+    /// The symbol's look inside a button `diameter` wide: a label's weight at ``symbolSize(forDiameter:)``, in the
+    /// colour the button gives it.
+    static func symbol(forDiameter diameter: CGFloat) -> TextLook {
+        TextLook(.label, pointSize: symbolSize(forDiameter: diameter), coloring: .inherited)
+    }
 }
 
 /// Draws an icon button in its style.
@@ -294,7 +300,7 @@ private struct IconButtonChrome: View {
         )
         let shape = theme.corners.squareControl
         let symbol = configuration.label
-            .font(theme.typography.font(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
+            .textLook(IconButtonMetrics.symbol(forDiameter: diameter))
             .frame(width: diameter, height: diameter)
         switch style.kind {
         case .floating(let backdrop, let tint):

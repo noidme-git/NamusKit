@@ -123,7 +123,7 @@ struct SolidButtonChrome: View {
         let tone = ButtonColors.tone(tone, role: configuration.role)
         let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
         configuration.label
-            .font(theme.typography.font(metrics.textStyle).weight(.semibold))
+            .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .foregroundStyle(colors.label)
             .padding(.vertical, metrics.padding.vertical)
@@ -153,7 +153,7 @@ struct FloatingButtonChrome: View {
         let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         configuration.label
-            .font(theme.typography.font(metrics.textStyle).weight(.semibold))
+            .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .padding(.vertical, metrics.padding.vertical)
             .padding(.horizontal, metrics.horizontalPadding(in: shape))

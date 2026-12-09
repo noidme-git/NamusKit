@@ -12,18 +12,40 @@ struct TextRoleTests {
         (.secondary, .subheadline),
         (.emphasis, .body),
         (.price, .body),
-        (.danger, .subheadline)
+        (.danger, .subheadline),
+        (.label, .body),
+        (.tag, .subheadline),
+        (.display, .title)
     ])
     func textStyle(role: TextRole, style: Font.TextStyle) {
         #expect(role.look.textStyle == style)
     }
 
-    @Test("Titles, emphasis and prices are semibold; every other role keeps its style's weight")
+    @Test("Titles, emphasis, prices and labels are semibold, tags medium, display heavy; the rest keep their style's")
     func weights() {
-        let heavier: Set<TextRole> = [.title, .emphasis, .price]
+        let semibold: Set<TextRole> = [.title, .emphasis, .price, .label]
         for role in TextRole.allCases {
-            #expect(role.look.weight == (heavier.contains(role) ? .semibold : nil), "\(role)")
+            let expected: Font.Weight? = switch role {
+            case .tag: .medium
+            case .display: .heavy
+            default: semibold.contains(role) ? .semibold : nil
+            }
+            #expect(Typography.standard.weight(for: role) == expected, "\(role)")
+            #expect(role.standardWeight == expected, "\(role)")
         }
+    }
+
+    @Test("A brand's type changes a role's weight and keeps the others'")
+    func brandWeights() {
+        let typography = Typography(design: .rounded, weights: [.label: .bold, .headline: .regular])
+        #expect(typography.weight(for: .label) == .bold)
+        #expect(typography.weight(for: .headline) == .regular)
+        #expect(typography.weight(for: .title) == .semibold)
+        #expect(typography.weight(for: .body) == nil)
+        #expect(typography != Typography(design: .rounded))
+        #expect(Typography(fontFamily: "Inter", weights: [.tag: .semibold]).weight(for: .tag) == .semibold)
+        let theme = Theme(brand: Brand(accent: 0x6B4FD8, typography: typography))
+        #expect(TextRole.label.look.font(in: theme.typography) == typography.font(.body).weight(.bold))
     }
 
     @Test("Only a price's digits are all one width")
@@ -44,7 +66,7 @@ struct TextRoleTests {
     func colours(role: TextRole) {
         let palette = Theme.glass.palette(for: .light)
         let expected: SRGBColor = switch role {
-        case .title, .headline, .body, .emphasis, .price: palette.primaryText
+        case .title, .headline, .body, .emphasis, .price, .label, .tag, .display: palette.primaryText
         case .caption, .footnote, .secondary: palette.secondaryText
         case .danger: palette.danger.text
         }

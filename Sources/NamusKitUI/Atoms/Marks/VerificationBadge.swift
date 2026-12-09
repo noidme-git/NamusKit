@@ -184,11 +184,11 @@ private struct VerificationBadgeMark: View {
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
             if showsCaption {
                 kind.badgeTitle
-                    .textLook(TextLook(.footnote, weight: .medium, coloring: .secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .font(theme.typography.font(.footnote).weight(.medium))
+        // One look for the seal and its words: the symbol takes the words' size and weight, in its own colour.
+        .textLook(TextLook(.tag, textStyle: .footnote, coloring: .secondary))
         .viewAccessibility(kind.badgeAccessibility)
     }
 }
