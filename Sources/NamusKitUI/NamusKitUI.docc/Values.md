@@ -57,9 +57,10 @@ types with one name; the app maps one into the other, and NamusKitUI imports nei
 
 A link in someone else's words opens only through a ``LinkDestination``: only `http` and `https` with a host make one,
 and it names the host a browser would really reach, in lower case and in its "xn--" form when it's written in another
-alphabet, never a user name before an "@". Its ``LinkDestination/displayString`` is plain ASCII, so no right-to-left
-mark can reorder it. A ``LinkSummary`` is a link's preview as the app built it; the host it shows always comes from
-its destination, never from the page.
+alphabet, an IPv4 address as its dotted quad however it's written, and never a user name before an "@". Its
+``LinkDestination/displayString`` is plain ASCII, so no right-to-left mark can reorder it, and its cut never splits an
+escape. A ``LinkSummary`` is a link's preview as the app built it; the host it shows always comes from its
+destination, never from the page.
 
 ### Money
 

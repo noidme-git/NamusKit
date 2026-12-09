@@ -10,13 +10,16 @@ import Foundation
 /// - The ``host`` is in lower case and in its ASCII form: a host written in other alphabets reads in its "xn--" form,
 ///   as browsers resolve it, so `аpple.com` written with a Cyrillic "а" shows as `xn--pple-43d.com`, and
 ///   ``hasPunycodeHost`` says to warn about it.
+/// - A host that spells an IPv4 address in a browser's shorthand, such as `0x7f.1`, `0177.0.0.1` or `2130706433`,
+///   reads as the dotted quad the browser reaches, `127.0.0.1`.
 /// - A user name before an "@" is never mistaken for the host: `https://bank.example@other.example` goes to
 ///   `other.example`, and ``hasUserInfo`` says to warn about it.
 /// - The ``displayString`` leaves the user name out, keeps every other part of the address percent-encoded, as plain
-///   ASCII that no right-to-left mark can reorder, and stops at 200 characters.
+///   ASCII that no right-to-left mark can reorder, and stops at 200 characters, never inside an escape.
 ///
-/// A host that couldn't be reached as written, with a slash, a space or a control character in it, or characters
-/// that have no ASCII form, gives nil. The value is pure: it reads the URL and fetches nothing.
+/// A host that couldn't be reached as written, with a slash, a space or a control character in it, characters that
+/// have no ASCII form, or a last label that's a number when the whole spells no IPv4 address, gives nil. The value is
+/// pure: it reads the URL and fetches nothing.
 ///
 /// ```swift
 /// if let destination = LinkDestination(url: url) {
@@ -29,7 +32,7 @@ public struct LinkDestination: Sendable, Hashable {
     /// The link to open, as it was given.
     public let url: URL
     /// The host the link reaches, in lower case and in its ASCII form: "xn--" labels for a host written in other
-    /// alphabets, and an IPv6 address without its brackets.
+    /// alphabets, an IPv4 address as its dotted quad however it was written, and an IPv6 address without its brackets.
     public let host: String
     /// Whether the host has a label in its "xn--" form: written, or meant to be read, in another alphabet, where
     /// letters that look alike can pass for a familiar host.
@@ -38,7 +41,7 @@ public struct LinkDestination: Sendable, Hashable {
     /// be the destination.
     public let hasUserInfo: Bool
     /// The link to show in full: its scheme, host, port, path, query and fragment, without the user name, in plain
-    /// ASCII, and at most 200 characters, ending in "…" when cut.
+    /// ASCII, and at most 200 characters, ending in "…" when cut, with no escape cut in two.
     public let displayString: String
 
     /// The most characters ``displayString`` has.
@@ -67,12 +70,12 @@ public struct LinkDestination: Sendable, Hashable {
         if let fragment = url.fragment(percentEncoded: true) {
             shown += "#\(fragment)"
         }
-        self.displayString = Self.cut(Self.plainASCII(shown))
+        self.displayString = Self.displayed(shown)
     }
 
     /// `host` as a browser reaches it, in lower case and in ASCII, or nil when no browser could: an IPv6 address
-    /// without its brackets, a host in ASCII as it is, and a host in other alphabets in the "xn--" form Foundation's
-    /// IDNA mapping gives it. A domain needs a name between each pair of dots; one dot may end it.
+    /// without its brackets, a domain as ``asciiDomain(_:)`` gives it, and a domain whose last label is a number as
+    /// the IPv4 address it spells. A domain needs a name between each pair of dots; one dot may end it.
     private static func reachableHost(_ host: String) -> String? {
         var host = Substring(host)
         if host.hasPrefix("["), host.hasSuffix("]") {
@@ -84,8 +87,15 @@ public struct LinkDestination: Sendable, Hashable {
         }
         let name = host.hasSuffix(".") ? host.dropLast() : host
         guard !name.split(separator: ".", omittingEmptySubsequences: false).contains(where: \.isEmpty),
-              !host.unicodeScalars.contains(where: isForbiddenInDomain)
+              !host.unicodeScalars.contains(where: isForbiddenInDomain),
+              let domain = asciiDomain(host)
         else { return nil }
+        return endsInNumber(domain) ? ipv4Address(domain) : domain
+    }
+
+    /// `host` in lower case and in ASCII: as it is when it's in ASCII already, and otherwise in the "xn--" form
+    /// Foundation's IDNA mapping gives it; nil when it has no ASCII form.
+    private static func asciiDomain(_ host: Substring) -> String? {
         if host.unicodeScalars.allSatisfy(\.isASCII) {
             return host.lowercased()
         }
@@ -94,6 +104,67 @@ public struct LinkDestination: Sendable, Hashable {
         guard let ascii = components.url?.host(percentEncoded: false), ascii.unicodeScalars.allSatisfy(\.isASCII)
         else { return nil }
         return ascii.lowercased()
+    }
+
+    /// Whether a browser reads `domain`, in lower case and ASCII, as an IPv4 address: its last label, after any one
+    /// dot that ends it, is decimal digits, or "0x" and hexadecimal digits, as the WHATWG URL standard's "ends in a
+    /// number" says.
+    private static func endsInNumber(_ domain: String) -> Bool {
+        var labels = domain.split(separator: ".", omittingEmptySubsequences: false)
+        if labels.count > 1, labels.last?.isEmpty == true {
+            labels.removeLast()
+        }
+        guard let last = labels.last, !last.isEmpty else { return false }
+        if last.hasPrefix("0x") {
+            return last.dropFirst(2).unicodeScalars.allSatisfy(\.properties.isASCIIHexDigit)
+        }
+        return last.unicodeScalars.allSatisfy { ("0"..."9").contains($0) }
+    }
+
+    /// The dotted quad of the IPv4 address `domain` spells, as the WHATWG URL standard's IPv4 parser reads it, or nil
+    /// when it spells none: one to four parts, each decimal, octal after a "0" or hexadecimal after "0x", every part
+    /// but the last at most 255, and the last filling the bytes that remain.
+    private static func ipv4Address(_ domain: String) -> String? {
+        var parts = domain.split(separator: ".", omittingEmptySubsequences: false)
+        if parts.count > 1, parts.last?.isEmpty == true {
+            parts.removeLast()
+        }
+        guard parts.count <= 4 else { return nil }
+        var numbers: [UInt64] = []
+        for part in parts {
+            guard let number = ipv4Number(part) else { return nil }
+            numbers.append(number)
+        }
+        guard let last = numbers.popLast(), numbers.allSatisfy({ $0 <= 255 }), last < 1 << (8 * (4 - numbers.count))
+        else { return nil }
+        let address = numbers.enumerated().reduce(last) { address, part in
+            address + part.element << (8 * (3 - part.offset))
+        }
+        return (0..<4).map { String(address >> (8 * (3 - $0)) & 255) }.joined(separator: ".")
+    }
+
+    /// One part of an IPv4 host: hexadecimal after "0x", octal after a "0", decimal otherwise, and 0 for a bare "0x";
+    /// nil when it isn't a number in its base, or is more than any address can hold.
+    private static func ipv4Number(_ part: Substring) -> UInt64? {
+        guard !part.isEmpty else { return nil }
+        var digits = part
+        var radix: UInt64 = 10
+        if digits.count >= 2, digits.hasPrefix("0x") {
+            digits = digits.dropFirst(2)
+            radix = 16
+        } else if digits.count >= 2, digits.hasPrefix("0") {
+            digits = digits.dropFirst()
+            radix = 8
+        }
+        var number: UInt64 = 0
+        for character in digits {
+            guard character.isASCII, let digit = character.hexDigitValue.map({ UInt64($0) }), digit < radix else {
+                return nil
+            }
+            number = number * radix + digit
+            guard number <= UInt64(UInt32.max) else { return nil }
+        }
+        return number
     }
 
     /// Whether `scalar` can be in an IPv6 address: a hexadecimal digit, a colon, or a dot of an IPv4 tail.
@@ -107,25 +178,32 @@ public struct LinkDestination: Sendable, Hashable {
         scalar.value < 0x21 || scalar.value == 0x7F || "#%/:<>?@[\\]^|".unicodeScalars.contains(scalar)
     }
 
-    /// `text` with every character outside printable ASCII percent-encoded, so nothing in it can reorder or hide what's
-    /// around it.
-    private static func plainASCII(_ text: String) -> String {
-        var plain = ""
+    /// `text` as ``displayString`` shows it: every character outside printable ASCII percent-encoded, so nothing in it
+    /// can reorder or hide what's around it, and cut to ``displayLimit`` characters, ending in "…" when it was longer.
+    ///
+    /// The encoding stops once the text is past the limit, so a long link costs no more than a short one, and the cut
+    /// backs off to before an escape it would split, so the text never ends in part of one.
+    private static func displayed(_ text: String) -> String {
+        var plain: [UInt8] = []
+        plain.reserveCapacity(displayLimit + 12) // The limit, and one more character's escapes.
         for scalar in text.unicodeScalars {
+            guard plain.count <= displayLimit else { break }
             if (0x21...0x7E).contains(scalar.value) {
-                plain.unicodeScalars.append(scalar)
+                plain.append(UInt8(scalar.value))
             } else {
-                for byte in String(scalar).utf8 {
-                    plain += String(format: "%%%02X", byte)
+                for byte in scalar.utf8 {
+                    plain += [UInt8(ascii: "%"), hexDigits[Int(byte >> 4)], hexDigits[Int(byte & 0x0F)]]
                 }
             }
         }
-        return plain
+        guard plain.count > displayLimit else { return String(decoding: plain, as: UTF8.self) }
+        var kept = plain.prefix(displayLimit - 1)
+        if let escape = kept.suffix(2).lastIndex(of: UInt8(ascii: "%")) {
+            kept = kept[..<escape]
+        }
+        return String(decoding: kept, as: UTF8.self) + "…"
     }
 
-    /// `text` cut to ``displayLimit`` characters, ending in "…" when it was longer.
-    private static func cut(_ text: String) -> String {
-        guard text.count > displayLimit else { return text }
-        return String(text.prefix(displayLimit - 1)) + "…"
-    }
+    /// The digits of a percent-escape, in upper case.
+    private static let hexDigits = Array("0123456789ABCDEF".utf8)
 }
