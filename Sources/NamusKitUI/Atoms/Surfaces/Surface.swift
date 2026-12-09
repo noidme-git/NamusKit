@@ -103,9 +103,9 @@ struct SurfaceRequest: Hashable, Sendable {
     /// Whether the surface is selected.
     var isSelected = false
     /// Whether the surface's tint marks a state of what's on it, such as the reaction a person gave, rather than only
-    /// colouring it: where the theme outlines selection, as Differentiate Without Color makes every theme do, it's
-    /// outlined in the tint's colour too, so the state shows by more than colour.
-    var isHighlighted = false
+    /// colouring it: with Differentiate Without Color on, it's outlined in the tint's colour too, so the state shows
+    /// by more than colour.
+    var tintMarksState = false
     /// Whether the surface has the keyboard's focus.
     var isFocused = false
     /// Whether what's on the surface is invalid.
@@ -135,7 +135,12 @@ struct SurfaceRequest: Hashable, Sendable {
 
     /// The edge the surface's state calls for.
     var edge: SurfaceEdge {
-        SurfaceEdge(isSelected: isSelected, isFocused: isFocused, isInvalid: isInvalid, isHighlighted: isHighlighted)
+        SurfaceEdge(
+            isSelected: isSelected,
+            isFocused: isFocused,
+            isInvalid: isInvalid,
+            tintMarksState: tintMarksState
+        )
     }
 }
 
@@ -177,15 +182,20 @@ enum SurfaceContent: Hashable, CaseIterable, Sendable {
 }
 
 /// Which edge a surface's state calls for. An invalid surface shows as invalid even while it's focused, and a selected
-/// one as selected even while highlighted.
+/// one as selected even while its tint marks a state.
 enum SurfaceEdge: Hashable {
+    /// No state of its own: the role's edge at rest.
     case resting
-    case highlighted
+    /// A tint that marks a state, such as the reaction a person gave.
+    case tintedState
+    /// Selected.
     case selected
+    /// With the keyboard's focus.
     case focused
+    /// What's on it is invalid.
     case invalid
 
-    init(isSelected: Bool, isFocused: Bool, isInvalid: Bool, isHighlighted: Bool = false) {
+    init(isSelected: Bool, isFocused: Bool, isInvalid: Bool, tintMarksState: Bool = false) {
         self = if isInvalid {
             .invalid
         } else if isFocused {
@@ -193,7 +203,7 @@ enum SurfaceEdge: Hashable {
         } else if isSelected {
             .selected
         } else {
-            isHighlighted ? .highlighted : .resting
+            tintMarksState ? .tintedState : .resting
         }
     }
 }

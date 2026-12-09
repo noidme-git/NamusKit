@@ -48,7 +48,7 @@ enum BaseSample: String, CaseIterable {
     case badgeDiscount
     case chip
     case chipSelected
-    case chipHighlighted
+    case chipWithTone
     case chipWithCount
     case chipToggle
     case primaryButton
@@ -140,10 +140,10 @@ struct BaseSampleView: View {
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:
             Chip(Self.design, isSelected: true)
-        case .chipHighlighted:
-            Chip(Self.hiking, systemImage: "person.2", highlight: .accent)
+        case .chipWithTone:
+            Chip(Self.hiking, systemImage: "person.2", tone: .accent)
         case .chipWithCount:
-            Chip(Text(verbatim: Self.reaction), highlight: .accent) {
+            Chip(Text(verbatim: Self.reaction), tone: .accent) {
                 CountText(12)
             }
         case .chipToggle:

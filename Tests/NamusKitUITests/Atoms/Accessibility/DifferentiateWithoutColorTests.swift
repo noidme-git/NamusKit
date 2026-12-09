@@ -74,14 +74,14 @@ struct DifferentiateWithoutColorTests {
     }
 
     @Test(
-        "With the setting on, a selected surface is outlined in its tone, and a highlighted one in its tint",
+        "With the setting on, a selected surface is outlined in its tone, and one whose tint marks a state in its tint",
         arguments: ThemeFamily.allCases
     )
     func outlines(family: ThemeFamily) {
         let settings = AccessibilityPreferences(differentiatesWithoutColor: true)
         let palette = family.theme.palette(for: .dark)
-        let highlighted = SurfaceRequest(role: .chip, tint: .warning, isHighlighted: true)
-        let look = SurfaceLook(highlighted, in: family.theme, appearance: .dark, settings: settings)
+        let toned = SurfaceRequest(role: .chip, tint: .warning, tintMarksState: true)
+        let look = SurfaceLook(toned, in: family.theme, appearance: .dark, settings: settings)
         #expect(look.edge?.color == palette.warning.text)
         let selected = SurfaceLook(
             SurfaceRequest(role: .chip, isSelected: true),
@@ -92,12 +92,30 @@ struct DifferentiateWithoutColorTests {
         #expect(selected.edge?.color == palette.accent.text)
     }
 
-    @Test("Selection wins over a highlight, and focus and invalidity over both")
+    /// Outlining a state's tint is for people who can't tell the tints apart, so it changes no theme's look without
+    /// the setting, Increase Contrast included.
+    @Test(
+        "Without the setting, a surface whose tint marks a state isn't outlined in it",
+        arguments: ThemeFamily.allCases
+    )
+    func noOutlineWithoutTheSetting(family: ThemeFamily) {
+        for settings in [AccessibilityPreferences.standard, AccessibilityPreferences(contrast: .increased)] {
+            #expect(!family.theme.borders.resolved(for: settings).outlinesTintedStates, "\(family)")
+        }
+        let toned = SurfaceRequest(role: .chip, tint: .warning, tintMarksState: true)
+        for appearance in Appearance.allCases {
+            let look = SurfaceLook(toned, in: family.theme, appearance: appearance)
+            #expect(look.edge?.color != family.theme.palette(for: appearance).warning.text, "\(family), \(appearance)")
+        }
+    }
+
+    @Test("Selection wins over a tint that marks a state, and focus and invalidity over both")
     func edgeOrder() {
-        #expect(SurfaceEdge(isSelected: true, isFocused: false, isInvalid: false, isHighlighted: true) == .selected)
-        #expect(SurfaceEdge(isSelected: false, isFocused: false, isInvalid: false, isHighlighted: true) == .highlighted)
-        #expect(SurfaceEdge(isSelected: true, isFocused: true, isInvalid: false, isHighlighted: true) == .focused)
-        #expect(SurfaceEdge(isSelected: true, isFocused: true, isInvalid: true, isHighlighted: true) == .invalid)
+        #expect(SurfaceEdge(isSelected: true, isFocused: false, isInvalid: false, tintMarksState: true) == .selected)
+        let tinted = SurfaceEdge(isSelected: false, isFocused: false, isInvalid: false, tintMarksState: true)
+        #expect(tinted == .tintedState)
+        #expect(SurfaceEdge(isSelected: true, isFocused: true, isInvalid: false, tintMarksState: true) == .focused)
+        #expect(SurfaceEdge(isSelected: true, isFocused: true, isInvalid: true, tintMarksState: true) == .invalid)
         #expect(SurfaceEdge(isSelected: false, isFocused: false, isInvalid: false) == .resting)
     }
 }

@@ -74,7 +74,7 @@ struct AccessibilityCoverageTests {
             .element(Badge(Text(verbatim: "New")).accessibility)
         case .badgeDiscount:
             .element(Badge(discount: Decimal(string: "0.5")).accessibility)
-        case .chip, .chipHighlighted, .chipWithCount:
+        case .chip, .chipWithTone, .chipWithCount:
             .element(ChipLook(isSelected: false).titleAccessibility)
         case .chipSelected:
             .element(ChipLook(isSelected: true).titleAccessibility)

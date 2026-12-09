@@ -11,7 +11,7 @@ struct ChipTests {
         #expect(ChipLook(isSelected: false).symbol("paintbrush") == "paintbrush")
         #expect(ChipLook(isSelected: true).symbol(nil) == "checkmark")
         #expect(ChipLook(isSelected: true).symbol("paintbrush") == "checkmark")
-        #expect(ChipLook(isSelected: false, highlight: .accent).symbol("paintbrush") == "paintbrush")
+        #expect(ChipLook(isSelected: false, tone: .accent).symbol("paintbrush") == "paintbrush")
     }
 
     @Test("VoiceOver hears a chip's symbol and title as one element, selected while it's selected, never a toggle")
@@ -19,7 +19,7 @@ struct ChipTests {
         #expect(ChipLook(isSelected: false).titleAccessibility == ViewAccessibility(element: .combined))
         let selected = ViewAccessibility(element: .combined, traits: .isSelected)
         #expect(ChipLook(isSelected: true).titleAccessibility == selected)
-        #expect(ChipLook(isSelected: false, highlight: .success).titleAccessibility.traits == [])
+        #expect(ChipLook(isSelected: false, tone: .success).titleAccessibility.traits == [])
         #expect(!ChipLook(isSelected: true).titleAccessibility.isControl)
     }
 
@@ -29,14 +29,15 @@ struct ChipTests {
         #expect(ViewAccessibility.toggle(isOn: true) == ViewAccessibility(traits: [.isToggle, .isSelected]))
     }
 
-    /// A highlight was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any
-    /// other to someone who can't tell the tints apart.
+    /// A chip's tone was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any
+    /// other to someone who can't tell the tints apart. Without the setting, a chip looks as it always has, even in
+    /// the families that outline selection.
     @Test(
-        "With Differentiate Without Color, a highlighted chip is outlined in its tone, and without it isn't",
+        "With Differentiate Without Color, a chip in a tone is outlined in it, and without it isn't, in every family",
         arguments: ThemeFamily.allCases
     )
-    func highlightWithoutColor(family: ThemeFamily) {
-        let request = ChipLook(isSelected: false, highlight: .success).request
+    func toneWithoutColor(family: ThemeFamily) {
+        let request = ChipLook(isSelected: false, tone: .success).request
         let palette = family.theme.palette(for: .light)
         let marked = SurfaceLook(
             request,
@@ -46,16 +47,18 @@ struct ChipTests {
         )
         #expect(marked.edge?.color == palette.success.text)
         #expect((marked.edge?.width ?? Theme.BorderWidth.none) >= .thin)
-        let plain = SurfaceLook(ChipLook(isSelected: false).request, in: family.theme, appearance: .light)
+        let plain = SurfaceLook(request, in: family.theme, appearance: .light)
         #expect(plain.edge?.color != palette.success.text)
+        let untoned = SurfaceLook(ChipLook(isSelected: false).request, in: family.theme, appearance: .light)
+        #expect(plain.edge == untoned.edge)
     }
 
-    @Test("A highlight tints the chip without selecting it, and selection wins over it", arguments: Tone.allCases)
-    func highlight(tone: Tone) {
-        let highlighted = ChipLook(isSelected: false, highlight: tone).request
-        #expect(highlighted.tone == tone)
-        #expect(!highlighted.isSelected)
-        let selected = ChipLook(isSelected: true, highlight: tone).request
+    @Test("A tone colours the chip without selecting it, and selection wins over it", arguments: Tone.allCases)
+    func tone(tone: Tone) {
+        let toned = ChipLook(isSelected: false, tone: tone).request
+        #expect(toned.tone == tone)
+        #expect(!toned.isSelected)
+        let selected = ChipLook(isSelected: true, tone: tone).request
         #expect(selected.tone == .accent)
         #expect(selected.isSelected)
     }
@@ -69,20 +72,20 @@ struct ChipTests {
         let unselected = SurfaceLook(ChipLook(isSelected: false).request, in: Theme.glass, appearance: .light)
         #expect(unselected.fill == .color(palette.fill))
         #expect(unselected.foreground == .palette(palette.primaryText))
-        let highlighted = SurfaceLook(
-            ChipLook(isSelected: false, highlight: .success).request,
+        let toned = SurfaceLook(
+            ChipLook(isSelected: false, tone: .success).request,
             in: Theme.glass,
             appearance: .light
         )
-        #expect(highlighted.fill == .color(palette.success.surface))
-        #expect(highlighted.foreground == .palette(palette.success.text))
+        #expect(toned.fill == .color(palette.success.surface))
+        #expect(toned.foreground == .palette(palette.success.text))
     }
 
-    @Test("Selected, highlighted or neither, a chip's words read on its surface", arguments: Appearance.allCases)
+    @Test("Selected, in a tone or neither, a chip's words read on its surface", arguments: Appearance.allCases)
     func wordsRead(appearance: Appearance) {
         let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
         let looks = [ChipLook(isSelected: false), ChipLook(isSelected: true)]
-            + Tone.allCases.map { ChipLook(isSelected: false, highlight: $0) }
+            + Tone.allCases.map { ChipLook(isSelected: false, tone: $0) }
         for brand in [Brand.standard, Brand(accent: 0xFFD60A, tintsSurfaces: true)] {
             let theme = Theme(brand: brand)
             for look in looks {

@@ -113,8 +113,9 @@ The kit's views apply the system's settings to the theme in one place, so every 
   selection outlined, and clear glass turned regular.
 - **Reduce Transparency**: glass and system materials turn solid; tinted glass keeps its tint as a fill.
 - **Reduce Motion**: every motion style becomes ``Theme/MotionStyle/reduced``, and views that come and go fade.
-- **Differentiate Without Color**: selection and highlights are outlined as well as coloured, and the states the
-  components show by colour, such as a countdown ending soon or an invalid field, are marked by a symbol too.
+- **Differentiate Without Color**: selection, and a tone that marks a state, such as a chip's, are outlined as well
+  as coloured, and the states the components show by colour, such as a countdown ending soon or an invalid field,
+  are marked by a symbol too.
 - **Dynamic Type**: every font follows the text size; at accessibility sizes a compact density loosens, layouts
   that sit side by side stack, and short labels wrap rather than being cut.
 

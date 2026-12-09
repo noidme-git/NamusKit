@@ -5,15 +5,15 @@ import SwiftUI
 /// and an accessory after it.
 ///
 /// A selected chip is drawn in the accent's colours and leads with a checkmark, in place of its own symbol, so
-/// selection never shows by colour alone; VoiceOver reports it as selected. A highlighted chip, such as a tag two
-/// people share or the reaction a person gave, is drawn in a tone's quiet colours without being selected: no
-/// checkmark, and no selected trait. Selection wins over a highlight. The accessory sits after the title, on the same
+/// selection never shows by colour alone; VoiceOver reports it as selected. A chip given a tone, such as a tag two
+/// people share or the reaction a person gave, is drawn in that tone's quiet colours without being selected: no
+/// checkmark, and no selected trait. Selection wins over a tone. The accessory sits after the title, on the same
 /// surface, for what a molecule adds to a chip: a remove button, a count, a "+".
 ///
 /// ```swift
 /// Chip("Design", systemImage: "paintbrush")
-/// Chip("Hiking", systemImage: "person.2", highlight: .accent)
-/// Chip(reaction.emoji, highlight: reaction.includesYou ? .accent : nil) {
+/// Chip("Hiking", systemImage: "person.2", tone: .accent)
+/// Chip(reaction.emoji, tone: reaction.includesYou ? .accent : nil) {
 ///     CountText(reaction.count)
 /// }
 /// Chip(Text(filter.name)) {
@@ -30,8 +30,9 @@ import SwiftUI
 /// Its shape, edge and padding come from the theme. Its title stays on one line, and wraps at the accessibility text
 /// sizes rather than being cut short. VoiceOver reads the symbol and title as one element, selected or not, and the
 /// accessory as its own elements, so a remove button keeps its name; a molecule that wants one element for all of it,
-/// such as a reaction's "Thumbs up, 3, including you", combines them and gives the label. A highlight is colour alone,
-/// so say what it means another way too: a symbol, or the words VoiceOver reads. The chip only draws, and writes
+/// such as a reaction's "Thumbs up, 3, including you", combines them and gives the label. A tone is colour alone, so
+/// say what it means another way too: a symbol, or the words VoiceOver reads. With Differentiate Without Color on, a
+/// chip in a tone is outlined in it as well. The chip only draws, and writes
 /// nothing to the log; the toggle style and the accessory's own controls write what people do.
 ///
 /// Don't make a chip a button by tapping it: use ``ChipToggleStyle`` for a choice, and a button for an action.
@@ -42,7 +43,7 @@ public struct Chip<Accessory: View>: View {
     private let title: Text
     private let systemImage: String?
     private let isSelected: Bool
-    private let highlight: Tone?
+    private let tone: Tone?
     private let accessory: Accessory
 
     /// Creates a chip titled by a localized string from the app's main bundle, with an accessory after its title.
@@ -51,20 +52,21 @@ public struct Chip<Accessory: View>: View {
     ///   - titleKey: The chip's title.
     ///   - systemImage: An SF Symbol before the title; none by default.
     ///   - isSelected: Whether the chip is selected: the accent's colours and a checkmark.
-    ///   - highlight: A tone to draw the chip in without selecting it; none by default.
+    ///   - tone: A tone to draw the chip in without selecting it, for a state such as a reaction a person gave; none
+    ///     by default.
     ///   - accessory: What follows the title, such as a remove button or a count.
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil,
+        tone: Tone? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.init(
             title: Text(titleKey),
             systemImage: systemImage,
             isSelected: isSelected,
-            highlight: highlight,
+            tone: tone,
             accessory: accessory()
         )
     }
@@ -76,14 +78,14 @@ public struct Chip<Accessory: View>: View {
         _ titleResource: LocalizedStringResource,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil,
+        tone: Tone? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.init(
             title: Text(titleResource),
             systemImage: systemImage,
             isSelected: isSelected,
-            highlight: highlight,
+            tone: tone,
             accessory: accessory()
         )
     }
@@ -94,14 +96,14 @@ public struct Chip<Accessory: View>: View {
         _ title: Title,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil,
+        tone: Tone? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.init(
             title: Text(title),
             systemImage: systemImage,
             isSelected: isSelected,
-            highlight: highlight,
+            tone: tone,
             accessory: accessory()
         )
     }
@@ -111,29 +113,29 @@ public struct Chip<Accessory: View>: View {
         _ title: Text,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil,
+        tone: Tone? = nil,
         @ViewBuilder accessory: () -> Accessory
     ) {
         self.init(
             title: title,
             systemImage: systemImage,
             isSelected: isSelected,
-            highlight: highlight,
+            tone: tone,
             accessory: accessory()
         )
     }
 
-    private init(title: Text, systemImage: String?, isSelected: Bool, highlight: Tone?, accessory: Accessory) {
+    private init(title: Text, systemImage: String?, isSelected: Bool, tone: Tone?, accessory: Accessory) {
         self.title = title
         self.systemImage = systemImage
         self.isSelected = isSelected
-        self.highlight = highlight
+        self.tone = tone
         self.accessory = accessory
     }
 
     /// The chip.
     public var body: some View {
-        ChipChrome(look: ChipLook(isSelected: isSelected, highlight: highlight), systemImage: systemImage) {
+        ChipChrome(look: ChipLook(isSelected: isSelected, tone: tone), systemImage: systemImage) {
             title
         } accessory: {
             accessory
@@ -148,14 +150,15 @@ extension Chip where Accessory == EmptyView {
     ///   - titleKey: The chip's title.
     ///   - systemImage: An SF Symbol before the title; none by default.
     ///   - isSelected: Whether the chip is selected: the accent's colours and a checkmark.
-    ///   - highlight: A tone to draw the chip in without selecting it; none by default.
+    ///   - tone: A tone to draw the chip in without selecting it, for a state such as a reaction a person gave; none
+    ///     by default.
     public init(
         _ titleKey: LocalizedStringKey,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil
+        tone: Tone? = nil
     ) {
-        self.init(titleKey, systemImage: systemImage, isSelected: isSelected, highlight: highlight) { EmptyView() }
+        self.init(titleKey, systemImage: systemImage, isSelected: isSelected, tone: tone) { EmptyView() }
     }
 
     /// Creates a chip titled by a localized string resource, such as one from a package's own bundle.
@@ -164,9 +167,9 @@ extension Chip where Accessory == EmptyView {
         _ titleResource: LocalizedStringResource,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil
+        tone: Tone? = nil
     ) {
-        self.init(titleResource, systemImage: systemImage, isSelected: isSelected, highlight: highlight) {
+        self.init(titleResource, systemImage: systemImage, isSelected: isSelected, tone: tone) {
             EmptyView()
         }
     }
@@ -177,14 +180,14 @@ extension Chip where Accessory == EmptyView {
         _ title: Title,
         systemImage: String? = nil,
         isSelected: Bool = false,
-        highlight: Tone? = nil
+        tone: Tone? = nil
     ) {
-        self.init(title, systemImage: systemImage, isSelected: isSelected, highlight: highlight) { EmptyView() }
+        self.init(title, systemImage: systemImage, isSelected: isSelected, tone: tone) { EmptyView() }
     }
 
     /// Creates a chip titled by a `Text` you have formatted or styled.
-    public init(_ title: Text, systemImage: String? = nil, isSelected: Bool = false, highlight: Tone? = nil) {
-        self.init(title, systemImage: systemImage, isSelected: isSelected, highlight: highlight) { EmptyView() }
+    public init(_ title: Text, systemImage: String? = nil, isSelected: Bool = false, tone: Tone? = nil) {
+        self.init(title, systemImage: systemImage, isSelected: isSelected, tone: tone) { EmptyView() }
     }
 }
 
@@ -256,27 +259,27 @@ struct ChipLook: Hashable {
 
     /// Whether the chip is selected.
     let isSelected: Bool
-    /// The tone it's highlighted in, unless selection overrides it.
-    let highlight: Tone?
+    /// The tone it's drawn in without being selected, unless selection overrides it.
+    let tone: Tone?
     /// Whether people act on the chip itself, as on a toggle.
     let isInteractive: Bool
 
-    /// The look of a chip, selected or highlighted or neither; selection wins over a highlight.
-    init(isSelected: Bool, highlight: Tone? = nil, isInteractive: Bool = false) {
+    /// The look of a chip, selected or in a tone or neither; selection wins over a tone.
+    init(isSelected: Bool, tone: Tone? = nil, isInteractive: Bool = false) {
         self.isSelected = isSelected
-        self.highlight = isSelected ? nil : highlight
+        self.tone = isSelected ? nil : tone
         self.isInteractive = isInteractive
     }
 
-    /// The surface the chip asks for: the accent's while selected, the highlight's tone, or the neutral chip. A
-    /// highlight marks a state, so where the theme outlines selection, as it does with Differentiate Without Color,
-    /// it's outlined in its tone, as selection is in the accent.
+    /// The surface the chip asks for: the accent's while selected, its tone's, or the neutral chip. A chip's tone
+    /// marks a state, so with Differentiate Without Color it's outlined in its tone too, as selection is in the
+    /// accent.
     var request: SurfaceRequest {
         SurfaceRequest(
             role: .chip,
-            tint: highlight,
+            tint: tone,
             isSelected: isSelected,
-            isHighlighted: highlight != nil,
+            tintMarksState: tone != nil,
             isInteractive: isInteractive
         )
     }
@@ -287,7 +290,7 @@ struct ChipLook: Hashable {
     }
 
     /// What VoiceOver hears of the symbol and title: one element, their words, selected while the chip is selected;
-    /// nothing more for a highlight, which the app says in words. The accessory stays its own elements.
+    /// nothing more for a tone, which the app says in words. The accessory stays its own elements.
     var titleAccessibility: ViewAccessibility {
         ViewAccessibility(element: .combined, traits: isSelected ? .isSelected : [])
     }

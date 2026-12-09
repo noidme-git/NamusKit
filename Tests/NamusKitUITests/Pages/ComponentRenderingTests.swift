@@ -118,7 +118,7 @@ struct ComponentRenderingTests {
 
     /// A state the kit shows by colour, drawn as a sample, and the colour its mark is drawn in.
     enum ColourState: String, CaseIterable, CustomTestStringConvertible {
-        case highlightedChip
+        case tonedChip
         case countdownEndingSoon
         case invalidField
 
@@ -130,7 +130,7 @@ struct ComponentRenderingTests {
         var markColour: SRGBColor {
             let palette = Theme.solid.palette(for: .light)
             return switch self {
-            case .highlightedChip: palette.success.text
+            case .tonedChip: palette.success.text
             case .countdownEndingSoon: palette.warning.text
             case .invalidField: palette.danger.text
             }
@@ -139,8 +139,8 @@ struct ComponentRenderingTests {
         /// The state's sample.
         @MainActor @ViewBuilder var view: some View {
             switch self {
-            case .highlightedChip:
-                Chip(Text(verbatim: "Hiking"), highlight: .success)
+            case .tonedChip:
+                Chip(Text(verbatim: "Hiking"), tone: .success)
             case .countdownEndingSoon:
                 CountdownText(until: .now.addingTimeInterval(30 * 60), endedText: Text(verbatim: "Ended"))
             case .invalidField:
