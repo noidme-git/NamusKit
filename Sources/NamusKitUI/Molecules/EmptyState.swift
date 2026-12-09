@@ -4,8 +4,8 @@ import SwiftUI
 /// What a screen shows when it has nothing to show: a symbol, a title, a description and actions.
 ///
 /// Built on the system's `ContentUnavailableView`, and called as it is, so it is laid out, sized and read by
-/// VoiceOver as the system's own empty states are; the description takes the theme's secondary text colour, which
-/// reads on every surface.
+/// VoiceOver as the system's own empty states are. The symbol is in the palette's colour for marks, and the
+/// description takes the theme's secondary text colour, which reads on every surface.
 ///
 /// ```swift
 /// EmptyState("No Messages", systemImage: "tray", description: Text("New messages appear here.")) {
@@ -16,6 +16,11 @@ import SwiftUI
 ///
 /// The empty state writes to the log at notice under "ui.empty-state" when it appears, when the parts it has change
 /// and when it goes: which parts it has, never its words or symbol.
+///
+/// Don't use it while content is still loading: show placeholders with `skeleton(_:)` until it's there or isn't.
+///
+/// - Made of: an ``Icon``, the title and description, and the actions, in a `ContentUnavailableView`.
+/// - Used by: an app's lists and screens with nothing to show.
 public struct EmptyState<Actions: View>: View {
     private let title: Text
     private let systemImage: String
@@ -73,8 +78,6 @@ public struct EmptyState<Actions: View>: View {
         self.actions = actions()
     }
 
-    @Environment(\.resolvedTheme) private var theme
-
     /// What the log may say about the empty state: which parts it has.
     var summary: EmptyStateSummary {
         EmptyStateSummary(hasDescription: description != nil, hasActions: Actions.self != EmptyView.self)
@@ -86,8 +89,7 @@ public struct EmptyState<Actions: View>: View {
             Label {
                 title
             } icon: {
-                Image(systemName: systemImage)
-                    .foregroundStyle(theme.palette.secondaryText)
+                Icon(systemImage: systemImage)
             }
         } description: {
             if let description {
