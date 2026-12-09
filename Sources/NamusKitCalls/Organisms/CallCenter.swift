@@ -103,8 +103,8 @@ public final class CallCenter {
     ///   - policy: The time limits, and what happens with a second call.
     ///   - clock: The clock that times rings and connections.
     ///   - now: The date calls connect and end at.
-    ///   - log: Where the center writes what happens to calls, under its own category, with their identifiers
-    ///     redacted.
+    ///   - log: Where the center writes what happens to calls, under "calls", with call identifiers redacted and
+    ///     never a handle or a name.
     public init(
         system: any CallSystem,
         media: any CallMediaEngine,

@@ -12,16 +12,24 @@ enum PublicTypes {
 
     /// The names of the public types declared at the top level of `kit`'s Swift files.
     static func declared(inKit kit: String) throws -> Set<String> {
+        Set(try sourceFiles(ofKit: kit).flatMap(\.declared))
+    }
+
+    /// The text of the Swift file in `kit`'s sources that declares the public type `name` at the top level, or nil
+    /// when none does.
+    static func sourceText(declaring name: String, inKit kit: String) throws -> String? {
+        try sourceFiles(ofKit: kit).first { $0.declared.contains(name) }?.text
+    }
+
+    /// Each Swift file in `kit`'s sources: its text, and the public types it declares at the top level.
+    private static func sourceFiles(ofKit kit: String) throws -> [(text: String, declared: [String])] {
         let folder = root.appending(path: "Sources").appending(path: kit)
         let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
-        var names: Set<String> = []
-        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))
-        where path.hasSuffix(".swift") {
-            let text = try String(contentsOf: folder.appending(path: path), encoding: .utf8)
-            for match in text.matches(of: declaration) {
-                names.insert(String(match.output.1))
+        return try FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))
+            .filter { $0.hasSuffix(".swift") }
+            .map { path in
+                let text = try String(contentsOf: folder.appending(path: path), encoding: .utf8)
+                return (text: text, declared: text.matches(of: declaration).map { String($0.output.1) })
             }
-        }
-        return names
     }
 }

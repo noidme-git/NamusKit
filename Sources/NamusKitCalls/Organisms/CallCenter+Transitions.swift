@@ -208,7 +208,8 @@ extension CallCenter {
     /// The system won't ring a call that came in: it ends, and the system isn't told, as it never had it.
     func systemDidNotShow(_ id: UUID, _ error: CallError) {
         let reason = error.endReasonForUnshownCall
-        log.write("The system didn't ring call \(redacted: id): \(error)", at: reason == .silenced ? .notice : .error)
+        // A call silenced by a Focus is a branch taken, which the end logs as its outcome; any other is a failure.
+        log.write("The system didn't ring call \(redacted: id): \(error)", at: reason == .silenced ? .debug : .error)
         end(id, reason: reason, system: .none)
     }
 
@@ -257,8 +258,9 @@ extension CallCenter {
             log.debug("A time limit of call \(redacted: id) ran out after it was replaced: ignored")
             return
         }
-        // Nobody answering is how a call often ends; a call that can't connect, or get its connection back, failed.
-        let level: LogLevel = reason == .unanswered ? .notice : .error
+        // Nobody answering is how a call often ends, a branch taken, which the end logs as its outcome; a call that
+        // can't connect, or get its connection back, failed.
+        let level: LogLevel = reason == .unanswered ? .debug : .error
         log.write("Call \(redacted: id) ran out of time: \(public: reason.logName)", at: level)
         end(id, reason: reason, system: .report)
     }
@@ -301,13 +303,15 @@ extension CallCenter {
     // MARK: Bookkeeping
 
     /// Asks the system for `request` after what's asked and reported already, without waiting for it to be done:
-    /// a refusal is logged, and `completion` hears how it went.
+    /// `completion` hears how it went, and logs a refusal as it decides what follows; with no `completion`, the
+    /// refusal is logged here.
     func request(
         _ request: CallSystemRequest,
         completion: (@MainActor @Sendable (Result<Void, CallError>) -> Void)? = nil
     ) {
         let system = system
         let log = log
+        let refusalLevel: LogLevel = completion == nil ? .warning : .debug
         log.debug("Asking the system to \(public: request.logName) call \(redacted: request.callID)")
         systemRequests.enqueue { @MainActor in
             system.request(request) { result in
@@ -315,9 +319,9 @@ extension CallCenter {
                 case .success:
                     log.debug("The system did \(public: request.logName) call \(redacted: request.callID)")
                 case .failure(let error):
-                    log.warning("""
+                    log.write("""
                         The system refused to \(public: request.logName) call \(redacted: request.callID): \(error)
-                        """)
+                        """, at: refusalLevel)
                 }
                 completion?(result)
             }

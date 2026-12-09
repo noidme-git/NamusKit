@@ -10,7 +10,8 @@ extension CallKitSystem: CXProviderDelegate {
     /// The system's call service restarted: every call and action is gone.
     public nonisolated func providerDidReset(_ provider: CXProvider) {
         MainActor.assumeIsolated {
-            log.warning("The system's call service reset: every call and held Accept is dropped")
+            // The center the reset is handed to warns of it; this notes what the system drops of its own.
+            log.debug("The system's call service reset: every call and held Accept is dropped")
             heldAnswers.removeAll().forEach { $0.drop() }
             outgoingCalls.removeAll()
             appCalls.removeAll()
@@ -25,8 +26,15 @@ extension CallKitSystem: CXProviderDelegate {
     public nonisolated func provider(_ provider: CXProvider, perform action: CXStartCallAction) {
         MainActor.assumeIsolated {
             let id = action.callUUID
-            guard let call = outgoingCalls[id], perform(.start(id)) else {
+            guard let call = outgoingCalls[id] else {
                 log.warning("CallKit started call \(redacted: id), which the app isn't making: failed")
+                forget(id)
+                action.fail()
+                return
+            }
+            guard perform(.start(id)) else {
+                // The center warns of a start it refuses.
+                log.debug("Failed CallKit's start of call \(redacted: id): the app refused it")
                 forget(id)
                 action.fail()
                 return
@@ -44,7 +52,7 @@ extension CallKitSystem: CXProviderDelegate {
             if perform(.answer(action.callUUID)) {
                 holdAnswer(action)
             } else {
-                log.warning("Failed CallKit's answer of call \(redacted: action.callUUID): the app can't answer it")
+                log.debug("Failed CallKit's answer of call \(redacted: action.callUUID): the app refused it")
                 action.fail()
             }
         }
@@ -80,7 +88,10 @@ extension CallKitSystem: CXProviderDelegate {
             if isDone {
                 action.fulfill()
             } else {
-                log.warning("Failed CallKit's \(public: action.isOnHold ? "hold" : "resume") of call \(redacted: id)")
+                log.debug("""
+                    Failed CallKit's \(public: action.isOnHold ? "hold" : "resume") of call \(redacted: id): the app \
+                    refused it
+                    """)
                 action.fail()
             }
         }
@@ -92,7 +103,7 @@ extension CallKitSystem: CXProviderDelegate {
             if perform(.setMuted(action.callUUID, isMuted: action.isMuted)) {
                 action.fulfill()
             } else {
-                log.warning("Failed CallKit's mute of call \(redacted: action.callUUID): the app has no such call")
+                log.debug("Failed CallKit's mute of call \(redacted: action.callUUID): the app refused it")
                 action.fail()
             }
         }

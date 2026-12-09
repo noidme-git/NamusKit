@@ -12,7 +12,8 @@ import Testing
 /// The tests call people "zebra" and check that no message shows that word or a run of hex digits as long as part of
 /// an identifier or a token. They drive ``CallCenter`` with the fake system and media engine, ``InAppCallSystem`` and
 /// ``VoIPPushReceiver``, so they sit with the organisms. ``CallKitSystem`` and ``PushKitSource`` talk to CallKit and
-/// PushKit, which run only on an iOS device: their lines are checked there, and only their categories here.
+/// PushKit, which run only on an iOS device: their lines are checked there, and here only that their sources set the
+/// category ``LogCoverage`` gives them.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -219,12 +220,11 @@ extension LogCoverageTests {
 
         let category = "calls"
         expectEntry(.error, category, "The system didn't start call \(token(refused)): CallError.systemRefused 9")
-        expectEntry(
-            .warning,
-            category,
-            "The system refused to start call \(token(refused)): CallError.systemRefused 9"
-        )
-        expectEntry(.notice, category, "The system didn't ring call \(token(silenced.id)): CallError.filteredByFocus")
+        // The start's own failure is the warning or error; the request it went through notes the refusal only.
+        expectEntry(.debug, category, "The system refused to start call \(token(refused)): CallError.systemRefused 9")
+        #expect(sink.entries.filter { $0.level >= .warning && $0.message.contains(token(refused)) }.count == 1)
+        expectEntry(.debug, category, "The system didn't ring call \(token(silenced.id)): CallError.filteredByFocus")
+        expectEntry(.info, category, "Call \(token(silenced.id)) ended: silenced")
         expectEntry(.error, category, "The system didn't ring call \(token(unshown.id)): CallError.systemRefused 3")
         expectEntry(.error, category, "The media of call \(token(failing.id)) didn't start")
         expectNothingPersonal()
@@ -245,7 +245,8 @@ extension LogCoverageTests {
         _ = await firstUpdate(in: updates) { $0.id == connecting.id && !$0.state.isLive }
 
         let category = "calls"
-        expectEntry(.notice, category, "Call \(token(unanswered.id)) ran out of time: unanswered")
+        expectEntry(.debug, category, "Call \(token(unanswered.id)) ran out of time: unanswered")
+        expectEntry(.info, category, "Call \(token(unanswered.id)) ended: unanswered")
         expectEntry(.error, category, "Call \(token(connecting.id)) ran out of time: couldNotConnect")
         expectNothingPersonal()
     }
@@ -328,6 +329,14 @@ extension LogCoverageTests {
         }
         for category in LogCoverage.categories.values {
             #expect(category.wholeMatch(of: /calls(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
+        }
+    }
+
+    @Test("Every type that logs sets, in its sources, the category the table gives it")
+    func everyCategoryIsTheOneItsSourcesSet() throws {
+        for (type, category) in LogCoverage.categories {
+            let source = try #require(try PublicTypes.sourceText(declaring: type, inKit: "NamusKitCalls"), "\(type)")
+            #expect(source.contains("log.category = \"\(category)\""), "\(type) doesn't write under \(category)")
         }
     }
 }
