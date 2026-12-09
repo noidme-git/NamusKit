@@ -56,6 +56,19 @@ enum Conformance {
         try #require(people[name], "No one is called \(name)", sourceLocation: sourceLocation)
     }
 
+    /// The pairs of people whose conversation keys the check agrees, each as whose private key and whose public key.
+    static let agreements = [("alice", "bob"), ("bob", "alice"), ("alice", "alice")]
+
+    /// How long a text this kit seals for the check: long enough for NIP-44's six-byte length, which the default
+    /// limits don't seal. Opening keeps the default limits, so the check shows what an app opens without changing them.
+    static let sealingLimits = ConversationKey.Limits(maximumSealedLength: 200_000)
+
+    /// The conversation key the person called `name` shares with the one called `other`, sealing within
+    /// ``sealingLimits``.
+    static func conversationKey(_ name: String, with other: String) throws -> ConversationKey {
+        try ConversationKey(privateKey: key(name), publicKey: key(other).publicKey, limits: sealingLimits)
+    }
+
     /// The date the fixtures are made at, in whole seconds.
     static let now = Int(fixedNow.timeIntervalSince1970)
 
@@ -192,16 +205,19 @@ extension Conformance {
         }
     }
 
-    /// The text sealed with NIP-44: both ends of the length range, each side of the padding's steps, and text whose
-    /// bytes aren't its characters.
+    /// The text sealed with NIP-44: both ends of the two-byte length's range, the six-byte length beyond it, each side
+    /// of the padding's steps, and text whose bytes aren't its characters.
     static var plaintexts: [(name: String, text: String)] {
+        let longestTwoByte = ConversationKey.Limits.longestShortLength
         var texts: [(String, String)] = [
             ("one byte", "a"),
             ("32 bytes", String(repeating: "b", count: 32)),
             ("33 bytes", String(repeating: "c", count: 33)),
             ("256 bytes", String(repeating: "d", count: 256)),
             ("257 bytes", String(repeating: "e", count: 257)),
-            ("longest", String(SampleText.words(20_000).prefix(ConversationKey.Limits.longestShortLength)))
+            ("longest two-byte length", String(SampleText.words(20_000).prefix(longestTwoByte))),
+            ("shortest six-byte length", String(SampleText.words(20_000).prefix(longestTwoByte + 1))),
+            ("100,000 bytes of four-byte characters", String(repeating: "\u{1F984}", count: 25_000))
         ]
         for (index, text) in SampleText.edgeCases.enumerated() where !text.isEmpty {
             texts.append(("sample text \(index)", text))

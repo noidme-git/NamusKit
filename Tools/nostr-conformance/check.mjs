@@ -4,10 +4,12 @@
 //   node check.mjs <folder>
 //
 // <folder>/namuskit-nostr/ holds the fixtures NamusKitNostr's conformance tests wrote. This script verifies each with
-// nostr-tools: event IDs and Schnorr signatures, NIP-19 forms, NIP-44 conversation keys and payloads, NIP-59 gift
-// wraps and their seals, the NIP-42 response to a challenge, filters, and the messages a client and a relay send.
-// Then it makes the same fixtures with nostr-tools, from the same parts and the same test keys, into
-// <folder>/nostr-tools/, for the Swift tests to verify the other way. It exits with 1 if any check fails.
+// nostr-tools: event IDs and Schnorr signatures, NIP-19 forms, NIP-44 conversation keys and payloads in both length
+// forms, NIP-59 gift wraps and their seals, the NIP-42 response to a challenge, filters, and the messages a client and
+// a relay send; and that each fixture holds the cases the check is about, so one cut short by mistake fails. Then it
+// makes the same fixtures with nostr-tools, from the same parts and the same test keys, whose public keys and NIP-19
+// forms it derives itself, into <folder>/nostr-tools/, for the Swift tests to verify the other way. It exits with 1
+// if any check fails.
 //
 // The fixtures' shapes are described in Tests/NamusKitNostrTests/Atoms/Conformance.swift. Every protocol value in
 // them is the exact JSON text its implementation wrote, kept as a string.
@@ -18,7 +20,15 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AbstractRelay } from 'nostr-tools/abstract-relay'
 import { matchFilter } from 'nostr-tools/filter'
-import { ClientAuth, GiftWrap, Seal, isAddressableKind, isEphemeralKind, isReplaceableKind } from 'nostr-tools/kinds'
+import {
+  ClientAuth,
+  GiftWrap,
+  Seal,
+  isAddressableKind,
+  isEphemeralKind,
+  isRegularKind,
+  isReplaceableKind,
+} from 'nostr-tools/kinds'
 import * as nip17 from 'nostr-tools/nip17'
 import * as nip19 from 'nostr-tools/nip19'
 import { makeAuthEvent } from 'nostr-tools/nip42'
@@ -37,6 +47,8 @@ const theirs = join(folder, 'nostr-tools')
 const version = JSON.parse(readFileSync(new URL('./node_modules/nostr-tools/package.json', import.meta.url))).version
 const implementation = `nostr-tools ${version}`
 const twoDays = 2 * 24 * 60 * 60
+// The most bytes of text NIP-44's two-byte length carries; longer text takes the six-byte length.
+const longestTwoByteLength = 65535
 
 // MARK: Reporting
 
@@ -63,6 +75,14 @@ async function checkRefused(label, body) {
       refused = true
     }
     assert.ok(refused, 'a changed value was accepted')
+  })
+}
+
+/** Checks that a fixture's list holds cases, each named once, so a list emptied by mistake fails here. */
+async function checkCases(label, names) {
+  await check(`${label}: cases`, () => {
+    assert.ok(names.length > 0, 'no cases')
+    assert.equal(new Set(names).size, names.length, 'a name used more than once')
   })
 }
 
@@ -120,6 +140,7 @@ function verifyFilterShape(filter) {
 }
 
 async function verifyKeys(source, keys) {
+  await checkCases(`${source} keys`, Object.keys(keys))
   for (const [name, key] of Object.entries(keys)) {
     await check(`${source} keys: ${name}`, () => {
       assert.equal(getPublicKey(hexToBytes(key.secretKey)), key.publicKey, 'public key')
@@ -133,6 +154,19 @@ async function verifyKeys(source, keys) {
 
 async function verifyEvents(source, fixture) {
   await verifyKeys(source, fixture.keys)
+  await checkCases(`${source} events`, fixture.events.map(({ name }) => name))
+  await checkCases(`${source} rumors`, fixture.rumors.map(({ name }) => name))
+  await check(`${source} events: every kind class`, () => {
+    const kinds = fixture.events.map(({ json }) => JSON.parse(json).kind)
+    for (const [kindClass, isOfClass] of Object.entries({
+      regular: isRegularKind,
+      replaceable: isReplaceableKind,
+      ephemeral: isEphemeralKind,
+      addressable: isAddressableKind,
+    })) {
+      assert.ok(kinds.some(isOfClass), `no ${kindClass} kind`)
+    }
+  })
   for (const entry of fixture.events) {
     await check(`${source} events: ${entry.name}`, () => {
       const event = verifyEventJSON(entry.json, publicKey(fixture.keys, entry.signer))
@@ -150,6 +184,17 @@ async function verifyEvents(source, fixture) {
 
 async function verifyNIP44(source, fixture) {
   await verifyKeys(source, fixture.keys)
+  await checkCases(
+    `${source} conversation keys`,
+    fixture.conversationKeys.map(({ privateKey, publicKey }) => `${privateKey} with ${publicKey}`),
+  )
+  await checkCases(`${source} NIP-44`, fixture.payloads.map(({ name }) => name))
+  await check(`${source} NIP-44: both ends of the two-byte length, and the six-byte length`, () => {
+    const lengths = fixture.payloads.map(({ plaintext }) => new TextEncoder().encode(plaintext).length)
+    assert.ok(lengths.includes(1), 'no one-byte text')
+    assert.ok(lengths.includes(longestTwoByteLength), 'no text of the longest two-byte length')
+    assert.ok(lengths.some((length) => length > longestTwoByteLength), 'no text of the six-byte length')
+  })
   for (const agreement of fixture.conversationKeys) {
     await check(`${source} conversation keys: ${agreement.privateKey} with ${agreement.publicKey}`, () => {
       const key = conversationKey(fixture.keys, agreement.privateKey, agreement.publicKey)
@@ -174,12 +219,22 @@ function verifyPayload(keys, payload) {
 
 async function verifyGiftWraps(source, fixture) {
   await verifyKeys(source, fixture.keys)
+  await checkCases(`${source} gift wraps`, fixture.wraps.map(({ name }) => name))
+  const sealLengths = []
   for (const entry of fixture.wraps) {
-    await check(`${source} gift wraps: ${entry.name}`, () => verifyWrap(fixture, entry))
+    await check(`${source} gift wraps: ${entry.name}`, () => sealLengths.push(verifyWrap(fixture, entry)))
   }
+  await check(`${source} gift wraps: to another person, to the sender, and a seal of the six-byte length`, () => {
+    assert.ok(fixture.wraps.some(({ sender, recipient }) => sender !== recipient), 'none to another person')
+    assert.ok(fixture.wraps.some(({ sender, recipient }) => sender === recipient), 'none to the sender')
+    assert.ok(sealLengths.some((length) => length > longestTwoByteLength), 'no seal of the six-byte length')
+  })
 }
 
-/** Checks one gift wrap, layer by layer, then unwraps it with nostr-tools' NIP-59 and NIP-17 code. */
+/**
+ * Checks one gift wrap, layer by layer, then unwraps it with nostr-tools' NIP-59 and NIP-17 code. Returns the length of
+ * the seal's JSON, in bytes.
+ */
 function verifyWrap(fixture, entry) {
   const inWindow = (date) => date >= fixture.now - fixture.dateSpread && date <= fixture.now
   const recipientKey = secretKey(fixture.keys, entry.recipient)
@@ -192,7 +247,8 @@ function verifyWrap(fixture, entry) {
   assert.ok(inWindow(wrap.created_at), 'wrap date')
 
   const sealKey = nip44.v2.utils.getConversationKey(recipientKey, wrap.pubkey)
-  const seal = verifyEventObject(JSON.parse(nip44.v2.decrypt(wrap.content, sealKey)), sender)
+  const sealJSON = nip44.v2.decrypt(wrap.content, sealKey)
+  const seal = verifyEventObject(JSON.parse(sealJSON), sender)
   assert.equal(seal.kind, Seal, 'seal kind')
   assert.deepEqual(seal.tags, [], 'seal tags')
   assert.ok(inWindow(seal.created_at), 'seal date')
@@ -200,10 +256,18 @@ function verifyWrap(fixture, entry) {
   const expected = verifyRumor(entry.rumor, sender)
   assert.deepEqual(nip59.unwrapEvent(JSON.parse(entry.wrap), recipientKey), expected, 'nip59 unwraps another rumor')
   assert.deepEqual(nip17.unwrapEvent(JSON.parse(entry.wrap), recipientKey), expected, 'nip17 unwraps another rumor')
+  return new TextEncoder().encode(sealJSON).length
 }
 
 async function verifyFilters(source, fixture) {
   await verifyKeys(source, fixture.keys)
+  await checkCases(`${source} filtered events`, fixture.events.map(({ name }) => name))
+  await checkCases(`${source} filters`, fixture.filters.map(({ name }) => name))
+  await check(`${source} filters: one matching every event, and one matching none`, () => {
+    const matched = fixture.filters.map(({ matches }) => matches.length)
+    assert.ok(matched.includes(fixture.events.length), 'none matches every event')
+    assert.ok(matched.includes(0), 'none matches no event')
+  })
   const events = fixture.events.map((entry) => ({ name: entry.name, event: verifyEventJSON(entry.json) }))
   for (const entry of fixture.filters) {
     await check(`${source} filters: ${entry.name}`, () => {
@@ -233,6 +297,10 @@ async function verifyClientMessages(source, fixture) {
     assert.equal(type, 'EVENT')
     assert.deepEqual(rest, [])
     assert.deepEqual(verifyEventObject(event), JSON.parse(fixture.published))
+  })
+  await check(`${source} client messages: AUTH by every key`, () => {
+    const signers = fixture.authentications.map(({ signer }) => signer).sort()
+    assert.deepEqual(signers, Object.keys(fixture.keys).sort())
   })
   const template = makeAuthEvent(normalizeURL(fixture.relay), fixture.challenge)
   for (const authentication of fixture.authentications) {
@@ -358,11 +426,22 @@ async function verifyRelayMessages(source, fixture) {
 
 // MARK: Making nostr-tools' fixtures, from the same parts
 
+/** The fixtures' keys as nostr-tools derives them from each secret: the public key, and both NIP-19 forms. */
+function keysFrom(source) {
+  return Object.fromEntries(
+    Object.entries(source.keys).map(([name, { secretKey: secret }]) => {
+      const publicKey = getPublicKey(hexToBytes(secret))
+      const nsec = nip19.nsecEncode(hexToBytes(secret))
+      return [name, { secretKey: secret, publicKey, nsec, npub: nip19.npubEncode(publicKey) }]
+    }),
+  )
+}
+
 /** The parts of an event its author signs, but its author. */
 const templateOf = ({ kind, tags, content, created_at }) => ({ kind, tags, content, created_at })
 
 function makeEvents(source) {
-  const keys = source.keys
+  const keys = keysFrom(source)
   const events = source.events.map((entry) => {
     const event = finalizeEvent(templateOf(JSON.parse(entry.json)), secretKey(keys, entry.signer))
     return {
@@ -383,7 +462,7 @@ function makeEvents(source) {
 }
 
 function makeNIP44(source) {
-  const keys = source.keys
+  const keys = keysFrom(source)
   const conversationKeys = source.conversationKeys.map(({ privateKey, publicKey: other }) => ({
     privateKey,
     publicKey: other,
@@ -398,7 +477,7 @@ function makeNIP44(source) {
 }
 
 function makeGiftWraps(source) {
-  const keys = source.keys
+  const keys = keysFrom(source)
   const started = Math.floor(Date.now() / 1000)
   const wraps = source.wraps.map((entry) => {
     const rumor = nip59.createRumor(templateOf(JSON.parse(entry.rumor)), secretKey(keys, entry.sender))
@@ -412,12 +491,13 @@ function makeGiftWraps(source) {
   const rumor = nip17.unwrapEvent(direct, secretKey(keys, 'bob'))
   const wrap = JSON.stringify(direct)
   wraps.push({ name: 'nip17 direct message', sender: 'alice', recipient: 'bob', wrap, rumor: JSON.stringify(rumor) })
-  const now = Math.floor(Date.now() / 1000)
+  // nostr-tools rounds its dates to the nearest second, so one can be a second past the last whole second.
+  const now = Math.ceil(Date.now() / 1000)
   return { implementation, keys, now, dateSpread: twoDays + (now - started), wraps }
 }
 
 function makeFilters(source) {
-  const keys = source.keys
+  const keys = keysFrom(source)
   const events = source.events.map((entry) => {
     const event = finalizeEvent(templateOf(JSON.parse(entry.json)), secretKey(keys, signerOf(keys, entry.json)))
     return { name: entry.name, event }
@@ -440,7 +520,7 @@ function signerOf(keys, json) {
 }
 
 async function makeClientMessages(source) {
-  const keys = source.keys
+  const keys = keysFrom(source)
   const { relay, socket } = await connectedRelay(source.relay)
   const filters = source.filters.map((json) => JSON.parse(json))
 
@@ -496,17 +576,20 @@ async function makeClientMessages(source) {
 const changedContent = (json) => JSON.stringify({ ...JSON.parse(json), content: JSON.parse(json).content + '!' })
 
 async function checkTheCheckerRefusesChanges(events, payloads, wraps) {
-  const event = events.events[1]
+  const [event, payload, wrap] = [events.events[1], payloads.payloads[0], wraps.wraps[0]]
+  if (!event || !payload || !wrap) {
+    // Changing a value that isn't there would throw, and pass as refused.
+    await check('changed values are refused', () => assert.fail('no event, payload or gift wrap to change'))
+    return
+  }
   await checkRefused('a changed event is refused', () => verifyEventJSON(changedContent(event.json)))
 
-  const payload = payloads.payloads[0]
   const flipped = payload.payload.slice(0, 50) + (payload.payload[50] === 'A' ? 'B' : 'A') + payload.payload.slice(51)
   const changedPayload = { ...payload, payload: flipped }
   await checkRefused('a changed NIP-44 payload is refused', () => verifyPayload(payloads.keys, changedPayload))
   const otherText = { ...payload, plaintext: payload.plaintext + '!' }
   await checkRefused('a payload checked against other text is refused', () => verifyPayload(payloads.keys, otherText))
 
-  const wrap = wraps.wraps[0]
   const changedWrap = { ...wrap, wrap: changedContent(wrap.wrap) }
   await checkRefused('a changed gift wrap is refused', () => verifyWrap(wraps, changedWrap))
   const otherRumor = { ...wrap, rumor: changedContent(wrap.rumor) }

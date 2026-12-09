@@ -25,16 +25,21 @@ tests that read nostr-tools' fixtures.
 
 1. NamusKitNostr's `ConformanceOutputTests` and `RelayConformanceOutputTests` write its fixtures into
    `namuskit-nostr/`: signed events of every kind class with tags of every shape, both ends of the date range and text
-   that needs every JSON escape; NIP-44 version 2 conversation keys and payloads, at each padding step and the longest
-   text; NIP-59 gift wraps with their seals and rumors; filters with the events each matches; and the messages a client
+   that needs every JSON escape; NIP-44 version 2 conversation keys and payloads, at each padding step, at the longest
+   text the two-byte length carries and beyond it, in the six-byte length; NIP-59 gift wraps with their seals and
+   rumors, one with a seal longer than 65,535 bytes; filters with the events each matches; and the messages a client
    and a relay send, including the response to a challenge (NIP-42), as a `Relay` sent them.
 2. `check.mjs` verifies each with nostr-tools: event IDs, Schnorr signatures and NIP-19 forms; conversation keys,
    opening each payload and sealing its text again with its nonce; unwrapping each gift wrap with nostr-tools' NIP-59
    and NIP-17 code; each filter's matches; and the messages, by playing them to nostr-tools' own relay client. It
-   checks that it refuses changed values too. Then it makes the same fixtures with nostr-tools into `nostr-tools/`, and
-   verifies its own the same way.
-3. NamusKitNostr's `ConformanceInputTests` verify nostr-tools' fixtures: they read its events, open and seal its
-   payloads, unwrap its gift wraps, match its filters, and read its messages.
+   checks that it refuses changed values too, and that each fixture holds the cases the check is about (every kind
+   class, both length forms, a response from every key, and so on), so a list cut short by mistake fails. Then it
+   makes the same fixtures with nostr-tools into `nostr-tools/`, with public keys and NIP-19 forms it derives from the
+   secrets itself, and verifies its own the same way.
+3. NamusKitNostr's `ConformanceInputTests` verify nostr-tools' fixtures: they check that each holds every case the
+   output tests wrote, by name; read its keys' NIP-19 forms, read its events, open and seal its payloads, unwrap its
+   gift wraps, match its filters, and read its messages. Each entry is checked on its own, so every one NamusKitNostr
+   refuses is reported by name.
 
 Every protocol value in a fixture is the exact JSON text its implementation wrote, so each side reads the bytes that
 would go over the wire. The fixtures' shapes are in `Tests/NamusKitNostrTests/Atoms/Conformance.swift`. Their keys come
@@ -44,10 +49,14 @@ from NamusKitTesting's test seeds; they're public, and must never protect anythi
 
 The two implementations differ where the specifications leave room. The check doesn't cover these cases:
 
-- **NIP-44 text longer than 65,535 bytes.** The current NIP-44 text adds an extended length prefix for longer text,
-  and nostr-tools 2.26.1 seals and opens it. NamusKitNostr refuses text above 65,535 bytes, as the published test
-  vectors (`nip44.vectors.json`) still do, and as the specification allows an implementation's own maximum. So
-  NamusKitNostr can't open a payload, or a gift wrap whose seal is that long, that nostr-tools sealed from longer text.
+- **How long a NIP-44 text may be.** The current NIP-44 text carries text of 65,536 bytes and more with a six-byte
+  length (two zero bytes, then four for the length), up to 4,294,967,295 bytes, and leaves each implementation to set
+  its own maximum. nostr-tools 2.26.1 seals and opens up to that. NamusKitNostr's limits are its own
+  (`ConversationKey.Limits`): it opens up to 1 MiB of text in either form, so it opens nostr-tools' longer payloads and
+  gift wraps, and it seals up to 65,535 bytes, which every reader opens, unless an app raises the limit. The check
+  raises it so that nostr-tools verifies the six-byte form both ways; `ConformanceInputTests.sixByteLengthPayloads`
+  opens nostr-tools' under the default limits. The published test vectors (`nip44.vectors.json`) still list 65,536
+  bytes as too long to seal, which the default sealing limit keeps to.
 - **Empty tags.** nostr-tools accepts a tag with no strings (`[]`). NIP-01 says each tag is an array of one or more
   strings, and NamusKitNostr refuses such an event.
 - **The relay URL in a challenge response (NIP-42).** nostr-tools writes the relay URL normalized

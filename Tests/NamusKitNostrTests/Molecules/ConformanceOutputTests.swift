@@ -38,12 +38,13 @@ struct ConformanceOutputTests {
     }
 
     @Test func nip44Payloads() throws {
-        let pairs = [("alice", "bob"), ("bob", "alice"), ("alice", "alice")]
+        let pairs = Conformance.agreements
         let agreements = try pairs.map { privateKey, publicKey in
-            NIP44Fixture.Agreement(
+            let key = try Conformance.conversationKey(privateKey, with: publicKey)
+            return NIP44Fixture.Agreement(
                 privateKey: privateKey,
                 publicKey: publicKey,
-                conversationKey: try Hex.encode(Self.conversationKey(privateKey, with: publicKey).rawRepresentation)
+                conversationKey: Hex.encode(key.rawRepresentation)
             )
         }
 
@@ -52,8 +53,8 @@ struct ConformanceOutputTests {
             let (sender, recipient) = pairs[index % pairs.count]
             var generator = SeededRandomNumberGenerator(seed: UInt64(index + 1))
             let nonce = generator.nextBytes(count: 32)
-            let payload = try Self.conversationKey(sender, with: recipient).seal(plaintext.text, nonce: nonce)
-            let opened = try Self.conversationKey(recipient, with: sender).open(payload)
+            let payload = try Conformance.conversationKey(sender, with: recipient).seal(plaintext.text, nonce: nonce)
+            let opened = try Conformance.conversationKey(recipient, with: sender).open(payload)
             #expect(Array(opened.utf8) == Array(plaintext.text.utf8), "\(plaintext.name)")
             payloads.append(NIP44Fixture.Payload(
                 name: plaintext.name,
@@ -77,7 +78,7 @@ struct ConformanceOutputTests {
     }
 
     @Test func giftWraps() throws {
-        let wrapping = GiftWrapping()
+        let wrapping = GiftWrapping(limits: Conformance.sealingLimits)
         let sender = try Conformance.key("alice")
         var wraps: [GiftWrapsFixture.Wrap] = []
         for wrapCase in try Self.wrapCases() {
@@ -194,11 +195,6 @@ extension ConformanceOutputTests {
         var tags: [Event.Tag] = []
     }
 
-    /// The conversation key the person called `name` shares with the one called `other`.
-    static func conversationKey(_ name: String, with other: String) throws -> ConversationKey {
-        try ConversationKey(privateKey: Conformance.key(name), publicKey: Conformance.key(other).publicKey)
-    }
-
     /// An event `key` signs, at the fixtures' date unless given.
     static func signed(
         _ content: String,
@@ -225,7 +221,8 @@ extension ConformanceOutputTests {
         )
     }
 
-    /// The gift wraps alice sends: to bob, a copy to herself, a reply in a wrap that expires, and a long message.
+    /// The gift wraps alice sends: to bob, a copy to herself, a reply in a wrap that expires, a long message, and one
+    /// whose seal is longer than NIP-44's two-byte length carries.
     static func wrapCases() throws -> [WrapCase] {
         let message = try directMessage()
         let repliedTo = try Event.ID(hexEncoded: String(repeating: "cd", count: 32))
@@ -242,6 +239,11 @@ extension ConformanceOutputTests {
             WrapCase(
                 name: "long message",
                 rumor: try directMessage(String(repeating: SampleText.joinedEmoji + " ", count: 700)),
+                recipient: "bob"
+            ),
+            WrapCase(
+                name: "seal longer than the two-byte length carries",
+                rumor: try directMessage(SampleText.words(10_000)),
                 recipient: "bob"
             )
         ]
