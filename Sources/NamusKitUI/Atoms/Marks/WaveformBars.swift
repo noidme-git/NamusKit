@@ -149,8 +149,8 @@ struct WaveformMetrics {
     static let barWidthToSpacing: CGFloat = 0.75
     /// The bars' height, as a multiple of body text's size.
     static let heightToTextSize: CGFloat = 1.6
-    /// How far the bars grow with the text: up to twice their height.
-    static let maximumGrowth: CGFloat = 2
+    /// How far the bars grow with the text: up to twice their height, as icon buttons and dots do.
+    static let growth = DynamicTypeGrowth.twice
 
     /// A bar's width, in points.
     let barWidth: CGFloat
@@ -163,8 +163,7 @@ struct WaveformMetrics {
     init(spacing: Spacing, textScale: CGFloat) {
         barWidth = spacing.xSmall * Self.barWidthToSpacing
         gap = spacing.xxSmall
-        height = (Typography.pointSize(of: .body) * Self.heightToTextSize * min(max(textScale, 1), Self.maximumGrowth))
-            .rounded()
+        height = Self.growth.scaled(Typography.pointSize(of: .body) * Self.heightToTextSize, textScale: textScale)
     }
 
     /// How many bars fit across `width`: at least one.

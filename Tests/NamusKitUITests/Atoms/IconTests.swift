@@ -78,6 +78,8 @@ struct IconTests {
         let side = IconMetrics.filledSide(textStyle: .body, textScale: 1)
         #expect(side == (Typography.pointSize(of: .body) * 1.7).rounded())
         #expect(IconMetrics.filledSide(textStyle: .body, textScale: 2) > side)
+        #expect(IconMetrics.filledSide(textStyle: .body, textScale: 0.8) == side)
+        #expect(IconMetrics.filledGrowth == .twice)
         #expect(IconMetrics.filledTextSizes.upperBound == .accessibility2)
         #expect(IconMetrics.anyTextSize.upperBound == .accessibility5)
         #expect(IconMetrics.anyTextSize.lowerBound == DynamicTypeSize.allCases.first)

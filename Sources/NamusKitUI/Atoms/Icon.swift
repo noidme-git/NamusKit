@@ -277,6 +277,9 @@ extension IconStyle where Value == Color {
 enum IconMetrics {
     /// A filled icon's side, as a multiple of its text style's size: the glyph with a margin around it.
     static let filledSideToTextSize: CGFloat = 1.7
+    /// How far a filled icon's shape grows with the text: up to twice its size, as icon buttons do; its glyph stops
+    /// with it at ``filledTextSizes``.
+    static let filledGrowth = DynamicTypeGrowth.twice
     /// How far apart a doubled glyph's two copies sit, as a share of one copy's width: they overlap by the rest.
     static let doubledOffset: CGFloat = 0.42
     /// The text sizes a filled icon follows: up to the second accessibility size, about twice its default size, so
@@ -286,9 +289,9 @@ enum IconMetrics {
     static let anyTextSize: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility5
 
     /// The side of a filled icon sized to `textStyle` while text is drawn at `textScale` times its default size, in
-    /// whole points.
+    /// whole points: grown with larger text, up to twice, and kept for smaller text.
     static func filledSide(textStyle: Font.TextStyle, textScale: CGFloat) -> CGFloat {
-        (Typography.pointSize(of: textStyle) * filledSideToTextSize * textScale).rounded()
+        filledGrowth.scaled(Typography.pointSize(of: textStyle) * filledSideToTextSize, textScale: textScale)
     }
 
     /// The shape a filled icon's glyph sits on: a circle, or a square with the theme's small corners.

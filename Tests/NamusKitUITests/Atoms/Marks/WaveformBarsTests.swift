@@ -58,7 +58,8 @@ struct WaveformBarsTests {
         let loud = metrics.rect(of: WaveformBar(slot: 0, slotCount: 10, level: 1), height: metrics.height)
         #expect(loud.height == metrics.height)
         let largest = WaveformMetrics(spacing: density.spacing, textScale: 3.1).height
-        #expect(largest == (metrics.height * WaveformMetrics.maximumGrowth).rounded())
+        #expect(largest == WaveformMetrics.growth.scaled(Typography.pointSize(of: .body) * 1.6, textScale: 2))
+        #expect(WaveformMetrics.growth == .twice)
     }
 
     @Test("Bars have round ends where controls are capsules, and the small corners elsewhere")
