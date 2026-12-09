@@ -18,7 +18,7 @@ struct IndicatorDotTests {
     /// An online dot in success's fill, a vivid green, read 1.9:1 on white: too faint for a mark that carries meaning.
     @Test("Active or not, a dot shows on every surface, for every brand and appearance")
     func dotsShow() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for tone in Tone.allCases {
                 for isActive in [true, false] {
                     let look = IndicatorDotLook(isActive: isActive, tone: tone, in: testCase.palette)

@@ -51,7 +51,7 @@ struct StepMarkerTests {
 
     @Test("Each marker's number or mark reads on its fill, or on every surface for a ring, for every brand")
     func marksRead() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for status in ProgressStep.Status.allCases {
                 let look = StepMarkerLook(status: status, number: 1, in: testCase.palette)
                 for background in look.fill.map({ [$0] }) ?? testCase.surfaces {

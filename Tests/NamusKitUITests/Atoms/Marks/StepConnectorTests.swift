@@ -34,7 +34,7 @@ struct StepConnectorTests {
 
     @Test("Every line shows on every surface, for every brand and appearance")
     func linesShow() {
-        for testCase in MarkContrast.cases {
+        for testCase in ContrastCases.cases {
             for status in ProgressStep.Status.allCases {
                 let colour = StepConnectorLook(leadingTo: status, in: testCase.palette).color
                 for surface in testCase.surfaces {

@@ -1,3 +1,5 @@
+import NamusKitCore
+import SwiftUI
 @testable import NamusKitUI
 
 extension LogCoverageTests {
@@ -26,5 +28,20 @@ extension LogCoverageTests {
         case .cardSurfaceButton, .cardSurfaceButtonDisabled:
             .silent(.cardSurfaceButtonStyle)
         }
+    }
+
+    /// Draws a ``VerificationBadge`` and runs its explain action for a kit kind and a custom one, and returns what it
+    /// writes.
+    static func driveVerificationBadge(_ log: Log) -> [Written] {
+        let custom = VerificationKind.custom(id: appText, title: Text(verbatim: appText), systemImage: appText)
+        let badge = VerificationBadge(custom, showsCaption: true) {}
+        // Drawing it writes nothing; a tap goes through the seam its action calls.
+        _ = Stage(badge.log(log))
+        VerificationBadge(.photo) {}.explain(log: log)
+        badge.explain(log: log)
+        return [
+            Written(.info, "explainTapped kind=photo"),
+            Written(.info, "explainTapped kind=custom id=<redacted>")
+        ]
     }
 }

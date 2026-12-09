@@ -50,19 +50,22 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.field` | `fieldSurface(isFocused:isInvalid:)` | `focusChanged`, `invalid` when it turns or shows up invalid, `valid` when it's valid again |
 | `ui.banner` | ``Banner`` | `appeared`, `changed` and `disappeared`, with its tone and parts; `closed` when a person closes it |
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
+| `ui.countdown` | ``CountdownText`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended` |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
-styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, the marks (``RatingSymbol``,
+styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
+roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`). The app, or the view that owns the action, writes the
-change.
+change. None of them writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was
+typed.
 
 ### Levels
 
 | Level | What the kit writes |
 |---|---|
-| debug | Changes of state: a chip's value, a field's focus, a field valid again |
+| debug | Changes of state: a chip's value, a field's focus, a field valid again, a countdown's phase |
 | info | What people do: a tap, a toggle, closing a banner, asking what a verification badge means |
 | notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed |
 | warning | Problems the view recovers from: a field that's invalid |

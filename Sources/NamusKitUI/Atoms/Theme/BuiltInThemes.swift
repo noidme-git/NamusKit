@@ -56,7 +56,7 @@ extension Theme {
     }
 
     /// No blur or transparency, text at the enhanced 7:1 contrast in every appearance, thick edges on everything
-    /// people act on, more space and no decorative motion. In the system's colours.
+    /// people act on, separators a point thick, more space and no decorative motion. In the system's colours.
     ///
     /// An app can choose it for everyone; the system's Increase Contrast setting pulls every other family towards
     /// it.

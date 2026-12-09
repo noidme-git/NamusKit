@@ -11,7 +11,7 @@ values you can mix:
 |---|---|
 | ``Theme/Surfaces`` | What each ``SurfaceRole`` is drawn with: Liquid Glass, an opaque surface at a height, a system material, or nothing but an edge |
 | ``Theme/Corners`` | Four corner radii, and whether controls are capsules |
-| ``Theme/Borders`` | The edge of each role at rest, of anything people act on, and of focused, invalid and selected surfaces |
+| ``Theme/Borders`` | The edge of each role at rest, of anything people act on, and of focused, invalid and selected surfaces, and how thick a ``Separator`` is |
 | ``Theme/Elevation`` | Whether raised surfaces show their height: shadows in light, lighter tones in dark |
 | ``Theme/Density`` | How much space there is between things and inside controls, and how tall rows are |
 | ``Theme/MotionStyle`` | How changes move: reduced, calm, standard or expressive |

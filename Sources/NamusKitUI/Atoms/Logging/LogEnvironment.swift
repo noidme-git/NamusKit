@@ -112,6 +112,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case emptyState = "empty-state"
     /// The component gallery page: shown.
     case gallery
+    /// ``CountdownText``: its phase as it appears, and each change of phase.
+    case countdown
     /// ``VerificationBadge``: a tap to explain what was checked.
     case verificationBadge = "verification-badge"
 
