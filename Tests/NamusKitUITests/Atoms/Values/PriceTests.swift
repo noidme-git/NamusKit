@@ -79,12 +79,19 @@ struct PriceTests {
         #expect(Price.shownDiscount(Decimal(fraction)) == shown)
     }
 
-    @Test("Settling a fraction never lifts a real saving into the next percent")
-    func settlingKeepsRealSavings() throws {
-        // 56.99999999% off: as close under 57% as two prices in paise of up to ₹10 crore can come.
-        let price = try Self.rupees("43000000.01")
-        let original = try Self.rupees("100000000")
-        #expect(price.discountFraction(from: original) == Decimal(string: "0.56"))
+    @Test(
+        "Settling a fraction never lifts a real saving into the next percent, for originals under 2×10^10 paise",
+        arguments: [
+            // 56.99999999% off: as close under 57% as two prices in paise of up to ₹10 crore can come.
+            ("43000000.01", "100000000", "0.56"),
+            // 98.99999999995% off, 5.0000000000025×10^-13 under 99%: the closest any original under 2×10^10
+            // paise allows, 1/(100·n) for an original of n paise.
+            ("2000000", "199999999.99", "0.98")
+        ]
+    )
+    func settlingKeepsRealSavings(price: String, original: String, shown: String) throws {
+        let saving = try Self.rupees(price).discountFraction(from: Self.rupees(original))
+        #expect(saving == Decimal(string: shown))
     }
 
     @Test("A currency code is kept in upper case, so its case never hides a discount")

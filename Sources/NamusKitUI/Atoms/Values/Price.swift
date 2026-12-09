@@ -39,8 +39,9 @@ public struct Price: Sendable, Hashable {
 
     /// How much less this price is than `original`, as the fraction a discount badge shows: 0.5 is "50% off".
     ///
-    /// The fraction is rounded down to a whole percent, so a badge never promises more than the real saving, and a
-    /// saving under 1% gives nil, so no badge shows "0% off". It's nil too when this price isn't lower than
+    /// The fraction is rounded down to a whole percent, so a badge never promises more than the real saving, for any
+    /// original under 2×10^10 of the currency's minor units (₹20 crore, $200 million; see ``shownDiscount(_:)``), and
+    /// a saving under 1% gives nil, so no badge shows "0% off". It's nil too when this price isn't lower than
     /// `original`, when `original` is zero or less, or when the two are in different currencies. The kit computes
     /// only this displayed percentage; what the original price is, and whether the saving is real, is the app's.
     ///
@@ -60,9 +61,11 @@ public struct Price: Sendable, Hashable {
     /// 100%. The one owner of that rule, for ``discountFraction(from:)`` and the views that show a discount.
     ///
     /// The fraction is first settled to ``settledPlaces`` decimal places, which takes away the error a floating-point
-    /// literal brings into a `Decimal` (`0.57` arrives as 0.5699999999999998976, which would show as 56%). Two prices
-    /// in a currency's minor units can't make a saving that close below a whole percent, so settling never lifts a
-    /// real saving into the next percent.
+    /// literal brings into a `Decimal` (`0.57` arrives as 0.5699999999999998976, which would show as 56%). Settling
+    /// lifts a fraction less than 5×10^-13 below a whole percent into it. Two prices in a currency's minor units, with
+    /// an original of `n` of them, are never closer than 1/(100·n) below a whole percent, so settling never lifts a
+    /// real saving into the next percent while the original is under 2×10^10 minor units: ₹20 crore, or $200 million.
+    /// Above that, a saving that close below a whole percent can show one percent more.
     static func shownDiscount(_ fraction: Decimal) -> Decimal? {
         guard fraction <= 1 else { return nil }
         var exact = fraction
@@ -73,8 +76,8 @@ public struct Price: Sendable, Hashable {
         return wholePercents >= onePercent ? wholePercents : nil
     }
 
-    /// The decimal places a discount's fraction is settled to before it's rounded down: far finer than any saving
-    /// between real prices, far coarser than a `Double`'s error.
+    /// The decimal places a discount's fraction is settled to before it's rounded down: finer than any saving between
+    /// prices under 2×10^10 minor units, far coarser than a `Double`'s error.
     static let settledPlaces = 12
 
     /// 0.01, exactly.
