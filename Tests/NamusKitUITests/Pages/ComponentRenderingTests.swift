@@ -41,6 +41,27 @@ struct ComponentRenderingTests {
         #expect(try #require(Pixels(image)).hasVisiblePixels)
     }
 
+    /// Its symbol was a fixed glyph the size of title type, which spilled out of a small thumbnail.
+    @Test(
+        "A small image placeholder keeps its symbol inside it, at every text size",
+        arguments: [DynamicTypeSize.large, .accessibility5]
+    )
+    func smallImagePlaceholder(textSize: DynamicTypeSize) throws {
+        let frame = PixelFrame(left: 24, top: 24, width: 16, height: 16)
+        let view = ImagePlaceholder(.failed)
+            .frame(width: CGFloat(frame.width), height: CGFloat(frame.height))
+            .padding(CGFloat(frame.left))
+            .theme(.solid)
+            .environment(\.dynamicTypeSize, textSize)
+        let image = try #require(OffscreenDrawing.image(of: view))
+        let pointWidth = frame.width + 2 * frame.left
+        try #require(image.width % pointWidth == 0, "drawn at a fractional scale: \(image.width) pixels")
+        let pixels = try #require(Pixels(image))
+        let inside = frame.scaled(by: image.width / pointWidth)
+        #expect(pixels.isVisible(inside: inside))
+        #expect(!pixels.isVisible(outside: inside))
+    }
+
     /// A theme that maps a role to nothing, or a surface that drops its fill, edge or shadow, fails here: a surface
     /// with nothing on it shows only what the theme draws for it.
     @Test(

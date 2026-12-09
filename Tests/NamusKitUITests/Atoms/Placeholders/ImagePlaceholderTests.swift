@@ -30,6 +30,12 @@ struct ImagePlaceholderTests {
         }
     }
 
+    @Test("Its symbol grows with Dynamic Type from the size of title type")
+    func symbolSize() {
+        #expect(ImagePlaceholderMetrics.largestSymbolSide(textScale: 1) == Typography.pointSize(of: .title2))
+        #expect(ImagePlaceholderMetrics.largestSymbolSide(textScale: 2) == 2 * Typography.pointSize(of: .title2))
+    }
+
     @Test("Its symbol shows on the card surface it's drawn on, in every theme and appearance",
           arguments: ThemeFamily.allCases)
     func symbolShows(family: ThemeFamily) {

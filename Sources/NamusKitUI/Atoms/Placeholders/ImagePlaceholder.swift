@@ -3,13 +3,15 @@ import SwiftUI
 /// What shows where an image isn't: one with nothing to show yet, one that failed to load, or one hidden until the
 /// person may see it.
 ///
-/// It fills the space it's given with the theme's card surface and a symbol in the middle in the palette's icon
-/// colour: a photo for an empty image, a photo with an exclamation mark for a failed one, a lock for a hidden one. Give
-/// it the image's frame and shape, as the image would have.
+/// It fills the space it's given with the theme's card surface, in a rectangle, and a symbol in the middle in the
+/// palette's icon colour: a photo for an empty image, a photo with an exclamation mark for a failed one, a lock for a
+/// hidden one. The symbol grows with Dynamic Type up to the size of `.title2` type, and shrinks to fit a small
+/// thumbnail. Give it the image's frame, and clip it to the image's shape as you clip the image, if that isn't square.
 ///
 /// ```swift
 /// ImagePlaceholder(.failed, accessibilityLabel: Text("Blue cotton shirt"))
 ///     .frame(width: 120, height: 160)
+///     .clipShape(.rect(cornerRadius: theme.corners.medium))
 /// ImagePlaceholder(.concealed)
 ///     .aspectRatio(3 / 4, contentMode: .fit)
 /// ```
@@ -79,19 +81,33 @@ public struct ImagePlaceholder: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @ScaledMetric(relativeTo: .title2) private var textScale: CGFloat = 100
 
     /// The placeholder.
     public var body: some View {
+        let side = ImagePlaceholderMetrics.largestSymbolSide(textScale: textScale / 100)
         Image(systemName: reason.systemImage)
-            .font(theme.typography.font(.title2))
+            .resizable()
+            .scaledToFit()
             .foregroundStyle(theme.palette.icon)
+            .frame(maxWidth: side, maxHeight: side)
+            .padding(theme.spacing.xSmall)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .surface(.card)
+            .surface(.card, in: Rectangle())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel ?? Text(verbatim: ""))
             .accessibilityValue(reason.spokenState ?? Text(verbatim: ""))
             .accessibilityAddTraits(.isImage)
             .accessibilityHidden(reason.isDecorative(hasLabel: accessibilityLabel != nil))
+    }
+}
+
+/// The size of a placeholder's symbol.
+enum ImagePlaceholderMetrics {
+    /// The largest the symbol grows: the size of `.title2` type, scaled by Dynamic Type's `textScale` (1 at the
+    /// default text size). In a smaller placeholder it shrinks, keeping the theme's extra-small spacing around it.
+    static func largestSymbolSide(textScale: CGFloat) -> CGFloat {
+        Typography.pointSize(of: .title2) * textScale
     }
 }
 
@@ -101,5 +117,8 @@ public struct ImagePlaceholder: View {
             ImagePlaceholder(reason)
                 .frame(width: 72, height: 96)
         }
+        ImagePlaceholder(.failed)
+            .frame(width: 28, height: 28)
+            .clipShape(.circle)
     }
 }
