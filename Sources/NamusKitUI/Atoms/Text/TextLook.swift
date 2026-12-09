@@ -4,9 +4,16 @@ import SwiftUI
 /// style its font is sized by (or a fixed size, for type something else sizes), whether its digits are all one width,
 /// and which of the palette's text colours it's drawn in.
 ///
-/// The one place the kit turns those into a font and a colour: no view builds a font of its own. ``TextRole`` names
-/// the looks an app gives its own text; the kit's views that style a `Text` an app hands them give it a look with
-/// `textLook(_:)`, starting from a role and changing its size, digits or colour, so every weight is the theme's.
+/// The one place the kit turns a role into a font and a colour, so every weight the kit's own text takes is the
+/// theme's. ``TextRole`` names the looks an app gives its own text; the kit's views that style a `Text` an app hands
+/// them give it a look with `textLook(_:)`, starting from a role and changing its size, digits or colour, or take its
+/// ``font(in:)`` where text is drawn without a view, as a watermark's is in a canvas.
+///
+/// Every font comes from the theme's ``Typography``, which alone knows the brand's family and design. Three things
+/// take a font from it with no role, each on purpose: the app-facing `textStyle(_:)`, which sets only a text style's
+/// own font for words whose colour comes from elsewhere (a role would also bring the theme's weight for that role,
+/// which such words don't ask for); the theme's body font, set once at the root; and an ``Icon`` sized by a text
+/// style, which takes that style's font so its symbol matches the text beside it.
 struct TextLook: Hashable, Sendable {
     /// Which of the palette's text colours text is drawn in. Each reads on every surface and fill of the theme.
     enum Coloring: Hashable, Sendable {
