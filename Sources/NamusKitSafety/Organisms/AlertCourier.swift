@@ -158,6 +158,13 @@ final class AlertCourier {
         queue.removeAll()
     }
 
+    /// Stops all work and takes `queue` as the alerts on their way, as kept at an earlier launch: ``resume()`` sends
+    /// them.
+    func restore(_ queue: AlertQueue) {
+        stop()
+        self.queue = queue
+    }
+
     // MARK: Work
 
     private func startWorker(for recipient: Recipient) {

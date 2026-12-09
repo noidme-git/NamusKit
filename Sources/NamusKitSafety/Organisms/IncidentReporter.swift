@@ -95,6 +95,7 @@ final class IncidentReporter {
     ///   - retry: When an alert that didn't go is tried again.
     ///   - stopwatch: Times the waits.
     ///   - now: Dates alerts and incidents.
+    ///   - randomUnit: A random number from 0 up to 1 for each retry's jitter; the system's by default.
     ///   - log: Where every step is written, under the owner's category.
     init(
         record: Record?,
@@ -104,6 +105,7 @@ final class IncidentReporter {
         retry: SafetyAlert.RetryPolicy,
         stopwatch: Stopwatch,
         now: @escaping @Sendable () -> Date,
+        randomUnit: @escaping @Sendable () -> Double = { Double.random(in: 0..<1) },
         log: Log
     ) {
         courier = AlertCourier(
@@ -112,6 +114,7 @@ final class IncidentReporter {
             retry: retry,
             stopwatch: stopwatch,
             now: now,
+            randomUnit: randomUnit,
             log: log
         )
         incident = record?.incident
@@ -129,6 +132,20 @@ final class IncidentReporter {
     /// What to keep for the next launch: the incidents and the alerts on their way.
     var record: Record {
         Record(incident: incident, pending: pending, queue: courier.queue)
+    }
+
+    /// Whether the reporter has nothing to do: no incident ongoing or waiting for a location, and no alert on its way.
+    var isIdle: Bool {
+        incident?.isOngoing != true && pending == nil && courier.isIdle && !isPreparing
+    }
+
+    /// Takes in what a launch kept that couldn't be read when the reporter was made, in place of what it has: call
+    /// ``resume()`` next to pick up where it left off.
+    func restore(_ record: Record) {
+        stop()
+        incident = record.incident
+        pending = record.pending
+        courier.restore(record.queue)
     }
 
     /// Whether an incident is waiting for a location before it's raised.

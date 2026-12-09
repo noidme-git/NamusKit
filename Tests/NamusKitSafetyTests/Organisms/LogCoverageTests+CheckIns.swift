@@ -192,13 +192,139 @@ extension LogCoverageTests {
         wiped.register(into: &registry)
         _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
 
+        other.retry()
+        #expect(await eventually { unreachable.calls == ["schedule", "schedule"] })
+
         let category = "safety.check-ins"
+        expectEntry(.debug, category, "to the escalation scheduler: it counts as held now")
         expectEntry(.warning, category, "Couldn't update the escalation scheduler, failure 1: FakeEscalationScheduler")
         expectEntry(.info, category, "Gave the escalation scheduler the next missed check-in")
         expectEntry(.info, category, "for 1 recipient(s)")
         expectEntry(.info, category, "Removed the missed check-in the escalation scheduler held: it won't go")
         expectEntry(.error, category, "after 1 failure(s), so it goes only while the app runs")
-        expectEntry(.error, category, "Couldn't remove the missed check-in the escalation scheduler holds, for a data")
+        expectEntry(.info, category, "Trying the escalation scheduler again now")
+        expectEntry(
+            .notice,
+            category,
+            "The escalation scheduler's missed check-ins are removed until it answers, even after the wipe"
+        )
+        expectEntry(.debug, category, "The escalation scheduler hasn't taken the latest change: it's tried again")
+        expectNothingPersonal()
+    }
+
+    @Test func checkInsLogCallsThatChangeOnTheirWayAndAHandOffThatTakesTooLong() async throws {
+        let server = FakeEscalationScheduler()
+        let timer = makeTimer(escalations: server)
+
+        // A schedule replaced while it's with the scheduler, which then answers.
+        server.hold()
+        try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
+        #expect(await eventually { server.heldCallCount == 1 })
+        try timer.snooze(for: .seconds(60))
+        server.release()
+        await timer.waitForHandOff()
+        #expect(server.calls.count == 2)
+
+        // One replaced, which then fails.
+        #expect(await eventually { timer.heldEscalations.confirmed != nil })
+        server.hold()
+        try timer.snooze(for: .seconds(60))
+        #expect(await eventually { server.heldCallCount == 1 })
+        server.fail(times: 1)
+        try timer.snooze(for: .seconds(60))
+        server.release()
+        #expect(await eventually { server.calls.count == 4 })
+
+        // A scheduler that doesn't answer.
+        #expect(await eventually { timer.heldEscalations.confirmed != nil })
+        server.hold()
+        try timer.snooze(for: .seconds(60))
+        let waiting = Task { await timer.waitForHandOff(timeLimit: .seconds(20)) }
+        #expect(await eventually { server.heldCallCount == 1 })
+        await clock.waitForSleepers(count: 2)
+        clock.advance(by: .seconds(20))
+        await waiting.value
+        server.release()
+
+        let category = "safety.check-ins"
+        expectEntry(.debug, category, "changed on its way to the scheduler")
+        expectEntry(.warning, category, "Couldn't update the escalation scheduler: FakeEscalationScheduler")
+        expectEntry(.debug, category, "The missed check-in to hand over changed meanwhile: trying the scheduler again")
+        expectEntry(.debug, category, "Handed the latest change to the prompts and the escalation scheduler")
+        expectEntry(.notice, category, "Stopped waiting for the hand-off after 20.0 seconds: it goes on while the app")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - A launch before the first unlock
+
+extension LogCoverageTests {
+    @Test func checkInsLogWhatTheyLeaveAloneUntilWhatTheyKeptCanBeRead() async throws {
+        var first: CheckInTimer? = makeTimer(store: store)
+        try first?.start(CheckInTimerTests.hourly, alerting: [.sam])
+        first = nil
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let timer = makeTimer(store: locked)
+        #expect(throws: SafetyError.storeUnavailable) { try timer.start(CheckInTimerTests.hourly, alerting: [.sam]) }
+        #expect(throws: SafetyError.storeUnavailable) { try timer.snooze(for: .seconds(60)) }
+        timer.checkIn()
+        timer.stop()
+        var registry = Registry()
+        timer.register(into: &registry)
+        _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+        locked.stopFailing()
+        timer.reload()
+
+        let nothingKept = FaultInjectingFileStore()
+        nothingKept.fail([.load], with: CoreError.deviceLocked)
+        let empty = makeTimer(store: nothingKept)
+        nothingKept.stopFailing()
+        empty.reload()
+
+        let category = "safety.check-ins"
+        expectEntry(.warning, category, "The check-ins kept from before can't be read yet: nothing changes until")
+        expectEntry(.debug, category, "The check-ins kept from before still can't be read")
+        expectEntry(.warning, category, "Didn't start check-ins: the ones kept from before can't be read yet")
+        expectEntry(.warning, category, "Didn't snooze: the check-ins kept from before can't be read yet")
+        expectEntry(.error, category, "Couldn't check in: the check-ins kept from before can't be read yet")
+        expectEntry(.error, category, "Couldn't stop the check-ins: the ones kept from before can't be read yet")
+        expectEntry(.error, category, "Couldn't forget the check-ins for a data wipe: what they kept can't be read yet")
+        expectEntry(.notice, category, "Picked up the check-ins kept from before: waiting")
+        expectEntry(.notice, category, "Read what the check-ins kept from before: nothing")
+        expectNothingPersonal()
+    }
+
+    @Test func anSOSLogsWhatItLeavesAloneUntilWhatItKeptCanBeRead() async throws {
+        var first: SOS? = makeSOS(store: store)
+        try await startAndCountDown(try #require(first), alerting: [.sam], at: here)
+        #expect(await eventually { sender.delivered.count == 1 })
+        first = nil
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let sos = makeSOS(store: locked)
+        sos.reload()
+        try await startAndCountDown(sos, alerting: [.ana], at: here)
+        #expect(await eventually { sender.kinds(deliveredTo: .ana) == [.sos] })
+        locked.stopFailing()
+        sos.reload()
+        sos.stop()
+        await expectEntryEventually(.notice, "safety.sos", "Picked up the SOS kept from before: active")
+
+        let nothingKept = FaultInjectingFileStore()
+        nothingKept.fail([.load], with: CoreError.deviceLocked)
+        let empty = makeSOS(store: nothingKept)
+        nothingKept.stopFailing()
+        empty.reload()
+
+        let category = "safety.sos"
+        expectEntry(.warning, category, "The SOS kept from before can't be read yet: it stays as it is until it can")
+        expectEntry(.debug, category, "The SOS kept from before still can't be read")
+        expectEntry(.warning, category, "The SOS kept from before can't be read yet: this one goes, but isn't kept")
+        expectEntry(.debug, category, "Left the kept SOS as it is: it can't be read yet")
+        expectEntry(.debug, category, "An SOS is under way: the one kept from before is picked up once it's over")
+        expectEntry(.notice, category, "Picked up the SOS kept from before: active")
+        expectEntry(.notice, category, "Read what the SOS kept from before: nothing")
         expectNothingPersonal()
     }
 }

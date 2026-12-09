@@ -115,7 +115,7 @@ extension CheckInTimer {
     }
 
     /// Keeps what the next launch needs, or forgets it when nothing is left: no plan, no open missed check-in, no
-    /// alert on its way, and nothing with the escalation scheduler.
+    /// alert on its way, and nothing the escalation scheduler may hold.
     func save() {
         let record = Record(
             plan: plan,
@@ -124,10 +124,11 @@ extension CheckInTimer {
             lastCheckInDate: lastCheckInDate,
             reporter: reporter.record,
             nextMissedCheckIn: nextMissedCheckIn,
-            scheduledEscalation: scheduledEscalation
+            escalationTarget: escalationTarget,
+            heldEscalations: heldEscalations
         )
         let isWorthKeeping = plan != nil || phase != .idle || record.reporter.pending != nil
-            || !record.reporter.queue.isEmpty || scheduledEscalation != nil
+            || !record.reporter.queue.isEmpty || !heldEscalations.isEmpty
         saved?.keep(isWorthKeeping ? record : nil)
     }
 }
@@ -161,14 +162,6 @@ extension CheckInTimer {
         var alert = UUID()
     }
 
-    /// A missed check-in handed to the escalation scheduler: the alert, dated when it goes, and who to.
-    struct Escalation: Sendable, Hashable, Codable {
-        /// The alert.
-        var alert: SafetyAlert
-        /// Who it goes to.
-        var recipients: [Recipient]
-    }
-
     /// What the timer keeps between launches.
     struct Record: Sendable, Hashable, Codable {
         var plan: Plan?
@@ -177,6 +170,10 @@ extension CheckInTimer {
         var lastCheckInDate: Date?
         var reporter: IncidentReporter.Record
         var nextMissedCheckIn: MissedCheckInIDs
-        var scheduledEscalation: Escalation?
+        /// The missed check-in the escalation scheduler should hold, which stays once it has gone, until the person
+        /// checks in.
+        var escalationTarget: Escalation?
+        /// What the escalation scheduler may hold.
+        var heldEscalations: HeldEscalations
     }
 }

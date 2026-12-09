@@ -15,7 +15,8 @@ import NamusKitNotifications
 ///     sender: sender,
 ///     locator: locator,
 ///     prompts: actions.prompts(reminders: reminders, due: timeToCheckIn, warning: lastChance),
-///     store: settings
+///     escalations: serverEscalations,
+///     store: safetyFiles
 /// )
 /// actions.register(into: &registry, for: checkIns)
 ///
@@ -24,7 +25,10 @@ import NamusKitNotifications
 /// ```
 ///
 /// Both buttons need the device unlocked, so whoever holds a locked phone can neither say the person is safe nor put
-/// the alert off.
+/// the alert off. Each returns only once the timer has handed the change to its prompts and its escalation scheduler,
+/// or after 20 seconds (``CheckInTimer/waitForHandOff(timeLimit:)``): the system keeps an app it opened in the
+/// background for the button running until then, so the app's server doesn't send a missed check-in the person has
+/// just answered.
 public struct CheckInActions: Sendable {
     /// The identifier of the "I'm safe" button.
     public static let checkInActionID = "safety.check-in.confirm"
@@ -113,10 +117,12 @@ public struct CheckInActions: Sendable {
         case .action(Self.checkInActionID, _, _):
             log.info("The person checked in from a prompt")
             await timer.checkIn()
+            await timer.waitForHandOff()
         case .action(Self.snoozeActionID, _, _):
             do {
                 try await timer.snooze(for: snoozeDuration)
                 log.info("The person snoozed a check-in from a prompt")
+                await timer.waitForHandOff()
             } catch {
                 log.warning("Couldn't snooze from a prompt: \(error)")
             }

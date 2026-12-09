@@ -31,8 +31,12 @@ struct CheckInActionsTests {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
     }
 
-    /// A timer whose prompts carry `actions`' buttons, answered once the notifier has the registry's entries.
-    func makeTimer(with actions: CheckInActions) async -> CheckInTimer {
+    /// A timer whose prompts carry `actions`' buttons, answered once the notifier has the registry's entries, and which
+    /// hands its missed check-ins to `escalations`, if any.
+    func makeTimer(
+        with actions: CheckInActions,
+        escalations: (any EscalationScheduler)? = nil
+    ) async -> CheckInTimer {
         let clock = clock
         let timer = CheckInTimer(
             sender: sender,
@@ -42,6 +46,7 @@ struct CheckInActionsTests {
                 due: NotificationContent(title: "Time to check in"),
                 warning: NotificationContent(title: "Check in now")
             ),
+            escalations: escalations,
             clock: clock,
             now: { clock.date },
             calendar: CheckInPlanTests.utc
@@ -112,6 +117,47 @@ struct CheckInActionsTests {
         expectEntry(.info, "The person snoozed a check-in from a prompt")
         expectEntry(.info, "The person checked in from a prompt")
         expectNothingPersonal()
+    }
+
+    @Test func eachButtonReturnsOnlyOnceTheEscalationSchedulerHasTheNewDate() async throws {
+        let server = FakeEscalationScheduler()
+        let actions = CheckInActions(checkInTitle: "I'm safe", snoozeTitle: "Later", log: log)
+        let timer = await makeTimer(with: actions, escalations: server)
+        try timer.start(CheckInTimerTests.hourly, alerting: [.sam])
+        #expect(await eventually { server.held.map(\.date) == [at(4210)] })
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(1200))
+
+        // The server is slow: the system mustn't suspend the app before it has the new date.
+        let (scheduler, duePrompt) = (scheduler, duePrompt)
+        await showDuePrompt()
+        server.hold()
+        let checkedIn = Flag()
+        let checkingIn = Task {
+            await scheduler.chooseAction(CheckInActions.checkInActionID, on: duePrompt)
+            checkedIn.set()
+        }
+        #expect(await eventually { server.heldCallCount == 1 })
+        await settle()
+        #expect(checkedIn.isSet == false)
+        #expect(timer.state == .waiting(due: at(1200 + 3600)))
+        server.release()
+        await checkingIn.value
+        #expect(server.held.map(\.date) == [at(1200 + 3600 + 610)])
+
+        await showDuePrompt()
+        server.hold()
+        let snoozed = Flag()
+        let snoozing = Task {
+            await scheduler.chooseAction(CheckInActions.snoozeActionID, on: duePrompt)
+            snoozed.set()
+        }
+        #expect(await eventually { server.heldCallCount == 1 })
+        await settle()
+        #expect(snoozed.isSet == false)
+        server.release()
+        await snoozing.value
+        #expect(server.held.map(\.date) == [at(1200 + 3600 + 600 + 610)])
     }
 
     @Test func tappingAPromptGoesWhereTheAppSaysAndOtherEventsAreIgnored() async throws {

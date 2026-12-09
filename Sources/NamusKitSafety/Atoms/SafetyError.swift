@@ -15,4 +15,7 @@ public enum SafetyError: Error, Equatable, Sendable, CaseIterable {
     /// The missed check-in has gone to the recipients already, so it can't be snoozed or replaced by a new plan:
     /// check in first.
     case alreadyEscalated
+    /// What the check-ins kept from before can't be read yet, as before the device's first unlock after a restart
+    /// when their store is protected, so nothing may replace it: try again once ``CheckInTimer/reload()`` has read it.
+    case storeUnavailable
 }

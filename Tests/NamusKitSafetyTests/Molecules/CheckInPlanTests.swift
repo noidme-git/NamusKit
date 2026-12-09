@@ -131,7 +131,7 @@ struct CheckInPlanTests {
 }
 
 /// A value kept in a file reads back as it was; one that can never be read is forgotten, and one that can't be read
-/// now stays.
+/// now stays as it is, neither replaced nor removed, until a later load reads it.
 struct SavedValueTests {
     let store = InMemoryFileStore()
 
@@ -141,11 +141,11 @@ struct SavedValueTests {
 
     @Test func aValueKeptReadsBackAndKeepingNothingForgetsIt() throws {
         var people = saved(in: store)
-        #expect(people.loadKept() == nil)
+        #expect(people.load().isNothing)
         people.keep([.sam, .ana])
         #expect(people.isKept)
         var later = saved(in: store)
-        #expect(later.loadKept() == [.sam, .ana])
+        #expect(later.load().value == [.sam, .ana])
         later.keep(nil)
         #expect(try store.load("people") == nil)
         #expect(later.isKept == false)
@@ -154,19 +154,66 @@ struct SavedValueTests {
     @Test func somethingThatIsntTheValueIsForgotten() throws {
         try store.save(Data("not json".utf8), to: "people")
         var people = saved(in: store)
-        #expect(people.loadKept() == nil)
+        #expect(people.load().isNothing)
         #expect(try store.load("people") == nil)
+        people.keep([.ana])
+        #expect(try store.load("people") != nil)
     }
 
-    @Test func aFileThatCantBeReadNowStays() throws {
-        try store.save(Data("[]".utf8), to: "people")
+    @Test func aFileThatCantBeReadNowStaysUntilALaterLoadReadsIt() throws {
+        try store.save(JSONEncoder().encode([Recipient.sam]), to: "people")
+        let kept = try store.load("people")
         let locked = FaultInjectingFileStore(store)
         locked.fail([.load], with: CoreError.deviceLocked)
         var people = saved(in: locked)
-        #expect(people.loadKept() == nil)
-        #expect(try store.load("people") != nil)
-        // Keeping nothing then leaves the file alone, as this launch never read it.
+        #expect(people.load().isUnavailable)
+        #expect(people.isAvailable == false)
+
+        // Neither keeping nothing nor keeping something else touches it, as this launch never read it.
         people.keep(nil)
+        people.keep([.ana])
+        #expect(try store.load("people") == kept)
+
+        locked.stopFailing()
+        #expect(people.load().value == [.sam])
+        people.keep([.ana])
+        #expect(saved(in: store).loadedValue == [.ana])
+    }
+
+    @Test func forgettingRemovesAFileThatCantBeReadAndWhatsKeptThenReplacesNothing() throws {
+        try store.save(JSONEncoder().encode([Recipient.sam]), to: "people")
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        var people = saved(in: locked)
+        #expect(people.load().isUnavailable)
+        try people.forget()
+        #expect(try store.load("people") == nil)
+        people.keep([.ana])
         #expect(try store.load("people") != nil)
+    }
+}
+
+extension SavedValue {
+    /// The value a fresh load reads, or nil for none.
+    var loadedValue: Value? {
+        var copy = self
+        return copy.load().value
+    }
+}
+
+extension SavedValue.Loaded {
+    /// The value read, or nil when there's none or it can't be read.
+    var value: Value? {
+        if case .value(let value) = self { value } else { nil }
+    }
+
+    /// Whether nothing was kept.
+    var isNothing: Bool {
+        if case .nothing = self { true } else { false }
+    }
+
+    /// Whether what's kept can't be read now.
+    var isUnavailable: Bool {
+        if case .unavailable = self { true } else { false }
     }
 }

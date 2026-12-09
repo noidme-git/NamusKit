@@ -4,8 +4,15 @@ import NamusKitCore
 
 extension CheckInTimer {
     /// Adds the timer's step to a data wipe: in the wipe's first phase, it stops the check-ins and forgets them, with
-    /// their prompts, what's on its way and the missed check-in the escalation scheduler holds, without sending
-    /// anything more. No all-clear goes: erasing an app's data doesn't mean the person is safe.
+    /// their prompts and what's on its way, without sending anything more. No all-clear goes: erasing an app's data
+    /// doesn't mean the person is safe.
+    ///
+    /// What the escalation scheduler may hold is removed as well. The step waits up to 10 seconds for the first try,
+    /// so the removal goes before the wipe's later phases erase what the scheduler may need, such as the app's
+    /// credentials, but it doesn't hold the wipe up for a scheduler that can't be reached: until the scheduler confirms
+    /// each removal, the timer keeps trying while the app runs, and keeps only the incidents' identifiers, so the next
+    /// launch goes on trying. The step fails while what the timer kept can't be read yet, as before the device's first
+    /// unlock, so that ``DataWipe/resume()`` runs it again once it can.
     public nonisolated func register(into registry: inout Registry) {
         registry.add(DataWipe.Step("safety.check-ins", phase: .stop) { [self] in
             try await forgetForWipe()
@@ -13,6 +20,11 @@ extension CheckInTimer {
     }
 
     func forgetForWipe() async throws {
+        reload()
+        guard !isWaitingForStore else {
+            log.error("Couldn't forget the check-ins for a data wipe: what they kept can't be read yet")
+            throw SafetyError.storeUnavailable
+        }
         timer?.cancel()
         timer = nil
         plan = nil
@@ -20,8 +32,9 @@ extension CheckInTimer {
         lastCheckInDate = nil
         incident = nil
         phase = .idle
+        // Nothing after the wipe shares an identifier with what's from before it, a removal still on its way included.
+        nextMissedCheckIn = MissedCheckInIDs()
         reporter.discard()
-        await removeEscalationForWipe()
         publishState()
         updatePrompts()
         await promptChange?.value
@@ -31,6 +44,12 @@ extension CheckInTimer {
             log.error("Couldn't forget the kept check-ins for a data wipe: \(error)")
             throw error
         }
+        removeEscalationsForWipe()
+        save()
         log.info("Forgot the check-ins for a data wipe, without sending anything more")
+        await waitForHandOff(timeLimit: Self.wipeHandOffTimeLimit)
     }
+
+    /// The longest a data wipe waits for the escalation scheduler's first try.
+    static let wipeHandOffTimeLimit = Duration.seconds(10)
 }

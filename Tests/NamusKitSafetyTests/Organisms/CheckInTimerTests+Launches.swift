@@ -176,3 +176,91 @@ extension CheckInTimerTests {
         #expect(sender.delivered.map(\.alert.kind) == [.missedCheckIn])
     }
 }
+
+// MARK: - A launch before the first unlock
+
+extension CheckInTimerTests {
+    @Test func checkInsKeptThatCantBeReadYetAreLeftAsTheyAreAndPickedUpOnceTheyCanBe() async throws {
+        let scheduler = InMemoryNotificationScheduler(now: { [clock] in clock.date })
+        let server = FakeEscalationScheduler()
+        var first: CheckInTimer? = makeTimer(prompts: makePrompts(scheduler), escalations: server, store: store)
+        try first?.start(Self.hourly, alerting: [.sam])
+        #expect(await eventually { scheduler.pending.count == 2 && server.held.count == 1 })
+        first = nil
+        let kept = try #require(try store.load("check-ins"))
+
+        // Woken in the background before the first unlock: the protected file can't be read.
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let early = makeTimer(prompts: makePrompts(scheduler), escalations: server, store: locked)
+        await settle()
+        #expect(early.state == .idle)
+        #expect(scheduler.pending.count == 2)
+        #expect(server.calls == ["schedule"])
+
+        // Nothing replaces what was kept, nor touches the prompts or the scheduler.
+        #expect(throws: SafetyError.storeUnavailable) { try early.start(Self.hourly, alerting: [.ana]) }
+        #expect(throws: SafetyError.storeUnavailable) { try early.snooze(for: .seconds(60)) }
+        early.checkIn()
+        early.stop()
+        early.retry()
+        early.reload()
+        await settle()
+        #expect(try store.load("check-ins") == kept)
+        #expect(scheduler.pending.count == 2)
+        #expect(server.calls == ["schedule"])
+
+        // Once it can be read, a launch picks the plan up, and so does the timer already made.
+        locked.stopFailing()
+        #expect(makeTimer(store: locked).plan == Self.hourly)
+        early.reload()
+        #expect(early.plan == Self.hourly)
+        #expect(early.recipients == [.sam])
+        #expect(early.state == .waiting(due: at(3600)))
+        await settle()
+        #expect(server.calls == ["schedule"])
+        #expect(scheduler.pending.count == 2)
+        try early.snooze(for: .seconds(300))
+        #expect(await eventually { server.held.map(\.date) == [at(3900 + 610)] })
+    }
+
+    @Test func aMethodCalledOnceTheKeptCheckInsCanBeReadPicksThemUpFirst() async throws {
+        var first: CheckInTimer? = makeTimer(store: store)
+        try first?.start(Self.hourly, alerting: [.sam])
+        first = nil
+
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let early = makeTimer(store: locked)
+        locked.stopFailing()
+        // The person snoozes the check-in kept, not one the timer never knew of.
+        try early.snooze(for: .seconds(300))
+        #expect(early.state == .waiting(due: at(3600 + 300)))
+    }
+
+    @Test func aDataWipeWhileTheKeptCheckInsCantBeReadFailsSoItRunsAgain() async throws {
+        let server = FakeEscalationScheduler()
+        var first: CheckInTimer? = makeTimer(escalations: server, store: store)
+        try first?.start(Self.hourly, alerting: [.sam])
+        #expect(await eventually { server.held.count == 1 })
+        first = nil
+
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let early = makeTimer(escalations: server, store: locked)
+        var registry = Registry()
+        early.register(into: &registry)
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+        let report = await wipe.run()
+        #expect(report.isComplete == false)
+        #expect(report.failures.first?.error as? SafetyError == .storeUnavailable)
+        #expect(wipe.isPending)
+        #expect(server.held.count == 1)
+        #expect(try store.load("check-ins") != nil)
+
+        locked.stopFailing()
+        #expect(await wipe.resume().isComplete)
+        #expect(server.held.isEmpty)
+        #expect(try store.load("check-ins") == nil)
+    }
+}

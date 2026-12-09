@@ -26,6 +26,7 @@ struct CheckInTimerTests {
         store: (any FileStore)? = nil,
         path: String = "check-ins",
         sender: FakeAlertSender? = nil,
+        randomUnit: @escaping @Sendable () -> Double = { 0 },
         log: Log = .disabled
     ) -> CheckInTimer {
         let clock = clock
@@ -40,6 +41,7 @@ struct CheckInTimerTests {
             clock: clock,
             now: { clock.date },
             calendar: CheckInPlanTests.utc,
+            randomUnit: randomUnit,
             log: log
         )
     }

@@ -84,6 +84,57 @@ extension SOSTests {
         #expect(makeSOS(store: locked).state.isOngoing)
     }
 
+    @Test func anSOSKeptThatCantBeReadYetIsPickedUpAtReload() async throws {
+        var first: SOS? = makeSOS(store: store)
+        try await startAndCountDown(try #require(first), alerting: [.sam], at: here)
+        #expect(await eventually { first?.state.incident?.deliveries.first?.status.isAccepted == true })
+        let incident = try #require(first?.state.incident)
+        first = nil
+
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let early = makeSOS(store: locked)
+        early.reload()
+        #expect(early.state == .idle)
+
+        // Unlocked: the same SOS shows it, and the person can say they're safe.
+        locked.stopFailing()
+        early.reload()
+        #expect(early.state.incident?.id == incident.id)
+        #expect(early.state.isOngoing)
+        early.stop()
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .allClear] })
+        #expect(await eventually { (try? store.load("sos")) == nil })
+    }
+
+    @Test func anSOSStartedBeforeTheKeptOneCanBeReadGoesWithoutReplacingIt() async throws {
+        var first: SOS? = makeSOS(store: store)
+        try await startAndCountDown(try #require(first), alerting: [.sam], at: here)
+        #expect(await eventually { first?.state.incident?.deliveries.first?.status.isAccepted == true })
+        let kept = try #require(first?.state.incident)
+        first = nil
+        let file = try store.load("sos")
+
+        let locked = FaultInjectingFileStore(store)
+        locked.fail([.load], with: CoreError.deviceLocked)
+        let early = makeSOS(store: locked)
+        try await startAndCountDown(early, alerting: [.ana], at: here)
+        #expect(await eventually { sender.kinds(deliveredTo: .ana) == [.sos] })
+        #expect(try store.load("sos") == file)
+
+        // Readable now, but an SOS is under way: the one kept waits until it's over, and still isn't replaced.
+        locked.stopFailing()
+        early.reload()
+        #expect(early.state.incident?.id != kept.id)
+        #expect(try store.load("sos") == file)
+
+        // Once its all-clear has gone, the SOS kept is picked up on its own, for the person to stop too.
+        early.stop()
+        #expect(await eventually { early.state.incident?.id == kept.id })
+        #expect(sender.kinds(deliveredTo: .ana) == [.sos, .allClear])
+        #expect(early.state.isOngoing)
+    }
+
     @Test func nothingIsKeptOnceTheAllClearHasGone() async throws {
         let sos = makeSOS(store: store)
         try await startAndCountDown(sos, alerting: [.sam], at: here)

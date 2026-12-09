@@ -26,6 +26,12 @@ import Foundation
 /// and the wait for a location too. When the app is running then, the timer sends the same alert a moment before,
 /// with the same ``SafetyAlert/id`` and ``SafetyAlert/incidentID``, so the receiving side keeps one and drops the
 /// other. A call that fails is tried again as the timer's retry policy says, and the latest change always wins.
+///
+/// The timer makes one call at a time and never cuts one off: it waits for each answer, as a call cut off may have
+/// reached the server all the same. For the same reason, a schedule that throws counts as possibly held: the timer
+/// removes its incident once it's no longer wanted, and keeps trying until a removal succeeds, across launches and a
+/// data wipe. So make ``removeAlert(forIncident:)`` succeed for an incident the server doesn't hold, and
+/// ``schedule(_:at:to:)`` replace what it holds for the incident, so either can be made again safely.
 public protocol EscalationScheduler: Sendable {
     /// Arranges for `alert` to go to `recipients` at `date`, replacing what was arranged before for its incident.
     ///

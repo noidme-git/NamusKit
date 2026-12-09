@@ -27,6 +27,10 @@ import Observation
 /// way, carry on at the next launch, so a person whose app was closed can still say they're safe. Starting it again
 /// while it's ongoing does nothing, so a button pressed twice raises one SOS.
 ///
+/// What the SOS kept can't be read before the device's first unlock when its store is protected. Made then, the SOS
+/// leaves it as it is and picks it up at ``reload()``, or at the first of its methods called once it can read it. An
+/// SOS started meanwhile still goes, but isn't kept, and what was kept is picked up once it's over.
+///
 /// ## Limits
 ///
 /// The SOS works while the app runs. Once the app is suspended, nothing is sent, tried again or followed until it runs
@@ -58,6 +62,9 @@ public final class SOS {
     @ObservationIgnored private let stopwatch: Stopwatch
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let log: Log
+    /// Whether what the SOS kept couldn't be read yet, as before the device's first unlock: until it's read, nothing
+    /// replaces it.
+    @ObservationIgnored private var isWaitingForStore = false
     /// The countdown under way.
     @ObservationIgnored private var countdown: TimedStep?
     /// The people the SOS under way alerts.
@@ -98,7 +105,8 @@ public final class SOS {
         var log = log
         log.category = "safety.sos"
         var saved = store.map { SavedValue<IncidentReporter.Record>(store: $0, path: path, name: "SOS", log: log) }
-        let record = saved?.loadKept()
+        let loaded = saved?.load()
+        let record: IncidentReporter.Record? = if case .value(let record) = loaded { record } else { nil }
         let stopwatch = Stopwatch(clock)
         reporter = IncidentReporter(
             record: record,
@@ -121,6 +129,10 @@ public final class SOS {
         }
         if record != nil {
             log.notice("Picked up the SOS kept from before: \(public: state.logName)")
+        }
+        if case .unavailable = loaded {
+            isWaitingForStore = true
+            log.warning("The SOS kept from before can't be read yet: it stays as it is until it can")
         }
         reporter.resume()
     }
@@ -150,6 +162,36 @@ public final class SOS {
         return stream
     }
 
+    /// Reads the SOS kept from before, if it couldn't be read when the SOS was made, as before the device's first
+    /// unlock after a restart, and picks it up: an SOS that was ongoing shows and goes on, and alerts on their way go
+    /// again. Does nothing once it's been read, and while an SOS started meanwhile is under way: that one is over once
+    /// its alerts have gone, and the SOS then reads again on its own.
+    ///
+    /// Every method of the SOS reads it first, so call this when the app can read protected files again, such as when
+    /// protected data becomes available, to show an ongoing SOS without waiting for the person.
+    public func reload() {
+        guard isWaitingForStore, var saved else { return }
+        guard countdown == nil, reporter.isIdle else {
+            log.debug("An SOS is under way: the one kept from before is picked up once it's over")
+            return
+        }
+        let loaded = saved.load()
+        self.saved = saved
+        switch loaded {
+        case .unavailable:
+            log.debug("The SOS kept from before still can't be read")
+            return
+        case .nothing:
+            log.notice("Read what the SOS kept from before: nothing")
+        case .value(let record):
+            reporter.restore(record)
+            set(Self.state(showing: record.incident))
+            log.notice("Picked up the SOS kept from before: \(public: state.logName)")
+            reporter.resume()
+        }
+        isWaitingForStore = false
+    }
+
     // MARK: What the person does
 
     /// Starts an SOS for `recipients`: it counts down for the policy's countdown, then goes to each of them with
@@ -162,6 +204,7 @@ public final class SOS {
     /// - Parameter recipients: The people to alert, in the order to show them; repeats count once.
     /// - Throws: ``SafetyError/noRecipients`` when there's no one to alert; the state then says so too.
     public func start(alerting recipients: [Recipient]) throws(SafetyError) {
+        reload()
         guard !state.isOngoing else {
             log.debug("The SOS is ongoing already: the start does nothing")
             return
@@ -180,6 +223,9 @@ public final class SOS {
         reporter.retry = policy.alerts.retry
         reporter.prepare()
         log.info("Started the SOS for \(recipients.count) recipient(s), going in \(countdown)")
+        if isWaitingForStore {
+            log.warning("The SOS kept from before can't be read yet: this one goes, but isn't kept")
+        }
         set(.countingDown(until: now().addingTimeInterval(countdown.seconds)))
         guard countdown > .zero else {
             countdownEnded()
@@ -194,6 +240,7 @@ public final class SOS {
     /// location. It goes with the location it has, if any, and a fresh one follows as soon as it comes. Does nothing
     /// when there's no countdown.
     public func skipCountdown() {
+        reload()
         guard case .countingDown = state else {
             log.debug("No SOS counting down: the skip does nothing")
             return
@@ -211,6 +258,7 @@ public final class SOS {
     /// Cancels the SOS while it counts down, or waits for a location after: nothing goes. Does nothing once it has
     /// gone: ``stop()`` ends it then.
     public func cancel() {
+        reload()
         guard case .countingDown = state else {
             log.debug("No SOS counting down: the cancel does nothing")
             return
@@ -225,6 +273,7 @@ public final class SOS {
     /// The person is safe: ends the SOS, and the all-clear goes to everyone it alerted, after the SOS and in place of
     /// the location updates that haven't gone yet. While it counts down, this cancels it instead, and nothing goes.
     public func stop() {
+        reload()
         switch state {
         case .countingDown:
             cancel()
@@ -239,6 +288,7 @@ public final class SOS {
     /// Tries again now every alert of the SOS that's waiting to be tried again, or that it gave up on after as many
     /// failures as its retry policy allows, as from a Try Again button.
     public func retry() {
+        reload()
         let count = reporter.retryNow()
         if count == 0 {
             log.debug("No alert to try again")
@@ -269,6 +319,7 @@ public final class SOS {
             log.error("Couldn't forget the kept SOS for a data wipe: \(error)")
             throw error
         }
+        isWaitingForStore = false
         log.info("Forgot the SOS for a data wipe, without sending anything more")
     }
 
@@ -284,8 +335,13 @@ public final class SOS {
     private func reporterChanged() {
         saved?.keep(Self.isWorthKeeping(reporter.record) ? reporter.record : nil)
         // While the SOS counts down, the reporter shows no incident yet, though an earlier one's alerts may be going.
-        guard let incident = reporter.incident else { return }
-        set(Self.state(showing: incident))
+        if let incident = reporter.incident {
+            set(Self.state(showing: incident))
+        }
+        // An SOS that went while what was kept couldn't be read is over: the one kept is picked up now, if it can be.
+        if isWaitingForStore, countdown == nil, reporter.isIdle {
+            reload()
+        }
     }
 
     /// Whether `record` holds anything for the next launch: an SOS ongoing or about to go, or an alert on its way.

@@ -307,7 +307,7 @@ extension LogCoverageTests {
         _ = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
 
         let category = "safety.sos"
-        expectEntry(.error, category, "Couldn't read what was kept for the SOS now; it stays for a later launch: ")
+        expectEntry(.error, category, "Couldn't read what was kept for the SOS now; it stays as it is: ")
         expectEntry(.notice, category, "Raising sos")
         expectEntry(.notice, category, "at once: it was waiting for a location when the app stopped")
         expectEntry(.error, category, "Couldn't keep the SOS for the next launch: CoreError.outOfSpace")
