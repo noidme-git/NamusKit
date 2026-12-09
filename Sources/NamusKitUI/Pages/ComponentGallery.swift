@@ -12,9 +12,12 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case text(TextSample)
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
+    /// A sample of the shapes, marks and text a conversation shows.
+    case conversation(ConversationSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
+            + ConversationSample.allCases.map(Self.conversation)
     }
 
     var id: Self {
@@ -27,6 +30,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .base(let sample): sample.rawValue
         case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
+        case .conversation(let sample): sample.rawValue
         }
     }
 }
@@ -87,6 +91,7 @@ struct ComponentSampleView: View {
         case .base(let sample): BaseSampleView(sample: sample)
         case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
+        case .conversation(let sample): ConversationSampleView(sample: sample)
         }
     }
 }

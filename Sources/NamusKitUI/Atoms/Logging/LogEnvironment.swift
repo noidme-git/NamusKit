@@ -116,6 +116,8 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case countdown
     /// ``VerificationBadge``: a tap to explain what was checked.
     case verificationBadge = "verification-badge"
+    /// ``QRCodeImage``: how drawing a code went.
+    case qrCode = "qr-code"
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

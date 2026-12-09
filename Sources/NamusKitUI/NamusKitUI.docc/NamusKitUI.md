@@ -219,3 +219,15 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 - ``ImagePlaceholder``
 - ``SkeletonBlock``
+
+### Conversation shapes, marks and text
+
+- ``BubbleShape``
+- ``DeliveryMark``
+- ``DurationText``
+- ``WaveformBars``
+- ``TypingDots``
+- ``CaptionLabelStyle``
+- ``DistanceText``
+- ``CodeGroupsText``
+- ``QRCodeImage``
