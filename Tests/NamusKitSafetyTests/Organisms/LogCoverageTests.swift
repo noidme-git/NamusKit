@@ -146,6 +146,8 @@ extension LogCoverageTests {
         locations.setInitialUpdates([.location(here)])
         sender.failAlways(.sam)
         try sos.start(alerting: [.sam])
+        #expect(await eventually { locations.followerCount == 1 })
+        await settle()
         sos.skipCountdown()
         #expect(await eventually {
             guard case .retrying? = sos.state.incident?.deliveries.first?.status else { return false }
@@ -164,7 +166,7 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "The SOS went from idle to failed(noRecipients)")
         expectEntry(.info, category, "Cancelled the SOS before it went")
         expectEntry(.debug, category, "The SOS went from countingDown to idle")
-        expectEntry(.info, category, "Skipped the rest of the SOS countdown")
+        expectEntry(.info, category, "Sending the SOS now, without waiting any longer")
         expectEntry(.warning, category, ", failure 1: FakeAlertSender.Failure.offline; trying again in 1.0 seconds")
         expectEntry(.error, category, "after 2 failure(s): FakeAlertSender.Failure.offline")
         expectEntry(.debug, category, "The SOS went from active to failed(notDelivered)")
@@ -225,8 +227,17 @@ extension LogCoverageTests {
         await expectEntryEventually(.notice, "safety.sos", "The location source stopped giving locations")
         await pass(5)
         #expect(await eventually { sender.kinds(deliveredTo: .sam).last == .sos })
+        stale.stop()
+
+        locations.setInitialUpdates([])
+        let skipped = makeSOS()
+        try await startAndCountDown(skipped, alerting: [.sam])
+        await clock.waitForSleepers(count: 1)
+        skipped.skipCountdown()
+        #expect(await eventually { sender.kinds(deliveredTo: .sam).last == .sos })
 
         let category = "safety.sos"
+        expectEntry(.notice, category, "without waiting for a location")
         expectEntry(.notice, category, "without a fresh location: it isn't allowed")
         expectEntry(.debug, category, "Got a location, fresh: false")
         expectEntry(.notice, category, "without a fresh location: the source has stopped")

@@ -131,23 +131,53 @@ extension SOSTests {
         // Choosing someone then works, and a repeat counts once.
         locations.setInitialUpdates([.location(here)])
         try sos.start(alerting: [.sam, .sam])
+        #expect(await eventually { locations.followerCount == 1 })
+        await settle()
         sos.skipCountdown()
         #expect(await eventually { sender.delivered.count == 1 })
         await settle()
         #expect(sender.attempts.count == 1)
     }
 
-    @Test func skippingTheCountdownSendsTheSOSAtOnce() async throws {
+    @Test func skippingTheCountdownSendsTheSOSAtOnceWithTheLocationItHas() async throws {
         let location = here
         locations.setInitialUpdates([.location(location)])
         let sos = makeSOS()
         try sos.start(alerting: [.sam])
+        #expect(await eventually { locations.followerCount == 1 })
+        await settle()
         sos.skipCountdown()
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == location)
         sos.skipCountdown()
         sos.cancel()
         #expect(sos.state.isOn)
+    }
+
+    @Test func skippingSendsWithoutWaitingForALocationAndOneFollows() async throws {
+        let sos = makeSOS()
+        try sos.start(alerting: [.sam])
+        sos.skipCountdown()
+        #expect(await eventually { sender.delivered.count == 1 })
+        #expect(sender.delivered[0].alert.location == nil)
+
+        let location = here
+        #expect(await eventually { locations.followerCount == 1 })
+        locations.send(.location(location))
+        #expect(await eventually { sender.kinds(deliveredTo: .sam) == [.sos, .locationUpdate] })
+        #expect(sender.alerts(deliveredTo: .sam)[1].location == location)
+    }
+
+    @Test func skippingOnceTheCountdownEndedStopsTheWaitForALocation() async throws {
+        let sos = makeSOS()
+        try await startAndCountDown(sos, alerting: [.sam])
+        await clock.waitForSleepers(count: 1)
+        await settle()
+        #expect(sender.attempts.isEmpty)
+
+        sos.skipCountdown()
+        #expect(await eventually { sender.delivered.count == 1 })
+        #expect(sender.delivered[0].alert.location == nil)
     }
 
     @Test func aCountdownOfZeroSendsAtOnce() async throws {

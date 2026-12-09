@@ -117,11 +117,6 @@ final class IncidentReporter {
         Record(incident: incident, queue: courier.queue)
     }
 
-    /// Whether nothing is left to do: no incident ongoing or waiting for a location, and no alert on its way.
-    var isIdle: Bool {
-        pending == nil && incident?.isOngoing != true && courier.isIdle
-    }
-
     /// Whether an incident is waiting for a location before it's raised.
     var isWaitingForLocation: Bool {
         pending != nil
@@ -191,6 +186,14 @@ final class IncidentReporter {
             }
             pending = PendingIncident(id: id, kind: kind, recipients: recipients, deadline: timer)
         }
+    }
+
+    /// Raises the incident waiting for a location now, with the location it has, if any; a fresh one follows when it
+    /// comes. Does nothing when none is waiting.
+    func raiseWithoutWaiting() {
+        guard let pending else { return }
+        log.notice("Raising \(public: pending.kind.rawValue) \(redacted: pending.id) without waiting for a location")
+        raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
     }
 
     /// Gives up on the incident being prepared, or waiting for a location, which then never goes, and stops following

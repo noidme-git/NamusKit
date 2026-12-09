@@ -188,16 +188,22 @@ public final class SOS {
         }
     }
 
-    /// Ends the countdown at once, so the SOS goes now, as from a Send Now button. Does nothing when there's no
-    /// countdown.
+    /// Sends the SOS now, as from a Send Now button: the countdown ends at once, and the SOS waits no longer for a
+    /// location. It goes with the location it has, if any, and a fresh one follows as soon as it comes. Does nothing
+    /// when there's no countdown.
     public func skipCountdown() {
-        guard case .countingDown = state, let countdown else {
+        guard case .countingDown = state else {
             log.debug("No SOS counting down: the skip does nothing")
             return
         }
-        countdown.cancel()
-        log.info("Skipped the rest of the SOS countdown")
-        countdownEnded()
+        log.info("Sending the SOS now, without waiting any longer")
+        locationDeadline = stopwatch.elapsed
+        if let countdown {
+            countdown.cancel()
+            countdownEnded()
+        } else {
+            reporter.raiseWithoutWaiting()
+        }
     }
 
     /// Cancels the SOS while it counts down, or waits for a location after: nothing goes. Does nothing once it has
