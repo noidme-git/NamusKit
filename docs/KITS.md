@@ -104,6 +104,8 @@ component is checked in every family, light and dark.
 - **Below Design, no UIKit or SwiftUI.** Domain and Network kits build and test on the Mac without a simulator.
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
+- **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
+  waits on, never as a `sleep` or `elapsed` closure of its own. NamusKitCore's `ClockUseTests` checks this.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
 - **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)). Code that logs takes
   a `Log` (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error

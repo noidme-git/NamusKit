@@ -5,6 +5,9 @@
 /// time since the stopwatch started, which can be stored, added to and compared like any other duration, and waited
 /// for on the same clock.
 ///
+/// It's how every kit keeps the clock it's given, even one that only waits on it, so a clock is read and waited on in
+/// this one place.
+///
 /// ```swift
 /// let stopwatch = Stopwatch(clock)
 /// let deadline = stopwatch.elapsed + .seconds(10)

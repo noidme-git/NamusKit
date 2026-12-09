@@ -22,7 +22,8 @@ app's defaults or the disk.
   past its time limit, and at the next launch runs again only the steps that hadn't finished.
 - **Diagnostics.** ``InMemoryLogSink`` keeps the most recent entries, which export as JSON Lines.
 - **Time.** ``Stopwatch`` reads an injected clock as the time since it started, so code can keep, compare and wait
-  for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand.
+  for moments as plain durations, whatever the clock's `Instant` type, and tests can move the clock by hand. Every
+  kit keeps the clock it's given as a stopwatch, even one it only waits on.
 
 ## Getting started
 
