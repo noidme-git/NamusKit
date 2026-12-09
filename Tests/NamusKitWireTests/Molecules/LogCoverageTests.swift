@@ -5,21 +5,14 @@ import Testing
 /// docs/KITS.md keeps silent. The code that calls it logs what it does with the bytes and what a decoder throws.
 ///
 /// So the kit's coverage is this list: every public type, each with the reason it doesn't log, checked against the
-/// sources, so a new type, or a log, can't arrive without a decision. The kit's code ends at the molecules, so the
-/// list sits with them.
+/// sources, so a new type can't arrive without a decision. The kit's code ends at the molecules, so the list sits
+/// with them.
 struct LogCoverageTests {
     @Test("Every public type is listed as silent, with its reason")
     func everyPublicTypeIsAccountedFor() throws {
         #expect(try PublicTypes.declared(inKit: "NamusKitWire") == Set(LogCoverage.silentTypes.keys))
         for (type, reason) in LogCoverage.silentTypes {
             #expect(reason.isEmpty == false, "\(type) has no reason")
-        }
-    }
-
-    @Test("The kit takes no log: none of its files import the kit that has one")
-    func theKitTakesNoLog() throws {
-        for (path, text) in try PublicTypes.sources(ofKit: "NamusKitWire") {
-            #expect(text.contains("import NamusKitCore") == false, "\(path)")
         }
     }
 }

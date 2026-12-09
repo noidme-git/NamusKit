@@ -12,24 +12,16 @@ enum PublicTypes {
 
     /// The names of the public types declared at the top level of `kit`'s Swift files.
     static func declared(inKit kit: String) throws -> Set<String> {
+        let folder = root.appending(path: "Sources").appending(path: kit)
         let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
         var names: Set<String> = []
-        for (_, text) in try sources(ofKit: kit) {
+        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))
+        where path.hasSuffix(".swift") {
+            let text = try String(contentsOf: folder.appending(path: path), encoding: .utf8)
             for match in text.matches(of: declaration) {
                 names.insert(String(match.output.1))
             }
         }
         return names
-    }
-
-    /// The text of each of `kit`'s Swift files, by its path inside the kit's folder.
-    static func sources(ofKit kit: String) throws -> [String: String] {
-        let folder = root.appending(path: "Sources").appending(path: kit)
-        var texts: [String: String] = [:]
-        for path in try FileManager.default.subpathsOfDirectory(atPath: folder.path(percentEncoded: false))
-        where path.hasSuffix(".swift") {
-            texts[path] = try String(contentsOf: folder.appending(path: path), encoding: .utf8)
-        }
-        return texts
     }
 }
