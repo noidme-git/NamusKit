@@ -16,31 +16,141 @@ extension View {
     /// ```swift
     /// MessageBubble(message)
     ///     .accessibilityElement(children: .combine)
-    ///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.left", label: Text("Reply")) {
+    ///     .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.left", label: "Reply") { source in
+    ///         log.info("replied source=\(public: source)")
     ///         reply(to: message)
     ///     }
     /// ```
     ///
     /// VoiceOver, Voice Control and Full Keyboard Access offer the same action under `label`, among the view's
     /// actions, so no one needs the swipe. Name what it does, "Reply", never the gesture: not "Swipe to reply". Apply
-    /// it to a view VoiceOver reads as one element. It writes nothing to the log; log the action, and where it came
-    /// from, in `action`.
+    /// it to a view VoiceOver reads as one element. It writes nothing to the log; `action` is told whether the swipe
+    /// or the named action asked for it, so log the action and where it came from there.
     ///
     /// Don't use it for actions in a list row that people pick from a menu of several, such as delete and archive:
     /// that's `swipeActions(edge:allowsFullSwipe:content:)`. Give a view one swipe for each edge at most.
+    ///
+    /// - Made of: a drag, and an ``Icon`` uncovered under the view.
+    /// - Used by: an app's message rows and bubbles, to reply with a swipe.
     ///
     /// - Parameters:
     ///   - edge: The edge the symbol is uncovered at, which the view moves away from.
     ///   - systemImage: The SF Symbol uncovered under the view.
     ///   - label: What the action does, which assistive technologies offer it by.
-    ///   - action: What a swipe past the threshold, or the named action, does.
+    ///   - threshold: How far, in points, the view moves before letting go acts; nil for the kit's, one and a half
+    ///     times the platform's minimum tap area, 66 points on iOS.
+    ///   - action: What a swipe past the threshold, or the named action, does, told which of them it was.
     public func edgeSwipeAction(
         edge: HorizontalEdge,
         systemImage: String,
         label: Text,
-        perform action: @escaping () -> Void
+        threshold: CGFloat? = nil,
+        perform action: @escaping (ActionSource) -> Void
     ) -> some View {
-        modifier(EdgeSwipeActionModifier(edge: edge, systemImage: systemImage, label: label, action: action))
+        modifier(
+            EdgeSwipeActionModifier(
+                edge: edge,
+                systemImage: systemImage,
+                label: label,
+                threshold: EdgeSwipeMetrics.resolvedThreshold(threshold),
+                action: action
+            )
+        )
+    }
+
+    /// Lets people swipe this view sideways to act, named by a localized string from the app's main bundle.
+    ///
+    /// - Parameters:
+    ///   - edge: The edge the symbol is uncovered at, which the view moves away from.
+    ///   - systemImage: The SF Symbol uncovered under the view.
+    ///   - labelKey: What the action does, which assistive technologies offer it by.
+    ///   - threshold: How far, in points, the view moves before letting go acts; nil for the kit's.
+    ///   - action: What a swipe past the threshold, or the named action, does, told which of them it was.
+    public func edgeSwipeAction(
+        edge: HorizontalEdge,
+        systemImage: String,
+        label labelKey: LocalizedStringKey,
+        threshold: CGFloat? = nil,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        edgeSwipeAction(
+            edge: edge,
+            systemImage: systemImage,
+            label: Text(labelKey),
+            threshold: threshold,
+            perform: action
+        )
+    }
+
+    /// Lets people swipe this view sideways to act, named by a localized string resource, such as one from a
+    /// package's own bundle.
+    ///
+    /// - Parameters:
+    ///   - edge: The edge the symbol is uncovered at, which the view moves away from.
+    ///   - systemImage: The SF Symbol uncovered under the view.
+    ///   - labelResource: What the action does, which assistive technologies offer it by.
+    ///   - threshold: How far, in points, the view moves before letting go acts; nil for the kit's.
+    ///   - action: What a swipe past the threshold, or the named action, does, told which of them it was.
+    @_disfavoredOverload
+    public func edgeSwipeAction(
+        edge: HorizontalEdge,
+        systemImage: String,
+        label labelResource: LocalizedStringResource,
+        threshold: CGFloat? = nil,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        edgeSwipeAction(
+            edge: edge,
+            systemImage: systemImage,
+            label: Text(labelResource),
+            threshold: threshold,
+            perform: action
+        )
+    }
+
+    /// Lets people swipe this view sideways to act, named by a string shown as it is.
+    ///
+    /// - Parameters:
+    ///   - edge: The edge the symbol is uncovered at, which the view moves away from.
+    ///   - systemImage: The SF Symbol uncovered under the view.
+    ///   - label: What the action does, which assistive technologies offer it by.
+    ///   - threshold: How far, in points, the view moves before letting go acts; nil for the kit's.
+    ///   - action: What a swipe past the threshold, or the named action, does, told which of them it was.
+    @_disfavoredOverload
+    public func edgeSwipeAction<Label: StringProtocol>(
+        edge: HorizontalEdge,
+        systemImage: String,
+        label: Label,
+        threshold: CGFloat? = nil,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        edgeSwipeAction(
+            edge: edge,
+            systemImage: systemImage,
+            label: Text(label),
+            threshold: threshold,
+            perform: action
+        )
+    }
+
+    /// The swipe as it shows partway through `drag`, for the kit's previews and samples of its dragging and armed
+    /// states; it acts on nothing.
+    func edgeSwipeAction(
+        edge: HorizontalEdge,
+        systemImage: String,
+        label: Text,
+        showing drag: EdgeSwipeDrag
+    ) -> some View {
+        modifier(
+            EdgeSwipeActionModifier(
+                edge: edge,
+                systemImage: systemImage,
+                label: label,
+                threshold: EdgeSwipeMetrics.threshold,
+                action: { _ in },
+                drag: drag
+            )
+        )
     }
 }
 
@@ -49,18 +159,36 @@ private struct EdgeSwipeActionModifier: ViewModifier {
     let edge: HorizontalEdge
     let systemImage: String
     let label: Text
-    let action: () -> Void
+    let threshold: CGFloat
+    let action: (ActionSource) -> Void
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var drag = EdgeSwipeDrag()
+    @State private var drag: EdgeSwipeDrag
     @GestureState private var isDragging = false
 
+    /// The swipe, at rest unless `drag` says how far it's got.
+    init(
+        edge: HorizontalEdge,
+        systemImage: String,
+        label: Text,
+        threshold: CGFloat,
+        action: @escaping (ActionSource) -> Void,
+        drag: EdgeSwipeDrag = EdgeSwipeDrag()
+    ) {
+        self.edge = edge
+        self.systemImage = systemImage
+        self.label = label
+        self.threshold = threshold
+        self.action = action
+        _drag = State(initialValue: drag)
+    }
+
     func body(content: Content) -> some View {
-        let progress = drag.progress(threshold: EdgeSwipeMetrics.threshold)
+        let progress = drag.progress(threshold: threshold)
         content
-            .offset(x: drag.offset(edge: edge))
+            .offset(x: drag.offset(edge: edge, threshold: threshold))
             .background(alignment: edge == .leading ? .leading : .trailing) {
                 Icon(systemImage: systemImage, coloring: drag.isArmed ? .accent : .neutral, textStyle: .body)
                     .imageScale(.large)
@@ -71,7 +199,7 @@ private struct EdgeSwipeActionModifier: ViewModifier {
             }
             .simultaneousGesture(swipe, including: isEnabled ? .all : .subviews)
             .haptic(.impact, trigger: drag.isArmed) { _, isArmed in isArmed }
-            .accessibleElement(EdgeSwipeLook.element(label: label, isEnabled: isEnabled)) { _ in action() }
+            .accessibleElement(EdgeSwipeLook.element(label: label, isEnabled: isEnabled)) { source in action(source) }
             .onChange(of: isDragging) { _, isDragging in
                 // A drag the system cancelled ends without `onEnded`: the view slides back, and nothing runs.
                 guard !isDragging, drag.phase != .idle else { return }
@@ -87,14 +215,14 @@ private struct EdgeSwipeActionModifier: ViewModifier {
                     translation: value.translation,
                     edge: edge,
                     layoutDirection: layoutDirection,
-                    threshold: EdgeSwipeMetrics.threshold
+                    threshold: threshold
                 )
             }
             .onEnded { _ in
                 let acts = drag.isArmed
                 withAnimation(theme.motion.animation(.standard)) { drag = EdgeSwipeDrag() }
                 if acts {
-                    action()
+                    action(.gesture)
                 }
             }
     }
@@ -103,12 +231,20 @@ private struct EdgeSwipeActionModifier: ViewModifier {
 /// The distances a swipe is measured by, from the platform's minimum tap area, so a swipe is as deliberate as a tap
 /// is large.
 enum EdgeSwipeMetrics {
-    /// How far the view must move before the swipe acts: one and a half times the minimum tap area, 66 points on iOS.
+    /// How far the view must move before the swipe acts, unless the app gives its own: one and a half times the
+    /// minimum tap area, 66 points on iOS.
     static let threshold = HitArea.minimumSize * 1.5
     /// How far a finger moves before the drag counts as one: a quarter of the minimum tap area, so taps stay taps.
     static let minimumDistance = HitArea.minimumSize / 4
     /// How much of the finger's movement past the threshold the view follows, so it resists being pulled further.
     static let resistance: CGFloat = 0.25
+
+    /// The threshold a swipe uses: the app's, never less than ``minimumDistance`` so a swipe still starts before it
+    /// acts; or ``threshold`` where the app gives none, or one that isn't a finite number.
+    static func resolvedThreshold(_ given: CGFloat?) -> CGFloat {
+        guard let given, given.isFinite else { return threshold }
+        return max(given, minimumDistance)
+    }
 }
 
 /// Where a swipe has got to: which way the drag went, how far along its edge's direction, and whether it's past the
@@ -130,6 +266,16 @@ struct EdgeSwipeDrag: Equatable {
     private(set) var phase = Phase.idle
     /// How far the finger has moved along the swipe's direction, in points, never less than 0.
     private(set) var distance: CGFloat = 0
+
+    /// A drag at rest.
+    init() {}
+
+    /// A sideways drag `distance` points along the swipe's direction, armed from `threshold` on: how the kit's
+    /// previews and samples show a swipe partway through.
+    init(distance: CGFloat, threshold: CGFloat) {
+        self.distance = max(distance, 0)
+        phase = self.distance >= threshold ? .armed : self.distance > 0 ? .dragging : .idle
+    }
 
     /// Whether letting go now acts.
     var isArmed: Bool {
@@ -193,27 +339,38 @@ enum EdgeSwipeLook {
         return minimumSymbolScale + (1 - minimumSymbolScale) * CGFloat(min(max(progress, 0), 1))
     }
 
-    /// The action offered under `label` in place of the swipe, while the view is enabled. The view keeps its own
-    /// label, value and traits.
-    static func element(label: Text, isEnabled: Bool) -> AccessibleElement<SingleAction> {
-        AccessibleElement(actions: isEnabled ? [.init(name: label, action: .perform)] : [])
+    /// The action offered under `label` in place of the swipe, while the view is enabled, which tells the action it
+    /// came from there. The view keeps its own label, value, traits and activation.
+    static func element(label: Text, isEnabled: Bool) -> AccessibleElement<ActionSource> {
+        AccessibleElement(actions: isEnabled ? [.init(name: label, action: .accessibilityAction)] : [])
     }
 }
 
 #Preview("Edge swipe action") {
     ThemesPreview {
-        EdgeSwipePreview()
+        VStack(alignment: .leading) {
+            EdgeSwipePreview(distance: 0)
+            EdgeSwipePreview(distance: EdgeSwipeMetrics.threshold / 2)
+            EdgeSwipePreview(distance: EdgeSwipeMetrics.threshold + 12)
+        }
     }
 }
 
-/// A row to swipe in a preview.
+/// A row to swipe in a preview: at rest, partway, or past the threshold, `distance` points along.
 private struct EdgeSwipePreview: View {
+    let distance: CGFloat
+
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         Text(verbatim: "Swipe to the trailing side")
             .padding(theme.spacing.medium)
             .surface(.card)
-            .edgeSwipeAction(edge: .leading, systemImage: "arrowshape.turn.up.left", label: Text(verbatim: "Reply")) {}
+            .edgeSwipeAction(
+                edge: .leading,
+                systemImage: "arrowshape.turn.up.left",
+                label: Text(verbatim: "Reply"),
+                showing: EdgeSwipeDrag(distance: distance, threshold: EdgeSwipeMetrics.threshold)
+            )
     }
 }

@@ -25,6 +25,9 @@ extension View {
     /// Don't use it in a `List` that already has an edit mode with its own selection; use the list's. Keep the
     /// row's own swipes and long presses for when it isn't selecting.
     ///
+    /// - Made of: a ``SelectionMark`` of the checkbox kind, and one target over the row.
+    /// - Used by: an app's inbox and message lists while they select rows, to forward or delete several at once.
+    ///
     /// - Parameters:
     ///   - isSelecting: Whether the list is selecting rows.
     ///   - isSelected: Whether this row is ticked.
@@ -60,25 +63,20 @@ private struct SelectableRowModifier: ViewModifier {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: isSelecting ? .combine : .contain)
-        .accessibleElement(element)
-        .accessibilityAction {
-            // A row that isn't selecting is a container of its own elements, which VoiceOver acts on instead.
-            if isSelecting {
-                isSelected.toggle()
-            }
-        }
+        .accessibleElement(element) { _ in isSelected.toggle() }
         .motion(.standard, value: isSelecting)
     }
 }
 
 /// What assistive technologies get from a selectable row.
 enum SelectableRowLook {
-    /// While selecting, a button, selected while it's ticked, that takes taps over the minimum area; otherwise
-    /// nothing added to the row.
-    static func element(isSelecting: Bool, isSelected: Bool) -> AccessibleElement<Never> {
+    /// While selecting, a button, selected while it's ticked, that activating ticks or unticks, and that takes taps
+    /// over the minimum area; otherwise nothing added to the row, whose own elements VoiceOver reads and acts on.
+    static func element(isSelecting: Bool, isSelected: Bool) -> AccessibleElement<ActionSource> {
         guard isSelecting else { return AccessibleElement() }
         return AccessibleElement(
             traits: isSelected ? [.isButton, .isSelected] : .isButton,
+            activation: .accessibilityAction,
             hitSide: HitArea.minimumSize
         )
     }

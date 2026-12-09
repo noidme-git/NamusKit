@@ -3,13 +3,14 @@ import Testing
 @testable import NamusKitUI
 
 struct AccessibleElementTests {
-    @Test("By default an element adds nothing: the view's own label, no value, traits or actions, and no taps taken")
+    @Test("By default an element adds nothing: the view's own label and activation, no value, traits, actions or taps")
     func defaults() {
-        let element = AccessibleElement<Never>()
+        let element = AccessibleElement<ActionSource>()
         #expect(!element.isHidden)
         #expect(element.label == nil)
         #expect(element.value == nil)
         #expect(element.traits.isEmpty)
+        #expect(element.activation == nil)
         #expect(element.actions.isEmpty)
         #expect(element.inputLabels.isEmpty)
         #expect(element.hitSide == 0)
@@ -25,9 +26,12 @@ struct AccessibleElementTests {
 
     @Test("Elements compare by what a person hears and can do")
     func equality() {
-        let reply = AccessibleElement<SingleAction>(actions: [.init(name: Text(verbatim: "Reply"), action: .perform)])
-        #expect(reply == AccessibleElement(actions: [.init(name: Text(verbatim: "Reply"), action: .perform)]))
-        #expect(reply != AccessibleElement(actions: [.init(name: Text(verbatim: "Forward"), action: .perform)]))
+        func named(_ name: String) -> AccessibleElement<ActionSource> {
+            AccessibleElement(actions: [.init(name: Text(verbatim: name), action: .accessibilityAction)])
+        }
+        #expect(named("Reply") == named("Reply"))
+        #expect(named("Reply") != named("Forward"))
         #expect(AccessibleElement<Never>(traits: .isButton) != AccessibleElement(traits: [.isButton, .isSelected]))
+        #expect(AccessibleElement<ActionSource>(activation: .accessibilityAction) != AccessibleElement())
     }
 }

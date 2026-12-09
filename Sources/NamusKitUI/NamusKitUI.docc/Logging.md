@@ -64,9 +64,10 @@ roles, the views that format a price, a count, a time or a stock status, the mar
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
 (`legibilityScrim(edge:)`, ``FlowStack``, ``SliderThumb``, ``SliderTrack``, ``CapacityGaugeStyle``,
 ``RingGaugeStyle`` and ``DigitBox``), the rings (``RingProgressViewStyle`` and ``SegmentedRing``) and the gesture
-modifiers (`edgeSwipeAction(edge:systemImage:label:perform:)`, `selectableRow(isSelecting:isSelected:)`,
-`snapsToCorners(allowed:corner:)` and `holdAction(duration:progress:label:perform:)`), which run the app's action or
-change the binding it gives. The app, or the view that owns the action, writes the change. None of them
+modifiers (`edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `selectableRow(isSelecting:isSelected:)`,
+`snapsToCorners(allowed:corner:)` and `holdAction(duration:progress:label:perform:)`), which run the app's action,
+telling it the ``ActionSource`` so it can write whether the gesture or the named action asked, or change the binding
+it gives. The app, or the view that owns the action, writes the change. None of them
 writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was typed.
 
 ### Levels

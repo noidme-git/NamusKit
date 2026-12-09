@@ -1,13 +1,17 @@
+import Foundation
 import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 struct HoldActionTests {
-    /// A hold run through some events from the start: where it ended, what each step did to the progress, and how
-    /// many times it acted.
+    /// When the finger first goes down, in every run.
+    private static let start = Date(timeIntervalSinceReferenceDate: 5_000)
+
+    /// A hold run through some events from the start: where it ended, whether each step emptied the progress, and
+    /// how many times it acted.
     private struct Run {
         var phase = HoldPhase.idle
-        var changes: [HoldPhase.ProgressChange] = []
+        var empties: [Bool] = []
         var acts = 0
     }
 
@@ -16,36 +20,83 @@ struct HoldActionTests {
         events.reduce(into: Run()) { run, event in
             let step = run.phase.next(event)
             run.phase = step.phase
-            run.changes.append(step.progress)
+            run.empties.append(step.empties)
             run.acts += step.acts ? 1 : 0
         }
     }
 
-    @Test("Held for its time, it fills, acts once and empties, whichever SwiftUI reports first: release or completion")
+    @Test("Held for its time, it acts once and empties, whichever SwiftUI reports first: release or completion")
     func completes() {
-        let completionFirst = Self.run([.pressed, .completed, .released])
-        #expect(completionFirst.changes == [.fills, .empties, .unchanged])
+        let completionFirst = Self.run([.pressed(Self.start), .completed, .released])
+        #expect(completionFirst.empties == [false, true, false])
         #expect(completionFirst.acts == 1)
         #expect(completionFirst.phase == .idle)
-        let releaseFirst = Self.run([.pressed, .released, .completed])
+        let releaseFirst = Self.run([.pressed(Self.start), .released, .completed])
         #expect(releaseFirst.acts == 1)
-        #expect(releaseFirst.changes.last == .empties)
+        #expect(releaseFirst.empties.last == true)
     }
 
     @Test("Let go early, it empties and doesn't act")
     func cancels() {
-        let cancelled = Self.run([.pressed, .released])
-        #expect(cancelled.changes == [.fills, .empties])
+        let cancelled = Self.run([.pressed(Self.start), .released])
+        #expect(cancelled.empties == [false, true])
         #expect(cancelled.acts == 0)
         #expect(cancelled.phase == .idle)
     }
 
-    @Test("A second hold fills again from the start, and acts again")
+    @Test("A second hold starts again from its own press, and acts again")
     func holdsAgain() {
-        let twice = Self.run([.pressed, .completed, .released, .pressed, .completed, .released])
+        let later = Self.start.addingTimeInterval(10)
+        let twice = Self.run([
+            .pressed(Self.start), .completed, .released, .pressed(later), .completed, .released
+        ])
         #expect(twice.acts == 2)
-        #expect(Self.run([.pressed, .pressed]).changes == [.fills, .unchanged])
+        #expect(Self.run([.pressed(Self.start), .completed, .pressed(later)]).phase == .holding(since: later))
         #expect(Self.run([.released]).acts == 0)
+    }
+
+    @Test("A press while holding keeps the time the finger first went down")
+    func keepsItsStart() {
+        let run = Self.run([.pressed(Self.start), .pressed(Self.start.addingTimeInterval(1))])
+        #expect(run.phase == .holding(since: Self.start))
+        #expect(run.empties == [false, false])
+    }
+
+    /// The hold set its progress to 1 the moment the finger went down, in an animation, so anything that read it,
+    /// VoiceOver's reading of the ring included, heard "100 percent" for the whole hold.
+    @Test("The progress is the time held on the clock: half at half the time, whole at the end, nothing before")
+    func progressFollowsTheClock() throws {
+        let holding = HoldPhase.idle.next(.pressed(Self.start)).phase
+        let duration = 2.0
+        #expect(try #require(holding.progress(at: Self.start, duration: duration)) == 0)
+        let half = try #require(holding.progress(at: Self.start.addingTimeInterval(duration / 2), duration: duration))
+        #expect(abs(half - 0.5) < 1e-9)
+        let quarter = try #require(holding.progress(at: Self.start.addingTimeInterval(0.5), duration: duration))
+        #expect(abs(quarter - 0.25) < 1e-9)
+        #expect(holding.progress(at: Self.start.addingTimeInterval(duration), duration: duration) == 1)
+        #expect(holding.progress(at: Self.start.addingTimeInterval(9), duration: duration) == 1)
+        #expect(holding.progress(at: Self.start.addingTimeInterval(-1), duration: duration) == 0)
+    }
+
+    @Test("Only a hold under way has progress: none at rest, and none once it has acted")
+    func progressOnlyWhileHolding() {
+        #expect(HoldPhase.idle.progress(at: Self.start, duration: 2) == nil)
+        #expect(HoldPhase.completed.progress(at: Self.start, duration: 2) == nil)
+        #expect(!HoldPhase.idle.isHolding)
+        #expect(!HoldPhase.completed.isHolding)
+        #expect(HoldPhase.holding(since: Self.start).isHolding)
+    }
+
+    @Test("Progress runs at an even pace from 0 to 1, kept within them, and a hold of no time is whole at once",
+          arguments: [(0.0, 2.0, 0.0), (0.5, 2.0, 0.25), (1.0, 2.0, 0.5), (1.5, 2.0, 0.75), (3.0, 2.0, 1.0),
+                      (-1.0, 2.0, 0.0), (0.0, 0.0, 1.0)])
+    func evenPace(elapsed: TimeInterval, duration: TimeInterval, expected: Double) {
+        #expect(abs(HoldPhase.progress(elapsed: elapsed, duration: duration) - expected) < 1e-9)
+    }
+
+    @Test("Between ticks of the clock the progress moves linearly, within one frame of the theme's clock")
+    func fillsBetweenTicks() {
+        #expect(HoldLook.fillAnimation == .linear(duration: Theme.MotionStyle.frameInterval))
     }
 
     @Test("A duration is read in seconds, never below 0", arguments: [
@@ -55,10 +106,13 @@ struct HoldActionTests {
         #expect(abs(HoldLook.seconds(duration) - seconds) < 1e-9)
     }
 
+    /// Choosing the action by name is the deliberate step that holding is for touch, so activating the view, as a
+    /// double tap does, doesn't act; the owner's choice between this and asking to confirm is still open.
     @Test("Assistive technologies offer the action by name, \"Confirm\" or the app's, never while disabled")
     func accessibility() {
         let element = HoldLook.element(label: nil, isEnabled: true)
-        #expect(element.actions == [.init(name: HoldLook.confirm, action: .perform)])
+        #expect(element.actions == [.init(name: HoldLook.confirm, action: .accessibilityAction)])
+        #expect(element.activation == nil, "a double tap doesn't act")
         #expect(element.label == nil, "the view keeps its own label")
         #expect(element.traits.isEmpty)
         #expect(element.hitSide >= HitArea.minimumSize)

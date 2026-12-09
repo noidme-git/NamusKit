@@ -55,7 +55,8 @@ struct EdgeSwipeActionTests {
     }
 
     /// Measured with a hosting view: a drag rightward reports a positive translation in right-to-left layouts too,
-    /// while `offset(x:)` moves toward the trailing edge, which is the left there.
+    /// while `offset(x:)` moves toward the trailing edge, which is the left there. `GestureDirectionRenderingTests`
+    /// draws the offset each way; the drag's sign still wants a check on a device in a right-to-left language.
     @Test("In right-to-left languages the swipe mirrors: a leading swipe is a drag to the left")
     func rightToLeft() {
         let leftward = Self.drag([CGSize(width: -30, height: 0)], layoutDirection: .rightToLeft)
@@ -84,15 +85,54 @@ struct EdgeSwipeActionTests {
         #expect(EdgeSwipeMetrics.threshold > HitArea.minimumSize)
     }
 
+    @Test("An app may set its own threshold, never so short that a swipe acts before it starts", arguments: [
+        (nil, EdgeSwipeMetrics.threshold), (100, 100), (1, EdgeSwipeMetrics.minimumDistance),
+        (-20, EdgeSwipeMetrics.minimumDistance), (.infinity, EdgeSwipeMetrics.threshold),
+        (.nan, EdgeSwipeMetrics.threshold)
+    ] as [(CGFloat?, CGFloat)])
+    func resolvedThreshold(given: CGFloat?, used: CGFloat) {
+        #expect(EdgeSwipeMetrics.resolvedThreshold(given) == used)
+    }
+
+    @Test("A longer threshold arms later, and the view follows the finger further before it resists")
+    func ownThreshold() {
+        let drag = Self.drag([CGSize(width: Self.threshold + 10, height: 0)])
+        #expect(drag.isArmed)
+        let longer = [CGSize(width: Self.threshold + 10, height: 0)].reduce(EdgeSwipeDrag()) { drag, translation in
+            drag.changed(translation: translation, edge: .leading, layoutDirection: .leftToRight, threshold: 120)
+        }
+        #expect(!longer.isArmed)
+        #expect(longer.offset(edge: .leading, threshold: 120) == Self.threshold + 10)
+    }
+
+    @Test("A swipe partway or past its threshold is drawn as it would be mid-drag, for the previews and samples")
+    func shownStates() {
+        #expect(EdgeSwipeDrag(distance: 0, threshold: Self.threshold) == EdgeSwipeDrag())
+        let partway = EdgeSwipeDrag(distance: Self.threshold / 2, threshold: Self.threshold)
+        #expect(partway.phase == .dragging)
+        #expect(partway.offset(edge: .leading) == Self.threshold / 2)
+        let armed = EdgeSwipeDrag(distance: Self.threshold + 12, threshold: Self.threshold)
+        #expect(armed.isArmed)
+        #expect(armed == Self.drag([CGSize(width: Self.threshold + 12, height: 0)]))
+        #expect(EdgeSwipeDrag(distance: -5, threshold: Self.threshold) == EdgeSwipeDrag())
+    }
+
     @Test("VoiceOver, Voice Control and the keyboard offer the action by its name, never while disabled")
     func accessibility() {
         let reply = Text(verbatim: "Reply")
         let element = EdgeSwipeLook.element(label: reply, isEnabled: true)
-        #expect(element.actions == [.init(name: reply, action: .perform)])
+        #expect(element.actions.map(\.name) == [reply])
+        #expect(element.activation == nil, "the item's own activation")
         #expect(element.label == nil, "the item keeps its own label")
         #expect(element.value == nil)
         #expect(element.traits.isEmpty)
         #expect(!element.isHidden)
         #expect(EdgeSwipeLook.element(label: reply, isEnabled: false).actions.isEmpty)
+    }
+
+    @Test("The named action tells the action it came from assistive technologies, so the app can log its source")
+    func namedActionSource() {
+        let element = EdgeSwipeLook.element(label: Text(verbatim: "Reply"), isEnabled: true)
+        #expect(element.actions.map(\.action) == [.accessibilityAction])
     }
 }

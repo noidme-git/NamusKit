@@ -234,7 +234,7 @@
       }
     },
     "Confirm" : {
-      "comment" : "The name of an action that does what holding a button does.",
+      "comment" : "The name of an accessibility action, offered by VoiceOver and Voice Control, that does what pressing and holding the control does.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

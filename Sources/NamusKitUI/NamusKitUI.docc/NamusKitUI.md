@@ -243,11 +243,12 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 ### Gestures
 
-- ``SwiftUI/View/edgeSwipeAction(edge:systemImage:label:perform:)``
+- ``SwiftUI/View/edgeSwipeAction(edge:systemImage:label:threshold:perform:)-(_,_,Text,_,_)``
 - ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``
 - ``SwiftUI/View/snapsToCorners(allowed:corner:)``
 - ``ScreenCorner``
-- ``SwiftUI/View/holdAction(duration:progress:label:perform:)``
+- ``SwiftUI/View/holdAction(duration:progress:label:perform:)-(_,_,Text?,_)``
+- ``ActionSource``
 
 ### Layout and overlays
 
