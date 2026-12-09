@@ -150,27 +150,75 @@
       "comment" : "VoiceOver's reading of a badge's discount, such as 50 percent off.",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld percent off"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld percent off"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld percent off"
+                }
+              }
+            }
           }
         },
         "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld प्रतिशत की छूट"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld प्रतिशत की छूट"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld प्रतिशत की छूट"
+                }
+              }
+            }
           }
         },
         "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld சதவீதம் தள்ளுபடி"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld சதவீதம் தள்ளுபடி"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld சதவீதம் தள்ளுபடி"
+                }
+              }
+            }
           }
         },
         "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld శాతం తగ్గింపు"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld శాతం తగ్గింపు"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld శాతం తగ్గింపు"
+                }
+              }
+            }
           }
         }
       }
@@ -179,27 +227,75 @@
       "comment" : "A badge's count above its maximum, such as 99+.",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld+"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld+"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld+"
+                }
+              }
+            }
           }
         },
         "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld+"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              }
+            }
           }
         },
         "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld+"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              }
+            }
           }
         },
         "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld+"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld+"
+                }
+              }
+            }
           }
         }
       }
@@ -585,27 +681,75 @@
       "comment" : "VoiceOver's reading of a badge's count above its maximum.",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More than %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "More than %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "More than %lld"
+                }
+              }
+            }
           }
         },
         "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld से अधिक"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld से अधिक"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld से अधिक"
+                }
+              }
+            }
           }
         },
         "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld-க்கும் மேல்"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld-க்கும் மேல்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld-க்கும் மேல்"
+                }
+              }
+            }
           }
         },
         "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld కంటే ఎక్కువ"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld కంటే ఎక్కువ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld కంటే ఎక్కువ"
+                }
+              }
+            }
           }
         }
       }
@@ -756,30 +900,78 @@
       }
     },
     "Only %lld left" : {
-      "comment" : "A product's stock when the shop has only a few left, such as Only 3 left.",
+      "comment" : "A product's stock when the shop has only a few left, such as Only 3 left. The one form is for a single item.",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only %lld left"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Only %lld left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Only %lld left"
+                }
+              }
+            }
           }
         },
         "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "केवल %lld बचे हैं"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "केवल %lld बचा है"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "केवल %lld बचे हैं"
+                }
+              }
+            }
           }
         },
         "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld மட்டுமே உள்ளன"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மட்டுமே உள்ளது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld மட்டுமே உள்ளன"
+                }
+              }
+            }
           }
         },
         "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld మాత్రమే మిగిలి ఉన్నాయి"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld మాత్రమే మిగిలి ఉంది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld మాత్రమే మిగిలి ఉన్నాయి"
+                }
+              }
+            }
           }
         }
       }
