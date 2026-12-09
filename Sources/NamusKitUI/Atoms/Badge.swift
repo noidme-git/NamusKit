@@ -149,7 +149,7 @@ public struct Badge: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
-    @ScaledMetric(relativeTo: .caption) private var minimumSide = BadgeMetrics.minimumSide
+    @TextScale(relativeTo: .caption) private var textScale
 
     /// The badge.
     public var body: some View {
@@ -229,6 +229,7 @@ public struct Badge: View {
     private func capsule(_ content: some View) -> some View {
         let palette = theme.palette
         let isMuted = prominence == .decreased
+        let minimumSide = BadgeMetrics.minimumSide(density: theme.density, textScale: textScale)
         return content
             .textLook(.markLabel)
             .lineLimit(theme.labelLineLimit)
@@ -242,9 +243,18 @@ public struct Badge: View {
 
 /// A badge's size.
 enum BadgeMetrics {
-    /// The side a badge is at least, at the default text size, so a one-digit count sits in a circle where the theme's
-    /// controls are capsules. It grows with the caption's text size, as the badge's words do.
+    /// The side a badge is at least, at the regular density and the default text size, so a one-digit count sits in
+    /// a circle where the theme's controls are capsules.
     static let minimumSide: CGFloat = 18
+    /// How far that side grows with the caption's text size: with the text, up to twice, as indicator dots do. The
+    /// badge's words grow on past it, and the badge with them.
+    static let growth = DynamicTypeGrowth.twice
+
+    /// The side a badge is at least at `density`, while caption text is drawn at `textScale` times its default size:
+    /// scaled by the density onto the 2-point grid, then grown with the text, in whole points.
+    static func minimumSide(density: Theme.Density, textScale: CGFloat) -> CGFloat {
+        growth.scaled(Spacing.onGrid(minimumSide * density.scale), textScale: textScale)
+    }
 }
 
 /// What a count badge shows.

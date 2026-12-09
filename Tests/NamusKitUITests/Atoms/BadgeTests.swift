@@ -79,6 +79,15 @@ struct BadgeMetricsTests {
     func minimumSide() {
         #expect(BadgeMetrics.minimumSide >= Typography.pointSize(of: .caption))
     }
+
+    @Test("A badge's side follows the density and grows with the text, up to twice", arguments: Theme.Density.allCases)
+    func scaledSide(density: Theme.Density) {
+        let side = BadgeMetrics.minimumSide(density: density, textScale: 1)
+        #expect(side == Spacing.onGrid(BadgeMetrics.minimumSide * density.scale))
+        #expect(BadgeMetrics.minimumSide(density: density, textScale: 1.5) == (side * 1.5).rounded())
+        #expect(BadgeMetrics.minimumSide(density: density, textScale: 4) == side * 2)
+        #expect(BadgeMetrics.minimumSide(density: density, textScale: 0.8) == side)
+    }
 }
 
 @MainActor
