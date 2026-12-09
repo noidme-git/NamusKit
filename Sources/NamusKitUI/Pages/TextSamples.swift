@@ -1,8 +1,38 @@
 import SwiftUI
 
-/// The gallery's samples of text, prices and counts, drawn with the theme above them.
+/// The samples of text, prices and counts.
+enum TextSample: String, CaseIterable {
+    case textRoles
+    case icon
+    case iconNamed
+    case iconOverMedia
+    case separator
+    case separatorInset
+    case priceText
+    case priceTextProminent
+    case priceTextFree
+    case priceTextUnitPrice
+    case originalPriceText
+    case originalPriceTextCaption
+    case countText
+    case countTextCompact
+    case countTextNoun
+    case countdown
+    case countdownEndingSoon
+    case countdownEnded
+    case timestampRelative
+    case timestampDate
+    case timestampTime
+    case stockInStock
+    case stockLimited
+    case stockOutOfStock
+    case stockUnavailableHere
+    case matchHighlight
+}
+
+/// One of the samples of text, prices and counts, drawn with the theme above it.
 struct TextSampleView: View {
-    let sample: ComponentSample
+    let sample: TextSample
 
     @Environment(\.theme) private var theme
 
@@ -76,9 +106,6 @@ struct TextSampleView: View {
             StockStatusText(.unavailableHere)
         case .matchHighlight:
             MatchHighlightText("Red running shoes", matching: "red sh")
-        default:
-            // ComponentSampleView draws every other sample, and never hands one here.
-            EmptyView()
         }
     }
 }

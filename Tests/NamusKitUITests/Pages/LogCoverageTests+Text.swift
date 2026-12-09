@@ -3,7 +3,7 @@
 extension LogCoverageTests {
     /// What one of the samples of text, prices and counts writes, as ``duty(of:)`` asks; the gallery draws these
     /// samples with `TextSampleView`.
-    static func textDuty(of sample: ComponentSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
+    static func textDuty(of sample: TextSample) -> Duty {
         switch sample {
         case .textRoles:
             .silent(.textRole)
@@ -25,8 +25,6 @@ extension LogCoverageTests {
             .silent(.stockStatusText)
         case .matchHighlight:
             .silent(.matchHighlightText)
-        default:
-            preconditionFailure("\(sample) isn't one of the samples TextSampleView draws")
         }
     }
 }

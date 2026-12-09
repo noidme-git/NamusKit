@@ -2,8 +2,34 @@ import NamusKitCore
 import SwiftUI
 
 /// Every public component of the kit, in the states worth seeing: what the previews show in each built-in theme, and
-/// what the tests render in each.
-enum ComponentSample: String, CaseIterable, Identifiable {
+/// what the tests render in each. Each group of components lists its own samples, so every switch over a group names
+/// each of its samples, and none can be added without being drawn and accounted for.
+enum ComponentSample: Hashable, CaseIterable, Identifiable {
+    /// A sample of the kit's base components: avatars, badges, chips, buttons, rows, banners, fields, surfaces, type,
+    /// motion and haptics.
+    case base(BaseSample)
+    /// A sample of text, prices and counts.
+    case text(TextSample)
+
+    static var allCases: [ComponentSample] {
+        BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text)
+    }
+
+    var id: Self {
+        self
+    }
+
+    /// The sample's name, shown above it in the gallery.
+    var name: String {
+        switch self {
+        case .base(let sample): sample.rawValue
+        case .text(let sample): sample.rawValue
+        }
+    }
+}
+
+/// The samples of the kit's base components.
+enum BaseSample: String, CaseIterable {
     case avatar
     case avatarSymbol
     case avatarWithoutName
@@ -47,41 +73,23 @@ enum ComponentSample: String, CaseIterable, Identifiable {
     case textStyle
     case motion
     case haptic
-    case textRoles
-    case icon
-    case iconNamed
-    case iconOverMedia
-    case separator
-    case separatorInset
-    case priceText
-    case priceTextProminent
-    case priceTextFree
-    case priceTextUnitPrice
-    case originalPriceText
-    case originalPriceTextCaption
-    case countText
-    case countTextCompact
-    case countTextNoun
-    case countdown
-    case countdownEndingSoon
-    case countdownEnded
-    case timestampRelative
-    case timestampDate
-    case timestampTime
-    case stockInStock
-    case stockLimited
-    case stockOutOfStock
-    case stockUnavailableHere
-    case matchHighlight
-
-    var id: Self {
-        self
-    }
 }
 
 /// One sample, drawn with the theme above it.
 struct ComponentSampleView: View {
     let sample: ComponentSample
+
+    var body: some View {
+        switch sample {
+        case .base(let sample): BaseSampleView(sample: sample)
+        case .text(let sample): TextSampleView(sample: sample)
+        }
+    }
+}
+
+/// One of the base components' samples, drawn with the theme above it.
+struct BaseSampleView: View {
+    let sample: BaseSample
 
     @Environment(\.theme) private var theme
 
@@ -225,12 +233,6 @@ struct ComponentSampleView: View {
         case .haptic:
             Text(verbatim: "Selected")
                 .haptic(.selection, trigger: 1)
-        case .textRoles, .icon, .iconNamed, .iconOverMedia, .separator, .separatorInset, .priceText,
-             .priceTextProminent, .priceTextFree, .priceTextUnitPrice, .originalPriceText, .originalPriceTextCaption,
-             .countText, .countTextCompact, .countTextNoun, .countdown, .countdownEndingSoon, .countdownEnded,
-             .timestampRelative, .timestampDate, .timestampTime, .stockInStock, .stockLimited, .stockOutOfStock,
-             .stockUnavailableHere, .matchHighlight:
-            TextSampleView(sample: sample)
         }
     }
 
@@ -272,7 +274,7 @@ struct ComponentGallery: View {
             VStack(alignment: .leading, spacing: theme.spacing.large) {
                 ForEach(ComponentSample.allCases) { sample in
                     VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-                        Text(verbatim: sample.rawValue)
+                        Text(verbatim: sample.name)
                             .textStyle(.caption)
                             .foregroundStyle(theme.palette.secondaryText)
                         ComponentSampleView(sample: sample)
