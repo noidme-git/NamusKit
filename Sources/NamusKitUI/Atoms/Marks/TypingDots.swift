@@ -12,7 +12,7 @@ import SwiftUI
 ///     .padding(theme.spacing.medium)
 ///     .surface(.incomingBubble, in: BubbleShape(side: .leading, run: .alone, corners: theme.corners))
 ///     .accessibilityElement()
-///     .accessibilityLabel(Text("Asha is typing"))
+///     .accessibilityLabel(Text("Ada is typing"))
 /// ```
 ///
 /// VoiceOver skips the dots: the view around them says who is typing. Don't show them when nobody is; the app knows
