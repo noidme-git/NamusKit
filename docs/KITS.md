@@ -46,14 +46,14 @@ it provides doubles for, and nothing imports Testing except test targets.
 | 20 | NamusKitAI | Domain | on-device AI through Apple's Foundation Models: availability, prompts, tools, fakes for tests | 1 |
 | 21 | NamusKitPurchases | Domain | StoreKit 2: products, purchases, subscriptions, entitlements | 4 |
 | 22 | NamusKitUI | Design | the design system: switchable themes from a brand, surfaces by role, tokens, atoms, molecules, organisms | 1 |
-| 23 | NamusKitChatUI | Screens | a conversation screen's parts: bubbles, composer, reactions, replies | 5 |
-| 24 | NamusKitChatsUI | Screens | an inbox list: rows, filters, search | 5 |
-| 25 | NamusKitCallsUI | Screens | call screens and the call bar | 5 |
-| 26 | NamusKitContactsUI | Screens | contact lists, profiles, invite screens | 5 |
-| 27 | NamusKitMediaUI | Screens | photo and video viewer, picker, editor | 5 |
-| 28 | NamusKitSettingsUI | Screens | a settings frame that kits add sections to | 6 |
-| 29 | NamusKitOnboardingUI | Screens | onboarding steps and permission asks | 6 |
-| 30 | NamusKitPlacesUI | Screens | maps and place pickers | 6 |
+| 23 | NamusKitChatUI | Screens | wiring: screen models that connect Messaging and Media to NamusKitUI's conversation views (bubbles, composer, reactions, replies) | 5 |
+| 24 | NamusKitChatsUI | Screens | wiring: screen models that connect Messaging, Contacts, Groups and Search to NamusKitUI's inbox views (rows, filters, search) | 5 |
+| 25 | NamusKitCallsUI | Screens | wiring: screen models that connect Calls and Contacts to NamusKitUI's call views (call screen, call bar) | 5 |
+| 26 | NamusKitContactsUI | Screens | wiring: screen models that connect Contacts and Identity to NamusKitUI's people views (lists, profiles, invites) | 5 |
+| 27 | NamusKitMediaUI | Screens | wiring: screen models that connect Media to NamusKitUI's media views (viewer, picker); editing stays in apps | 5 |
+| 28 | NamusKitSettingsUI | Screens | wiring: the settings model kits add sections to, shown with NamusKitUI's settings views | 6 |
+| 29 | NamusKitOnboardingUI | Screens | wiring: onboarding and permission-ask models, shown with NamusKitUI's onboarding views | 6 |
+| 30 | NamusKitPlacesUI | Screens | wiring: models that connect Places to NamusKitUI's place views (pickers, sharing); live maps stay in apps | 6 |
 | 31 | NamusKitApp | Scaffold | start-up order, collecting the kits' registrations, routing, deep links, scenes | 6 |
 | 32 | NamusKitTesting | Scaffold | test doubles: clocks, stores, network stubs, sample data | 2 |
 

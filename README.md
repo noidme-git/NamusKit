@@ -119,12 +119,33 @@ Kits ready on `main`:
   message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
   whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
   never goes back.
+- **NamusKitPlaces** (Domain): location on Core Location, as coarse as the app allows: a locator that asks for
+  permission and gives back a recent location rounded to a district, a neighbourhood or exact; a live share that runs
+  for a set time, paces its updates by distance and time with a heartbeat, and hands each numbered, versioned update
+  to a sender the app provides, never a network of its own; geofences the system watches across relaunches, each
+  crossing told once after its debounce; geohash cells that encode, decode, find neighbours and cover a region; and
+  distances rounded honestly for display. A scripted source stands in for the device in tests, and the log never
+  carries a coordinate, a geohash or an accuracy.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
   motion and haptics from the theme, which applies the accessibility settings once for every view; and accessible
   components (avatar, badge, chip, buttons, banner, empty state, list row, field) that write what people do with
   them to Core's log, once the app turns it on, and never the app's text.
+- **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself: it turns a
+  conversation's messages into the values NamusKitUI's conversation views take (each message with its run position,
+  author, attachments, quote, delivery status, reactions and edits, each day's start and the unread line), pages older
+  messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read
+  and shows who's typing, timed out on an injected clock. Policies say when messages run together and which actions a
+  message allows; the app hands over names and media descriptions through directories, and the log carries only
+  redacted identifiers.
+- **NamusKitChatsUI** (Screens): the model behind an inbox, drawing nothing itself: it lists the conversations the
+  Messaging kit's store holds as rows (the name from the contacts or the group, the last message in a few words, its
+  time, ticks, unread count and the person's marks), follows the stores as messages arrive and names change, filters
+  by unread, groups, contacts, folders, the archive and requests, and pins, mutes, archives, marks read or unread and
+  removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
+  which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
+  the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
