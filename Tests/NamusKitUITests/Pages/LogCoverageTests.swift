@@ -208,35 +208,6 @@ struct LogCoverageTests {
             Written(.notice, "disappeared")
         ]
     }
-
-    private static func driveCountdown(_ log: Log) -> [Written] {
-        func countdown(until end: Date) -> some View {
-            CountdownText(until: end, endedText: Text(verbatim: appText)).log(log)
-        }
-        // Hours either side of each phase's edge, so the clock that passes while the test draws never moves one.
-        let now = Date.now
-        let stage = Stage(countdown(until: now.addingTimeInterval(3 * 60 * 60)))
-        stage.show(countdown(until: now.addingTimeInterval(30 * 60)))
-        stage.show(countdown(until: now.addingTimeInterval(-60 * 60)))
-        return [
-            Written(.debug, "appeared phase=running"),
-            Written(.debug, "phaseChanged phase=endingSoon"),
-            Written(.debug, "phaseChanged phase=ended")
-        ]
-    }
-
-    private static func driveVerificationBadge(_ log: Log) -> [Written] {
-        let custom = VerificationKind.custom(id: appText, title: Text(verbatim: appText), systemImage: appText)
-        let badge = VerificationBadge(custom, showsCaption: true) {}
-        // Drawing it writes nothing; a tap goes through the seam its action calls.
-        _ = Stage(badge.log(log))
-        VerificationBadge(.photo) {}.explain(log: log)
-        badge.explain(log: log)
-        return [
-            Written(.info, "explainTapped kind=photo"),
-            Written(.info, "explainTapped kind=custom id=<redacted>")
-        ]
-    }
 }
 
 extension LogCoverageTests {
@@ -389,41 +360,6 @@ extension LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
-        }
-    }
-}
-
-/// Draws a view off screen, then draws it again each time its content changes, as one view: each drawing runs the
-/// view's `onAppear`, `onChange` and `onDisappear`, as a screen's updates would.
-@MainActor
-private final class Stage<Content: View> {
-    private let renderer: ImageRenderer<Content>
-
-    /// Draws `content`.
-    init(_ content: Content) {
-        renderer = ImageRenderer(content: content)
-        draw()
-    }
-
-    /// Draws `content` in place of what was drawn.
-    func show(_ content: Content) {
-        renderer.content = content
-        draw()
-    }
-
-    private func draw() {
-        _ = renderer.cgImage
-    }
-}
-
-/// `content` while `isShown`, else nothing: what an app does to hide a view.
-private struct Shown<Content: View>: View {
-    let isShown: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if isShown {
-            content
         }
     }
 }
