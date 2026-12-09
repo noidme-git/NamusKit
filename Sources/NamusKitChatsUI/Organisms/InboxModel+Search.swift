@@ -19,7 +19,7 @@ extension InboxModel {
         }
         searchResults.conversations = SearchMatching.conversations(in: allRows, matching: query)
         searchLog.debug("\(searchResults.conversations.count) conversations' names match what was typed")
-        guard let index, policy.maximumMessageResults > 0 else {
+        guard let search, policy.maximumMessageResults > 0 else {
             searchResults.messages = []
             isSearchingMessages = false
             return
@@ -34,12 +34,12 @@ extension InboxModel {
             } catch {
                 return
             }
-            await self?.searchMessages(for: query, in: index)
+            await self?.searchMessages(for: query, in: search)
         }
     }
 
     /// Searches the index for messages in the conversations the inbox lists, but requests.
-    private func searchMessages(for query: SearchQuery, in index: SearchIndex) async {
+    private func searchMessages(for query: SearchQuery, in search: any MessageSearch) async {
         let rowsByID = Dictionary(allRows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let conversations = Set(rowsByID.values.filter { !$0.isRequest }.map(\.id))
         let indexQuery = SearchQuery(
@@ -49,7 +49,7 @@ extension InboxModel {
         )
         let results: [SearchResult]
         do throws(SearchError) {
-            results = try await index.results(for: indexQuery, limit: policy.maximumMessageResults)
+            results = try await search.results(for: indexQuery, limit: policy.maximumMessageResults)
         } catch .cancelled {
             searchLog.debug("A search for messages was cancelled")
             return

@@ -1,8 +1,8 @@
 import Foundation
 import NamusKitMessaging
+import NamusKitWire
 
-/// What the person sets on their conversations that the message store doesn't keep: pins, unread marks, when mutes
-/// set for a while end, and folders.
+/// What the person sets on their conversations that the message store doesn't keep: pins, unread marks and folders.
 ///
 /// A value: an ``InboxModel`` changes its copy, and a ``PreferenceStore`` keeps it in a file. Each change is a method,
 /// so a change made before the file could be read can be made again on what the file holds.
@@ -11,8 +11,6 @@ struct InboxPreferences: Sendable, Equatable {
     private(set) var pins: [Conversation.ID] = []
     /// The conversations the person marked unread.
     private(set) var unreadMarks: Set<Conversation.ID> = []
-    /// When each mute the person set for a while ends.
-    private(set) var muteEnds: [Conversation.ID: Date] = [:]
     /// The person's folders, in the order they were made.
     private(set) var folders: [InboxFolder] = []
 
@@ -29,6 +27,24 @@ struct InboxPreferences: Sendable, Equatable {
         pins.removeAll { $0 == id }
     }
 
+    /// Takes the pins of the conversations in `ids` off.
+    ///
+    /// - Returns: The conversations whose pins it took off.
+    mutating func unpin(_ ids: Set<Conversation.ID>) -> [Conversation.ID] {
+        let unpinned = pins.filter(ids.contains)
+        pins.removeAll(where: ids.contains)
+        return unpinned
+    }
+
+    /// Keeps at most `limit` of the pins among `shown`, the latest pinned, and takes the others among them off. Pins
+    /// of conversations that aren't in `shown` stay as they are.
+    ///
+    /// - Returns: The conversations whose pins it took off.
+    mutating func keepPins(atMost limit: Int, among shown: Set<Conversation.ID>) -> [Conversation.ID] {
+        let over = pins.filter(shown.contains).dropFirst(max(limit, 0))
+        return unpin(Set(over))
+    }
+
     // MARK: Unread marks
 
     /// Marks `id` unread, or takes the mark off.
@@ -38,13 +54,6 @@ struct InboxPreferences: Sendable, Equatable {
         } else {
             unreadMarks.remove(id)
         }
-    }
-
-    // MARK: Mutes
-
-    /// Keeps when `id`'s mute ends, or forgets it for a mute with no end.
-    mutating func setMuteEnd(_ end: Date?, for id: Conversation.ID) {
-        muteEnds[id] = end
     }
 
     // MARK: Folders
@@ -70,7 +79,7 @@ struct InboxPreferences: Sendable, Equatable {
 
     // MARK: Conversations that go
 
-    /// Forgets everything about `id`: its pin, its unread mark, its mute's end, and its place in folders.
+    /// Forgets everything about `id`: its pin, its unread mark, and its place in folders.
     mutating func forget(_ id: Conversation.ID) {
         forget { $0 == id }
     }
@@ -85,22 +94,9 @@ struct InboxPreferences: Sendable, Equatable {
         return self != before
     }
 
-    /// Forgets the mute ends of the conversations in `ids`, as for mutes ended elsewhere.
-    ///
-    /// - Returns: Whether anything was forgotten.
-    @discardableResult
-    mutating func forgetMuteEnds(of ids: some Sequence<Conversation.ID>) -> Bool {
-        var isChanged = false
-        for id in ids where muteEnds.removeValue(forKey: id) != nil {
-            isChanged = true
-        }
-        return isChanged
-    }
-
     private mutating func forget(where isGone: (Conversation.ID) -> Bool) {
         pins.removeAll(where: isGone)
         unreadMarks = unreadMarks.filter { !isGone($0) }
-        muteEnds = muteEnds.filter { !isGone($0.key) }
         for index in folders.indices {
             folders[index].conversations.removeAll(where: isGone)
         }
@@ -110,8 +106,14 @@ struct InboxPreferences: Sendable, Equatable {
 // MARK: - Stored form
 
 extension InboxPreferences {
-    /// The version of the stored form this kit writes.
-    static let version = 1
+    /// The versions of the stored form.
+    enum Version: UInt8, Sendable {
+        /// The first: canonical JSON of pins, unread marks and folders, conversations by their IDs' text.
+        case first = 1
+    }
+
+    /// The envelope that labels the stored form with its version: a LEB128 varint, then the JSON.
+    static let envelope = EnvelopeFormat<Version>()
 
     /// Why stored preferences couldn't be read.
     enum DecodingFailure: Error, Equatable {
@@ -121,41 +123,40 @@ extension InboxPreferences {
         case newerVersion
     }
 
-    /// The preferences as JSON, conversations by their IDs' text, in a stable order.
+    /// The preferences in their stored form: the same preferences always give the same bytes.
     func encoded() throws -> Data {
-        let stored = Stored(
-            version: Self.version,
+        let document = Document(
             pins: pins.map(\.description),
             unreadMarks: unreadMarks.map(\.description).sorted(),
-            muteEnds: Dictionary(uniqueKeysWithValues: muteEnds.map { ($0.key.description, $0.value) }),
             folders: folders.map { folder in
                 StoredFolder(id: folder.id, name: folder.name, conversations: folder.conversations.map(\.description))
             }
         )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(stored)
+        return try Self.envelope.encode(CanonicalJSONEncoder().encode(document), version: .first)
     }
 
     /// Reads preferences from their stored form. A conversation ID that can't be read is left out, and so is a pin,
     /// a mark or a folder's conversation repeated.
     static func decoded(from data: Data) throws(DecodingFailure) -> InboxPreferences {
-        let decoder = JSONDecoder()
-        guard let versioned = try? decoder.decode(Versioned.self, from: data) else { throw .malformed }
-        guard versioned.version <= version else { throw .newerVersion }
-        guard let stored = try? decoder.decode(Stored.self, from: data) else { throw .malformed }
+        let contents: VersionedEnvelope<Version>
+        do {
+            contents = try envelope.decode(data)
+        } catch {
+            throw .malformed
+        }
+        let json: Data
+        switch contents {
+        case .known(.first, let payload): json = payload
+        case .unknown: throw .newerVersion
+        }
+        guard let document = try? JSONDecoder().decode(Document.self, from: json) else { throw .malformed }
         var preferences = InboxPreferences()
-        for id in stored.pins.compactMap(Conversation.ID.init) where !preferences.pins.contains(id) {
+        for id in document.pins.compactMap(Conversation.ID.init) where !preferences.pins.contains(id) {
             preferences.pins.append(id)
         }
-        preferences.unreadMarks = Set(stored.unreadMarks.compactMap(Conversation.ID.init))
-        for (key, end) in stored.muteEnds {
-            if let id = Conversation.ID(key) {
-                preferences.muteEnds[id] = end
-            }
-        }
+        preferences.unreadMarks = Set(document.unreadMarks.compactMap(Conversation.ID.init))
         var folderIDs: Set<UUID> = []
-        for folder in stored.folders where folderIDs.insert(folder.id).inserted {
+        for folder in document.folders where folderIDs.insert(folder.id).inserted {
             guard let name = InboxFolder.cleanedName(folder.name) else { continue }
             var conversations: [Conversation.ID] = []
             for id in folder.conversations.compactMap(Conversation.ID.init) where !conversations.contains(id) {
@@ -166,16 +167,10 @@ extension InboxPreferences {
         return preferences
     }
 
-    /// Only the version, read first so a newer form is recognised however else it differs.
-    private struct Versioned: Decodable {
-        var version: Int
-    }
-
-    private struct Stored: Codable {
-        var version: Int
+    /// The JSON document. Readers ignore keys they don't know, so a later version can add some.
+    private struct Document: Codable {
         var pins: [String]
         var unreadMarks: [String]
-        var muteEnds: [String: Date]
         var folders: [StoredFolder]
     }
 

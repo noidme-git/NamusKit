@@ -23,7 +23,7 @@ public struct InboxFolder: Sendable, Hashable, Identifiable {
     /// The conversations in the folder, in the order they were added.
     public var conversations: [Conversation.ID]
 
-    /// Creates a folder, for previews and tests; an ``InboxModel`` makes the person's own.
+    /// Creates a folder, for SwiftUI previews and tests; an ``InboxModel`` makes the person's own.
     ///
     /// - Parameters:
     ///   - id: The folder's identifier; a new one by default.

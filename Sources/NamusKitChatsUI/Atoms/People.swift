@@ -5,6 +5,9 @@ import NamusKitMessaging
 ///
 /// People are keyed by the ID of the conversation with them, which a person's fingerprint makes, so a row, a group
 /// member and a message's author look up the same way.
+///
+/// Only a contact's name names anyone. A name someone put in a request to become a contact is their claim, kept apart
+/// as ``claimedName(of:)``: shown as a title, a stranger could pass for a contact by calling themselves the same.
 struct People: Sendable, Equatable {
     /// The contacts' names, as their contact shows them: the person's nickname for them, or the name they gave.
     private var contactNames: [Conversation.ID: String] = [:]
@@ -33,10 +36,17 @@ struct People: Sendable, Equatable {
         blocked = Set(snapshot.blockedIDs.map { Conversation.ID.direct($0) })
     }
 
-    /// The name to show for the person a conversation is with, or the author of a message: from their contact, else
-    /// from their request; nil for someone the contacts don't know.
+    /// The name of a contact, given as the ID of the conversation with them, or of a message's author; nil for
+    /// anyone who isn't a contact.
     func name(of person: Conversation.ID) -> String? {
-        contactNames[person] ?? requestNames[person]
+        contactNames[person]
+    }
+
+    /// The name someone who isn't a contact gave themselves in their request to become one; nil for a contact, or
+    /// someone who gave none.
+    func claimedName(of person: Conversation.ID) -> String? {
+        guard contactNames[person] == nil else { return nil }
+        return requestNames[person]
     }
 
     /// Whether the conversation is with someone the person blocked.

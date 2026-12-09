@@ -56,7 +56,7 @@ actor PreferenceStore {
                 preferences = try InboxPreferences.decoded(from: data)
                 log.debug("""
                     Read the inbox's preferences: \(preferences.pins.count) pins, \(preferences.unreadMarks.count) \
-                    unread marks, \(preferences.muteEnds.count) mute ends, \(preferences.folders.count) folders
+                    unread marks, \(preferences.folders.count) folders
                     """)
             } catch .newerVersion {
                 reportFailure("A newer version saved the inbox's preferences: they stay as they are, changes stay here")

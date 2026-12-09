@@ -20,6 +20,9 @@ import NamusKitSearch
 ///
 /// Give the indexer an index of the app's own, or one whose other documents aren't of kind "message". It logs under
 /// "chats-ui.indexer", conversations only redacted, and never a message's words.
+///
+/// The indexer and the way a message becomes a document are glue between NamusKitMessaging and NamusKitSearch with
+/// nothing to show, kept here until one of those kits owns them.
 public actor MessageIndexer {
     /// How many messages a rebuild reads and saves at a time.
     static let pageSize = 200
@@ -27,6 +30,12 @@ public actor MessageIndexer {
     private let store: MessageStore
     private let index: SearchIndex
     private let log: Log
+    /// Whether ``start()`` was called and ``stop()`` wasn't since: set before the start waits for the store, so a
+    /// second start meanwhile does nothing.
+    private var isFollowing = false
+    /// Counts starts and stops, so a start that resumes after a stop, or after a stop and another start, drops its
+    /// stream.
+    private var run = 0
     private var followTask: Task<Void, Never>?
 
     /// Creates an indexer. It changes nothing until ``start()`` or ``rebuild()``.
@@ -48,13 +57,21 @@ public actor MessageIndexer {
     }
 
     /// Follows the store's changes, and keeps the index in step with them, until ``stop()`` or until the indexer goes.
-    /// Every change made after it returns reaches the index. Calling it again while it follows does nothing.
+    /// Every change made after it returns reaches the index. Calling it again while it follows, or while it's
+    /// starting, does nothing.
     public func start() async {
-        guard followTask == nil else {
+        guard !isFollowing else {
             log.debug("Following the store already: the start does nothing")
             return
         }
+        isFollowing = true
+        run &+= 1
+        let current = run
         let changes = await store.updates()
+        guard run == current else {
+            log.debug("Stopped while starting: the stream of changes is dropped")
+            return
+        }
         followTask = Task { [weak self] in
             for await change in changes {
                 guard let self else { return }
@@ -64,15 +81,20 @@ public actor MessageIndexer {
         log.info("Started indexing messages as they change")
     }
 
-    /// Stops following the store. What's indexed stays.
-    public func stop() {
-        guard let followTask else {
+    /// Stops following the store once the change it's bringing in, if any, is in: no change made after it returns
+    /// reaches the index. What's indexed stays.
+    public func stop() async {
+        guard isFollowing else {
             log.debug("Not following the store: the stop does nothing")
             return
         }
-        followTask.cancel()
-        self.followTask = nil
+        isFollowing = false
+        run &+= 1
+        let task = followTask
+        followTask = nil
+        task?.cancel()
         log.info("Stopped indexing messages")
+        await task?.value
     }
 
     /// Indexes every message the store holds, in place of every message's document the index holds.

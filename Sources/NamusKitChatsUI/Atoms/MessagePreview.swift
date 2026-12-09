@@ -4,13 +4,15 @@ import NamusKitUI
 
 /// What a row says about a message: what kind of item it is, for its icon and word, and a short part of its words.
 ///
-/// The standard preview reads a NamusKitMessaging message by itself (see ``init(_:)``). An app whose messages carry
-/// more, such as a poll or a shared place encoded in an attachment, gives an ``InboxModel`` its own:
+/// The standard preview reads a NamusKitMessaging message by itself (see ``init(_:)``). An app that knows more about
+/// its messages gives an ``InboxModel`` its own, such as one that reads the voice notes and lengths NamusKitMedia
+/// described, or polls encoded in an attachment:
 ///
 /// ```swift
 /// let inbox = InboxModel(store: store, files: files) { message in
-///     if let poll = Poll(message) {
-///         return MessagePreview(kind: .poll, excerpt: poll.question)
+///     if let first = message.body.attachments.first,
+///        let descriptor = media.descriptor(for: first), descriptor.kind == .voiceNote {
+///         return MessagePreview(kind: .voice(descriptor.duration), excerpt: nil)
 ///     }
 ///     return MessagePreview(message)
 /// }
@@ -40,14 +42,17 @@ public struct MessagePreview: Sendable, Equatable {
     ///
     /// | Content type | Kind | Excerpt without a caption |
     /// |---|---|---|
-    /// | `image/*` | ``NamusKitUI/ContentKind/photo`` | none |
+    /// | `image/*`, but `image/svg+xml` | ``NamusKitUI/ContentKind/photo`` | none |
     /// | `video/*` | ``NamusKitUI/ContentKind/video(_:)`` | none |
-    /// | `audio/*` without a file name | ``NamusKitUI/ContentKind/voice(_:)``: a clip recorded in the app | none |
-    /// | `audio/*` with a file name | ``NamusKitUI/ContentKind/audio`` | the file's name |
+    /// | `audio/*` without a file name | ``NamusKitUI/ContentKind/voice(_:)``: a clip recorded in an app | none |
+    /// | `audio/*` with a file name | ``NamusKitUI/ContentKind/audio``: a sound file | the file's name |
     /// | `text/vcard`, `text/x-vcard`, `text/directory` | ``NamusKitUI/ContentKind/contact`` | the file's name |
-    /// | anything else | ``NamusKitUI/ContentKind/document`` | the file's name |
+    /// | anything else, `image/svg+xml` too | ``NamusKitUI/ContentKind/document`` | the file's name |
     ///
-    /// Lengths of clips aren't known from a message, so a video or a voice clip has none.
+    /// Content types are read without regard to case or parameters, so `Image/JPEG; q=1` is a photo; one with no
+    /// subtype, such as `image`, is a document. A file name of nothing but white space counts as none. A message
+    /// doesn't say how long a clip is, so a video or a voice clip has no length here; an app whose media descriptions
+    /// say so gives the model its own preview.
     public init(_ message: Message) {
         guard !message.isDeleted else {
             self.init(kind: .deleted)
@@ -61,7 +66,7 @@ public struct MessagePreview: Sendable, Equatable {
         let name = attachment.name.flatMap { $0.contains(where: { !$0.isWhitespace }) ? $0 : nil }
         let type = Self.mediaType(of: attachment.contentType)
         switch type.top {
-        case "image":
+        case "image" where type.sub != "svg+xml":
             self.init(kind: .photo, excerpt: words)
         case "video":
             self.init(kind: .video(nil), excerpt: words)
@@ -77,12 +82,13 @@ public struct MessagePreview: Sendable, Equatable {
     private static let contactCardSubtypes: Set<String> = ["vcard", "x-vcard", "directory"]
 
     /// A content type's top-level type and subtype, in lower case, without its parameters: `("image", "jpeg")` for
-    /// `"Image/JPEG; q=1"`.
+    /// `"Image/JPEG; q=1"`; both empty when it names no subtype.
     private static func mediaType(of contentType: String) -> (top: String, sub: String) {
-        let essence = contentType.split(separator: ";", maxSplits: 1).first ?? ""
+        let essence = contentType.split(separator: ";", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
         let parts = essence.split(separator: "/", maxSplits: 1).map {
             $0.trimmingCharacters(in: .whitespaces).lowercased()
         }
-        return (parts.first ?? "", parts.count > 1 ? parts[1] : "")
+        guard parts.count == 2, !parts[0].isEmpty, !parts[1].isEmpty else { return ("", "") }
+        return (parts[0], parts[1])
     }
 }

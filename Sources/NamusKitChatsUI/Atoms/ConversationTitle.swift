@@ -10,7 +10,7 @@ enum ConversationTitle {
     /// The conversation's name.
     ///
     /// - A conversation with one person: its own title, else the person's name from the contacts, else the first
-    ///   digits of their fingerprint.
+    ///   digits of their fingerprint; never a name someone who isn't a contact gave themselves.
     /// - A group's: the group's name as its members last set it, else the conversation's own title, else its members'
     ///   names, the first few of them.
     static func title(of conversation: Conversation, people: People, group: GroupState?) -> String {

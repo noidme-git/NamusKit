@@ -10,7 +10,7 @@ extension InboxModel {
     /// Reads the conversations, the contacts and the groups once, and makes the first rows.
     func loadFirstLists() async {
         do {
-            content.summaries = try await store.loadSummaries(includingArchived: true)
+            content.summaries = try await service.loadSummaries()
             hasSummaries = true
         } catch {
             log.error("Couldn't list the conversations: \(error)")
@@ -24,71 +24,72 @@ extension InboxModel {
         }
         if let groups {
             do {
-                content.groups = InboxContent.groupsByKey(try await groups.groups())
+                content.groups = InboxContent.groupsByID(try await groups.groups())
             } catch {
                 log.warning("Couldn't read the groups, they show by their titles for now: \(error)")
             }
         }
         await checkReplies()
-        reconcilePreferences()
-        rebuild()
+        await settle()
         log.info("Listed \(allRows.count) conversations")
     }
 
-    /// Follows the message store's list of conversations.
-    func followSummaries() async {
-        let updates = await store.summaryUpdates(includingArchived: true)
-        guard isStarted else { return }
+    /// Follows the message store's list of conversations, unless the start that asked was overtaken.
+    func followSummaries(_ run: Int) async {
+        let updates = await service.summaryUpdates()
+        guard runID == run else { return }
         followTasks.append(Task { [weak self] in
             for await summaries in updates {
                 guard let self else { return }
-                await self.receive(summaries)
+                await self.receive(summaries, run: run)
             }
         })
         log.debug("Following the list of conversations")
     }
 
     /// Follows the person's contacts, if the model has them and isn't following them already.
-    func followContacts() async {
-        guard let contacts, !isFollowingContacts else { return }
+    func followContacts(_ run: Int) async {
+        guard let contacts, !isFollowingContacts, runID == run else { return }
         isFollowingContacts = true
         let updates: AsyncStream<ContactStore.Snapshot>
         do {
             updates = try await contacts.updates()
         } catch {
-            isFollowingContacts = false
+            if runID == run {
+                isFollowingContacts = false
+            }
             log.warning("Couldn't follow the contacts, trying again with the next change: \(error)")
             return
         }
-        guard isStarted else { return }
+        guard runID == run else { return }
         followTasks.append(Task { [weak self] in
             for await snapshot in updates {
                 guard let self else { return }
-                self.content.people = People(snapshot)
-                self.log.debug("The contacts changed: \(snapshot.contacts.count) contacts")
-                self.rebuild()
+                await self.receive(snapshot)
             }
         })
         log.debug("Following the contacts")
     }
 
     /// Follows the person's groups, if the model has them and isn't following them already.
-    func followGroups() async {
-        guard let groups, !isFollowingGroups else { return }
+    func followGroups(_ run: Int) async {
+        guard let groups, !isFollowingGroups, runID == run else { return }
         isFollowingGroups = true
         let updates: AsyncStream<[GroupState]>
         do {
             updates = try await groups.updates()
         } catch {
-            isFollowingGroups = false
+            if runID == run {
+                isFollowingGroups = false
+            }
             log.warning("Couldn't follow the groups, trying again with the next change: \(error)")
             return
         }
-        guard isStarted else { return }
+        guard runID == run else { return }
         followTasks.append(Task { [weak self] in
             for await states in updates {
                 guard let self else { return }
-                self.content.groups = InboxContent.groupsByKey(states)
+                self.content.groups = InboxContent.groupsByID(states)
                 self.log.debug("The groups changed: \(states.count) groups")
                 self.rebuild()
             }
@@ -96,43 +97,42 @@ extension InboxModel {
         log.debug("Following the groups")
     }
 
-    /// Takes in a new list of conversations from the message store.
-    func receive(_ summaries: [ConversationSummary]) async {
+    /// Takes in a new list of conversations from the message store, and follows what couldn't be followed before.
+    func receive(_ summaries: [ConversationSummary], run: Int) async {
         content.summaries = summaries
         hasSummaries = true
-        receivedListCount += 1
         log.debug("The list of conversations changed: \(summaries.count) conversations")
         await checkReplies()
         await loadPreferencesIfNeeded()
-        reconcilePreferences()
-        // Saved before it's shown, so what the person sees is what's kept.
-        if needsSave {
-            await savePreferences()
-        }
-        rebuild()
-        await followContacts()
-        await followGroups()
-        if content.preferences.muteEnds.values.contains(where: { $0 <= now() }) {
-            await endDueMutes()
-        }
+        await settle()
+        await followContacts(run)
+        await followGroups(run)
     }
 
-    /// Finds which unread conversations have a reply to one of the person's messages, for those that changed.
+    /// Takes in the contacts as they are now: who is named, a contact, or blocked.
+    func receive(_ snapshot: ContactStore.Snapshot) async {
+        content.people = People(snapshot)
+        log.debug("The contacts changed: \(snapshot.contacts.count) contacts")
+        await settle()
+    }
+
+    /// Finds which unread group conversations have a reply to one of the person's messages, for those that changed.
+    /// In a conversation with one person every message is to them, so none is marked there.
     func checkReplies() async {
-        let changed = replies.conversationsToCheck(in: content.summaries)
+        let changed = replies.conversationsToCheck(in: content.summaries.filter { $0.id.kind == .group })
         guard !changed.isEmpty else {
             content.replies = replies.conversationsWithReplies
             return
         }
         for summary in changed {
             do {
-                let recent = try await store.loadMessages(
+                let recent = try await service.loadMessages(
                     in: summary.id,
                     limit: ReplyTracker.window(for: summary.unreadCount)
                 )
                 let unread = ReplyTracker.unread(in: recent)
                 let quoted = Set(unread.compactMap(\.inReplyTo))
-                let quotedMessages = quoted.isEmpty ? [] : try await store.loadMessages(quoted)
+                let quotedMessages = quoted.isEmpty ? [] : try await service.loadMessages(quoted)
                 replies.record(
                     ReplyTracker.repliesToYou(unread: unread, quoted: quotedMessages, in: summary.id),
                     for: summary
@@ -149,9 +149,19 @@ extension InboxModel {
 
     // MARK: Making the rows
 
+    /// Matches the preferences with what the stores hold now, saves them when that changed them, and makes the rows
+    /// again: saved before it's shown, so what the person sees is what's kept.
+    func settle() async {
+        reconcilePreferences()
+        if needsSave {
+            await savePreferences()
+        }
+        rebuild()
+    }
+
     /// Makes the rows again from the content, and everything shown from them.
     func rebuild() {
-        let made = content.rows(policy: policy, preview: preview, image: image)
+        let made = content.rows(policy: policy, making: making)
         if made != allRows {
             allRows = made
         }
@@ -169,6 +179,26 @@ extension InboxModel {
             badgeCount = badge
         }
         refreshSearchResults()
+        noteGroupsWithoutGroups()
+    }
+
+    /// Makes one conversation's row again, as after something only it shows changed, such as its presence or its
+    /// draft: its place, the badge and what a search matches stay as they are.
+    func rebuildRow(_ id: Conversation.ID) {
+        guard let summary = content.summaries.first(where: { $0.id == id }),
+              let position = allRows.firstIndex(where: { $0.id == id })
+        else { return }
+        let row = content.row(for: summary, making: making)
+        guard row != allRows[position] else { return }
+        allRows[position] = row
+        if let shown = rows.firstIndex(where: { $0.id == id }) {
+            rows[shown] = row
+        }
+        var results = searchResults
+        results.replaceRow(row)
+        if results != searchResults {
+            searchResults = results
+        }
     }
 
     /// Shows the rows of the filter.
@@ -179,21 +209,55 @@ extension InboxModel {
         }
     }
 
-    /// Patches one conversation's summary, as after an action the store will confirm, and makes the rows again.
+    /// Patches one conversation's summary, as after an action the store will confirm. The caller makes the rows again.
     func patchSummary(_ id: Conversation.ID, _ change: (inout ConversationSummary) -> Void) {
         guard let index = content.summaries.firstIndex(where: { $0.id == id }) else { return }
         change(&content.summaries[index])
-        rebuild()
+    }
+
+    /// Notes, when it changes, how many group conversations match no group of the person's, and so show by their
+    /// titles or members: a sign the app keys its groups' conversations other than `groupID` reads them.
+    private func noteGroupsWithoutGroups() {
+        guard groups != nil else { return }
+        let count = content.groupConversationsWithoutGroups(making)
+        guard count != unmatchedGroupCount else { return }
+        unmatchedGroupCount = count
+        log.debug("\(count) group conversations match no group, so they show by their titles or members")
     }
 
     // MARK: Preferences
 
-    /// Reads the preferences file, if it isn't read yet, and makes again on what it holds the changes made before.
+    /// Reads the preferences file, if it isn't read yet, joining a read under way.
+    ///
+    /// A read joined may have begun before the file could be read, as while the device was still locked; when it
+    /// didn't read the file, another read begins, so whatever the caller does next comes after a read that began after
+    /// it asked.
     func loadPreferencesIfNeeded() async {
-        guard !preferencesAreLoaded, !isLoadingPreferences else { return }
-        isLoadingPreferences = true
+        if let preferencesLoad {
+            await preferencesLoad.value
+        }
+        guard !preferencesAreLoaded else { return }
+        if let preferencesLoad {
+            // Begun by another caller after the read joined above ended: it's as late as one begun here.
+            await preferencesLoad.value
+            return
+        }
+        let load = Task {
+            await self.readPreferences()
+            self.preferencesLoad = nil
+        }
+        preferencesLoad = load
+        await load.value
+    }
+
+    /// Reads the file once, makes on what it holds the changes made before, and saves the result.
+    private func readPreferences() async {
+        let generation = preferencesGeneration
         let reading = await preferenceStore.load()
-        isLoadingPreferences = false
+        guard generation == preferencesGeneration else {
+            log.debug("Dropped the preferences read before a data wipe")
+            return
+        }
         guard case .loaded(var saved) = reading, !preferencesAreLoaded else { return }
         let changeCount = unloadedChanges.count
         for change in unloadedChanges {
@@ -203,29 +267,40 @@ extension InboxModel {
         preferencesAreLoaded = true
         content.preferences = saved
         log.debug("Took in the saved preferences, with \(changeCount) changes made before they could be read")
-        reconcilePreferences()
-        // Saved before it's shown, so what the person sees is what's kept.
         if changeCount > 0 {
             needsSave = true
-            await savePreferences()
+        }
+        reconcilePreferences()
+        if needsSave {
+            await writePreferences()
         }
         rebuild()
-        armMuteTimer()
     }
 
     /// Changes the preferences, and the rows; until the file is read, keeps the change to make again on what it holds.
     func changePreferences(_ change: @escaping (inout InboxPreferences) -> Void) {
+        editPreferences(change)
+        rebuild()
+    }
+
+    /// Changes the preferences without making the rows again, for a caller that makes them once after several
+    /// changes.
+    func editPreferences(_ change: @escaping (inout InboxPreferences) -> Void) {
         change(&content.preferences)
         if !preferencesAreLoaded {
             unloadedChanges.append(change)
         }
         needsSave = true
-        rebuild()
     }
 
     /// Saves the preferences, once the file is read.
     func savePreferences() async {
         await loadPreferencesIfNeeded()
+        await writePreferences()
+    }
+
+    /// Hands the preferences to the file, if they're read and changed since they were last saved.
+    private func writePreferences() async {
         guard preferencesAreLoaded, needsSave else { return }
         preferenceRevision += 1
         needsSave = false
@@ -235,100 +310,58 @@ extension InboxModel {
         }
     }
 
-    /// Forgets what the preferences say about conversations that are gone, and mute ends of conversations unmuted
-    /// elsewhere. Only once the store's list and the file are both read, so a list that couldn't be read never
-    /// clears the person's pins.
+    /// Applies the preferences' rules to what the stores hold now, once the store's list and the file are both read,
+    /// so a list that couldn't be read never clears the person's pins:
     ///
-    /// A mute set here is checked from the second list after it: the store may have made the first before it saved
-    /// the mute, and that list would show the conversation unmuted.
+    /// - What's kept about conversations that are gone is forgotten.
+    /// - An archived conversation loses its pin, wherever it was archived.
+    /// - The main list shows at most ``InboxPolicy/maximumPinnedCount`` pins, the latest pinned, as after someone
+    ///   pinned is unblocked, or pins made before the file could be read join those it holds.
     func reconcilePreferences() {
         guard hasSummaries, preferencesAreLoaded else { return }
-        let existing = Set(content.summaries.map(\.id))
-        let unmuted = content.summaries
-            .filter { summary in
-                !summary.conversation.isMuted
-                    && muteEndListCounts[summary.id].map { receivedListCount >= $0 + 2 } ?? true
-            }
-            .map(\.id)
         var preferences = content.preferences
-        let isForgotten = preferences.keepOnly(existing)
-        let isUnmuted = preferences.forgetMuteEnds(of: unmuted)
-        guard isForgotten || isUnmuted else { return }
+        let isForgotten = preferences.keepOnly(Set(content.summaries.map(\.id)))
+        let archived = Set(content.summaries.filter(\.conversation.isArchived).map(\.id))
+        let unpinnedArchived = preferences.unpin(archived)
+        let mainList = Set(content.summaries.filter { content.isInMainList($0, policy: policy) }.map(\.id))
+        let trimmed = preferences.keepPins(atMost: policy.maximumPinnedCount, among: mainList)
+        guard preferences != content.preferences else { return }
         content.preferences = preferences
-        muteEndListCounts = muteEndListCounts.filter { preferences.muteEnds[$0.key] != nil }
         needsSave = true
-        log.debug("""
-            Forgot the preferences of conversations gone \(isForgotten), and mute ends of conversations unmuted \
-            elsewhere \(isUnmuted)
-            """)
-        armMuteTimer()
+        if isForgotten {
+            log.debug("Forgot the preferences of conversations that are gone")
+        }
+        if !unpinnedArchived.isEmpty {
+            log.debug("Took the pins off \(unpinnedArchived.count) archived conversations")
+        }
+        if !trimmed.isEmpty {
+            log.notice("""
+                Took the pins off \(trimmed.count) conversations past the limit of \(policy.maximumPinnedCount), \
+                keeping the latest pinned
+                """)
+        }
     }
 
-    /// Forgets every preference, here and in changes waiting for the file, as a data wipe does.
+    /// Forgets every preference, here and in changes waiting for the file, and the drafts, presences, replies,
+    /// selection and search the model holds, as a data wipe does. A read of the file under way is dropped: the wipe
+    /// removes the file.
     ///
     /// - Returns: The last revision made before: the file refuses saves of it or earlier ones still on their way.
     func forgetPreferences() -> Int {
+        preferencesGeneration &+= 1
         content.preferences = InboxPreferences()
         unloadedChanges = []
-        muteEndListCounts = [:]
+        preferencesAreLoaded = true
         needsSave = false
-        muteTask?.cancel()
-        muteTask = nil
+        content.drafts = [:]
+        content.presences = [:]
+        replies = ReplyTracker()
+        content.replies = []
+        selection = nil
+        searchText = ""
+        searchResults = InboxSearchResults()
         rebuild()
-        log.info("Forgot the inbox's preferences")
+        log.info("Forgot the inbox's preferences, and the drafts, presences and search it held")
         return preferenceRevision
-    }
-
-    // MARK: Mutes that end
-
-    /// Waits for the next mute set for a while to end, on the model's clock.
-    func armMuteTimer() {
-        muteTask?.cancel()
-        muteTask = nil
-        let date = now()
-        guard isStarted, let next = content.preferences.muteEnds.values.filter({ $0 > date }).min() else { return }
-        let wait = Duration.seconds(next.timeIntervalSince(date))
-        // Measured from now, so a task that starts late still wakes when the mute ends.
-        let stopwatch = stopwatch
-        let deadline = stopwatch.elapsed + wait
-        muteTask = Task { [weak self] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-            } catch {
-                return
-            }
-            await self?.endDueMutes()
-        }
-        log.debug("The next mute ends in \(wait)")
-    }
-
-    /// Unmutes the conversations whose mutes have ended, and waits for the next.
-    ///
-    /// A conversation the store couldn't unmute keeps its end, and is tried again with the next change to the list.
-    func endDueMutes() async {
-        let date = now()
-        let due = content.preferences.muteEnds.filter { $0.value <= date }.map(\.key)
-        var ended: [Conversation.ID] = []
-        for id in due {
-            do throws(InboxError) {
-                try await updateConversation(id, doing: "unmute") { $0.isMuted = false }
-                ended.append(id)
-                log.info("The mute of \(redacted: id) ended")
-            } catch .conversationNotFound {
-                ended.append(id)
-            } catch {
-                // Logged as it failed; the end stays, to try again.
-            }
-        }
-        if !ended.isEmpty {
-            let endedIDs = ended
-            changePreferences { preferences in
-                for id in endedIDs {
-                    preferences.setMuteEnd(nil, for: id)
-                }
-            }
-            await savePreferences()
-        }
-        armMuteTimer()
     }
 }

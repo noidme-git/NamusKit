@@ -32,6 +32,17 @@ public struct InboxSearchResults: Sendable, Equatable {
     public var isEmpty: Bool {
         conversations.isEmpty && messages.isEmpty
     }
+
+    /// Shows `row` in place of the row with its ID, in every match of its conversation, as after its presence or
+    /// draft changed, which changes no match.
+    mutating func replaceRow(_ row: InboxRow) {
+        for index in conversations.indices where conversations[index].row.id == row.id {
+            conversations[index].row = row
+        }
+        for index in messages.indices where messages[index].row.id == row.id {
+            messages[index].row = row
+        }
+    }
 }
 
 /// A conversation whose name matches a search.
@@ -41,7 +52,7 @@ public struct ConversationMatch: Sendable, Equatable, Identifiable {
     /// The conversation's name, with the parts that match marked.
     public var title: HighlightedText
 
-    /// Creates a match, for previews and tests.
+    /// Creates a match, for SwiftUI previews and tests.
     ///
     /// - Parameters:
     ///   - row: The conversation's row.
@@ -67,8 +78,8 @@ public struct MessageMatch: Sendable, Equatable, Identifiable {
         public var messageID: Message.ID
     }
 
-    /// The message's ID.
-    public var messageID: Message.ID
+    /// The message.
+    private let messageID: Message.ID
     /// The row of the conversation the message is in, for its name and picture.
     public var row: InboxRow
     /// A part of the message's words on one line, with the parts that match marked.
@@ -76,7 +87,7 @@ public struct MessageMatch: Sendable, Equatable, Identifiable {
     /// When the message was sent.
     public var date: Date
 
-    /// Creates a match, for previews and tests.
+    /// Creates a match, for SwiftUI previews and tests.
     ///
     /// - Parameters:
     ///   - messageID: The message's ID.
@@ -90,7 +101,7 @@ public struct MessageMatch: Sendable, Equatable, Identifiable {
         self.date = date
     }
 
-    /// The message's ID, in its conversation.
+    /// The message's ID, in its conversation: open the conversation `id.conversationID` at `id.messageID`.
     public var id: ID {
         ID(conversationID: row.id, messageID: messageID)
     }

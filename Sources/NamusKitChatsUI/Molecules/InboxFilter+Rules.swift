@@ -28,7 +28,7 @@ extension InboxFilter {
 /// The numbers an app shows for its inbox elsewhere, such as on a tab.
 enum InboxCounts {
     /// The conversations an app's tab or icon counts: those of the main list with something unread, or marked unread,
-    /// that aren't muted; and any muted or archived one with an unread reply to the person, as a reply still calls
+    /// that aren't muted; and any muted or archived group with an unread reply to the person, as a reply still calls
     /// for them. Requests never count.
     static func badgeCount(of rows: [InboxRow]) -> Int {
         rows.count { row in
