@@ -79,7 +79,7 @@ struct LogCoverageTests {
         let budget = WriteBudget(burst: 5, refillPerSecond: 1, clock: clock, log: log)
         try await makeClient(server, writeBudget: budget, clock: clock, log: log).send(personal(.post))
         expectEntry(.warning, "api", "POST was refused as one write too many: emptying the write budget")
-        expectEntry(.debug, "api.write-budget", "Emptied the budget, holding writes for")
+        expectEntry(.notice, "api.write-budget", "Emptied the budget, and holding every write for 2.0 seconds")
         expectEntry(.warning, "api", "POST attempt 1 failed (APIError.unacceptableStatus 429); retrying in")
         expectEntry(.info, "api", "POST succeeded after 2 attempt(s)")
         expectNothingPersonal(server)
@@ -99,6 +99,7 @@ struct LogCoverageTests {
         _ = await cancelled.result
         await budget.refund()
         try await waiting.value
+        await budget.exhaust()
         await budget.exhaust(for: .seconds(5))
         await budget.refund()
 
@@ -110,9 +111,12 @@ struct LogCoverageTests {
         expectEntry(.debug, category, "A normal write was cancelled before it could go")
         expectEntry(.debug, category, "Gave back a write that never left: 1 left")
         expectEntry(.debug, category, "Let a low write go: 0 left")
-        expectEntry(.debug, category, "Emptied the budget, holding writes for 5.0 seconds")
+        expectEntry(.info, category, "Emptied the budget")
+        expectEntry(.notice, category, "Emptied the budget, and holding every write for 5.0 seconds")
         expectEntry(.debug, category, "Kept a write that never left: writes are held")
-        #expect(sink.entries.allSatisfy { $0.category == category && $0.level == .debug })
+        #expect(sink.entries.allSatisfy { $0.category == category })
+        // An app emptying the budget is an action, holding writes a fallback; the rest is the budget's own state.
+        #expect(sink.entries.filter { !$0.message.hasPrefix("Emptied") }.allSatisfy { $0.level == .debug })
     }
 
     // MARK: Middleware

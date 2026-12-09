@@ -33,7 +33,7 @@ public actor WriteBudget {
         case high
 
         /// The priority's name, for logs.
-        var name: String {
+        var logName: String {
             switch self {
             case .low: "low"
             case .normal: "normal"
@@ -127,7 +127,7 @@ public actor WriteBudget {
             Task { await self.withdraw(id) }
         }
         guard granted else {
-            log.debug("A \(public: priority.name) write was cancelled before it could go")
+            log.debug("A \(public: priority.logName) write was cancelled before it could go")
             throw CancellationError()
         }
     }
@@ -145,7 +145,11 @@ public actor WriteBudget {
         if duration > .zero {
             heldUntil = max(heldUntil ?? now, now + duration)
         }
-        log.debug("Emptied the budget, holding writes for \(duration)")
+        if duration > .zero {
+            log.notice("Emptied the budget, and holding every write for \(duration)")
+        } else {
+            log.info("Emptied the budget")
+        }
         release()
     }
 
@@ -179,7 +183,7 @@ public actor WriteBudget {
     private func enqueue(_ waiter: Waiter) {
         let index = waiters.firstIndex { $0.priority < waiter.priority } ?? waiters.endIndex
         waiters.insert(waiter, at: index)
-        log.debug("A \(public: waiter.priority.name) write joined the queue: \(waiters.count) waiting")
+        log.debug("A \(public: waiter.priority.logName) write joined the queue: \(waiters.count) waiting")
         waiterWatchers.resume(reaching: waiters.count)
     }
 
@@ -198,7 +202,7 @@ public actor WriteBudget {
             while let first = waiters.first, tokens + Self.slack >= 1 + reserve(for: first.priority) {
                 tokens -= 1
                 waiters.removeFirst().continuation.resume(returning: true)
-                log.debug("Let a \(public: first.priority.name) write go: \(availableCount) left")
+                log.debug("Let a \(public: first.priority.logName) write go: \(availableCount) left")
             }
         }
         guard let first = waiters.first else {
