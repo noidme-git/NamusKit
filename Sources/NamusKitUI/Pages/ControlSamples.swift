@@ -13,6 +13,7 @@ enum ControlSample: String, CaseIterable {
     case slider
     case swatch
     case swatchDisabled
+    case swatchPattern
     case symbolToggle
     case symbolToggleDisabled
     case capacityGauge
@@ -103,6 +104,12 @@ struct ControlSampleView: View {
                 Swatch(.color(Self.olive), isAvailable: false)
             }
             .disabled(true)
+        case .swatchPattern:
+            // No loader is given, so the pattern shows the palette's fill.
+            HStack(spacing: theme.spacing.xSmall) {
+                Swatch(.image(ImageReference(id: "herringbone")), isSelected: true)
+                Swatch(.image(ImageReference(id: "paisley")), isAvailable: false)
+            }
         case .symbolToggle:
             HStack(spacing: theme.spacing.medium) {
                 Toggle(isOn: .constant(true)) { Text(verbatim: "Save to Wishlist") }

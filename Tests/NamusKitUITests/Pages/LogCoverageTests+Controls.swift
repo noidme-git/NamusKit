@@ -17,7 +17,7 @@ extension LogCoverageTests {
             .silent(.sliderThumb)
         case .sliderTrack, .slider:
             .silent(.sliderTrack)
-        case .swatch, .swatchDisabled:
+        case .swatch, .swatchDisabled, .swatchPattern:
             .writes(.swatch)
         case .symbolToggle, .symbolToggleDisabled:
             .writes(.symbolToggle)
