@@ -82,7 +82,7 @@ extension View {
 private struct TextStyleModifier: ViewModifier {
     let style: Font.TextStyle
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
         content.font(theme.typography.font(style))

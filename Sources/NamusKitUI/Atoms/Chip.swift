@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// A compact label in a capsule, such as a tag or a filter, optionally with a symbol.
+/// A compact label on the theme's chip surface, such as a tag or a filter, optionally with a symbol.
 ///
-/// A selected chip is drawn in the accent's quiet surface and text colour and leads with a checkmark, in place of
-/// its own symbol, so selection never shows by colour alone; VoiceOver reports it as selected. For a chip people turn
+/// A selected chip is drawn in the accent's colours and leads with a checkmark, in place of its own symbol, so
+/// selection never shows by colour alone; VoiceOver reports it as selected. Its shape, edge and padding come from the
+/// theme. For a chip people turn
 /// on and off, use a `Toggle` with ``ChipToggleStyle``:
 ///
 /// ```swift
@@ -57,7 +58,7 @@ public struct ChipToggleStyle: ToggleStyle {
         Button {
             configuration.isOn.toggle()
         } label: {
-            ChipChrome(isSelected: configuration.isOn, systemImage: nil) {
+            ChipChrome(isSelected: configuration.isOn, isInteractive: true, systemImage: nil) {
                 configuration.label
             }
             .minimumHitArea()
@@ -74,7 +75,7 @@ extension ToggleStyle where Self == ChipToggleStyle {
     }
 }
 
-/// What a chip shows besides its title, and its colours, selected or not.
+/// What a chip shows besides its title.
 enum ChipLook {
     /// The symbol a selected chip leads with.
     static let selectionSymbol = "checkmark"
@@ -83,31 +84,27 @@ enum ChipLook {
     static func symbol(_ systemImage: String?, isSelected: Bool) -> String? {
         isSelected ? selectionSymbol : systemImage
     }
-
-    /// The capsule's fill and the colour of what's on it: the accent's quiet surface and text colour while
-    /// selected, else the neutral fill and the primary text colour. Each reads on its fill.
-    static func colors<Value>(isSelected: Bool, in palette: Palette<Value>) -> (fill: Value, content: Value) {
-        isSelected ? (palette.accent.surface, palette.accent.text) : (palette.fill, palette.primaryText)
-    }
 }
 
-/// A chip's capsule, colours, type and leading symbol, around any title.
+/// A chip's surface, type, padding and leading symbol, around any title.
 private struct ChipChrome<Title: View>: View {
     let isSelected: Bool
+    let isInteractive: Bool
     let systemImage: String?
     let title: Title
 
-    init(isSelected: Bool, systemImage: String?, @ViewBuilder title: () -> Title) {
+    init(isSelected: Bool, isInteractive: Bool = false, systemImage: String?, @ViewBuilder title: () -> Title) {
         self.isSelected = isSelected
+        self.isInteractive = isInteractive
         self.systemImage = systemImage
         self.title = title()
     }
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let colors = ChipLook.colors(isSelected: isSelected, in: theme.palette)
-        HStack(spacing: Spacing.xSmall) {
+        let padding = theme.density.controlPadding(.small)
+        HStack(spacing: theme.spacing.xSmall) {
             if let symbol = ChipLook.symbol(systemImage, isSelected: isSelected) {
                 Image(systemName: symbol)
                     .accessibilityHidden(true)
@@ -116,10 +113,9 @@ private struct ChipChrome<Title: View>: View {
         }
         .font(theme.typography.font(.subheadline).weight(.medium))
         .lineLimit(1)
-        .foregroundStyle(colors.content)
-        .padding(.horizontal, Spacing.medium)
-        .padding(.vertical, 6)
-        .background(colors.fill, in: Capsule())
+        .padding(.horizontal, padding.horizontal)
+        .padding(.vertical, padding.vertical)
+        .surface(.chip, isSelected: isSelected, isInteractive: isInteractive)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

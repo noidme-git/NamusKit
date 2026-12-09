@@ -8,7 +8,7 @@ struct TextAppearance: ViewModifier {
     let weight: Font.Weight?
     let color: Color
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
         let font = theme.typography.font(style)

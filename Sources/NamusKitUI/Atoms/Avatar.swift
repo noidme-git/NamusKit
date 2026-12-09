@@ -4,7 +4,8 @@ import SwiftUI
 /// their own.
 ///
 /// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
-/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. VoiceOver reads the name; an
+/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. The colours follow the
+/// appearance they're drawn in, as the theme's do. VoiceOver reads the name; an
 /// avatar without a name is decoration and is hidden from VoiceOver.
 ///
 /// ```swift
@@ -49,20 +50,16 @@ public struct Avatar: View {
         self.size = size
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-
     /// The avatar.
     public var body: some View {
-        let appearance = Appearance(colorScheme: colorScheme, contrast: contrast)
-        let colors = AvatarColors(seed: colorSeed ?? name, appearance: appearance)
+        let hue = AvatarColors.hue(for: colorSeed ?? name)
         let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
         let diameter = size.diameter
         ZStack {
             Circle()
-                .fill(Color(colors.background))
+                .fill(AvatarColorTable.background(hue: hue))
             AvatarMark(initials: initials, systemImage: systemImage, diameter: diameter)
-                .foregroundStyle(Color(colors.foreground))
+                .foregroundStyle(AvatarColorTable.foreground(hue: hue))
             if let image {
                 image
                     .resizable()
@@ -183,6 +180,16 @@ enum AvatarColorTable {
     private static let dark = colors(in: .dark)
     private static let lightIncreasedContrast = colors(in: Appearance(colorScheme: .light, contrast: .increased))
     private static let darkIncreasedContrast = colors(in: Appearance(colorScheme: .dark, contrast: .increased))
+
+    /// The circle's colour for `hue`, in whole degrees from 0 to 359, following the appearance it's drawn in.
+    static func background(hue: Int) -> Color {
+        Color(AdaptiveColor(values: AppearanceValues { colors(hue: hue, in: $0).background }))
+    }
+
+    /// The colour of the initials or symbol for `hue`, following the appearance it's drawn in.
+    static func foreground(hue: Int) -> Color {
+        Color(AdaptiveColor(values: AppearanceValues { colors(hue: hue, in: $0).foreground }))
+    }
 
     /// The colours of `hue`, in whole degrees from 0 to 359, in `appearance`.
     static func colors(hue: Int, in appearance: Appearance) -> AvatarColors {

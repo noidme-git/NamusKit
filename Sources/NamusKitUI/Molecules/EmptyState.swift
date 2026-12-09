@@ -69,7 +69,7 @@ public struct EmptyState<Actions: View>: View {
         self.actions = actions()
     }
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     /// The empty state.
     public var body: some View {

@@ -1,7 +1,15 @@
 import SwiftUI
 
-/// A complete design system: a palette for every appearance, and type. Make it from a ``Brand``, which works out the
-/// palettes, or from palettes made by hand.
+/// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
+/// make: the material of each kind of surface, corners, borders, elevation, density, motion and haptics.
+///
+/// Pick one of the built-in families, each made from your ``Brand``, or make your own from the same parts:
+///
+/// ```swift
+/// let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8))       // Liquid Glass on the floating layer
+/// let flat = Theme.solid(brand: brand)                           // opaque everywhere, sharp corners
+/// let own = Theme(brand: brand, surfaces: .outlined, density: .compact)
+/// ```
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below read it from the environment:
@@ -9,7 +17,7 @@ import SwiftUI
 /// ```swift
 /// @main
 /// struct ExampleApp: App {
-///     private let theme = Theme(brand: Brand(accent: 0x6B4FD8))
+///     private let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8))
 ///
 ///     var body: some Scene {
 ///         WindowGroup {
@@ -27,9 +35,13 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// The kit's views apply the accessibility settings to the theme where they're drawn, so every family follows
+/// Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type the same way.
+///
 /// Generating the palettes takes a little work, so build a theme once (a `static let`, or `@State`) rather than in a
-/// view's `body`. A theme is a single reference to its palettes: copying and storing it is cheap, and two themes with
-/// the same type and the same colours in every appearance are equal, as two themes made from equal brands are.
+/// view's `body`. A theme keeps its palettes behind a single reference: copying and storing it is cheap, and two
+/// themes with the same parts, the same type and the same colours in every appearance are equal, as two themes made
+/// from equal brands are.
 public struct Theme: Sendable, Equatable {
     private final class Storage: Sendable {
         let typography: Typography
@@ -38,6 +50,8 @@ public struct Theme: Sendable, Equatable {
         let bodyFont: Font
         let clearGlassTints: AppearanceValues<ToneValues<SRGBColor>>
         let clearGlassTint: ToneValues<Color>
+        let raisedSurfaces: AppearanceValues<[SRGBColor]>
+        let raisedSurface: [Color]
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
@@ -51,16 +65,75 @@ public struct Theme: Sendable, Equatable {
             clearGlassTint = ToneValues { tone in
                 Color(AdaptiveColor(values: AppearanceValues { clearGlassTints[$0][tone] }))
             }
+            let raisedSurfaces = AppearanceValues { appearance in
+                Elevation.levels.map { Storage.raisedSurface(level: $0, in: palettes[appearance], appearance: appearance) }
+            }
+            self.raisedSurfaces = raisedSurfaces
+            raisedSurface = Elevation.levels.map { level in
+                Color(AdaptiveColor(values: AppearanceValues { raisedSurfaces[$0][level] }))
+            }
+        }
+
+        /// The surface at `level`: the palette's surface in a light appearance, where height shows as a shadow; in a
+        /// dark one, the surface moved towards the fill, which every text colour reads on, as far as the level
+        /// lifts it.
+        static func raisedSurface(level: Int, in palette: Palette<SRGBColor>, appearance: Appearance) -> SRGBColor {
+            guard appearance.isDark else { return palette.surface }
+            return palette.fill.composited(over: palette.surface, opacity: Elevation.raised.lift(level: level))
         }
     }
 
     private let storage: Storage
 
-    /// Creates the theme of `brand`, generating its palettes.
-    public init(brand: Brand = .standard) {
-        storage = Storage(
-            typography: brand.typography,
-            palettes: AppearanceValues { PaletteGenerator.palette(for: brand, in: $0) }
+    /// The material of each kind of surface.
+    public var surfaces: Surfaces
+    /// How round shapes are.
+    public var corners: Corners
+    /// The edges around surfaces and controls.
+    public var borders: Borders
+    /// How raised surfaces show their height.
+    public var elevation: Elevation
+    /// How closely things are packed.
+    public var density: Density
+    /// How things move.
+    public var motion: MotionStyle
+    /// How strongly events are answered with haptics.
+    public var haptics: Haptics
+
+    /// Creates a theme from `brand`, generating its palettes, with the parts you choose. Every part defaults to the
+    /// glass family's, today's look.
+    ///
+    /// - Parameters:
+    ///   - brand: The colours and type the palettes are generated from.
+    ///   - surfaces: The material of each kind of surface.
+    ///   - corners: How round shapes are.
+    ///   - borders: The edges around surfaces and controls.
+    ///   - elevation: How raised surfaces show their height.
+    ///   - density: How closely things are packed.
+    ///   - motion: How things move.
+    ///   - haptics: How strongly events are answered with haptics.
+    public init(
+        brand: Brand = .standard,
+        surfaces: Surfaces = .glass,
+        corners: Corners = .rounded,
+        borders: Borders = .standard,
+        elevation: Elevation = .flat,
+        density: Density = .regular,
+        motion: MotionStyle = .standard,
+        haptics: Haptics = .standard
+    ) {
+        self.init(
+            storage: Storage(
+                typography: brand.typography,
+                palettes: AppearanceValues { PaletteGenerator.palette(for: brand, in: $0) }
+            ),
+            surfaces: surfaces,
+            corners: corners,
+            borders: borders,
+            elevation: elevation,
+            density: density,
+            motion: motion,
+            haptics: haptics
         )
     }
 
@@ -82,13 +155,56 @@ public struct Theme: Sendable, Equatable {
     ///
     /// - Parameters:
     ///   - typography: The theme's type. The system font by default.
+    ///   - surfaces: The material of each kind of surface.
+    ///   - corners: How round shapes are.
+    ///   - borders: The edges around surfaces and controls.
+    ///   - elevation: How raised surfaces show their height.
+    ///   - density: How closely things are packed.
+    ///   - motion: How things move.
+    ///   - haptics: How strongly events are answered with haptics.
     ///   - palette: The palette of an appearance. It's called once for each of the four.
-    public init(typography: Typography = .standard, palette: (Appearance) -> Palette<SRGBColor>) {
-        storage = Storage(typography: typography, palettes: AppearanceValues(palette))
+    public init(
+        typography: Typography = .standard,
+        surfaces: Surfaces = .glass,
+        corners: Corners = .rounded,
+        borders: Borders = .standard,
+        elevation: Elevation = .flat,
+        density: Density = .regular,
+        motion: MotionStyle = .standard,
+        haptics: Haptics = .standard,
+        palette: (Appearance) -> Palette<SRGBColor>
+    ) {
+        self.init(
+            storage: Storage(typography: typography, palettes: AppearanceValues(palette)),
+            surfaces: surfaces,
+            corners: corners,
+            borders: borders,
+            elevation: elevation,
+            density: density,
+            motion: motion,
+            haptics: haptics
+        )
     }
 
-    /// The system's look: what views get when no theme is installed above them.
-    public static let standard = Theme()
+    private init(
+        storage: Storage,
+        surfaces: Surfaces,
+        corners: Corners,
+        borders: Borders,
+        elevation: Elevation,
+        density: Density,
+        motion: MotionStyle,
+        haptics: Haptics
+    ) {
+        self.storage = storage
+        self.surfaces = surfaces
+        self.corners = corners
+        self.borders = borders
+        self.elevation = elevation
+        self.density = density
+        self.motion = motion
+        self.haptics = haptics
+    }
 
     /// The colours to draw with. Each follows the appearance it is drawn in.
     public var palette: Palette<Color> {
@@ -98,6 +214,11 @@ public struct Theme: Sendable, Equatable {
     /// The theme's type.
     public var typography: Typography {
         storage.typography
+    }
+
+    /// The space between things at the theme's density.
+    public var spacing: Spacing {
+        density.spacing
     }
 
     /// The body font, made once so the root hands down the same value every time.
@@ -121,6 +242,16 @@ public struct Theme: Sendable, Equatable {
         storage.clearGlassTints[appearance][tone]
     }
 
+    /// The surface colour at elevation `level`, following the appearance it's drawn in.
+    func raisedSurface(_ level: Int) -> Color {
+        storage.raisedSurface[Elevation.clamped(level)]
+    }
+
+    /// The surface colour at elevation `level` in one appearance.
+    func raisedSurface(_ level: Int, in appearance: Appearance) -> SRGBColor {
+        storage.raisedSurfaces[appearance][Elevation.clamped(level)]
+    }
+
     /// The pairs that read with less contrast than they need, in every appearance.
     ///
     /// A theme generated from a brand has none; the check is here so an app's own tests can prove it, above all for
@@ -131,17 +262,24 @@ public struct Theme: Sendable, Equatable {
         }
     }
 
-    /// Whether two themes are the same: the same type, and the same colours in every appearance.
+    /// Whether two themes are the same: the same parts, the same type, and the same colours in every appearance.
     public static func == (lhs: Theme, rhs: Theme) -> Bool {
-        lhs.storage === rhs.storage
-            || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes)
+        lhs.surfaces == rhs.surfaces
+            && lhs.corners == rhs.corners
+            && lhs.borders == rhs.borders
+            && lhs.elevation == rhs.elevation
+            && lhs.density == rhs.density
+            && lhs.motion == rhs.motion
+            && lhs.haptics == rhs.haptics
+            && (lhs.storage === rhs.storage
+                || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes))
     }
 }
 
 // MARK: - The environment
 
 extension EnvironmentValues {
-    /// The theme installed above this view with `.theme(_:)`, or ``Theme/standard``.
+    /// The theme installed above this view with `.theme(_:)`, or ``Theme/glass``.
     public internal(set) var theme: Theme {
         get { self[ThemeKey.self] }
         set { self[ThemeKey.self] = newValue }
@@ -149,7 +287,7 @@ extension EnvironmentValues {
 }
 
 private struct ThemeKey: EnvironmentKey {
-    static let defaultValue = Theme.standard
+    static let defaultValue = Theme.glass
 }
 
 extension View {
