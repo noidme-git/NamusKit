@@ -19,7 +19,8 @@ import SwiftUI
 /// put the label in a button, which gives it a tap area and a press response. It only draws, and writes nothing to
 /// the log.
 public struct CaptionLabelStyle: LabelStyle {
-    private let tone: Tone?
+    /// The tone the label is drawn in; nil for the caption's quieter text colour.
+    let tone: Tone?
 
     /// Creates the style.
     ///

@@ -30,10 +30,10 @@ public struct BubbleShape: InsettableShape {
     /// Where the item sits in its run, which decides the tail and the tighter corners.
     public var run: RunPosition
     /// The radius of the corners that meet nothing: the theme's medium radius.
-    public let radius: CGFloat
+    let radius: CGFloat
     /// The radius of the corners on the author's side where the bubble meets another item of its run: the theme's
     /// small radius.
-    public let joinedRadius: CGFloat
+    let joinedRadius: CGFloat
     /// The room kept for the tail on the author's side, on every item: pad the content by it there. Zero where the
     /// theme draws no tails.
     public let tailWidth: CGFloat

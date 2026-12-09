@@ -9,8 +9,10 @@ extension View {
     /// VoiceOver skips it. Pass nil to show the view unmarked.
     ///
     /// ```swift
-    /// LoadedPhoto(photo)
-    ///     .watermark(Text(verbatim: viewer.memberID))
+    /// Image(decorative: photo, scale: 1)
+    ///     .resizable()
+    ///     .scaledToFit()
+    ///     .watermark(Text(verbatim: viewerID))
     /// ```
     ///
     /// Don't count on a watermark to stop copies; it only helps trace them, and a screenshot crop can cut it. Don't
@@ -42,7 +44,8 @@ private struct WatermarkModifier: ViewModifier {
         let look = WatermarkLook(theme)
         let mark = text?
             .font(theme.typography.font(.caption).weight(.semibold))
-            .foregroundStyle(look.ink)
+            .foregroundStyle(Color(look.ink))
+        let edge = Color(look.edge)
         let spacing = theme.spacing.xxLarge
         content.overlay {
             Canvas { context, size in
@@ -50,22 +53,48 @@ private struct WatermarkModifier: ViewModifier {
                 let resolved = context.resolve(mark)
                 let tile = resolved.measure(in: size)
                 guard tile.width > 0, tile.height > 0 else { return }
-                context.opacity = WatermarkLook.opacity
-                context.addFilter(.shadow(color: look.edge, radius: WatermarkLook.edgeRadius))
+                context.opacity = WatermarkLayout.opacity
+                context.addFilter(.shadow(color: edge, radius: WatermarkLayout.edgeRadius))
                 context.translateBy(x: size.width / 2, y: size.height / 2)
-                context.rotate(by: WatermarkLook.angle)
-                for point in WatermarkLook.positions(tile: tile, spacing: spacing, covering: size) {
+                context.rotate(by: WatermarkLayout.angle)
+                for point in WatermarkLayout.positions(tile: tile, spacing: spacing, covering: size) {
                     context.draw(resolved, at: point, anchor: .center)
                 }
             }
             .allowsHitTesting(false)
-            .accessibilityReading(WatermarkLook.reading)
+            .accessibilityReading(WatermarkLayout.reading)
         }
     }
 }
 
-/// A watermark's colours, angle and faintness, and where its copies go.
-struct WatermarkLook {
+/// A watermark's colours: a light ink with a dark edge, so it shows on light and dark photos alike. From any palettes:
+/// the view draws the `SRGBColor`s, and the tests check them.
+struct WatermarkLook<Value> {
+    /// The ink: the dark appearance's text, light on any photo.
+    let ink: Value
+    /// The edge around it: the light appearance's text, dark on any photo.
+    let edge: Value
+
+    /// The colours from the `light` and `dark` appearances' palettes.
+    init(light: Palette<Value>, dark: Palette<Value>) {
+        ink = dark.primaryText
+        edge = light.primaryText
+    }
+}
+
+extension WatermarkLook where Value == SRGBColor {
+    /// The colours from `theme`'s palettes, at the contrast it's drawn with.
+    init(_ theme: ResolvedTheme) {
+        let contrast = theme.settings.contrast
+        self.init(
+            light: theme.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast)),
+            dark: theme.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
+        )
+    }
+}
+
+/// A watermark's angle and faintness, and where its copies go.
+enum WatermarkLayout {
     /// How opaque the mark is: faint enough to see the photo through.
     static let opacity = 0.22
     /// The angle the rows run at.
@@ -74,18 +103,6 @@ struct WatermarkLook {
     static let edgeRadius: CGFloat = 1
     /// What VoiceOver reads for the mark: nothing, so it never reads the text or gets in the way of the view.
     static let reading = AccessibilityReading.hidden
-
-    /// The ink: the dark appearance's text, light on any photo.
-    let ink: Color
-    /// The edge around it: the light appearance's text, dark on any photo.
-    let edge: Color
-
-    /// The colours from `theme`'s palettes, at the contrast it's drawn with.
-    init(_ theme: ResolvedTheme) {
-        let contrast = theme.settings.contrast
-        ink = Color(theme.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast)).primaryText)
-        edge = Color(theme.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast)).primaryText)
-    }
 
     /// The centres of the copies of a mark `tile` wide and tall, `spacing` apart, around the middle of a view of
     /// `size`, far enough out that the rotated rows cover every corner.

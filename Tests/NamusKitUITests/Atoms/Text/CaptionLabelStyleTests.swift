@@ -44,9 +44,12 @@ struct CaptionLabelStyleTests {
         #expect(CaptionLabelStyle.iconReading == .hidden)
     }
 
-    @Test("The style's shorthands are the style")
+    /// The test only built the shorthands, so it passed whatever tone they gave.
+    @Test("The style's shorthands are the style, in its quieter colour or in the tone asked for")
     func shorthands() {
-        _ = CaptionLabelStyle.caption
-        _ = CaptionLabelStyle.caption(tone: .success)
+        #expect(CaptionLabelStyle.caption.tone == nil)
+        for tone in Tone.allCases {
+            #expect(CaptionLabelStyle.caption(tone: tone).tone == tone)
+        }
     }
 }

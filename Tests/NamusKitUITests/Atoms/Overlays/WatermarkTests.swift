@@ -11,7 +11,7 @@ struct WatermarkTests {
     func covers(size: CGSize) {
         let tile = CGSize(width: 40, height: 10)
         let spacing: CGFloat = 32
-        let points = WatermarkLook.positions(tile: tile, spacing: spacing, covering: size)
+        let points = WatermarkLayout.positions(tile: tile, spacing: spacing, covering: size)
         let reach = (size.width * size.width + size.height * size.height).squareRoot() / 2
         // The view's corners are within `reach` of its middle at any angle, so the copies must span that far.
         #expect((points.map(\.x).max() ?? 0) >= reach)
@@ -20,16 +20,21 @@ struct WatermarkTests {
         #expect((points.map(\.y).min() ?? 0) <= -reach + tile.height + spacing)
     }
 
-    @Test("The mark is faint, at an angle, a light ink with a dark edge from the theme's palettes")
+    /// The test compared the palettes, never `WatermarkLook`: swapping its ink and edge still passed.
+    @Test("The mark is faint, at an angle, a light ink with a dark edge from the theme's palettes",
+          arguments: ThemeFamily.allCases)
     @MainActor
-    func look() {
-        #expect(WatermarkLook.opacity > 0 && WatermarkLook.opacity < 0.5)
-        #expect(WatermarkLook.angle.degrees != 0)
-        for family in ThemeFamily.allCases {
-            let light = family.theme.palette(for: .light).primaryText
-            let dark = family.theme.palette(for: .dark).primaryText
-            #expect(dark.relativeLuminance > light.relativeLuminance, "the ink is lighter than its edge")
+    func look(family: ThemeFamily) {
+        #expect(WatermarkLayout.opacity > 0 && WatermarkLayout.opacity < 0.5)
+        #expect(WatermarkLayout.angle.degrees != 0)
+        for contrast in [ColorSchemeContrast.standard, .increased] {
+            let settings = AccessibilityPreferences(contrast: contrast)
+            let look = WatermarkLook(ResolvedTheme(theme: family.theme, settings: settings))
+            let dark = family.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
+            let light = family.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast))
+            #expect(look.ink == dark.primaryText && look.edge == light.primaryText)
+            #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
         }
-        #expect(WatermarkLook.reading == .hidden)
+        #expect(WatermarkLayout.reading == .hidden)
     }
 }
