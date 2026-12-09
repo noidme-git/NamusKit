@@ -39,6 +39,16 @@ public struct Typography: Sendable, Hashable {
         return .custom(fontFamily, size: Self.pointSize(of: style), relativeTo: style).weight(Self.weight(of: style))
     }
 
+    /// The font at `size` points and `weight`, in the brand's family or design, for type sized by something other
+    /// than text, such as the initials that fill an avatar's circle. It doesn't follow Dynamic Type: what sizes it
+    /// does.
+    func font(size: CGFloat, weight: Font.Weight) -> Font {
+        guard let fontFamily else {
+            return .system(size: size, weight: weight, design: design)
+        }
+        return .custom(fontFamily, fixedSize: size).weight(weight)
+    }
+
     /// The size of `style` at the default text size: what a custom family is drawn at before Dynamic Type scales it.
     /// A style the table doesn't know is drawn at the body's size.
     static func pointSize(of style: Font.TextStyle) -> CGFloat {

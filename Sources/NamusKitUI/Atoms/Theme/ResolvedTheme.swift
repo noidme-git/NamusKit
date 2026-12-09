@@ -132,6 +132,13 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.increasesContrast ? .enhancedText : theme.textContrast
     }
 
+    /// A person's own colours, picked by `seed`, such as a stable identifier: a soft surface in their hue and text
+    /// that reads on it, the same for the same seed everywhere, following the appearance they're drawn in.
+    func personColors(seed: String) -> PersonColors<Color> {
+        let colors = theme.personColors(hue: PersonHue.degrees(for: seed))
+        return PersonColors(surface: Color(colors.surface), text: Color(colors.text))
+    }
+
     /// Whether layouts that sit side by side should stack, because text is at an accessibility size.
     public var stacksContent: Bool {
         settings.usesAccessibilityTextSize

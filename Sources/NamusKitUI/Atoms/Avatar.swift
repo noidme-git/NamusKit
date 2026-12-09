@@ -3,16 +3,27 @@ import SwiftUI
 /// A round picture of a person or a group: a photo when there is one, over initials or a symbol on a colour of
 /// their own.
 ///
-/// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
-/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. The colours follow the
-/// appearance they're drawn in, as the theme's do. VoiceOver reads the name; an
-/// avatar without a name is decoration and is hidden from VoiceOver.
+/// The colour is the theme's for the person (``ResolvedTheme``'s person colours), picked by a seed: the name, unless
+/// you pass a stable identifier. So the same person always gets the same hue, and the initials read on it at the
+/// theme's text contrast: WCAG AA, or AAA with Increase Contrast and in the high-contrast family. The colours follow
+/// the appearance they're drawn in, and the initials are in the brand's type, sized to fill the circle.
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
 /// Avatar("Ada Lovelace", image: photo, colorSeed: user.id, size: .large)
 /// Avatar("Design team", systemImage: "person.3.fill")
 /// ```
+///
+/// It takes a photo that's already loaded, and never loads one: a view that loads images through the app's
+/// ``ImageLoader`` gives it the photo once it arrives, and the initials show until then.
+///
+/// VoiceOver reads the name, as an image; an avatar without a name is decoration and is hidden from VoiceOver. The
+/// avatar only draws, and writes nothing to the log.
+///
+/// Don't use it for something that isn't a person or a group, such as a product: that's a picture, not an avatar.
+///
+/// - Made of: a circle in the person's colours, their initials or a symbol, and the photo it's given.
+/// - Used by: ``ListRow``'s leading content, and an app's people.
 public struct Avatar: View {
     private let name: String
     private let image: Image?
@@ -24,7 +35,7 @@ public struct Avatar: View {
     ///
     /// - Parameters:
     ///   - name: The person's or group's name: the initials, and what VoiceOver reads.
-    ///   - image: A photo, drawn over the initials and filling the circle.
+    ///   - image: A photo, already loaded, drawn over the initials and filling the circle.
     ///   - colorSeed: What picks the colour; pass a stable identifier when names can change. The name by default.
     ///   - size: How large the circle is.
     public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: AvatarSize = .medium) {
@@ -50,16 +61,19 @@ public struct Avatar: View {
         self.size = size
     }
 
+    @Environment(\.resolvedTheme) private var theme
+
     /// The avatar.
     public var body: some View {
-        let hue = AvatarColors.hue(for: colorSeed ?? name)
-        let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
+        let colors = theme.personColors(seed: colorSeed ?? name)
+        let initials = systemImage == nil ? AvatarLook.initials(from: name) : ""
+        let accessibility = AvatarLook.Accessibility(name: name)
         let diameter = size.diameter
         ZStack {
             Circle()
-                .fill(AvatarColorTable.background(hue: hue))
+                .fill(colors.surface)
             AvatarMark(initials: initials, systemImage: systemImage, diameter: diameter)
-                .foregroundStyle(AvatarColorTable.foreground(hue: hue))
+                .foregroundStyle(colors.text)
             if let image {
                 image
                     .resizable()
@@ -70,28 +84,31 @@ public struct Avatar: View {
         }
         .frame(width: diameter, height: diameter)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: name))
-        .accessibilityAddTraits(.isImage)
-        .accessibilityHidden(name.isEmpty)
+        .accessibilityLabel(Text(verbatim: accessibility.label))
+        .accessibilityAddTraits(AvatarLook.Accessibility.traits)
+        .accessibilityHidden(accessibility.isHidden)
     }
 }
 
-/// The initials or symbol in an avatar's circle; a person's silhouette when a name has no initials.
+/// The initials or symbol in an avatar's circle, in the brand's type; a person's silhouette when a name has no
+/// initials.
 private struct AvatarMark: View {
     let initials: String
     let systemImage: String?
     let diameter: CGFloat
 
+    @Environment(\.resolvedTheme) private var theme
+
     var body: some View {
         if initials.isEmpty {
-            Image(systemName: systemImage ?? "person.fill")
-                .font(.system(size: diameter * 0.42, weight: .semibold))
+            Image(systemName: systemImage ?? AvatarLook.placeholderSymbol)
+                .font(theme.typography.font(size: diameter * AvatarLook.symbolScale, weight: AvatarLook.weight))
         } else {
             Text(verbatim: initials)
-                .font(.system(size: diameter * 0.4, weight: .semibold))
+                .font(theme.typography.font(size: diameter * AvatarLook.initialsScale, weight: AvatarLook.weight))
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, diameter * 0.1)
+                .minimumScaleFactor(AvatarLook.minimumInitialsScale)
+                .padding(.horizontal, diameter * AvatarLook.initialsInset)
         }
     }
 }
@@ -121,42 +138,42 @@ public struct AvatarSize: Sendable, Hashable {
     public static let extraLarge = AvatarSize(diameter: 88)
 }
 
-/// An avatar's colours and initials, worked out from its seed and name.
-struct AvatarColors: Hashable {
-    /// The circle.
-    let background: SRGBColor
-    /// The initials or symbol on it.
-    let foreground: SRGBColor
-
-    /// The colours for `seed` in `appearance`, from the appearance's table.
-    init(seed: String, appearance: Appearance) {
-        self = AvatarColorTable.colors(hue: Self.hue(for: seed), in: appearance)
+/// What an avatar draws inside its circle and what VoiceOver hears of it: its component tokens, its initials, and its
+/// accessibility.
+enum AvatarLook {
+    /// The initials' size, as a share of the circle's diameter.
+    static let initialsScale: CGFloat = 0.4
+    /// A symbol's size, as a share of the circle's diameter: a little larger than initials, which are wider.
+    static let symbolScale: CGFloat = 0.42
+    /// The space kept either side of the initials, as a share of the diameter, so two wide letters don't touch the
+    /// circle's edge.
+    static let initialsInset: CGFloat = 0.1
+    /// How far initials shrink to fit before they're cut.
+    static let minimumInitialsScale: CGFloat = 0.5
+    /// The weight of the initials and symbol.
+    static var weight: Font.Weight {
+        .semibold
     }
+    /// The symbol for a name without initials: a person's silhouette.
+    static let placeholderSymbol = "person.fill"
 
-    /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
-    /// or bright (dark) shade of the same hue that reads on it.
-    init(hue degrees: Double, appearance: Appearance) {
-        let hue = degrees * .pi / 180
-        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
-        let target = requirement.minimumRatio + PaletteGenerator.margin
-        let circle = appearance.isDark
-            ? OKLCH(lightness: 0.40, chroma: 0.09, hue: hue).srgb
-            : OKLCH(lightness: 0.90, chroma: 0.06, hue: hue).srgb
-        let mark = appearance.isDark
-            ? OKLCH(lightness: 0.90, chroma: 0.08, hue: hue)
-            : OKLCH(lightness: 0.42, chroma: 0.12, hue: hue)
-        background = circle
-        foreground = mark.adjusted(toReach: target, against: [circle])
-    }
-
-    /// A stable hue for `seed`, in whole degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device
-    /// and every launch (Swift's own hashing changes between launches).
-    static func hue(for seed: String) -> Int {
-        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in seed.utf8 {
-            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
+    /// What VoiceOver hears of an avatar.
+    struct Accessibility: Hashable {
+        /// The traits it has: an image.
+        static var traits: AccessibilityTraits {
+            .isImage
         }
-        return Int(hash % 360)
+
+        /// What VoiceOver reads: the name.
+        let label: String
+        /// Whether VoiceOver skips it: an avatar without a name is decoration.
+        let isHidden: Bool
+
+        /// What VoiceOver hears of an avatar for `name`.
+        init(name: String) {
+            label = name
+            isHidden = name.isEmpty
+        }
     }
 
     /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are
@@ -167,44 +184,6 @@ struct AvatarColors: Hashable {
             word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
         }
         return letters.prefix(2).map { String($0).uppercased() }.joined()
-    }
-}
-
-/// The avatar colours of every hue, one table for each appearance.
-///
-/// Finding initials that read on a circle is a search, and an avatar's `body` runs whenever its parent updates, so
-/// each table is worked out once, the first time an avatar is drawn in its appearance, and kept. The tables are
-/// constants: they depend on nothing but the hue and the appearance.
-enum AvatarColorTable {
-    private static let light = colors(in: .light)
-    private static let dark = colors(in: .dark)
-    private static let lightIncreasedContrast = colors(in: Appearance(colorScheme: .light, contrast: .increased))
-    private static let darkIncreasedContrast = colors(in: Appearance(colorScheme: .dark, contrast: .increased))
-
-    /// The circle's colour for `hue`, in whole degrees from 0 to 359, following the appearance it's drawn in.
-    static func background(hue: Int) -> Color {
-        Color(AdaptiveColor(values: AppearanceValues { colors(hue: hue, in: $0).background }))
-    }
-
-    /// The colour of the initials or symbol for `hue`, following the appearance it's drawn in.
-    static func foreground(hue: Int) -> Color {
-        Color(AdaptiveColor(values: AppearanceValues { colors(hue: hue, in: $0).foreground }))
-    }
-
-    /// The colours of `hue`, in whole degrees from 0 to 359, in `appearance`.
-    static func colors(hue: Int, in appearance: Appearance) -> AvatarColors {
-        let table = switch (appearance.isDark, appearance.isIncreasedContrast) {
-        case (false, false): light
-        case (true, false): dark
-        case (false, true): lightIncreasedContrast
-        case (true, true): darkIncreasedContrast
-        }
-        return table[hue]
-    }
-
-    /// Every hue's colours in `appearance`.
-    private static func colors(in appearance: Appearance) -> [AvatarColors] {
-        (0..<360).map { AvatarColors(hue: Double($0), appearance: appearance) }
     }
 }
 
