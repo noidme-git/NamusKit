@@ -46,12 +46,16 @@ struct SliderThumb: View {
                 motion: theme.motion
             ))
             .animation(theme.motion.animation(.quick), value: isDragging)
-            .viewAccessibility(.controlPart)
+            .viewAccessibility(SliderThumbLook.accessibility)
     }
 }
 
-/// What a thumb draws, by its state and the theme.
+/// What a thumb draws, by its state and the theme, and what VoiceOver and touch get from it.
 enum SliderThumbLook {
+    /// What VoiceOver and touch get from a thumb: VoiceOver skips it, since the slider is the element it reads and
+    /// adjusts, and it takes touches over at least ``HitArea/minimumSize``.
+    static let accessibility = ViewAccessibility.controlPart
+
     /// The surface a thumb asks for: the floating control's, which people act on, showing its boundary, a level
     /// higher while dragged, and neutral while disabled.
     static func request(isDragging: Bool, isEnabled: Bool) -> SurfaceRequest {

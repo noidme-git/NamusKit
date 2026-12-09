@@ -126,6 +126,9 @@ struct ComponentRenderingTests {
             rawValue
         }
 
+        /// Monday, 30 November 2026, 00:53 UTC: the moment the countdown is drawn at, so it never reads the clock.
+        private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
         /// The colour the state's extra mark is drawn in, in the solid family's light palette.
         var markColour: SRGBColor {
             let palette = Theme.solid.palette(for: .light)
@@ -142,7 +145,12 @@ struct ComponentRenderingTests {
             case .tonedChip:
                 Chip(Text(verbatim: "Hiking"), tone: .success)
             case .countdownEndingSoon:
-                CountdownText(until: .now.addingTimeInterval(30 * 60), endedText: Text(verbatim: "Ended"))
+                CountdownFace(
+                    now: Self.moment,
+                    end: Self.moment.addingTimeInterval(30 * 60),
+                    warning: 60 * 60,
+                    endedText: Text(verbatim: "Ended")
+                )
             case .invalidField:
                 TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
                     .fieldSurface(isInvalid: true)

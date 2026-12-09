@@ -203,8 +203,8 @@ enum CountdownSpeech {
 }
 
 /// A countdown at one moment: the time left, its colour and its words for VoiceOver, and what it writes as its phase
-/// changes.
-private struct CountdownFace: View {
+/// changes. ``CountdownText`` draws it at each moment its schedule gives; the tests draw it at a fixed one.
+struct CountdownFace: View {
     let now: Date
     let end: Date
     let warning: TimeInterval

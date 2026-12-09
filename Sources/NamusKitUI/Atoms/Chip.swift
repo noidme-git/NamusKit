@@ -233,14 +233,20 @@ struct ChipToggle: View {
             } accessory: {
                 EmptyView()
             }
-            .viewAccessibility(.control)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
         }
         .buttonStyle(ChipPressStyle())
-        .viewAccessibility(.toggle(isOn: configuration.isOn))
+        .viewAccessibility(Self.accessibility(isOn: configuration.isOn))
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
+    }
+
+    /// What VoiceOver hears of a chip toggle: its label, as a toggle, selected while it's on. Its chip takes taps as
+    /// a kit button's label does, ``ButtonChromeLook/labelAccessibility``.
+    nonisolated static func accessibility(isOn: Bool) -> ViewAccessibility {
+        .toggle(isOn: isOn)
     }
 }
 

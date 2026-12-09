@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it, the
-/// names Voice Control answers to, and, for a control, the least area it takes taps over.
+/// How people reach one of the kit's views without seeing it or touching it precisely: what VoiceOver reads of it,
+/// which is also the name Voice Control answers to, and, for a control, the least area it takes taps over.
 ///
 /// Each view works out its accessibility as a value, from its state, and applies it with `viewAccessibility(_:)`, the
 /// one place the kit's accessibility modifiers are written. So what VoiceOver hears of a view is decided in one place
-/// per view, and the tests check it as a value, as they check what the view writes to the log.
+/// per view. The tests check the value each view works out, and, through ``AppliedAccessibility``, that the view
+/// drawn applies it, as they check what the view writes to the log.
 ///
 /// ```swift
 /// static func accessibility(name: String) -> ViewAccessibility {
@@ -57,9 +58,6 @@ struct ViewAccessibility: Equatable, Sendable {
     var hint: Text?
     /// The traits VoiceOver hears besides the view's own, such as selected, or a toggle.
     var traits: AccessibilityTraits = []
-    /// Further names Voice Control answers to, besides the label, such as the words a control shows where they
-    /// differ from its label; none by default.
-    var inputLabels: [Text] = []
     /// For a control, the least it takes taps over in each direction, ``HitArea/minimumSize``; nil for a view people
     /// don't act on, which takes taps only where it draws.
     var minimumHitSide: CGFloat?
@@ -88,6 +86,20 @@ struct ViewAccessibility: Equatable, Sendable {
     }
 }
 
+/// The ``ViewAccessibility`` values applied in a part of the view tree: each value a view there gave
+/// `viewAccessibility(_:)`, inner views first.
+///
+/// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
+/// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
+/// its label, traits or tap area fails there.
+struct AppliedAccessibility: PreferenceKey {
+    static let defaultValue: [ViewAccessibility] = []
+
+    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
+        value += nextValue()
+    }
+}
+
 extension View {
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
     /// accessibility.
@@ -102,21 +114,23 @@ extension View {
     }
 }
 
-/// Applies a ``ViewAccessibility``. Its element, label source and tap area are fixed for each kind of view, so the
-/// branches below never change for a view while it's shown, and it keeps its identity.
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its element, label source and tap area
+/// are fixed for each kind of view, so the branches below never change for a view while it's shown, and it keeps its
+/// identity.
 private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
     let accessibility: ViewAccessibility
     let configurationLabel: ConfigurationLabel
 
     func body(content: Content) -> some View {
+        let accessibility = accessibility
         let labelText = accessibility.label.text
         return hitArea(labelled(element(content)))
             .accessibilityLabel(labelText ?? Text(verbatim: ""), isEnabled: labelText != nil)
             .accessibilityValue(accessibility.value ?? Text(verbatim: ""), isEnabled: accessibility.value != nil)
             .accessibilityHint(accessibility.hint ?? Text(verbatim: ""), isEnabled: accessibility.hint != nil)
             .accessibilityAddTraits(accessibility.traits)
-            .accessibilityInputLabels(accessibility.inputLabels, isEnabled: !accessibility.inputLabels.isEmpty)
             .accessibilityHidden(accessibility.isHidden)
+            .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
     }
 
     @ViewBuilder

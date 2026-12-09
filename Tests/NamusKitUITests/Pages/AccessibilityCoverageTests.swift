@@ -4,24 +4,48 @@ import Testing
 
 /// Every gallery sample, and so every public component, accounted for: what VoiceOver gets from it, worked out through
 /// the seam its views apply (``ViewAccessibility``) in the state the sample shows, or read by the system as it reads
-/// its own views, or a modifier that adds nothing VoiceOver reads. A sample can't be added without saying which, and
-/// each component's own tests check its words; this checks that none is silent where it should speak, none speaks
-/// where it should be skipped, and every control has a name and takes taps over the minimum area.
+/// its own views, or a modifier that adds nothing VoiceOver reads. A sample can't be added without saying which. Each
+/// sample is then drawn, and what its views applied is read off the drawing (``AppliedAccessibility``): so a component
+/// that stopped applying its label, traits or tap area fails here, as one that stopped writing an event fails the log
+/// coverage. Each component's own tests check its words.
 @MainActor
 struct AccessibilityCoverageTests {
     /// What VoiceOver gets from a sample.
     enum Reading {
         /// Nothing: decoration, or a part the view around it reads. The value is the component's.
         case hidden(ViewAccessibility)
+        /// A part people act on through a control around it, such as a swatch: VoiceOver skips it, and it takes taps
+        /// over the minimum area. The value is the component's.
+        case controlPart(ViewAccessibility)
         /// An element, or several, that VoiceOver reads. The value is the component's.
         case element(ViewAccessibility)
-        /// A control: its name, which VoiceOver and Voice Control use, and what its label gives touch.
-        case control(name: ViewAccessibility, target: ViewAccessibility)
+        /// A control: the name the component gives it, which VoiceOver and Voice Control use, or nil where the system
+        /// reads the control by its own label; and what the component gives its label for touch.
+        case control(name: ViewAccessibility?, target: ViewAccessibility)
         /// The system's own reading of the control or view the component styles, with why.
         case system(String)
         /// A modifier that only draws, adding nothing VoiceOver reads, with why.
         case addsNothing(String)
+
+        /// The values the sample's components apply, as the drawn sample must show them.
+        var applied: [ViewAccessibility] {
+            switch self {
+            case .hidden(let accessibility), .controlPart(let accessibility), .element(let accessibility):
+                [accessibility]
+            case .control(let name, let target):
+                [name, target].compactMap(\.self)
+            case .system, .addsNothing:
+                []
+            }
+        }
     }
+
+    /// Monday, 30 November 2026, 00:53 UTC: the gallery's fixed moment for its dated samples.
+    nonisolated static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    /// The calendar the dated samples are read in.
+    nonisolated static let calendar = Calendar(identifier: .gregorian)
+    /// The time zone the dated samples are read in.
+    nonisolated static let utc = TimeZone(identifier: "UTC") ?? .gmt
 
     @Test("Every sample is skipped, read or named as its component says, and every control takes taps over the minimum")
     func everySampleIsAccountedFor() {
@@ -29,16 +53,33 @@ struct AccessibilityCoverageTests {
             switch Self.reading(of: sample) {
             case .hidden(let accessibility):
                 #expect(accessibility.isHidden, "\(sample)")
+            case .controlPart(let accessibility):
+                #expect(accessibility.isHidden, "\(sample)")
+                #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize, "\(sample)")
             case .element(let accessibility):
                 #expect(!accessibility.isHidden, "\(sample)")
                 let isNamed = accessibility.label != .own || accessibility.value != nil
                 #expect(accessibility.element != .ignoringParts || isNamed, "\(sample) is read as nothing")
             case .control(let name, let target):
-                #expect(!name.isHidden, "\(sample)")
-                #expect(name.label != .own || name.element == .asDrawn, "\(sample) is unnamed")
+                if let name {
+                    #expect(!name.isHidden, "\(sample)")
+                    #expect(name.label != .own || name.element == .asDrawn, "\(sample) is unnamed")
+                }
+                #expect(!target.isHidden, "\(sample)")
                 #expect((target.minimumHitSide ?? 0) >= HitArea.minimumSize, "\(sample)")
             case .system(let reason), .addsNothing(let reason):
                 #expect(!reason.isEmpty, "\(sample)")
+            }
+        }
+    }
+
+    @Test("Every sample, as drawn, applies what its reading says: each label's source, traits and tap area")
+    func everySampleAppliesItsReading() {
+        for sample in ComponentSample.allCases {
+            let applied = AppliedAccessibilityReading.values(in: ComponentSampleView(sample: sample))
+                .map(AccessibilityStructure.init)
+            for expected in Self.reading(of: sample).applied.map(AccessibilityStructure.init) {
+                #expect(applied.contains(expected), "\(sample) doesn't apply \(expected); it applies \(applied)")
             }
         }
     }
@@ -56,6 +97,15 @@ struct AccessibilityCoverageTests {
     /// An icon button, as the gallery's are.
     private static var iconButton: IconButton {
         IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up") {}
+    }
+
+    /// What VoiceOver gets from a countdown the gallery draws with `secondsLeft`.
+    private static func countdown(secondsLeft: TimeInterval) -> Reading {
+        .element(CountdownSpeech.accessibility(
+            now: moment,
+            end: moment.addingTimeInterval(secondsLeft),
+            endedText: Text(verbatim: "Ended")
+        ))
     }
 
     // swiftlint:disable cyclomatic_complexity
@@ -79,16 +129,16 @@ struct AccessibilityCoverageTests {
         case .chipSelected:
             .element(ChipLook(isSelected: true).titleAccessibility)
         case .chipToggle:
-            .control(name: .toggle(isOn: true), target: .control)
+            .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
-            .control(name: ViewAccessibility(), target: .control)
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
              .iconButtonFloatingDisabled, .iconButtonOverMedia:
-            .control(name: iconButton.accessibility, target: .control)
+            .control(name: iconButton.accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)
         case .banner, .bannerPlain:
-            .element(Banner<EmptyView>.accessibility(title: Text(verbatim: "Saved")))
+            .element(Banner<EmptyView>.accessibility)
         case .emptyState:
             .system("ContentUnavailableView reads the empty state's title, description and actions")
         case .field, .fieldFocused, .fieldInvalid:
@@ -122,10 +172,14 @@ struct AccessibilityCoverageTests {
             .element(OriginalPriceText.accessibility)
         case .countText, .countTextCompact, .countTextNoun:
             .element(CountText.accessibility(1_204, noun: nil))
-        case .countdown, .countdownEndingSoon, .countdownEnded:
-            .element(CountdownSpeech.accessibility(now: .now, end: .now, endedText: Text(verbatim: "Ended")))
+        case .countdown:
+            countdown(secondsLeft: 3 * 60 * 60)
+        case .countdownEndingSoon:
+            countdown(secondsLeft: 30 * 60)
+        case .countdownEnded:
+            countdown(secondsLeft: -60)
         case .timestampRelative, .timestampDate, .timestampTime:
-            .element(TimestampFormat.accessibility(date: .now, calendar: .current, timeZone: .current))
+            .element(TimestampFormat.accessibility(date: moment, calendar: calendar, timeZone: utc))
         case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
             .system("Its words are read as they show, and say the status its colour shows")
         case .matchHighlight:
@@ -171,13 +225,13 @@ struct AccessibilityCoverageTests {
         case .flowStack, .flowStackCentered:
             .addsNothing("A flow only lays out its views, which read themselves in order")
         case .sliderThumb:
-            .hidden(.controlPart)
+            .controlPart(SliderThumbLook.accessibility)
         case .filledTrack, .slider:
             .hidden(TrackLook.accessibility)
         case .swatch, .swatchDisabled, .swatchPattern:
-            .hidden(.controlPart)
+            .controlPart(Swatch<Color>.accessibility)
         case .symbolToggle, .symbolToggleDisabled:
-            .control(name: SymbolToggleLook.accessibility(isOn: true), target: .control)
+            .control(name: SymbolToggleLook.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
         case .capacityGauge, .ringGauge:
             .element(GaugeLook.accessibility(value: 0.6))
         case .codeCharacterBox:

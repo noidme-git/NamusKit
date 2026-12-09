@@ -45,11 +45,13 @@ private final class Presentation {
 
 @MainActor
 struct BannerAccessibilityTests {
-    @Test("VoiceOver reads a banner as a group named by its title, whose words and buttons keep their own elements")
+    /// A label on the group was read as focus entered it, and then the title, its first element: the title twice.
+    @Test("VoiceOver reads a banner as a group with no label of its own, whose words and buttons keep their elements")
     func reading() {
-        let accessibility = Banner<EmptyView>.accessibility(title: Text(verbatim: "You're offline"))
+        let accessibility = Banner<EmptyView>.accessibility
         #expect(accessibility.element == .container)
-        #expect(accessibility.spokenLabel == "You're offline")
+        #expect(accessibility.label == .own)
+        #expect(accessibility.value == nil)
         #expect(!accessibility.isHidden)
     }
 }

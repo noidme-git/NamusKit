@@ -165,16 +165,17 @@ public struct Banner<Actions: View>: View {
                 SurfaceRequest(role: .card, tint: tone),
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
-            .viewAccessibility(Self.accessibility(title: title))
+            .viewAccessibility(Self.accessibility)
             .logsShowing(summary, as: BannerEvents.self)
         }
     }
 
-    /// What VoiceOver hears of a banner: a group named by its title, whose parts keep their own elements, so its
-    /// words are read in turn and its actions and close button stay buttons. Its symbol is decoration, since the
-    /// words say what it means.
-    static func accessibility(title: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .container, label: .text(title))
+    /// What VoiceOver hears of a banner: a group whose parts keep their own elements, so its title and message are
+    /// read in turn and its actions and close button stay buttons. The group has no label of its own, which VoiceOver
+    /// would read before the title and so say the title twice. Its symbol is decoration, since the words say what it
+    /// means.
+    static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .container)
     }
 }
 

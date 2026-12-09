@@ -283,11 +283,33 @@ struct ButtonAccessibilityTests {
         }
     }
 
-    @Test("A button in the kit's styles is read as the system reads it, and takes taps over Apple's minimum area")
+    @Test("A button's label is read as the system reads it, and takes taps over Apple's minimum area")
+    func labelAccessibility() {
+        let label = ButtonChromeLook.labelAccessibility
+        #expect(label.label == .own)
+        #expect(label.traits == [])
+        #expect(!label.isHidden)
+        #expect(label.minimumHitSide == HitArea.minimumSize)
+    }
+
+    /// The tap area was a value the tests built, so a chrome that stopped applying it failed nothing.
+    @Test("The solid, floating, icon and mark buttons, as drawn, each give their label the kit button's tap area")
     func styledButtons() {
-        // The solid, floating, icon and mark buttons' chromes all give their labels this.
-        #expect(ViewAccessibility.control.label == .own)
-        #expect(ViewAccessibility.control.traits == [])
-        #expect(ViewAccessibility.control.minimumHitSide == HitArea.minimumSize)
+        func label() -> Text {
+            Text(verbatim: "Continue")
+        }
+        let drawn = [
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.primary)),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.secondary)),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.floating)),
+            AppliedAccessibilityReading.values(in: IconButton("Share", systemImage: "square.and.arrow.up") {}),
+            AppliedAccessibilityReading.values(
+                in: IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) {}
+            ),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(MarkButtonStyle()))
+        ]
+        for (index, values) in drawn.enumerated() {
+            #expect(values.contains(ButtonChromeLook.labelAccessibility), "button \(index)")
+        }
     }
 }

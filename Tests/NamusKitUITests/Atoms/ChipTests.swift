@@ -25,8 +25,21 @@ struct ChipTests {
 
     @Test("A chip toggle is read by its label, as a toggle, and as selected while it's on")
     func toggleAccessibility() {
-        #expect(ViewAccessibility.toggle(isOn: false) == ViewAccessibility(traits: .isToggle))
-        #expect(ViewAccessibility.toggle(isOn: true) == ViewAccessibility(traits: [.isToggle, .isSelected]))
+        #expect(ChipToggle.accessibility(isOn: false) == ViewAccessibility(traits: .isToggle))
+        #expect(ChipToggle.accessibility(isOn: true) == ViewAccessibility(traits: [.isToggle, .isSelected]))
+    }
+
+    /// The toggle's traits and tap area were values the tests built, so a chip toggle that stopped applying them
+    /// failed nothing.
+    @Test("A chip toggle, as drawn, is a toggle selected while it's on, and its chip takes taps over the minimum area",
+          arguments: [false, true])
+    @MainActor
+    func drawnToggle(isOn: Bool) {
+        let toggle = Toggle(isOn: .constant(isOn)) { Text(verbatim: "Unread") }
+            .toggleStyle(.chip)
+        let applied = AppliedAccessibilityReading.values(in: toggle)
+        #expect(applied.contains(ChipToggle.accessibility(isOn: isOn)))
+        #expect(applied.contains(ButtonChromeLook.labelAccessibility))
     }
 
     /// A chip's tone was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any

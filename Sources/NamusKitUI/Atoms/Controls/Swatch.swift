@@ -88,7 +88,13 @@ public struct Swatch<Face: View>: View {
         }
         .frame(width: metrics.side, height: metrics.side)
         .animation(theme.motion.animation(.quick), value: isSelected)
-        .viewAccessibility(.controlPart)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver and touch get from a swatch: VoiceOver skips it, since the button around it names the colour
+    /// and says whether it's chosen, and it takes taps over at least ``HitArea/minimumSize`` as that button's label.
+    nonisolated static var accessibility: ViewAccessibility {
+        .controlPart
     }
 }
 

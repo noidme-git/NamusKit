@@ -287,7 +287,7 @@ private struct IconButtonChrome: View {
                     ),
                     in: shape
                 )
-                .viewAccessibility(.control)
+                .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
         case .solid(let emphasis, let tone):
             let colors = ButtonColors.colors(
@@ -300,7 +300,7 @@ private struct IconButtonChrome: View {
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: shape)
                 .controlEdge(in: shape, isShown: emphasis != .borderless)
-                .viewAccessibility(.control)
+                .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
     }
