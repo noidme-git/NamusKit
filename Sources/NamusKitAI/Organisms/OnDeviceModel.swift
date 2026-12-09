@@ -41,9 +41,9 @@ public struct OnDeviceModel: GenerativeModel {
     /// - Parameters:
     ///   - useCase: What the model is tuned for.
     ///   - guardrails: How the system checks prompts and responses.
-    ///   - log: Where to write why responses fail, as warnings under the "ai" category. An entry names the
-    ///     framework's error by its type and case, or its domain and code: never a prompt, a response or a tool's
-    ///     arguments. By default, nothing is written.
+    ///   - log: Where to write the sessions opened, the responses asked for and how each ended, under the "ai"
+    ///     category. An entry names an error by its type and case, or its domain and code: never instructions, a
+    ///     prompt, a response, or a tool's name or arguments. By default, nothing is written.
     public init(useCase: UseCase = .general, guardrails: Guardrails = .standard, log: Log = .disabled) {
         model = SystemLanguageModel(useCase: useCase.frameworkUseCase, guardrails: guardrails.frameworkGuardrails)
         var log = log
@@ -79,7 +79,8 @@ public struct OnDeviceModel: GenerativeModel {
     ///   - tools: Functions the model may call while it responds.
     /// - Returns: The new session.
     public func makeSession(instructions: String?, tools: [any Tool]) -> any ModelSession {
-        OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
+        log.debug("Opened a session with \(tools.count) tool(s), with instructions: \(instructions != nil)")
+        return OnDeviceSession(model: model, instructions: instructions, tools: tools, log: log)
     }
 }
 
@@ -123,7 +124,23 @@ enum FrameworkGuardrailsName: Equatable {
     case permissiveContentTransformations
 }
 
+/// What a session is asked to respond with, as its log names it.
+enum ResponseKind: String, Sendable, CustomStringConvertible {
+    /// Text, all at once.
+    case text
+    /// A value of a `@Generable` type.
+    case structured
+    /// Text that arrives as the model writes it.
+    case streamed
+
+    var description: String {
+        rawValue
+    }
+}
+
 /// A session on the system's model: a Foundation Models session, with the kit's options, errors and stream.
+///
+/// Every response goes through ``responding(_:options:_:)``, which logs that it was asked for and how it ended.
 struct OnDeviceSession: ModelSession {
     private let model: SystemLanguageModel
     private let session: LanguageModelSession
@@ -136,11 +153,8 @@ struct OnDeviceSession: ModelSession {
     }
 
     func respond(to prompt: String, options: ResponseOptions) async throws(AIError) -> String {
-        try checkCanRespond(with: options)
-        do {
-            return try await session.respond(to: prompt, options: GenerationOptions(options)).content
-        } catch {
-            throw failure(error)
+        try await responding(.text, options: options) {
+            try await session.respond(to: prompt, options: GenerationOptions(options)).content
         }
     }
 
@@ -149,34 +163,53 @@ struct OnDeviceSession: ModelSession {
         generating type: Content.Type,
         options: ResponseOptions
     ) async throws(AIError) -> Content {
-        try checkCanRespond(with: options)
-        do {
-            return try await session.respond(
+        try await responding(.structured, options: options) {
+            try await session.respond(
                 to: prompt,
                 generating: type,
                 includeSchemaInPrompt: true,
                 options: GenerationOptions(options)
             ).content
-        } catch {
-            throw failure(error)
         }
     }
 
     func streamResponse(to prompt: String, options: ResponseOptions) -> TextStream {
         TextStream { yield in
-            try checkCanRespond(with: options)
-            do {
+            try await responding(.streamed, options: options) {
                 for try await snapshot in session.streamResponse(to: prompt, options: GenerationOptions(options)) {
                     yield(snapshot.content)
                 }
-            } catch {
-                throw failure(error)
             }
         }
     }
 
     func prewarm() async {
+        log.info("Loading the model ahead of a prompt")
         session.prewarm()
+    }
+
+    /// Asks the framework for a response of `kind` once the session can respond with `options`, logging the request
+    /// and how it ended.
+    private func responding<Response>(
+        _ kind: ResponseKind,
+        options: ResponseOptions,
+        _ response: () async throws -> Response
+    ) async throws(AIError) -> Response {
+        log.info("Asked for a \(public: kind) response")
+        do {
+            try checkCanRespond(with: options)
+            let value = try await response()
+            log.debug("Gave a \(public: kind) response")
+            return value
+        } catch {
+            throw Self.failure(
+                from: error,
+                of: kind,
+                availability: { ModelAvailability(model.availability) },
+                log: log,
+                now: { Date() }
+            )
+        }
     }
 
     /// Throws before the framework is asked when the task is cancelled, an option is out of its range, or the model
@@ -191,29 +224,37 @@ struct OnDeviceSession: ModelSession {
         }
     }
 
-    /// `error` in the kit's terms, written to the log when the framework threw it.
-    private func failure(_ error: any Error) -> AIError {
-        Self.failure(from: error, availability: { ModelAvailability(model.availability) }, log: log, now: { Date() })
-    }
-
-    /// `error` in the kit's terms. A failure the framework threw is written to `log` as a warning, naming the error by
-    /// what identifies it and never by its text; a cancellation, or an error the kit threw itself, isn't written.
+    /// `error` in the kit's terms, written to `log`: a cancellation as a debug line, options out of range as a
+    /// warning, and every other failure as an error, naming the error by what identifies it and never by its text.
     ///
     /// - Parameters:
-    ///   - error: What a response failed with.
+    ///   - error: What a response failed with: an ``AIError`` the session threw before asking the framework, or what
+    ///     the framework threw.
+    ///   - kind: What the response was to be.
     ///   - availability: The model's availability, read only when the framework says the model's assets are missing.
     ///   - log: Where to write the failure. The log dates the entry by its own clock.
     ///   - now: The time, read only to say how long a rate limit lasts.
     /// - Returns: The kit's error.
     static func failure(
         from error: any Error,
+        of kind: ResponseKind,
         availability: () -> ModelAvailability,
         log: Log,
         now: () -> Date
     ) -> AIError {
         let failure = AIError(foundationModelsError: error, availability: availability, now: now)
-        if !(error is AIError), failure != .cancelled {
-            log.warning("A response failed with \(failure), from \(error)")
+        let isTheKits = error is AIError
+        switch failure {
+        case .cancelled:
+            log.debug("The \(public: kind) response was cancelled")
+        case .unsupportedRequest where isTheKits:
+            log.warning("Turned away a \(public: kind) response: an option is out of its range")
+        default:
+            if isTheKits {
+                log.error("Couldn't give a \(public: kind) response: \(failure)")
+            } else {
+                log.error("A \(public: kind) response failed with \(failure), from \(error)")
+            }
         }
         return failure
     }

@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// What went wrong while working with a generative model or a prompt template.
 ///
 /// Every error this kit throws is an `AIError`, so a `catch` can switch over the cases. The cases carry no prompt or
@@ -66,6 +68,33 @@ public enum AIError: Error, Sendable, Hashable {
             return nil
         }
         return retryAfter
+    }
+}
+
+extension AIError: LoggableError {
+    /// The case, and the details that are safe to log: why the model is unavailable, and how long a rate limit lasts.
+    /// Never a tool's or a placeholder's name, which the app chose.
+    public var logDescription: String {
+        switch self {
+        case .unavailable(let reason):
+            "AIError.unavailable \(reason)"
+        case .rateLimited(let retryAfter):
+            retryAfter.map { "AIError.rateLimited \($0)" } ?? "AIError.rateLimited"
+        case .guardrailViolation: "AIError.guardrailViolation"
+        case .refusal: "AIError.refusal"
+        case .unsupportedLanguage: "AIError.unsupportedLanguage"
+        case .contextSizeExceeded: "AIError.contextSizeExceeded"
+        case .busy: "AIError.busy"
+        case .timedOut: "AIError.timedOut"
+        case .decodingFailed: "AIError.decodingFailed"
+        case .unsupportedRequest: "AIError.unsupportedRequest"
+        case .toolFailed: "AIError.toolFailed"
+        case .invalidTemplate: "AIError.invalidTemplate"
+        case .missingValue: "AIError.missingValue"
+        case .unexpectedValue: "AIError.unexpectedValue"
+        case .cancelled: "AIError.cancelled"
+        case .generationFailed: "AIError.generationFailed"
+        }
     }
 }
 
