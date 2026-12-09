@@ -21,7 +21,8 @@ struct MessageIndexerTests {
 
     /// The IDs of the messages the index finds for `text`.
     func found(_ text: String) async throws -> [String] {
-        let results = try await world.index.results(for: SearchQuery(text, filter: MessageDocument.filter(), order: .newestFirst))
+        let query = SearchQuery(text, filter: MessageDocument.filter(), order: .newestFirst)
+        let results = try await world.index.results(for: query)
         return results.compactMap { MessageDocument.ids(of: $0)?.message.rawValue }
     }
 
@@ -43,7 +44,8 @@ struct MessageIndexerTests {
         let ana = try await world.direct(with: Cast.ana)
         let count = MessageIndexer.pageSize * 2 + 5
         for number in 0..<count {
-            try await world.receive("word \(number)", in: ana, from: Cast.ana, at: TimeInterval(number), id: "m\(number)")
+            let seconds = TimeInterval(number)
+            try await world.receive("word \(number)", in: ana, from: Cast.ana, at: seconds, id: "m\(number)")
         }
         try await indexer.rebuild()
         #expect(try await world.index.count(matching: MessageDocument.filter(in: [ana.id])) == count)
@@ -84,10 +86,11 @@ struct MessageIndexerTests {
         let indexer = indexer
         let messages = [
             Sample.incoming("gate one", in: ana.id, from: Cast.ana, at: 1, id: "a1"),
-            Sample.incoming("gate two", in: ana.id, from: Cast.ana, at: 2, id: "a2"),
+            Sample.incoming("gate two", in: ana.id, from: Cast.ana, at: 2, id: "a2")
         ]
         await indexer.apply(.messagesSaved(messages, in: ana.id))
-        await indexer.apply(.messagesSaved([Sample.incoming("gate three", in: ben.id, from: Cast.ben, at: 3, id: "b1")], in: ben.id))
+        let three = Sample.incoming("gate three", in: ben.id, from: Cast.ben, at: 3, id: "b1")
+        await indexer.apply(.messagesSaved([three], in: ben.id))
 
         await indexer.apply(.messagesRemoved([Sample.messageID("a1")], from: ana.id))
         #expect(try await found("gate") == ["b1", "a2"])

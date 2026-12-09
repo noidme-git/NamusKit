@@ -247,7 +247,7 @@ struct InboxModelActionTests {
 
     @Test func removingThroughTheMessengerTakesUndeliveredMessagesOutOfTheOutbox() async throws {
         let outbox = Outbox(transports: [], store: InMemoryFileStore())
-        let messenger = Messenger(identity: Cast.me, store: world.store, outbox: outbox)
+        let messenger = Messenger(identity: Cast.user, store: world.store, outbox: outbox)
         let chat = try await world.direct(with: Cast.ana)
         let sent = try await messenger.send(Message.Body(text: "Waiting"), in: chat.id)
         let destination = Cast.ana.fingerprint.hexEncodedString()

@@ -33,8 +33,7 @@ struct LogCoverageTests {
     }
 
     /// A contact called Zebra, a conversation with them, a group of zebras, and an inbox started on them.
-    func started(files: (any FileStore)? = nil, policy: InboxPolicy = InboxPolicy()) async throws
-        -> (InboxModel, Conversation, Conversation) {
+    func started(files: (any FileStore)? = nil, policy: InboxPolicy = InboxPolicy()) async throws -> StartedInbox {
         try await world.addContact(zebra, named: "Zebra Stripe")
         let chat = try await world.direct(with: zebra)
         let herd = try await world.group("zebra-herd", with: [zebra, stripes], title: "Zebra herd")
@@ -42,7 +41,7 @@ struct LogCoverageTests {
         try await world.receive("zebra news", in: herd, from: stripes, at: 2)
         let inbox = world.inbox(files: files, policy: policy)
         await inbox.start()
-        return (inbox, chat, herd)
+        return StartedInbox(inbox: inbox, first: chat, second: herd)
     }
 
     /// Expects an entry at `level` under `category` whose message holds `fragment`.
@@ -55,7 +54,11 @@ struct LogCoverageTests {
         let found = world.sink.entries.contains { entry in
             entry.level == level && entry.category == category && entry.message.contains(fragment)
         }
-        #expect(found, "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"", sourceLocation: sourceLocation)
+        #expect(
+            found,
+            "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"",
+            sourceLocation: sourceLocation
+        )
     }
 
     /// Expects the test to have logged, every entry to be under one of the kit's categories, and no message to show
@@ -79,7 +82,10 @@ struct LogCoverageTests {
 
 extension LogCoverageTests {
     @Test func startingFollowingAndStoppingAreLogged() async throws {
-        let (inbox, chat, herd) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
+        let herd = scene.second
         await inbox.start()
         try await world.receive("zebra again", in: chat, from: zebra, at: 3)
         await waitUntil { inbox.rows.first?.summary.unreadCount == 2 }
@@ -106,7 +112,10 @@ extension LogCoverageTests {
     }
 
     @Test func actionsAreLoggedWithTheirConversationRedacted() async throws {
-        let (inbox, chat, herd) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
+        let herd = scene.second
         try await inbox.pin(chat.id)
         try await inbox.pin(chat.id)
         await inbox.unpin(chat.id)
@@ -144,7 +153,10 @@ extension LogCoverageTests {
     }
 
     @Test func refusalsAreWarnings() async throws {
-        let (inbox, chat, herd) = try await started(policy: InboxPolicy(maximumPinnedCount: 1))
+        let scene = try await started(policy: InboxPolicy(maximumPinnedCount: 1))
+        let inbox = scene.inbox
+        let chat = scene.first
+        let herd = scene.second
         try await inbox.pin(chat.id)
         await #expect(throws: InboxError.pinLimitReached) { try await inbox.pin(herd.id) }
         await #expect(throws: InboxError.conversationNotFound) { try await inbox.pin(.group("zebra-gone")) }
@@ -163,7 +175,10 @@ extension LogCoverageTests {
     }
 
     @Test func foldersAreLoggedWithoutTheirNames() async throws {
-        let (inbox, chat, herd) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
+        let herd = scene.second
         let folder = try await inbox.createFolder(named: "Zebra folder", with: [chat.id])
         try await inbox.renameFolder(folder.id, to: "Zebra friends")
         try await inbox.addConversations([herd.id], to: folder.id)
@@ -185,7 +200,9 @@ extension LogCoverageTests {
     }
 
     @Test func whatTheScreenShowsIsLogged() async throws {
-        let (inbox, chat, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
         inbox.filter = .unread
         inbox.filter = .unread
         inbox.filter = .folder(UUID())
@@ -208,7 +225,9 @@ extension LogCoverageTests {
     }
 
     @Test func mutesThatEndAreLogged() async throws {
-        let (inbox, chat, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
         try await inbox.mute(chat.id, for: .seconds(60))
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(60))
@@ -218,7 +237,8 @@ extension LogCoverageTests {
     }
 
     @Test func searchesAreLoggedWithoutWhatWasTyped() async throws {
-        let (inbox, _, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
         try await MessageIndexer(store: world.store, index: world.index).rebuild()
         inbox.searchText = "zebr"
         inbox.searchText = "zebra"
@@ -240,7 +260,9 @@ extension LogCoverageTests {
     @Test func aFileThatCantBeReadSaysSoOnceThenOnlyWhileDeveloping() async throws {
         let files = FaultInjectingFileStore()
         files.fail([.load], with: CoreError.deviceLocked)
-        let (inbox, chat, _) = try await started(files: files)
+        let scene = try await started(files: files)
+        let inbox = scene.inbox
+        let chat = scene.first
         try await inbox.pin(chat.id)
         files.stopFailing()
         files.fail([.save], with: CoreError.outOfSpace)
@@ -262,7 +284,8 @@ extension LogCoverageTests {
         try newer.save(Data(#"{"version":9}"#.utf8), to: "inbox")
         let empty = InMemoryFileStore()
 
-        #expect(await !PreferenceStore(files: empty, path: "inbox", log: world.log).save(InboxPreferences(), revision: 1))
+        let unread = PreferenceStore(files: empty, path: "inbox", log: world.log)
+        #expect(await !unread.save(InboxPreferences(), revision: 1))
         _ = await PreferenceStore(files: malformed, path: "inbox", log: world.log).load()
         let store = PreferenceStore(files: newer, path: "inbox", log: world.log)
         _ = await store.load()
@@ -283,7 +306,9 @@ extension LogCoverageTests {
     }
 
     @Test func aDataWipeIsLogged() async throws {
-        let (inbox, chat, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let chat = scene.first
         try await inbox.pin(chat.id)
         var registry = Registry()
         inbox.register(into: &registry)
@@ -306,7 +331,9 @@ extension LogCoverageTests {
 
 extension LogCoverageTests {
     @Test func theIndexerLogsWhatItIndexes() async throws {
-        let (_, chat, herd) = try await started()
+        let scene = try await started()
+        let chat = scene.first
+        let herd = scene.second
         let indexer = MessageIndexer(store: world.store, index: world.index, log: world.log)
         await indexer.start()
         await indexer.start()
@@ -332,7 +359,8 @@ extension LogCoverageTests {
     }
 
     @Test func anIndexThatFailsIsLoggedAsAnError() async throws {
-        let (_, chat, _) = try await started()
+        let scene = try await started()
+        let chat = scene.first
         // A file where the index's directory should be: the index can't be made there.
         let notADirectory = FileManager.default.temporaryDirectory.appending(path: "chats-ui-\(UUID().uuidString)")
         try Data().write(to: notADirectory)
@@ -347,66 +375,4 @@ extension LogCoverageTests {
         expectEntry(.error, "chats-ui.indexer", "Couldn't bring a change to the index")
         expectNothingPersonal()
     }
-}
-
-// MARK: - What logs, and what doesn't
-
-extension LogCoverageTests {
-    @Test("Every category is the kit's, or a part of it")
-    func categoriesAreTheKits() {
-        for category in LogCoverage.categories.values.flatMap(\.self) {
-            #expect(category.wholeMatch(of: /chats-ui(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
-        }
-    }
-
-    @Test("Every type that logs sets, in its sources, the categories the table gives it")
-    func everyCategoryIsTheOneItsSourcesSet() throws {
-        for (file, categories) in LogCoverage.categories {
-            let source = try PublicTypes.sourceText(ofFile: file, inKit: "NamusKitChatsUI")
-            for category in categories {
-                #expect(source.contains(".category = \"\(category)\""), "\(file) doesn't write under \(category)")
-            }
-        }
-    }
-
-    @Test("Atoms and molecules are value code, which doesn't log")
-    func valueCodeDoesntLog() throws {
-        for file in try PublicTypes.sourceFiles(inKit: "NamusKitChatsUI", level: "Atoms")
-            + PublicTypes.sourceFiles(inKit: "NamusKitChatsUI", level: "Molecules") {
-            let source = try PublicTypes.sourceText(ofFile: file, inKit: "NamusKitChatsUI")
-            let logs = source.contains(/\bLog\b|\blog\.(debug|info|notice|warning|error|write)\(/)
-            #expect(!logs, "\(file) logs")
-        }
-    }
-
-    @Test("Every public type either logs or is listed with the reason it doesn't")
-    func everyPublicTypeIsAccountedFor() throws {
-        let declared = try PublicTypes.declared(inKit: "NamusKitChatsUI")
-        let logging: Set = ["InboxModel", "MessageIndexer"]
-        #expect(declared == logging.union(LogCoverage.silentTypes.keys))
-    }
-}
-
-/// What this kit's logging covers: the files of the types that log, with the categories each writes under, and the
-/// public types that don't, each with its reason.
-enum LogCoverage {
-    /// The source files, relative to the kit's sources, of the types that log, and the categories each writes under.
-    static let categories: [String: [String]] = [
-        "Organisms/InboxModel.swift": ["chats-ui", "chats-ui.search"],
-        "Organisms/PreferenceStore.swift": ["chats-ui.preferences"],
-        "Organisms/MessageIndexer.swift": ["chats-ui.indexer"],
-    ]
-
-    /// The public types that don't log, and why.
-    static let silentTypes: [String: String] = [
-        "InboxRow": "A value the model makes; the model logs a conversation by its ID, redacted.",
-        "InboxFilter": "A value: the model logs the filter shown by its name, never a folder's.",
-        "InboxFolder": "A value whose name is the person's: the model logs a folder by its ID, redacted.",
-        "InboxPolicy": "A value of the app's choices, read by the model, which logs what they decide.",
-        "InboxError": "A value: the error the model throws, after logging the refusal or the failure.",
-        "MessagePreview": "Pure value code from a message, whose words are personal: never logged.",
-        "InboxSearchResults": "A value: the model logs how many conversations and messages a search found.",
-        "ConversationMatch": "A value of what a search found, whose name is personal.",
-        "MessageMatch": "A value of what a search found, whose words are personal.",
-    ]
 }

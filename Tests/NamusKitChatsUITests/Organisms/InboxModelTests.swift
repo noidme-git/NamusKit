@@ -179,7 +179,8 @@ struct InboxModelTests {
         let ana = try await world.direct(with: Cast.ana)
         try await world.receive("poll:7", in: ana, from: Cast.ana, at: 1)
         let inbox = world.inbox(preview: { message in
-            message.body.text.hasPrefix("poll:") ? MessagePreview(kind: .poll, excerpt: "Where?") : MessagePreview(message)
+            guard message.body.text.hasPrefix("poll:") else { return MessagePreview(message) }
+            return MessagePreview(kind: .poll, excerpt: "Where?")
         })
         await inbox.start()
         #expect(inbox.rows[0].summary.lastItem?.kind == .poll)

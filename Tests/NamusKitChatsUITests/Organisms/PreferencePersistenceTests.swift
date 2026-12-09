@@ -116,7 +116,8 @@ struct PreferencePersistenceTests {
 
         var registry = Registry()
         inbox.register(into: &registry)
-        let report = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore()).run()
+        let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+        let report = await wipe.run()
         #expect(report.isComplete)
         #expect(try world.files.load("inbox") == nil)
         #expect(inbox.folders.isEmpty)

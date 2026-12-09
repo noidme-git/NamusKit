@@ -16,7 +16,7 @@ struct InboxModelSearchTests {
     }
 
     /// Ana and Ben's conversations with a message each, indexed, and an inbox started on them.
-    func started(policy: InboxPolicy = InboxPolicy()) async throws -> (InboxModel, Conversation, Conversation) {
+    func started(policy: InboxPolicy = InboxPolicy()) async throws -> StartedInbox {
         try await world.addContact(Cast.ana, named: "Ana Gatewood")
         try await world.addContact(Cast.ben, named: "Ben")
         let ana = try await world.direct(with: Cast.ana)
@@ -27,11 +27,14 @@ struct InboxModelSearchTests {
         try await MessageIndexer(store: world.store, index: world.index).rebuild()
         let inbox = world.inbox(policy: policy)
         await inbox.start()
-        return (inbox, ana, ben)
+        return StartedInbox(inbox: inbox, first: ana, second: ben)
     }
 
     @Test func namesMatchAtOnceAndMessagesOnceThePersonStopsTyping() async throws {
-        let (inbox, ana, ben) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let ana = scene.first
+        let ben = scene.second
         inbox.searchText = "gate"
         #expect(inbox.searchResults.conversations.map(\.id) == [ana.id])
         #expect(inbox.searchResults.conversations.first?.title.highlights == [4..<12])
@@ -47,7 +50,9 @@ struct InboxModelSearchTests {
     }
 
     @Test func typingAgainSearchesOnlyForTheLatestText() async throws {
-        let (inbox, _, ben) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let ben = scene.second
         inbox.searchText = "gat"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(200))
@@ -63,7 +68,8 @@ struct InboxModelSearchTests {
     }
 
     @Test func clearingTheTextEndsTheSearch() async throws {
-        let (inbox, _, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
         inbox.searchText = "gate"
         inbox.searchText = "  "
         #expect(inbox.searchResults.isEmpty)
@@ -73,7 +79,8 @@ struct InboxModelSearchTests {
     }
 
     @Test func requestsAreNeverFound() async throws {
-        let (inbox, _, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
         let stranger = try await world.direct(with: Cast.cleo, isRequest: true)
         try await world.receive("Open the gate", in: stranger, from: Cast.cleo, at: 9, id: "c1")
         try await MessageIndexer(store: world.store, index: world.index).rebuild()
@@ -88,7 +95,9 @@ struct InboxModelSearchTests {
     }
 
     @Test func archivedConversationsAreFound() async throws {
-        let (inbox, ana, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let ana = scene.first
         try await inbox.archive(ana.id)
         inbox.searchText = "gatewood"
         #expect(inbox.searchResults.conversations.map(\.id) == [ana.id])
@@ -96,7 +105,9 @@ struct InboxModelSearchTests {
     }
 
     @Test func matchesFollowTheirRows() async throws {
-        let (inbox, ana, _) = try await started()
+        let scene = try await started()
+        let inbox = scene.inbox
+        let ana = scene.first
         inbox.searchText = "gate"
         try await inbox.pin(ana.id)
         #expect(inbox.searchResults.conversations.first?.row.summary.isPinned == true)
@@ -113,14 +124,16 @@ struct InboxModelSearchTests {
     }
 
     @Test func aPolicyOfNoMessageResultsSearchesNoMessages() async throws {
-        let (inbox, _, _) = try await started(policy: InboxPolicy(maximumMessageResults: 0))
+        let scene = try await started(policy: InboxPolicy(maximumMessageResults: 0))
+        let inbox = scene.inbox
         inbox.searchText = "gate"
         #expect(!inbox.isSearchingMessages)
         #expect(inbox.searchResults.messages.isEmpty)
     }
 
     @Test func theNewestMessagesComeFirstUpToThePolicysLimit() async throws {
-        let (inbox, _, _) = try await started(policy: InboxPolicy(maximumMessageResults: 1))
+        let scene = try await started(policy: InboxPolicy(maximumMessageResults: 1))
+        let inbox = scene.inbox
         inbox.searchText = "gate"
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(250))

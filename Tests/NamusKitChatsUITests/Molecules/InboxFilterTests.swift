@@ -94,7 +94,7 @@ struct InboxFilterTests {
             row(team, unread: 1, isMuted: true),
             row(.group("archived"), unread: 1, isArchived: true),
             row(.group("request"), unread: 1, isRequest: true),
-            row(.group("read")),
+            row(.group("read"))
         ]
         #expect(InboxCounts.badgeCount(of: rows) == 2)
     }
@@ -103,7 +103,7 @@ struct InboxFilterTests {
         let rows = [
             row(team, unread: 1, mentionsYou: true, isMuted: true),
             row(.group("archived"), unread: 1, mentionsYou: true, isArchived: true),
-            row(.group("request"), unread: 1, mentionsYou: true, isRequest: true),
+            row(.group("request"), unread: 1, mentionsYou: true, isRequest: true)
         ]
         #expect(InboxCounts.badgeCount(of: rows) == 2)
     }
@@ -112,7 +112,7 @@ struct InboxFilterTests {
         let rows = [
             row(ana, isPinned: true),
             row(ben, isPinned: true, isRequest: true),
-            row(team),
+            row(team)
         ]
         #expect(InboxCounts.shownPinCount(of: rows) == 1)
     }

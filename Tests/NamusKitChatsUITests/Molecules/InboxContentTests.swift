@@ -19,7 +19,7 @@ struct InboxContentTests {
     var people: People {
         People(ContactStore.Snapshot(contacts: [
             Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart),
-            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart),
+            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart)
         ]))
     }
 
@@ -97,7 +97,7 @@ struct InboxContentTests {
         content.people = people
         content.summaries = [
             Sample.summary(anaChat, last: Sample.incoming("Hi", in: anaChat.id, from: Cast.ana, at: 5)),
-            Sample.summary(team, last: Sample.incoming("", in: team.id, from: Cast.ana, at: 5, isDeleted: true)),
+            Sample.summary(team, last: Sample.incoming("", in: team.id, from: Cast.ana, at: 5, isDeleted: true))
         ]
         let made = rows(content)
         #expect(made[0].summary.lastItem?.author == nil)
@@ -107,7 +107,7 @@ struct InboxContentTests {
 
     @Test func aGroupIsNamedByItsGroupFoundByItsIdentifier() throws {
         let id = try GroupID(rawRepresentation: Data(repeating: 1, count: 32))
-        let state = GroupState(id: id, name: "Climbing", members: [], creator: Cast.me.publicIdentity.fingerprint)
+        let state = GroupState(id: id, name: "Climbing", members: [], creator: Cast.user.publicIdentity.fingerprint)
         let climbing = Conversation(group: id.description, participants: [Cast.ana])
         var content = InboxContent()
         content.groups = InboxContent.groupsByKey([state])
@@ -132,7 +132,8 @@ struct InboxContentTests {
 
     @Test func theAppsPreviewDecidesHowAMessageShows() {
         var content = InboxContent()
-        content.summaries = [Sample.summary(anaChat, last: Sample.incoming("poll:1", in: anaChat.id, from: Cast.ana, at: 1))]
+        let poll = Sample.incoming("poll:1", in: anaChat.id, from: Cast.ana, at: 1)
+        content.summaries = [Sample.summary(anaChat, last: poll)]
         let made = content.rows(
             policy: InboxPolicy(),
             preview: { _ in MessagePreview(kind: .poll, excerpt: "Where to?") },

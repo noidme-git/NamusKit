@@ -109,7 +109,7 @@ struct InboxPreferencesTests {
         Data("not json".utf8),
         Data("[]".utf8),
         Data(#"{"version":1}"#.utf8),
-        Data(#"{"version":"one","pins":[]}"#.utf8),
+        Data(#"{"version":"one","pins":[]}"#.utf8)
     ])
     func dataThatIsntPreferencesIsMalformed(data: Data) {
         #expect(throws: InboxPreferences.DecodingFailure.malformed) {

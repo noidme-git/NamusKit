@@ -26,8 +26,8 @@ struct World {
     init() throws {
         let clock = clock
         store = try MessageStore(location: .inMemory, now: { clock.date })
-        contacts = ContactStore(identity: Cast.me, files: InMemoryFileStore(), now: { clock.date })
-        groups = GroupStore(identity: Cast.me, files: InMemoryFileStore(), secrets: InMemorySecretStore())
+        contacts = ContactStore(identity: Cast.user, files: InMemoryFileStore(), now: { clock.date })
+        groups = GroupStore(identity: Cast.user, files: InMemoryFileStore(), secrets: InMemorySecretStore())
     }
 
     /// A log at every level, with the test's redactor.
@@ -108,7 +108,14 @@ struct World {
         state: DeliveryState = .accepted,
         id: String? = nil
     ) async throws -> Message {
-        let message = Sample.outgoing(text, in: conversation.id, to: conversation.participants, state: state, at: seconds, id: id)
+        let message = Sample.outgoing(
+            text,
+            in: conversation.id,
+            to: conversation.participants,
+            state: state,
+            at: seconds,
+            id: id
+        )
         try await store.add(message)
         return message
     }
@@ -117,6 +124,14 @@ struct World {
     func addContact(_ person: PublicIdentity, named name: String) async throws {
         try await contacts.save(Contact(publicIdentity: person, profile: Profile(name: name), dateAdded: testStart))
     }
+}
+
+/// An inbox started on two conversations, as tests set it up.
+@MainActor
+struct StartedInbox {
+    let inbox: InboxModel
+    let first: Conversation
+    let second: Conversation
 }
 
 /// Waits until `condition` holds, without sleeping or polling: it reads the condition again each time an observable

@@ -23,7 +23,7 @@ struct AdapterTests {
         (.read, .read),
         (.failed(.expired), .failed),
         (.failed(.refused), .failed),
-        (.failed(.evicted), .failed),
+        (.failed(.evicted), .failed)
     ])
     func anOwnMessageShowsTheMarksOfItsState(state: DeliveryState, status: DeliveryStatus) {
         let message = Sample.outgoing("hi", in: chat.id, to: [Cast.ana], state: state, at: 0)
@@ -52,10 +52,14 @@ struct AdapterTests {
         ContactStore.Snapshot(contacts: contacts, requests: requests, blockedIDs: blocked.map(\.fingerprint))
     }
 
+    func request(from person: PublicIdentity, named name: String?) -> ContactRequest {
+        ContactRequest(direction: .incoming, publicIdentity: person, profile: Profile(name: name), date: testStart)
+    }
+
     @Test func peopleKnowContactsByTheirNicknameOrName() {
         let people = People(snapshot(contacts: [
             Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), nickname: "Mum", dateAdded: testStart),
-            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart),
+            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart)
         ]))
         #expect(people.name(of: .direct(Cast.ana.fingerprint)) == "Mum")
         #expect(people.name(of: .direct(Cast.ben.fingerprint)) == "Ben")
@@ -66,8 +70,8 @@ struct AdapterTests {
     @Test func peopleKnowTheNamesInRequestsAndWhoIsBlocked() {
         let people = People(snapshot(
             requests: [
-                ContactRequest(direction: .incoming, publicIdentity: Cast.cleo, profile: Profile(name: "Cleo"), date: testStart),
-                ContactRequest(direction: .incoming, publicIdentity: Cast.dev, date: testStart),
+                request(from: Cast.cleo, named: "Cleo"),
+                request(from: Cast.dev, named: nil)
             ],
             blocked: [Cast.eve]
         ))
@@ -81,7 +85,7 @@ struct AdapterTests {
     @Test func aContactNameWinsOverARequestName() {
         let people = People(snapshot(
             contacts: [Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart)],
-            requests: [ContactRequest(direction: .incoming, publicIdentity: Cast.ana, profile: Profile(name: "Old"), date: testStart)]
+            requests: [request(from: Cast.ana, named: "Old")]
         ))
         #expect(people.name(of: .direct(Cast.ana.fingerprint)) == "Ana")
     }
@@ -91,7 +95,7 @@ struct AdapterTests {
     var people: People {
         People(snapshot(contacts: [
             Contact(publicIdentity: Cast.ana, profile: Profile(name: "Ana"), dateAdded: testStart),
-            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart),
+            Contact(publicIdentity: Cast.ben, profile: Profile(name: "Ben"), dateAdded: testStart)
         ]))
     }
 
@@ -105,13 +109,14 @@ struct AdapterTests {
 
     @Test func someoneUnknownIsCalledByTheStartOfTheirFingerprint() {
         let stranger = Conversation(with: Cast.cleo)
-        #expect(ConversationTitle.title(of: stranger, people: people, group: nil) == Cast.cleo.fingerprint.formatted(.short))
+        let title = ConversationTitle.title(of: stranger, people: people, group: nil)
+        #expect(title == Cast.cleo.fingerprint.formatted(.short))
     }
 
     @Test func aGroupIsCalledByItsGroupNameThenItsTitleThenItsMembers() throws {
         let id = try GroupID(rawRepresentation: Data(repeating: 7, count: 32))
-        let named = GroupState(id: id, name: "Climbing", members: [], creator: Cast.me.publicIdentity.fingerprint)
-        let unnamed = GroupState(id: id, name: "", members: [], creator: Cast.me.publicIdentity.fingerprint)
+        let named = GroupState(id: id, name: "Climbing", members: [], creator: Cast.user.publicIdentity.fingerprint)
+        let unnamed = GroupState(id: id, name: "", members: [], creator: Cast.user.publicIdentity.fingerprint)
         let titled = Conversation(group: id.description, participants: [Cast.ana, Cast.ben], title: "Old title")
         let untitled = Conversation(group: id.description, participants: [Cast.ana, Cast.ben])
         #expect(ConversationTitle.title(of: titled, people: people, group: named) == "Climbing")

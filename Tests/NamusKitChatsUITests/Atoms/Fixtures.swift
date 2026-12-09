@@ -4,11 +4,10 @@ import NamusKitMessaging
 import NamusKitSync
 import NamusKitTesting
 
-/// The people the tests talk about. Their keys come from fixed seeds, so they're the same on every run. Names of
-/// people, groups and folders, and words of messages, hold "zebra", so the log tests can check none reaches a log.
+/// The people the tests talk about. Their keys come from fixed seeds, so they're the same on every run.
 enum Cast {
     /// The person using the app.
-    static let me = Identity(testSeed: "me")
+    static let user = Identity(testSeed: "me")
     static let ana = Identity(testSeed: "ana").publicIdentity
     static let ben = Identity(testSeed: "ben").publicIdentity
     static let cleo = Identity(testSeed: "cleo").publicIdentity
@@ -59,7 +58,7 @@ enum Sample {
         Message(
             id: id.flatMap(Message.ID.init(rawValue:)) ?? Message.ID(),
             conversationID: conversation,
-            author: Cast.me.publicIdentity.fingerprint,
+            author: Cast.user.publicIdentity.fingerprint,
             direction: .outgoing,
             sentDate: testStart.addingTimeInterval(seconds),
             body: Message.Body(text: isDeleted ? "" : text),

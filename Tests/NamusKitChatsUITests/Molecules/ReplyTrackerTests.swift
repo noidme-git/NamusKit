@@ -53,7 +53,7 @@ struct ReplyTrackerTests {
             Sample.incoming("new", in: chat.id, from: Cast.ana, at: 1, id: "new"),
             Sample.incoming("seen", in: chat.id, from: Cast.ana, at: 2, isRead: true),
             Sample.incoming("", in: chat.id, from: Cast.ana, at: 3, isDeleted: true),
-            Sample.outgoing("mine", in: chat.id, to: [Cast.ana], at: 4),
+            Sample.outgoing("mine", in: chat.id, to: [Cast.ana], at: 4)
         ]
         #expect(ReplyTracker.unread(in: messages).map(\.id.rawValue) == ["new"])
     }
