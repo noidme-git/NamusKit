@@ -21,8 +21,9 @@ app's own tests run fast, the same way every time, and without the network, the 
 - **A fake server.** ``StubServer`` answers requests inside the process with ``StubResponse``s, records each
   ``RecordedRequest``, and delays answers on the test's clock. ``StubServer/makeRoute()`` gives a route for an
   `APIClient`.
-- **Keys from a seed.** `Identity(testSeed:)`, `SigningKey(testSeed:)`, `PrivateAgreementKey(testSeed:)` and
-  `SecretKey(testSeed:)` give the same keys every run, so tests can name their people.
+- **Keys from a seed.** `Identity(testSeed:)`, `SigningKey(testSeed:)`, `PrivateAgreementKey(testSeed:)`,
+  `SecretKey(testSeed:)` and NamusKitNostr's `PrivateKey(testSeed:)` give the same keys every run, so tests can name
+  their people.
 - **Sample data.** ``SeededRandomNumberGenerator`` repeats its numbers and bytes for a seed, and ``SampleText`` holds
   text that breaks code assuming one byte per character, left to right.
 
@@ -37,6 +38,10 @@ Add the kit to your test target only:
 ```swift
 .testTarget(name: "MyAppTests", dependencies: ["MyApp", .product(name: "NamusKitTesting", package: "NamusKit")])
 ```
+
+The kit builds the kits it gives doubles and seed keys for: Core, Wire, Identity, API, AI and, for
+`PrivateKey(testSeed:)`, NamusKitNostr, which brings NamusKitRealtime and the secp256k1 library with it. They build
+with your test target even when its tests don't use them.
 
 ### Time a retry by hand
 

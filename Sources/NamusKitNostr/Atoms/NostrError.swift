@@ -47,7 +47,7 @@ public enum NostrError: Error, Sendable, Hashable {
     /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2.
     case unsupportedVersion
 
-    /// An encrypted payload has the wrong size or isn't base64.
+    /// An encrypted payload is too short to be one, isn't base64, or holds text that isn't UTF-8.
     case malformedPayload
 
     /// An encrypted payload didn't open: it was changed, or sealed for another conversation.
@@ -56,7 +56,8 @@ public enum NostrError: Error, Sendable, Hashable {
     /// An opened payload's padding is wrong, so it wasn't sealed by a NIP-44 implementation.
     case invalidPadding
 
-    /// Text to seal is empty or longer than 65,535 bytes of UTF-8.
+    /// Text to seal is empty or longer than the conversation key seals, or a payload holds text longer than it opens
+    /// (``ConversationKey/Limits``).
     case invalidPlaintextLength
 
     /// An event isn't of the kind its place calls for, such as a gift wrap that isn't kind 1059 or a seal that isn't

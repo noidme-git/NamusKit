@@ -18,7 +18,9 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 | Base | Core, Wire |
 
 UI depends only on Core, for its `Log`, so any app can use the look with Core alone. Testing may import any kit
-it provides doubles for, and nothing imports Testing except test targets.
+it provides doubles, seed keys or sample data for, and nothing imports Testing except test targets. A test target that
+links Testing builds those kits too: today they include Nostr, and with it Realtime and the secp256k1 library, for
+`PrivateKey(testSeed:)`.
 
 ## The kits
 

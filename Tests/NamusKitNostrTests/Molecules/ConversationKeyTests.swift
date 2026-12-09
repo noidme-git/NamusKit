@@ -79,6 +79,81 @@ struct ConversationKeyTests {
         }
     }
 
+    /// Text sealed by nostr-tools with NIP-44's six-byte length opens under the default limits, and seals to the same
+    /// payload once the sealing limit allows it.
+    @Test(arguments: NIP44ExtendedLengthVectors.longMessages)
+    func opensAndSealsTextWithTheSixByteLength(
+        vector: (
+            conversationKey: String,
+            nonce: String,
+            pattern: String,
+            repeatCount: Int,
+            plaintextSHA256: String,
+            payloadSHA256: String
+        )
+    ) throws {
+        let plaintext = String(repeating: vector.pattern, count: vector.repeatCount)
+        #expect(Hex.encode(SHA256.hash(data: Data(plaintext.utf8))) == vector.plaintextSHA256)
+        let raw = try bytes(vector.conversationKey)
+        let sealing = ConversationKey(rawRepresentation: raw, limits: .init(maximumSealedLength: 100_000))
+        let payload = try sealing.seal(plaintext, nonce: try bytes(vector.nonce))
+        #expect(Hex.encode(SHA256.hash(data: Data(payload.utf8))) == vector.payloadSHA256)
+        #expect(try ConversationKey(rawRepresentation: raw).open(payload) == plaintext)
+    }
+
+    @Test func sealsTheTwoByteLengthUpTo65535Bytes() throws {
+        let key = ConversationKey(rawRepresentation: try bytes(NIP44Vectors.messageKeysConversationKey))
+        let longest = try key.seal(String(repeating: "a", count: 65_535), nonce: Data(count: 32))
+        let opened = try #require(Data(base64Encoded: longest))
+        #expect(opened.count == 65 + 2 + 65_536)
+        #expect(throws: NostrError.invalidPlaintextLength) {
+            try key.seal(String(repeating: "a", count: 65_536))
+        }
+    }
+
+    @Test func refusesTextLongerThanItsOpeningLimit() throws {
+        let raw = try bytes(NIP44Vectors.messageKeysConversationKey)
+        let sealing = ConversationKey(rawRepresentation: raw, limits: .init(maximumSealedLength: 75_000))
+        let payload = try sealing.seal(String(repeating: "a", count: 75_000))
+
+        let atTheLimit = ConversationKey(rawRepresentation: raw, limits: .init(maximumOpenedLength: 75_000))
+        #expect(try atTheLimit.open(payload).utf8.count == 75_000)
+        // Below the limit, in the same padding step: its size passes, and its length doesn't.
+        let sameStep = ConversationKey(rawRepresentation: raw, limits: .init(maximumOpenedLength: 70_000))
+        #expect(throws: NostrError.invalidPlaintextLength) { try sameStep.open(payload) }
+        // Too large for the limit before it's decoded.
+        let twoByte = ConversationKey(rawRepresentation: raw, limits: .init(maximumOpenedLength: 65_535))
+        #expect(throws: NostrError.invalidPlaintextLength) { try twoByte.open(payload) }
+        #expect(throws: NostrError.invalidPlaintextLength) {
+            try twoByte.open(String(repeating: "A", count: 87_476))
+        }
+    }
+
+    /// Padding sealed as it is, so its MAC holds and only the length before the text is wrong.
+    @Test func refusesASixByteLengthThatTheTwoByteOneCarriesOrThatDisagreesWithThePadding() throws {
+        let key = ConversationKey(rawRepresentation: try bytes(NIP44Vectors.messageKeysConversationKey))
+        let nonce = Data(count: 32)
+        let hello = Data("hello".utf8) + Data(count: 27)
+        #expect(try key.open(key.seal(padded: Data([0, 5]) + hello, nonce: nonce)) == "hello")
+
+        let sixByteForShortText = Data([0, 0, 0, 0, 0, 5]) + hello
+        let longText = Data(repeating: 0x61, count: 65_536)
+        let longerThanItsPadding = Data([0, 0, 0, 1, 0, 1]) + longText
+        let noLength = Data([0, 0, 0, 0, 0, 0]) + hello
+        for padded in [sixByteForShortText, longerThanItsPadding, noLength] {
+            #expect(throws: NostrError.invalidPadding) { try key.open(key.seal(padded: padded, nonce: nonce)) }
+        }
+        let sixByte = Data([0, 0, 0, 1, 0, 0]) + longText
+        #expect(try key.open(key.seal(padded: sixByte, nonce: nonce)).utf8.count == 65_536)
+    }
+
+    @Test func limitsStayWithinWhatTheLengthsCarry() {
+        let limits = ConversationKey.Limits(maximumSealedLength: 0, maximumOpenedLength: .max)
+        #expect(limits.maximumSealedLength == 1)
+        #expect(limits.maximumOpenedLength == 4_294_967_295)
+        #expect(ConversationKey.Limits() == .init(maximumSealedLength: 65_535, maximumOpenedLength: 1_048_576))
+    }
+
     @Test(arguments: NIP44Vectors.invalidConversationKeys)
     func refusesKeysThatCantAgree(vector: (sec1: String, pub2: String, note: String)) {
         #expect(throws: NostrError.invalidKey, "\(vector.note)") {

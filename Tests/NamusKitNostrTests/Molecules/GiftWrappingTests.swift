@@ -73,6 +73,26 @@ struct GiftWrappingTests {
         #expect(wrap.tags == [.publicKey(bob.publicKey), expiry])
     }
 
+    /// A rumor whose seal is longer than 65,535 bytes, as clients that seal with NIP-44's six-byte length send it:
+    /// wrapping it needs a raised limit, and unwrapping it needs none.
+    @Test func aSealLongerThanTheTwoByteLengthCarriesWrapsOnceAllowedAndAlwaysUnwraps() throws {
+        let rumor = message(String(repeating: "a", count: 60_000))
+        #expect(throws: NostrError.invalidPlaintextLength) {
+            try wrapping.wrap(rumor, for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        }
+
+        let larger = GiftWrapping(limits: .init(maximumSealedLength: 200_000))
+        let wrap = try larger.wrap(rumor, for: bob.publicKey, sealedBy: alice, at: fixedNow)
+        let sealJSON = try ConversationKey(privateKey: bob, publicKey: wrap.author).open(wrap.content)
+        #expect(sealJSON.utf8.count > 65_535)
+        #expect(try wrapping.unwrap(wrap, with: bob) == rumor)
+
+        let twoByteOnly = GiftWrapping(limits: .init(maximumOpenedLength: 65_535))
+        #expect(throws: NostrError.invalidPlaintextLength) {
+            try twoByteOnly.unwrap(wrap, with: bob)
+        }
+    }
+
     @Test func anotherKeyCantUnwrapIt() throws {
         let wrap = try wrapping.wrap(message(), for: bob.publicKey, sealedBy: alice, at: fixedNow)
         #expect(throws: NostrError.authenticationFailed) {

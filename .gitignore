@@ -8,3 +8,4 @@ xcuserdata/
 DerivedData/
 *.xcuserstate
 .netrc
+/Tools/nostr-conformance/node_modules/
