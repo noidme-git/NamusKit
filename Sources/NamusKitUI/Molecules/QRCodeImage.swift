@@ -2,11 +2,6 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 import NamusKitCore
 import SwiftUI
-#if os(macOS)
-import AppKit
-#else
-import UIKit
-#endif
 
 /// A QR code of a string the app gives, crisp at any size, with dark modules on a light tile in every theme and
 /// appearance, so a camera can read it in the dark too.
@@ -26,10 +21,13 @@ import UIKit
 /// - VoiceOver reads the app's label as an image, such as "Your code", and "Couldn't load" after it when the string is
 ///   too long. It never reads what the code holds, but offers it as an action, "Copy", which VoiceOver, Voice Control
 ///   and Full Keyboard Access list: it puts the string on the pasteboard, so someone who can't see the code can paste
-///   it into a message instead.
+///   it into a message instead. The string stays on this device, never on the person's others through Universal
+///   Clipboard, and on iOS it leaves the pasteboard after ``QRCodeCopy/lifetime``.
 ///
 /// A code is only for a camera, so give people who can't use one the same string another way on the screen: as text,
-/// such as ``CodeGroupsText`` for a pairing code, or a `ShareLink` of a link.
+/// such as ``CodeGroupsText`` for a pairing code, or a `ShareLink` of a link. For a code that holds something people
+/// shouldn't paste around, such as a pairing token, turn the Copy action off with `.qrCodeCopyable(false)`, and show
+/// what it holds as text where people can read it out instead.
 ///
 /// Don't put a secret in a code people show in public. It writes to the log under "ui.qr-code": at debug when it's
 /// drawn, a warning when the string is too long and an error when drawing fails, each once for each string, and at
@@ -82,18 +80,16 @@ public struct QRCodeImage: View {
     }
 
     @State private var drawing: QRCodeDrawing?
+    @Environment(\.qrCodeCopyable) private var isCopyable
+    @Environment(\.pasteboard) private var pasteboard
     @EnvironmentLog private var log
 
     /// The code.
     public var body: some View {
         let outcome = drawing?.payload == payload ? drawing?.outcome : nil
         QRCodeTile(outcome: outcome)
-            .viewAccessibility(Self.accessibility(label: label, outcome: outcome)) { (action: QRCodeAction) in
-                switch action {
-                case .copy:
-                    QRCodeEvents(log: log).copied()
-                    SystemPasteboard.copy(payload)
-                }
+            .viewAccessibility(Self.accessibility(label: label, outcome: outcome, isCopyable: isCopyable)) {
+                Self.perform($0, payload: payload, pasteboard: pasteboard, events: QRCodeEvents(log: log))
             }
             .task(id: payload) {
                 await QRCodeDrawer(log: log).draw(payload, into: $drawing)
@@ -101,15 +97,26 @@ public struct QRCodeImage: View {
     }
 
     /// What VoiceOver reads: the app's label, as an image, and "Couldn't load" after it when the code can't be drawn;
-    /// and the action that copies what the code holds, for someone who can't scan it.
-    static func accessibility(label: Text, outcome: QRCodeOutcome?) -> ViewAccessibility {
+    /// and, where it `isCopyable`, the action that copies what the code holds, for someone who can't scan it.
+    static func accessibility(label: Text, outcome: QRCodeOutcome?, isCopyable: Bool) -> ViewAccessibility {
         let failed: ViewAccessibility.Words? = switch outcome {
         case .tooLong?, .failed?: ImagePlaceholder.Reason.failed.spokenState
         case .modules?, nil: nil
         }
         var accessibility = ViewAccessibility.reading(.given(label), value: failed, traits: .isImage)
-        accessibility.actions = [.init(.kit(copy), runs: QRCodeAction.copy)]
+        accessibility.actions = isCopyable ? [.init(.kit(copy), runs: QRCodeAction.copy)] : []
         return accessibility
+    }
+
+    /// Does what `action` asks of the code holding `payload`: copying puts it on `pasteboard`, and writes to `events`
+    /// that someone copied the code.
+    @MainActor
+    static func perform(_ action: QRCodeAction, payload: String, pasteboard: Pasteboard, events: QRCodeEvents) {
+        switch action {
+        case .copy:
+            events.copied()
+            pasteboard.copy(payload)
+        }
     }
 
     /// The name of the action that copies what the code holds.
@@ -129,20 +136,6 @@ public struct QRCodeImage: View {
 enum QRCodeAction: Hashable, Sendable {
     /// Puts what the code holds on the pasteboard.
     case copy
-}
-
-/// The system's pasteboard, which a code's Copy action puts its string on.
-enum SystemPasteboard {
-    /// Puts `string` on the system's general pasteboard, in place of what was there.
-    @MainActor
-    static func copy(_ string: String) {
-        #if os(macOS)
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
-        #else
-        UIPasteboard.general.string = string
-        #endif
-    }
 }
 
 /// A code's tile: its modules on the light tile, a placeholder when it can't be drawn, or the bare tile while it's
