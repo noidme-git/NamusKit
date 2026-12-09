@@ -5,9 +5,13 @@ import Synchronization
 /// One transcode: a reader taking the source's frames and sound apart, and a writer putting them together again, each
 /// track pumped on its own queue as the writer asks for more.
 ///
-/// The reader and writer aren't thread-safe. Each track's output and input are touched only on that track's queue,
-/// and the reader and writer are started before the pumping and finished or cancelled only after every queue has
-/// drained, which is what makes the type safe to share.
+/// The reader and writer aren't thread-safe: cancelling the reader while a track reads from it frees what the read is
+/// waiting on. Each track's output and input are touched only on that track's queue, and the reader and writer are
+/// started before the pumping and finished or cancelled only once every track has finished on its own queue. A
+/// cancellation or a failure doesn't touch them: it asks each track to finish, which is what makes the type safe to
+/// share. The order is AVFoundation's contract, not caution: `AVAssetReader.cancelReading()` must not be called
+/// concurrently with `AVAssetReaderOutput.copyNextSampleBuffer()`, and `AVAssetWriterInput.markAsFinished()`, called
+/// on the queue the input's request block runs on, stops every further call of that block.
 final class TranscodeSession: @unchecked Sendable {
     private let reader: AVAssetReader
     private let writer: AVAssetWriter
@@ -142,11 +146,14 @@ final class TranscodeSession: @unchecked Sendable {
             throw Self.failure(of: writer)
         }
         writer.startSession(atSourceTime: .zero)
+        let tracks = PumpCompletion(trackCount: pairs.count)
         await withTaskCancellationHandler {
-            await pumpAll()
+            await pumpAll(tracks)
         } onCancel: {
-            reader.cancelReading()
+            stop(tracks)
         }
+        precondition(tracks.allFinished, "the reader and writer are touched only once every track has finished")
+        // Every track has finished on its own queue, so nothing else touches the reader or the writer from here.
         guard !Task.isCancelled, reader.status == .completed, writer.status == .writing else {
             let failure: MediaError = Task.isCancelled ? .cancelled : Self.failure(of: writer)
             reader.cancelReading()
@@ -157,56 +164,72 @@ final class TranscodeSession: @unchecked Sendable {
         guard writer.status == .completed else { throw Self.failure(of: writer) }
     }
 
-    /// Pumps every track on its own queue, and returns when all have finished or one has failed, with every queue
-    /// drained.
-    private func pumpAll() async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let completion = PumpCompletion(trackCount: pairs.count, continuation: continuation)
-            for index in pairs.indices {
+    /// Pumps every track on its own queue, and returns once each has finished there.
+    private func pumpAll(_ tracks: PumpCompletion) async {
+        for index in pairs.indices {
+            // Asked on the track's queue, so a track a cancellation has already finished is left alone.
+            queues[index].async { [self] in
+                guard !tracks.hasFinished(index) else { return }
                 pairs[index].input.requestMediaDataWhenReady(on: queues[index]) { [self] in
-                    guard !completion.isStopped else {
-                        pairs[index].input.markAsFinished()
-                        return
-                    }
-                    switch pump(index) {
-                    case .waiting: break
-                    case .finished: completion.finishOne()
-                    case .failed: completion.stop()
-                    }
+                    turn(index, tracks)
                 }
             }
         }
-        // A track still inside its block when another failed finishes it before the writer is touched again.
-        for queue in queues {
-            await withCheckedContinuation { (drained: CheckedContinuation<Void, Never>) in
-                queue.async { drained.resume() }
-            }
+        await tracks.wait()
+    }
+
+    /// Stops the pumping: every track finishes at its next turn on its own queue, without waiting for the writer to
+    /// ask it for more, as a writer that has failed may never ask again.
+    private func stop(_ tracks: PumpCompletion) {
+        tracks.stop()
+        for index in pairs.indices {
+            queues[index].async { [self] in finish(index, tracks) }
         }
+    }
+
+    /// One turn of track `index`, on its queue: moves its samples while the writer takes them, and finishes it at its
+    /// end, once the pumping stops, or when the writer refuses a sample, which stops the other tracks too.
+    private func turn(_ index: Int, _ tracks: PumpCompletion) {
+        guard !tracks.hasFinished(index) else { return }
+        switch pump(index, tracks) {
+        case .waiting:
+            break
+        case .finished:
+            finish(index, tracks)
+        case .failed:
+            finish(index, tracks)
+            stop(tracks)
+        }
+    }
+
+    /// Marks track `index`'s input finished, unless the track has finished already. Called only on the track's own
+    /// queue, so the input is marked before the last track's finish lets the reader and writer be touched again.
+    private func finish(_ index: Int, _ tracks: PumpCompletion) {
+        dispatchPrecondition(condition: .onQueue(queues[index]))
+        guard !tracks.hasFinished(index) else { return }
+        pairs[index].input.markAsFinished()
+        tracks.finish(index)
     }
 
     /// How a track's pumping stands after one turn.
     private enum PumpState {
         /// The writer took all it can for now, and asks again when it's ready.
         case waiting
-        /// The track has ended or been cancelled.
+        /// The track has ended, or the pumping is stopping.
         case finished
         /// The writer refused a sample, so the transcode can't go on.
         case failed
     }
 
-    /// Moves samples of track `index` from the reader to the writer while the writer takes them.
-    private func pump(_ index: Int) -> PumpState {
+    /// Moves samples of track `index` from the reader to the writer while the writer takes them and the pumping isn't
+    /// stopping.
+    private func pump(_ index: Int, _ tracks: PumpCompletion) -> PumpState {
         let (output, input) = pairs[index]
         while input.isReadyForMoreMediaData {
-            guard reader.status == .reading, let sample = output.copyNextSampleBuffer() else {
-                input.markAsFinished()
+            guard !tracks.isStopping, reader.status == .reading, let sample = output.copyNextSampleBuffer() else {
                 return .finished
             }
-            guard input.append(sample) else {
-                reader.cancelReading()
-                input.markAsFinished()
-                return .failed
-            }
+            guard input.append(sample) else { return .failed }
             if index == 0, duration > 0 {
                 reporter.report(CMSampleBufferGetPresentationTimeStamp(sample).seconds / duration)
             }
@@ -252,44 +275,78 @@ extension VideoCodec {
     }
 }
 
-/// Ends a transcode's pumping exactly once: when every track has finished, or as soon as one fails, so a writer that
-/// stops asking a track for more after another's failure can't leave the transcode waiting for ever.
+/// The tracks of one transcode as each finishes, and the wait for the last.
+///
+/// Each track finishes once: at its end, when the writer refuses one of its samples, or when the pumping stops. The
+/// wait ends only when every track has finished, never at the stop itself, because a track still reading when the
+/// reader is cancelled reads freed memory.
 final class PumpCompletion: Sendable {
     private struct State {
-        var remaining: Int
-        var continuation: CheckedContinuation<Void, Never>?
+        var finished: [Bool]
+        var isStopping = false
+        var waiter: CheckedContinuation<Void, Never>?
+
+        var allFinished: Bool {
+            !finished.contains(false)
+        }
     }
 
     private let state: Mutex<State>
 
-    /// A completion for `trackCount` tracks that resumes `continuation` once.
-    init(trackCount: Int, continuation: CheckedContinuation<Void, Never>) {
-        state = Mutex(State(remaining: trackCount, continuation: trackCount > 0 ? continuation : nil))
-        if trackCount <= 0 { continuation.resume() }
+    /// The completion of `trackCount` tracks, none finished yet.
+    init(trackCount: Int) {
+        state = Mutex(State(finished: Array(repeating: false, count: max(0, trackCount))))
     }
 
-    /// Whether the pumping has ended, by every track finishing or one failing.
-    var isStopped: Bool {
-        state.withLock { $0.continuation == nil }
+    /// Whether the pumping is stopping: each track that hasn't finished finishes at its next turn.
+    var isStopping: Bool {
+        state.withLock { $0.isStopping }
     }
 
-    /// Marks one more track finished, ending the pumping after the last.
-    func finishOne() {
-        let continuation = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            state.remaining -= 1
-            guard state.remaining <= 0 else { return nil }
-            defer { state.continuation = nil }
-            return state.continuation
+    /// Whether track `track` has finished.
+    func hasFinished(_ track: Int) -> Bool {
+        state.withLock { $0.finished[track] }
+    }
+
+    /// Whether every track has finished.
+    var allFinished: Bool {
+        state.withLock { $0.allFinished }
+    }
+
+    /// Whether a wait is under way: it has started and not yet ended.
+    var isWaiting: Bool {
+        state.withLock { $0.waiter != nil }
+    }
+
+    /// Marks track `track` finished, ending the wait after the last; a track already finished stays as it was.
+    func finish(_ track: Int) {
+        let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
+            state.finished[track] = true
+            guard state.allFinished else { return nil }
+            defer { state.waiter = nil }
+            return state.waiter
         }
-        continuation?.resume()
+        waiter?.resume()
     }
 
-    /// Ends the pumping now, whatever the other tracks are doing.
+    /// Asks every track to finish at its next turn. The wait still ends only once each has.
     func stop() {
-        let continuation = state.withLock { state -> CheckedContinuation<Void, Never>? in
-            defer { state.continuation = nil }
-            return state.continuation
+        state.withLock { $0.isStopping = true }
+    }
+
+    /// Returns once every track has finished; at once when they all have. One wait at a time: a second while the
+    /// first is under way traps, rather than leaving the first waiting for ever.
+    func wait() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let isDone = state.withLock { state in
+                guard !state.allFinished else { return true }
+                precondition(state.waiter == nil, "one wait at a time")
+                state.waiter = continuation
+                return false
+            }
+            if isDone {
+                continuation.resume()
+            }
         }
-        continuation?.resume()
     }
 }

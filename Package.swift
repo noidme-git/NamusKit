@@ -76,7 +76,7 @@ let package = Package(
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"], resources: [.process("Resources")]),
         .target(name: "NamusKitCallsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts"]),
         .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"], resources: [.process("Resources")]),
-        .target(name: "NamusKitMediaUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia"]),
+        .target(name: "NamusKitMediaUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMedia"], resources: [.process("Resources")]),
         // Network: Tor and WebRTC seams (binaries are optional, separate products later)
         .target(name: "NamusKitTor", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitRTC", dependencies: ["NamusKitCore", "NamusKitCalls"]),

@@ -172,6 +172,14 @@ Kits ready on `main`:
   the Contacts kit's store changes. Someone new whose name looks like a contact's, or a contact whose keys changed,
   carries a safety notice until the person compares safety numbers again; requests and acceptances go out through a
   delivery the app provides; and the log carries people and invites only redacted, never a name, a link or a search.
+- **NamusKitMediaUI** (Screens): the models behind the screens that show photos and videos, drawing nothing
+  themselves: a full-screen viewer, a gallery grid and a picker. It turns the app's media into items and those into
+  NamusKitUI's media values (an image reference, the kind of content with a clip's length, a download's progress, the
+  reason a picture isn't showing), groups a gallery by day, month or year, decides which media downloads without being
+  asked from what the network costs, pages a viewer through its items while carrying out downloads, saving, sharing and
+  removing through a media service the app provides, keeping the person's place as items change, and keeps a picker's
+  selection in order within the app's limits. Editing, cameras and playback stay in the app, and the log carries media
+  only redacted.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

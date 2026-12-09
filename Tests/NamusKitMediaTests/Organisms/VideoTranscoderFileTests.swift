@@ -32,6 +32,36 @@ struct VideoTranscoderFileTests {
         #expect(leftovers == ["source.mp4"])
     }
 
+    @Test(
+        "Cancelling a video with sound at its first progress waits for both tracks and leaves no file",
+        .timeLimit(.minutes(1))
+    )
+    func cancelsWithSound() async throws {
+        let directory = try TemporaryDirectory()
+        let picture = directory.file("picture.mp4")
+        let sound = directory.file("sound.wav")
+        let source = directory.file("source.mp4")
+        let destination = directory.file("out.mp4")
+        try await Fixtures.writeVideo(to: picture, width: 64, height: 48, frameCount: 900)
+        try Fixtures.writeAudio(to: sound, frameCount: 480_000, sample: Fixtures.tone(amplitude: 0.5))
+        try await Fixtures.combine(video: picture, audio: sound, to: source)
+        try FileManager.default.removeItem(at: picture)
+        try FileManager.default.removeItem(at: sound)
+        #expect(try await VideoDetails(contentsOf: source).hasAudio, "the transcode pumps two tracks")
+
+        // A stopped track must leave its sibling free to finish on its own queue: if one were left blocked, or the
+        // reader cancelled while it reads, this would hang to the time limit or crash.
+        let operation = transcoder.transcode(source, to: destination)
+        for await _ in operation.progress {
+            operation.cancel()
+        }
+        await #expect(throws: MediaError.cancelled) {
+            try await operation.output
+        }
+        let leftovers = try Self.leftovers(in: directory)
+        #expect(leftovers == ["source.mp4"])
+    }
+
     @Test("A video can't be written over itself, so the original stays")
     func refusesSameFile() async throws {
         let directory = try TemporaryDirectory()

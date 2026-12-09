@@ -3,29 +3,41 @@ import CoreGraphics
 import Testing
 @testable import NamusKitMedia
 
-@Suite("Transcode internals")
+@Suite("Transcode internals", .timeLimit(.minutes(1)))
 struct TranscodeInternalsTests {
     @Test("The pumping ends once every track finishes")
     func completesWhenAllFinish() async {
-        await withCheckedContinuation { continuation in
-            let completion = PumpCompletion(trackCount: 2, continuation: continuation)
-            completion.finishOne()
-            #expect(!completion.isStopped)
-            completion.finishOne()
-            #expect(completion.isStopped)
-        }
+        let completion = PumpCompletion(trackCount: 2)
+        completion.finish(1)
+        #expect(!completion.hasFinished(0))
+        #expect(completion.hasFinished(1))
+        let waiting = Task { await completion.wait() }
+        await waitUntil { completion.isWaiting }
+        completion.finish(0)
+        #expect(!completion.isWaiting, "the wait ended with the last track")
+        #expect(completion.allFinished)
+        await waiting.value
+        await completion.wait()
+        #expect(!completion.isWaiting, "a wait after every track has finished returns at once")
     }
 
-    @Test("One track failing ends the pumping at once, and later calls do nothing")
-    func stopsOnFailure() async {
-        await withCheckedContinuation { continuation in
-            let completion = PumpCompletion(trackCount: 2, continuation: continuation)
-            // The other track is never asked for more, so it never finishes.
-            completion.stop()
-            #expect(completion.isStopped)
-            completion.finishOne()
-            completion.stop()
-        }
+    @Test("Stopping asks every track to finish, and the wait still ends only once each has")
+    func stopWaitsForEveryTrack() async {
+        let completion = PumpCompletion(trackCount: 2)
+        let waiting = Task { await completion.wait() }
+        await waitUntil { completion.isWaiting }
+        completion.stop()
+        #expect(completion.isStopping)
+        #expect(completion.isWaiting, "a stop doesn't end the wait")
+        #expect(!completion.hasFinished(0))
+        completion.finish(0)
+        completion.finish(0)
+        #expect(completion.isWaiting, "a track still reading keeps the reader from being cancelled")
+        #expect(!completion.hasFinished(1))
+        completion.finish(1)
+        #expect(!completion.isWaiting, "the wait ended with the last track")
+        await waiting.value
+        #expect(completion.allFinished)
     }
 
     @Test("AAC bit rates snap to the nearest the encoder lists, the lower on a tie")

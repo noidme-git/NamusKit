@@ -23,6 +23,18 @@ struct HeartbeatTests {
         await waitUntil { socket.pingCount == pings + 1 }
     }
 
+    /// Answers the ping waiting for its pong, and returns once the heartbeat has taken the pong: its wait for the pong
+    /// is over, and it waits for the next ping. Until then, moving the clock could end the wait for the pong first,
+    /// however soon the pong came, and count the answered ping as missed.
+    private func answerPing(_ harness: Harness, on socket: ScriptedSocket) async {
+        // The ping's deadline is the only wait, so the next one to start is the heartbeat's, after the pong.
+        await harness.clock.waitForSleepers(1)
+        let sleeps = harness.clock.startedSleepCount
+        socket.setAnswersPings(true)
+        socket.setAnswersPings(false)
+        await waitUntil { harness.clock.startedSleepCount > sleeps }
+    }
+
     @Test func anOpenConnectionPingsEveryInterval() async throws {
         let harness = Harness(configuration: Self.pinging)
         let socket = try await harness.open()
@@ -61,10 +73,9 @@ struct HeartbeatTests {
         let socket = try await harness.open()
         socket.setAnswersPings(false)
         await nextPing(harness, on: socket)
-        // The first ping is missed at 20 seconds, and the second goes at once.
+        // The first ping is missed at 20 seconds, and the second goes at once; its pong comes before it's missed.
         await nextPing(harness, on: socket)
-        socket.setAnswersPings(true)
-        socket.setAnswersPings(false)
+        await answerPing(harness, on: socket)
 
         await nextPing(harness, on: socket)
         // The third is missed at 40 seconds: one miss since an answer, under the limit of two.
