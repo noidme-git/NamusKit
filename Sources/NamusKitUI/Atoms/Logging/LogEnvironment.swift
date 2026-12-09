@@ -116,6 +116,12 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case countdown
     /// ``VerificationBadge``: a tap to explain what was checked.
     case verificationBadge = "verification-badge"
+    /// `concealed(_:label:)`: content hidden and shown.
+    case concealed
+    /// ``SymbolToggleStyle``: a symbol turned on or off.
+    case symbolToggle = "symbol-toggle"
+    /// ``Swatch``: a pattern's image loaded, failed, or with no loader to load it.
+    case swatch
     /// ``QRCodeImage``: how drawing a code went.
     case qrCode = "qr-code"
 

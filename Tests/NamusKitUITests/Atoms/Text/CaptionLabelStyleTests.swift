@@ -16,13 +16,13 @@ struct CaptionLabelStyleTests {
 
     @Test("The words and icon read as text on every surface, and the quieter caption on both bubbles too",
           arguments: ThemeFamily.allCases)
-    func contrast(family: ThemeFamily) {
+    func contrast(family: ThemeFamily) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for appearance in Appearance.allCases {
             let palette = theme.palette(for: appearance)
             let increased = appearance.isIncreasedContrast || family == .highContrast
             let needed: ContrastRequirement = increased ? .enhancedText : .text
-            let quiet = CaptionLabelStyle.look(tone: nil).color(in: palette)
+            let quiet = try #require(CaptionLabelStyle.look(tone: nil).color(in: palette))
             let bubbles = BubbleSurfaceTests.bubbles.flatMap {
                 BubbleSurfaceTests.backgrounds($0, theme: theme, appearance: appearance)
             }
@@ -30,7 +30,7 @@ struct CaptionLabelStyleTests {
                 #expect(needed.isMet(by: quiet.contrastRatio(with: background)), "\(family), \(appearance)")
             }
             for tone in Tone.allCases {
-                let toned = CaptionLabelStyle.look(tone: tone).color(in: palette)
+                let toned = try #require(CaptionLabelStyle.look(tone: tone).color(in: palette))
                 for background in PersonColor.neutralSurfaces(of: palette) + [palette[tone].surface] {
                     let ratio = toned.contrastRatio(with: background)
                     #expect(needed.isMet(by: ratio), "\(family), \(tone), \(appearance)")

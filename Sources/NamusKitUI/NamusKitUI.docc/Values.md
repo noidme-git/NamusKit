@@ -26,9 +26,14 @@ currency code is, so the views can follow that country's conventions.
 Values shown in lists or acted on are `Identifiable` by an identifier the app chooses, which the kit's logs write only
 redacted, so a list never keys its rows by position: a profile's ``ProfileSummary/Photo`` keeps its identifier whether
 it's visible or concealed, and a ``VerificationKind`` is identified by a fixed identifier for the kit's own kinds and
-by the app's for its custom ones. Words shown together in one place, such as a profile's tags or a delivery's notes,
-are arrays of `Text` in the order they're shown, and a short highlight on a card, a product's "Bestseller" or a
-profile's "Liked you", is one ``Highlight`` for both.
+by the app's for its custom ones. A ``ReactionSummary`` is the one value keyed by what it shows, its emoji or its
+symbol's name, so an item's reactions each show a different one; the logs never write it.
+
+Words shown together in one place, such as a profile's tags or a delivery's notes, are arrays of `Text` in the order
+they're shown, and a short highlight on a card, a product's "Bestseller" or a profile's "Liked you", is one
+``Highlight`` for both. NamusKitSearch's `HighlightedText.highlights` share only the word: they're the parts of a text
+that matched a search, as ranges, and have nothing to do with a ``Highlight``. A value for search results takes those
+ranges under another name.
 
 ### Conversations and calls
 

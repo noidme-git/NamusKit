@@ -17,7 +17,7 @@ struct TextLookTests {
         #expect(TextLook(.body, usesMonospacedDigits: true).font(in: typography) == digits)
     }
 
-    @Test("A look's colour is one of the palette's text colours", arguments: Appearance.allCases)
+    @Test("A look's colour is one of the palette's text colours, or none of its own", arguments: Appearance.allCases)
     func colour(appearance: Appearance) {
         let palette = Theme.glass.palette(for: appearance)
         #expect(TextLook(.body).color(in: palette) == palette.primaryText)
@@ -25,5 +25,6 @@ struct TextLookTests {
         for tone in Tone.allCases {
             #expect(TextLook(.body, coloring: .tone(tone)).color(in: palette) == palette[tone].text, "\(tone)")
         }
+        #expect(TextLook(.body, coloring: .inherited).color(in: palette) == nil)
     }
 }

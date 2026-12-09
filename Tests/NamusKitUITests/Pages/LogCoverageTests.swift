@@ -76,6 +76,7 @@ struct LogCoverageTests {
         }
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
     static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
@@ -89,9 +90,13 @@ struct LogCoverageTests {
         case .gallery: driveGallery(log)
         case .countdown: driveCountdown(log)
         case .verificationBadge: driveVerificationBadge(log)
+        case .concealed: driveConcealed(log)
+        case .symbolToggle: driveSymbolToggle(log)
+        case .swatch: driveSwatch(log)
         case .qrCode: driveQRCode(log)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     private static func driveTheme(_ log: Log) -> [Written] {
         func themed(_ theme: Theme) -> some View {
@@ -114,7 +119,7 @@ struct LogCoverageTests {
         let stage = Stage(chip(isOn: false))
         stage.show(chip(isOn: true))
         stage.show(chip(isOn: false))
-        ChipToggle.toggle(.constant(false), events: ChipToggleEvents(log: log))
+        ToggleEvents(log: log, component: .chip).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
@@ -251,16 +256,15 @@ extension LogCoverageTests {
         case imagePlaceholder
         case skeleton
         case cardSurfaceButtonStyle
-        case bubbleShape
-        case deliveryMark
-        case durationText
-        case waveformBars
-        case typingDots
-        case captionLabelStyle
-        case distanceText
-        case codeGroupsText
-        case watermark
-        case personColor
+        case legibilityScrim
+        case flowStack
+        case sliderThumb
+        case sliderTrack
+        case capacityGauge
+        case ringGauge
+        case digitBox
+        case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
+        case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
 
         /// Why it writes nothing.
         var reason: String {
@@ -324,26 +328,23 @@ extension LogCoverageTests {
                     + "loads."
             case .cardSurfaceButtonStyle:
                 "CardSurfaceButtonStyle only draws a card that's a button; the card's action writes what it does."
-            case .bubbleShape:
-                "BubbleShape only outlines a bubble; the bubble that holds it writes what people do with it."
-            case .deliveryMark:
-                "DeliveryMark only draws the status it's given; the code that delivers messages logs their delivery."
-            case .durationText:
-                "DurationText only formats a length or counts a time; a length is never logged."
-            case .waveformBars:
-                "WaveformBars only draws the levels and progress it's given; the player writes playback."
-            case .typingDots:
-                "TypingDots only animates; the view around it says, and the app logs, who is typing."
-            case .captionLabelStyle:
-                "CaptionLabelStyle only draws a label's icon and words; the app's words are never logged."
-            case .distanceText:
-                "DistanceText only words the distance it's given; a distance is never logged."
-            case .codeGroupsText:
-                "CodeGroupsText only lays out the code it's given; a code is never logged."
-            case .watermark:
-                "watermark(_:) only draws the mark it's given; its text is never logged."
-            case .personColor:
-                "A person's colour is a value the theme works out; the view that draws a name writes nothing for it."
+            case .legibilityScrim:
+                "legibilityScrim(edge:) only draws a gradient behind words; nothing in it changes or can be tapped."
+            case .flowStack:
+                "FlowStack only lays out the views it's given; they write what happens to them."
+            case .sliderThumb:
+                "SliderThumb only draws the knob; the slider that handles the drag writes what people do."
+            case .sliderTrack:
+                "SliderTrack only draws the share it's given; the slider or gauge around it writes the change."
+            case .capacityGauge:
+                "CapacityGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
+            case .ringGauge:
+                "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
+            case .digitBox:
+                "DigitBox only draws one character of a code; the code field writes its state once, never the code."
+            case .bubbleShape, .deliveryMark, .durationText, .waveformBars, .typingDots, .captionLabelStyle,
+                 .distanceText, .codeGroupsText, .watermark, .personColor:
+                conversationReason
             }
         }
     }
@@ -355,6 +356,7 @@ extension LogCoverageTests {
         case .base(let sample): baseDuty(of: sample)
         case .text(let sample): textDuty(of: sample)
         case .mark(let sample): markDuty(of: sample)
+        case .control(let sample): controlDuty(of: sample)
         case .conversation(let sample): conversationDuty(of: sample)
         }
     }

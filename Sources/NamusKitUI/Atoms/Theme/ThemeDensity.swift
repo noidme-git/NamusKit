@@ -64,6 +64,34 @@ extension Theme {
             return Spacing.onGrid(regular * scale)
         }
 
+        /// The side of a small control of `size` that people pick or drag, such as a swatch or a slider's thumb, before
+        /// Dynamic Type, on the 2-point grid: 28 points at the regular size and density, as the system slider's thumb.
+        func controlSide(_ size: ControlSize) -> CGFloat {
+            let regular: CGFloat = switch size {
+            case .mini: 20
+            case .small: 24
+            case .regular: 28
+            case .large: 34
+            case .extraLarge: 40
+            @unknown default: 28
+            }
+            return Spacing.onGrid(regular * scale)
+        }
+
+        /// The diameter of a gauge of `size` drawn as a ring, before Dynamic Type, on the 2-point grid: 52 points at
+        /// the regular size and density.
+        func gaugeDiameter(_ size: ControlSize) -> CGFloat {
+            let regular: CGFloat = switch size {
+            case .mini: 32
+            case .small: 40
+            case .regular: 52
+            case .large: 64
+            case .extraLarge: 80
+            @unknown default: 52
+            }
+            return Spacing.onGrid(regular * scale)
+        }
+
         /// This density with `settings`: at accessibility text sizes, compact turns regular.
         func resolved(for settings: AccessibilityPreferences) -> Density {
             settings.usesAccessibilityTextSize && self == .compact ? .regular : self

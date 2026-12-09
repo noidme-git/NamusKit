@@ -52,15 +52,19 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
 | `ui.countdown` | ``CountdownText`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended` |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
+| `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
+| `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
+| `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`; never the image's reference |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`; once for each string, never the string or its length |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
 roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
-(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`). The app, or the view that owns the action, writes the
-change. None of them writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was
-typed.
+(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
+(`legibilityScrim(edge:)`, ``FlowStack``, ``SliderThumb``, ``SliderTrack``, ``CapacityGaugeStyle``,
+``RingGaugeStyle`` and ``DigitBox``). The app, or the view that owns the action, writes the change. None of them
+writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was typed.
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.
@@ -70,10 +74,10 @@ None of them writes a length, a distance, a code or a watermark's text.
 
 | Level | What the kit writes |
 |---|---|
-| debug | Changes of state: a chip's value, a field's focus, a field valid again, a countdown's phase, a code drawn |
+| debug | Changes of state: a chip's value, a field's focus, a field valid again, a countdown's phase, content hidden or shown, an image loaded, a QR code drawn |
 | info | What people do: a tap, a toggle, closing a banner, asking what a verification badge means |
-| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed |
-| warning | Problems the view recovers from: a field that's invalid, a string too long for a QR code |
+| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed; a fallback used, such as no image loader |
+| warning | Problems the view recovers from: a field that's invalid, an image that didn't load, a string too long for a QR code |
 | error | Failures: an action the app gave a view that failed, or a QR code Core Image couldn't draw |
 
 ### What entries never carry

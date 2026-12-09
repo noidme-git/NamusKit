@@ -24,6 +24,16 @@ struct SurfaceLookTests {
     /// Opaque content colours must read on what the surface fills with; on a clear surface, on every neutral
     /// background. Glass is measured by its own tests; system materials and regular glass keep the content's own
     /// colour.
+    /// The swatch read the glass colours' own constant for this, so two owners defined how disabled content fades.
+    @Test("Disabled content keeping its own colours fades to half, wherever it's drawn; other content doesn't fade")
+    func disabledOpacity() {
+        #expect(SurfaceContent.disabled.opacity == 0.5)
+        #expect(SurfaceContent.standard.opacity == 1)
+        #expect(SurfaceContent.destructive.opacity == 1)
+        let disabled = SurfaceRequest(role: .floatingControl, content: .disabled)
+        #expect(SurfaceLook(disabled, in: .glass, appearance: .light).foreground == .own(opacity: 0.5))
+    }
+
     @Test("Content reads on every surface of every family, in every appearance", arguments: ThemeFamily.allCases)
     func contentReads(family: ThemeFamily) {
         for brand in [Brand.standard, Brand(accent: 0xFFD60A, tintsSurfaces: true)] {

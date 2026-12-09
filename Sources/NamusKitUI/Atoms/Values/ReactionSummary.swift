@@ -15,7 +15,8 @@ public struct ReactionSummary: Sendable, Equatable, Identifiable {
     public enum Content: Sendable, Equatable {
         /// An emoji, drawn as it is; VoiceOver reads its name.
         case emoji(String)
-        /// An SF Symbol, with the words VoiceOver reads for it.
+        /// An SF Symbol, with the words VoiceOver reads for it. The symbol's name identifies the reaction, so an item's
+        /// reactions each use a different symbol: give one symbol one meaning, not "Like" and "Love" on the same heart.
         case symbol(systemImage: String, title: Text)
     }
 
@@ -26,8 +27,9 @@ public struct ReactionSummary: Sendable, Equatable, Identifiable {
     /// Whether the person viewing is one of them.
     public var includesYou: Bool
 
-    /// The reaction's identifier among an item's reactions: its emoji, or its symbol's name. The kit's logs never
-    /// write it.
+    /// The reaction's identifier among an item's reactions: its emoji, or its symbol's name, so no two of an item's
+    /// reactions show the same one. Unlike other values' identifiers, it isn't the app's to choose, and the kit's logs
+    /// never write it.
     public var id: String {
         switch content {
         case .emoji(let emoji): emoji

@@ -21,11 +21,11 @@ struct ReactionSummaryTests {
         #expect(ReactionSummary(.emoji("🎉"), count: count, includesYou: includesYou).shownCount == shown)
     }
 
-    @Test("A symbol whose words change has changed")
+    @Test("A symbol's name identifies its reaction, so a symbol whose words change is the same reaction, changed")
     func symbolWords() {
         let like = ReactionSummary(.symbol(systemImage: "heart.fill", title: Text("Like")), count: 1)
-        let love = ReactionSummary(.symbol(systemImage: "heart.fill", title: Text("Love")), count: 1)
-        #expect(like != love)
-        #expect(like.id == love.id)
+        let relabelled = ReactionSummary(.symbol(systemImage: "heart.fill", title: Text("Love")), count: 1)
+        #expect(like != relabelled)
+        #expect(like.id == relabelled.id)
     }
 }

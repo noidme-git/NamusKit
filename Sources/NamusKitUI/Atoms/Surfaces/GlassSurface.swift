@@ -132,10 +132,6 @@ struct GlassSurfaceColors<Value> {
     /// The colour of the content.
     let foreground: SurfaceForeground<Value>
 
-    /// The opacity of a disabled control's label on glass. On the solid surface it takes the secondary text colour,
-    /// which reads there.
-    static var disabledOpacity: Double { 0.5 }
-
     /// The colours of `glass` carrying content of `kind`, drawn as `rendering` (the glass's rendering under the
     /// current settings), in `palette`, with `clearTint` giving a tone's tint on clear glass.
     init(
@@ -147,7 +143,7 @@ struct GlassSurfaceColors<Value> {
     ) {
         let toneName = glass.carrying(kind).tint
         let tone = toneName.map { palette[$0] }
-        let opacity = kind == .disabled ? Self.disabledOpacity : 1
+        let opacity = kind.opacity
         switch rendering {
         case .solid:
             tint = nil

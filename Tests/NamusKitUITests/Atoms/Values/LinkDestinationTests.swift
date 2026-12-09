@@ -97,7 +97,7 @@ struct LinkDestinationTests {
         ("http://127.1/", "127.0.0.1"),
         ("http://192.168.1/", "192.168.0.1"),
         ("http://0XC0.0250.0x1.0x02/", "192.168.1.2"),
-        ("http://3627734062/", "216.58.214.46"),
+        ("http://3627734062/", "216.58.212.46"),
         ("http://1.2.3.4./", "1.2.3.4"),
         ("http://0x/", "0.0.0.0"),
         ("http://10.0.0.1/", "10.0.0.1")
@@ -128,11 +128,14 @@ struct LinkDestinationTests {
         #expect(try Self.destination("http://\(host)/").host == host)
     }
 
-    @Test("The address shows percent-encoded, as plain ASCII, so no mark in it can reorder it")
-    func plainASCII() throws {
-        let destination = try Self.destination("https://example.com/ü/%E2%80%AEfdp.exe?q=ü")
+    @Test("The address shows percent-encoded, as plain ASCII, so no mark in it can reorder it", arguments: [
+        "https://example.com/ü/\u{202E}fdp.exe?q=ü",
+        "https://example.com/%C3%BC/%E2%80%AEfdp.exe?q=%C3%BC"
+    ])
+    func plainASCII(link: String) throws {
+        let destination = try Self.destination(link)
         #expect(destination.displayString.unicodeScalars.allSatisfy { (0x21...0x7E).contains($0.value) })
-        #expect(destination.displayString.contains("%E2%80%AE"))
+        #expect(destination.displayString == "https://example.com/%C3%BC/%E2%80%AEfdp.exe?q=%C3%BC")
         #expect(!destination.displayString.unicodeScalars.contains("\u{202E}"))
     }
 

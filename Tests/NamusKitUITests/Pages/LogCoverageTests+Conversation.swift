@@ -54,3 +54,33 @@ extension LogCoverageTests {
         ]
     }
 }
+
+extension LogCoverageTests.SilentComponent {
+    /// Why a conversation component writes nothing; empty for any other, which the reasons test catches.
+    var conversationReason: String {
+        switch self {
+        case .bubbleShape:
+            "BubbleShape only outlines a bubble; the bubble that holds it writes what people do with it."
+        case .deliveryMark:
+            "DeliveryMark only draws the status it's given; the code that delivers messages logs their delivery."
+        case .durationText:
+            "DurationText only formats a length or counts a time; a length is never logged."
+        case .waveformBars:
+            "WaveformBars only draws the levels and progress it's given; the player writes playback."
+        case .typingDots:
+            "TypingDots only animates; the view around it says, and the app logs, who is typing."
+        case .captionLabelStyle:
+            "CaptionLabelStyle only draws a label's icon and words; the app's words are never logged."
+        case .distanceText:
+            "DistanceText only words the distance it's given; a distance is never logged."
+        case .codeGroupsText:
+            "CodeGroupsText only lays out the code it's given; a code is never logged."
+        case .watermark:
+            "watermark(_:) only draws the mark it's given; its text is never logged."
+        case .personColor:
+            "A person's colour is a value the theme works out; the view that draws a name writes nothing for it."
+        default:
+            ""
+        }
+    }
+}

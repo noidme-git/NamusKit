@@ -89,12 +89,12 @@ struct IndicatorDotLook<Value> {
 /// A dot's size and the width of its ring.
 enum IndicatorDotMetrics {
     /// How far a dot grows with Dynamic Type: with the text, up to twice its size.
-    static let maximumGrowth: CGFloat = 2
+    static let growth = DynamicTypeGrowth.twice
 
     /// The diameter of a dot of `size` while text is drawn at `textScale` times its default size, in whole points:
-    /// it grows with larger text, up to ``maximumGrowth``, and keeps its size for smaller text.
+    /// it grows with larger text, up to ``growth``'s maximum, and keeps its size for smaller text.
     static func diameter(_ size: IndicatorDot.Size, textScale: CGFloat) -> CGFloat {
-        (size.diameter * min(max(textScale, 1), maximumGrowth)).rounded()
+        growth.scaled(size.diameter, textScale: textScale)
     }
 
     /// The width of an inactive dot's ring: the theme's edge on controls, and at least thin.

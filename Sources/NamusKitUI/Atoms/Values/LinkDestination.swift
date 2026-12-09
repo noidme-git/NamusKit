@@ -184,26 +184,26 @@ public struct LinkDestination: Sendable, Hashable {
     /// The encoding stops once the text is past the limit, so a long link costs no more than a short one, and the cut
     /// backs off to before an escape it would split, so the text never ends in part of one.
     private static func displayed(_ text: String) -> String {
-        var plain: [UInt8] = []
+        var plain: [Unicode.Scalar] = []
         plain.reserveCapacity(displayLimit + 12) // The limit, and one more character's escapes.
         for scalar in text.unicodeScalars {
             guard plain.count <= displayLimit else { break }
             if (0x21...0x7E).contains(scalar.value) {
-                plain.append(UInt8(scalar.value))
+                plain.append(scalar)
             } else {
                 for byte in scalar.utf8 {
-                    plain += [UInt8(ascii: "%"), hexDigits[Int(byte >> 4)], hexDigits[Int(byte & 0x0F)]]
+                    plain += ["%", hexDigits[Int(byte >> 4)], hexDigits[Int(byte & 0x0F)]]
                 }
             }
         }
-        guard plain.count > displayLimit else { return String(decoding: plain, as: UTF8.self) }
+        guard plain.count > displayLimit else { return String(String.UnicodeScalarView(plain)) }
         var kept = plain.prefix(displayLimit - 1)
-        if let escape = kept.suffix(2).lastIndex(of: UInt8(ascii: "%")) {
+        if let escape = kept.suffix(2).lastIndex(of: "%") {
             kept = kept[..<escape]
         }
-        return String(decoding: kept, as: UTF8.self) + "…"
+        return String(String.UnicodeScalarView(kept)) + "…"
     }
 
     /// The digits of a percent-escape, in upper case.
-    private static let hexDigits = Array("0123456789ABCDEF".utf8)
+    private static let hexDigits = Array("0123456789ABCDEF".unicodeScalars)
 }
