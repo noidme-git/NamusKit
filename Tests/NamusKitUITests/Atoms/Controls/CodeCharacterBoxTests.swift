@@ -81,4 +81,56 @@ struct CodeCharacterBoxTests {
             #expect(!drawn.overflows, "\(String(describing: character))")
         }
     }
+
+    /// The symbol, sized to the caption text style, grew with Dynamic Type and covered a typed digit at accessibility
+    /// sizes, which the Mac, whose text doesn't grow, can't draw. The square it fits in sits wholly in the box's
+    /// trailing padding, beside the character's space, so it can't reach the character however tall either is.
+    @Test("An invalid box's symbol fits in the box's trailing padding at every density and text size, AX5 included")
+    func invalidSymbolInPadding() {
+        for density in Theme.Density.allCases {
+            for textSize in DynamicTypeSize.allCases {
+                let spacing = density.resolved(for: AccessibilityPreferences(dynamicTypeSize: textSize)).spacing
+                let placement = CodeCharacterBoxLook.invalidSymbolPlacement(spacing: spacing)
+                let padding = FieldLook.horizontalPadding(spacing)
+                #expect(placement.inset > 0, "\(density) \(textSize)")
+                #expect(placement.side + placement.inset <= padding, "\(density) \(textSize)")
+                #expect(placement.side >= Self.smallestSymbol, "\(density) \(textSize): the symbol shows")
+            }
+        }
+    }
+
+    /// The smallest side, in points, an invalid box's symbol is drawn at: about the size of a badge's glyph.
+    static let smallestSymbol: CGFloat = 8
+
+    /// The symbol overlay was checked only for spilling outside the box, never for covering what's typed in it.
+    @Test(
+        "With Differentiate Without Color, an invalid box's symbol leaves its character uncovered",
+        arguments: [DynamicTypeSize.large, .accessibility5]
+    )
+    @MainActor
+    func invalidSymbolClearOfCharacter(textSize: DynamicTypeSize) throws {
+        let widest: [(Character, CodeAlphabet)] = [("W", .alphanumeric)]
+            + CodeAlphabet.widestDigits.map { ($0, .digits) }
+        for (character, alphabet) in widest {
+            func drawn(_ character: Character?, differentiatesWithoutColor: Bool) throws -> ScriptDrawing.Drawn {
+                let box = CodeCharacterBox(character: character, alphabet: alphabet, isInvalid: true)
+                return try ScriptDrawing.draw(
+                    box,
+                    textSize: textSize,
+                    differentiatesWithoutColor: differentiatesWithoutColor
+                )
+            }
+            let shown = try drawn(character, differentiatesWithoutColor: false)
+            let marked = try drawn(character, differentiatesWithoutColor: true)
+            #expect(ScriptDrawing.differ(shown, marked), "the symbol draws: \(character)")
+            #expect(marked.pixels.width == shown.pixels.width && marked.pixels.height == shown.pixels.height)
+            let ink = ScriptDrawing.inkCovered(
+                shown: shown,
+                hidden: try drawn(nil, differentiatesWithoutColor: false),
+                marked: marked
+            )
+            #expect(ink.count > 0, "the character draws: \(character)")
+            #expect(ink.covered <= ScriptDrawing.noticeableDifference, "the symbol covers \(character)")
+        }
+    }
 }

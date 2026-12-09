@@ -4,9 +4,10 @@ import SwiftUI
 ///
 /// The box is laid out and drawn as a field is, by `fieldLayout(isFocused:isInvalid:)`: on the theme's
 /// ``SurfaceRole/field`` surface, at rest with the theme's field edge, focused the accent's, and invalid danger's, even
-/// while focused. With Differentiate Without Color on, an invalid box also shows the field's invalid symbol inside its
-/// top trailing corner, in the field's padding, since its edge differs from a focused one's only in colour. The
-/// character is in the theme's `.title2` type, with digits of one width. Empty and focused, it shows a caret in the
+/// while focused. With Differentiate Without Color on, an invalid box also shows the field's invalid symbol in its top
+/// trailing corner, since its edge differs from a focused one's only in colour: sized to the box's trailing padding
+/// (``CodeCharacterBoxLook/invalidSymbolPlacement(spacing:)``), so it never covers the character, at any text size.
+/// The character is in the theme's `.title2` type, with digits of one width. Empty and focused, it shows a caret in the
 /// accent's colour, where the next character goes. Every box of a code is as wide as the widest character its alphabet
 /// holds, in Latin and in the digits of Devanagari, Tamil and Telugu, so boxes line up whatever they hold, and they
 /// grow with Dynamic Type.
@@ -77,8 +78,10 @@ struct CodeCharacterBox: View {
         .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
         .overlay(alignment: .topTrailing) {
             if let symbol {
-                Icon(systemImage: symbol, coloring: .danger, textStyle: .caption)
-                    .padding(theme.spacing.xxSmall)
+                let placement = CodeCharacterBoxLook.invalidSymbolPlacement(spacing: theme.spacing)
+                Icon(systemImage: symbol, coloring: .danger, sizing: .fitted)
+                    .frame(width: placement.side, height: placement.side)
+                    .padding(placement.inset)
             }
         }
         .viewAccessibility(CodeCharacterBoxLook.accessibility)
@@ -116,6 +119,28 @@ enum CodeCharacterBoxLook {
 
     /// The type a box's character is in: the theme's `.title2` label type, with digits of one width.
     static let characterLook = TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited)
+
+    /// Where a box's invalid symbol sits, and how large it is.
+    struct SymbolPlacement: Hashable {
+        /// The side of the square the symbol fits in.
+        let side: CGFloat
+        /// How far the square is from the box's top and trailing edges.
+        let inset: CGFloat
+    }
+
+    /// Where an invalid box's symbol sits at the spacing `spacing`: a square in the box's trailing padding, the
+    /// theme's smallest space in from its top and trailing edges, and as wide as the rest of that padding, so it ends
+    /// where the character's space begins.
+    ///
+    /// It doesn't grow with Dynamic Type: the padding doesn't, and the character beside it does. A symbol sized to a
+    /// text style covered a typed digit at accessibility sizes, for the people who use Differentiate Without Color
+    /// with large text. The box's edge in danger's colour and the app's words near the code say the rest. A box is a
+    /// part of a code that's invalid as a whole, so each box marks itself rather than taking room beside it, which
+    /// would widen every box of the code.
+    static func invalidSymbolPlacement(spacing: Spacing) -> SymbolPlacement {
+        let inset = spacing.xxSmall
+        return SymbolPlacement(side: FieldLook.horizontalPadding(spacing) - inset, inset: inset)
+    }
 
     /// What shows in a box.
     enum Content: Hashable {

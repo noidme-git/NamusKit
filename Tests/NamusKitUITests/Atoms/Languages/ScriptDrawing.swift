@@ -161,6 +161,25 @@ enum ScriptDrawing {
         return (count, overlapping)
     }
 
+    /// What a mark drawn over a view covers of its text: the text's ink, the pixels where the view drawn with the text
+    /// (`shown`) differs from it drawn without (`hidden`); and how many of them the view drawn with the mark too
+    /// (`marked`), laid out alike, draws differently.
+    static func inkCovered(shown: Drawn, hidden: Drawn, marked: Drawn) -> (count: Int, covered: Int) {
+        var count = 0
+        var covered = 0
+        for row in shown.frame.rows {
+            for column in shown.frame.columns {
+                let drawn = shown.pixels.colour(column: column, row: row)
+                guard !isSame(drawn, hidden.pixels.colour(column: column, row: row)) else { continue }
+                count += 1
+                if !isSame(drawn, marked.pixels.colour(column: column, row: row)) {
+                    covered += 1
+                }
+            }
+        }
+        return (count, covered)
+    }
+
     /// The fewest pixels two drawings differ by for one to show something the other doesn't: a point's worth, more
     /// than rounding moves.
     nonisolated static let noticeableDifference = scale * scale
