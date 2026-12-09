@@ -48,7 +48,7 @@ struct ThemeSizesTests {
         #expect(large.sizes == Theme.Sizes.standard.scaled(for: .regular))
     }
 
-    @Test("A theme's own sizes reach the views, and a negative size draws as zero")
+    @Test("A theme's own sizes reach the views: a negative padding draws as zero, a negative ring at 2 points")
     func ownSizes() {
         let sizes = Theme.Sizes(
             controlPadding: { _ in Theme.ControlPadding(vertical: -2, horizontal: 30) },
@@ -61,6 +61,8 @@ struct ThemeSizesTests {
         #expect(resolved.sizes.controlPadding(.small) == Theme.ControlPadding(vertical: 0, horizontal: 30))
         #expect(resolved.sizes.controlSide(.mini) == 32)
         #expect(theme.sizes.ringDiameter(.large) == 0)
+        // Drawn, a ring is on the 2-point grid, at least 2 points.
+        #expect(resolved.sizes.ringDiameter(.large) == 2)
         #expect(ButtonMetrics(.regular, sizes: resolved.sizes).padding.horizontal == 30)
     }
 

@@ -25,8 +25,8 @@ extension Theme {
         private var sides: ControlSizeValues<CGFloat>
         private var rings: ControlSizeValues<CGFloat>
 
-        /// Creates sizes from their value at each control size, in points, at the regular density. A negative value
-        /// is drawn as zero.
+        /// Creates sizes from their value at each control size, in points, at the regular density. A negative
+        /// padding is drawn as zero; sides and rings are drawn on the 2-point grid, at least 2 points.
         ///
         /// - Parameters:
         ///   - controlPadding: The space inside a button or a chip of each size, around its label.

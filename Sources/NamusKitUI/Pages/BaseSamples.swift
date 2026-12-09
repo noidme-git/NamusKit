@@ -139,7 +139,7 @@ struct BaseSampleView: View {
             }
         case .iconButtonWithTokens:
             IconButton(Self.add, systemImage: "plus", style: .secondary) { }
-                .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }, shape: .roundedRectangle))
+                .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
         case .listRow:
             ListRow(Text(verbatim: Self.name), subtitle: Text(verbatim: "Online")) {
                 Avatar(Self.name)

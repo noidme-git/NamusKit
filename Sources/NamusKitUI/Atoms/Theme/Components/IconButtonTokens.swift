@@ -3,21 +3,23 @@ import SwiftUI
 /// Values that change how icon buttons look: their width at each control size, how much of it the symbol fills, the
 /// symbol's weight, and their shape. ``IconButton`` draws with them.
 ///
-/// Every value is optional: nil keeps the theme's own, worked out where the button is drawn. Widths are in points at
-/// the regular density and the default text size: the theme's density scales them, and the button still grows with
-/// Dynamic Type, as the theme's own sizes do.
+/// Every value is optional: nil, or a size missing from ``diameters``, keeps the theme's own, worked out where the
+/// button is drawn. Widths are in points at the regular density and the default text size: the theme's density
+/// scales them onto the 2-point grid, at least 2 points, and the button still grows with Dynamic Type, as the theme's
+/// own sizes do.
 ///
 /// ```swift
 /// Toolbar()
-///     .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }, shape: .roundedRectangle))
+///     .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
 /// ```
 ///
 /// The button's colours come from its style, in the theme's tones, so the theme's checks cover them
-/// (``Theme/verify()``). Whatever the values, it takes taps over at least ``HitArea/minimumSize``, and its edge and
-/// surface follow the theme's accessibility rules.
+/// (``Theme/verify(overrides:)``). Whatever the values, it takes taps over at least ``HitArea/minimumSize``, and its
+/// edge and surface follow the theme's accessibility rules.
 public struct IconButtonTokens: Sendable, Hashable {
-    /// The button's width at each control size, or nil for the theme's.
-    private var diameters: ControlSizeValues<CGFloat>?
+    /// The button's width at each control size it sets; a size left out keeps the theme's (36 points at the regular
+    /// size, from 24 at mini to 52 at extra large).
+    public var diameters: [ControlSize: CGFloat]
     /// The symbol's size as a share of the button's width, from 0 to 1. Nil: a little under half, 0.45.
     public var symbolScale: CGFloat?
     /// The role whose weight the symbol takes from the theme's type. Nil: ``TextRole/label``, semibold.
@@ -29,40 +31,37 @@ public struct IconButtonTokens: Sendable, Hashable {
     /// Creates icon button tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - diameter: The button's width at each control size, in points at the regular density and text size.
+    ///   - diameters: The button's width at the control sizes it sets, in points at the regular density and text
+    ///     size; the sizes left out keep the theme's.
     ///   - symbolScale: The symbol's size as a share of the button's width, from 0 to 1.
     ///   - textRole: The role whose weight the symbol takes.
     ///   - shape: The button's shape.
     public init(
-        diameter: ((ControlSize) -> CGFloat)? = nil,
+        diameters: [ControlSize: CGFloat] = [:],
         symbolScale: CGFloat? = nil,
         textRole: TextRole? = nil,
         shape: Theme.ControlShape? = nil
     ) {
-        diameters = diameter.map { ControlSizeValues($0) }
+        self.diameters = diameters
         self.symbolScale = symbolScale
         self.textRole = textRole
         self.shape = shape
     }
 
-    /// The button's width at `size`, in points at the regular density and text size, or nil for the theme's.
-    public func diameter(for size: ControlSize) -> CGFloat? {
-        diameters?[size]
-    }
-
-    /// These tokens with each value `overrides` sets in place of this one.
+    /// These tokens with each value `overrides` sets in place of this one, width by width for each control size.
     func overridden(by overrides: IconButtonTokens) -> IconButtonTokens {
-        var tokens = self
-        tokens.diameters = overrides.diameters ?? diameters
-        tokens.symbolScale = overrides.symbolScale ?? symbolScale
-        tokens.textRole = overrides.textRole ?? textRole
-        tokens.shape = overrides.shape ?? shape
-        return tokens
+        IconButtonTokens(
+            diameters: diameters.merging(overrides.diameters) { _, nearer in nearer },
+            symbolScale: overrides.symbolScale ?? symbolScale,
+            textRole: overrides.textRole ?? textRole,
+            shape: overrides.shape ?? shape
+        )
     }
 }
 
 /// An icon button's size, symbol and shape where it's drawn: its tokens over the theme's standard values, at the
-/// density and text size there, with the token floors applied last.
+/// density and text size there, with the token floors applied last: a width is never below 2 points, on the 2-point
+/// grid, before Dynamic Type.
 struct IconButtonMetrics: Hashable {
     /// How far the button grows with Dynamic Type: with the text, up to twice its size.
     static let growth = DynamicTypeGrowth.twice
@@ -93,7 +92,7 @@ struct IconButtonMetrics: Hashable {
     /// The metrics of an icon button of `size` with `tokens` in `theme`, while text is drawn at `textScale` times its
     /// default size.
     init(_ tokens: IconButtonTokens, size: ControlSize, in theme: ResolvedTheme, textScale: CGFloat) {
-        let width = tokens.diameter(for: size) ?? Self.standardDiameters[size]
+        let width = tokens.diameters[size] ?? Self.standardDiameters[size]
         let atDensity = Spacing.onGrid(TokenSafety.length(width) * theme.density.scale)
         diameter = Self.growth.scaled(atDensity, textScale: textScale)
         let share = TokenSafety.share(tokens.symbolScale ?? Self.symbolScale)

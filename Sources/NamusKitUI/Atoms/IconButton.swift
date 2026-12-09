@@ -307,6 +307,6 @@ private struct IconButtonChrome: View {
                 .controlSize(size)
         }
         IconButton(String("Add"), systemImage: "plus", style: .secondary) {}
-            .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }, shape: .roundedRectangle))
+            .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40], shape: .roundedRectangle))
     }
 }
