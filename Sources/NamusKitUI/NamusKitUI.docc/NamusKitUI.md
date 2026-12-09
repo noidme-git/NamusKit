@@ -22,6 +22,9 @@ The components read the theme from the environment, follow Dynamic Type through 
 themselves to VoiceOver, and take taps over Apple's minimum area. The theme applies the accessibility settings once
 for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type.
 
+The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
+gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
+
 The kit depends only on NamusKitCore, for its `Log`, on iOS 26 and macOS 26.
 
 ### Getting started
@@ -120,6 +123,7 @@ equal brands have), so a root that updates often hands down equal values and not
 ### Essentials
 
 - <doc:Themes>
+- <doc:Logging>
 
 ### Themes
 
