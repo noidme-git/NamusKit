@@ -406,35 +406,6 @@
         }
       }
     },
-    "Actions available" : {
-      "comment" : "VoiceOver's hint on a control people press and hold: what holding does is offered among its actions, which VoiceOver lists when you swipe up or down, since a double tap doesn't act.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actions available"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "कार्रवाइयाँ उपलब्ध हैं"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "செயல்கள் உள்ளன"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "చర్యలు అందుబాటులో ఉన్నాయి"
-          }
-        }
-      }
-    },
     "All seen" : {
       "comment" : "VoiceOver's value for a ring of a person's updates or stories once they've seen every one.",
       "localizations" : {
@@ -460,6 +431,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అన్నీ చూసినవి"
+          }
+        }
+      }
+    },
+    "Choose it from the actions; a double tap does nothing" : {
+      "comment" : "VoiceOver's hint on a control people press and hold, read after VoiceOver says it has actions: what holding does is offered among its actions, which VoiceOver lists when you swipe up or down, and a double tap on the control deliberately does nothing. \"It\" is that action.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose it from the actions; a double tap does nothing"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इसे कार्रवाइयों में से चुनें; डबल टैप से कुछ नहीं होता"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இதைச் செயல்களிலிருந்து தேர்ந்தெடுக்கவும்; இருமுறை தட்டினால் எதுவும் நடக்காது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దీన్ని చర్యల నుండి ఎంచుకోండి; రెండుసార్లు నొక్కితే ఏమీ జరగదు"
           }
         }
       }

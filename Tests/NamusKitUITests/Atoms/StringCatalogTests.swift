@@ -21,7 +21,7 @@ struct StringCatalogTests {
         "%@ away", "Less than %@ away",
         // Rings and gestures.
         "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
-        "Actions available", "%lld new", "All seen", "Copy", "Dismiss"
+        "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

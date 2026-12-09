@@ -109,20 +109,22 @@ struct HoldActionTests {
     /// Choosing the action by name is the deliberate step that holding is for touch, so activating the view, as a
     /// double tap does, doesn't act, and choosing it runs the action at once: asking to confirm belongs to the control
     /// built on the hold, such as a hold-to-confirm button (the owner's choice, 9 Dec). Its name is the app's, which
-    /// says what holding does, and a hint tells someone whose double tap did nothing where the action is.
-    @Test("Assistive technologies offer the app's action by name, with a hint that actions are available")
+    /// says what holding does, and a hint tells someone whose double tap did nothing where the action is. The hint
+    /// said "Actions available", which VoiceOver already says of a view with actions, so it was heard twice.
+    @Test("Assistive technologies offer the app's action by name, with a hint to choose it there, not a double tap")
     func accessibility() {
         let send = Text(verbatim: "Send alert")
         let accessibility = HoldLook.accessibility(label: send, isEnabled: true)
         #expect(accessibility.actions == [.init(.given(send), runs: ActionSource.accessibilityAction)])
-        #expect(accessibility.hint == .kit(HoldLook.actionsAvailable))
-        #expect(accessibility.englishHint == "Actions available")
+        #expect(accessibility.hint == .kit(HoldLook.chooseFromActions))
+        #expect(accessibility.englishHint == "Choose it from the actions; a double tap does nothing")
+        #expect(accessibility.englishHint != "Actions available", "VoiceOver says that itself")
         #expect(accessibility.activation == nil, "a double tap doesn't act")
         #expect(accessibility.label == .own, "the view keeps its own label")
         #expect(accessibility.element == .asDrawn)
         #expect(accessibility.traits.isEmpty)
         #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
-        #expect(StringCatalogTests.kitWords.contains("Actions available"))
+        #expect(StringCatalogTests.kitWords.contains("Choose it from the actions; a double tap does nothing"))
     }
 
     @Test("Disabled, the hold offers no action, and no hint of one")
