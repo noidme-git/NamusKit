@@ -61,7 +61,9 @@ final class RelaySession: Sendable {
             if isAccepted {
                 accepted.insert(key)
             }
-            credentialPhase = pending.isEmpty ? .settled(accepted: accepted) : .answering(pending: pending, accepted: accepted)
+            credentialPhase = pending.isEmpty
+                ? .settled(accepted: accepted)
+                : .answering(pending: pending, accepted: accepted)
             return key
         }
     }

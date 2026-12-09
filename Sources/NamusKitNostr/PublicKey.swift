@@ -30,11 +30,11 @@ public struct PublicKey: Sendable, Hashable {
         self.rawRepresentation = bytes
     }
 
-    /// Reads a public key from its 64 hex digits, the form events and filters carry.
+    /// Reads a public key from its 64 lowercase hex digits, the form events and filters carry.
     ///
-    /// - Throws: ``NostrError/invalidKey`` if the text isn't 64 hex digits of a point on the curve.
+    /// - Throws: ``NostrError/invalidKey`` if the text isn't 64 lowercase hex digits of a point on the curve.
     public init(hexEncoded text: some StringProtocol) throws(NostrError) {
-        guard let bytes = try? Hex.decode(text) else { throw .invalidKey }
+        guard let bytes = LowercaseHex.decode(text, byteCount: Self.byteCount) else { throw .invalidKey }
         try self.init(rawRepresentation: bytes)
     }
 

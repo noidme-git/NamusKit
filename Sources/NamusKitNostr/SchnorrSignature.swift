@@ -20,11 +20,11 @@ public struct SchnorrSignature: Sendable, Hashable {
         self.rawRepresentation = bytes
     }
 
-    /// Reads a signature from its 128 hex digits.
+    /// Reads a signature from its 128 lowercase hex digits, the form events carry.
     ///
-    /// - Throws: ``NostrError/invalidSignature`` if the text isn't 128 hex digits.
+    /// - Throws: ``NostrError/invalidSignature`` if the text isn't 128 lowercase hex digits.
     public init(hexEncoded text: some StringProtocol) throws(NostrError) {
-        guard let bytes = try? Hex.decode(text) else { throw .invalidSignature }
+        guard let bytes = LowercaseHex.decode(text, byteCount: Self.byteCount) else { throw .invalidSignature }
         try self.init(rawRepresentation: bytes)
     }
 

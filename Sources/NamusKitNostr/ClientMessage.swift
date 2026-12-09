@@ -17,8 +17,8 @@ public enum ClientMessage: Sendable, Hashable {
     /// `["CLOSE", id]`: end a subscription.
     case close(subscriptionID: String)
 
-    /// `["AUTH", event]`: present a credential, a signed kind 22242 event that answers a relay's challenge (NIP-42). The relay answers with
-    /// ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
+    /// `["AUTH", event]`: present a credential, a signed kind 22242 event that answers a relay's challenge (NIP-42).
+    /// The relay answers with ``RelayMessage/eventResult(eventID:isAccepted:reason:)``.
     case challengeResponse(Event)
 
     /// Reads a message a client sent.

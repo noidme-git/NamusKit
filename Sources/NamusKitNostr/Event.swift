@@ -119,7 +119,11 @@ extension Event {
 }
 
 extension Event: Codable {
-    /// Reads an event and checks its ID and signature, as ``init(parsing:)`` does.
+    /// Reads an event and checks its ID and signature.
+    ///
+    /// The checks are those of ``init(parsing:)``, but the JSON is read as the decoder reads it: Foundation's
+    /// `JSONDecoder` keeps the last of two repeated keys and accepts numbers strict reading refuses. Read text from
+    /// relays or other untrusted sources with ``init(parsing:)``.
     public init(from decoder: any Decoder) throws {
         try self.init(json: JSONValue(from: decoder))
     }
@@ -208,7 +212,10 @@ extension UnsignedEvent {
 }
 
 extension UnsignedEvent: Codable {
-    /// Reads an unsigned event, checking its ID when it has one, as ``init(parsing:)`` does.
+    /// Reads an unsigned event, checking its ID when it has one.
+    ///
+    /// The JSON is read as the decoder reads it, not strictly as ``init(parsing:)`` reads it: use that for untrusted
+    /// text.
     public init(from decoder: any Decoder) throws {
         try self.init(json: JSONValue(from: decoder))
     }

@@ -3,8 +3,9 @@ import NamusKitWire
 
 /// Which events a subscription asks a relay for (NIP-01).
 ///
-/// Every condition that's set must hold for an event to match; a condition left `nil` or empty matches anything.
-/// A subscription with several filters gets the events that match any of them.
+/// Every condition that's set must hold for an event to match. A condition left `nil` matches anything; an empty set
+/// matches nothing, as relays read it, so `Filter(authors: [])` asks for no events at all. A subscription with
+/// several filters gets the events that match any of them.
 ///
 /// ```swift
 /// // Private messages for `me` from the last week.
@@ -24,7 +25,8 @@ public struct Filter: Sendable, Hashable {
     public var kinds: Set<Event.Kind>?
 
     /// For each single-letter tag name, the values one of the event's tags of that name must have as its first value,
-    /// such as `["p": [key]]` for events that tag `key`. Only the letters a–z and A–Z can be filtered on.
+    /// such as `["p": [key]]` for events that tag `key`. Only the letters a–z and A–Z can be filtered on. A name
+    /// with an empty set of values matches nothing.
     public var tags: [Character: Set<String>]
 
     /// The earliest date an event may have, or `nil` for no limit.
@@ -183,7 +185,7 @@ extension Filter {
 }
 
 extension Filter: Codable {
-    /// Reads a filter from its JSON object.
+    /// Reads a filter from its JSON object, as the decoder reads JSON.
     public init(from decoder: any Decoder) throws {
         try self.init(json: JSONValue(from: decoder))
     }

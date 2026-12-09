@@ -87,4 +87,16 @@ struct FilterTests {
         #expect(!Filter(until: fixedNow.addingTimeInterval(-1)).matches(event))
         #expect(Filter(limit: 0).matches(event))
     }
+
+    @Test func nilMatchesAnythingAndAnEmptySetMatchesNothing() throws {
+        let event = try makeEvent(tags: [.publicKey(bob.publicKey)])
+
+        #expect(Filter(ids: nil, authors: nil, kinds: nil).matches(event))
+        #expect(!Filter(ids: []).matches(event))
+        #expect(!Filter(authors: []).matches(event))
+        #expect(!Filter(kinds: []).matches(event))
+        #expect(!Filter(tags: ["p": []]).matches(event))
+        // An empty set is sent as an empty list, which relays read the same way.
+        #expect(JSONValue.canonicalText(Filter(authors: []).json) == #"{"authors":[]}"#)
+    }
 }

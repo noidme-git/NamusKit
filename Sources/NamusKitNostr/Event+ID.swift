@@ -21,11 +21,11 @@ extension Event {
             self.rawRepresentation = bytes
         }
 
-        /// Reads an ID from its 64 hex digits.
+        /// Reads an ID from its 64 lowercase hex digits, the form events and filters carry.
         ///
-        /// - Throws: ``NostrError/invalidEventID`` if the text isn't 64 hex digits.
+        /// - Throws: ``NostrError/invalidEventID`` if the text isn't 64 lowercase hex digits.
         public init(hexEncoded text: some StringProtocol) throws(NostrError) {
-            guard let bytes = try? Hex.decode(text) else { throw .invalidEventID }
+            guard let bytes = LowercaseHex.decode(text, byteCount: 32) else { throw .invalidEventID }
             try self.init(rawRepresentation: bytes)
         }
 
