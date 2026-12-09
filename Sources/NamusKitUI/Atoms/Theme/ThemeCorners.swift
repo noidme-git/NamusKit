@@ -4,10 +4,11 @@ extension Theme {
     /// How round a theme's shapes are: four corner radii, from small controls to sheets, and whether controls are
     /// capsules.
     ///
-    /// Surfaces take their shape from their role: cards the large radius, fields and banners the medium one, sheets
-    /// the extra large one, and chips, buttons and floating controls are capsules or rounded rectangles. Corners are
-    /// continuous, as Apple draws them. For a shape inset inside another, such as a card's image, use SwiftUI's
-    /// `ConcentricRectangle`, which takes its corners from the shape it sits in.
+    /// Surfaces take their shape from their role: cards the large radius, fields, banners and bubbles the medium
+    /// one, sheets the extra large one, and chips, buttons and floating controls are capsules or rounded rectangles.
+    /// Corners are continuous, as Apple draws them. For a shape inset inside another, such as a card's image, use
+    /// SwiftUI's `ConcentricRectangle`, which takes its corners from the shape it sits in. A bubble in a run takes the
+    /// small radius where it meets the next, and a tail where ``drawsBubbleTails`` says (see ``BubbleShape``).
     public struct Corners: Sendable, Hashable {
         /// Tags, badges, small tiles and thumbnails.
         public var small: CGFloat
@@ -19,14 +20,25 @@ extension Theme {
         public var extraLarge: CGFloat
         /// The shape of chips, badges, buttons and floating controls.
         public var controls: ControlShape
+        /// Whether the first bubble of a run points at its author's side with a tail. Without tails, bubbles are
+        /// rounded rectangles that keep no room for one.
+        public var drawsBubbleTails: Bool
 
-        /// Creates corners from their radii, in points, and the shape of controls.
-        public init(small: CGFloat, medium: CGFloat, large: CGFloat, extraLarge: CGFloat, controls: ControlShape) {
+        /// Creates corners from their radii, in points, the shape of controls, and whether bubbles have tails.
+        public init(
+            small: CGFloat,
+            medium: CGFloat,
+            large: CGFloat,
+            extraLarge: CGFloat,
+            controls: ControlShape,
+            drawsBubbleTails: Bool = true
+        ) {
             self.small = small
             self.medium = medium
             self.large = large
             self.extraLarge = extraLarge
             self.controls = controls
+            self.drawsBubbleTails = drawsBubbleTails
         }
 
         /// Nearly square: radii of 2, 4, 6 and 8 points, and rounded-rectangle controls.
@@ -48,7 +60,7 @@ extension Theme {
             switch role {
             case .background: .rectangle
             case .card: .roundedRectangle(radius: large)
-            case .field: .roundedRectangle(radius: medium)
+            case .field, .outgoingBubble, .incomingBubble: .roundedRectangle(radius: medium)
             case .chip: smallControl
             case .bar, .floatingControl, .overlayOnMedia: control
             case .sheet: .roundedRectangle(radius: extraLarge)

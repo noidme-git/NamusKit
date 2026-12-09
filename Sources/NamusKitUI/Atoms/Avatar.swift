@@ -4,9 +4,9 @@ import SwiftUI
 /// their own.
 ///
 /// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
-/// same colour, and the initials read on it at WCAG AA, or AAA with Increase Contrast. The colours follow the
-/// appearance they're drawn in, as the theme's do. VoiceOver reads the name; an
-/// avatar without a name is decoration and is hidden from VoiceOver.
+/// same colour, the same hue their name and quotes take from ``ResolvedTheme/personColor(seed:on:)``, and the
+/// initials read on it at WCAG AA, or AAA with Increase Contrast. The colours follow the appearance they're drawn in,
+/// as the theme's do. VoiceOver reads the name; an avatar without a name is decoration and is hidden from VoiceOver.
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
@@ -52,7 +52,7 @@ public struct Avatar: View {
 
     /// The avatar.
     public var body: some View {
-        let hue = AvatarColors.hue(for: colorSeed ?? name)
+        let hue = PersonColor.hue(for: colorSeed ?? name)
         let initials = systemImage == nil ? AvatarColors.initials(from: name) : ""
         let diameter = size.diameter
         ZStack {
@@ -130,33 +130,14 @@ struct AvatarColors: Hashable {
 
     /// The colours for `seed` in `appearance`, from the appearance's table.
     init(seed: String, appearance: Appearance) {
-        self = AvatarColorTable.colors(hue: Self.hue(for: seed), in: appearance)
+        self = AvatarColorTable.colors(hue: PersonColor.hue(for: seed), in: appearance)
     }
 
-    /// The colours for a hue, in degrees, in `appearance`: a soft circle in the hue, and initials in a deep (light)
-    /// or bright (dark) shade of the same hue that reads on it.
-    init(hue degrees: Double, appearance: Appearance) {
-        let hue = degrees * .pi / 180
-        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
-        let target = requirement.minimumRatio + PaletteGenerator.margin
-        let circle = appearance.isDark
-            ? OKLCH(lightness: 0.40, chroma: 0.09, hue: hue).srgb
-            : OKLCH(lightness: 0.90, chroma: 0.06, hue: hue).srgb
-        let mark = appearance.isDark
-            ? OKLCH(lightness: 0.90, chroma: 0.08, hue: hue)
-            : OKLCH(lightness: 0.42, chroma: 0.12, hue: hue)
-        background = circle
-        foreground = mark.adjusted(toReach: target, against: [circle])
-    }
-
-    /// A stable hue for `seed`, in whole degrees from 0 to 359: FNV-1a over its UTF-8 bytes, the same on every device
-    /// and every launch (Swift's own hashing changes between launches).
-    static func hue(for seed: String) -> Int {
-        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in seed.utf8 {
-            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01B3
-        }
-        return Int(hash % 360)
+    /// The colours for `hue`, in whole degrees, in `appearance`: the person's quiet surface for the circle, and their
+    /// colour on it for the initials, as ``PersonColor`` works them out for every view that draws a person.
+    init(hue: Int, appearance: Appearance) {
+        background = PersonColor.surface(hue: hue, in: appearance)
+        foreground = PersonColor.color(hue: hue, on: [background], in: appearance)
     }
 
     /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are
@@ -204,7 +185,7 @@ enum AvatarColorTable {
 
     /// Every hue's colours in `appearance`.
     private static func colors(in appearance: Appearance) -> [AvatarColors] {
-        (0..<360).map { AvatarColors(hue: Double($0), appearance: appearance) }
+        (0..<360).map { AvatarColors(hue: $0, appearance: appearance) }
     }
 }
 

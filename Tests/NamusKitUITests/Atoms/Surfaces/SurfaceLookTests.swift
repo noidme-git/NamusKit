@@ -94,7 +94,7 @@ struct SurfaceLookTests {
         let heights = SurfaceRole.allCases.map {
             SurfaceLook(SurfaceRequest(role: $0), in: Theme.elevated, appearance: .light).elevation
         }
-        #expect(heights == [0, 1, 0, 0, 2, 3, 3, 4, 3])
+        #expect(heights == [0, 1, 0, 0, 2, 3, 3, 4, 3, 0, 1])
         for family in ThemeFamily.allCases where family != .elevated {
             for role in SurfaceRole.allCases {
                 #expect(SurfaceLook(SurfaceRequest(role: role), in: family.theme, appearance: .light).elevation == 0)
