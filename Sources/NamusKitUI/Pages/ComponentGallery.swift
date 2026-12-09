@@ -15,10 +15,12 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
     /// swatches, the symbol toggle, the gauges and the code box.
     case control(ControlSample)
+    /// A sample of the shapes, marks and text a conversation shows.
+    case conversation(ConversationSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
-            + ControlSample.allCases.map(Self.control)
+            + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
     }
 
     var id: Self {
@@ -32,6 +34,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
         case .control(let sample): sample.rawValue
+        case .conversation(let sample): sample.rawValue
         }
     }
 }
@@ -93,6 +96,7 @@ struct ComponentSampleView: View {
         case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
         case .control(let sample): ControlSampleView(sample: sample)
+        case .conversation(let sample): ConversationSampleView(sample: sample)
         }
     }
 }

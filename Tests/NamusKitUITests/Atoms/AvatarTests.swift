@@ -33,12 +33,12 @@ struct AvatarTests {
         ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
     ] as [(String, Int)])
     func knownHues(seed: String, hue: Int) {
-        #expect(AvatarColors.hue(for: seed) == hue)
+        #expect(PersonColor.hue(for: seed) == hue)
     }
 
     @Test("Seeds spread across the colour wheel")
     func huesSpread() {
-        let hues = Set((0..<1000).map { AvatarColors.hue(for: "user-\($0)") })
+        let hues = Set((0..<1000).map { PersonColor.hue(for: "user-\($0)") })
         #expect(hues.count > 300)
         #expect(hues.allSatisfy { $0 >= 0 && $0 < 360 })
     }
@@ -55,7 +55,7 @@ struct AvatarTests {
 
     @Test("Dark circles are darker than light ones, and initials take the circle's hue")
     func circlesFollowTheAppearance() {
-        for hue in stride(from: 0.0, to: 360.0, by: 30.0) {
+        for hue in stride(from: 0, to: 360, by: 30) {
             let light = AvatarColors(hue: hue, appearance: .light)
             let dark = AvatarColors(hue: hue, appearance: .dark)
             #expect(dark.background.relativeLuminance < light.background.relativeLuminance)
@@ -68,7 +68,7 @@ struct AvatarTests {
     @Test("The tables hold the colours the search finds, for every hue", arguments: Appearance.allCases)
     func tablesMatchTheSearch(appearance: Appearance) {
         for hue in 0..<360 {
-            let searched = AvatarColors(hue: Double(hue), appearance: appearance)
+            let searched = AvatarColors(hue: hue, appearance: appearance)
             #expect(AvatarColorTable.colors(hue: hue, in: appearance) == searched, "hue \(hue)")
         }
     }
