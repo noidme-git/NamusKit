@@ -74,14 +74,16 @@ struct SnapsToCornersTests {
         #expect(layout.restingCentre(.bottomTrailing) == CGPoint(x: 400 - 16 - 50, y: 800 - 34 - 16 - 75))
         // Landscape: the sensor housing on the leading side, the Home indicator below.
         let landscape = EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 0)
+        // Whole points, as above: a CGFloat member against bare literal arithmetic inside #expect miscompares on
+        // this toolchain even when the values match.
         let leftToRight = Self.layout(.leftToRight, safeArea: landscape)
-        #expect(leftToRight.restingCentre(.topLeading).x == 59 + 16 + 50)
-        #expect(leftToRight.restingCentre(.topTrailing).x == 400 - 16 - 50)
+        #expect(leftToRight.restingCentre(.topLeading) == CGPoint(x: 59 + 16 + 50, y: 16 + 75))
+        #expect(leftToRight.restingCentre(.topTrailing) == CGPoint(x: 400 - 16 - 50, y: 16 + 75))
         // Leading is the right of the screen in right-to-left languages.
         let rightToLeft = Self.layout(.rightToLeft, safeArea: landscape)
-        #expect(rightToLeft.restingCentre(.topLeading).x == 400 - 59 - 16 - 50)
-        #expect(rightToLeft.restingCentre(.topTrailing).x == 16 + 50)
-        #expect(rightToLeft.restingCentre(.bottomLeading).y == 800 - 21 - 16 - 75)
+        #expect(rightToLeft.restingCentre(.topLeading) == CGPoint(x: 400 - 59 - 16 - 50, y: 16 + 75))
+        #expect(rightToLeft.restingCentre(.topTrailing) == CGPoint(x: 16 + 50, y: 16 + 75))
+        #expect(rightToLeft.restingCentre(.bottomLeading) == CGPoint(x: 400 - 59 - 16 - 50, y: 800 - 21 - 16 - 75))
     }
 
     @Test("A corner that isn't allowed rests in the first allowed one")
