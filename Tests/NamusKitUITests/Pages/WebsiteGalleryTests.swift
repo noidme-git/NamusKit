@@ -17,6 +17,7 @@ struct WebsiteGalleryTests {
         #expect(molecules.contains("base.listRow"))
         #expect(molecules.contains("conversation.qrCode"))
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
+        #expect(entries.contains { $0.id == "control.slider" })
     }
 
     @Test(

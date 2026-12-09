@@ -154,13 +154,8 @@ enum WebsiteGallery {
 
     /// `sample`'s group and name, such as `base.avatar`.
     static func id(of sample: ComponentSample) -> String {
-        let group = switch sample {
-        case .base: "base"
-        case .text: "text"
-        case .mark: "mark"
-        case .control: "control"
-        case .conversation: "conversation"
-        }
+        // The case's name is its group's, so a group added later needs nothing here.
+        let group = Mirror(reflecting: sample).children.first?.label ?? "sample"
         return "\(group).\(sample.name)"
     }
 
