@@ -73,6 +73,35 @@ struct DifferentiateWithoutColorTests {
         #expect(FieldLook.symbol(isInvalid: true, differentiatesWithoutColor: false) == nil)
     }
 
+    /// A read message's mark was delivered's in the accent: with the setting on, it must differ by its shape.
+    @Test(
+        "With the setting on, a read mark is heavier than a delivered one, on a bubble and over media",
+        arguments: [false, true]
+    )
+    func deliveryMark(onMedia: Bool) {
+        let read = DeliveryMarkLook(.read, onMedia: onMedia, differentiatesWithoutColor: true)
+        let delivered = DeliveryMarkLook(.delivered, onMedia: onMedia, differentiatesWithoutColor: true)
+        #expect(read.glyph == delivered.glyph)
+        #expect(read.weight != delivered.weight)
+        let pending = DeliveryMarkLook(.pending, onMedia: onMedia, differentiatesWithoutColor: true)
+        let failed = DeliveryMarkLook(.failed, onMedia: onMedia, differentiatesWithoutColor: true)
+        let sent = DeliveryMarkLook(.sent, onMedia: onMedia, differentiatesWithoutColor: true)
+        #expect(Set([pending.glyph, sent.glyph, delivered.glyph, failed.glyph]).count == 4)
+    }
+
+    /// A toned caption label's colour adds to its words, which say what it means: the tone changes only its colour.
+    @Test("A toned caption label differs from a plain one only in colour, so its words carry its meaning")
+    @MainActor
+    func captionLabel() {
+        let plain = CaptionLabelStyle.look(tone: nil)
+        for tone in Tone.allCases {
+            var toned = CaptionLabelStyle.look(tone: tone)
+            #expect(toned.coloring == .tone(tone))
+            toned.coloring = plain.coloring
+            #expect(toned == plain, "\(tone)")
+        }
+    }
+
     @Test(
         "With the setting on, a selected surface is outlined in its tone, and one whose tint marks a state in its tint",
         arguments: ThemeFamily.allCases
