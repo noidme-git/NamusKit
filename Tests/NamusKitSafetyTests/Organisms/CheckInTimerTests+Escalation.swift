@@ -47,9 +47,11 @@ extension CheckInTimerTests {
         await settle()
         #expect(server.calls == ["schedule"])
         timer.checkIn()
-        #expect(await eventually { server.held.count == 1 && server.held.first?.alert.incidentID != missed.id })
+        // One read of what the scheduler holds: the old one removed and the next scheduled, never a moment between.
+        #expect(await eventually { server.held.map(\.date) == [at(4200 + 3600 + 610)] })
         #expect(server.calls == ["schedule", "remove", "schedule"])
-        #expect(server.held.first?.date == at(4200 + 3600 + 610))
+        let next = try #require(server.held.first)
+        #expect(next.alert.incidentID != missed.id)
     }
 
     @Test func aSchedulerThatCantBeReachedIsTriedAgain() async throws {

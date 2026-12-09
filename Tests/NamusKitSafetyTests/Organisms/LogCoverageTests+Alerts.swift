@@ -14,11 +14,16 @@ extension LogCoverageTests {
         #expect(await eventually { sender.kinds(deliveredTo: .kim) == [.sos] })
         sender.fail(.kim, times: 1)
         sos.stop()
-        // The all-clear fails, and waits 2 seconds to be tried again; a new SOS has it tried now.
+        // The all-clear fails, and waits 2 seconds to be tried again; a new SOS has it tried now, with the clock still.
         await clock.waitForSleepers(count: 1)
         try sos.start(alerting: [.kim])
         sos.skipCountdown()
-        #expect(await eventually { sender.kinds(deliveredTo: .kim) == [.sos, .allClear, .sos] })
+        // Skipped, the new SOS goes before its search finds the location the source still holds, which then follows.
+        #expect(await eventually {
+            sender.kinds(deliveredTo: .kim) == [.sos, .allClear, .sos, .locationUpdate]
+        })
+        let newSOS = try #require(sender.alerts(deliveredTo: .kim).dropFirst(2).first)
+        #expect(newSOS.location == nil)
         sos.stop()
 
         expectEntry(.warning, "safety.sos", "failure 1: FakeAlertSender.Failure.offline")
