@@ -15,7 +15,10 @@ struct StringCatalogTests {
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
         "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden",
         // Timestamps that name days.
-        "Today", "Yesterday", "last seen today at %@", "last seen yesterday at %@", "last seen %@ at %@", "last seen %@"
+        "Today", "Yesterday", "last seen today at %@", "last seen yesterday at %@", "last seen %@ at %@",
+        "last seen %@",
+        // Delivery marks and distances.
+        "Sending", "Sent", "Delivered", "Read", "Not sent", "%@ away", "Less than %@ away"
     ]
 
     let catalog: StringCatalog

@@ -30,6 +30,35 @@
         }
       }
     },
+    "%@ away" : {
+      "comment" : "How far away someone or something is, in whole units: 3 km away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ away"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ दूर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ தொலைவில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ దూరంలో"
+          }
+        }
+      }
+    },
     "%@ off" : {
       "comment" : "A badge's discount, such as 50% off. The percent is already written as the language writes one.",
       "localizations" : {
@@ -262,6 +291,35 @@
         }
       }
     },
+    "Delivered" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that reached the recipient's device.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहुँच गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சென்றடைந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చేరింది"
+          }
+        }
+      }
+    },
     "Email verified" : {
       "comment" : "A verification badge's words: the person's email address was checked.",
       "localizations" : {
@@ -407,6 +465,35 @@
         }
       }
     },
+    "Less than %@ away" : {
+      "comment" : "How far away someone or something is, under the least distance shown: Less than 1 km away.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Less than %@ away"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ से कम दूर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@க்கும் குறைவான தொலைவில்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కంటే తక్కువ దూరంలో"
+          }
+        }
+      }
+    },
     "Less than a minute" : {
       "comment" : "VoiceOver's value for a countdown in its last minute, read after its name, Time left.",
       "localizations" : {
@@ -519,6 +606,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఇక్కడ అందుబాటులో లేదు"
+          }
+        }
+      }
+    },
+    "Not sent" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that failed to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नहीं भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడలేదు"
           }
         }
       }
@@ -664,6 +780,93 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటో ధృవీకరించబడింది"
+          }
+        }
+      }
+    },
+    "Read" : {
+      "comment" : "VoiceOver's reading of the mark beside a message the recipient has read.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पढ़ लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చదివారు"
+          }
+        }
+      }
+    },
+    "Sending" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that is still being sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा जा रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపుతోంది"
+          }
+        }
+      }
+    },
+    "Sent" : {
+      "comment" : "VoiceOver's reading of the mark beside a message a server or a nearby device has taken.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడింది"
           }
         }
       }
