@@ -1,0 +1,282 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%@ left": {
+      "comment": "How long a live location share has left, rounded up to a minute. The argument is the time: 45 min.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ left"
+          }
+        }
+      }
+    },
+    "Couldn't extend, so sharing stopped": {
+      "comment": "A live location share that ended because giving it more time failed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't extend, so sharing stopped"
+          }
+        }
+      }
+    },
+    "District": {
+      "comment": "A location precision: to a district of a town, about 5 km.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "District"
+          }
+        }
+      }
+    },
+    "East": {
+      "comment": "The nearby channel for the area east of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "East"
+          }
+        }
+      }
+    },
+    "Exact": {
+      "comment": "A location precision: the device's own measure.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exact"
+          }
+        }
+      }
+    },
+    "Here": {
+      "comment": "The nearby channel for the area the person is in.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Here"
+          }
+        }
+      }
+    },
+    "Live location ended": {
+      "comment": "A live location share whose time ran out.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live location ended"
+          }
+        }
+      }
+    },
+    "Neighbourhood": {
+      "comment": "A location precision: to a neighbourhood, about 1 km.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neighbourhood"
+          }
+        }
+      }
+    },
+    "North": {
+      "comment": "The nearby channel for the area north of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "North"
+          }
+        }
+      }
+    },
+    "North-east": {
+      "comment": "The nearby channel for the area north-east of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "North-east"
+          }
+        }
+      }
+    },
+    "North-west": {
+      "comment": "The nearby channel for the area north-west of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "North-west"
+          }
+        }
+      }
+    },
+    "Sharing live location": {
+      "comment": "A live location share that's on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing live location"
+          }
+        }
+      }
+    },
+    "South": {
+      "comment": "The nearby channel for the area south of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "South"
+          }
+        }
+      }
+    },
+    "South-east": {
+      "comment": "The nearby channel for the area south-east of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "South-east"
+          }
+        }
+      }
+    },
+    "South-west": {
+      "comment": "The nearby channel for the area south-west of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "South-west"
+          }
+        }
+      }
+    },
+    "Starting live location…": {
+      "comment": "A live location share waiting for its first location.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting live location…"
+          }
+        }
+      }
+    },
+    "Stopped to save battery": {
+      "comment": "A live location share the app stopped as Low Power Mode came on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped to save battery"
+          }
+        }
+      }
+    },
+    "Stopped: location access is off": {
+      "comment": "A live location share that ended because the person turned location access off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped: location access is off"
+          }
+        }
+      }
+    },
+    "Stopped: your location isn't available": {
+      "comment": "A live location share that ended because the device stopped giving locations.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped: your location isn't available"
+          }
+        }
+      }
+    },
+    "West": {
+      "comment": "The nearby channel for the area west of the person's.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "West"
+          }
+        }
+      }
+    },
+    "Within about %@": {
+      "comment": "Under a coarse precision: how wide the area it narrows the person down to is. The argument is 1 km.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Within about %@"
+          }
+        }
+      }
+    },
+    "You stopped sharing": {
+      "comment": "A live location share the person stopped.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You stopped sharing"
+          }
+        }
+      }
+    },
+    "Your exact location": {
+      "comment": "Under the Exact precision: the location goes as the device measured it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your exact location"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
