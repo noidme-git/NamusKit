@@ -94,7 +94,7 @@ struct WaveformBarsTests {
     @Test("VoiceOver skips the bars: the player is the element")
     @MainActor
     func reading() {
-        #expect(WaveformBars.reading == .hidden)
+        #expect(WaveformBars.accessibility == .hidden)
     }
 
     /// Right to left was claimed, not drawn: the played bars must fill from the leading edge in either direction.

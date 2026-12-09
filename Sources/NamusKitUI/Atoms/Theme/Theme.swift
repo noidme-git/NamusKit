@@ -1,5 +1,5 @@
-import NamusKitCore
 import SwiftUI
+import Synchronization
 
 /// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
 /// make: the material of each kind of surface, corners, borders, elevation, density, motion and haptics.
@@ -56,6 +56,9 @@ public struct Theme: Sendable, Equatable {
         let raisedSurfaces: AppearanceValues<[SRGBColor]>
         let raisedSurface: [Color]
         let textContrast: ContrastRequirement
+        /// Each hue's avatar colours in every appearance, worked out the first time an avatar asks for them, then
+        /// kept.
+        let avatarColors = Mutex<[Int: AppearanceValues<AvatarColors>]>([:])
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
@@ -277,6 +280,30 @@ public struct Theme: Sendable, Equatable {
         storage.raisedSurfaces[appearance][Elevation.clamped(level)]
     }
 
+    /// The contrast text reads at in `appearance`: AAA (7:1) with Increase Contrast, or where the theme's palettes
+    /// are made for it, as the high-contrast family's are; else AA (4.5:1).
+    func textContrast(in appearance: Appearance) -> ContrastRequirement {
+        appearance.isIncreasedContrast ? .enhancedText : textContrast
+    }
+
+    /// An avatar's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the initials reading at
+    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so an
+    /// avatar's `body` only looks them up.
+    func avatarColors(hue: Int) -> AppearanceValues<AvatarColors> {
+        let hue = (hue % 360 + 360) % 360
+        if let kept = storage.avatarColors.withLock({ $0[hue] }) {
+            return kept
+        }
+        let made = AppearanceValues { avatarColors(hue: hue, in: $0) }
+        storage.avatarColors.withLock { $0[hue] = made }
+        return made
+    }
+
+    /// An avatar's colours for `hue` in one appearance.
+    func avatarColors(hue: Int, in appearance: Appearance) -> AvatarColors {
+        AvatarColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
+    }
+
     /// The pairs that read with less contrast than they need, in every appearance.
     ///
     /// A theme generated from a brand has none; the check is here so an app's own tests can prove it, above all for
@@ -298,86 +325,5 @@ public struct Theme: Sendable, Equatable {
             && lhs.haptics == rhs.haptics
             && (lhs.storage === rhs.storage
                 || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes))
-    }
-}
-
-// MARK: - The environment
-
-extension EnvironmentValues {
-    /// The theme installed above this view with `.theme(_:)`, as the app made it, or ``Theme/glass``.
-    ///
-    /// To draw, read ``resolvedTheme`` instead, which applies the accessibility settings here.
-    public internal(set) var theme: Theme {
-        get { self[ThemeKey.self] }
-        set { self[ThemeKey.self] = newValue }
-    }
-}
-
-private struct ThemeKey: EnvironmentKey {
-    static let defaultValue = Theme.glass
-}
-
-extension View {
-    /// Installs `theme` for this view and everything below it.
-    ///
-    /// Besides the theme itself, the modifier sets the tint to the accent's text colour, which reads on every
-    /// surface, so links, toggles and the system's own controls take the theme's accent; it makes the theme's body
-    /// font the default and its design the design of every system font below. Apply it once at the root of each
-    /// scene, and again only where a part of the app wears another theme. The values it hands down are made once
-    /// per theme, so a root that updates often doesn't make the views below it update.
-    ///
-    /// The tint is a text colour, so for a filled button use ``PrimaryButtonStyle``, which pairs the accent's fill
-    /// with the content colour that reads on it, rather than a system style that puts white text on the tint.
-    ///
-    /// The theme writes to the log under "ui.theme", at notice, when it's installed and when it changes: its
-    /// density, motion and haptics. Give the log outside this modifier, with `.log(_:)`, for these to be written.
-    public func theme(_ theme: Theme) -> some View {
-        modifier(ThemeModifier(theme: theme))
-    }
-}
-
-private struct ThemeModifier: ViewModifier {
-    let theme: Theme
-
-    @EnvironmentLog private var log
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.theme, theme)
-            .tint(theme.palette.accent.text)
-            .fontDesign(theme.typography.design)
-            .font(theme.bodyFont)
-            .onAppear {
-                ThemeEvents(log: log).installed(theme)
-            }
-            .onChange(of: theme) { _, theme in
-                ThemeEvents(log: log).changed(to: theme)
-            }
-    }
-}
-
-/// What `.theme(_:)` writes to the log, under "ui.theme": a theme installed where views appear, and changed.
-///
-/// The accessibility settings the theme follows are left out: they can tell a reader about a person's health.
-struct ThemeEvents {
-    private let log: Log
-
-    /// Events written to `log`, under the theme's category.
-    init(log: Log) {
-        self.log = log.component(.theme)
-    }
-
-    /// `theme` was installed where views appeared.
-    func installed(_ theme: Theme) {
-        log.notice(
-            "installed density=\(name: theme.density) motion=\(name: theme.motion) haptics=\(name: theme.haptics)"
-        )
-    }
-
-    /// The theme installed here changed to `theme`, such as when a person picked another one.
-    func changed(to theme: Theme) {
-        log.notice(
-            "changed density=\(name: theme.density) motion=\(name: theme.motion) haptics=\(name: theme.haptics)"
-        )
     }
 }

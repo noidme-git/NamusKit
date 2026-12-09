@@ -19,6 +19,9 @@ import SwiftUI
 ///
 /// Don't use it for a countdown to an end; ``CountdownText`` counts down and says when it ends. It only draws, and
 /// writes nothing to the log: a length is never logged.
+///
+/// - Made of: `Text` formatting the time with digits all one width, in a `TimelineView` while it runs.
+/// - Used by: an app's voice clips, calls and recordings.
 public struct DurationText: View {
     private let content: DurationContent
 
@@ -45,7 +48,7 @@ public struct DurationText: View {
         TimelineView(DurationSchedule(content, readsEachSecond: isVoiceOverRunning)) { context in
             DurationFormat.text(of: DurationFormat.shown(content, now: context.date))
                 .monospacedDigit()
-                .accessibilityReading(DurationFormat.reading(content, now: context.date))
+                .viewAccessibility(DurationFormat.accessibility(content, now: context.date))
         }
     }
 }
@@ -116,9 +119,9 @@ enum DurationFormat {
     }
 
     /// What VoiceOver reads for `content` at `now`: the time in words; a counting time updates often.
-    static func reading(_ content: DurationContent, now: Date) -> AccessibilityReading {
-        AccessibilityReading(
-            label: .duration(content.elapsed(at: now), spokenStyle),
+    static func accessibility(_ content: DurationContent, now: Date) -> ViewAccessibility {
+        .reading(
+            .formatted(content.elapsed(at: now), format: spokenStyle),
             traits: content.isCounting ? .updatesFrequently : []
         )
     }

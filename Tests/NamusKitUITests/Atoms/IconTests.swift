@@ -39,20 +39,37 @@ struct IconTests {
         }
     }
 
-    @Test("An icon without a name is hidden from VoiceOver; a named one isn't")
+    @Test("An icon without a name is hidden from VoiceOver; a named one is read by its name, as an image")
     func accessibility() {
-        #expect(Icon(systemImage: "chevron.right").isDecorative)
-        #expect(!Icon("Verified", systemImage: "checkmark.seal.fill").isDecorative)
-        #expect(!Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent).isDecorative)
-        #expect(!Icon(String("Verified"), systemImage: "checkmark.seal.fill").isDecorative)
+        #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)
+        // Each way of naming it, with the name VoiceOver reads.
+        let named = [
+            (Icon("Verified", systemImage: "checkmark.seal.fill"), Text("Verified")),
+            (
+                Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent),
+                Text(verbatim: "Verified")
+            ),
+            (Icon(String("Verified"), systemImage: "checkmark.seal.fill"), Text(String("Verified"))),
+            (
+                Icon(LocalizedStringResource("Verified"), systemImage: "checkmark.seal.fill"),
+                Text(LocalizedStringResource("Verified"))
+            )
+        ]
+        for (icon, name) in named {
+            #expect(icon.accessibility.label == .words(.given(name)))
+            #expect(icon.accessibility.traits == .isImage)
+            #expect(!icon.accessibility.isHidden)
+            #expect(!icon.accessibility.isControl)
+        }
     }
 
     @Test("VoiceOver reads a named icon's name as an image, and skips a decorative one")
     func reading() {
         let named = Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill")
-        #expect(named.reading == AccessibilityReading(label: .given(Text(verbatim: "Verified")), traits: .isImage))
-        #expect(Icon(systemImage: "chevron.right").reading == .hidden)
-        #expect(Icon(systemImage: "wifi").filled(fill: .accent).reading == .hidden)
+        #expect(named.accessibility == .reading(.given(Text(verbatim: "Verified")), traits: .isImage))
+        #expect(named.accessibility.element == .ignoringParts)
+        #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)
+        #expect(Icon(systemImage: "wifi").filled(fill: .accent).accessibility == .hidden)
     }
 
     @Test(

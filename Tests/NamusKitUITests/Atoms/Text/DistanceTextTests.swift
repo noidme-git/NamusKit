@@ -50,7 +50,7 @@ struct DistanceTextTests {
     @Test("A distance that isn't a number, or is less than zero, isn't shown", arguments: [-1, Double.nan, .infinity])
     func unknown(kilometres: Double) {
         #expect(Self.shown(kilometres) == nil)
-        #expect(DistanceFormat.reading(nil, locale: Self.india) == .hidden)
+        #expect(DistanceFormat.accessibility(nil, locale: Self.india) == .hidden)
     }
 
     @Test("It shows short units and VoiceOver reads them in full")
@@ -58,7 +58,7 @@ struct DistanceTextTests {
         let three = try #require(Self.shown(3.8))
         let written = DistanceFormat.words(three, width: .abbreviated, locale: Self.india)
         #expect(written.string(in: Self.india) == "3 km away")
-        #expect(DistanceFormat.reading(three, locale: Self.india).englishLabel == "3 kilometres away")
+        #expect(DistanceFormat.accessibility(three, locale: Self.india).englishLabel == "3 kilometres away")
         let near = try #require(Self.shown(0.3))
         let shown = DistanceFormat.words(near, width: .abbreviated, locale: Self.india).string(in: Self.india)
         #expect(shown == "Less than 1 km away")

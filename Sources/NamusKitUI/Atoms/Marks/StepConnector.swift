@@ -18,6 +18,11 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver skips it, and it writes nothing to the log: the markers and the view that lays them out carry the steps.
+///
+/// Don't use it to divide unrelated content: that's a ``Separator``.
+///
+/// - Made of: a line as wide as the theme's emphasized edge, in the palette's colours.
+/// - Used by: an app's step bars and timelines, between ``StepMarker``s.
 public struct StepConnector: View {
     private let status: ProgressStep.Status
     private let axis: Axis
@@ -44,8 +49,11 @@ public struct StepConnector: View {
             .stroke(look.color, style: look.stroke(width: width))
             .frame(width: isHorizontal ? nil : width, height: isHorizontal ? width : nil)
             .frame(maxWidth: isHorizontal ? .infinity : nil, maxHeight: isHorizontal ? nil : .infinity)
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the markers and the view that lays them out read the steps.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// What a step connector draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it

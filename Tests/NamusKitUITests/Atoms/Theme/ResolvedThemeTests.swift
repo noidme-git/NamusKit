@@ -152,3 +152,13 @@ struct ResolvedThemeTests {
         #expect(environment.resolvedTheme.settings == settings)
     }
 }
+
+struct LabelLineLimitTests {
+    @Test("A short label keeps to one line, and takes as many as it needs at accessibility text sizes", arguments: [
+        (DynamicTypeSize.large, 1 as Int?), (.xxxLarge, 1), (.accessibility1, nil), (.accessibility5, nil)
+    ])
+    func lineLimit(size: DynamicTypeSize, limit: Int?) {
+        let resolved = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(dynamicTypeSize: size))
+        #expect(resolved.labelLineLimit == limit)
+    }
+}

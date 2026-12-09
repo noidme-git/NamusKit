@@ -18,6 +18,9 @@ import SwiftUI
 /// VoiceOver reads the words and skips the icon, which says the same thing. Don't use it for something people tap;
 /// put the label in a button, which gives it a tap area and a press response. It only draws, and writes nothing to
 /// the log.
+///
+/// - Made of: the label's own icon and words, in the caption text role or a tone's text colour.
+/// - Used by: an app's message, review and post captions.
 public struct CaptionLabelStyle: LabelStyle {
     /// The tone the label is drawn in; nil for the caption's quieter text colour.
     let tone: Tone?
@@ -43,8 +46,11 @@ public struct CaptionLabelStyle: LabelStyle {
         return look
     }
 
+    /// What VoiceOver hears of the label: one element, its words.
+    static let accessibility = ViewAccessibility(element: .combined)
+
     /// What VoiceOver reads for the icon: nothing, since the words say what it means.
-    static let iconReading = AccessibilityReading.hidden
+    static let iconAccessibility = ViewAccessibility.hidden
 }
 
 extension LabelStyle where Self == CaptionLabelStyle {
@@ -69,11 +75,11 @@ private struct CaptionLabel: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
             configuration.icon
-                .accessibilityReading(CaptionLabelStyle.iconReading)
+                .viewAccessibility(CaptionLabelStyle.iconAccessibility)
             configuration.title
         }
         .textLook(look)
-        .accessibilityElement(children: .combine)
+        .viewAccessibility(CaptionLabelStyle.accessibility)
     }
 }
 

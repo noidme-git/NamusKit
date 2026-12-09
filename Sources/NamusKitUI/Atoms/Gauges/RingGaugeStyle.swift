@@ -25,6 +25,12 @@ import SwiftUI
 /// "100 percent" only when it's full. It doesn't read the current value's label, so give one that says the same
 /// percentage, or none: a count or any other figure in it would reach only the people who see it. It writes nothing
 /// to the log; the view that sets its value writes the change.
+///
+/// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
+///
+/// - Made of: a ring filled to the value in the track's colours, the value's label inside, and the label below in a
+///   text role.
+/// - Used by: an app's scores and completeness.
 public struct RingGaugeStyle: GaugeStyle {
     private let tone: Tone
 
@@ -70,7 +76,7 @@ private struct RingGauge: View {
                 RingArc(fraction: 1)
                     .fill(theme.palette.fill)
                 RingArc(fraction: GaugeLook.fraction(configuration.value))
-                    .fill(SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
+                    .fill(TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
                 if let currentValueLabel = configuration.currentValueLabel {
                     ViewThatFits {
                         ShrinkingLayout(minimumScale: RingGaugeMetrics.minimumLabelScale) {

@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -44,5 +45,13 @@ struct SwipeStampTests {
                 #expect(requirement.isMet(by: ratio), "\(family), \(tone), \(appearance): \(ratio)")
             }
         }
+    }
+}
+
+struct SwipeStampAccessibilityTests {
+    @Test("VoiceOver skips it, since the card names its actions in place of the gesture")
+    func hidden() {
+        #expect(SwipeStamp.accessibility.isHidden)
+        #expect(!SwipeStamp.accessibility.isControl)
     }
 }

@@ -22,6 +22,9 @@ import SwiftUI
 ///
 /// Don't put a secret on screen longer than the person needs it. It only draws, and writes nothing to the log: a
 /// code is never logged.
+///
+/// - Made of: `Text` of each group in a `Grid`, in the body text role with every character one width.
+/// - Used by: an app's safety numbers, pairing codes and recovery codes.
 public struct CodeGroupsText: View {
     private let groups: [String]
     private let maximumGroupsPerRow: Int
@@ -53,7 +56,7 @@ public struct CodeGroupsText: View {
         .monospaced()
         .modifier(CodeSelection(isSelectable: isSelectable))
         .environment(\.layoutDirection, .leftToRight)
-        .accessibilityElement(children: .contain)
+        .viewAccessibility(CodeGroups.containerAccessibility)
     }
 
     /// The groups in rows of `columns`. With several to a row, each group keeps its width, so a row too wide doesn't
@@ -65,7 +68,7 @@ public struct CodeGroupsText: View {
                     ForEach(row, id: \.self) { index in
                         Text(verbatim: groups[index])
                             .fixedSize(horizontal: columns > 1, vertical: true)
-                            .accessibilityReading(CodeGroups.reading(of: groups[index]))
+                            .viewAccessibility(CodeGroups.accessibility(of: groups[index]))
                     }
                 }
             }
@@ -97,9 +100,12 @@ enum CodeGroups {
         }
     }
 
+    /// What VoiceOver gets from the code: a group of its groups, each read on its own.
+    static let containerAccessibility = ViewAccessibility(element: .container)
+
     /// What VoiceOver reads for `group`: its characters, one at a time.
-    static func reading(of group: String) -> AccessibilityReading {
-        AccessibilityReading(label: .characters(group))
+    static func accessibility(of group: String) -> ViewAccessibility {
+        .reading(.characters(group))
     }
 }
 

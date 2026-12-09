@@ -53,3 +53,11 @@ struct RatingSymbolTests {
         #expect(RatingSymbol.Size.input.textStyle == .title)
     }
 }
+
+struct RatingSymbolAccessibilityTests {
+    @Test("VoiceOver skips it, since the view showing the rating reads all of it")
+    func hidden() {
+        #expect(RatingSymbol.accessibility.isHidden)
+        #expect(!RatingSymbol.accessibility.isControl)
+    }
+}

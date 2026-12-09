@@ -11,6 +11,12 @@ extension View {
     /// Button("Add to List") { list.add(item) }
     ///     .haptic(.success, trigger: list.count)
     /// ```
+    ///
+    /// It draws nothing, so VoiceOver reads nothing of it, and it writes nothing to the log: the change that triggers
+    /// it does. Don't make it the only sign that something happened: show it too, for people who don't feel it.
+    ///
+    /// - Made of: the system's sensory feedback, at the strength the theme gives the event.
+    /// - Used by: ``ChipToggleStyle``, ``SymbolToggleStyle``, and an app's own controls.
     public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
         modifier(HapticModifier(event: event, trigger: trigger))
     }
