@@ -179,9 +179,7 @@ private struct VerificationBadgeMark: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
         layout {
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
             if showsCaption {

@@ -88,9 +88,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
     /// The row.
     public var body: some View {
         let spacing = theme.spacing
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing.xSmall))
-            : AnyLayout(HStackLayout(spacing: spacing.medium))
+        let layout = theme.sideBySideLayout(spacing: spacing.medium, stackedSpacing: spacing.xSmall)
         HStack(spacing: spacing.medium) {
             leading
                 .viewAccessibility(Self.leadingAccessibility)

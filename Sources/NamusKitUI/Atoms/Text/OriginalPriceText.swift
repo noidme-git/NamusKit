@@ -37,9 +37,11 @@ public struct OriginalPriceText: View {
 
     /// The original price.
     public var body: some View {
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall))
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.xSmall,
+            stackedSpacing: theme.spacing.xxSmall
+        )
         layout {
             if let caption {
                 caption

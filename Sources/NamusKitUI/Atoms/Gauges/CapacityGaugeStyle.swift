@@ -4,7 +4,8 @@ import SwiftUI
 /// complete a profile is.
 ///
 /// The label and the current value's label sit in a line above the bar, in the theme's footnote type, the label in
-/// the primary text colour and the value in the secondary one. The bar is the kit's filled track, filled to the value
+/// the primary text colour and the value in the secondary one; at accessibility text sizes the value sits under the
+/// label, so neither is squeezed. The bar is the kit's filled track, filled to the value
 /// in the style's tone, so it reads as the kit's sliders do. Its value is kept within the gauge's range.
 ///
 /// ```swift
@@ -59,11 +60,16 @@ private struct CapacityGauge: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
+        let labels = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.small,
+            stackedSpacing: theme.spacing.xxSmall
+        )
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
+            labels {
                 configuration.label
                     .textLook(TextLook(.footnote))
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if let currentValueLabel = configuration.currentValueLabel {
                     currentValueLabel
                         .textLook(TextLook(.footnote, usesMonospacedDigits: true, coloring: .secondary))
