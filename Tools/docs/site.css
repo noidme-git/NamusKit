@@ -1,0 +1,218 @@
+/* The website's own pages: the landing page and the component gallery. System fonts only, nothing loaded from
+   elsewhere. Colours follow the device's appearance, or the gallery's appearance switch. */
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --secondary: light-dark(#5e5e63, #a1a1a6);
+  --background: light-dark(#ffffff, #000000);
+  --raised: light-dark(#f5f5f7, #1c1c1e);
+  --edge: light-dark(#d2d2d7, #38383a);
+  --link: light-dark(#0b57c2, #4da3ff);
+
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+  font: 17px/1.5 -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+}
+
+a {
+  color: var(--link);
+}
+
+a:focus-visible,
+input:focus-visible + label {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.masthead,
+main,
+footer {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.masthead {
+  padding-top: 2.5rem;
+}
+
+h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  margin: 0 0 0.5rem;
+}
+
+h2 {
+  font-size: 1.5rem;
+  margin: 2.5rem 0 1rem;
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--edge);
+}
+
+h3 {
+  font-size: 1.0625rem;
+  margin: 0 0 0.25rem;
+}
+
+.lede {
+  font-size: 1.3rem;
+  color: var(--secondary);
+  margin: 0 0 1rem;
+}
+
+.crumbs {
+  margin: 0 0 0.5rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 1rem 0;
+}
+
+code {
+  font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+footer {
+  margin-top: 3rem;
+  padding-bottom: 2rem;
+  color: var(--secondary);
+  font-size: 0.9rem;
+}
+
+/* The landing page's kits. */
+
+.kits {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1rem;
+}
+
+.kits li {
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+}
+
+.kits p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.95rem;
+}
+
+.soon {
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: var(--secondary);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  margin-left: 0.25rem;
+}
+
+/* The gallery's switches: radio buttons, read by the page's CSS. */
+
+.switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin: 1.5rem 0 0;
+}
+
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+legend {
+  float: left;
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+fieldset input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+fieldset label {
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 0.25rem 0.875rem;
+  cursor: pointer;
+  min-height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+fieldset input:checked + label {
+  background: var(--text);
+  color: var(--background);
+  border-color: var(--text);
+}
+
+/* The gallery's images: hidden until the switches show one theme and appearance. */
+
+.grid {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 1.25rem;
+}
+
+figure {
+  margin: 0;
+}
+
+.shot {
+  display: none;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+figcaption {
+  margin-top: 0.375rem;
+  font-size: 0.9rem;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.heard {
+  margin: 0;
+  color: var(--secondary);
+}
+
+.empty {
+  color: var(--secondary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

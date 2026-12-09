@@ -1,0 +1,104 @@
+#!/bin/bash
+# Builds NamusKit's website into one folder, ready for GitHub Pages:
+#   - the DocC documentation of every library product in Package.swift, each kit under its own path,
+#     <output>/<kit>/documentation/<kit>/, built with Xcode's own tools (no package plugin);
+#   - the component gallery: every public NamusKitUI component in every built-in theme, light and dark, drawn by
+#     the kit's own tests (WebsiteGalleryTests), at <output>/gallery/;
+#   - a landing page, <output>/index.html, listing every kit by layer from docs/KITS.md.
+#
+# Usage: Tools/docs/build-site.sh [options] [output]
+#   output                     the website's folder (default: build/site, which git ignores)
+#   --derived-data <folder>    Xcode's derived data for the documentation build (default: build/derived-data)
+#   --scratch-path <folder>    SwiftPM's build folder for the gallery's tests (default: SwiftPM's own, .build)
+#   --hosting-base-path <path> where the site is served from (default: NamusKit, as for
+#                              https://<owner>.github.io/NamusKit/)
+#   --no-gallery               leave out the gallery, which builds and runs the package's tests on this Mac
+#
+# Needs macOS with Xcode 27 or later, and python3. It writes nothing outside the output and build folders, and
+# stops if the site names the machine it was built on.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+output="$root/build/site"
+derived="$root/build/derived-data"
+scratch=""
+base="NamusKit"
+gallery=1
+repo="https://github.com/noidme-git/NamusKit"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --derived-data) derived=$2; shift 2 ;;
+    --scratch-path) scratch=$2; shift 2 ;;
+    --hosting-base-path) base=${2#/}; base=${base%/}; shift 2 ;;
+    --no-gallery) gallery=0; shift ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "build-site.sh: unknown option $1" >&2; exit 64 ;;
+    *) output=$1; shift ;;
+  esac
+done
+mkdir -p "$output"
+output=$(cd "$output" && pwd)
+
+# A folder is emptied only if it's empty or a site this script built: never a folder of anything else.
+marker="$output/.namuskit-site"
+if [ -n "$(ls -A "$output")" ] && [ ! -e "$marker" ]; then
+  echo "build-site.sh: $output isn't empty and wasn't built by this script; give an empty folder" >&2
+  exit 1
+fi
+find "$output" -mindepth 1 -delete
+touch "$marker" "$output/.nojekyll"
+
+cd "$root"
+products=$(xcrun swift package dump-package | python3 -I -c '
+import json, sys
+print("\n".join(p["name"] for p in json.load(sys.stdin)["products"] if "library" in p["type"]))')
+
+echo "==> Building the documentation of $(echo "$products" | wc -l | tr -d ' ') kits"
+# Built for iOS, where every kit builds; the generic destination needs no simulator.
+xcodebuild docbuild \
+  -scheme NamusKit-Package \
+  -destination 'generic/platform=iOS' \
+  -derivedDataPath "$derived" \
+  -quiet
+
+for product in $products; do
+  archive=$(find "$derived/Build/Products" -maxdepth 2 -type d -name "$product.doccarchive" | head -n 1)
+  if [ -z "$archive" ]; then
+    echo "build-site.sh: no documentation was built for $product" >&2
+    exit 1
+  fi
+  folder=$(echo "$product" | tr '[:upper:]' '[:lower:]')
+  xcrun docc process-archive transform-for-static-hosting "$archive" \
+    --output-path "$output/$folder" \
+    --hosting-base-path "$base/$folder"
+done
+
+if [ "$gallery" = 1 ]; then
+  echo "==> Drawing the component gallery"
+  # UTC, so nothing the gallery draws or says depends on where it's built.
+  TZ=UTC NAMUSKIT_GALLERY_OUTPUT="$output/gallery" \
+    xcrun swift test ${scratch:+--scratch-path "$scratch"} --filter 'WebsiteGalleryTests/writesTheGallery'
+  if [ ! -f "$output/gallery/gallery.json" ]; then
+    echo "build-site.sh: the gallery's test didn't write the gallery" >&2
+    exit 1
+  fi
+fi
+
+echo "==> Writing the landing page"
+python3 -I "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo"
+
+# The site is public: it must say nothing about the machine that built it, neither a home folder's path nor the
+# machine's names.
+private=(-e "/Users/" -e "$HOME" -e "$root" -e "$(hostname -s)")
+computer=$(scutil --get ComputerName 2> /dev/null || true)
+[ -n "$computer" ] && private+=(-e "$computer")
+if grep -rIlF "${private[@]}" "$output" > /dev/null; then
+  echo "build-site.sh: the site names this machine (a path or its name) in:" >&2
+  grep -rIlF "${private[@]}" "$output" >&2
+  exit 1
+fi
+
+pages=$(find "$output" -name index.html | wc -l | tr -d ' ')
+images=$(find "$output/gallery" -name '*.png' 2> /dev/null | wc -l | tr -d ' ')
+echo "==> Done: $output ($(du -sh "$output" | cut -f1), $pages pages, $images gallery images)"
