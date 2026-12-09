@@ -32,6 +32,29 @@ struct BannerTests {
         let plain = Banner("Saved", tone: .success)
         #expect(plain.summary == BannerSummary(tone: .success, hasMessage: false, hasActions: false, isClosable: false))
     }
+
+    /// The X was a small glyph in the secondary text colour. It's the kit's borderless icon button now, small, in the
+    /// banner's tone: the banner's default look, which its documentation records.
+    @Test("The close button is the kit's small borderless icon button, drawn in the banner's tone")
+    func closeButtonLook() throws {
+        func drawn(_ button: some View) throws -> Pixels {
+            let view = button.theme(.solid).environment(\.colorScheme, .light)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            return try #require(Pixels(image))
+        }
+        func iconButton() -> IconButton {
+            IconButton(String("Close"), systemImage: "xmark", style: .borderless(.warning)) {}
+        }
+        let close = try drawn(BannerCloseButton(isPresented: .constant(true), tone: .warning))
+        let small = try drawn(iconButton().controlSize(.small))
+        let regular = try drawn(iconButton())
+        #expect(close.width == small.width && close.height == small.height)
+        #expect(close.width < regular.width)
+        let palette = Theme.solid.palette(for: .light)
+        let toned = close.count(of: palette.warning.text, inColumns: 0..<close.width)
+        #expect(toned > 0)
+        #expect(close.count(of: palette.secondaryText, inColumns: 0..<close.width) == 0)
+    }
 }
 
 /// Where a test keeps a banner's `isPresented`, counting how often it's set.
