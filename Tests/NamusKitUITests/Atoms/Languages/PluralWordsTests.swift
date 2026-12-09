@@ -46,6 +46,23 @@ struct PluralWordsTests {
         #expect(Badge(count: 6, maximum: 5).accessibility.label.words?.string(in: locale) == reading.five)
     }
 
+    /// The badge's visible "99+" became a word with a form for one and for several, but nothing read it.
+    @Test(
+        "A badge's visible count above its maximum, for one and for five, reads in each language",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            Reading(language: "en", one: "1+", five: "5+"),
+            Reading(language: "hi", one: "1+", five: "5+"),
+            Reading(language: "ta", one: "1+", five: "5+"),
+            Reading(language: "te", one: "1+", five: "5+")
+        ]
+    )
+    func overflowShown(reading: Reading) throws {
+        let locale = try #require(BuiltStrings.languages[reading.language])
+        #expect(BuiltStrings.string(Badge.overflowWords(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(Badge.overflowWords(5), in: locale) == reading.five)
+    }
+
     @Test(
         "A discount of one percent and of five percent reads in each language",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),

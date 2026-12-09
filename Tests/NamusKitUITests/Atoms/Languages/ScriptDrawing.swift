@@ -64,6 +64,11 @@ enum ScriptDrawing {
     nonisolated static let margin = 24
     /// The pixels to a point the tests draw at.
     nonisolated static let scale = 2
+    /// How far, in points, a bare text's ink may pass its frame: a text's frame is its lines' typographic box, and the
+    /// marks Devanagari, Tamil and Telugu draw above and below the line, and a fallback font's side bearings, reach a
+    /// little past it: Telugu's marks below the line, in the system's fallback for a Latin-only brand family, by about
+    /// two and a half points. A kit view that holds text keeps room for them, and is held to its frame.
+    nonisolated static let textOverhang = 3
 
     /// A view drawn in a theme and setting, with its frame in the drawing's pixels.
     struct Drawn {
@@ -86,15 +91,29 @@ enum ScriptDrawing {
         var overflows: Bool {
             pixels.isVisible(outside: frameWithTolerance)
         }
+
+        /// Whether a bare text's ink passes its frame by more than ``ScriptDrawing/textOverhang``.
+        var overhangs: Bool {
+            let allowance = ScriptDrawing.textOverhang * ScriptDrawing.scale
+            let frame = PixelFrame(
+                left: frame.left - allowance,
+                top: frame.top - allowance,
+                width: frame.width + 2 * allowance,
+                height: frame.height + 2 * allowance
+            )
+            return pixels.isVisible(outside: frame)
+        }
     }
 
-    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency draws it, `width`
-    /// points wide or at its ideal width, with ``margin`` of empty space around it.
+    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency draws it, and as
+    /// Differentiate Without Color does where `differentiatesWithoutColor`, `width` points wide or at its ideal width,
+    /// with ``margin`` of empty space around it.
     static func draw(
         _ view: some View,
         textSize: DynamicTypeSize,
         locale: Locale = Locale(identifier: "en_IN"),
-        width: CGFloat? = nil
+        width: CGFloat? = nil,
+        differentiatesWithoutColor: Bool = false
     ) throws -> Drawn {
         let framed = view
             .frame(width: width)
@@ -104,6 +123,7 @@ enum ScriptDrawing {
             .environment(\.dynamicTypeSize, textSize)
             .environment(\.locale, locale)
             .environment(\._accessibilityReduceTransparency, true)
+            .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
         guard let image = OffscreenDrawing.image(of: framed, scale: scale), let pixels = Pixels(image) else {
             throw DrawingFailed()
         }
@@ -139,6 +159,25 @@ enum ScriptDrawing {
             }
         }
         return (count, overlapping)
+    }
+
+    /// The fewest pixels two drawings differ by for one to show something the other doesn't: a point's worth, more
+    /// than rounding moves.
+    nonisolated static let noticeableDifference = scale * scale
+
+    /// Whether `one` and `other` look different: they're of different sizes, or more than ``noticeableDifference``
+    /// of their pixels differ.
+    static func differ(_ one: Drawn, _ other: Drawn) -> Bool {
+        guard one.pixels.width == other.pixels.width, one.pixels.height == other.pixels.height else { return true }
+        var differing = 0
+        for row in 0..<one.pixels.height {
+            for column in 0..<one.pixels.width
+            where !isSame(one.pixels.colour(column: column, row: row), other.pixels.colour(column: column, row: row)) {
+                differing += 1
+                if differing > noticeableDifference { return true }
+            }
+        }
+        return false
     }
 
     /// The colour, with its opacity, that most of `drawn`'s frame is.

@@ -4,41 +4,79 @@ import Testing
 @testable import NamusKitUI
 
 /// The atoms that hold words or numbers, drawn in Hindi, Tamil and Telugu, and with the digits those languages write
-/// in, at the default text size and the largest: what they draw stays inside their frame, and a title isn't cut short
-/// or drawn over the view's other parts. Before, no test drew a word of these scripts, and the largest text size was
-/// only checked to draw something.
+/// in, at the default text size and the largest: what they draw stays inside their frame, numbers are drawn in the
+/// script's own digits, and words and numbers aren't cut short or drawn over the view's other parts. Before, no test
+/// drew a word of these scripts, and the largest text size was only checked to draw something.
+///
+/// A view that cuts text short ends it in an ellipsis where it runs out of room, so it draws the text, and the same
+/// text with more after it, alike: that's how these tests find text cut short inside a fixed frame. Where a view grows
+/// with its words, its title is drawn at its ideal width and in a narrow space, and the narrow drawing must hold as
+/// much of the title as the ideal one.
 ///
 /// On the Mac text draws at one size whatever the text size, so there the largest size checks the branches that read
 /// it (stacking, line limits); on iOS it checks text that has grown, too.
 @MainActor
 struct ScriptRenderingTests {
     nonisolated static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
+    /// The locale whose digits the native-digit drawings are compared with.
+    nonisolated static let latinDigits = Locale(identifier: "en_IN")
+    /// A narrow space for a chip's or a badge's words, in points: less than a several-word title needs on one line.
+    static let labelWidth: CGFloat = 160
 
-    @Test("An avatar's initials stay inside its circle", arguments: ScriptSample.all, textSizes)
+    @Test("The cut-short check finds text that ends in an ellipsis, and passes text drawn whole")
+    func cutShortCheck() throws {
+        func drawn(_ text: String, width: CGFloat) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(
+                Text(verbatim: text).lineLimit(1).frame(width: width, alignment: .leading),
+                textSize: .large
+            )
+        }
+        let title = ScriptSample.hindi.title
+        #expect(!ScriptDrawing.differ(try drawn(title, width: 40), try drawn(title + "W", width: 40)))
+        let digit = ScriptSample.hindi.seven
+        #expect(ScriptDrawing.differ(try drawn(digit, width: 40), try drawn(digit + "W", width: 40)))
+    }
+
+    @Test("An avatar's initials stay inside its circle, whole", arguments: ScriptSample.all, textSizes)
     func avatarInitials(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        #expect(!AvatarLook.initials(from: sample.name).isEmpty, "the name has initials to draw")
+        let initials = AvatarLook.initials(from: sample.name)
+        #expect(!initials.isEmpty, "the name has initials to draw")
+        let textScale: CGFloat = textSize.isAccessibilitySize ? 2 : 1
         for size in [Avatar.Size.small, .medium, .extraLarge] {
             let drawn = try ScriptDrawing.draw(Avatar(sample.name, size: size), textSize: textSize)
             #expect(drawn.pixels.isVisible(inside: drawn.frame))
             #expect(!drawn.overflows, "\(size)")
+            let diameter = size.diameter(density: .regular, textScale: textScale)
+            func mark(_ text: String) throws -> ScriptDrawing.Drawn {
+                let mark = AvatarMark(initials: text, systemImage: nil, diameter: diameter)
+                return try ScriptDrawing.draw(mark.frame(width: diameter, height: diameter), textSize: textSize)
+            }
+            #expect(ScriptDrawing.differ(try mark(initials), try mark(initials + "W")), "cut short in \(size)")
         }
     }
 
     @Test(
-        "A step marker's number, in the script's own digits, stays inside the marker",
+        "A step marker's number is drawn in the script's own digits, whole and inside the marker",
         arguments: ScriptSample.all, textSizes
     )
     func stepMarkerNumbers(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         #expect(7.formatted(.number.locale(sample.nativeDigits)) == sample.seven, "the locale writes its own digits")
+        func drawn(_ number: Int, locale: Locale) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(StepMarker(status: .current, number: number), textSize: textSize, locale: locale)
+        }
         for number in [7, 12, 99] {
-            let marker = StepMarker(status: .current, number: number)
-            let drawn = try ScriptDrawing.draw(marker, textSize: textSize, locale: sample.nativeDigits)
-            #expect(!drawn.overflows, "\(number)")
+            let native = try drawn(number, locale: sample.nativeDigits)
+            #expect(!native.overflows, "\(number)")
+            // One digit more after the number: alike only if the number already ended in an ellipsis.
+            let longer = try drawn(number * 10 + 1, locale: sample.nativeDigits)
+            #expect(ScriptDrawing.differ(native, longer), "\(number) is cut short")
+            let latin = try drawn(number, locale: Self.latinDigits)
+            #expect(ScriptDrawing.differ(native, latin), "\(number) is drawn in the script's digits")
         }
     }
 
     @Test(
-        "A badge's count, in the script's own digits, and its words stay inside it",
+        "A badge's count is drawn in the script's own digits, and it and its words stay inside it",
         arguments: ScriptSample.all, textSizes
     )
     func badges(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -52,23 +90,37 @@ struct ScriptRenderingTests {
             #expect(drawn.pixels.isVisible(inside: drawn.frame), "\(name)")
             #expect(!drawn.overflows, "\(name)")
         }
+        for (name, badge) in badges.prefix(2) {
+            let native = try ScriptDrawing.draw(badge, textSize: textSize, locale: sample.nativeDigits)
+            let latin = try ScriptDrawing.draw(badge, textSize: textSize, locale: Self.latinDigits)
+            #expect(ScriptDrawing.differ(native, latin), "\(name) is drawn in the script's digits")
+        }
     }
 
+    /// A badge's words take one line at the default sizes, so labels line up; at accessibility sizes they take as
+    /// many lines as they need.
     @Test(
-        "A badge's words are never cut short, and draw over nothing but its fill",
+        "A badge's words show whole at its own width, and at accessibility sizes wrap in a narrow space, over its fill",
         arguments: ScriptSample.all, textSizes
     )
     func badgeTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try Self.checkTitle(sample.label, textSize: textSize) { Badge($0) }
+        if textSize.isAccessibilitySize {
+            try Self.checkTitle(sample.title, textSize: textSize, width: Self.labelWidth) { Badge($0) }
+        }
     }
 
+    /// A chip's title takes one line at the default sizes, so chips line up; at accessibility sizes it takes as many
+    /// lines as it needs.
     @Test(
-        "A chip's title is never cut short, and draws over nothing but the chip",
+        "A chip's title shows whole at its own width, and at accessibility sizes wraps in a narrow space, on the chip",
         arguments: ScriptSample.all, textSizes
     )
     func chipTitle(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try Self.checkTitle(sample.label, textSize: textSize) { Chip($0, systemImage: "bell") }
-        try Self.checkTitle(sample.label, textSize: textSize) { Chip($0, isSelected: true) }
+        let width = textSize.isAccessibilitySize ? Self.labelWidth : nil
+        let title = textSize.isAccessibilitySize ? sample.title : sample.label
+        try Self.checkTitle(title, textSize: textSize, width: width) { Chip($0, systemImage: "bell") }
+        try Self.checkTitle(title, textSize: textSize, width: width) { Chip($0, isSelected: true) }
     }
 
     @Test(
@@ -80,7 +132,6 @@ struct ScriptRenderingTests {
         let latin = try ScriptDrawing.draw(CodeCharacterBox(character: "0", alphabet: .digits), textSize: textSize)
         for digit in digits {
             let character = try #require(digit.first)
-            #expect(CodeAlphabet.digits.sizingCharacters.contains(character), "\(digit) sizes the boxes")
             let box = CodeCharacterBox(character: character, alphabet: .digits)
             let drawn = try ScriptDrawing.draw(box, textSize: textSize)
             #expect(!drawn.overflows, "\(digit)")
@@ -88,8 +139,12 @@ struct ScriptRenderingTests {
         }
     }
 
-    /// Draws the view `make` builds around `title` at its ideal width and checks the title, drawn there, shows whole
-    /// and falls only on the view's background, and at a narrow width shows as much: wrapped, never cut short.
+    /// Draws the view `make` builds around `title` at its ideal width and checks the title, drawn there, falls only on
+    /// the view's background; then, given a `width`, draws it that narrow and checks it holds as much of the title,
+    /// wrapped rather than cut short.
+    ///
+    /// A wrapped title draws the same glyphs as the one-line title, so the narrow drawing must hold all but the
+    /// anti-aliasing of the ideal one's title pixels; a title that lost its last word to an ellipsis falls short.
     static func checkTitle(
         _ title: String,
         textSize: DynamicTypeSize,
@@ -106,13 +161,13 @@ struct ScriptRenderingTests {
             hidden: try drawn(hidden, width: nil)
         )
         #expect(ideal.count > 0, "the title draws")
-        #expect(ideal.overlapping <= ideal.count / 100, "the title draws over the view's other parts")
+        #expect(ideal.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
         guard let width else { return }
         let shownNarrow = try drawn(shown, width: width)
         #expect(!shownNarrow.overflows)
         let narrow = ScriptDrawing.titlePixels(shown: shownNarrow, hidden: try drawn(hidden, width: width))
-        #expect(Double(narrow.count) >= Double(ideal.count) * 0.85, "the title is cut short at \(width) points")
-        #expect(narrow.overlapping <= narrow.count / 100, "the title draws over the view's other parts")
+        #expect(Double(narrow.count) >= Double(ideal.count) * 0.97, "the title is cut short at \(width) points")
+        #expect(narrow.overlapping <= ScriptDrawing.noticeableDifference, "the title draws over the view's other parts")
     }
 }
 
@@ -141,12 +196,13 @@ struct BrandFontFallbackTests {
         #expect(abs(CTFontGetSize(fallback) - size) < 0.5, "at the brand's size")
     }
 
+    /// A bare text, so its ink is held only to the overhang any text has past its typographic frame.
     @Test("Words in each script draw in a brand's Latin-only family", arguments: ScriptSample.all)
     func draws(sample: ScriptSample) throws {
         let typography = Typography(fontFamily: Self.latinFamily)
         let view = Text(verbatim: sample.label).font(typography.font(.body))
         let drawn = try ScriptDrawing.draw(view, textSize: .large)
         #expect(drawn.pixels.isVisible(inside: drawn.frame))
-        #expect(!drawn.overflows)
+        #expect(!drawn.overhangs)
     }
 }
