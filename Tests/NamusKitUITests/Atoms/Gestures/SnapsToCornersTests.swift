@@ -7,16 +7,13 @@ struct SnapsToCornersTests {
     private static let tile = CGSize(width: 100, height: 150)
     private static let inset: CGFloat = 16
 
-    private static func layout(
-        _ layoutDirection: LayoutDirection,
-        safeArea: EdgeInsets = EdgeInsets()
-    ) -> CornerSnap.Layout {
-        CornerSnap.Layout(
-            size: tile,
-            area: area,
-            insets: CornerSnap.insets(spacing: inset, safeArea: safeArea),
-            layoutDirection: layoutDirection
-        )
+    /// A phone's bars: the status bar above, the Home indicator below, and a landscape phone's sensor housing on the
+    /// left, with a narrower margin on the right, so each side differs. Leading is the left: they're given outside the
+    /// layout direction, as a phone places its bars.
+    private static let bars = EdgeInsets(top: 50, leading: 40, bottom: 30, trailing: 20)
+
+    private static func layout(_ layoutDirection: LayoutDirection) -> CornerSnap.Layout {
+        CornerSnap.Layout(size: tile, area: area, inset: inset, layoutDirection: layoutDirection)
     }
 
     private static func nearest(
@@ -56,34 +53,45 @@ struct SnapsToCornersTests {
             == CGSize(width: 30, height: 12))
     }
 
-    @Test("It rests the spacing in from the safe area: nothing more where the area keeps to it")
-    func insets() {
-        #expect(CornerSnap.insets(spacing: Self.inset, safeArea: EdgeInsets())
-            == EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
-        let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
-        #expect(CornerSnap.insets(spacing: Self.inset, safeArea: phone)
-            == EdgeInsets(top: 59 + 16, leading: 16, bottom: 34 + 16, trailing: 16))
-    }
+    /// Video ignores the safe area under a tile in a space that keeps to it, as the doc says to lay out a call. SwiftUI
+    /// reports the full safe area to a view already inside it, and nothing at all to a view inside a space that
+    /// ignores it, so a tile that added the insets it read rested twice as far in here, and under the bars there.
+    @MainActor
+    @Test(
+        "Over full-screen video it rests the theme's spacing in from the bars, in each corner and layout direction",
+        arguments: LayoutDirection.allCases, ScreenCorner.allCases
+    )
+    func restsClearOfTheBars(direction: LayoutDirection, corner: ScreenCorner) throws {
+        let screen = "screen"
+        let resting = RestingFrame()
+        let call = ZStack {
+            Color.black
+                .ignoresSafeArea()
+            Color.red
+                .frame(width: Self.tile.width, height: Self.tile.height)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .named(screen))
+                } action: { frame in
+                    resting.frame = frame
+                }
+                .snapsToCorners(corner: .constant(corner))
+        }
+        .environment(\.layoutDirection, direction)
+        .safeAreaPadding(Self.bars)
+        .frame(width: Self.area.width, height: Self.area.height)
+        .coordinateSpace(.named(screen))
+        _ = ImageRenderer(content: call).cgImage
 
-    /// Full-screen video ignores the safe area, and the tile rested under the status bar and the Home indicator.
-    @Test("In an area that reaches under the bars, it rests clear of them, on each side as the screen shows it")
-    func clearOfBars() {
-        let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
-        let layout = Self.layout(.leftToRight, safeArea: phone)
-        #expect(layout.restingCentre(.topLeading) == CGPoint(x: 16 + 50, y: 59 + 16 + 75))
-        #expect(layout.restingCentre(.bottomTrailing) == CGPoint(x: 400 - 16 - 50, y: 800 - 34 - 16 - 75))
-        // Landscape: the sensor housing on the leading side, the Home indicator below.
-        let landscape = EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 0)
-        // Whole points, as above: a CGFloat member against bare literal arithmetic inside #expect miscompares on
-        // this toolchain even when the values match.
-        let leftToRight = Self.layout(.leftToRight, safeArea: landscape)
-        #expect(leftToRight.restingCentre(.topLeading) == CGPoint(x: 59 + 16 + 50, y: 16 + 75))
-        #expect(leftToRight.restingCentre(.topTrailing) == CGPoint(x: 400 - 16 - 50, y: 16 + 75))
-        // Leading is the right of the screen in right-to-left languages.
-        let rightToLeft = Self.layout(.rightToLeft, safeArea: landscape)
-        #expect(rightToLeft.restingCentre(.topLeading) == CGPoint(x: 400 - 59 - 16 - 50, y: 16 + 75))
-        #expect(rightToLeft.restingCentre(.topTrailing) == CGPoint(x: 16 + 50, y: 16 + 75))
-        #expect(rightToLeft.restingCentre(.bottomLeading) == CGPoint(x: 400 - 59 - 16 - 50, y: 800 - 21 - 16 - 75))
+        let frame = try #require(resting.frame)
+        let spacing = EnvironmentValues().resolvedTheme.spacing.medium
+        let isOnLeft = corner.isLeading == (direction == .leftToRight)
+        let left = Self.bars.leading + spacing
+        let right = Self.area.width - Self.bars.trailing - spacing - Self.tile.width
+        let top = Self.bars.top + spacing
+        let bottom = Self.area.height - Self.bars.bottom - spacing - Self.tile.height
+        let expected = CGPoint(x: isOnLeft ? left : right, y: corner.isTop ? top : bottom)
+        #expect(frame.origin == expected, "\(direction), \(corner): rests at \(frame.origin)")
+        #expect(frame.size == Self.tile)
     }
 
     @Test("A corner that isn't allowed rests in the first allowed one")
@@ -122,4 +130,10 @@ struct SnapsToCornersTests {
             #expect(StringCatalogTests.kitWords.contains(word))
         }
     }
+}
+
+/// Where a tile was laid out, as SwiftUI last reported it.
+@MainActor
+private final class RestingFrame {
+    var frame: CGRect?
 }

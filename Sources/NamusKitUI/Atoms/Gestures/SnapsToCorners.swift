@@ -5,26 +5,27 @@ extension View {
     /// another: let go, and it settles in the nearest corner it may rest in, such as your own camera during a call.
     ///
     /// Place it over the content it floats above, in a view as large as that content, such as a `ZStack` filling the
-    /// screen. It rests the theme's medium spacing in from the edges of the safe area, so it stays clear of the bars
-    /// and the Home indicator even where the view it floats in ignores the safe area, as full-screen video does. It
-    /// moves as far as the finger moves; let go and it settles where the drag was heading, in the nearest of
-    /// `allowed`, in the theme's motion, which eases where motion is reduced. Each change of corner plays the theme's
-    /// selection haptic. Taps go to the view itself, so a button in it still works; only a drag moves it. Corners are
-    /// leading and trailing, so the layout mirrors in right-to-left languages. A `corner` that isn't allowed rests in
-    /// the first allowed one.
+    /// screen. It rests the theme's medium spacing in from the edges of the space it's given, so that space must keep
+    /// to the safe area: let only the content under it, such as full-screen video, ignore the safe area, and the view
+    /// rests clear of the bars and the Home indicator. In a space that ignores the safe area it rests under them, as no
+    /// view inside such a space can tell where they are. It moves as far as the finger moves; let go and it settles
+    /// where the drag was heading, in the nearest of `allowed`, in the theme's motion, which eases where motion is
+    /// reduced. Each change of corner plays the theme's selection haptic. Taps go to the view itself, so a button in it
+    /// still works; only a drag moves it. Corners are leading and trailing, so the layout mirrors in right-to-left
+    /// languages. A `corner` that isn't allowed rests in the first allowed one.
     ///
     /// ```swift
     /// @State private var corner = ScreenCorner.bottomTrailing
     ///
     /// ZStack {
     ///     CallVideo(call.remote)
+    ///         .ignoresSafeArea()
     ///     CallVideo(call.local)
     ///         .frame(width: 96, height: 128)
     ///         .accessibilityElement(children: .combine)
     ///         .accessibilityLabel("Your camera")
     ///         .snapsToCorners(allowed: .all, corner: $corner)
     /// }
-    /// .ignoresSafeArea()
     /// ```
     ///
     /// VoiceOver, Voice Control and Full Keyboard Access offer "Move to top left" and the other corners it may move
@@ -34,7 +35,7 @@ extension View {
     /// Don't use it for anything people need to read at length, or for more than one view in the same space, which
     /// would rest on top of each other.
     ///
-    /// - Made of: a drag, the area's size and safe area, and the theme's selection haptic.
+    /// - Made of: a drag, the area's size, and the theme's spacing, motion and selection haptic.
     /// - Used by: your own camera over a call's video, a participant grid's own tile, and a call made small.
     ///
     /// - Parameters:
@@ -54,7 +55,7 @@ private struct SnapsToCornersModifier: ViewModifier {
     @Environment(\.layoutDirection) private var layoutDirection
     @Namespace private var space
     @State private var translation = CGSize.zero
-    @State private var area = CornerSnap.Area()
+    @State private var area = CGSize.zero
     @State private var frame = CGRect.zero
     @GestureState private var isDragging = false
 
@@ -71,12 +72,12 @@ private struct SnapsToCornersModifier: ViewModifier {
             }
             .offset(CornerSnap.offset(translation: translation, layoutDirection: layoutDirection))
             .gesture(drag)
-            .padding(CornerSnap.insets(spacing: theme.spacing.medium, safeArea: area.safeAreaInsets))
+            .padding(theme.spacing.medium)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: resting.alignment)
-            .onGeometryChange(for: CornerSnap.Area.self) { proxy in
-                CornerSnap.Area(size: proxy.size, safeAreaInsets: proxy.safeAreaInsets)
-            } action: { area in
-                self.area = area
+            .onGeometryChange(for: CGSize.self) { proxy in
+                proxy.size
+            } action: { size in
+                area = size
             }
             .coordinateSpace(.named(space))
             .haptic(.selection, trigger: resting)
@@ -103,8 +104,8 @@ private struct SnapsToCornersModifier: ViewModifier {
                 )
                 let layout = CornerSnap.Layout(
                     size: frame.size,
-                    area: area.size,
-                    insets: CornerSnap.insets(spacing: theme.spacing.medium, safeArea: area.safeAreaInsets),
+                    area: area,
+                    inset: theme.spacing.medium,
                     layoutDirection: layoutDirection
                 )
                 let next = layout.nearest(to: heading, allowed: allowed)
@@ -130,26 +131,6 @@ enum CornerSnap {
         allowed.contains(ScreenCorner.Set(corner)) ? corner : allowed.corners.first ?? corner
     }
 
-    /// The area a floating view rests in: its size, and how far its edges reach under the bars and the Home indicator,
-    /// past the safe area.
-    struct Area: Equatable, Sendable {
-        /// The area's size.
-        var size = CGSize.zero
-        /// How far each of its edges reaches past the safe area: nothing where the area keeps to it.
-        var safeAreaInsets = EdgeInsets()
-    }
-
-    /// How far in from each edge of its area a view rests: `spacing` in from the safe area, wherever the area's edges
-    /// reach past it.
-    static func insets(spacing: CGFloat, safeArea: EdgeInsets) -> EdgeInsets {
-        EdgeInsets(
-            top: safeArea.top + spacing,
-            leading: safeArea.leading + spacing,
-            bottom: safeArea.bottom + spacing,
-            trailing: safeArea.trailing + spacing
-        )
-    }
-
     /// The offset a drag of `translation`, as the screen shows it, gives the view in `layoutDirection`.
     static func offset(translation: CGSize, layoutDirection: LayoutDirection) -> CGSize {
         CGSize(
@@ -165,19 +146,18 @@ enum CornerSnap {
         var size: CGSize
         /// The size of the area it floats in.
         var area: CGSize
-        /// How far in from each of the area's edges it rests, leading and trailing as SwiftUI gives them.
-        var insets: EdgeInsets
+        /// How far in from each of the area's edges it rests.
+        var inset: CGFloat
         /// The layout direction, which says which side is leading.
         var layoutDirection: LayoutDirection
 
         /// Where the view's centre rests in `corner`.
         func restingCentre(_ corner: ScreenCorner) -> CGPoint {
-            let isLeftToRight = layoutDirection == .leftToRight
-            let left = (isLeftToRight ? insets.leading : insets.trailing) + size.width / 2
-            let right = (isLeftToRight ? insets.trailing : insets.leading) + size.width / 2
-            return CGPoint(
-                x: corner.isOnLeft(in: layoutDirection) ? left : area.width - right,
-                y: corner.isTop ? insets.top + size.height / 2 : area.height - insets.bottom - size.height / 2
+            CGPoint(
+                x: corner.isOnLeft(in: layoutDirection)
+                    ? inset + size.width / 2
+                    : area.width - inset - size.width / 2,
+                y: corner.isTop ? inset + size.height / 2 : area.height - inset - size.height / 2
             )
         }
 
