@@ -264,9 +264,17 @@ public final class ConversationModel {
             log.debug("Not open: the stop does nothing")
             return
         }
+        forgetShownConversation()
+        phase = .idle
+        log.notice("Closed \(redacted: conversationID)")
+    }
+
+    /// Ends the model's work and forgets what it showed, as it closes or its conversation goes: its tasks, the
+    /// conversation, the messages and their quotes, the unread line, paging and read marks under way, and who was
+    /// composing. The draft and the composer's mode stay; work begun before drops its result.
+    func forgetShownConversation() {
         session += 1
         tasks.cancelAll()
-        phase = .idle
         conversation = nil
         messages = []
         quotedMessages = [:]
@@ -280,7 +288,6 @@ public final class ConversationModel {
         composingDeadlines = [:]
         composers = []
         timeline = []
-        log.notice("Closed \(redacted: conversationID)")
     }
 
     /// Forgets the latest failure, once the screen has told the person.

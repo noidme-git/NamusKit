@@ -7,9 +7,9 @@ import NamusKitMessaging
 /// ```swift
 /// ForEach(model.timeline) { item in
 ///     switch item {
-///     case .message(let message): MessageBubble(message)
-///     case .day(let day): DayLabel(day)
-///     case .unreadDivider(let count): UnreadLine(count: count)
+///     case .message(let message): Text(verbatim: message.text)
+///     case .day(let day): Text(day, format: .dateTime.day().month())
+///     case .unreadDivider(let count): Text("\(count) unread messages")
 ///     }
 /// }
 /// ```

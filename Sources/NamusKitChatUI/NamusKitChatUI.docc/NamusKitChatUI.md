@@ -48,7 +48,9 @@ struct People: PeopleDirectory {
 
     func author(of message: Message) -> AuthorSummary {
         let id = message.author.hexEncodedString()
-        let name = message.author == you ? String(localized: "You") : names[message.author] ?? "~"
+        let name = message.author == you
+            ? String(localized: "You")
+            : names[message.author] ?? message.author.formatted(.short)
         return AuthorSummary(id: id, name: name)
     }
 
@@ -70,9 +72,16 @@ struct ConversationScreen: View {
     }
 
     var body: some View {
-        ConversationTimeline(items: model.timeline)          // NamusKitUI's views
-            .task { await model.start() }
-            .onDisappear { model.stop() }
+        // NamusKitUI's conversation views take these values; plain text stands in for them here.
+        List(model.timeline) { item in
+            switch item {
+            case .message(let message): Text(verbatim: message.text)
+            case .day(let day): Text(day, format: .dateTime.day().month())
+            case .unreadDivider(let count): Text("\(count) unread messages")
+            }
+        }
+        .task { await model.start() }
+        .onDisappear { model.stop() }
     }
 }
 ```

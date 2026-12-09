@@ -147,16 +147,20 @@ struct ConversationModelFollowingTests {
         #expect(await eventually { model.conversation?.isRequest == false })
     }
 
-    @Test("A conversation removed while it shows leaves the model missing and empty",
+    @Test("A conversation removed while it shows leaves the model missing and empty, its reply and typing gone",
           arguments: [MessageStore.Change.conversationRemoved(chat.id), .allRemoved])
     func conversationRemoved(change: MessageStore.Change) async {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", isRead: true)])
         let model = makeModel(service)
         await model.start()
+        model.updateComposing(.text, by: asha.author)
+        model.reply(to: id("a"))
         await service.publish(change)
         #expect(await eventually { model.phase == .missing })
         #expect(model.timeline.isEmpty)
         #expect(model.conversation == nil)
+        #expect(model.composers.isEmpty)
+        #expect(model.composerMode == .newMessage)
     }
 
     @Test("Removing the message being replied to ends the reply")

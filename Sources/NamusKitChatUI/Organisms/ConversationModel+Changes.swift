@@ -146,21 +146,11 @@ extension ConversationModel {
 
     /// Closes a conversation removed while it showed.
     private func closeRemovedConversation() {
-        session += 1
-        tasks.cancelAll()
+        forgetShownConversation()
         phase = .missing
-        conversation = nil
-        messages = []
-        quotedMessages = [:]
-        unreadDivider = nil
-        hasOlderMessages = false
-        isLoadingOlderMessages = false
-        isMarkingRead = false
-        nextReadTarget = nil
         if composerMode != .newMessage {
             endReplyOrEdit()
         }
-        timeline = []
         log.notice("Conversation \(redacted: conversationID) was removed while it showed")
     }
 }
