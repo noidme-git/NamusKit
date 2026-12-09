@@ -60,7 +60,7 @@ let package = Package(
         .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
 
         // Wave 3
-        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI"]),
+        .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI", "NamusKitNostr"]),
         .target(name: "NamusKitMessaging", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
         .target(name: "NamusKitMesh", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
@@ -86,7 +86,7 @@ let package = Package(
         .testTarget(name: "NamusKitUITests", dependencies: ["NamusKitUI", "NamusKitCore"]),
         .testTarget(
             name: "NamusKitTestingTests",
-            dependencies: ["NamusKitTesting", "NamusKitCore", "NamusKitIdentity", "NamusKitAPI"]
+            dependencies: ["NamusKitTesting", "NamusKitCore", "NamusKitIdentity", "NamusKitAPI", "NamusKitNostr"]
         ),
         .testTarget(name: "NamusKitMessagingTests", dependencies: ["NamusKitMessaging", "NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitSync"]),
         .testTarget(name: "NamusKitMeshTests", dependencies: ["NamusKitMesh", "NamusKitIdentity", "NamusKitTesting"]),
@@ -104,7 +104,7 @@ let package = Package(
         .testTarget(name: "NamusKitMediaUITests", dependencies: ["NamusKitMediaUI", "NamusKitCore", "NamusKitUI", "NamusKitMedia", "NamusKitTesting"]),
         .testTarget(name: "NamusKitPlacesTests", dependencies: ["NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitSafetyTests", dependencies: ["NamusKitSafety", "NamusKitPlaces", "NamusKitCore", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore"]),
+        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
 )
