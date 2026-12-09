@@ -66,7 +66,8 @@ public actor BluetoothRadio: Mesh.Radio {
     ///     background modes, and create and start the radio early in every launch.
     ///   - maximumConnections: The most devices this radio connects to as a central. Devices also connect to it, so
     ///     it can have more links than this.
-    ///   - log: Where the radio writes what happens, under the category "bluetooth".
+    ///   - log: Where the radio writes what happens, under the category "mesh.bluetooth", with devices and links
+    ///     redacted.
     public init(
         serviceID: UUID,
         characteristicID: UUID,
