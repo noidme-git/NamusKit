@@ -21,6 +21,7 @@ struct DynamicTypeGrowthTests {
     @Test("Each control grows by the kit's rule for it")
     func controls() {
         #expect(SliderMetrics.growth == .halfAgain)
+        #expect(TrackLook.growth == .halfAgain)
         #expect(SwatchMetrics.growth == .halfAgain)
         #expect(RingGaugeMetrics.growth == .halfAgain)
         #expect(IconButtonMetrics.growth == .twice)

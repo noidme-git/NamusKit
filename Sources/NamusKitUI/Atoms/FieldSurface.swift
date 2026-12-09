@@ -20,24 +20,32 @@ extension View {
     /// under "ui.field", a field that turns invalid, or shows up invalid, at warning, and focus changes and a field
     /// that turns valid again at debug. Never what's typed in it.
     ///
-    /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log. Use it for a
-    /// part of an input, such as one box of a code, whose owner writes the input's state once, not once per part.
+    /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
     }
+
+    /// Lays this view out as a field, and draws it as one, writing nothing: padded for the theme's density, at least as
+    /// tall as a row, on the ``SurfaceRole/field`` surface, its edge moving in the theme's quick motion as its focus
+    /// and validity change.
+    ///
+    /// The one owner of a field's layout: `fieldSurface(isFocused:isInvalid:)` uses it for a whole input, and a part of
+    /// an input, such as one box of a code, uses it alone, since its owner writes the input's state once, not once
+    /// per part.
+    func fieldLayout(isFocused: Bool, isInvalid: Bool) -> some View {
+        modifier(FieldLayout(isFocused: isFocused, isInvalid: isInvalid))
+    }
 }
 
-/// A text field's layout around the field surface.
-private struct FieldSurfaceModifier: ViewModifier {
+/// A field's padding, height, surface and edge motion.
+private struct FieldLayout: ViewModifier {
     let isFocused: Bool
     let isInvalid: Bool
 
     @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
 
     func body(content: Content) -> some View {
         content
-            .textFieldStyle(.plain)
             .padding(.horizontal, theme.spacing.medium)
             .padding(.vertical, theme.spacing.small)
             .frame(minHeight: theme.density.minimumRowHeight)
@@ -46,6 +54,20 @@ private struct FieldSurfaceModifier: ViewModifier {
                 theme.motion.animation(.quick),
                 value: SurfaceEdge(isSelected: false, isFocused: isFocused, isInvalid: isInvalid)
             )
+    }
+}
+
+/// A text field laid out as a field, and what its focus and validity write.
+private struct FieldSurfaceModifier: ViewModifier {
+    let isFocused: Bool
+    let isInvalid: Bool
+
+    @EnvironmentLog private var log
+
+    func body(content: Content) -> some View {
+        content
+            .textFieldStyle(.plain)
+            .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
             .onChange(of: isFocused) { _, isFocused in
                 FieldEvents(log: log).focusChanged(isFocused: isFocused)
             }

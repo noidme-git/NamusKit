@@ -224,9 +224,6 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 - ``SymbolToggleStyle``
 - ``Swatch``
-- ``SliderThumb``
-- ``SliderTrack``
-- ``DigitBox``
 
 ### Gauges
 

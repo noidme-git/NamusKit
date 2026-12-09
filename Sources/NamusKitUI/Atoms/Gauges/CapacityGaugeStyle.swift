@@ -4,8 +4,8 @@ import SwiftUI
 /// complete a profile is.
 ///
 /// The label and the current value's label sit in a line above the bar, in the theme's footnote type, the label in
-/// the primary text colour and the value in the secondary one. The bar is a ``SliderTrack`` filled to the value in the
-/// style's tone, so it reads as the kit's sliders do. Its value is kept within the gauge's range.
+/// the primary text colour and the value in the secondary one. The bar is the kit's filled track, filled to the value
+/// in the style's tone, so it reads as the kit's sliders do. Its value is kept within the gauge's range.
 ///
 /// ```swift
 /// Gauge(value: claimed) {
@@ -66,7 +66,7 @@ private struct CapacityGauge: View {
                         .textLook(TextLook(.footnote, usesMonospacedDigits: true, coloring: .secondary))
                 }
             }
-            SliderTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)
+            FilledTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)
         }
         .gaugeAccessibility(configuration)
     }

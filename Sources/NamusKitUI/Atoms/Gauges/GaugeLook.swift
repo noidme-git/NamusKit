@@ -4,7 +4,7 @@ import SwiftUI
 enum GaugeLook {
     /// `value` kept within 0 to 1, as the share of a track it fills; a value that isn't a number counts as 0.
     static func fraction(_ value: Double) -> Double {
-        SliderTrackLook.share(value)
+        TrackLook.share(value)
     }
 
     /// How far below a whole percentage a share may fall from floating-point error and still count as it, so 0.29

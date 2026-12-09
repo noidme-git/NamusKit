@@ -59,10 +59,10 @@ Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
 roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
-(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
-(`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``SliderThumb``, ``SliderTrack``,
-``CapacityGaugeStyle``, ``RingGaugeStyle`` and ``DigitBox``). The app, or the view that owns the action, writes the change. None of them
-writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was typed.
+(``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls and layouts that only draw
+(`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``). The app, or the
+view that owns the action, writes the change. None of them writes an amount of money, and ``MatchHighlightText`` never
+writes the text it highlights.
 
 ### Levels
 

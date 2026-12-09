@@ -70,7 +70,7 @@ private struct RingGauge: View {
                 RingArc(fraction: 1)
                     .fill(theme.palette.fill)
                 RingArc(fraction: GaugeLook.fraction(configuration.value))
-                    .fill(SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
+                    .fill(TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
                 if let currentValueLabel = configuration.currentValueLabel {
                     ViewThatFits {
                         ShrinkingLayout(minimumScale: RingGaugeMetrics.minimumLabelScale) {

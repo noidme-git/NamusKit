@@ -15,8 +15,8 @@ extension LogCoverageTests {
             .silent(.flowStack)
         case .sliderThumb:
             .silent(.sliderThumb)
-        case .sliderTrack, .slider:
-            .silent(.sliderTrack)
+        case .filledTrack, .slider:
+            .silent(.filledTrack)
         case .swatch, .swatchDisabled, .swatchPattern:
             .silent(.swatch)
         case .symbolToggle, .symbolToggleDisabled:
@@ -25,8 +25,8 @@ extension LogCoverageTests {
             .silent(.capacityGauge)
         case .ringGauge:
             .silent(.ringGauge)
-        case .digitBox:
-            .silent(.digitBox)
+        case .codeCharacterBox:
+            .silent(.codeCharacterBox)
         }
     }
 }

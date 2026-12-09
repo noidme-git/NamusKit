@@ -257,11 +257,11 @@ extension LogCoverageTests {
         case legibilityScrim
         case flowStack
         case sliderThumb
-        case sliderTrack
+        case filledTrack
         case swatch
         case capacityGauge
         case ringGauge
-        case digitBox
+        case codeCharacterBox
 
         /// Why it writes nothing.
         var reason: String {
@@ -331,8 +331,8 @@ extension LogCoverageTests {
                 "FlowStack only lays out the views it's given; they write what happens to them."
             case .sliderThumb:
                 "SliderThumb only draws the knob; the slider that handles the drag writes what people do."
-            case .sliderTrack:
-                "SliderTrack only draws the share it's given; the slider or gauge around it writes the change."
+            case .filledTrack:
+                "FilledTrack only draws the share it's given; the slider or gauge around it writes the change."
             case .swatch:
                 "Swatch only draws the colour or face it's given; the picker around it writes the choice, and the view "
                     + "that loads a pattern's image writes its loads."
@@ -340,8 +340,9 @@ extension LogCoverageTests {
                 "CapacityGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
             case .ringGauge:
                 "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
-            case .digitBox:
-                "DigitBox only draws one character of a code; the code field writes its state once, never the code."
+            case .codeCharacterBox:
+                "CodeCharacterBox only draws one character of a code; the code field writes its state once, never "
+                    + "the code."
             }
         }
     }

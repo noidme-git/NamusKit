@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts,
-/// swatches, the symbol toggle, the gauges and the code box.
+/// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts
+/// and its filled track, swatches, the symbol toggle, the gauges and a code's boxes.
 enum ControlSample: String, CaseIterable {
     case legibilityScrim
     case concealed
@@ -9,7 +9,7 @@ enum ControlSample: String, CaseIterable {
     case flowStack
     case flowStackCentered
     case sliderThumb
-    case sliderTrack
+    case filledTrack
     case slider
     case swatch
     case swatchDisabled
@@ -18,7 +18,7 @@ enum ControlSample: String, CaseIterable {
     case symbolToggleDisabled
     case capacityGauge
     case ringGauge
-    case digitBox
+    case codeCharacterBox
 }
 
 /// One of the controls' samples, drawn with the theme above it.
@@ -78,15 +78,15 @@ struct ControlSampleView: View {
                 SliderThumb(isDragging: true)
                 SliderThumb().disabled(true)
             }
-        case .sliderTrack:
+        case .filledTrack:
             VStack(spacing: theme.spacing.medium) {
-                SliderTrack(filled: 0...0.4)
-                SliderTrack(filled: 0.2...0.7, tone: .success)
-                SliderTrack(filled: 0...0.6).disabled(true)
+                FilledTrack(filled: 0...0.4)
+                FilledTrack(filled: 0.2...0.7, tone: .success)
+                FilledTrack(filled: 0...0.6).disabled(true)
             }
             .frame(width: Self.rowWidth)
         case .slider:
-            SliderTrack(filled: 0.25...0.75)
+            FilledTrack(filled: 0.25...0.75)
                 .overlay {
                     HStack {
                         SliderThumb()
@@ -160,13 +160,13 @@ struct ControlSampleView: View {
                 .gaugeStyle(.ring(tone: .success))
                 .controlSize(.large)
             }
-        case .digitBox:
+        case .codeCharacterBox:
             HStack(spacing: theme.spacing.small) {
-                DigitBox(character: "4")
-                DigitBox(character: "2")
-                DigitBox(character: nil, isFocused: true)
-                DigitBox(character: nil)
-                DigitBox(character: "9", isInvalid: true)
+                CodeCharacterBox(character: "4", alphabet: .digits)
+                CodeCharacterBox(character: "2", alphabet: .digits)
+                CodeCharacterBox(character: nil, alphabet: .digits, isFocused: true)
+                CodeCharacterBox(character: nil, alphabet: .digits)
+                CodeCharacterBox(character: "9", alphabet: .digits, isInvalid: true)
             }
         }
     }

@@ -12,8 +12,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case text(TextSample)
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
-    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
-    /// swatches, the symbol toggle, the gauges and the code box.
+    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts
+    /// and its filled track, swatches, the symbol toggle, the gauges and a code's boxes.
     case control(ControlSample)
 
     static var allCases: [ComponentSample] {
