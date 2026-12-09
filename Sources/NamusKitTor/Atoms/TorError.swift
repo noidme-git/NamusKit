@@ -2,15 +2,16 @@ import NamusKitCore
 
 /// Why a Tor client can't carry the app's traffic.
 ///
-/// A client reports these in ``TorState/failed(_:)``, and ``TorClient/route()`` throws them. None of them is a reason to
-/// send the traffic another way without asking: see ``RoutingPolicy``.
+/// A client reports these in ``TorState/failed(_:)``, and ``TorClient/route()`` throws them. None of them is a reason
+/// to send the traffic another way without asking: see ``RoutingPolicy``.
 public enum TorError: Error, Sendable, Hashable {
     /// The client is off: it was never started, or it was stopped.
     case notRunning
     /// The engine refused to start, with the code it returned. The code's meaning is the engine's own.
     case startFailed(code: Int32)
-    /// The client wasn't ready within its ``BootstrapPolicy/timeout``. Under ``BootstrapPolicy/TimeoutAction/keepTrying``
-    /// the bootstrap goes on, and the client becomes ready if it finishes later.
+    /// The client wasn't ready within its ``BootstrapPolicy/timeout``. Under
+    /// ``BootstrapPolicy/TimeoutAction/keepTrying`` the bootstrap goes on, and the client becomes ready if it finishes
+    /// later.
     case bootstrapTimedOut
     /// The engine's run ended on its own, and the client restarted it as many times as its policy allows.
     case engineExited
