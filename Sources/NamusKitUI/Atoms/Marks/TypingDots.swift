@@ -37,7 +37,7 @@ public struct TypingDots: View {
         let metrics = TypingDotsMetrics(spacing: theme.spacing, textScale: textScale / 100)
         let color = theme.palette.icon
         let schedule = AnimationTimelineSchedule(
-            minimumInterval: Theme.MotionStyle.Pulse.frameInterval,
+            minimumInterval: Theme.MotionStyle.frameInterval,
             paused: pulse == nil
         )
         TimelineView(schedule) { context in
@@ -138,6 +138,6 @@ struct TypingDotsMetrics {
     ThemesPreview {
         TypingDots()
         TypingDots()
-            .environment(\._accessibilityReduceMotion, true)
+            .forcingAccessibility(.reducesMotion)
     }
 }

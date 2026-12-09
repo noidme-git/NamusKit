@@ -183,9 +183,9 @@ struct MotionTests {
         }
     }
 
-    @Test("A pulse's opacity is worked out at most 30 times a second, below the display's full rate")
-    func pulseFrames() {
-        #expect(Theme.MotionStyle.Pulse.frameInterval >= 1.0 / 30)
+    @Test("What the clock moves is drawn at most 30 times a second, below the display's full rate")
+    func clockFrames() {
+        #expect(Theme.MotionStyle.frameInterval >= 1.0 / 30)
     }
 }
 
