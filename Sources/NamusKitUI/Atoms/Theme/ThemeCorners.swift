@@ -16,31 +16,31 @@ extension Theme {
         /// Cards and grouped sections.
         public var large: CGFloat
         /// Sheets and floating panels.
-        public var xLarge: CGFloat
+        public var extraLarge: CGFloat
         /// The shape of chips, badges, buttons and floating controls.
         public var controls: ControlShape
 
         /// Creates corners from their radii, in points, and the shape of controls.
-        public init(small: CGFloat, medium: CGFloat, large: CGFloat, xLarge: CGFloat, controls: ControlShape) {
+        public init(small: CGFloat, medium: CGFloat, large: CGFloat, extraLarge: CGFloat, controls: ControlShape) {
             self.small = small
             self.medium = medium
             self.large = large
-            self.xLarge = xLarge
+            self.extraLarge = extraLarge
             self.controls = controls
         }
 
         /// Nearly square: radii of 2, 4, 6 and 8 points, and rounded-rectangle controls.
-        public static let sharp = Corners(small: 2, medium: 4, large: 6, xLarge: 8, controls: .roundedRectangle)
+        public static let sharp = Corners(small: 2, medium: 4, large: 6, extraLarge: 8, controls: .roundedRectangle)
 
         /// Apple's usual radii of 8, 12, 20 and 28 points, and capsule controls.
-        public static let rounded = Corners(small: 8, medium: 12, large: 20, xLarge: 28, controls: .capsule)
+        public static let rounded = Corners(small: 8, medium: 12, large: 20, extraLarge: 28, controls: .capsule)
 
         /// Soft and large: radii of 12, 18, 28 and 36 points, and capsule controls.
-        public static let round = Corners(small: 12, medium: 18, large: 28, xLarge: 36, controls: .capsule)
+        public static let round = Corners(small: 12, medium: 18, large: 28, extraLarge: 36, controls: .capsule)
 
         /// The whole scale, smallest first.
         var scale: [CGFloat] {
-            [small, medium, large, xLarge]
+            [small, medium, large, extraLarge]
         }
 
         /// The shape of a surface in `role`.
@@ -51,7 +51,7 @@ extension Theme {
             case .field: .roundedRectangle(radius: medium)
             case .chip: smallControl
             case .bar, .floatingControl, .overlayOnMedia: control
-            case .sheet: .roundedRectangle(radius: xLarge)
+            case .sheet: .roundedRectangle(radius: extraLarge)
             case .menu: .roundedRectangle(radius: large)
             }
         }
@@ -70,6 +70,12 @@ extension Theme {
         var button: ButtonBorderShape {
             controls == .capsule ? .capsule : .roundedRectangle(radius: medium)
         }
+
+        /// The shape of an icon button, which is as tall as it's wide: a circle where controls are capsules, else the
+        /// medium radius, as a button's.
+        var iconButton: SurfaceShape {
+            controls == .capsule ? .circle : .roundedRectangle(radius: medium)
+        }
     }
 }
 
@@ -84,13 +90,14 @@ extension Theme {
     }
 }
 
-/// A surface's shape as its theme draws it: a rectangle, a continuous rounded rectangle or a capsule. One shape type
-/// for all three, so a surface keeps its identity when its theme changes its corners.
+/// A surface's shape as its theme draws it: a rectangle, a continuous rounded rectangle, a capsule or a circle. One
+/// shape type for all of them, so a surface keeps its identity when its theme changes its corners.
 struct SurfaceShape: InsettableShape, Hashable {
     enum Kind: Hashable {
         case rectangle
         case roundedRectangle(radius: CGFloat)
         case capsule
+        case circle
     }
 
     var kind: Kind
@@ -106,6 +113,9 @@ struct SurfaceShape: InsettableShape, Hashable {
     /// Fully rounded ends.
     static let capsule = SurfaceShape(.capsule)
 
+    /// A circle, centred, as wide as the shorter side.
+    static let circle = SurfaceShape(.circle)
+
     /// A rectangle with continuous corners of `radius`.
     static func roundedRectangle(radius: CGFloat) -> SurfaceShape {
         SurfaceShape(.roundedRectangle(radius: radius))
@@ -120,6 +130,8 @@ struct SurfaceShape: InsettableShape, Hashable {
             return RoundedRectangle(cornerRadius: max(radius - inset, 0), style: .continuous).path(in: rect)
         case .capsule:
             return Capsule(style: .continuous).path(in: rect)
+        case .circle:
+            return Circle().path(in: rect)
         }
     }
 

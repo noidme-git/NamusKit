@@ -1,12 +1,13 @@
 import NamusKitCore
 import SwiftUI
 
-/// A round button showing only a symbol, with a name for VoiceOver and pointer tooltips.
+/// A button showing only a symbol, with a name for VoiceOver and pointer tooltips.
 ///
-/// The name is required, so the button is never silent to VoiceOver. The circle's size follows `controlSize` and the
-/// theme's density, and grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction.
-/// Its styles use the words of SwiftUI's and the kit's button styles, and a destructive role draws any of them in
-/// danger, as those styles do.
+/// The name is required, so the button is never silent to VoiceOver. It's as tall as it's wide: a circle where the
+/// theme's controls are capsules, else a square with the theme's medium corners, as its buttons have. Its size follows
+/// `controlSize` and the theme's density, and grows with Dynamic Type; taps count over at least
+/// ``HitArea/minimumSize`` in each direction. Its styles use the words of SwiftUI's and the kit's button styles, and a
+/// destructive role draws any of them in danger, as those styles do.
 ///
 /// ```swift
 /// IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) { share() }
@@ -32,27 +33,27 @@ public struct IconButton: View {
             Style(kind: .solid(.borderless, tone))
         }
 
-        /// The symbol on a circle of the accent's fill, as ``PrimaryButtonStyle`` draws a button.
+        /// The symbol on the accent's fill, as ``PrimaryButtonStyle`` draws a button.
         public static let primary = Style(kind: .solid(.prominent, .accent))
 
-        /// The symbol on a circle of `tone`'s fill.
+        /// The symbol on `tone`'s fill.
         public static func primary(_ tone: Tone) -> Style {
             Style(kind: .solid(.prominent, tone))
         }
 
-        /// The symbol on a circle of the accent's quiet surface, as ``SecondaryButtonStyle`` draws a button.
+        /// The symbol on the accent's quiet surface, as ``SecondaryButtonStyle`` draws a button.
         public static let secondary = Style(kind: .solid(.tinted, .accent))
 
-        /// The symbol on a circle of `tone`'s quiet surface.
+        /// The symbol on `tone`'s quiet surface.
         public static func secondary(_ tone: Tone) -> Style {
             Style(kind: .solid(.tinted, tone))
         }
 
-        /// The symbol on a circle of the theme's floating surface, as ``FloatingButtonStyle`` draws a button.
+        /// The symbol on the theme's floating surface, as ``FloatingButtonStyle`` draws a button.
         public static let floating = Style(kind: .floating(.content, tint: nil))
 
-        /// The symbol on a circle of the theme's surface for controls over `backdrop`, tinted with `tint` if one is
-        /// given, such as `.floating(over: .media)` over a photo.
+        /// The symbol on the theme's surface for controls over `backdrop`, tinted with `tint` if one is given, such as
+        /// `.floating(over: .media)` over a photo.
         public static func floating(
             over backdrop: FloatingButtonStyle.Backdrop = .content,
             tint: Tone? = nil
@@ -180,7 +181,7 @@ struct IconButtonEvents {
 enum IconButtonKind: Sendable, Hashable {
     /// The symbol in a tone, on its fill or quiet surface, or alone for borderless emphasis.
     case solid(ButtonEmphasis, Tone)
-    /// The symbol on a circle of a floating surface, over a backdrop, tinted or not.
+    /// The symbol on a floating surface, over a backdrop, tinted or not.
     case floating(FloatingButtonStyle.Backdrop, tint: Tone?)
 
     /// The style's name, as the button's styles are called: "primary", "floatingOverMedia" and so on.
@@ -195,18 +196,18 @@ enum IconButtonKind: Sendable, Hashable {
     }
 }
 
-/// The circle's size.
+/// The button's size: its width, which is also its height.
 enum IconButtonMetrics {
-    /// How far the circle grows with Dynamic Type: with the text, up to twice its size.
+    /// How far the button grows with Dynamic Type: with the text, up to twice its size.
     static let maximumGrowth: CGFloat = 2
 
-    /// A circle of `diameter` while text is drawn at `textScale` times its default size: it grows with larger text,
-    /// up to ``maximumGrowth``, and keeps its size for smaller text.
+    /// A button `diameter` wide while text is drawn at `textScale` times its default size: it grows with larger
+    /// text, up to ``maximumGrowth``, and keeps its size for smaller text.
     static func diameter(_ diameter: CGFloat, textScale: CGFloat) -> CGFloat {
         (diameter * min(max(textScale, 1), maximumGrowth)).rounded()
     }
 
-    /// The symbol's size inside a circle of `diameter`.
+    /// The symbol's size inside a button `diameter` wide.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
         (diameter * 0.45).rounded()
     }
@@ -235,6 +236,7 @@ private struct IconButtonChrome: View {
             theme.density.iconButtonDiameter(controlSize),
             textScale: textScale / 100
         )
+        let shape = theme.corners.iconButton
         let symbol = configuration.label
             .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
@@ -248,7 +250,7 @@ private struct IconButtonChrome: View {
                         isInteractive: true,
                         content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
                     ),
-                    in: Circle()
+                    in: shape
                 )
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
@@ -262,8 +264,8 @@ private struct IconButtonChrome: View {
             let isSettling = configuration.isPressed && emphasis != .borderless
             symbol
                 .foregroundStyle(colors.label)
-                .background(colors.fill ?? .clear, in: Circle())
-                .controlEdge(in: Circle(), isShown: emphasis != .borderless)
+                .background(colors.fill ?? .clear, in: shape)
+                .controlEdge(in: shape, isShown: emphasis != .borderless)
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
                 .scaleEffect(ButtonPress.scale(isPressed: isSettling, motion: theme.motion))

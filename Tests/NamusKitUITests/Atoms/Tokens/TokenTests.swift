@@ -71,7 +71,7 @@ struct CornersTests {
         case .background: .rectangle
         case .card, .menu: .roundedRectangle(radius: rounded.large)
         case .field: .roundedRectangle(radius: rounded.medium)
-        case .sheet: .roundedRectangle(radius: rounded.xLarge)
+        case .sheet: .roundedRectangle(radius: rounded.extraLarge)
         case .chip, .bar, .floatingControl, .overlayOnMedia: .capsule
         }
         #expect(rounded.shape(for: role) == expected)
@@ -83,6 +83,13 @@ struct CornersTests {
         #expect(sharp.shape(for: .chip) == .roundedRectangle(radius: sharp.small))
         #expect(sharp.shape(for: .floatingControl) == .roundedRectangle(radius: sharp.medium))
         #expect(sharp.smallControl == .roundedRectangle(radius: sharp.small))
+    }
+
+    @Test("A circle is centred and as wide as the shorter side")
+    func circle() {
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
+        #expect(SurfaceShape.circle.path(in: rect).boundingRect == CGRect(x: 30, y: 0, width: 40, height: 40))
+        #expect(SurfaceShape.circle.inset(by: 2).path(in: rect).boundingRect == CGRect(x: 32, y: 2, width: 36, height: 36))
     }
 
     @Test("A rounded surface shape inset for a border keeps its corners concentric")

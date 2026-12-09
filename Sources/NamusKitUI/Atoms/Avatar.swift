@@ -118,7 +118,7 @@ public struct AvatarSize: Sendable, Hashable {
     /// 56 points: in a prominent row or a card.
     public static let large = AvatarSize(diameter: 56)
     /// 88 points: at the top of a profile.
-    public static let xLarge = AvatarSize(diameter: 88)
+    public static let extraLarge = AvatarSize(diameter: 88)
 }
 
 /// An avatar's colours and initials, worked out from its seed and name.

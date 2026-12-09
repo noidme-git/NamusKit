@@ -126,13 +126,23 @@ struct ButtonMetricsTests {
 }
 
 struct IconButtonTests {
-    @Test("At the regular density, the circle grows with the control size")
+    @Test("An icon button is a circle where the theme's controls are capsules, else the medium corners, as buttons are")
+    func shape() {
+        #expect(Theme.Corners.rounded.iconButton == .circle)
+        #expect(Theme.Corners.round.iconButton == .circle)
+        let sharp = Theme.Corners.sharp
+        #expect(sharp.iconButton == .roundedRectangle(radius: sharp.medium))
+        #expect(sharp.button == .roundedRectangle(radius: sharp.medium))
+        #expect(Theme.solid.corners.iconButton != .circle && Theme.outlined.corners.iconButton != .circle)
+    }
+
+    @Test("At the regular density, the button grows with the control size")
     func diameters() {
         let diameters = ButtonMetricsTests.sizes.map(Theme.Density.regular.iconButtonDiameter)
         #expect(diameters == [24, 30, 36, 44, 52])
     }
 
-    @Test("Denser themes draw smaller circles, and each still grows with the control size")
+    @Test("Denser themes draw smaller buttons, and each still grows with the control size")
     func diametersByDensity() {
         for size in ButtonMetricsTests.sizes {
             let compact = Theme.Density.compact.iconButtonDiameter(size)
@@ -146,14 +156,14 @@ struct IconButtonTests {
         }
     }
 
-    @Test("The symbol fills a little under half the circle", arguments: [24, 36, 44, 88] as [CGFloat])
+    @Test("The symbol fills a little under half the button", arguments: [24, 36, 44, 88] as [CGFloat])
     func symbolSize(diameter: CGFloat) {
         let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
         #expect(size > diameter * 0.4)
         #expect(size < diameter * 0.5)
     }
 
-    @Test("With Dynamic Type the circle grows with the text, to at most twice its size, and never shrinks", arguments: [
+    @Test("With Dynamic Type the button grows with the text, to at most twice its size, and never shrinks", arguments: [
         (0.8, 36), (1, 36), (1.25, 45), (1.5, 54), (2, 72), (3.5, 72)
     ] as [(CGFloat, CGFloat)])
     func growsWithText(textScale: CGFloat, diameter: CGFloat) {
