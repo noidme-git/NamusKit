@@ -3,10 +3,11 @@ import Foundation
 /// What a person chose in a set of ``FilterFacet``s: the filters applied to results, or their partner preferences.
 ///
 /// The selection keeps only choices that fit their facet, so the app can run its query on it as it is: an option the
-/// facet doesn't have is dropped, a range is kept inside its bounds and on its steps, a rating on its scale, and a
-/// choice that narrows nothing (no options, or the whole range) leaves the facet unfiltered, as does a toggle turned
-/// off. Facets are told apart by their identifiers. Choices are fitted when they're made, and again with
-/// ``fit(to:)`` whenever the app's facets change, such as when new results come in.
+/// facet doesn't have is dropped, an option that stands alone (``FilterFacet/Option/isExclusive``) is never chosen with
+/// others, a range is kept inside its bounds and on its steps, a rating on its scale, and a choice that narrows nothing
+/// (no options, or the whole range) leaves the facet unfiltered, as does a toggle turned off. Facets are told apart by
+/// their identifiers. Choices are fitted when they're made, and again with ``fit(to:)`` whenever the app's facets
+/// change, such as when new results come in.
 ///
 /// ```swift
 /// var selection = FilterSelection()
@@ -52,12 +53,13 @@ public struct FilterSelection: Sendable, Hashable {
 
     /// Makes `choice` the choice in `facet`, fitted to the facet, or clears the facet when `choice` is nil.
     ///
-    /// The choice is fitted first: options the facet doesn't have are dropped, and in a facet that takes one option
-    /// only the first of its options chosen is kept; a range is pulled inside the facet's bounds and onto its steps;
-    /// a rating onto its scale. A choice that then changes nothing, or that is of another kind than the facet, clears
-    /// the facet. Options that are disabled are kept: this is how the app restores a selection it saved, and only a
-    /// person's ``toggleOption(_:in:)`` refuses them. A toggle facet is turned on with ``Choice/toggledOn`` and off
-    /// with nil.
+    /// The choice is fitted first: options the facet doesn't have are dropped, and the first of the facet's options
+    /// chosen, in the facet's order, decides what else is kept: in a facet that takes one option, or when that first
+    /// option stands alone (``FilterFacet/Option/isExclusive``), only it; otherwise every option chosen but those that
+    /// stand alone. A range is pulled inside the facet's bounds and onto its steps; a rating onto its scale. A choice
+    /// that then changes nothing, or that is of another kind than the facet, clears the facet. Options that are
+    /// disabled are kept: this is how the app restores a selection it saved, and only a person's
+    /// ``toggleOption(_:in:)`` refuses them. A toggle facet is turned on with ``Choice/toggledOn`` and off with nil.
     ///
     /// - Parameters:
     ///   - choice: The choice to make, or nil to clear the facet.
@@ -68,11 +70,13 @@ public struct FilterSelection: Sendable, Hashable {
 
     /// Chooses the option `optionID` in `facet`, or unchooses it when it's chosen: a person tapping an option.
     ///
-    /// In a facet that takes one option, choosing an option replaces the one chosen before. A disabled option can be
-    /// unchosen but not chosen, and an option the facet doesn't have, or a facet without options, changes nothing.
-    /// The options left chosen are fitted to the facet as ``set(_:for:)`` fits them, so options the facet no longer
-    /// has are dropped, and a facet that now takes one option keeps only the first of them in its order. A toggle
-    /// facet has no options: turn it on and off with ``set(_:for:)``.
+    /// In a facet that takes one option, choosing an option replaces the one chosen before. In a facet that takes
+    /// several, choosing an option that stands alone (``FilterFacet/Option/isExclusive``), such as "Doesn't matter",
+    /// replaces every option chosen before, and choosing any other option unchooses those that stand alone. A disabled
+    /// option can be unchosen but not chosen, and an option the facet doesn't have, or a facet without options,
+    /// changes nothing. The options left chosen are fitted to the facet as ``set(_:for:)`` fits them, so options the
+    /// facet no longer has are dropped, and a facet that now takes one option keeps only the first of them in its
+    /// order. A toggle facet has no options: turn it on and off with ``set(_:for:)``.
     ///
     /// - Parameters:
     ///   - optionID: The identifier of one of the facet's options.
@@ -81,7 +85,7 @@ public struct FilterSelection: Sendable, Hashable {
     ///   options.
     @discardableResult
     public mutating func toggleOption(_ optionID: String, in facet: FilterFacet) -> Bool {
-        guard case .options(let options, let allowsMultiple) = facet.kind,
+        guard case .options(let options, let allowsMultiple, _) = facet.kind,
               let option = options.first(where: { $0.id == optionID })
         else { return false }
         var chosen: Set<String> = []
@@ -92,7 +96,8 @@ public struct FilterSelection: Sendable, Hashable {
             chosen.remove(optionID)
         } else if !option.isEnabled {
             return false
-        } else if allowsMultiple {
+        } else if allowsMultiple, !option.isExclusive {
+            chosen.subtract(options.filter(\.isExclusive).map(\.id))
             chosen.insert(optionID)
         } else {
             chosen = [optionID]
@@ -131,10 +136,11 @@ extension FilterFacet {
     /// `choice` fitted to this facet, or nil when it changes nothing here or is of another kind.
     fileprivate func fitted(_ choice: FilterSelection.Choice) -> FilterSelection.Choice? {
         switch (kind, choice) {
-        case let (.options(options, allowsMultiple), .options(ids)):
-            let known = options.map(\.id).filter(ids.contains)
+        case let (.options(options, allowsMultiple, _), .options(ids)):
+            let known = options.filter { ids.contains($0.id) }
             guard let first = known.first else { return nil }
-            return .options(allowsMultiple ? Set(known) : [first])
+            guard allowsMultiple, !first.isExclusive else { return .options([first.id]) }
+            return .options(Set(known.filter { !$0.isExclusive }.map(\.id)))
         case let (.range(bounds, step, _), .range(span)):
             let lower = Self.fitted(span.lowerBound, into: bounds, step: step)
             let upper = max(Self.fitted(span.upperBound, into: bounds, step: step), lower)

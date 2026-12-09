@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// What a row in a list of conversations shows: who it's with, the last item, how many are unread, and whether the
+/// person is around.
+///
+/// The app makes one for each conversation, and makes a new one when anything in it changes, presence and
+/// composing included: each row takes its own plain value, so one person typing redraws one row, not the list. With
+/// NamusKitMessaging, a `ConversationSummary` gives the title (its conversation's title, or the other person's name),
+/// the ``unreadCount``, ``isMuted``, and the ``lastItem`` from its last message: its kind, words and sent date, and,
+/// for the person's own message, its `deliveryState` as a ``DeliveryStatus``.
+///
+/// ```swift
+/// ThreadSummary(
+///     id: conversation.id,
+///     title: contact.name,
+///     image: ImageReference(id: contact.photoID),
+///     lastItem: .init(kind: .text, excerpt: Text(verbatim: last.text), date: last.sentDate, status: .read),
+///     unreadCount: 2,
+///     presence: .composing(.text)
+/// )
+/// ```
+public struct ThreadSummary: Sendable, Equatable, Identifiable {
+    /// The last item in a conversation, as its row shows it.
+    public struct LastItem: Sendable, Equatable {
+        /// What kind of item it is, for its icon and word, such as "Photo".
+        public var kind: ContentKind
+        /// A short part of its words, or its caption; nil for none.
+        public var excerpt: Text?
+        /// Who wrote it, where the row names them: "You", or a member of a group; nil to name no one.
+        public var author: Text?
+        /// When it was sent.
+        public var date: Date
+        /// How far it has got, for an item the person viewing sent; nil for anyone else's.
+        public var status: DeliveryStatus?
+
+        /// Creates a conversation's last item.
+        ///
+        /// - Parameters:
+        ///   - kind: What kind of item it is; words by default.
+        ///   - excerpt: A short part of its words; none by default.
+        ///   - author: Who wrote it, where the row names them; no one by default.
+        ///   - date: When it was sent.
+        ///   - status: How far it has got, for the person's own item; none by default.
+        public init(
+            kind: ContentKind = .text,
+            excerpt: Text? = nil,
+            author: Text? = nil,
+            date: Date,
+            status: DeliveryStatus? = nil
+        ) {
+            self.kind = kind
+            self.excerpt = excerpt
+            self.author = author
+            self.date = date
+            self.status = status
+        }
+    }
+
+    /// The conversation's identifier. The kit's logs write it only redacted.
+    public var id: String
+    /// The conversation's name: the other person's, or the group's. A `String`, not a `Text`, since the kit makes
+    /// initials from it where there's no picture.
+    public var title: String
+    /// The person's or the group's picture; nil to show initials.
+    public var image: ImageReference?
+    /// What picks the avatar's colour, as for an ``Avatar``. The kit's logs never write it.
+    public var colorSeed: String
+    /// Whether the conversation is a group's.
+    public var isGroup: Bool
+    /// The last item in the conversation; nil while there's none.
+    public var lastItem: LastItem?
+    /// Words the person started writing and hasn't sent, shown in place of the last item; nil for none.
+    public var draft: Text?
+    /// How many items the person hasn't read.
+    public var unreadCount: Int
+    /// Whether the person marked the conversation unread, which shows even with nothing unread.
+    public var isMarkedUnread: Bool
+    /// Whether an unread item mentions the person.
+    public var mentionsYou: Bool
+    /// Whether the person muted the conversation: its count shows in neutral colours.
+    public var isMuted: Bool
+    /// Whether the person pinned the conversation to the top.
+    public var isPinned: Bool
+    /// Whether the other person is around. In a group, the app passes ``Presence/composing(_:)`` while a member is
+    /// composing, and the row shows nothing else.
+    public var presence: Presence
+
+    /// Creates a conversation's summary.
+    ///
+    /// - Parameters:
+    ///   - id: The conversation's identifier.
+    ///   - title: The conversation's name.
+    ///   - image: The person's or the group's picture; none by default.
+    ///   - colorSeed: What picks the avatar's colour; the identifier by default.
+    ///   - isGroup: Whether the conversation is a group's; false by default.
+    ///   - lastItem: The last item in the conversation; none by default.
+    ///   - draft: Words the person started writing; none by default.
+    ///   - unreadCount: How many items the person hasn't read; none by default.
+    ///   - isMarkedUnread: Whether the person marked it unread; false by default.
+    ///   - mentionsYou: Whether an unread item mentions the person; false by default.
+    ///   - isMuted: Whether the person muted it; false by default.
+    ///   - isPinned: Whether the person pinned it; false by default.
+    ///   - presence: Whether the other person is around; nothing shown by default.
+    public init(
+        id: String,
+        title: String,
+        image: ImageReference? = nil,
+        colorSeed: String? = nil,
+        isGroup: Bool = false,
+        lastItem: LastItem? = nil,
+        draft: Text? = nil,
+        unreadCount: Int = 0,
+        isMarkedUnread: Bool = false,
+        mentionsYou: Bool = false,
+        isMuted: Bool = false,
+        isPinned: Bool = false,
+        presence: Presence = .hidden
+    ) {
+        self.id = id
+        self.title = title
+        self.image = image
+        self.colorSeed = colorSeed ?? id
+        self.isGroup = isGroup
+        self.lastItem = lastItem
+        self.draft = draft
+        self.unreadCount = unreadCount
+        self.isMarkedUnread = isMarkedUnread
+        self.mentionsYou = mentionsYou
+        self.isMuted = isMuted
+        self.isPinned = isPinned
+        self.presence = presence
+    }
+
+    /// The unread count the views show: never below zero.
+    var shownUnreadCount: Int {
+        max(unreadCount, 0)
+    }
+
+    /// Whether the row reads as unread: something is unread, or the person marked it so.
+    var isUnread: Bool {
+        shownUnreadCount > 0 || isMarkedUnread
+    }
+
+    /// The presence the views show: a group shows only a member composing, since a group is never online itself.
+    var shownPresence: Presence {
+        guard isGroup else { return presence }
+        if case .composing = presence { return presence }
+        return .hidden
+    }
+}
