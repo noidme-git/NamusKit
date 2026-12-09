@@ -19,4 +19,16 @@ struct ProfileSummaryTests {
         #expect(concealed.id == visible.id)
         #expect(concealed != visible)
     }
+
+    @Test("A profile whose custom verification changes only its symbol has changed")
+    func verificationSymbolChange() {
+        let shield = VerificationKind.custom(id: "background", title: Text("Checked"), systemImage: "shield")
+        let checkmark = VerificationKind.custom(
+            id: "background", title: Text("Checked"), systemImage: "checkmark.shield"
+        )
+        let before = ProfileSummary(id: "profile", name: "A", verifications: [.photo, shield])
+        var after = before
+        after.verifications = [.photo, checkmark]
+        #expect(before != after)
+    }
 }

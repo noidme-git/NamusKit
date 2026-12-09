@@ -13,9 +13,11 @@ import SwiftUI
 /// ]
 /// ```
 ///
-/// A kind is identified by ``id``: the kit's own kinds by fixed identifiers, the app's by the identifier it gives.
-/// Two kinds are equal when their identifiers are, so a custom kind's title or symbol can change without it becoming
-/// another kind.
+/// A kind is identified by ``id``: the kit's own kinds by fixed identifiers, the app's by the identifier it gives, so a
+/// row of badges keeps each badge when the app changes its words. Two kinds are equal when they're the same kind with
+/// the same identifier, words and symbol, so a custom kind whose words or symbol change counts as a change, and a
+/// custom kind is never equal to one of the kit's own. A kind hashes by its identifier alone, since `Text` can't be
+/// hashed.
 public enum VerificationKind: Sendable, Hashable, Identifiable {
     /// The person's identity, against an official document.
     case identity
@@ -48,12 +50,7 @@ public enum VerificationKind: Sendable, Hashable, Identifiable {
         }
     }
 
-    /// Whether two kinds have the same identifier.
-    public static func == (lhs: VerificationKind, rhs: VerificationKind) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    /// Hashes the identifier, as equality compares it.
+    /// Hashes the identifier alone: equal kinds have equal identifiers, so they hash alike.
     public func hash(into hasher: inout Hasher) {
         hasher.combine(id)
     }
