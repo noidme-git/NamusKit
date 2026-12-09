@@ -65,10 +65,11 @@ enum SliderTrackLook {
         return lower...max(lower, share(filled.upperBound))
     }
 
-    /// `value` as a share of the track, kept within 0 to 1; a value that isn't a number counts as 0. (A range can't
-    /// hold one in a debug build, but `ClosedRange(uncheckedBounds:)` makes one in a release build.)
+    /// `value` as a share of the track: its `shownFraction`, so kept within 0 to 1, and a value that isn't a number
+    /// counts as 0. (A range can't hold one in a debug build, but `ClosedRange(uncheckedBounds:)` makes one in a
+    /// release build.)
     static func share(_ value: Double) -> Double {
-        value.isNaN ? 0 : min(max(value, 0), 1)
+        value.shownFraction ?? 0
     }
 
     /// The colour of the filled part: the tone's text colour, or the kit's disabled colour while disabled.

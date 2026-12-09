@@ -298,7 +298,7 @@ struct ComponentGallery: View {
             .padding(theme.spacing.large)
         }
         .surface(.background)
-        .logsPresence(GallerySummary(sampleCount: ComponentSample.allCases.count), as: GalleryEvents.self)
+        .logsShowing(GallerySummary(sampleCount: ComponentSample.allCases.count), as: GalleryEvents.self)
     }
 }
 
@@ -308,8 +308,8 @@ struct GallerySummary: Equatable {
     let sampleCount: Int
 }
 
-/// What the gallery writes to the log, under "ui.gallery": its presence.
-struct GalleryEvents: PresenceEvents {
+/// What the gallery writes to the log, under "ui.gallery": when it shows, changes and goes.
+struct GalleryEvents: ShowingEvents {
     private let log: Log
 
     /// Events written to `log`, under the gallery's category.

@@ -11,6 +11,11 @@ import SwiftUI
 ///     .init(id: "navy", title: Text("Navy"), count: 12),
 ///     .init(id: "olive", title: Text("Olive"), count: 0, isEnabled: false),
 /// ], allowsMultiple: true))
+/// FilterFacet(id: "language", title: Text("Mother tongue"), kind: .options([
+///     .init(id: "any", title: Text("Doesn't matter"), isExclusive: true),
+///     .init(id: "hindi", title: Text("Hindi")),
+///     .init(id: "tamil", title: Text("Tamil")),
+/// ], allowsMultiple: true, isSearchable: true))
 /// FilterFacet(id: "price", title: Text("Price"), kind: .range(0...20_000, step: 500, format: .currency(code: "INR")))
 /// FilterFacet(id: "height", title: Text("Height"), kind: .range(140...200, step: 1,
 ///     format: .length(.centimeters, usage: .personHeight)))
@@ -19,8 +24,10 @@ import SwiftUI
 public struct FilterFacet: Sendable, Equatable, Identifiable {
     /// How a facet is chosen in.
     public enum Kind: Sendable, Equatable {
-        /// A list of options: one of them, or any number where `allowsMultiple` is true.
-        case options([Option], allowsMultiple: Bool)
+        /// A list of options: one of them, or any number where `allowsMultiple` is true. Where `isSearchable` is
+        /// true, the list is too long to show as chips, such as hundreds of communities or languages, and shows as a
+        /// list the person can search instead.
+        case options([Option], allowsMultiple: Bool, isSearchable: Bool = false)
         /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound (any amount when
         /// nil) and read as `format` says.
         ///
@@ -43,6 +50,11 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         public var count: Int?
         /// Whether people can choose it now. A disabled option can still be cleared once chosen.
         public var isEnabled: Bool
+        /// Whether the option stands alone, such as "Any", "Doesn't matter" or "Open to all": in a facet that takes
+        /// several options, choosing it clears the others, and choosing another clears it (see
+        /// ``FilterSelection/toggleOption(_:in:)``). It's a choice like any other: it counts as one, and the app's
+        /// query decides what it means.
+        public var isExclusive: Bool
 
         /// Creates an option.
         ///
@@ -51,11 +63,13 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         ///   - title: What the option is called.
         ///   - count: How many results it would show; none by default.
         ///   - isEnabled: Whether people can choose it now; true by default.
-        public init(id: String, title: Text, count: Int? = nil, isEnabled: Bool = true) {
+        ///   - isExclusive: Whether it stands alone, clearing the others; false by default.
+        public init(id: String, title: Text, count: Int? = nil, isEnabled: Bool = true, isExclusive: Bool = false) {
             self.id = id
             self.title = title
             self.count = count
             self.isEnabled = isEnabled
+            self.isExclusive = isExclusive
         }
     }
 

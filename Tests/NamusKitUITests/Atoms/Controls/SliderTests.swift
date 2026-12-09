@@ -14,7 +14,7 @@ struct SliderTrackTests {
     /// A range with a bound that isn't a number traps in a debug build, as soon as it's made, so the share is checked
     /// on its own.
     @Test("A share is kept within the track, and one that isn't a number counts as the track's start", arguments: [
-        (-0.5, 0.0), (0.0, 0.0), (0.4, 0.4), (1.0, 1.0), (1.5, 1.0), (.nan, 0.0)
+        (-0.5, 0.0), (0.0, 0.0), (0.4, 0.4), (1.0, 1.0), (1.5, 1.0), (.infinity, 1.0), (-.infinity, 0.0), (.nan, 0.0)
     ])
     func share(value: Double, expected: Double) {
         #expect(SliderTrackLook.share(value) == expected)

@@ -97,7 +97,7 @@ public struct EmptyState<Actions: View>: View {
         } actions: {
             actions
         }
-        .logsPresence(summary, as: EmptyStateEvents.self)
+        .logsShowing(summary, as: EmptyStateEvents.self)
     }
 }
 
@@ -109,8 +109,8 @@ struct EmptyStateSummary: Equatable {
     let hasActions: Bool
 }
 
-/// What an empty state writes to the log, under "ui.empty-state": its presence.
-struct EmptyStateEvents: PresenceEvents {
+/// What an empty state writes to the log, under "ui.empty-state": when it shows, changes and goes.
+struct EmptyStateEvents: ShowingEvents {
     private let log: Log
 
     /// Events written to `log`, under the empty state's category.
