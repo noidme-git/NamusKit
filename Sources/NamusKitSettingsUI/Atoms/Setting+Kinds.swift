@@ -59,32 +59,40 @@ extension Setting {
 
     /// A number in a range, such as a volume or a quality.
     ///
+    /// ```swift
+    /// Setting.number("media.quality", title: "Photo quality", in: 0.5...1, step: 0.1, default: 0.8, format: .percent)
+    /// ```
+    ///
     /// - Parameters:
     ///   - key: The name it's stored under.
     ///   - title: What the person reads.
     ///   - range: The values allowed.
     ///   - step: When given, values are rounded to a multiple of it from the range's lower bound; it's more than 0.
     ///   - defaultValue: The number until the person changes it; in `range`.
+    ///   - format: How a screen writes the number, such as `.percent` for 0.8 as "80%"; as a plain number in the
+    ///     person's language by default.
     ///   - subtitle: More words under the title; none by default.
     ///   - systemImage: An SF Symbol beside the title; none by default.
     ///   - keywords: Other words a person might search for.
     ///   - shownWhen: When it's shown; always by default.
-    ///   - isPrivate: Whether it's never exported and its value never logged.
-    public static func number(
+    ///   - isPrivate: Whether it's never exported. A number is never logged, private or not.
+    public static func number<Format: FormatStyle & Sendable>(
         _ key: SettingKey,
         title: LocalizedStringResource,
         in range: ClosedRange<Double>,
         step: Double? = nil,
         default defaultValue: Double,
+        format: Format = FloatingPointFormatStyle<Double>(),
         subtitle: LocalizedStringResource? = nil,
         systemImage: String? = nil,
         keywords: [LocalizedStringResource] = [],
         shownWhen: SettingCondition? = nil,
         isPrivate: Bool = false
-    ) -> Setting {
+    ) -> Setting where Format.FormatInput == Double, Format.FormatOutput == String {
         Setting(
-            key, title: title, kind: .number(range: range, step: step, default: defaultValue), subtitle: subtitle,
-            systemImage: systemImage, keywords: keywords, shownWhen: shownWhen, isPrivate: isPrivate
+            key, title: title, kind: .number(range: range, step: step, default: defaultValue, format: format),
+            subtitle: subtitle, systemImage: systemImage, keywords: keywords, shownWhen: shownWhen,
+            isPrivate: isPrivate
         )
     }
 
@@ -172,12 +180,14 @@ extension Setting {
         )
     }
 
-    /// A value to read, shown as it is, such as a version number.
+    /// A value to read, such as a version number: `.info("about.version", title: "Version", value: "\(version)")`.
+    ///
+    /// A value that changes while the app runs, such as the storage used, belongs in a row of the app's own.
     ///
     /// - Parameters:
     ///   - key: The name that identifies it.
     ///   - title: What the person reads.
-    ///   - value: What's shown beside the title.
+    ///   - value: What's shown beside the title, in the person's language.
     ///   - subtitle: More words under the title; none by default.
     ///   - systemImage: An SF Symbol beside the title; none by default.
     ///   - keywords: Other words a person might search for.
@@ -185,7 +195,7 @@ extension Setting {
     public static func info(
         _ key: SettingKey,
         title: LocalizedStringResource,
-        value: String,
+        value: LocalizedStringResource,
         subtitle: LocalizedStringResource? = nil,
         systemImage: String? = nil,
         keywords: [LocalizedStringResource] = [],

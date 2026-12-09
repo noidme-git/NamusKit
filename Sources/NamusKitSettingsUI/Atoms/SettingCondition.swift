@@ -8,12 +8,20 @@
 ///
 /// A condition holds when the other setting is itself shown and has the value asked for. So a chain hides together:
 /// when a switch goes off, what depends on it hides, and so does what depends on those. A condition on a key no
-/// section has never holds, and the settings model writes a warning about it.
+/// section has never holds, and the settings model writes a warning about it; so does a condition that asks for a value
+/// its setting can't hold, such as an option it doesn't offer.
 public struct SettingCondition: Hashable, Sendable {
     /// What the other setting must hold.
     enum Requirement: Hashable, Sendable {
         case equals(SettingValue)
         case differs(SettingValue)
+
+        /// The value the requirement compares with.
+        var value: SettingValue {
+            switch self {
+            case .equals(let value), .differs(let value): value
+            }
+        }
     }
 
     /// The setting this condition reads.
