@@ -23,6 +23,13 @@ Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`
 
 Then add the kits you need to your target, for example `NamusKitUI` and `NamusKitAPI`.
 
+## Documentation
+
+- **Website:** [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), with the DocC documentation
+  of every kit and a [component gallery](https://noidme-git.github.io/NamusKit/gallery/) showing every NamusKitUI
+  component in each built-in theme, light and dark.
+- **Build it yourself:** [CONTRIBUTING.md](CONTRIBUTING.md#build-the-documentation-website).
+
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
