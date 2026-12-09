@@ -488,7 +488,8 @@ enum LogCoverage {
     static let categories: [String: String] = [
         "SOS": "safety.sos",
         "CheckInTimer": "safety.check-ins",
-        "ReminderSchedule": "safety.reminders"
+        "ReminderSchedule": "safety.reminders",
+        "CheckInActions": "safety.check-in-actions"
     ]
 
     /// The public types that don't log, and why.
