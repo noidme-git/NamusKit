@@ -321,3 +321,70 @@ struct ReversingMarketplace: Marketplace {
 
     func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
 }
+
+/// A marketplace that counts how often it was asked for the unfinished purchases, so a test knows when a restore
+/// has moved on to handling them.
+struct UnfinishedReadCountingMarketplace: Marketplace {
+    let base: InMemoryMarketplace
+    private let reads = Counter()
+
+    init(_ base: InMemoryMarketplace) {
+        self.base = base
+    }
+
+    /// How many times ``unfinishedPurchases()`` was called.
+    var unfinishedReadCount: Int { reads.value }
+
+    var canMakePayments: Bool {
+        get async { await base.canMakePayments }
+    }
+
+    func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
+        try await base.products(for: ids)
+    }
+
+    func purchase(_ productID: String, options: PurchaseOptions) async throws(PurchaseError) -> PurchaseResponse {
+        try await base.purchase(productID, options: options)
+    }
+
+    func updates() async -> AsyncStream<Verification<Purchase>> { await base.updates() }
+
+    func currentEntitlements() async -> [Verification<Purchase>] { await base.currentEntitlements() }
+
+    func unfinishedPurchases() async -> [Verification<Purchase>] {
+        let unfinished = await base.unfinishedPurchases()
+        reads.increment()
+        return unfinished
+    }
+
+    func finish(_ purchase: Purchase) async { await base.finish(purchase) }
+
+    func sync() async throws(PurchaseError) { try await base.sync() }
+
+    func subscriptions(inGroup groupID: String) async throws(PurchaseError) -> [Verification<GroupSubscription>] {
+        try await base.subscriptions(inGroup: groupID)
+    }
+
+    func requestRefund(for purchase: Purchase) async throws(PurchaseError) -> RefundRequestOutcome {
+        try await base.requestRefund(for: purchase)
+    }
+
+    func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
+}
+
+/// A count that tasks can raise safely at once.
+final class Counter: Sendable {
+    private let count = Mutex(0)
+
+    /// The count now.
+    var value: Int { count.withLock { $0 } }
+
+    /// Raises the count by one and returns the new count.
+    @discardableResult
+    func increment() -> Int {
+        count.withLock { count in
+            count += 1
+            return count
+        }
+    }
+}
