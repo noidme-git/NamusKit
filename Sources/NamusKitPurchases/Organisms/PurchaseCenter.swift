@@ -12,7 +12,7 @@ import NamusKitCore
 ///     case .purchased(let purchase) where purchase.productID == "com.example.coins.100":
 ///         try await wallet.addCoins(100 * purchase.quantity, forPurchase: purchase.id)
 ///     case .revoked(let purchase) where purchase.productID == "com.example.coins.100":
-///         try await wallet.removeCoins(forPurchase: purchase.id)
+///         try await wallet.removeCoins(forPurchase: purchase.id, percentage: purchase.revocationPercentage ?? 100)
 ///     default:
 ///         break
 ///     }
@@ -48,7 +48,8 @@ public actor PurchaseCenter {
     let log: Log
     private let now: @Sendable () -> Date
     private let stopwatch: Stopwatch
-    private let handle: @Sendable (PurchaseEvent) async throws -> Void
+    /// The app's closure, which `PurchaseCenter+Handling.swift` hands each verified purchase's event.
+    let handle: @Sendable (PurchaseEvent) async throws -> Void
 
     /// Each start's number, so a start that a stop overtook while it waited doesn't start listening.
     private var startCount = 0
@@ -69,15 +70,19 @@ public actor PurchaseCenter {
     private var appliedRefresh = 0
     private var entitlementReaders = Subscribers<Entitlements>()
 
-    /// The storefront the marketplace last reported, and the readers of its changes.
-    private var reportedStorefront: MarketplaceStorefront?
-    private var storefrontReaders = Subscribers<MarketplaceStorefront>()
+    /// The storefront the marketplace last reported, and the readers of its changes, which
+    /// `PurchaseCenter+Storefront.swift` keeps.
+    var reportedStorefront: MarketplaceStorefront?
+    var storefrontReaders = Subscribers<MarketplaceStorefront>()
+
+    /// The products being bought now, so a second tap doesn't open a second payment sheet.
+    private var productsBeingBought: Set<String> = []
 
     /// The purchases being handled now, which a later report of the same purchase waits for, and whether the last
     /// event of each purchase handled and finished since this object was made was a revocation: a report that
     /// doesn't change that is skipped.
-    private var handling: [UInt64: Task<Void, Never>] = [:]
-    private var handledRevocations: [UInt64: Bool] = [:]
+    var handling: [UInt64: Task<Void, Never>] = [:]
+    var handledRevocations: [UInt64: Bool] = [:]
 
     /// Creates a purchase center. Nothing happens until ``start()``.
     ///
@@ -184,7 +189,8 @@ public actor PurchaseCenter {
     ///
     /// A move to another subscription in the same group that starts at the next renewal, such as a downgrade, ends
     /// as ``PurchaseOutcome/scheduled(_:)``: the marketplace answers with the current subscription's purchase, which
-    /// was handled when it was bought.
+    /// was handled when it was bought. A second purchase of a product while one is under way, as from a double tap,
+    /// fails with ``PurchaseError/purchaseInProgress`` without asking the marketplace.
     ///
     /// - Parameters:
     ///   - product: The product, as ``products(for:)`` returned it.
@@ -195,14 +201,11 @@ public actor PurchaseCenter {
         _ product: MarketplaceProduct,
         options: PurchaseOptions = PurchaseOptions()
     ) async -> PurchaseOutcome {
-        guard options.quantity >= 1 else {
-            log.warning("Turned down buying \(redacted: product.id): a quantity of less than one")
-            return .failed(.invalidQuantity)
+        if let refusal = refusal(of: product, options: options) {
+            return .failed(refusal)
         }
-        if let offer = options.offer, !product.lists(offer) {
-            log.warning("Turned down buying \(redacted: product.id): an offer it doesn't list")
-            return .failed(.offerUnavailable)
-        }
+        productsBeingBought.insert(product.id)
+        defer { productsBeingBought.remove(product.id) }
         log.info("Asked to buy \(redacted: product.id)")
         let response: PurchaseResponse
         do {
@@ -214,6 +217,29 @@ public actor PurchaseCenter {
             log.write("Couldn't buy \(redacted: product.id): \(error)", at: error.logLevel)
             return .failed(error)
         }
+        return await settle(response, of: product)
+    }
+
+    /// Why a purchase is turned down before the marketplace is asked, logged; nil when it can go ahead.
+    private func refusal(of product: MarketplaceProduct, options: PurchaseOptions) -> PurchaseError? {
+        if options.quantity < 1 {
+            log.warning("Turned down buying \(redacted: product.id): a quantity of less than one")
+            return .invalidQuantity
+        }
+        if let offer = options.offer, !product.lists(offer) {
+            log.warning("Turned down buying \(redacted: product.id): an offer it doesn't list")
+            return .offerUnavailable
+        }
+        if productsBeingBought.contains(product.id) {
+            log.warning("Turned down buying \(redacted: product.id): a purchase of it is under way")
+            return .purchaseInProgress
+        }
+        return nil
+    }
+
+    /// What the marketplace's answer to a purchase of `product` comes to: a verified purchase is handled, finished
+    /// and read into the entitlements first.
+    private func settle(_ response: PurchaseResponse, of product: MarketplaceProduct) async -> PurchaseOutcome {
         switch response {
         case .pending:
             log.info("Purchase of \(redacted: product.id) is waiting for approval")
@@ -234,125 +260,16 @@ public actor PurchaseCenter {
             return .scheduled(purchase)
         case .completed(.verified(let purchase)):
             log.info("Bought \(redacted: product.id) as purchase \(redacted: purchase.id)")
+            if let expirationDate = purchase.expirationDate, expirationDate <= now() {
+                // The marketplace's own clock decides what's current, so it still grants while reported.
+                log.warning("""
+                    Purchase \(redacted: purchase.id) ends before now by this device's clock: the clock may be wrong
+                    """)
+            }
             await handleAndFinish(purchase)
             await refreshEntitlements()
             return .purchased(purchase)
         }
-    }
-
-    // MARK: Handling purchases
-
-    private func receive(_ update: Verification<Purchase>) async {
-        switch update {
-        case .verified(let purchase):
-            log.info("Purchase \(redacted: purchase.id) of \(redacted: purchase.productID) arrived")
-            await handleAndFinish(purchase)
-        case .unverified(let purchase):
-            log.warning("Ignored purchase \(redacted: purchase.id) of \(redacted: purchase.productID): unverified")
-        }
-        await refreshEntitlements()
-    }
-
-    func handleUnfinished() async {
-        let purchases = await marketplace.unfinishedPurchases()
-        log.debug("Found \(purchases.count) unfinished purchases")
-        for unfinished in purchases {
-            switch unfinished {
-            case .verified(let purchase):
-                await handleAndFinish(purchase)
-            case .unverified(let purchase):
-                log.warning("Left purchase \(redacted: purchase.id) unfinished: failed verification")
-            }
-        }
-    }
-
-    /// Sends a verified purchase's event to `handle`, then finishes it. A purchase being handled now waits for that
-    /// to end, and tries again when it ended unhandled; one whose state was already handled is skipped, so a refund
-    /// and its reversal each go once.
-    private func handleAndFinish(_ purchase: Purchase) async {
-        let isRevocation = purchase.revocationDate != nil
-        // An attempt that fails leaves the event for the next report, and this report may be that one: a restore
-        // that arrives while `handle` is throwing must not end without its own attempt. Reports of one purchase are
-        // handled one at a time, so its refund never overtakes its purchase.
-        while let running = handling[purchase.id] {
-            log.debug("Purchase \(redacted: purchase.id) is being handled already: waiting for that")
-            await running.value
-        }
-        let lastHandled = handledRevocations[purchase.id]
-        guard lastHandled != isRevocation else {
-            log.debug("Purchase \(redacted: purchase.id) was handled already: skipped")
-            return
-        }
-        if lastHandled == true {
-            log.info("The refund of purchase \(redacted: purchase.id) was reversed")
-        }
-        // A task of its own, so a second report of the purchase can wait for it, and a caller's cancellation can't
-        // stop it between handling and finishing.
-        let running = Task { await self.runHandling(purchase) }
-        handling[purchase.id] = running
-        await running.value
-    }
-
-    /// Handles and finishes one event, then clears its entry in `handling` before the task ends, so whoever waited
-    /// for it finds either the event handled or nothing running, never an attempt that has already ended.
-    private func runHandling(_ purchase: Purchase) async {
-        defer { handling[purchase.id] = nil }
-        if let event = PurchaseEvent(purchase) {
-            do {
-                try await handle(event)
-            } catch {
-                log.error("Couldn't handle purchase \(redacted: purchase.id), left unfinished: \(error)")
-                return
-            }
-            log.debug("Handled purchase \(redacted: purchase.id): \(public: event.logName)")
-        } else {
-            log.debug("Purchase \(redacted: purchase.id) was upgraded: nothing to handle")
-        }
-        await marketplace.finish(purchase)
-        handledRevocations[purchase.id] = purchase.revocationDate != nil
-        log.info("Finished purchase \(redacted: purchase.id)")
-    }
-}
-
-// The person's storefront: learned at start, and sent to readers each time it changes, so the app loads products and
-// prices again.
-extension PurchaseCenter {
-    // MARK: Storefront
-
-    /// The person's storefront as the marketplace last reported it while started; nil before that, or when the
-    /// marketplace can't tell.
-    public var storefront: MarketplaceStorefront? { reportedStorefront }
-
-    /// The storefront now, once it's known, then again each time it changes, for as long as the caller reads them.
-    ///
-    /// Load the products again on each change: their prices, currency and whether they're sold at all belong to the
-    /// storefront they were loaded in. Each call returns a new sequence. Changes are heard while started.
-    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
-        let stream = storefrontReaders.add(startingWith: reportedStorefront) { [weak self] reader in
-            Task { await self?.removeStorefrontReader(reader) }
-        }
-        log.debug("Started a stream of storefronts: \(storefrontReaders.count) open")
-        return stream
-    }
-
-    /// Takes a storefront the marketplace reported, passing it on when it's new.
-    private func receive(_ storefront: MarketplaceStorefront) {
-        guard storefront != reportedStorefront else {
-            log.debug("The marketplace reported the same storefront again: no change")
-            return
-        }
-        if reportedStorefront == nil {
-            log.debug("Learned the person's storefront")
-        } else {
-            log.notice("The storefront changed: products and prices need loading again")
-        }
-        reportedStorefront = storefront
-        storefrontReaders.send(storefront)
-    }
-
-    private func removeStorefrontReader(_ reader: Int) {
-        storefrontReaders.remove(reader)
-        log.debug("A stream of storefronts ended: \(storefrontReaders.count) open")
     }
 }
 

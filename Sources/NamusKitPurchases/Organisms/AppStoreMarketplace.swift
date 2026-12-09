@@ -227,31 +227,6 @@ public actor AppStoreMarketplace: Marketplace {
         log.debug("StoreKit holds transaction \(redacted: purchase.id) finished already: nothing to finish")
     }
 
-    /// The current storefront, then each one StoreKit reports. Products loaded in an earlier storefront are dropped,
-    /// to be loaded again in the new one before they're bought.
-    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
-        log.debug("Listening to StoreKit's storefront updates")
-        let log = log
-        return AsyncStream { continuation in
-            let task = Task { [weak self] in
-                if let current = await Storefront.current {
-                    await self?.storefrontReported(current)
-                    continuation.yield(MarketplaceStorefront(current))
-                }
-                for await storefront in Storefront.updates {
-                    guard let self else { break }
-                    await self.storefrontReported(storefront)
-                    continuation.yield(MarketplaceStorefront(storefront))
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in
-                task.cancel()
-                log.debug("Stopped listening to StoreKit's storefront updates")
-            }
-        }
-    }
-
     /// Syncs the person's transactions with the App Store, which may ask them to sign in.
     public func sync() async throws(PurchaseError) {
         do {
@@ -340,8 +315,36 @@ public actor AppStoreMarketplace: Marketplace {
         }
         log.debug("The offer code sheet closed")
     }
+}
 
-    // MARK: Helpers
+// The storefront: StoreKit's reports passed on, and the products loaded in an earlier one dropped.
+extension AppStoreMarketplace {
+    // MARK: Storefront
+
+    /// The current storefront, then each one StoreKit reports. Products loaded in an earlier storefront are dropped,
+    /// to be loaded again in the new one before they're bought.
+    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
+        log.debug("Listening to StoreKit's storefront updates")
+        let log = log
+        return AsyncStream { continuation in
+            let task = Task { [weak self] in
+                if let current = await Storefront.current {
+                    await self?.storefrontReported(current)
+                    continuation.yield(MarketplaceStorefront(current))
+                }
+                for await storefront in Storefront.updates {
+                    guard let self else { break }
+                    await self.storefrontReported(storefront)
+                    continuation.yield(MarketplaceStorefront(storefront))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+                log.debug("Stopped listening to StoreKit's storefront updates")
+            }
+        }
+    }
 
     /// Drops the products loaded in another storefront than `storefront`.
     private func storefrontReported(_ storefront: Storefront) {
@@ -352,6 +355,11 @@ public actor AppStoreMarketplace: Marketplace {
         }
         productsStorefrontID = storefront.id
     }
+}
+
+// Loading a product before buying it, and turning StoreKit's errors and signed transactions into the kit's.
+extension AppStoreMarketplace {
+    // MARK: Helpers
 
     private func loadedProduct(_ productID: String) async throws(PurchaseError) -> Product {
         if let product = loadedProducts[productID] {

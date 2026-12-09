@@ -15,7 +15,10 @@ extension Array where Element == Verification<Purchase> {
         var seen: Set<UInt64> = []
         let nonRenewing = (filter(isNonRenewing) + history.filter(isNonRenewing))
             .filter { $0.unsafeValue.revocationDate == nil && seen.insert($0.unsafeValue.id).inserted }
-            .sorted { ($0.unsafeValue.purchaseDate, $0.unsafeValue.id) < ($1.unsafeValue.purchaseDate, $1.unsafeValue.id) }
+            .sorted { first, second in
+                (first.unsafeValue.purchaseDate, first.unsafeValue.id)
+                    < (second.unsafeValue.purchaseDate, second.unsafeValue.id)
+            }
         return filter { !isNonRenewing($0) } + nonRenewing
     }
 }

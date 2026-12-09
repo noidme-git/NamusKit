@@ -20,65 +20,11 @@ import Foundation
 /// beside any shared by family, and every purchase of a non-renewing subscription is one. A purchase fails with
 /// ``PurchaseError/productUnavailable`` for a product it doesn't sell, with ``PurchaseError/paymentsNotAllowed``
 /// while payments aren't allowed, and with ``PurchaseError/offerUnavailable`` for an offer the product it sells
-/// doesn't list; one with an offer carries it. An auto-renewable subscription whose period has ended by its clock leaves the
-/// current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
+/// doesn't list; one with an offer carries it. An auto-renewable subscription whose period has ended by its clock
+/// leaves the current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
 ///
 /// To test what happens while a call is slow, ``hold(_:)`` the next call of a request and ``release(_:)`` it later.
 public actor InMemoryMarketplace: Marketplace {
-    /// What the marketplace does when asked for a purchase.
-    public enum PurchaseBehavior: Sendable, Hashable {
-        /// Charges and signs a purchase whose signature verifies.
-        case complete
-        /// Charges and signs a purchase whose signature doesn't verify, as a tampered one wouldn't.
-        case completeUnverified
-        /// Keeps the person's current subscription in the product's group and answers with its purchase, as the App
-        /// Store does for a downgrade, which starts at the next renewal. Send the new subscription's purchase with
-        /// ``send(_:)`` when it starts. Without a current subscription in the group, completes the purchase.
-        case changeAtRenewal
-        /// Waits for approval, such as Ask to Buy. Approve it later by sending the purchase with ``send(_:)``.
-        case pending
-        /// The person closes the payment sheet.
-        case cancel
-        /// Fails with the error.
-        case fail(PurchaseError)
-    }
-
-    /// A request the marketplace can be told to fail or to hold.
-    public enum Request: Sendable, Hashable, CaseIterable {
-        /// ``products(for:)``.
-        case products
-        /// ``sync()``.
-        case sync
-        /// ``subscriptions(inGroup:)``.
-        case subscriptions
-        /// ``requestRefund(for:)``.
-        case refund
-        /// ``redeemOfferCode()``.
-        case offerCode
-        /// ``updates()``, which can be held but never fails.
-        case updates
-        /// ``currentEntitlements()``, which can be held but never fails.
-        case entitlements
-    }
-
-    /// A purchase the marketplace was asked for.
-    public struct PurchaseRequest: Sendable, Hashable {
-        /// The product asked for.
-        public var productID: String
-        /// The options it was asked with.
-        public var options: PurchaseOptions
-
-        /// A request, as a test expects it.
-        ///
-        /// - Parameters:
-        ///   - productID: The product asked for.
-        ///   - options: The options it was asked with.
-        public init(productID: String, options: PurchaseOptions = PurchaseOptions()) {
-            self.productID = productID
-            self.options = options
-        }
-    }
-
     // MARK: What it was asked
 
     /// The purchases asked for, in order.
@@ -154,7 +100,7 @@ public actor InMemoryMarketplace: Marketplace {
     }
 
     /// Makes a request fail with `error` from now on, or succeed again when `error` is nil. ``Request/updates`` and
-    /// ``Request/entitlements`` never fail.
+    /// ``Request/entitlements`` never fail, and ``Request/purchase`` fails as ``setPurchaseBehavior(_:)`` sets.
     public func setError(_ error: PurchaseError?, for request: Request) {
         errors[request] = error
     }
@@ -256,27 +202,9 @@ public actor InMemoryMarketplace: Marketplace {
         options: PurchaseOptions
     ) async throws(PurchaseError) -> PurchaseResponse {
         purchaseRequests.append(PurchaseRequest(productID: productID, options: options))
-        guard let product = catalog[productID] else { throw .productUnavailable }
-        guard paymentsAllowed else { throw .paymentsNotAllowed }
-        if let offer = options.offer, !product.lists(offer) { throw .offerUnavailable }
-        switch purchaseBehavior {
-        case .complete:
-            return .completed(complete(.verified(newPurchase(of: product, options: options))))
-        case .completeUnverified:
-            return .completed(complete(.unverified(newPurchase(of: product, options: options))))
-        case .changeAtRenewal:
-            if let groupID = product.subscription?.groupID,
-               let current = held.entitlements.last(where: { $0.unsafeValue.subscriptionGroupID == groupID }) {
-                return .completed(current)
-            }
-            return .completed(complete(.verified(newPurchase(of: product, options: options))))
-        case .pending:
-            return .pending
-        case .cancel:
-            return .cancelled
-        case .fail(let error):
-            throw error
-        }
+        let answer = respond(toPurchaseOf: productID, options: options)
+        await waitIfHeld(.purchase)
+        return try answer.get()
     }
 
     /// A new sequence of the purchases sent with ``send(_:)``.
@@ -365,6 +293,34 @@ public actor InMemoryMarketplace: Marketplace {
     }
 
     // MARK: Helpers
+
+    /// What a purchase request gets, as ``setPurchaseBehavior(_:)`` set; a completed purchase is made at once.
+    private func respond(
+        toPurchaseOf productID: String,
+        options: PurchaseOptions
+    ) -> Result<PurchaseResponse, PurchaseError> {
+        guard let product = catalog[productID] else { return .failure(.productUnavailable) }
+        guard paymentsAllowed else { return .failure(.paymentsNotAllowed) }
+        if let offer = options.offer, !product.lists(offer) { return .failure(.offerUnavailable) }
+        switch purchaseBehavior {
+        case .complete:
+            return .success(.completed(complete(.verified(newPurchase(of: product, options: options)))))
+        case .completeUnverified:
+            return .success(.completed(complete(.unverified(newPurchase(of: product, options: options)))))
+        case .changeAtRenewal:
+            if let groupID = product.subscription?.groupID,
+               let current = held.entitlements.last(where: { $0.unsafeValue.subscriptionGroupID == groupID }) {
+                return .success(.completed(current))
+            }
+            return .success(.completed(complete(.verified(newPurchase(of: product, options: options)))))
+        case .pending:
+            return .success(.pending)
+        case .cancel:
+            return .success(.cancelled)
+        case .fail(let error):
+            return .failure(error)
+        }
+    }
 
     private func newPurchase(of product: MarketplaceProduct, options: PurchaseOptions) -> Purchase {
         let id = nextPurchaseID

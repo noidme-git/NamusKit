@@ -17,7 +17,11 @@ struct PlanChangeTests {
 
     @Test func aDowngradeWaitsForTheRenewalAndChargesNothingNow() async {
         let yearly = Sample.purchase(1, of: Sample.yearly, expiresAt: periodEnd)
-        let marketplace = InMemoryMarketplace(products: Sample.all, entitlements: [.verified(yearly)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(
+            products: Sample.all,
+            entitlements: [.verified(yearly)],
+            now: clock.closure
+        )
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
         let center = makeCenter(marketplace)
         await center.start()
@@ -33,7 +37,11 @@ struct PlanChangeTests {
 
     @Test func theNewPlanArrivesAsAPurchaseWhenTheSubscriptionRenews() async {
         let yearly = Sample.purchase(1, of: Sample.yearly, expiresAt: periodEnd)
-        let marketplace = InMemoryMarketplace(products: Sample.all, entitlements: [.verified(yearly)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(
+            products: Sample.all,
+            entitlements: [.verified(yearly)],
+            now: clock.closure
+        )
         await marketplace.setPurchaseBehavior(.changeAtRenewal)
         let center = makeCenter(marketplace)
         await center.start()
@@ -69,12 +77,17 @@ struct PlanChangeTests {
 
     @Test func anUpgradeBoughtInTheAppStartsAtOnce() async {
         let monthly = Sample.purchase(1, of: Sample.monthly, expiresAt: periodEnd)
-        let marketplace = InMemoryMarketplace(products: Sample.all, entitlements: [.verified(monthly)], now: clock.closure)
+        let marketplace = InMemoryMarketplace(
+            products: Sample.all,
+            entitlements: [.verified(monthly)],
+            now: clock.closure
+        )
         let center = makeCenter(marketplace)
         await center.start()
 
         let outcome = await center.purchase(Sample.yearly)
-        await marketplace.send(.verified(Sample.purchase(1, of: Sample.monthly, expiresAt: periodEnd, isUpgraded: true)))
+        let upgraded = Sample.purchase(1, of: Sample.monthly, expiresAt: periodEnd, isUpgraded: true)
+        await marketplace.send(.verified(upgraded))
 
         guard case .purchased(let purchase) = outcome else {
             Issue.record("Expected a purchase, got \(outcome)")
