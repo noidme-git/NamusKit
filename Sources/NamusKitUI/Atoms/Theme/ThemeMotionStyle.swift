@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 
 extension Theme {
@@ -40,6 +41,17 @@ extension Theme {
             }
         }
 
+        /// How something that waits pulses in this style, such as a placeholder while its content loads: slower
+        /// where motion is calm, quicker where it's lively; nil where motion is reduced, which doesn't pulse.
+        var pulse: Pulse? {
+            switch self {
+            case .reduced: nil
+            case .calm: Pulse(period: 2, minimumOpacity: 0.45)
+            case .standard: Pulse(period: 1.6, minimumOpacity: 0.45)
+            case .expressive: Pulse(period: 1.2, minimumOpacity: 0.45)
+            }
+        }
+
         /// Whether views that come and go fade rather than move.
         var fadesTransitions: Bool {
             self == .reduced
@@ -53,6 +65,30 @@ extension Theme {
         /// This style with `settings`: reduced while Reduce Motion is on.
         func resolved(for settings: AccessibilityPreferences) -> MotionStyle {
             settings.reducesMotion ? .reduced : self
+        }
+    }
+}
+
+extension Theme.MotionStyle {
+    /// A pulse: an opacity that falls and rises smoothly, again and again, on a clock every view shares, so all that
+    /// pulse do it together.
+    struct Pulse: Hashable, Sendable {
+        /// How often a pulse's opacity is worked out while it runs: often enough for a fade this slow to look smooth,
+        /// and no more, so a screen of pulsing views doesn't redraw at the display's full rate.
+        static let frameInterval: TimeInterval = 1.0 / 30
+
+        /// The time of one pulse, in seconds.
+        let period: TimeInterval
+        /// The lowest opacity in a pulse, halfway through it.
+        let minimumOpacity: Double
+
+        /// The opacity at `date`: fully opaque at the start of each pulse, at ``minimumOpacity`` halfway through, and
+        /// smooth between. A period of zero or less doesn't pulse.
+        func opacity(at date: Date) -> Double {
+            guard period > 0 else { return 1 }
+            let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
+            let depth = (1 - cos(2 * .pi * phase)) / 2
+            return 1 - (1 - minimumOpacity) * depth
         }
     }
 }

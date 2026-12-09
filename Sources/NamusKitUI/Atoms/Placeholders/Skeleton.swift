@@ -1,11 +1,11 @@
-import Foundation
 import SwiftUI
 
 /// A block that stands for content while it loads: a line of text, a picture, a button, an avatar.
 ///
 /// It's drawn in the palette's fill, in its kind's shape, with the theme's small corners on a rounded rectangle.
-/// Without a width it stretches across the space it's given; without a height it's one line of body text tall, and
-/// grows with Dynamic Type. A circle is as tall as it's wide.
+/// Without a width it stretches across the space it's given; without a height it's as tall as body text's type size,
+/// about the height of its letters rather than of a whole line, and grows with Dynamic Type. A circle is as tall as
+/// it's wide.
 ///
 /// Put the blocks of one placeholder in a container marked with `skeleton(_:)`, which pulses them together and reads
 /// them to VoiceOver as one "Loading" element:
@@ -46,8 +46,8 @@ public struct SkeletonBlock: View {
     ///   - kind: The block's shape: a rounded rectangle by default.
     ///   - width: How wide the block is, in points; nil to stretch across the space it's given, or, for a circle, to
     ///     be as wide as it's tall.
-    ///   - height: How tall the block is, in points; nil for one line of body text, or, for a circle, to be as tall as
-    ///     it's wide.
+    ///   - height: How tall the block is, in points; nil for the size of body text's type, or, for a circle, to be as
+    ///     tall as it's wide.
     public init(_ kind: Kind = .roundedRectangle, width: CGFloat? = nil, height: CGFloat? = nil) {
         self.kind = kind
         self.width = width
@@ -55,11 +55,16 @@ public struct SkeletonBlock: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 16
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     /// The block.
     public var body: some View {
-        let size = SkeletonBlockMetrics.size(kind, width: width, height: height, lineHeight: lineHeight)
+        let size = SkeletonBlockMetrics.size(
+            kind,
+            width: width,
+            height: height,
+            textHeight: SkeletonBlockMetrics.textHeight(textScale: textScale / 100)
+        )
         SkeletonBlockMetrics.shape(kind, corners: theme.corners)
             .fill(theme.palette.fill)
             .frame(width: size.width, height: size.height)
@@ -70,16 +75,22 @@ public struct SkeletonBlock: View {
 
 /// A block's size and shape.
 enum SkeletonBlockMetrics {
-    /// The size of a block of `kind`: the width and height asked for, with one `lineHeight` for a missing height
-    /// and no width (stretching) for a missing width, except a circle, which takes its missing side from the other.
+    /// The height of a block that stands for text: the size of body text's type, scaled by Dynamic Type's
+    /// `textScale` (1 at the default text size).
+    static func textHeight(textScale: CGFloat) -> CGFloat {
+        Typography.pointSize(of: .body) * textScale
+    }
+
+    /// The size of a block of `kind`: the width and height asked for, with `textHeight` for a missing height and no
+    /// width (stretching) for a missing width, except a circle, which takes its missing side from the other.
     static func size(
         _ kind: SkeletonBlock.Kind,
         width: CGFloat?,
         height: CGFloat?,
-        lineHeight: CGFloat
+        textHeight: CGFloat
     ) -> (width: CGFloat?, height: CGFloat) {
-        guard kind == .circle else { return (width, height ?? lineHeight) }
-        let side = width ?? height ?? lineHeight
+        guard kind == .circle else { return (width, height ?? textHeight) }
+        let side = width ?? height ?? textHeight
         return (width ?? side, height ?? side)
     }
 
@@ -121,12 +132,15 @@ private struct SkeletonModifier: ViewModifier {
     @Environment(\.resolvedTheme) private var theme
 
     func body(content: Content) -> some View {
-        let period = SkeletonPulse.period(for: theme.motion)
-        let pulses = isLoading && period != nil
-        TimelineView(.animation(paused: !pulses)) { context in
+        let pulse = isLoading ? theme.motion.pulse : nil
+        let schedule = AnimationTimelineSchedule(
+            minimumInterval: Theme.MotionStyle.Pulse.frameInterval,
+            paused: pulse == nil
+        )
+        TimelineView(schedule) { context in
             content
                 .redacted(reason: isLoading ? .placeholder : [])
-                .opacity(pulses ? SkeletonPulse.opacity(at: context.date, period: period ?? 1) : 1)
+                .opacity(pulse?.opacity(at: context.date) ?? 1)
         }
         .allowsHitTesting(!isLoading)
         .accessibilityHidden(isLoading)
@@ -143,33 +157,6 @@ private struct SkeletonModifier: ViewModifier {
                     )
             }
         }
-    }
-}
-
-/// How a placeholder pulses: its opacity rises and falls smoothly, at a pace the theme's motion sets.
-enum SkeletonPulse {
-    /// The lowest opacity in a pulse.
-    static let minimumOpacity = 0.45
-
-    /// The time of one pulse, in seconds, in `motion`: slower where motion is calm, quicker where it's lively; nil
-    /// where motion is reduced, which doesn't pulse.
-    static func period(for motion: Theme.MotionStyle) -> TimeInterval? {
-        switch motion {
-        case .reduced: nil
-        case .calm: 2
-        case .standard: 1.6
-        case .expressive: 1.2
-        }
-    }
-
-    /// The opacity at `date` in pulses of `period` seconds: fully opaque at the start of each pulse, at
-    /// ``minimumOpacity`` halfway through, and smooth between. Every placeholder shares the clock, so all pulse
-    /// together.
-    static func opacity(at date: Date, period: TimeInterval) -> Double {
-        guard period > 0 else { return 1 }
-        let phase = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-        let depth = (1 - cos(2 * .pi * phase)) / 2
-        return 1 - (1 - minimumOpacity) * depth
     }
 }
 
