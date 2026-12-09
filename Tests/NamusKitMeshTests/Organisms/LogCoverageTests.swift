@@ -121,19 +121,21 @@ struct LogCoverageTests: TwoNodeTesting {
     }
 
     @Test func aNodeLogsItsAnnouncementAndItsNewPeerIDs() throws {
-        var (aliceNode, _) = linkedPair(log: log)
+        var (aliceNode, bobNode) = linkedPair(log: log)
         #expect(throws: MeshError.self) {
             try aliceNode.setAnnouncement(Data(count: Mesh.maximumAnnouncementLength + 1), at: moment())
         }
         try aliceNode.setAnnouncement(Data("alice again".utf8), at: moment())
+        deliver(drain(&aliceNode, aliceLink), to: &bobNode, over: bobLink, at: moment())
         let lifetime = try #require(Mesh.Policy.standard.peerIDLifetime)
         aliceNode.advance(to: moment(lifetime))
 
         expectEntry(.warning, "Refused an announcement of 513 bytes, over the 512 allowed")
         expectEntry(.notice, "Changed the announcement: announcing it now")
+        expectEntry(.debug, "\(token(alice)) announced a change")
         expectEntry(.info, "Changed the peer ID, as the policy asks, and announcing the new one")
         expectEntry(.debug, "Took the peer ID \(token(aliceNode.peerID))")
-        expectNothingPersonal(revealing: [aliceNode])
+        expectNothingPersonal(revealing: [aliceNode, bobNode])
     }
 
     // MARK: Messages

@@ -4,9 +4,9 @@ import NamusKitIdentity
 @testable import NamusKitMesh
 import Testing
 
-/// What a node logs at its limits, and when it chooses not to pass a packet on: full links, relays it drops or leaves
-/// to others, messages it holds too many of, announces it drops, and links that don't prove where they lead or lead
-/// back to the device itself.
+/// What a node logs at its limits, and when it chooses not to pass a packet on: full links, relays it drops, calls off
+/// or leaves to others, messages it holds too many of, announces it drops, and links that don't prove where they lead
+/// or lead back to the device itself.
 extension LogCoverageTests {
     // MARK: Full links
 
@@ -81,6 +81,23 @@ extension LogCoverageTests {
 
         expectEntry(.debug, "Left a relay to the other 5 neighbours, by chance")
         expectNothingPersonal(revealing: [bobNode])
+    }
+
+    @Test func aRelayEveryNeighbourHasAlreadyIsCalledOff() throws {
+        var (aliceNode, bobNode) = linkedPair(policy: .standard, log: log)
+        let carol = Mesh.LinkID.random()
+        bobNode.openLink(carol, maximumDatagramLength: 512, at: moment())
+        _ = drain(&bobNode, carol)
+        try aliceNode.send(Self.personal, to: nil, at: moment())
+        let broadcast = drain(&aliceNode, aliceLink)
+        deliver(broadcast, to: &bobNode, over: bobLink, at: moment())
+        // Carol's end relays the broadcast too, before Bob's relay is due: Bob's neighbours all have it.
+        deliver(broadcast, to: &bobNode, over: carol, at: moment())
+
+        expectEntry(.debug, "Relaying a packet in")
+        expectEntry(.debug, "Called off a relay: every neighbour has the packet")
+        #expect(entries(saying: "Relayed a packet").isEmpty)
+        expectNothingPersonal(revealing: [aliceNode, bobNode])
     }
 
     // MARK: Held messages
