@@ -225,9 +225,9 @@ struct LogCoverageTests {
     }
 }
 
-// MARK: - What each sample writes
-
 extension LogCoverageTests {
+    // MARK: - What each sample writes
+
     /// Whether a sample's component writes to the log.
     enum Duty {
         /// It writes as this component.
@@ -302,8 +302,6 @@ extension LogCoverageTests {
         }
     }
 
-    // A table that grows with every sample, so its length is no sign it does too much.
-    // swiftlint:disable function_body_length
     /// What `sample` writes, through which component: a switch over every sample, so none can be added without
     /// saying what it writes.
     static func duty(of sample: ComponentSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
@@ -338,29 +336,14 @@ extension LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
-        case .textRoles:
-            .silent(.textRole)
-        case .icon, .iconNamed, .iconOverMedia:
-            .silent(.icon)
-        case .separator, .separatorInset:
-            .silent(.separator)
-        case .priceText, .priceTextProminent, .priceTextFree, .priceTextUnitPrice:
-            .silent(.priceText)
-        case .originalPriceText, .originalPriceTextCaption:
-            .silent(.originalPriceText)
-        case .countText, .countTextCompact, .countTextNoun:
-            .silent(.countText)
-        case .countdown, .countdownEndingSoon, .countdownEnded:
-            .writes(.countdown)
-        case .timestampRelative, .timestampDate, .timestampTime:
-            .silent(.timestampText)
-        case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
-            .silent(.stockStatusText)
-        case .matchHighlight:
-            .silent(.matchHighlightText)
+        case .textRoles, .icon, .iconNamed, .iconOverMedia, .separator, .separatorInset, .priceText,
+             .priceTextProminent, .priceTextFree, .priceTextUnitPrice, .originalPriceText, .originalPriceTextCaption,
+             .countText, .countTextCompact, .countTextNoun, .countdown, .countdownEndingSoon, .countdownEnded,
+             .timestampRelative, .timestampDate, .timestampTime, .stockInStock, .stockLimited, .stockOutOfStock,
+             .stockUnavailableHere, .matchHighlight:
+            textDuty(of: sample)
         }
     }
-    // swiftlint:enable function_body_length
 }
 
 /// Draws a view off screen, then draws it again each time its content changes, as one view: each drawing runs the
