@@ -284,22 +284,30 @@ private final class SampleVideoWriter: @unchecked Sendable {
         self.pixelFormat = pixelFormat
     }
 
+    /// Writes every frame, or throws: a frame that can't be made or that the writer refuses fails the write, rather
+    /// than ending the video early, so a test never gets a shorter video than it asked for.
     func write() async throws {
-        precondition(writer.startWriting())
+        guard writer.startWriting() else { throw writer.error ?? MediaError.encodingFailed }
         writer.startSession(atSourceTime: .zero)
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        let isWhole = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             input.requestMediaDataWhenReady(on: DispatchQueue(label: "test.video.writer")) { [self] in
                 while input.isReadyForMoreMediaData {
+                    let isDone = frame == frameCount
                     let shade = UInt8(frame * 255 / max(1, frameCount))
-                    guard frame < frameCount, let buffer = makeBuffer(shade: shade) else {
+                    guard !isDone, let buffer = makeBuffer(shade: shade),
+                          adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
+                    else {
                         input.markAsFinished()
-                        continuation.resume()
+                        continuation.resume(returning: isDone)
                         return
                     }
-                    adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
                     frame += 1
                 }
             }
+        }
+        guard isWhole else {
+            writer.cancelWriting()
+            throw writer.error ?? MediaError.encodingFailed
         }
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? MediaError.encodingFailed }
@@ -309,11 +317,11 @@ private final class SampleVideoWriter: @unchecked Sendable {
         guard let pool = adaptor.pixelBufferPool else { return nil }
         var created: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &created)
-        guard let buffer = created else { return nil }
-        CVPixelBufferLockBaseAddress(buffer, [])
+        guard let buffer = created, CVPixelBufferLockBaseAddress(buffer, []) == kCVReturnSuccess else { return nil }
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
-        let base = CVPixelBufferGetBaseAddress(buffer)!.bindMemory(to: UInt8.self, capacity: rowBytes * height)
+        guard let address = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+        let base = address.bindMemory(to: UInt8.self, capacity: rowBytes * height)
         // 32BGRA takes a byte a channel; 64RGBALE a little-endian 16-bit value a channel, red first.
         let isWide = pixelFormat == kCVPixelFormatType_64RGBALE
         for row in 0..<height {
