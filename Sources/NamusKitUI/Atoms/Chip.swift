@@ -93,7 +93,8 @@ struct ChipToggle: View {
     }
 }
 
-/// What a chip toggle writes to the log, under "ui.chip". The view calls it, and so do the tests, without a view.
+/// What a chip toggle writes to the log, under "ui.chip": a tap, through ``ChipToggle/toggle(_:events:)``, and each
+/// change of its value.
 struct ChipToggleEvents {
     private let log: Log
 

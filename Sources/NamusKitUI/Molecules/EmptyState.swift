@@ -74,7 +74,6 @@ public struct EmptyState<Actions: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
 
     /// What the log may say about the empty state: which parts it has.
     var summary: EmptyStateSummary {
@@ -98,15 +97,7 @@ public struct EmptyState<Actions: View>: View {
         } actions: {
             actions
         }
-        .onAppear {
-            EmptyStateEvents(log: log).appeared(summary)
-        }
-        .onChange(of: summary) { _, summary in
-            EmptyStateEvents(log: log).changed(summary)
-        }
-        .onDisappear {
-            EmptyStateEvents(log: log).disappeared()
-        }
+        .logsPresence(summary, as: EmptyStateEvents.self)
     }
 }
 
@@ -118,9 +109,8 @@ struct EmptyStateSummary: Equatable {
     let hasActions: Bool
 }
 
-/// What an empty state writes to the log, under "ui.empty-state". The view calls it, and so do the tests, without a
-/// view.
-struct EmptyStateEvents {
+/// What an empty state writes to the log, under "ui.empty-state": its presence.
+struct EmptyStateEvents: PresenceEvents {
     private let log: Log
 
     /// Events written to `log`, under the empty state's category.

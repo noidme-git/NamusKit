@@ -337,7 +337,7 @@ private struct ThemeModifier: ViewModifier {
     }
 }
 
-/// What `.theme(_:)` writes to the log, under "ui.theme". The modifier calls it, and so do the tests, without a view.
+/// What `.theme(_:)` writes to the log, under "ui.theme": a theme installed where views appear, and changed.
 ///
 /// The accessibility settings the theme follows are left out: they can tell a reader about a person's health.
 struct ThemeEvents {

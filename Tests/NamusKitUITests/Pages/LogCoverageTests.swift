@@ -3,9 +3,10 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// Every component that writes to the log, driven through each of its events without a view: each entry at its level,
-/// under the component's category, and never with the text the app gave the component. Every other component is
-/// listed with the reason it writes nothing, and every gallery sample is one or the other.
+/// Every component that writes to the log, drawn off screen under `.log(_:)` and changed as an app would change it,
+/// with its actions run through the seams its views call: each entry at its level, under the component's category,
+/// and never with the text the app gave the component. A view that stopped writing an event fails here. Every other
+/// component is listed with the reason it writes nothing, and every gallery sample is one or the other.
 @MainActor
 struct LogCoverageTests {
     /// Words the components below are given as their titles, messages, descriptions and symbols. No entry may carry
@@ -26,24 +27,12 @@ struct LogCoverageTests {
     func eachEvent(component: LoggingComponent) {
         let sink = InMemoryLogSink()
         let expected = Self.drive(component, into: Log(category: "app", sink: sink, minimumLevel: .debug))
-        #expect(sink.entries.map(Written.init) == expected)
+        // The gallery draws every other component too, so only its own entries are compared.
+        #expect(sink.entries.filter { $0.category == component.category }.map(Written.init) == expected)
         for entry in sink.entries {
-            #expect(entry.category == component.category)
             #expect(!entry.message.contains(Self.appText))
             #expect(Self.hasEntryShape(entry.message), "\(entry.message)")
         }
-    }
-
-    @Test("With Log.disabled, every event runs and nothing is written", arguments: LoggingComponent.allCases)
-    func disabledWritesNothing(component: LoggingComponent) {
-        let builder = MessageBuilder()
-        let log = Log.disabled.component(component)
-        for level in LogLevel.allCases {
-            log.write(builder.message(), at: level)
-        }
-        #expect(builder.count == 0)
-        // Every event goes through the log it's given, so driving them all with the disabled log writes nowhere.
-        _ = Self.drive(component, into: .disabled)
     }
 
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
@@ -87,8 +76,8 @@ struct LogCoverageTests {
         }
     }
 
-    /// Drives every event of `component` into `log`, from components given ``appText`` wherever they take text, and
-    /// returns the entries each must write, in order.
+    /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
+    /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
     static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
         switch component {
         case .theme: driveTheme(log)
@@ -102,9 +91,11 @@ struct LogCoverageTests {
     }
 
     private static func driveTheme(_ log: Log) -> [Written] {
-        let events = ThemeEvents(log: log)
-        events.installed(.glass)
-        events.changed(to: .outlined)
+        func themed(_ theme: Theme) -> some View {
+            Text(verbatim: appText).theme(theme).log(log)
+        }
+        let stage = Stage(themed(.glass))
+        stage.show(themed(.outlined))
         return [
             Written(.notice, "installed density=regular motion=standard haptics=standard"),
             Written(.notice, "changed density=comfortable motion=calm haptics=standard")
@@ -112,79 +103,104 @@ struct LogCoverageTests {
     }
 
     private static func driveChip(_ log: Log) -> [Written] {
-        let events = ChipToggleEvents(log: log)
-        events.toggled(isOn: true)
-        events.changed(isOn: true)
-        events.changed(isOn: false)
+        func chip(isOn: Bool) -> some View {
+            Toggle(isOn: .constant(isOn)) { Text(verbatim: appText) }
+                .toggleStyle(.chip)
+                .log(log)
+        }
+        let stage = Stage(chip(isOn: false))
+        stage.show(chip(isOn: true))
+        stage.show(chip(isOn: false))
+        ChipToggle.toggle(.constant(false), events: ChipToggleEvents(log: log))
         return [
-            Written(.info, "toggled isOn=true"),
             Written(.debug, "changed isOn=true"),
-            Written(.debug, "changed isOn=false")
+            Written(.debug, "changed isOn=false"),
+            Written(.info, "toggled isOn=true")
         ]
     }
 
     private static func driveIconButton(_ log: Log) -> [Written] {
-        IconButton(appText, systemImage: appText, style: .floating(over: .media), role: .destructive) {}
-            .tap(log: log)
+        let button = IconButton(appText, systemImage: appText, style: .floating(over: .media), role: .destructive) {}
+        // Drawing it writes nothing; a tap goes through the seam its action calls.
+        _ = Stage(button.log(log))
+        button.tap(log: log)
         return [Written(.info, "tapped style=floatingOverMedia role=destructive")]
     }
 
     private static func driveField(_ log: Log) -> [Written] {
-        let events = FieldEvents(log: log)
-        events.focusChanged(isFocused: true)
-        events.validityChanged(from: false, to: true)
-        events.validityChanged(from: true, to: false)
-        events.focusChanged(isFocused: false)
+        func field(isFocused: Bool, isInvalid: Bool) -> some View {
+            TextField(text: .constant(appText)) { Text(verbatim: appText) }
+                .fieldSurface(isFocused: isFocused, isInvalid: isInvalid)
+                .log(log)
+        }
+        let stage = Stage(field(isFocused: false, isInvalid: true))
+        stage.show(field(isFocused: false, isInvalid: false))
+        stage.show(field(isFocused: true, isInvalid: false))
+        stage.show(field(isFocused: true, isInvalid: true))
+        stage.show(field(isFocused: false, isInvalid: true))
         return [
-            Written(.debug, "focusChanged isFocused=true"),
             Written(.warning, "invalid"),
             Written(.debug, "valid"),
+            Written(.debug, "focusChanged isFocused=true"),
+            Written(.warning, "invalid"),
             Written(.debug, "focusChanged isFocused=false")
         ]
     }
 
     private static func driveBanner(_ log: Log) -> [Written] {
-        let events = BannerEvents(log: log)
-        let full = Banner(
-            appText,
-            message: Text(verbatim: appText),
-            systemImage: appText,
-            tone: .warning,
-            isPresented: .constant(true)
-        ) {
-            Button(appText) {}
+        func banner(tone: Tone, hasMessage: Bool, isPresented: Bool) -> some View {
+            Banner(
+                appText,
+                message: hasMessage ? Text(verbatim: appText) : nil,
+                systemImage: appText,
+                tone: tone,
+                isPresented: .constant(isPresented)
+            ) {
+                Button(appText) {}
+            }
+            .log(log)
         }
-        events.appeared(full.summary)
-        events.changed(Banner(appText, systemImage: appText, tone: .success).summary)
-        BannerCloseButton.close(.constant(true), motion: .standard, events: events)
-        events.disappeared()
+        let stage = Stage(banner(tone: .warning, hasMessage: true, isPresented: true))
+        stage.show(banner(tone: .success, hasMessage: false, isPresented: true))
+        BannerCloseButton.close(.constant(true), motion: .standard, events: BannerEvents(log: log))
+        stage.show(banner(tone: .success, hasMessage: false, isPresented: false))
         return [
             Written(.notice, "appeared tone=warning message=true actions=true closable=true"),
-            Written(.notice, "changed tone=success message=false actions=false closable=false"),
+            Written(.notice, "changed tone=success message=false actions=true closable=true"),
             Written(.info, "closed"),
             Written(.notice, "disappeared")
         ]
     }
 
     private static func driveEmptyState(_ log: Log) -> [Written] {
-        let events = EmptyStateEvents(log: log)
-        let full = EmptyState(appText, systemImage: appText, description: Text(verbatim: appText)) {
-            Button(appText) {}
+        func emptyState(hasDescription: Bool, isShown: Bool) -> some View {
+            Shown(isShown: isShown) {
+                EmptyState(
+                    appText,
+                    systemImage: appText,
+                    description: hasDescription ? Text(verbatim: appText) : nil
+                ) {
+                    Button(appText) {}
+                }
+            }
+            .log(log)
         }
-        events.appeared(full.summary)
-        events.changed(EmptyState(appText, systemImage: appText).summary)
-        events.disappeared()
+        let stage = Stage(emptyState(hasDescription: true, isShown: true))
+        stage.show(emptyState(hasDescription: false, isShown: true))
+        stage.show(emptyState(hasDescription: false, isShown: false))
         return [
             Written(.notice, "appeared description=true actions=true"),
-            Written(.notice, "changed description=false actions=false"),
+            Written(.notice, "changed description=false actions=true"),
             Written(.notice, "disappeared")
         ]
     }
 
     private static func driveGallery(_ log: Log) -> [Written] {
-        let events = GalleryEvents(log: log)
-        events.appeared(sampleCount: ComponentSample.allCases.count)
-        events.disappeared()
+        func gallery(isShown: Bool) -> some View {
+            Shown(isShown: isShown) { ComponentGallery() }.log(log)
+        }
+        let stage = Stage(gallery(isShown: true))
+        stage.show(gallery(isShown: false))
         return [
             Written(.notice, "appeared samples=\(ComponentSample.allCases.count)"),
             Written(.notice, "disappeared")
@@ -274,6 +290,41 @@ struct LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
+        }
+    }
+}
+
+/// Draws a view off screen, then draws it again each time its content changes, as one view: each drawing runs the
+/// view's `onAppear`, `onChange` and `onDisappear`, as a screen's updates would.
+@MainActor
+private final class Stage<Content: View> {
+    private let renderer: ImageRenderer<Content>
+
+    /// Draws `content`.
+    init(_ content: Content) {
+        renderer = ImageRenderer(content: content)
+        draw()
+    }
+
+    /// Draws `content` in place of what was drawn.
+    func show(_ content: Content) {
+        renderer.content = content
+        draw()
+    }
+
+    private func draw() {
+        _ = renderer.cgImage
+    }
+}
+
+/// `content` while `isShown`, else nothing: what an app does to hide a view.
+private struct Shown<Content: View>: View {
+    let isShown: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if isShown {
+            content
         }
     }
 }

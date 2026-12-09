@@ -151,8 +151,7 @@ public struct IconButton: View {
     }
 }
 
-/// What an icon button writes to the log, under "ui.icon-button". The view calls it, and so do the tests, without a
-/// view.
+/// What an icon button writes to the log, under "ui.icon-button": a tap, through ``IconButton/tap(log:)``.
 struct IconButtonEvents {
     private let log: Log
 

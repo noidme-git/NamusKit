@@ -89,7 +89,8 @@ struct EnvironmentLog: DynamicProperty {
 /// The kit's views and modifiers that write to the log, each under a category of its own.
 ///
 /// Every case has its events next to the code that writes them, such as ``BannerEvents``, and the log-coverage tests
-/// drive each one. Views that only draw what they're given write nothing; the tests list them with the reason.
+/// draw each one under a log and change it, so a view that stops writing an event fails them. Views that only draw
+/// what they're given write nothing; the tests list them with the reason.
 enum LoggingComponent: String, CaseIterable, Sendable {
     /// `.theme(_:)`: a theme installed or changed.
     case theme

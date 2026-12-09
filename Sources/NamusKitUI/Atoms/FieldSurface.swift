@@ -55,7 +55,8 @@ private struct FieldSurfaceModifier: ViewModifier {
     }
 }
 
-/// What a field writes to the log, under "ui.field". The modifier calls it, and so do the tests, without a view.
+/// What a field writes to the log, under "ui.field": its focus and validity, as `fieldSurface(isFocused:isInvalid:)`
+/// sees them change.
 struct FieldEvents {
     private let log: Log
 

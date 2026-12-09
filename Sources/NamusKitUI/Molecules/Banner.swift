@@ -123,7 +123,6 @@ public struct Banner<Actions: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
 
     /// What the log may say about the banner: its tone and which parts it has.
     var summary: BannerSummary {
@@ -163,15 +162,7 @@ public struct Banner<Actions: View>: View {
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
             .accessibilityElement(children: .contain)
-            .onAppear {
-                BannerEvents(log: log).appeared(summary)
-            }
-            .onChange(of: summary) { _, summary in
-                BannerEvents(log: log).changed(summary)
-            }
-            .onDisappear {
-                BannerEvents(log: log).disappeared()
-            }
+            .logsPresence(summary, as: BannerEvents.self)
         }
     }
 }
@@ -188,8 +179,8 @@ struct BannerSummary: Equatable {
     let isClosable: Bool
 }
 
-/// What a banner writes to the log, under "ui.banner". The banner calls it, and so do the tests, without a view.
-struct BannerEvents {
+/// What a banner writes to the log, under "ui.banner": its presence, and a person closing it.
+struct BannerEvents: PresenceEvents {
     private let log: Log
 
     /// Events written to `log`, under the banner's category.

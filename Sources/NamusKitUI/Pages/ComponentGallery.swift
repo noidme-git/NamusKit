@@ -230,8 +230,7 @@ private struct MediaBackdrop<Content: View>: View {
 
 /// Every sample in one column, on the theme's grouped background.
 struct ComponentGallery: View {
-    @Environment(\.theme) private var theme
-    @EnvironmentLog private var log
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
         ScrollView {
@@ -248,17 +247,18 @@ struct ComponentGallery: View {
             .padding(theme.spacing.large)
         }
         .background(theme.palette.groupedBackground)
-        .onAppear {
-            GalleryEvents(log: log).appeared(sampleCount: ComponentSample.allCases.count)
-        }
-        .onDisappear {
-            GalleryEvents(log: log).disappeared()
-        }
+        .logsPresence(GallerySummary(sampleCount: ComponentSample.allCases.count), as: GalleryEvents.self)
     }
 }
 
-/// What the gallery writes to the log, under "ui.gallery". The page calls it, and so do the tests, without a view.
-struct GalleryEvents {
+/// What the log may say about the gallery: how many samples it shows.
+struct GallerySummary: Equatable {
+    /// The number of samples.
+    let sampleCount: Int
+}
+
+/// What the gallery writes to the log, under "ui.gallery": its presence.
+struct GalleryEvents: PresenceEvents {
     private let log: Log
 
     /// Events written to `log`, under the gallery's category.
@@ -266,9 +266,14 @@ struct GalleryEvents {
         self.log = log.component(.gallery)
     }
 
-    /// The gallery appeared, showing `sampleCount` samples.
-    func appeared(sampleCount: Int) {
-        log.notice("appeared samples=\(sampleCount)")
+    /// The gallery appeared, showing `summary`'s samples.
+    func appeared(_ summary: GallerySummary) {
+        log.notice("appeared samples=\(summary.sampleCount)")
+    }
+
+    /// The samples the gallery shows changed.
+    func changed(_ summary: GallerySummary) {
+        log.notice("changed samples=\(summary.sampleCount)")
     }
 
     /// The gallery went.
