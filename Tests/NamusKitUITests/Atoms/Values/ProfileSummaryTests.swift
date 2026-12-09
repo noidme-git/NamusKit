@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -30,5 +31,33 @@ struct ProfileSummaryTests {
         var after = before
         after.verifications = [.photo, checkmark]
         #expect(before != after)
+    }
+
+    @Test("A profile shows no presence, distance or highlights unless the app gives them")
+    func defaults() {
+        let profile = ProfileSummary(id: "profile", name: "A")
+        #expect(profile.presence == .hidden)
+        #expect(profile.distance == nil)
+        #expect(profile.highlights.isEmpty)
+    }
+
+    @Test("A profile's presence, distance and highlights are part of it")
+    func presenceDistanceHighlights() {
+        let before = ProfileSummary(
+            id: "profile",
+            name: "A",
+            highlights: [Highlight(Text("Liked you"), systemImage: "heart.fill")],
+            distance: Measurement(value: 3, unit: .kilometers),
+            presence: .online
+        )
+        var moved = before
+        moved.distance = Measurement(value: 5, unit: .kilometers)
+        var away = before
+        away.presence = .recentlyActive
+        var managed = before
+        managed.highlights.append(Highlight(Text("Profile created by her father")))
+        #expect(before != moved)
+        #expect(before != away)
+        #expect(before != managed)
     }
 }
