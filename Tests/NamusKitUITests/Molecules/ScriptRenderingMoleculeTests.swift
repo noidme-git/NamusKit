@@ -35,7 +35,7 @@ struct ScriptRenderingMoleculeTests {
     }
 
     @Test(
-        "A row's numbers in the script's own digits stay inside it",
+        "A row's numbers are drawn in the script's own digits and stay inside it",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func nativeDigits(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -44,13 +44,13 @@ struct ScriptRenderingMoleculeTests {
         } trailing: {
             Badge(count: 1_000)
         }
-        let drawn = try ScriptDrawing.draw(
-            row,
-            textSize: textSize,
-            locale: sample.nativeDigits,
-            width: Self.narrowWidth
-        )
-        #expect(drawn.pixels.isVisible(inside: drawn.frame))
-        #expect(!drawn.overflows)
+        func drawn(_ locale: Locale) throws -> ScriptDrawing.Drawn {
+            try ScriptDrawing.draw(row, textSize: textSize, locale: locale, width: Self.narrowWidth)
+        }
+        let native = try drawn(sample.nativeDigits)
+        #expect(native.pixels.isVisible(inside: native.frame))
+        #expect(!native.overflows)
+        let latin = try drawn(ScriptRenderingTests.latinDigits)
+        #expect(ScriptDrawing.differ(native, latin), "drawn in the script's digits")
     }
 }

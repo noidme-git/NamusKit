@@ -92,7 +92,7 @@ public struct Avatar: View {
 
 /// The initials or symbol in an avatar's circle, in the brand's type; a person's silhouette when a name has no
 /// initials.
-private struct AvatarMark: View {
+struct AvatarMark: View {
     let initials: String
     let systemImage: String?
     let diameter: CGFloat

@@ -4,11 +4,12 @@ import SwiftUI
 ///
 /// The box is laid out and drawn as a field is, by `fieldLayout(isFocused:isInvalid:)`: on the theme's
 /// ``SurfaceRole/field`` surface, at rest with the theme's field edge, focused the accent's, and invalid danger's, even
-/// while focused. With Differentiate Without Color on, an invalid box also shows the field's invalid symbol on its
-/// top trailing corner, since its edge differs from a focused one's only in colour. The character is in the theme's
-/// `.title2` type, with digits of one width. Empty and focused, it shows a caret in the accent's colour, where the next
-/// character goes. Every box of a code is as wide as the widest character its alphabet holds, in Latin and in the
-/// digits of Devanagari, Tamil and Telugu, so boxes line up whatever they hold, and they grow with Dynamic Type.
+/// while focused. With Differentiate Without Color on, an invalid box also shows the field's invalid symbol inside its
+/// top trailing corner, in the field's padding, since its edge differs from a focused one's only in colour. The
+/// character is in the theme's `.title2` type, with digits of one width. Empty and focused, it shows a caret in the
+/// accent's colour, where the next character goes. Every box of a code is as wide as the widest character its alphabet
+/// holds, in Latin and in the digits of Devanagari, Tamil and Telugu, so boxes line up whatever they hold, and they
+/// grow with Dynamic Type.
 ///
 /// ```swift
 /// HStack(spacing: theme.spacing.small) {
@@ -72,13 +73,12 @@ struct CodeCharacterBox: View {
                 EmptyView()
             }
         }
-        .textLook(TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited))
+        .textLook(CodeCharacterBoxLook.characterLook)
         .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
         .overlay(alignment: .topTrailing) {
             if let symbol {
                 Icon(systemImage: symbol, coloring: .danger, textStyle: .caption)
-                    .alignmentGuide(.top) { $0[VerticalAlignment.center] }
-                    .alignmentGuide(.trailing) { $0[HorizontalAlignment.center] }
+                    .padding(theme.spacing.xxSmall)
             }
         }
         .viewAccessibility(CodeCharacterBoxLook.accessibility)
@@ -92,18 +92,20 @@ enum CodeAlphabet: Hashable, CaseIterable {
     /// Letters and digits.
     case alphanumeric
 
-    /// The characters every box is sized by, hidden, so it's as wide as the widest: the digits of the scripts the
-    /// kit's languages write numbers in (Latin, Devanagari, Tamil and Telugu), whose widths differ from script to
+    /// The characters every box is sized by, hidden, so it's as wide as the widest: the widest digit of each script
+    /// the kit's languages write numbers in (Latin, Devanagari, Tamil and Telugu), whose widths differ from script to
     /// script, and for letters too, the widest capital letter of most typefaces.
     var sizingCharacters: [Character] {
         switch self {
-        case .digits: Self.scriptDigits
-        case .alphanumeric: ["W"] + Self.scriptDigits
+        case .digits: Self.widestDigits
+        case .alphanumeric: ["W"] + Self.widestDigits
         }
     }
 
-    /// The digits 0 to 9 in Latin, Devanagari, Tamil and Telugu.
-    private static let scriptDigits = Array("0123456789०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯")
+    /// The widest of the digits 0 to 9 in Latin, Devanagari, Tamil and Telugu, one of each script, in the box's
+    /// type: a box lays out these four rather than all forty on every keystroke. The tests measure all forty and
+    /// fail if another digit grows wider.
+    static let widestDigits: [Character] = ["0", "०", "௫", "౦"]
 }
 
 /// What a box shows, by what's typed in it and its focus, and what VoiceOver hears of it.
@@ -111,6 +113,9 @@ enum CodeCharacterBoxLook {
     /// What VoiceOver hears of a box: nothing, since the code field around it is the one element it reads, and never
     /// the code.
     static let accessibility = ViewAccessibility.hidden
+
+    /// The type a box's character is in: the theme's `.title2` label type, with digits of one width.
+    static let characterLook = TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited)
 
     /// What shows in a box.
     enum Content: Hashable {
