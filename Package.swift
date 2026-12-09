@@ -28,6 +28,9 @@ let package = Package(
         .library(name: "NamusKitContacts", targets: ["NamusKitContacts"]),
         .library(name: "NamusKitSearch", targets: ["NamusKitSearch"]),
         .library(name: "NamusKitGroups", targets: ["NamusKitGroups"]),
+        .library(name: "NamusKitSettingsUI", targets: ["NamusKitSettingsUI"]),
+        .library(name: "NamusKitOnboardingUI", targets: ["NamusKitOnboardingUI"]),
+        .library(name: "NamusKitPlacesUI", targets: ["NamusKitPlacesUI"]),
         .library(name: "NamusKitTor", targets: ["NamusKitTor"]),
         .library(name: "NamusKitRTC", targets: ["NamusKitRTC"]),
         .library(name: "NamusKitCallsRTC", targets: ["NamusKitCallsRTC"]),
@@ -83,6 +86,10 @@ let package = Package(
         .target(name: "NamusKitRTC", dependencies: ["NamusKitCore"]),
         // Domain: wiring of NamusKitCalls' media seam over NamusKitRTC's sessions
         .target(name: "NamusKitCallsRTC", dependencies: ["NamusKitCore", "NamusKitCalls", "NamusKitRTC"]),
+        // Wave 6: screen wiring
+        .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"]),
+        .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitContacts", "NamusKitPlaces"]),
+        .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
@@ -115,6 +122,9 @@ let package = Package(
         .testTarget(name: "NamusKitTorTests", dependencies: ["NamusKitTor", "NamusKitCore", "NamusKitAPI", "NamusKitTesting"]),
         .testTarget(name: "NamusKitRTCTests", dependencies: ["NamusKitRTC", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitCallsRTCTests", dependencies: ["NamusKitCallsRTC", "NamusKitRTC", "NamusKitCalls", "NamusKitCore", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitSettingsUITests", dependencies: ["NamusKitSettingsUI", "NamusKitCore", "NamusKitUI", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitContacts", "NamusKitPlaces", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
     ],
     swiftLanguageModes: [.v6]
