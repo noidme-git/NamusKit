@@ -332,9 +332,21 @@ private struct IconFace: View {
 }
 
 /// Two copies of a view, the second placed `offset` of a copy's width after the first, so they overlap by the rest;
-/// at an offset of 0 the second sits exactly on the first, and the pair is as wide as one copy.
+/// at an offset of 0 the second sits exactly on the first, and the pair is as wide as one copy. Its vertical guides,
+/// text baselines included, are the first copy's, so an icon still lines up with the text beside it.
 private struct OverlappedPair: Layout {
     let offset: CGFloat
+
+    func explicitAlignment(
+        of guide: VerticalAlignment,
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? {
+        guard let first = subviews.first else { return nil }
+        return bounds.minY + first.dimensions(in: ProposedViewSize(first.sizeThatFits(.unspecified)))[guide]
+    }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let first = subviews.first else { return .zero }
@@ -360,6 +372,8 @@ private struct OverlappedPair: Layout {
         Icon(systemImage: "exclamationmark.triangle.fill", coloring: .warning)
         Icon(systemImage: "xmark.octagon.fill", coloring: .danger)
         IconOverMediaPreview()
+        Icon(systemImage: "wifi").filled(fill: .accent)
+        Icon(systemImage: "bell.badge.fill").filled(in: .circle, fill: .danger)
     }
 }
 

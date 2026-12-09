@@ -29,13 +29,14 @@ public struct BubbleShape: InsettableShape {
     public var side: HorizontalEdge
     /// Where the item sits in its run, which decides the tail and the tighter corners.
     public var run: RunPosition
-    /// The radius of the corners that meet nothing.
-    public var radius: CGFloat
-    /// The radius of the corners on the author's side where the bubble meets another item of its run.
-    public var joinedRadius: CGFloat
+    /// The radius of the corners that meet nothing: the theme's medium radius.
+    public let radius: CGFloat
+    /// The radius of the corners on the author's side where the bubble meets another item of its run: the theme's
+    /// small radius.
+    public let joinedRadius: CGFloat
     /// The room kept for the tail on the author's side, on every item: pad the content by it there. Zero where the
     /// theme draws no tails.
-    public var tailWidth: CGFloat
+    public let tailWidth: CGFloat
 
     private var inset: CGFloat = 0
 
@@ -141,7 +142,7 @@ enum BubbleMetrics {
     }
 }
 
-/// A run of three bubbles on each side, in the theme's corners and bubble surfaces.
+/// A run of three outgoing bubbles, an incoming one, and one in corners without tails, on the theme's bubble surfaces.
 private struct BubbleShapePreview: View {
     @Environment(\.resolvedTheme) private var theme
 
@@ -151,15 +152,17 @@ private struct BubbleShapePreview: View {
                 bubble(side: .trailing, run: run, role: .outgoingBubble)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            ForEach([RunPosition.alone], id: \.self) { run in
-                bubble(side: .leading, run: run, role: .incomingBubble)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            bubble(side: .leading, run: .alone, role: .incomingBubble)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            bubble(side: .leading, run: .alone, role: .incomingBubble, tails: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func bubble(side: HorizontalEdge, run: RunPosition, role: SurfaceRole) -> some View {
-        let shape = BubbleShape(side: side, run: run, corners: theme.corners)
+    private func bubble(side: HorizontalEdge, run: RunPosition, role: SurfaceRole, tails: Bool = true) -> some View {
+        var corners = theme.corners
+        corners.drawsBubbleTails = tails
+        let shape = BubbleShape(side: side, run: run, corners: corners)
         return Text(verbatim: "\(run)")
             .padding(theme.spacing.small)
             .padding(side == .leading ? .leading : .trailing, shape.tailWidth)

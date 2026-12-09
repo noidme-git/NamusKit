@@ -14,7 +14,8 @@ extension View {
     /// ```
     ///
     /// Don't count on a watermark to stop copies; it only helps trace them, and a screenshot crop can cut it. Don't
-    /// mark text people need to read. It only draws, and writes nothing to the log: the text is never logged.
+    /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
+    /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
     /// - Parameter text: What to mark the view with, such as the viewer's member ID; nil for no mark.
     public func watermark(_ text: Text?) -> some View {
