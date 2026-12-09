@@ -61,9 +61,9 @@ struct ScriptSample: CustomTestStringConvertible, Sendable {
 @MainActor
 enum ScriptDrawing {
     /// The empty space drawn around a view, in points: wider than any overflow the tests look for.
-    static let margin = 24
+    nonisolated static let margin = 24
     /// The pixels to a point the tests draw at.
-    static let scale = 2
+    nonisolated static let scale = 2
 
     /// A view drawn in a theme and setting, with its frame in the drawing's pixels.
     struct Drawn {

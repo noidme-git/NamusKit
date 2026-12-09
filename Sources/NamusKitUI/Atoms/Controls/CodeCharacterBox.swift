@@ -97,13 +97,13 @@ enum CodeAlphabet: Hashable, CaseIterable {
     /// script, and for letters too, the widest capital letter of most typefaces.
     var sizingCharacters: [Character] {
         switch self {
-        case .digits: Self.digits
-        case .alphanumeric: ["W"] + Self.digits
+        case .digits: Self.scriptDigits
+        case .alphanumeric: ["W"] + Self.scriptDigits
         }
     }
 
     /// The digits 0 to 9 in Latin, Devanagari, Tamil and Telugu.
-    private static let digits = Array("0123456789०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯")
+    private static let scriptDigits = Array("0123456789०१२३४५६७८९௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯")
 }
 
 /// What a box shows, by what's typed in it and its focus, and what VoiceOver hears of it.
