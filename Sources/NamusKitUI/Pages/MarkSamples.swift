@@ -1,9 +1,29 @@
 import SwiftUI
 
-/// The gallery's samples of the marks, placeholders and card button: drawn for the samples ``ComponentSampleView``
-/// hands it, with the theme above it.
+/// The samples of the marks, placeholders and card surface button.
+enum MarkSample: String, CaseIterable {
+    case ratingSymbol
+    case ratingSymbolInput
+    case indicatorDot
+    case selectionMarkSingle
+    case selectionMarkMultiple
+    case verificationBadge
+    case verificationBadgeCaptioned
+    case stepMarker
+    case stepMarkerPlain
+    case stepConnector
+    case stepConnectorVertical
+    case swipeStamp
+    case imagePlaceholder
+    case skeletonBlock
+    case skeleton
+    case cardSurfaceButton
+    case cardSurfaceButtonDisabled
+}
+
+/// One of the marks' samples, drawn with the theme above it.
 struct MarkSampleView: View {
-    let sample: ComponentSample
+    let sample: MarkSample
 
     @Environment(\.theme) private var theme
 
@@ -129,7 +149,7 @@ struct MarkSampleView: View {
                 }
             }
             .skeleton(true)
-        case .cardButton:
+        case .cardSurfaceButton:
             Button { } label: {
                 VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
                     Text(verbatim: "Linen shirt").textStyle(.headline)
@@ -137,17 +157,14 @@ struct MarkSampleView: View {
                 }
                 .padding(theme.spacing.large)
             }
-            .buttonStyle(.card)
-        case .cardButtonDisabled:
+            .buttonStyle(.cardSurface)
+        case .cardSurfaceButtonDisabled:
             Button { } label: {
                 Text(verbatim: "Sold out")
                     .padding(theme.spacing.large)
             }
-            .buttonStyle(.card)
+            .buttonStyle(.cardSurface)
             .disabled(true)
-        default:
-            // ComponentSampleView hands this view only the samples above.
-            EmptyView()
         }
     }
 }

@@ -253,7 +253,7 @@ extension LogCoverageTests {
         case swipeStamp
         case imagePlaceholder
         case skeleton
-        case cardButtonStyle
+        case cardSurfaceButtonStyle
 
         /// Why it writes nothing.
         var reason: String {
@@ -297,15 +297,23 @@ extension LogCoverageTests {
             case .skeleton:
                 "SkeletonBlock and skeleton(_:) only draw placeholders; the view that loads the content writes its "
                     + "loads."
-            case .cardButtonStyle:
-                "CardButtonStyle only draws a card that's a button; the card's action writes what it does."
+            case .cardSurfaceButtonStyle:
+                "CardSurfaceButtonStyle only draws a card that's a button; the card's action writes what it does."
             }
         }
     }
 
-    /// What `sample` writes, through which component: a switch over every sample, so none can be added without
-    /// saying what it writes.
-    static func duty(of sample: ComponentSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
+    /// What `sample` writes, through which component: a switch over every sample of every group, so none can be
+    /// added without saying what it writes.
+    static func duty(of sample: ComponentSample) -> Duty {
+        switch sample {
+        case .base(let sample): baseDuty(of: sample)
+        case .mark(let sample): markDuty(of: sample)
+        }
+    }
+
+    /// What one of the base components' samples writes, as ``duty(of:)`` asks.
+    static func baseDuty(of sample: BaseSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .avatar, .avatarSymbol, .avatarWithoutName:
             .silent(.avatar)
@@ -337,11 +345,6 @@ extension LogCoverageTests {
             .silent(.motion)
         case .haptic:
             .silent(.haptic)
-        case .ratingSymbol, .ratingSymbolInput, .indicatorDot, .selectionMarkSingle, .selectionMarkMultiple,
-             .verificationBadge, .verificationBadgeCaptioned, .stepMarker, .stepMarkerPlain, .stepConnector,
-             .stepConnectorVertical, .swipeStamp, .imagePlaceholder, .skeletonBlock, .skeleton, .cardButton,
-             .cardButtonDisabled:
-            markDuty(of: sample)
         }
     }
 }

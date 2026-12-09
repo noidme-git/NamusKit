@@ -15,32 +15,34 @@ import SwiftUI
 ///     }
 ///     .padding(.bottom, theme.spacing.medium)
 /// }
-/// .buttonStyle(.card)
+/// .buttonStyle(.cardSurface)
 /// ```
 ///
 /// Pressed, the card dims and settles a little, as the kit's other buttons do (only dims where motion is reduced).
-/// Under a pointer, it rises a level where the theme shows height, as its elevated family does. Disabled, it fades.
-/// VoiceOver reads it as one button, by its content. Like the system's buttons, it plays no haptic of its own: mark
-/// what its action did with `haptic(_:trigger:)`. It writes nothing to the log: the card's action writes what it does.
-public struct CardButtonStyle: ButtonStyle {
+/// Under a pointer, its surface rises a level where the theme shows height, as its elevated family does: a larger
+/// shadow in a light appearance and a lighter tone in a dark one. Disabled, its words and symbols take the disabled
+/// colour, as the kit's other buttons' do. VoiceOver reads it as one button, by its content. Like the system's
+/// buttons, it plays no haptic of its own: mark what its action did with `haptic(_:trigger:)`. It writes nothing to
+/// the log: the card's action writes what it does.
+public struct CardSurfaceButtonStyle: ButtonStyle {
     /// Creates the style.
     public init() {}
 
     /// Draws the button.
     public func makeBody(configuration: Configuration) -> some View {
-        CardButtonChrome(configuration: configuration)
+        CardSurfaceButtonChrome(configuration: configuration)
     }
 }
 
-extension ButtonStyle where Self == CardButtonStyle {
+extension ButtonStyle where Self == CardSurfaceButtonStyle {
     /// A button that's a whole card, on the theme's card surface.
-    public static var card: CardButtonStyle {
-        CardButtonStyle()
+    public static var cardSurface: CardSurfaceButtonStyle {
+        CardSurfaceButtonStyle()
     }
 }
 
 /// A card button's surface, press, pointer and disabled looks.
-private struct CardButtonChrome: View {
+private struct CardSurfaceButtonChrome: View {
     let configuration: ButtonStyleConfiguration
 
     @Environment(\.resolvedTheme) private var theme
@@ -49,11 +51,6 @@ private struct CardButtonChrome: View {
 
     var body: some View {
         let shape = theme.corners.shape(for: .card)
-        let lift = CardButtonLook.hoverShadow(
-            isHovered: isHovered,
-            material: theme.material(for: .card),
-            elevation: theme.elevation
-        )
         configuration.label
             .clipShape(shape)
             .contentShape(shape)
@@ -61,48 +58,29 @@ private struct CardButtonChrome: View {
                 SurfaceRequest(
                     role: .card,
                     isInteractive: true,
-                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
+                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled),
+                    raise: isHovered ? 1 : 0
                 ),
                 in: shape
             )
-            .shadow(color: lift?.color ?? .clear, radius: lift?.radius ?? 0, y: lift?.yOffset ?? 0)
-            .opacity(isEnabled ? 1 : CardButtonLook.disabledOpacity)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: .card))
             .animation(theme.motion.animation(.quick), value: isHovered)
             .onHover { isHovered = $0 }
     }
 }
 
-/// How a card button shows its state.
-enum CardButtonLook {
-    /// How far a disabled card fades.
-    static let disabledOpacity = 0.5
-
-    /// The shadow a card casts under a pointer, on top of its surface's own: the shadow of one level above its
-    /// surface's, where the theme shows height and draws the card solid; nil otherwise, and while no pointer is over
-    /// it.
-    static func hoverShadow(
-        isHovered: Bool,
-        material: Theme.SurfaceMaterial,
-        elevation: Theme.Elevation
-    ) -> SurfaceShadow? {
-        guard isHovered, case .solid(let level) = material else { return nil }
-        return elevation.shadow(level: Theme.Elevation.clamped(level) + 1)
-    }
-}
-
-#Preview("Card button") {
+#Preview("Card surface button") {
     ThemesPreview {
         Button {} label: {
             Text(verbatim: "Open")
                 .padding()
         }
-        .buttonStyle(.card)
+        .buttonStyle(.cardSurface)
         Button {} label: {
             Text(verbatim: "Sold out")
                 .padding()
         }
-        .buttonStyle(.card)
+        .buttonStyle(.cardSurface)
         .disabled(true)
     }
 }

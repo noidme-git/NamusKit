@@ -53,7 +53,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
-styles (``CardButtonStyle`` too), surfaces, text styles, motion and haptics, the marks (``RatingSymbol``,
+styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`). The app, or the view that owns the action, writes the
 change.

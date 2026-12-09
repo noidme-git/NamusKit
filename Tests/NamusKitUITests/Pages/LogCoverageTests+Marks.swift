@@ -1,9 +1,9 @@
 @testable import NamusKitUI
 
 extension LogCoverageTests {
-    /// What one of the samples of the marks, placeholders and card button writes, as ``duty(of:)`` asks; the gallery
-    /// draws these samples with `MarkSampleView`.
-    static func markDuty(of sample: ComponentSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
+    /// What one of the samples of the marks, placeholders and card surface button writes, as ``duty(of:)`` asks; the
+    /// gallery draws these samples with `MarkSampleView`.
+    static func markDuty(of sample: MarkSample) -> Duty {
         switch sample {
         case .ratingSymbol, .ratingSymbolInput:
             .silent(.ratingSymbol)
@@ -23,10 +23,8 @@ extension LogCoverageTests {
             .silent(.imagePlaceholder)
         case .skeletonBlock, .skeleton:
             .silent(.skeleton)
-        case .cardButton, .cardButtonDisabled:
-            .silent(.cardButtonStyle)
-        default:
-            preconditionFailure("\(sample) isn't one of the samples MarkSampleView draws")
+        case .cardSurfaceButton, .cardSurfaceButtonDisabled:
+            .silent(.cardSurfaceButtonStyle)
         }
     }
 }

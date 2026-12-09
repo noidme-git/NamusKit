@@ -179,7 +179,7 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
 - ``IconButton``
-- ``CardButtonStyle``
+- ``CardSurfaceButtonStyle``
 
 ### Components
 
