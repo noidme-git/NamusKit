@@ -22,6 +22,10 @@ struct AccessibilityCoverageTests {
         /// A control: the name the component gives it, which VoiceOver and Voice Control use, or nil where the system
         /// reads the control by its own label; and what the component gives its label for touch.
         case control(name: ViewAccessibility?, target: ViewAccessibility)
+        /// A gesture modifier's: the view keeps its own words, and gains what people do in place of the gesture, by
+        /// name or by activating it, and, where people act on it, taps over the minimum area. The value is the
+        /// modifier's.
+        case gesture(ViewAccessibility)
         /// The system's own reading of the control or view the component styles, with why.
         case system(String)
         /// A modifier that only draws, adding nothing VoiceOver reads, with why.
@@ -30,7 +34,8 @@ struct AccessibilityCoverageTests {
         /// The values the sample's components apply, as the drawn sample must show them.
         var applied: [ViewAccessibility] {
             switch self {
-            case .hidden(let accessibility), .controlPart(let accessibility), .element(let accessibility):
+            case .hidden(let accessibility), .controlPart(let accessibility), .element(let accessibility),
+                 .gesture(let accessibility):
                 [accessibility]
             case .control(let name, let target):
                 [name, target].compactMap(\.self)
@@ -79,6 +84,10 @@ struct AccessibilityCoverageTests {
                 }
                 #expect(!target.isHidden, "\(sample)")
                 #expect((target.minimumHitSide ?? 0) >= HitArea.minimumSize, "\(sample)")
+            case .gesture(let accessibility):
+                #expect(!accessibility.isHidden, "\(sample)")
+                #expect(accessibility.label == .own, "\(sample) hides the view's own words")
+                #expect((accessibility.minimumHitSide ?? HitArea.minimumSize) >= HitArea.minimumSize, "\(sample)")
             case .system(let reason), .addsNothing(let reason):
                 #expect(!reason.isEmpty, "\(sample)")
             }
@@ -104,6 +113,7 @@ struct AccessibilityCoverageTests {
         case .mark(let sample): markReading(of: sample)
         case .control(let sample): controlReading(of: sample)
         case .conversation(let sample): conversationReading(of: sample)
+        case .gesture(let sample): gestureReading(of: sample)
         }
     }
 
@@ -253,6 +263,24 @@ struct AccessibilityCoverageTests {
             .element(GaugeLook.accessibility(value: 0.6))
         case .codeCharacterBox:
             .hidden(CodeCharacterBoxLook.accessibility)
+        case .segmentedRing, .segmentedRingDifferentiated:
+            .hidden(SegmentedRingLook.accessibility)
+        case .ringProgress:
+            .element(RingProgressLook.accessibility(fraction: 0.4))
+        case .ringProgressIndeterminate:
+            .element(RingProgressLook.accessibility(fraction: nil))
+        case .ringProgressDisabled:
+            .element(RingProgressLook.accessibility(fraction: 0.6))
+        case .selectionMarkToggle:
+            .control(
+                name: SelectionMarkToggleLook.accessibility(isOn: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .selectionMarkToggleDisabled:
+            .control(
+                name: SelectionMarkToggleLook.accessibility(isOn: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
     // swiftlint:enable cyclomatic_complexity

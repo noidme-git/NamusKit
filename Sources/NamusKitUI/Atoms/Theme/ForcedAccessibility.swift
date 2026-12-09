@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// Accessibility settings forced on for the views below, whatever the system's are: how the kit's previews and gallery
+/// samples show what a setting changes, where SwiftUI gives no public way to set it.
+///
+/// The theme reads each one as it reads the system's own setting (``AccessibilityPreferences``), so a view drawn with
+/// one forced on looks exactly as it does with the setting on.
+///
+/// ```swift
+/// SegmentedRing(seen: [true, false])
+///     .forcingAccessibility(.differentiatesWithoutColor)
+/// ```
+struct ForcedAccessibility: OptionSet, Hashable, Sendable {
+    let rawValue: Int
+
+    /// Reduce Transparency.
+    static let reducesTransparency = ForcedAccessibility(rawValue: 1 << 0)
+    /// Reduce Motion.
+    static let reducesMotion = ForcedAccessibility(rawValue: 1 << 1)
+    /// Differentiate Without Color.
+    static let differentiatesWithoutColor = ForcedAccessibility(rawValue: 1 << 2)
+}
+
+extension EnvironmentValues {
+    /// The accessibility settings forced on for the views below: none unless a preview or a sample forces some.
+    @Entry var forcedAccessibility: ForcedAccessibility = []
+}
+
+extension View {
+    /// Forces `settings` on for the views below, besides any forced further up, as the kit's previews and samples
+    /// show what a setting changes.
+    func forcingAccessibility(_ settings: ForcedAccessibility) -> some View {
+        transformEnvironment(\.forcedAccessibility) { forced in
+            forced.formUnion(settings)
+        }
+    }
+}

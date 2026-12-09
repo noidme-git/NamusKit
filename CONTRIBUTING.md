@@ -51,3 +51,19 @@ python3 -m http.server --directory /tmp/site-preview 8000   # then open http://l
 A new sample in NamusKitUI's gallery shows on the website once
 `Tests/NamusKitUITests/Pages/WebsiteGallery+Levels.swift` names the level of its components; the tests don't compile
 until it does. The built site isn't committed: maintainers publish it to GitHub Pages.
+
+## Cross-check NamusKitNostr with nostr-tools
+
+NamusKitNostr is also checked against an independent Nostr implementation,
+[nostr-tools](https://github.com/nbd-wtf/nostr-tools), in both directions: nostr-tools verifies the events, NIP-44
+payloads, gift wraps, filters and messages NamusKitNostr writes, and NamusKitNostr verifies the same made by
+nostr-tools. Run it after changing NamusKitNostr, with Node.js 20 or later installed:
+
+```sh
+Tools/nostr-conformance/run.sh
+```
+
+It takes `swift test`'s options, such as `--scratch-path`, and `SWIFT="xcrun swift"` picks Xcode's toolchain. It's a
+separate step: `swift test` alone needs no Node, and skips the tests that read nostr-tools' output.
+[Tools/nostr-conformance/README.md](Tools/nostr-conformance/README.md) says what it checks and how to move to a newer
+nostr-tools. When the check finds a difference, fix it in NamusKitNostr, with a test that fails first.

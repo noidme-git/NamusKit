@@ -53,6 +53,24 @@ struct EntitlementUpdatesTests {
         #expect(await center.entitlements.isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func theEndOfAGracePeriodReachesTheEntitlementsWithoutARefresh() async {
+        let expired = Sample.purchase(1, of: Sample.monthly, expiresAt: Sample.start - 86_400)
+        let marketplace = InMemoryMarketplace(entitlements: [.verified(expired)], now: clock.closure)
+        await marketplace.setInGracePeriod(true, productID: Sample.monthly.id)
+        let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure)
+        await center.start()
+        var updates = await center.entitlementUpdates().makeAsyncIterator()
+        #expect(await updates.next()?.contains(Sample.monthly.id) == true)
+
+        // The App Store creates no purchase when a grace period ends: it reports the subscription's new state.
+        await marketplace.setInGracePeriod(false, productID: Sample.monthly.id)
+        let lapsed = GroupSubscription(state: .inBillingRetry, latestPurchase: expired)
+        await marketplace.setSubscriptions([.verified(lapsed)], inGroup: "pro")
+
+        #expect(await updates.next()?.isEmpty == true)
+    }
+
     @Test func aNonRenewingPurchaseNeverGrantsByItselfButIsListedForTheApp() async {
         let pass = Sample.purchase(1, of: Sample.seasonPass, purchasedAt: Sample.start - 400 * 86_400)
         let marketplace = InMemoryMarketplace(entitlements: [.verified(pass)], now: clock.closure)

@@ -78,9 +78,9 @@ extension Theme {
             return Spacing.onGrid(regular * scale)
         }
 
-        /// The diameter of a gauge of `size` drawn as a ring, before Dynamic Type, on the 2-point grid: 52 points at
-        /// the regular size and density.
-        func gaugeDiameter(_ size: ControlSize) -> CGFloat {
+        /// The diameter of a ring of `size`, such as a ring gauge or a progress ring, before Dynamic Type, on the
+        /// 2-point grid: 52 points at the regular size and density.
+        func ringDiameter(_ size: ControlSize) -> CGFloat {
             let regular: CGFloat = switch size {
             case .mini: 32
             case .small: 40

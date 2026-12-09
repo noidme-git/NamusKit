@@ -162,7 +162,7 @@ enum DeliveryMarkMetrics {
         }
         ForEach(DeliveryStatus.allCases, id: \.self) { status in
             DeliveryMark(status)
-                .environment(\._accessibilityDifferentiateWithoutColor, true)
+                .forcingAccessibility(.differentiatesWithoutColor)
         }
         DeliveryMarksOverMediaPreview()
     }

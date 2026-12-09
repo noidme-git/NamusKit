@@ -262,6 +262,24 @@ struct InMemoryMarketplaceTests {
         #expect(await marketplace.unfinishedPurchases().count == 1)
     }
 
+    @Test func anUnfinishedPurchaseOfAProductThatLastsIsACurrentEntitlement() async {
+        let left = Sample.purchase(6)
+        let coins = Sample.purchase(7, of: Sample.coins)
+        let marketplace = InMemoryMarketplace(unfinished: [.verified(left), .verified(coins)])
+
+        #expect(await marketplace.currentEntitlements() == [.verified(left)])
+    }
+
+    @Test func theEntitlementsGivenAreReportedWhateverTheUnfinishedPurchasesSay() async {
+        let current = Sample.purchase(1)
+        let marketplace = InMemoryMarketplace(
+            entitlements: [.verified(current)],
+            unfinished: [.verified(Sample.purchase(2))]
+        )
+
+        #expect(await marketplace.currentEntitlements() == [.verified(current)])
+    }
+
     @Test func aRevokedPurchaseEndsTheEntitlement() async {
         let marketplace = InMemoryMarketplace(entitlements: [.verified(Sample.purchase(1))])
 

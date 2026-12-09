@@ -23,7 +23,7 @@ struct DynamicTypeGrowthTests {
         #expect(SliderMetrics.growth == .halfAgain)
         #expect(TrackLook.growth == .halfAgain)
         #expect(SwatchMetrics.growth == .halfAgain)
-        #expect(RingGaugeMetrics.growth == .halfAgain)
+        #expect(RingMetrics.growth == .halfAgain)
         #expect(IconButtonMetrics.growth == .twice)
         #expect(IndicatorDotMetrics.growth == .twice)
         #expect(StepMarkerMetrics.growth == .twice)

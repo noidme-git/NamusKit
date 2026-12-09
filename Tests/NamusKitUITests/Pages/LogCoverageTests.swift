@@ -93,6 +93,7 @@ struct LogCoverageTests {
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
         case .qrCode: driveQRCode(log)
+        case .selectionMarkToggle: driveSelectionMarkToggle(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity

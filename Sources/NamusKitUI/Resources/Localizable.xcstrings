@@ -262,6 +262,35 @@
         }
       }
     },
+    "Confirm" : {
+      "comment" : "The name of an accessibility action, offered by VoiceOver and Voice Control, that does what pressing and holding the control does.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पुष्टि करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உறுதிசெய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిర్ధారించు"
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {
@@ -407,6 +436,35 @@
         }
       }
     },
+    "In progress" : {
+      "comment" : "VoiceOver's value for a progress ring whose task can't say how far it has gone yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In progress"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जारी है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நடந்துகொண்டிருக்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జరుగుతోంది"
+          }
+        }
+      }
+    },
     "In stock" : {
       "comment" : "A product's stock: it can be bought now.",
       "localizations" : {
@@ -548,6 +606,122 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%lld కంటే ఎక్కువ"
+          }
+        }
+      }
+    },
+    "Move to bottom left" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the bottom left corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to bottom left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नीचे बाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கீழ் இடது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కింది ఎడమ మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to bottom right" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the bottom right corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to bottom right"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नीचे दाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கீழ் வலது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కింది కుడి మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to top left" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the top left corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to top left"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऊपर बाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேல் இடது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పై ఎడమ మూలకు జరుపు"
+          }
+        }
+      }
+    },
+    "Move to top right" : {
+      "comment" : "An action moving a floating view, such as your camera in a call, to the top right corner.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to top right"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ऊपर दाईं ओर ले जाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேல் வலது மூலைக்கு நகர்த்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పై కుడి మూలకు జరుపు"
           }
         }
       }

@@ -12,16 +12,16 @@ struct ThemeDensityTests {
         #expect(Self.sizes.map(Theme.Density.regular.controlSide) == [20, 24, 28, 34, 40])
     }
 
-    @Test("At the regular density, a ring gauge is 52 points across, from 32 at mini to 80 at extra large")
-    func gaugeDiameters() {
-        #expect(Self.sizes.map(Theme.Density.regular.gaugeDiameter) == [32, 40, 52, 64, 80])
+    @Test("At the regular density, a ring is 52 points across, from 32 at mini to 80 at extra large")
+    func ringDiameters() {
+        #expect(Self.sizes.map(Theme.Density.regular.ringDiameter) == [32, 40, 52, 64, 80])
     }
 
     @Test("Denser themes draw them smaller, and each still grows with the control size, on the 2-point grid")
     func byDensity() {
         let measures: [(Theme.Density) -> (ControlSize) -> CGFloat] = [
             { $0.controlSide },
-            { $0.gaugeDiameter }
+            { $0.ringDiameter }
         ]
         for measure in measures {
             for size in Self.sizes {

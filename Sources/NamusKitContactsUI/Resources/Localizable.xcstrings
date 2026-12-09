@@ -1,0 +1,151 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@'s keys changed" : {
+      "comment" : "Warning on a contact whose keys replaced the ones known. The parameter is the contact's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@'s keys changed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ की कुंजियाँ बदल गईं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ இன் விசைகள் மாறிவிட்டன"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ కీలు మారాయి"
+          }
+        }
+      }
+    },
+    "Compare safety numbers again to check it's still them." : {
+      "comment" : "Under the warning that a contact's keys changed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compare safety numbers again to check it's still them."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह पक्का करने के लिए कि यह अब भी वही हैं, सुरक्षा नंबर फिर से मिलाएँ।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இது இன்னும் அவர்தானா என்று சரிபார்க்க பாதுகாப்பு எண்களை மீண்டும் ஒப்பிடுங்கள்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇంకా వారేనా అని నిర్ధారించుకోవడానికి భద్రతా సంఖ్యలను మళ్లీ సరిపోల్చండి."
+          }
+        }
+      }
+    },
+    "It has the name of your contact %@ but not their keys. Check with them another way first." : {
+      "comment" : "Under the warning on someone new with a contact's name. The parameter is the contact's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It has the name of your contact %@ but not their keys. Check with them another way first."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इसमें आपके संपर्क %@ का नाम है, पर उनकी कुंजियाँ नहीं। पहले किसी और तरीके से उनसे पुष्टि करें।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இதில் உங்கள் தொடர்பு %@ இன் பெயர் உள்ளது, ஆனால் அவரது விசைகள் இல்லை. முதலில் வேறு வழியில் அவரிடம் உறுதிசெய்யுங்கள்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇందులో మీ పరిచయం %@ పేరు ఉంది, కానీ వారి కీలు లేవు. ముందుగా వేరే విధంగా వారితో నిర్ధారించుకోండి."
+          }
+        }
+      }
+    },
+    "Not the %@ in your contacts" : {
+      "comment" : "Warning on someone new with a name like a contact's. The parameter is the contact's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not the %@ in your contacts"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपके संपर्कों वाले %@ नहीं"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "உங்கள் தொடர்புகளில் உள்ள %@ அல்ல"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీ పరిచయాల్లోని %@ కాదు"
+          }
+        }
+      }
+    },
+    "Safety number verified" : {
+      "comment" : "Badge on a contact whose keys the person checked, by comparing safety numbers or in person.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safety number verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सुरक्षा नंबर सत्यापित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பாதுகாப்பு எண் சரிபார்க்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "భద్రతా సంఖ్య ధృవీకరించబడింది"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

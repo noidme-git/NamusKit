@@ -48,6 +48,7 @@ extension LogCoverageTests {
         case capacityGauge
         case ringGauge
         case codeCharacterBox
+        case segmentedRing, ringProgress, gestureModifiers
         case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
 
@@ -132,6 +133,9 @@ extension LogCoverageTests {
             case .codeCharacterBox:
                 "CodeCharacterBox only draws one character of a code; the code field writes its state once, never "
                     + "the code."
+            case .segmentedRing: "SegmentedRing only draws which items were seen; the app writes what's opened."
+            case .ringProgress: "RingProgressViewStyle only draws a task's progress; the task's owner writes it."
+            case .gestureModifiers: "The gesture modifiers run or change only what the app gives; the app writes it."
             case .bubbleShape, .deliveryMark, .durationText, .waveformBars, .typingDots, .captionLabelStyle,
                  .distanceText, .codeGroupsText, .watermark, .personColor:
                 conversationReason
@@ -148,6 +152,7 @@ extension LogCoverageTests {
         case .mark(let sample): markDuty(of: sample)
         case .control(let sample): controlDuty(of: sample)
         case .conversation(let sample): conversationDuty(of: sample)
+        case .gesture(let sample): gestureDuty(of: sample)
         }
     }
 

@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import NamusKitIdentity
+import NamusKitNostr
 
 // Keys worked out from a short seed, for tests only: the same seed gives the same key on every run and every device,
 // so a test can name its people ("alice", "bob") and compare keys, signatures' verifiers and fingerprints across runs.
@@ -47,6 +48,24 @@ extension SecretKey {
             try self.init(rawRepresentation: TestSeed.keyBytes(from: testSeed, for: "secret key"))
         } catch {
             preconditionFailure("Any 32 bytes make a secret key.")
+        }
+    }
+}
+
+extension PrivateKey {
+    /// A Nostr private key worked out from `testSeed`, the same one every time, so its public key, its signatures'
+    /// author and the conversation keys it agrees are the same on every run. For tests only: anyone who knows the
+    /// seed has the key.
+    ///
+    /// Events it signs still differ from signature to signature, since every signature takes fresh randomness.
+    ///
+    /// - Parameter testSeed: A name for the key, such as "alice".
+    public init(testSeed: String) {
+        do {
+            try self.init(rawRepresentation: TestSeed.keyBytes(from: testSeed, for: "nostr private key"))
+        } catch {
+            // The chance that 32 bytes aren't a secp256k1 scalar is below 2⁻¹²⁷; a seed that hit it would fail here.
+            preconditionFailure("The seed doesn't make a secp256k1 key; choose another.")
         }
     }
 }

@@ -55,15 +55,20 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`; once for each string, never the string or its length |
+| `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
 roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls and layouts that only draw
-(`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``). The app, or the
-view that owns the action, writes the change. None of them writes an amount of money, and ``MatchHighlightText`` never
-writes the text it highlights.
+(`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``), the rings
+(``RingProgressViewStyle`` and ``SegmentedRing``) and the gesture modifiers
+(`edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, `selectableRow(isSelecting:isSelected:)`,
+`snapsToCorners(allowed:corner:)` and `holdAction(duration:progress:label:perform:)`), which run the app's action,
+telling it the ``ActionSource`` so it can write whether the gesture or the named action asked, or change the binding
+it gives. The app, or the view that owns the action, writes the change. None of them writes an amount of money, and
+``MatchHighlightText`` never writes the text it highlights.
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.

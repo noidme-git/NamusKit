@@ -200,7 +200,7 @@ struct WaveformMetrics {
         VStack {
             WaveformBars(levels: (0..<60).map { abs(sin(Double($0) / 4)) }, progress: 0.4)
             WaveformBars(levels: (0..<60).map { abs(sin(Double($0) / 4)) }, progress: 0.4)
-                .environment(\._accessibilityDifferentiateWithoutColor, true)
+                .forcingAccessibility(.differentiatesWithoutColor)
             WaveformBars(liveLevels: (0..<12).map { Double($0 % 5) / 4 })
         }
         .frame(width: 200)

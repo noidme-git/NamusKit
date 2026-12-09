@@ -114,4 +114,64 @@ struct ViewAccessibilityTests {
         let large = CGRect(x: 0, y: 0, width: 200, height: 60)
         #expect(shape.path(in: large).boundingRect == large)
     }
+
+    @Test("By default a view keeps its own activation and offers no actions by name")
+    func noActions() {
+        let accessibility = ViewAccessibility()
+        #expect(accessibility.activation == nil)
+        #expect(accessibility.actions.isEmpty)
+        #expect(ViewAccessibility.hidden.actions.isEmpty)
+        #expect(ViewAccessibility.control.activation == nil)
+    }
+
+    @Test("An action is the view's own value, read back as its type, and never as another type")
+    func actionValue() {
+        let corner = ViewAccessibility.ActionValue(ScreenCorner.topLeading)
+        #expect(corner.value(as: ScreenCorner.self) == .topLeading)
+        #expect(corner.value(as: ActionSource.self) == nil)
+        #expect(ViewAccessibility.ActionValue(ActionSource.gesture).value(as: ActionSource.self) == .gesture)
+    }
+
+    @Test("Actions are equal, and hash alike, only as equal values of one type")
+    func actionEquality() {
+        let topLeading = ViewAccessibility.ActionValue(ScreenCorner.topLeading)
+        #expect(topLeading == ViewAccessibility.ActionValue(ScreenCorner.topLeading))
+        #expect(topLeading != ViewAccessibility.ActionValue(ScreenCorner.bottomLeading))
+        #expect(ViewAccessibility.ActionValue(1) != ViewAccessibility.ActionValue("1"))
+        #expect(topLeading.hashValue == ViewAccessibility.ActionValue(ScreenCorner.topLeading).hashValue)
+        #expect(Set([topLeading, topLeading, .init(ScreenCorner.topTrailing)]).count == 2)
+    }
+
+    @Test("Values compare by what a person can do: the activation, and each named action's name and action")
+    func actionsCompare() {
+        func offering(_ name: String, runs corner: ScreenCorner) -> ViewAccessibility {
+            ViewAccessibility(actions: [.init(.given(Text(verbatim: name)), runs: corner)])
+        }
+        #expect(offering("Move", runs: .topLeading) == offering("Move", runs: .topLeading))
+        #expect(offering("Move", runs: .topLeading) != offering("Move", runs: .topTrailing))
+        #expect(offering("Move", runs: .topLeading) != offering("Go", runs: .topLeading))
+        #expect(ViewAccessibility(activation: .init(ActionSource.accessibilityAction)) != ViewAccessibility())
+    }
+
+    /// The modifier makes an element with one call whatever its kind, so a view whose element changes kind, as a
+    /// selectable row's does when its list starts selecting, keeps its identity and its state.
+    @Test("Every kind of element but the drawn parts is made by SwiftUI's own element, with its child behaviour")
+    func elementChildren() {
+        #expect(ViewAccessibility.Element.asDrawn.children == nil)
+        for element in [ViewAccessibility.Element.combined, .ignoringParts, .container] {
+            #expect(element.children != nil, "\(element)")
+        }
+    }
+
+    @Test("A view reports the actions it offers, as it applies them")
+    @MainActor
+    func reportsActions() {
+        let name = ViewAccessibility.Words.kit(CornerSnap.actionName(.topLeading, layoutDirection: .leftToRight))
+        let moves = ViewAccessibility(
+            actions: [.init(name, runs: ScreenCorner.topLeading)],
+            minimumHitSide: HitArea.minimumSize
+        )
+        let view = Text(verbatim: "You").viewAccessibility(moves) { (_: ScreenCorner) in }
+        #expect(AppliedAccessibilityReading.values(in: view) == [moves])
+    }
 }

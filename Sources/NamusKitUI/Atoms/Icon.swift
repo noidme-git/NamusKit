@@ -26,7 +26,8 @@ import SwiftUI
 ///   filled.
 /// - Used by: ``Avatar``, ``Chip``, ``ImagePlaceholder``, ``SymbolToggleStyle``, ``VerificationBadge``,
 ///   ``SelectionMark``, ``StepMarker``, ``CountdownText``, ``DeliveryMark``, ``Badge``, ``Banner``, ``EmptyState``,
-///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`, and an app's rows and marks.
+///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`,
+///   `edgeSwipeAction(edge:systemImage:label:threshold:perform:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {

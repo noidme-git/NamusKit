@@ -50,7 +50,8 @@ public struct Entitlements: Sendable, Hashable {
     ///
     /// Purchases that never grant anything are left out: consumables, refunded or revoked purchases, and
     /// subscriptions replaced by an upgrade. Of the rest, a non-renewing subscription goes to
-    /// ``nonRenewingPurchases``, and for every other product the one that lasts longest, then the latest, is kept.
+    /// ``nonRenewingPurchases``, and for every other product the one that lasts longest is kept, then the person's own
+    /// over one shared by family, then the latest.
     /// Expiration dates are taken as they are: leave out what no longer grants access before passing it in.
     ///
     /// - Parameter purchases: Verified purchases.
@@ -112,13 +113,16 @@ extension Purchase {
     }
 
     /// Whether this purchase grants its product for longer than `other`: a purchase that never expires outlasts one
-    /// that does, and between equal ends the later purchase wins.
+    /// that does. Between equal ends the person's own purchase wins over one shared by family, which they can't ask
+    /// a refund for and which ends when the buyer stops sharing; then the later purchase wins.
     func outlasts(_ other: Purchase) -> Bool {
         switch (expirationDate, other.expirationDate) {
         case (nil, .some): return true
         case (.some, nil): return false
         case let (.some(mine), .some(theirs)) where mine != theirs: return mine > theirs
-        default: return (purchaseDate, id) > (other.purchaseDate, other.id)
+        default:
+            if ownership != other.ownership { return ownership == .purchased }
+            return (purchaseDate, id) > (other.purchaseDate, other.id)
         }
     }
 }

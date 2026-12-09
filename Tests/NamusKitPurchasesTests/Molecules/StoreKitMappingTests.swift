@@ -3,6 +3,8 @@ import StoreKit
 import Testing
 @testable import NamusKitPurchases
 
+/// How the kit's values become StoreKit's and back. StoreKit can't make products or offers outside the App Store, so
+/// what's tested is what can be built from plain values: the options a purchase goes with, and every kind mapped.
 @Suite("StoreKit mappings")
 struct StoreKitMappingTests {
     @Test func storeKitErrorsMapToWhatWentWrong() {
@@ -50,6 +52,31 @@ struct StoreKitMappingTests {
         #expect(GroupSubscription.State(RenewalState.inBillingRetryPeriod) == .inBillingRetry)
         #expect(GroupSubscription.State(RenewalState.expired) == .expired)
         #expect(GroupSubscription.State(RenewalState.revoked) == .revoked)
+    }
+
+    @Test func aPurchasesChoicesBecomeStoreKitsOptions() throws {
+        let token = UUID()
+        let choices = PurchaseOptions(
+            quantity: 3,
+            appAccountToken: token,
+            offer: .promotional(id: "loyal", signature: "header.payload.signature")
+        )
+
+        let options = try choices.storeKitOptions(winBackOffers: [])
+
+        var expected: Set<Product.PurchaseOption> = [.quantity(3), .appAccountToken(token)]
+        expected.formUnion(Product.PurchaseOption.promotionalOffer("loyal", compactJWS: "header.payload.signature"))
+        #expect(options == expected)
+    }
+
+    @Test func withoutChoicesOnlyTheQuantityGoes() throws {
+        #expect(try PurchaseOptions().storeKitOptions(winBackOffers: []) == [.quantity(1)])
+    }
+
+    @Test func aWinBackOfferTheProductDoesntListIsUnavailable() {
+        let choices = PurchaseOptions(offer: .winBack(id: "come.back"))
+
+        #expect(throws: PurchaseError.offerUnavailable) { try choices.storeKitOptions(winBackOffers: []) }
     }
 
     @Test func environmentsMapAndNoneIsTakenAsRealMoneyByMistake() {

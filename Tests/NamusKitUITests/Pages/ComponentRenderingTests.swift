@@ -56,6 +56,48 @@ struct ComponentRenderingTests {
         }
     }
 
+    /// A row's mark is drawn at its leading edge: right-to-left layouts would put it on the wrong side if it were drawn
+    /// from the left.
+    @Test("A selecting row's mark comes in at the leading edge: the left, or the right in right-to-left languages")
+    func selectableRowMirrors() throws {
+        func markColumns(_ direction: LayoutDirection) throws -> (columns: ClosedRange<Int>, width: Int) {
+            // Nothing but the mark draws: the row's content is clear.
+            let view = Color.clear
+                .frame(width: 200, height: 24)
+                .selectableRow(isSelecting: true, isSelected: .constant(true))
+                .theme(.solid)
+                .environment(\.layoutDirection, direction)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            let pixels = try #require(Pixels(image))
+            let columns = (0..<pixels.width).filter { column in
+                (0..<pixels.height).contains { row in pixels.colour(column: column, row: row).alpha > 0 }
+            }
+            return (try #require(columns.first)...(try #require(columns.last)), pixels.width)
+        }
+        let leftToRight = try markColumns(.leftToRight)
+        #expect(leftToRight.columns.upperBound < leftToRight.width / 2)
+        let rightToLeft = try markColumns(.rightToLeft)
+        #expect(rightToLeft.columns.lowerBound > rightToLeft.width / 2)
+    }
+
+    @Test("A segmented ring with no items draws nothing, and with items draws inside the square it's given")
+    func segmentedRingDraws() throws {
+        func image(_ seen: [Bool]) throws -> Pixels {
+            let view = SegmentedRing(seen: seen)
+                .frame(width: 40, height: 40)
+                .padding(8)
+                .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            return try #require(Pixels(image))
+        }
+        #expect(try !image([]).hasVisiblePixels)
+        let ring = try image([false, true, false])
+        let scale = ring.width / 56
+        let square = PixelFrame(left: 8, top: 8, width: 40, height: 40).scaled(by: scale)
+        #expect(ring.isVisible(inside: square))
+        #expect(!ring.isVisible(outside: square))
+    }
+
     /// Where `colour` shows in a drawing of `view` in `direction`: how many of its pixels fall in the first third of
     /// its width, the left, and how many in the last third, the right.
     private static func thirds(
@@ -162,7 +204,7 @@ struct ComponentRenderingTests {
     /// At the mini size the value had 16 points, padded inside a 32-point ring, and "100%" showed as "1…".
     @Test("A ring's value shows inside the ring's inner square, and not at all where it can't fit even shrunk")
     func ringValueFits() throws {
-        let side = Theme.Density.regular.gaugeDiameter(.regular)
+        let side = Theme.Density.regular.ringDiameter(.regular)
         func drawsInside(_ value: String) throws -> Bool {
             let view = Gauge(value: 0) {
                 EmptyView()
@@ -174,7 +216,7 @@ struct ComponentRenderingTests {
             let image = try #require(OffscreenDrawing.image(of: view))
             try #require(image.width % Int(side) == 0, "drawn at a fractional scale: \(image.width) pixels")
             // The empty ring is drawn only past the inner circle, so inside the square in it only the value draws.
-            let square = Int(RingGaugeMetrics.labelSide(side)) - 4
+            let square = Int(RingMetrics.labelSide(side)) - 4
             let inset = (Int(side) - square) / 2
             let frame = PixelFrame(left: inset, top: inset, width: square, height: square)
             return try #require(Pixels(image)).isVisible(inside: frame.scaled(by: image.width / Int(side)))

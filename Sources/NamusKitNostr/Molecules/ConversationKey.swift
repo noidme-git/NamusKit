@@ -16,28 +16,40 @@ import Foundation
 ///
 /// NIP-44 hides what's said, not who says it to whom, nor when; gift wraps (``GiftWrapping``) hide those too. Its
 /// description never shows the key.
+///
+/// How long a text it seals and opens may be is its ``limits``: by default it seals up to 65,535 bytes, which every
+/// version 2 reader opens, and opens up to 1 MiB, including text newer clients seal with NIP-44's six-byte length.
 public struct ConversationKey: Sendable {
     /// The version byte of the payloads this kit seals and opens.
     static let version: UInt8 = 2
-    /// The longest text sealed, in bytes of UTF-8.
-    static let maximumPlaintextLength = 65_535
+    /// The bytes a payload holds around its padded text: the version, the 32-byte nonce and the 32-byte MAC.
+    private static let framingLength = 65
     private static let salt = Data("nip44-v2".utf8)
 
     private let bytes: Data
 
+    /// How long a text this key seals and opens may be.
+    public let limits: Limits
+
     /// The key `privateKey` shares with the owner of `publicKey`.
     ///
+    /// - Parameters:
+    ///   - privateKey: Your private key.
+    ///   - publicKey: The other person's public key.
+    ///   - limits: How long a text the key seals and opens may be; 65,535 bytes sealed and 1 MiB opened by default.
     /// - Throws: ``NostrError/invalidKey`` if the keys can't agree one, which valid keys always do.
-    public init(privateKey: PrivateKey, publicKey: PublicKey) throws(NostrError) {
+    public init(privateKey: PrivateKey, publicKey: PublicKey, limits: Limits = Limits()) throws(NostrError) {
         let sharedPoint = try privateKey.sharedPoint(with: publicKey)
         let key = HKDF<SHA256>.extract(inputKeyMaterial: SymmetricKey(data: sharedPoint), salt: Self.salt)
         bytes = Data(key)
+        self.limits = limits
     }
 
     /// A conversation key from its 32 bytes, as the specification's test vectors give them.
-    init(rawRepresentation: Data) {
+    init(rawRepresentation: Data, limits: Limits = Limits()) {
         precondition(rawRepresentation.count == 32, "A conversation key has 32 bytes")
         bytes = rawRepresentation
+        self.limits = limits
     }
 
     /// The key's 32 bytes.
@@ -47,7 +59,8 @@ public struct ConversationKey: Sendable {
 
     /// `plaintext`, sealed for this conversation with a random nonce, as base64 text.
     ///
-    /// - Throws: ``NostrError/invalidPlaintextLength`` if the text is empty or longer than 65,535 bytes of UTF-8.
+    /// - Throws: ``NostrError/invalidPlaintextLength`` if the text is empty or longer than
+    ///   ``Limits/maximumSealedLength``, 65,535 bytes of UTF-8 by default.
     public func seal(_ plaintext: String) throws(NostrError) -> String {
         var generator = SystemRandomNumberGenerator()
         let nonce = Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
@@ -57,11 +70,13 @@ public struct ConversationKey: Sendable {
     /// `plaintext` sealed with `nonce`, which tests fix to reproduce the specification's vectors. Never reuse a nonce.
     func seal(_ plaintext: String, nonce: Data) throws(NostrError) -> String {
         let text = Data(plaintext.utf8)
-        guard (1...Self.maximumPlaintextLength).contains(text.count) else { throw .invalidPlaintextLength }
+        guard text.count >= 1, text.count <= limits.maximumSealedLength else { throw .invalidPlaintextLength }
+        return seal(padded: Self.padded(text), nonce: nonce)
+    }
+
+    /// Padded text sealed with `nonce`, as it is: tests seal padding of their own with it.
+    func seal(padded: Data, nonce: Data) -> String {
         let keys = messageKeys(nonce: nonce)
-        var padded = Data([UInt8(text.count >> 8), UInt8(text.count & 0xFF)])
-        padded.append(text)
-        padded.append(Data(count: Self.paddedLength(text.count) - text.count))
         let ciphertext = ChaCha20(key: keys.cipherKey, nonce: keys.cipherNonce).apply(to: padded)
         let mac = HMAC<SHA256>.authenticationCode(for: nonce + ciphertext, using: SymmetricKey(data: keys.macKey))
         return (Data([Self.version]) + nonce + ciphertext + Data(mac)).base64EncodedString()
@@ -70,18 +85,19 @@ public struct ConversationKey: Sendable {
     /// The text in a payload sealed for this conversation.
     ///
     /// - Throws: ``NostrError/unsupportedVersion`` for a payload of another version, ``NostrError/malformedPayload``
-    ///   for one of the wrong size, or not base64, or whose text isn't UTF-8, ``NostrError/authenticationFailed``
-    ///   for one that was changed or sealed for another conversation, and ``NostrError/invalidPadding`` for one
-    ///   padded wrongly.
+    ///   for one too short, or not base64, or whose text isn't UTF-8, ``NostrError/invalidPlaintextLength`` for one
+    ///   holding text longer than ``Limits/maximumOpenedLength``, ``NostrError/authenticationFailed`` for one that
+    ///   was changed or sealed for another conversation, and ``NostrError/invalidPadding`` for one padded wrongly.
     public func open(_ payload: String) throws(NostrError) -> String {
         // "#" marks an encoding that isn't base64, which future versions may use.
         guard payload.first != "#" else { throw .unsupportedVersion }
-        // The sizes a version 2 payload can have, checked before decoding anything.
-        guard (132...87_472).contains(payload.utf8.count),
-              let data = Data(base64Encoded: payload),
-              (99...65_603).contains(data.count) else {
+        // The sizes a version 2 payload can have within the limit, checked before decoding anything.
+        let longestData = Self.framingLength + Self.paddedSize(limits.maximumOpenedLength)
+        guard payload.utf8.count <= (longestData + 2) / 3 * 4 else { throw .invalidPlaintextLength }
+        guard payload.utf8.count >= 132, let data = Data(base64Encoded: payload), data.count >= 99 else {
             throw .malformedPayload
         }
+        guard data.count <= longestData else { throw .invalidPlaintextLength }
         let bytes = Array(data)
         guard bytes[0] == Self.version else { throw .unsupportedVersion }
         let nonce = Data(bytes[1..<33])
@@ -96,10 +112,48 @@ public struct ConversationKey: Sendable {
             throw .authenticationFailed
         }
         let padded = Array(ChaCha20(key: keys.cipherKey, nonce: keys.cipherNonce).apply(to: ciphertext))
-        let length = Int(padded[0]) << 8 | Int(padded[1])
-        guard length > 0, padded.count == 2 + Self.paddedLength(length) else { throw .invalidPadding }
-        guard let text = String(validating: padded[2..<(2 + length)], as: UTF8.self) else { throw .malformedPayload }
-        return text
+        let text = try unpadded(padded)
+        guard let opened = String(validating: text, as: UTF8.self) else { throw .malformedPayload }
+        return opened
+    }
+
+    /// `text` with its length before it, in NIP-44's two-byte form up to 65,535 bytes and its six-byte form beyond,
+    /// then padded with zeros to ``paddedLength(_:)``.
+    static func padded(_ text: Data) -> Data {
+        var padded: Data
+        if text.count <= Limits.longestShortLength {
+            padded = Data([UInt8(text.count >> 8), UInt8(text.count & 0xFF)])
+        } else {
+            padded = Data([0, 0]) + withUnsafeBytes(of: UInt32(text.count).bigEndian) { Data($0) }
+        }
+        padded.append(text)
+        padded.append(Data(count: paddedLength(text.count) - text.count))
+        return padded
+    }
+
+    /// The text in opened padding, after its length, which may be no longer than ``Limits/maximumOpenedLength``.
+    private func unpadded(_ padded: [UInt8]) throws(NostrError) -> ArraySlice<UInt8> {
+        // An opened payload holds at least 34 bytes, so both forms of the length can be read.
+        let short = Int(padded[0]) << 8 | Int(padded[1])
+        let prefixLength: Int
+        let length: Int
+        if short == 0 {
+            // Two zero bytes mark the six-byte form, which only text longer than the two-byte form carries may use.
+            length = padded[2..<6].reduce(0) { $0 << 8 | Int($1) }
+            guard length > Limits.longestShortLength else { throw .invalidPadding }
+            prefixLength = 6
+        } else {
+            length = short
+            prefixLength = 2
+        }
+        guard length <= limits.maximumOpenedLength else { throw .invalidPlaintextLength }
+        guard padded.count == prefixLength + Self.paddedLength(length) else { throw .invalidPadding }
+        return padded[prefixLength..<(prefixLength + length)]
+    }
+
+    /// The most bytes of padded text, with its length before it, that `length` bytes of text or fewer take.
+    private static func paddedSize(_ length: Int) -> Int {
+        (length > Limits.longestShortLength ? 6 : 2) + paddedLength(length)
     }
 
     /// The keys for one message: HKDF-SHA256 expanded from the conversation key with the message's nonce as its
