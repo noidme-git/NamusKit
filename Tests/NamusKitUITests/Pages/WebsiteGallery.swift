@@ -9,10 +9,10 @@ import UniformTypeIdentifiers
 /// images, with a manifest the website's gallery page is built from (`Tools/docs/build-site.sh`).
 ///
 /// It draws ``ComponentSample/allCases``, the list the render, accessibility and log coverage tests go through, so the
-/// website never shows a component the tests don't, or misses one they do. Each image's alt text is what VoiceOver
-/// hears of the sample, as its components apply it through ``ViewAccessibility``, read off the drawing as the
-/// accessibility coverage reads it. Liquid Glass can't be drawn off screen (see ``OffscreenDrawing``), so every sample
-/// is drawn as Reduce Transparency draws it, as the render tests draw them.
+/// website never shows a component the tests don't, or misses one they do. Each image's alt text is the words the
+/// sample puts in it and the labels its components apply through ``ViewAccessibility``, read off the drawing as the
+/// accessibility coverage reads it (see ``spoken(_:)``). Liquid Glass can't be drawn off screen (see
+/// ``OffscreenDrawing``), so every sample is drawn as Reduce Transparency draws it, as the render tests draw them.
 @MainActor
 enum WebsiteGallery {
     /// The level of the kit a sample's components sit at, as `docs/KITS.md` names them.
@@ -32,13 +32,13 @@ enum WebsiteGallery {
         let name: String
         /// The level its components sit at.
         let level: Level
-        /// The words VoiceOver hears of it that its components give, in English, for the images' alt text; nil where
-        /// they give none, as for decoration, or a control read by its own title.
+        /// Its words, in English, for the images' alt text: those the sample puts in it and the labels its
+        /// components give VoiceOver; nil where there are none, as for decoration.
         let spoken: String?
     }
 
     /// One drawing of a sample.
-    struct Image: Codable, Equatable {
+    struct Drawing: Codable, Equatable {
         /// The ``Entry/id`` of the sample drawn.
         let sample: String
         /// The ``ThemeFamily`` it's drawn in.
@@ -47,7 +47,7 @@ enum WebsiteGallery {
         let appearance: String
         /// Where the image is, from the manifest's folder.
         let file: String
-        /// Its size in points; the image has ``scale`` pixels to each.
+        /// Its width in points; the image has ``scale`` pixels to each.
         let width: Int
         /// Its height in points.
         let height: Int
@@ -62,7 +62,7 @@ enum WebsiteGallery {
         /// Every sample, in the gallery's order.
         let samples: [Entry]
         /// Every drawing.
-        let images: [Image]
+        let images: [Drawing]
     }
 
     /// Pixels to the point in the images: Retina's.
@@ -79,17 +79,25 @@ enum WebsiteGallery {
         return URL(filePath: path, directoryHint: .isDirectory)
     }
 
-    /// Every sample, as the website lists it.
-    static func entries() -> [Entry] {
-        ComponentSample.allCases.map { sample in
-            Entry(id: id(of: sample), name: words(of: sample.name), level: level(of: sample), spoken: spoken(sample))
+    /// Every sample, as the website lists it, each at the level ``Levels`` reads from the kit's sources.
+    static func entries() throws -> [Entry] {
+        let levels = try Levels.kit()
+        return try ComponentSample.allCases.map { sample in
+            try Entry(
+                id: id(of: sample),
+                name: words(of: sample.name),
+                level: levels.level(of: sample),
+                spoken: spoken(sample)
+            )
         }
     }
 
-    /// The words VoiceOver hears of `sample` that its components give: the label and value of each element they
-    /// apply and don't hide, inner views first, in English; nil when they give none.
+    /// The words of `sample`, in English, nil when there are none: the words the sample puts in it (see
+    /// ``shownWords(_:)``), then the label and value of each element its components apply for VoiceOver and don't
+    /// hide, inner views first. A phrase that's only part of another, such as a chip's title beside its label and
+    /// state, is read once, in the longer.
     static func spoken(_ sample: ComponentSample) -> String? {
-        var phrases: [String] = []
+        var phrases = shownWords(sample)
         let applied = AppliedAccessibilityReading.values(in: ComponentSampleView(sample: sample).sameEverywhere())
         for accessibility in applied where !accessibility.isHidden {
             let label = accessibility.englishLabel ?? accessibility.spokenGivenLabel
@@ -99,15 +107,74 @@ enum WebsiteGallery {
                 phrases.append(phrase)
             }
         }
-        return phrases.isEmpty ? nil : phrases.joined(separator: "; ")
+        let parts = phrases.map { Set($0.components(separatedBy: ", ")) }
+        let read = phrases.indices.filter { index in
+            !parts.indices.contains { $0 != index && parts[$0].count > 1 && parts[$0].contains(phrases[index]) }
+        }
+        return read.isEmpty ? nil : read.map { phrases[$0] }.joined(separator: "; ")
+    }
+
+    /// The words the sample puts in `sample`: each `Text` its sample's view builds, in the order its views hold them,
+    /// once each.
+    ///
+    /// They're read off the view the sample builds, not its drawing, so words a component makes itself, such as a
+    /// badge's count, aren't among them; where it gives VoiceOver its own label, ``spoken(_:)`` adds that.
+    static func shownWords(_ sample: ComponentSample) -> [String] {
+        let view: Any = switch sample {
+        case .base(let sample): BaseSampleView(sample: sample).body
+        case .text(let sample): TextSampleView(sample: sample).body
+        case .mark(let sample): MarkSampleView(sample: sample).body
+        case .control(let sample): ControlSampleView(sample: sample).body
+        case .conversation(let sample): ConversationSampleView(sample: sample).body
+        case .gesture(let sample): GestureSampleView(sample: sample).body
+        }
+        var words: [String] = []
+        collectTexts(in: view, into: &words, depth: 0)
+        return words
+    }
+
+    /// Adds the words of each `Text` in `value`'s stored values to `words`, depth first; never through a class,
+    /// whose references can loop.
+    private static func collectTexts(in value: Any, into words: inout [String], depth: Int) {
+        guard depth < 64 else { return }
+        if let text = value as? Text {
+            if let string = string(of: text), !words.contains(string) {
+                words.append(string)
+            }
+            return
+        }
+        let mirror = Mirror(reflecting: value)
+        guard mirror.displayStyle != .class else { return }
+        for child in mirror.children {
+            collectTexts(in: child.value, into: &words, depth: depth + 1)
+        }
+    }
+
+    /// The words `text` was made with, verbatim or by its key, joined where it's made of several; nil when it holds
+    /// none, as for a date or a number formatted when it's drawn.
+    private static func string(of text: Text) -> String? {
+        var parts: [String] = []
+        func walk(_ value: Any, depth: Int) {
+            guard depth < 16 else { return }
+            for child in Mirror(reflecting: value).children {
+                if let string = child.value as? String, child.label == "verbatim" || child.label == "key" {
+                    parts.append(string)
+                } else {
+                    walk(child.value, depth: depth + 1)
+                }
+            }
+        }
+        walk(text, depth: 0)
+        let string = parts.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        return string.isEmpty ? nil : string
     }
 
     /// Draws every sample in every built-in theme, light and dark, into `folder` as `<theme>/<appearance>/<id>.png`,
     /// writes `gallery.json` beside them, and returns what it wrote.
     @discardableResult
     static func write(to folder: URL) throws -> Manifest {
-        let entries = entries()
-        var images: [Image] = []
+        let entries = try entries()
+        var images: [Drawing] = []
         for family in ThemeFamily.allCases {
             for appearance in [Appearance.light, .dark] {
                 let name = appearance.isDark ? "dark" : "light"
@@ -120,7 +187,7 @@ enum WebsiteGallery {
                     }
                     let file = "\(family.rawValue)/\(name)/\(entry.id).png"
                     try writePNG(image, to: folder.appending(path: file))
-                    images.append(Image(
+                    images.append(Drawing(
                         sample: entry.id,
                         theme: family.rawValue,
                         appearance: name,
@@ -153,10 +220,14 @@ enum WebsiteGallery {
     }
 
     /// `sample`'s group and name, such as `base.avatar`.
-    static func id(of sample: ComponentSample) -> String {
-        // The case's name is its group's, so a group added later needs nothing here.
-        let group = Mirror(reflecting: sample).children.first?.label ?? "sample"
-        return "\(group).\(sample.name)"
+    nonisolated static func id(of sample: ComponentSample) -> String {
+        "\(group(of: sample)).\(sample.name)"
+    }
+
+    /// `sample`'s group, such as `base`: the name of its ``ComponentSample`` case, so a group added later needs
+    /// nothing here.
+    nonisolated static func group(of sample: ComponentSample) -> String {
+        Mirror(reflecting: sample).children.first?.label ?? "sample"
     }
 
     /// A sample's name in words: "iconButtonFloating" as "Icon button floating", "qrCode" as "QR code".

@@ -8,16 +8,64 @@ import Testing
 @MainActor
 struct WebsiteGalleryTests {
     @Test("Every sample is listed once, under a file name of its own, a name in words and a level")
-    func everySampleListed() {
-        let entries = WebsiteGallery.entries()
+    func everySampleListed() throws {
+        let entries = try WebsiteGallery.entries()
         #expect(entries.count == ComponentSample.allCases.count)
         #expect(Set(entries.map(\.id)).count == entries.count)
         #expect(entries.allSatisfy { !$0.name.isEmpty && $0.id.allSatisfy { $0.isLetter || $0 == "." } })
-        let molecules = entries.filter { $0.level == .molecules }.map(\.id)
-        #expect(molecules.contains("base.listRow"))
-        #expect(molecules.contains("conversation.qrCode"))
+        let molecules = Set(entries.filter { $0.level == .molecules }.map(\.id))
+        #expect(molecules == [
+            "base.listRow", "base.listRowPlain", "base.banner", "base.bannerPlain", "base.emptyState",
+            "conversation.qrCode", "gesture.selectableRow", "gesture.selectableRowSelecting",
+            "gesture.selectableRowTicked"
+        ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
+    }
+
+    @Test("A component's level is the folder it's declared in")
+    func componentLevelsFromFolders() throws {
+        let levels = try WebsiteGallery.Levels.kit()
+        #expect(levels.components["ListRow"] == .molecules)
+        #expect(levels.components["QRCodeImage"] == .molecules)
+        #expect(levels.components["Avatar"] == .atoms)
+        #expect(levels.components["MediaBackdrop"] == nil, "the samples' own scaffolding isn't a component")
+    }
+
+    @Test("A sample names the types in its case and in the helpers it calls, but not in its words or comments")
+    func caseNamesFollowHelpers() {
+        let source = """
+            struct DemoSampleView: View {
+                var body: some View {
+                    switch sample {
+                    case .plain:
+                        Avatar(Self.name) // a Banner in a comment
+                    case .row, .rowTicked:
+                        row.selectableRow()
+                    case .nested:
+                        switch size {
+                        case .small: Text(verbatim: "Banner")
+                        }
+                    }
+                }
+
+                private var row: some View {
+                    tile(ListRow(Text(verbatim: "Ada")))
+                }
+
+                private func tile(_ content: some View) -> some View {
+                    content.overlay { Badge(count: 1) }
+                }
+            }
+            """
+        let names = WebsiteGallery.Levels.caseNames(in: source)
+        #expect(Set(names.keys) == ["plain", "row", "rowTicked", "nested"])
+        #expect(names["plain"]?.contains("Avatar") == true)
+        #expect(names["plain"]?.contains("Banner") == false)
+        #expect(names["row"]?.isSuperset(of: ["ListRow", "Badge"]) == true)
+        #expect(names["rowTicked"] == names["row"])
+        #expect(names["nested"]?.contains("Banner") == false)
+        #expect(names["small"] == nil, "a nested switch's cases aren't samples")
     }
 
     @Test(
@@ -32,7 +80,7 @@ struct WebsiteGalleryTests {
         #expect(WebsiteGallery.words(of: name) == words)
     }
 
-    @Test("A sample's alt text is what VoiceOver hears of it, and a sample VoiceOver skips has none")
+    @Test("A sample's alt text has the labels its components give VoiceOver, and a sample VoiceOver skips has none")
     func altTextFromAccessibility() throws {
         #expect(WebsiteGallery.spoken(.base(.avatar)) == "Ada Lovelace")
         #expect(WebsiteGallery.spoken(.base(.badgeOverflow)) == "More than 99")
@@ -40,6 +88,18 @@ struct WebsiteGalleryTests {
         #expect(try #require(WebsiteGallery.spoken(.text(.timestampTime))).contains("12:53"))
         #expect(WebsiteGallery.spoken(.base(.avatarWithoutName)) == nil)
         #expect(WebsiteGallery.spoken(.text(.separator)) == nil)
+    }
+
+    @Test("A sample made of several components reads every word it shows, not only the labels its components give")
+    func altTextReadsShownWords() throws {
+        let banner = try #require(WebsiteGallery.spoken(.base(.banner)))
+        for words in ["You're offline", "Messages send when you're back online.", "Settings", "Close"] {
+            #expect(banner.contains(words), "\(banner)")
+        }
+        let row = try #require(WebsiteGallery.spoken(.base(.listRow)))
+        #expect(row.hasPrefix("Ada Lovelace; Online"), "\(row)")
+        #expect(WebsiteGallery.shownWords(.base(.primaryButton)) == ["Continue"])
+        #expect(WebsiteGallery.shownWords(.base(.avatar)).isEmpty, "an avatar's name is its label, not text it holds")
     }
 
     @Test("A sample is drawn a phone's width, at twice its points, on the theme's background")
