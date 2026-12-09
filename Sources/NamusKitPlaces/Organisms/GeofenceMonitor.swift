@@ -22,10 +22,10 @@ import NamusKitCore
 /// that in one call, and stops any region left from an earlier launch.
 public actor GeofenceMonitor {
     /// How long the device must stay on a new side of a geofence for it to count as a crossing.
-    public let debounce: Duration
+    public nonisolated let debounce: Duration
     /// The most geofences the monitor watches at once: the system watches about 20 regions for each app, for all its
     /// parts together.
-    public let limit: Int
+    public nonisolated let limit: Int
     /// Each crossing, in order: one stream, for one loop in the app, for the monitor's life.
     public nonisolated let events: AsyncStream<Event>
 

@@ -29,9 +29,9 @@ import NamusKitCore
 /// ``init(until:startingAt:precision:policy:source:sender:clock:now:log:)``.
 public actor LocationShare {
     /// How precise the shared locations are.
-    public let precision: LocationPrecision
+    public nonisolated let precision: LocationPrecision
     /// When updates go.
-    public let policy: Policy
+    public nonisolated let policy: Policy
     /// Where the share is in its life.
     public private(set) var state: State = .ready
 

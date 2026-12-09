@@ -25,8 +25,8 @@ public final class ScriptedLocationSource: LocationSource {
         var location: Location?
         var monitored: [String: Region]
         var permissionWatchers: [UInt64: AsyncStream<LocationPermission>.Continuation] = [:]
-        var locationWatchers: [UInt64: AsyncStream<LocationUpdate>.Continuation] = [:]
-        var regionWatchers: [UInt64: AsyncStream<RegionUpdate>.Continuation] = [:]
+        var locationWatchers: [UInt64: Feed<LocationUpdate>] = [:]
+        var regionWatchers: [UInt64: Feed<RegionUpdate>] = [:]
         var countWaiters: [UInt64: CountWaiter] = [:]
         var lastID: UInt64 = 0
 
@@ -103,7 +103,7 @@ public final class ScriptedLocationSource: LocationSource {
             state.location = location
             guard state.permission.allowsUpdates else { return }
             for watcher in state.locationWatchers.values {
-                watcher.yield(.location(location))
+                watcher.push(.location(location))
             }
         }
     }
@@ -112,14 +112,14 @@ public final class ScriptedLocationSource: LocationSource {
     public func reportUnavailable() {
         state.withLock { state in
             for watcher in state.locationWatchers.values {
-                watcher.yield(.unavailable)
+                watcher.push(.unavailable)
             }
         }
     }
 
     /// Ends every location stream open now, as the system does when it stops giving locations for good.
     public func finishLocationUpdates() {
-        let watchers = state.withLock { $0.locationWatchers.values }
+        let watchers = state.withLock { Array($0.locationWatchers.values) }
         for watcher in watchers {
             watcher.finish()
         }
@@ -135,7 +135,7 @@ public final class ScriptedLocationSource: LocationSource {
             guard current.monitored[identifier] != nil else { return false }
             let update = RegionUpdate(identifier: identifier, state: state, date: date)
             for watcher in current.regionWatchers.values {
-                watcher.yield(update)
+                watcher.push(update)
             }
             return true
         }
@@ -172,6 +172,27 @@ public final class ScriptedLocationSource: LocationSource {
     /// Returns once exactly `count` region streams are open. It returns early if the waiting task is cancelled.
     public func waitForRegionWatchers(count: Int) async {
         await waitForWatchers(of: .regions, count: count)
+    }
+
+    /// Returns once the code under test has handled everything reported so far: once every location and region
+    /// stream has taken each update and asked for the next, as a loop over a stream does when it has finished with
+    /// the last one.
+    ///
+    /// ```swift
+    /// source.report(nearby)
+    /// await source.waitUntilHandled()
+    /// #expect(sender.updates.count == 1) // the share has decided about `nearby`
+    /// ```
+    public func waitUntilHandled() async {
+        let feeds = state.withLock { state in
+            (Array(state.locationWatchers.values), Array(state.regionWatchers.values))
+        }
+        for feed in feeds.0 {
+            await feed.waitUntilHandled()
+        }
+        for feed in feeds.1 {
+            await feed.waitUntilHandled()
+        }
     }
 
     // MARK: LocationSource
@@ -214,20 +235,19 @@ public final class ScriptedLocationSource: LocationSource {
 
     /// The location reported last, if the permission allows it, and then what the test reports.
     public func locationUpdates() -> AsyncStream<LocationUpdate> {
-        let (stream, continuation) = AsyncStream.makeStream(of: LocationUpdate.self)
         let id = state.withLock { $0.makeID() }
-        continuation.onTermination = { [weak self] _ in
+        let feed = Feed<LocationUpdate> { [weak self] in
             self?.removeWatcher(id, of: .locations)
         }
         let ready = state.withLock { state in
-            state.locationWatchers[id] = continuation
+            state.locationWatchers[id] = feed
             if let location = state.location, state.permission.allowsUpdates {
-                continuation.yield(.location(location))
+                feed.push(.location(location))
             }
             return state.takeReadyWaiters()
         }
         ready.forEach { $0.resume() }
-        return stream
+        return feed.makeStream()
     }
 
     /// Starts watching `region` under `identifier`.
@@ -249,17 +269,16 @@ public final class ScriptedLocationSource: LocationSource {
 
     /// What the test reports about the regions being watched.
     public func regionUpdates() -> AsyncStream<RegionUpdate> {
-        let (stream, continuation) = AsyncStream.makeStream(of: RegionUpdate.self)
         let id = state.withLock { $0.makeID() }
-        continuation.onTermination = { [weak self] _ in
+        let feed = Feed<RegionUpdate> { [weak self] in
             self?.removeWatcher(id, of: .regions)
         }
         let ready = state.withLock { state in
-            state.regionWatchers[id] = continuation
+            state.regionWatchers[id] = feed
             return state.takeReadyWaiters()
         }
         ready.forEach { $0.resume() }
-        return stream
+        return feed.makeStream()
     }
 
     // MARK: Inside
@@ -272,7 +291,7 @@ public final class ScriptedLocationSource: LocationSource {
             watcher.yield(permission)
         }
         for watcher in state.locationWatchers.values {
-            watcher.yield(.permissionChanged(permission))
+            watcher.push(.permissionChanged(permission))
         }
     }
 
