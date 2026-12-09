@@ -18,8 +18,8 @@ enum GaugeLook {
     }
 
     /// How VoiceOver reads a gauge's value: a whole percentage, in the reader's locale.
-    static func spokenValue(_ value: Double) -> Text {
-        Text(spokenFraction(value), format: .percent.precision(.fractionLength(0)))
+    static func spokenValue(_ value: Double) -> ViewAccessibility.Words {
+        .formatted(spokenFraction(value), format: .percent.precision(.fractionLength(0)))
     }
 
     /// What VoiceOver hears of a gauge drawn by one of the kit's styles at `value`: one element, read by the gauge's

@@ -125,7 +125,7 @@ enum ConcealedLook {
 
     /// What VoiceOver hears of the cover over hidden content: one element, the app's label, such as when it will show.
     static func coverAccessibility(label: Text) -> ViewAccessibility {
-        ViewAccessibility(element: .ignoringParts, label: .text(label))
+        .reading(.given(label))
     }
 
     /// The symbol for anything hidden until the person may see it: a lock. The one place it's decided; a hidden

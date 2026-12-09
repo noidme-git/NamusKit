@@ -73,7 +73,8 @@ let surfaces = Theme.Surfaces { role in
     case .overlayOnMedia: .glass(.clear.dimmed(0.55))
     case .card: .solid(elevation: 1)
     case .sheet: .systemMaterial(.thick)
-    case .background, .field, .chip: .solid(elevation: 0)
+    case .outgoingBubble: .tinted(.accent)
+    case .background, .field, .chip, .incomingBubble: .solid(elevation: 0)
     }
 }
 let borders = Theme.Borders(interactive: .thin) { $0 == .field ? .thin : .none }
@@ -85,8 +86,8 @@ Check them in your tests with ``Theme/contrastFailures()``.
 
 ### What each surface role means
 
-The roles follow Apple's two layers. Content sits on the first four; the others float above it, the only layer Liquid
-Glass belongs on.
+The roles follow Apple's two layers. Content sits on the first four and on the two bubbles; the others float above it,
+the only layer Liquid Glass belongs on.
 
 | Role | What it's for | Shape |
 |---|---|---|
@@ -99,6 +100,13 @@ Glass belongs on.
 | ``SurfaceRole/sheet`` | A sheet or a panel presented over the screen | The extra-large radius |
 | ``SurfaceRole/menu`` | A menu or a popover | The large radius |
 | ``SurfaceRole/overlayOnMedia`` | A control or label over photos and video | A capsule, or the medium radius |
+| ``SurfaceRole/outgoingBubble`` | Something the person using the app sent, such as a message | ``BubbleShape``, or the medium radius |
+| ``SurfaceRole/incomingBubble`` | Something another person sent | ``BubbleShape``, or the medium radius |
+
+Every built-in family keeps bubbles opaque: the outgoing one in the accent's quiet colour (``Theme/SurfaceMaterial/tinted(_:)``)
+and the incoming one as a card, except the outlined family, which leaves both clear with a thin edge; high contrast gives
+both a thick edge. A person's own colour, for their name over their messages or a quote of theirs, comes from
+``ResolvedTheme/personColor(seed:on:)``, which reads on the role's surface.
 
 A surface coloured in a tone takes the tone's fill where it floats, as a prominent action does, and the tone's quiet
 surface where it's content. A selected surface takes the accent's colours, and an accent edge where the theme outlines

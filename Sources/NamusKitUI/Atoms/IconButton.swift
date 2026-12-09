@@ -172,7 +172,7 @@ public struct IconButton: View {
     /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
     /// name, which pointer tooltips show, since the symbol has no words of its own.
     var accessibility: ViewAccessibility {
-        ViewAccessibility(label: .text(title))
+        ViewAccessibility(label: .words(.given(title)))
     }
 
     /// What a tap does: writes it to `log`, then runs the action.

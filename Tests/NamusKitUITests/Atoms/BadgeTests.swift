@@ -64,6 +64,14 @@ struct BadgeTests {
         #expect(BadgeCount(count: 1, maximum: 0) == .exact(1))
         #expect(BadgeCount(count: 2, maximum: -5) == .overflow(maximum: 1))
     }
+
+    @Test("VoiceOver reads a symbol badge's name, and skips one without a name, whose row says what it means")
+    @MainActor
+    func symbolReading() {
+        let named = Badge(Text(verbatim: "Mentioned"), systemImage: "at").accessibility
+        #expect(named == .reading(.given(Text(verbatim: "Mentioned"))))
+        #expect(Badge(systemImage: "at").accessibility == .hidden)
+    }
 }
 
 struct BadgeMetricsTests {
@@ -79,9 +87,9 @@ struct BadgeAccessibilityTests {
     func reading() {
         #expect(Badge(count: 7).accessibility == ViewAccessibility())
         #expect(Badge(Text(verbatim: "New")).accessibility == ViewAccessibility())
-        #expect(Badge(count: 1_000).accessibility.spokenLabel == "More than 99")
-        #expect(Badge(count: 12, maximum: 9).accessibility.spokenLabel == "More than 9")
-        #expect(Badge(discount: Decimal(string: "0.5")).accessibility.spokenLabel == "50 percent off")
+        #expect(Badge(count: 1_000).accessibility.englishLabel == "More than 99")
+        #expect(Badge(count: 12, maximum: 9).accessibility.englishLabel == "More than 9")
+        #expect(Badge(discount: Decimal(string: "0.5")).accessibility.englishLabel == "50 percent off")
     }
 
     @Test("A badge that shows nothing has nothing for VoiceOver to read")

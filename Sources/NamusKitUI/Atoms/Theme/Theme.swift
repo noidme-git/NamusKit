@@ -56,8 +56,9 @@ public struct Theme: Sendable, Equatable {
         let raisedSurfaces: AppearanceValues<[SRGBColor]>
         let raisedSurface: [Color]
         let textContrast: ContrastRequirement
-        /// Each hue's person colours, worked out the first time a view asks for them, then kept.
-        let personColors = Mutex<[Int: PersonColors<AdaptiveColor>]>([:])
+        /// Each hue's avatar colours in every appearance, worked out the first time an avatar asks for them, then
+        /// kept.
+        let avatarColors = Mutex<[Int: AppearanceValues<AvatarColors>]>([:])
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
@@ -279,27 +280,28 @@ public struct Theme: Sendable, Equatable {
         storage.raisedSurfaces[appearance][Elevation.clamped(level)]
     }
 
-    /// A person's colours for `hue`, in whole degrees from 0 to 359, following the appearance they're drawn in: worked
-    /// out the first time they're asked for in this theme, then kept, so an avatar's `body` only looks them up.
-    func personColors(hue: Int) -> PersonColors<AdaptiveColor> {
-        let hue = (hue % 360 + 360) % 360
-        if let kept = storage.personColors.withLock({ $0[hue] }) {
-            return kept
-        }
-        let made = AppearanceValues { personColors(hue: hue, in: $0) }
-        let colors = PersonColors(
-            surface: AdaptiveColor(values: AppearanceValues { made[$0].surface }),
-            text: AdaptiveColor(values: AppearanceValues { made[$0].text })
-        )
-        storage.personColors.withLock { $0[hue] = colors }
-        return colors
+    /// The contrast text reads at in `appearance`: AAA (7:1) with Increase Contrast, or where the theme's palettes
+    /// are made for it, as the high-contrast family's are; else AA (4.5:1).
+    func textContrast(in appearance: Appearance) -> ContrastRequirement {
+        appearance.isIncreasedContrast ? .enhancedText : textContrast
     }
 
-    /// A person's colours for `hue` in one appearance, the text reading on the surface at the contrast the theme's
-    /// text reads at there: AAA with Increase Contrast, or where the theme's palettes are made for it; else AA.
-    func personColors(hue: Int, in appearance: Appearance) -> PersonColors<SRGBColor> {
-        let requirement = appearance.isIncreasedContrast ? .enhancedText : textContrast
-        return PersonColors(hue: hue, appearance: appearance, requirement: requirement)
+    /// An avatar's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the initials reading at
+    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so an
+    /// avatar's `body` only looks them up.
+    func avatarColors(hue: Int) -> AppearanceValues<AvatarColors> {
+        let hue = (hue % 360 + 360) % 360
+        if let kept = storage.avatarColors.withLock({ $0[hue] }) {
+            return kept
+        }
+        let made = AppearanceValues { avatarColors(hue: hue, in: $0) }
+        storage.avatarColors.withLock { $0[hue] = made }
+        return made
+    }
+
+    /// An avatar's colours for `hue` in one appearance.
+    func avatarColors(hue: Int, in appearance: Appearance) -> AvatarColors {
+        AvatarColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
     }
 
     /// The pairs that read with less contrast than they need, in every appearance.

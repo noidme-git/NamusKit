@@ -19,8 +19,8 @@ struct OriginalPriceAccessibilityTests {
     @Test("VoiceOver reads an original price as one element: its caption, then Original price and the amount in words")
     func reading() {
         let price = Price(amount: 1_999, currencyCode: "INR")
-        let words = PriceTextTests.spoken(price, in: Locale(identifier: "en_US"))
-        #expect(OriginalPriceText.amountAccessibility(price).spokenLabel == "Original price \(words)")
+        let words = PriceTextTests.spoken(price, in: Locale(identifier: "en_IN"))
+        #expect(OriginalPriceText.amountAccessibility(price).englishLabel == "Original price \(words)")
         #expect(OriginalPriceText.accessibility == ViewAccessibility(element: .combined))
     }
 }

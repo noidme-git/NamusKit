@@ -77,7 +77,7 @@ struct TimestampTextTests {
     @Test("A date updates now, then only as each new year starts where it's shown")
     func newYears() throws {
         let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
-        let schedule = NewYearSchedule(calendar: Self.calendar, timeZone: kolkata)
+        let schedule = CalendarBoundarySchedule(.year, calendar: Self.calendar, timeZone: kolkata)
         let dates = Array(schedule.entries(from: Self.now, mode: .normal).prefix(3))
         // 1 January 2027 and 2028 at midnight in India: 18:30 UTC the day before.
         #expect(dates == [
@@ -107,21 +107,101 @@ struct TimestampTextTests {
         let style = TimestampFormat.spokenStyle(calendar: Self.calendar, timeZone: Self.utc)
         #expect(Self.now.formatted(style.locale(locale)) == words)
     }
-}
 
-@MainActor
-struct TimestampAccessibilityTests {
-    @Test("VoiceOver reads a timestamp's whole date and time in words, whatever its style shows")
-    func reading() throws {
-        let utc = try #require(TimeZone(identifier: "UTC"))
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = utc
-        let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 14, minute: 5)))
-        let accessibility = TimestampFormat.accessibility(date: date, calendar: calendar, timeZone: utc)
-        let words = try #require(accessibility.spokenLabel)
-        #expect(words.contains("Monday"))
-        #expect(words.contains("March"))
-        #expect(words.contains("2026"))
-        #expect(!accessibility.isHidden)
+    // MARK: - The styles that name days
+
+    /// `style`'s words for `date` at ``now``, in UTC, in India's English.
+    private static func words(_ style: TimestampText.Style, _ date: Date) -> ViewAccessibility.Words {
+        TimestampFormat.words(style, at: moment(date))
+    }
+
+    /// `date` at ``now``, in UTC, in India's English.
+    private static func moment(_ date: Date) -> TimestampMoment {
+        TimestampMoment(date: date, now: now, calendar: calendar, timeZone: utc, locale: india)
+    }
+
+    /// The day `offset` days before ``now``'s, at 08:00 UTC.
+    private static func day(_ offset: Int) -> Date {
+        let start = calendar.startOfDay(for: now)
+        return calendar.date(byAdding: DateComponents(day: -offset, hour: 8), to: start) ?? start
+    }
+
+    @Test("Days are today, yesterday, the five before it, or earlier, counted where the date is shown", arguments: [
+        (0, TimestampDay.today), (1, .yesterday), (2, .thisWeek), (6, .thisWeek), (7, .earlier), (400, .earlier),
+        (-1, .earlier)
+    ] as [(Int, TimestampDay)])
+    func days(offset: Int, expected: TimestampDay) {
+        #expect(TimestampDay(Self.day(offset), now: Self.now, calendar: Self.calendar, timeZone: Self.utc) == expected)
+    }
+
+    @Test("A day starts at midnight where it's shown, not in UTC")
+    func dayInTimeZone() throws {
+        let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        // 23:00 UTC on Sunday 29 November is 04:30 on Monday 30 November in India: the same day as now there.
+        let lateSunday = Date(timeIntervalSince1970: 1_795_993_200)
+        #expect(TimestampDay(lateSunday, now: Self.now, calendar: Self.calendar, timeZone: Self.utc) == .yesterday)
+        #expect(TimestampDay(lateSunday, now: Self.now, calendar: Self.calendar, timeZone: kolkata) == .today)
+    }
+
+    @Test("A list row's time is the time today, Yesterday, the weekday this week, else a short date")
+    func compact() {
+        let time = TimestampFormat.timeStyle(calendar: Self.calendar, timeZone: Self.utc).locale(Self.india)
+        #expect(Self.words(.compact, Self.day(0)) == .formatted(Self.day(0), format: time))
+        #expect(Self.words(.compact, Self.day(1)).string(in: Self.india) == "Yesterday")
+        #expect(Self.words(.compact, Self.day(3)).string(in: Self.india) == "Friday")
+        #expect(Self.words(.compact, Self.day(10)).string(in: Self.india) == "20/11/2026")
+    }
+
+    @Test("A day notice is Today, Yesterday, the weekday this week, else the full date")
+    func dayNotice() {
+        #expect(Self.words(.day, Self.day(0)).string(in: Self.india) == "Today")
+        #expect(Self.words(.day, Self.day(1)).string(in: Self.india) == "Yesterday")
+        #expect(Self.words(.day, Self.day(5)).string(in: Self.india) == "Wednesday")
+        #expect(Self.words(.day, Self.day(10)).string(in: Self.india) == "20 November 2026")
+    }
+
+    @Test("A last-seen line names the day and the time, or the date a week on")
+    func lastSeen() {
+        let time = TimestampFormat.timeStyle(calendar: Self.calendar, timeZone: Self.utc).locale(Self.india)
+        let shown = Self.day(0).formatted(time)
+        #expect(Self.words(.lastSeen, Self.day(0)).string(in: Self.india) == "last seen today at \(shown)")
+        #expect(Self.words(.lastSeen, Self.day(1)).string(in: Self.india) == "last seen yesterday at \(shown)")
+        #expect(Self.words(.lastSeen, Self.day(2)).string(in: Self.india) == "last seen Saturday at \(shown)")
+        #expect(Self.words(.lastSeen, Self.day(10)).string(in: Self.india) == "last seen 20 Nov")
+        #expect(Self.words(.lastSeen, Self.day(400)).string(in: Self.india) == "last seen 26 Oct 2025")
+    }
+
+    @Test("VoiceOver hears a full date and time, a day's date without the time, and a last-seen line as written")
+    func readings() {
+        let spoken = TimestampFormat.spokenStyle(calendar: Self.calendar, timeZone: Self.utc)
+        for style in [TimestampText.Style.relative, .date, .time, .compact] {
+            let accessibility = TimestampFormat.accessibility(style, at: Self.moment(Self.day(3)))
+            #expect(accessibility == .reading(.formatted(Self.day(3), format: spoken)))
+            #expect(accessibility.value == nil && accessibility.traits == [] && !accessibility.isHidden)
+        }
+        let day = TimestampFormat.accessibility(.day, at: Self.moment(Self.day(1)))
+        #expect(day.englishLabel == "Sunday, 29 November 2026")
+        let lastSeen = TimestampFormat.accessibility(.lastSeen, at: Self.moment(Self.day(1)))
+        #expect(lastSeen == .reading(Self.words(.lastSeen, Self.day(1))))
+    }
+
+    @Test("The styles that name days update as each day starts where they're shown, and a time never does")
+    func dailyUpdates() throws {
+        let kolkata = try #require(TimeZone(identifier: "Asia/Kolkata"))
+        let daily = CalendarBoundarySchedule(.day, calendar: Self.calendar, timeZone: kolkata)
+        // Midnight in India is 18:30 UTC the day before.
+        #expect(Array(daily.entries(from: Self.now, mode: .normal).prefix(3)) == [
+            Self.now,
+            Date(timeIntervalSince1970: 1_796_063_400),
+            Date(timeIntervalSince1970: 1_796_149_800)
+        ])
+        let never = CalendarBoundarySchedule(nil, calendar: Self.calendar, timeZone: kolkata)
+        #expect(Array(never.entries(from: Self.now, mode: .normal)) == [Self.now])
+        #expect(TimestampText.Style.compact.updateUnit == .day)
+        #expect(TimestampText.Style.day.updateUnit == .day)
+        #expect(TimestampText.Style.lastSeen.updateUnit == .day)
+        #expect(TimestampText.Style.relative.updateUnit == .minute)
+        #expect(TimestampText.Style.date.updateUnit == .year)
+        #expect(TimestampText.Style.time.updateUnit == nil)
     }
 }

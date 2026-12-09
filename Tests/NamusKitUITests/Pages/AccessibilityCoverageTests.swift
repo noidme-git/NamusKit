@@ -47,6 +47,18 @@ struct AccessibilityCoverageTests {
     /// The time zone the dated samples are read in.
     nonisolated static let utc = TimeZone(identifier: "UTC") ?? .gmt
 
+    /// What VoiceOver gets from a timestamp the gallery draws in `style` at ``moment``.
+    static func timestamp(_ style: TimestampText.Style) -> Reading {
+        let shown = TimestampMoment(
+            date: moment,
+            now: moment,
+            calendar: calendar,
+            timeZone: utc,
+            locale: Locale(identifier: "en_IN")
+        )
+        return .element(TimestampFormat.accessibility(style, at: shown))
+    }
+
     @Test("Every sample is skipped, read or named as its component says, and every control takes taps over the minimum")
     func everySampleIsAccountedFor() {
         for sample in ComponentSample.allCases {
@@ -91,6 +103,7 @@ struct AccessibilityCoverageTests {
         case .text(let sample): textReading(of: sample)
         case .mark(let sample): markReading(of: sample)
         case .control(let sample): controlReading(of: sample)
+        case .conversation(let sample): conversationReading(of: sample)
         }
     }
 
@@ -178,8 +191,12 @@ struct AccessibilityCoverageTests {
             countdown(secondsLeft: 30 * 60)
         case .countdownEnded:
             countdown(secondsLeft: -60)
-        case .timestampRelative, .timestampDate, .timestampTime:
-            .element(TimestampFormat.accessibility(date: moment, calendar: calendar, timeZone: utc))
+        case .timestampRelative:
+            timestamp(.relative)
+        case .timestampDate:
+            timestamp(.date)
+        case .timestampTime:
+            timestamp(.time)
         case .stockInStock, .stockLimited, .stockOutOfStock, .stockUnavailableHere:
             .system("Its words are read as they show, and say the status its colour shows")
         case .matchHighlight:

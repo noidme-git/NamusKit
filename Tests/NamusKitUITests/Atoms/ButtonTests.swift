@@ -286,7 +286,7 @@ struct ButtonAccessibilityTests {
             )
         ]
         for (button, name) in buttons {
-            #expect(button.accessibility.label == .text(name))
+            #expect(button.accessibility.label == .words(.given(name)))
             #expect(!button.accessibility.isHidden)
         }
     }

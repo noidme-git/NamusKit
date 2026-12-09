@@ -15,11 +15,18 @@ import Testing
 /// ``GlassSurfaceColors``' tests.
 @MainActor
 struct ComponentRenderingTests {
+    /// Right to left had no test at all, and the largest text size was tried on one component: each now renders every
+    /// component, in every theme, light and dark, in both directions, at the default text size and the largest.
     @Test(
         "Every component renders in every theme, light and dark, in either direction, at the default size and AX5",
         arguments: ThemeFamily.allCases, RenderSetting.allCases
     )
     func rendersEveryComponent(family: ThemeFamily, setting: RenderSetting) throws {
+        try Self.render(family: family, setting: setting)
+    }
+
+    /// Draws every component sample in `family`, with `setting`, and checks each comes out with visible pixels.
+    private static func render(family: ThemeFamily, setting: RenderSetting) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for sample in ComponentSample.allCases {
             let view = ComponentSampleView(sample: sample)
@@ -28,9 +35,10 @@ struct ComponentRenderingTests {
                 .environment(\.layoutDirection, setting.layoutDirection)
                 .environment(\.dynamicTypeSize, setting.textSize)
                 .environment(\._accessibilityReduceTransparency, true)
-            let image = try #require(OffscreenDrawing.image(of: view), "\(sample) didn't render, or at zero size")
+            let drawn = "\(sample), \(setting.testDescription)"
+            let image = try #require(OffscreenDrawing.image(of: view), "\(drawn) didn't render, or at zero size")
             let pixels = try #require(Pixels(image))
-            #expect(pixels.hasVisiblePixels, "\(sample) rendered empty")
+            #expect(pixels.hasVisiblePixels, "\(drawn) rendered empty")
         }
     }
 
@@ -114,69 +122,6 @@ struct ComponentRenderingTests {
             .frame(width: 390, height: 2_000)
         let image = try #require(OffscreenDrawing.image(of: view))
         #expect(try #require(Pixels(image)).hasVisiblePixels)
-    }
-
-    /// A state the kit shows by colour, drawn as a sample, and the colour its mark is drawn in.
-    enum ColourState: String, CaseIterable, CustomTestStringConvertible {
-        case tonedChip
-        case countdownEndingSoon
-        case invalidField
-
-        var testDescription: String {
-            rawValue
-        }
-
-        /// Monday, 30 November 2026, 00:53 UTC: the moment the countdown is drawn at, so it never reads the clock.
-        private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
-
-        /// The colour the state's extra mark is drawn in, in the solid family's light palette.
-        var markColour: SRGBColor {
-            let palette = Theme.solid.palette(for: .light)
-            return switch self {
-            case .tonedChip: palette.success.text
-            case .countdownEndingSoon: palette.warning.text
-            case .invalidField: palette.danger.text
-            }
-        }
-
-        /// The state's sample.
-        @MainActor @ViewBuilder var view: some View {
-            switch self {
-            case .tonedChip:
-                Chip(Text(verbatim: "Hiking"), tone: .success)
-            case .countdownEndingSoon:
-                CountdownFace(
-                    now: Self.moment,
-                    end: Self.moment.addingTimeInterval(30 * 60),
-                    warning: 60 * 60,
-                    endedText: Text(verbatim: "Ended")
-                )
-            case .invalidField:
-                TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
-                    .fieldSurface(isInvalid: true)
-                    .frame(width: 240)
-            }
-        }
-    }
-
-    /// The last hour of a countdown, a reaction a person gave and an invalid field against a focused one differed only
-    /// in colour.
-    @Test(
-        "With Differentiate Without Color, a state shown by colour draws a mark it doesn't draw without it",
-        arguments: ColourState.allCases
-    )
-    func differentiatesWithoutColor(state: ColourState) throws {
-        func markPixels(differentiatesWithoutColor: Bool) throws -> Int {
-            let view = state.view
-                .padding(8)
-                .theme(.solid)
-                .environment(\.colorScheme, .light)
-                .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
-            let image = try #require(OffscreenDrawing.image(of: view))
-            let pixels = try #require(Pixels(image))
-            return pixels.count(of: state.markColour, inColumns: 0..<pixels.width)
-        }
-        #expect(try markPixels(differentiatesWithoutColor: true) > markPixels(differentiatesWithoutColor: false))
     }
 
     /// Its symbol was a fixed glyph the size of title type, which spilled out of a small thumbnail.

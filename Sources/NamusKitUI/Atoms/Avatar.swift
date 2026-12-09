@@ -3,10 +3,11 @@ import SwiftUI
 /// A round picture of a person or a group: a photo when there is one, over initials or a symbol on a colour of
 /// their own.
 ///
-/// The colour is the theme's for the person (``ResolvedTheme``'s person colours), picked by a seed: the name, unless
-/// you pass a stable identifier. So the same person always gets the same hue, and the initials read on it at the
-/// theme's text contrast: WCAG AA, or AAA with Increase Contrast and in the high-contrast family. The colours follow
-/// the appearance they're drawn in, and the initials are in the brand's type, sized to fill the circle.
+/// The colour comes from a seed (the name, unless you pass a stable identifier), so the same person always gets the
+/// same colour, the same hue their name and quotes take from ``ResolvedTheme/personColor(seed:on:)``. The theme
+/// decides the shades: the initials read on the circle at least as well as the theme's text does, at WCAG AA, AAA
+/// with Increase Contrast and in the high-contrast family, and they're in the brand's type, sized to fill the circle.
+/// The colours follow the appearance they're drawn in.
 ///
 /// ```swift
 /// Avatar("Ada Lovelace")
@@ -65,14 +66,14 @@ public struct Avatar: View {
 
     /// The avatar.
     public var body: some View {
-        let colors = theme.personColors(seed: colorSeed ?? name)
+        let colors = theme.avatarColors(seed: colorSeed ?? name)
         let initials = systemImage == nil ? AvatarLook.initials(from: name) : ""
         let diameter = size.diameter
         ZStack {
             Circle()
-                .fill(colors.surface)
+                .fill(colors.background)
             AvatarMark(initials: initials, systemImage: systemImage, diameter: diameter)
-                .foregroundStyle(colors.text)
+                .foregroundStyle(colors.foreground)
             if let image {
                 image
                     .resizable()
@@ -160,7 +161,7 @@ enum AvatarLook {
         ViewAccessibility(
             isHidden: name.isEmpty,
             element: .ignoringParts,
-            label: .text(Text(verbatim: name)),
+            label: .words(.given(Text(verbatim: name))),
             traits: .isImage
         )
     }
@@ -173,6 +174,22 @@ enum AvatarLook {
             word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
         }
         return letters.prefix(2).map { String($0).uppercased() }.joined()
+    }
+}
+
+/// An avatar's colours for one hue in one appearance: the person's quiet surface for the circle, and their colour on
+/// it for the initials or symbol, as ``PersonColor`` works them out for every view that draws a person.
+struct AvatarColors: Hashable, Sendable {
+    /// The circle.
+    let background: SRGBColor
+    /// The initials or symbol on it.
+    let foreground: SRGBColor
+
+    /// The colours of `hue`, in whole degrees, in `appearance`, the initials reading on the circle at `requirement`,
+    /// the theme's text contrast there.
+    init(hue: Int, appearance: Appearance, reaching requirement: ContrastRequirement) {
+        background = PersonColor.surface(hue: hue, in: appearance)
+        foreground = PersonColor.color(hue: hue, on: [background], in: appearance, reaching: requirement)
     }
 }
 

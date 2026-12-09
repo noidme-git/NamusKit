@@ -170,34 +170,34 @@ enum CountdownSpeech {
     static func accessibility(now: Date, end: Date, endedText: Text) -> ViewAccessibility {
         let value = value(now: now, end: end)
         return ViewAccessibility(
-            label: .text(label),
+            label: .words(label),
             value: spoken(value, endedText: endedText),
             traits: value == .ended ? [] : .updatesFrequently
         )
     }
 
     /// "Time left": what VoiceOver calls a countdown in every phase.
-    static var label: Text {
-        Text(
+    static var label: ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "Time left",
             bundle: #bundle,
             comment: "VoiceOver's name for a countdown; its value is the time left, such as 2 hours, 14 minutes."
-        )
+        ))
     }
 
     /// "2 hours, 14 minutes", "Less than a minute", or `endedText`: the value VoiceOver reads.
-    static func spoken(_ value: Value, endedText: Text) -> Text {
+    static func spoken(_ value: Value, endedText: Text) -> ViewAccessibility.Words {
         switch value {
         case .timeLeft(let left):
-            Text(left, format: style)
+            .formatted(left, format: style)
         case .underAMinute:
-            Text(
+            .kit(LocalizedStringResource(
                 "Less than a minute",
                 bundle: #bundle,
                 comment: "VoiceOver's value for a countdown in its last minute, read after its name, Time left."
-            )
+            ))
         case .ended:
-            endedText
+            .given(endedText)
         }
     }
 }

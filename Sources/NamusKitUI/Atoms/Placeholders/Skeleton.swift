@@ -92,16 +92,16 @@ struct SkeletonAccessibility: Equatable {
     /// What VoiceOver hears of a view that's loading, or not.
     init(isLoading: Bool) {
         content = ViewAccessibility(isHidden: isLoading)
-        loading = isLoading ? ViewAccessibility(element: .ignoringParts, label: .text(Self.label)) : nil
+        loading = isLoading ? .reading(Self.label) : nil
     }
 
     /// "Loading": what VoiceOver reads for a view shown as placeholders.
-    static var label: Text {
-        Text(
+    static var label: ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "Loading",
             bundle: #bundle,
             comment: "VoiceOver's reading of content shown as placeholders while it loads."
-        )
+        ))
     }
 }
 

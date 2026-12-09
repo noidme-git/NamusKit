@@ -160,11 +160,11 @@ struct PriceTextAccessibilityTests {
     @Test("VoiceOver reads a price as one element: the amount with its currency in words, then the unit price")
     func reading() {
         let price = Price(amount: Decimal(49_950) / 100, currencyCode: "INR")
-        let english = Locale(identifier: "en_US")
-        #expect(PriceFormat.amountAccessibility(price).spokenLabel == PriceTextTests.spoken(price, in: english))
+        let english = Locale(identifier: "en_IN")
+        #expect(PriceFormat.amountAccessibility(price).englishLabel == PriceTextTests.spoken(price, in: english))
         let unit = PriceText.UnitPrice(Price(amount: 99, currencyCode: "INR"), per: Text(verbatim: "100 g"))
         let unitWords = PriceTextTests.spoken(unit.price, in: english)
-        #expect(PriceFormat.unitPriceAccessibility(unit).spokenLabel == "\(unitWords) per 100 g")
+        #expect(PriceFormat.unitPriceAccessibility(unit).spokenGivenLabel == "\(unitWords) per 100 g")
         #expect(PriceText.accessibility == ViewAccessibility(element: .combined))
     }
 }

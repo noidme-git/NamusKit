@@ -60,16 +60,16 @@ public struct OriginalPriceText: View {
 
     /// What VoiceOver hears of the struck amount: "Original price", then the amount in words.
     static func amountAccessibility(_ price: Price) -> ViewAccessibility {
-        ViewAccessibility(label: .text(spoken(price)))
+        ViewAccessibility(label: .words(spoken(price)))
     }
 
     /// "Original price 999 Indian rupees": the struck price as VoiceOver reads it.
-    static func spoken(_ price: Price) -> Text {
-        Text(
+    static func spoken(_ price: Price) -> ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "Original price \(PriceFormat.shownAmount(of: price), format: PriceFormat.spokenStyle(for: price))",
             bundle: #bundle,
             comment: "VoiceOver's reading of a struck-through price before a discount: Original price 999 rupees."
-        )
+        ))
     }
 }
 

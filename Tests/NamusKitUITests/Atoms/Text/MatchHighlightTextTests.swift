@@ -59,6 +59,6 @@ struct MatchHighlightAccessibilityTests {
     @Test("VoiceOver reads the words once, as they are, whatever is highlighted")
     func reading() {
         let accessibility = MatchHighlight.accessibility(text: "Red running shoes")
-        #expect(accessibility.label == .text(Text(verbatim: "Red running shoes")))
+        #expect(accessibility.label == .words(.given(Text(verbatim: "Red running shoes"))))
     }
 }

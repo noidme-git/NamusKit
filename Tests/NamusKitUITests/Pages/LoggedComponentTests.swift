@@ -30,6 +30,8 @@ enum LoggedComponent: String, CaseIterable {
     case concealed
     /// ``SymbolToggleStyle``: a symbol turned on or off.
     case symbolToggle
+    /// ``QRCodeImage``: how drawing a code went.
+    case qrCode
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -45,6 +47,7 @@ enum LoggedComponent: String, CaseIterable {
         case .verificationBadge: VerificationBadgeEvents.category
         case .concealed: ConcealedEvents.category
         case .symbolToggle: SymbolToggle.category
+        case .qrCode: QRCodeEvents.category
         }
     }
 

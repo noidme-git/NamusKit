@@ -141,8 +141,8 @@ struct CountdownAccessibilityTests {
     func running() {
         let now = Self.end.addingTimeInterval(-(2 * 3_600 + 14 * 60 + 9))
         let accessibility = CountdownSpeech.accessibility(now: now, end: Self.end, endedText: Text(verbatim: "Ended"))
-        #expect(accessibility.label == .text(.kit("Time left")))
-        #expect(accessibility.spokenValue == "2 hours, 14 minutes")
+        #expect(accessibility.englishLabel == "Time left")
+        #expect(accessibility.englishValue == "2 hours, 14 minutes")
         #expect(accessibility.traits == .updatesFrequently)
     }
 
@@ -153,8 +153,8 @@ struct CountdownAccessibilityTests {
             end: Self.end,
             endedText: Text(verbatim: "Ended")
         )
-        #expect(accessibility.label == .text(.kit("Time left")))
-        #expect(accessibility.value == Text(verbatim: "Ended"))
+        #expect(accessibility.englishLabel == "Time left")
+        #expect(accessibility.value == .given(Text(verbatim: "Ended")))
         #expect(accessibility.traits == [])
     }
 }

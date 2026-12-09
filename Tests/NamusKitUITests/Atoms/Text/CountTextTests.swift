@@ -58,8 +58,8 @@ struct CountTextTests {
 struct CountTextAccessibilityTests {
     @Test("VoiceOver reads every digit of a count and its noun, never the compact form or the parentheses")
     func reading() {
-        #expect(CountText.accessibility(1_204, noun: nil).spokenLabel == "1,204")
-        #expect(CountText.accessibility(1_999) { _ in Text(verbatim: "ratings") }.spokenLabel == "1,999 ratings")
-        #expect(CountText.accessibility(-3, noun: nil).spokenLabel == "0")
+        #expect(CountText.accessibility(1_204, noun: nil).englishLabel == "1,204")
+        #expect(CountText.accessibility(1_999) { _ in Text(verbatim: "ratings") }.spokenGivenLabel == "1,999 ratings")
+        #expect(CountText.accessibility(-3, noun: nil).englishLabel == "0")
     }
 }

@@ -158,6 +158,14 @@ extension SRGBColor {
         Color.Resolved(colorSpace: .sRGB, red: Float(red) / 255, green: Float(green) / 255, blue: Float(blue) / 255)
     }
 
+    /// The nearest colour to one SwiftUI resolved, as if opaque: components outside sRGB are kept inside it.
+    init(_ resolved: Color.Resolved) {
+        func component(_ value: Float) -> UInt8 {
+            value.isNaN ? 0 : UInt8((min(max(value, 0), 1) * 255).rounded())
+        }
+        self.init(red: component(resolved.red), green: component(resolved.green), blue: component(resolved.blue))
+    }
+
     private static func linearize(_ component: UInt8) -> Double {
         let value = Double(component) / 255
         return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)

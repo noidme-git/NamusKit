@@ -1,32 +1,38 @@
 import SwiftUI
 
-/// A small mark with a count or a short label, such as unread messages or "New": a capsule, or a rounded rectangle
-/// where the theme's controls are.
+/// A small mark with a count, a short label or a symbol, such as unread messages, "New" or "@" for a mention: a
+/// capsule, or a rounded rectangle where the theme's controls are.
 ///
 /// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
-/// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. The badge is drawn in its
-/// tone's fill, or in neutral colours where `badgeProminence` is decreased (for example, a muted conversation). Its
-/// words stay on one line, and wrap at the accessibility text sizes rather than being cut short.
+/// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. A symbol badge shows one SF
+/// Symbol, such as a crown or a star. The badge is drawn in its tone's fill, or in neutral colours where
+/// `badgeProminence` is decreased (for example, a muted conversation). Its words stay on one line, and wrap at the
+/// accessibility text sizes rather than being cut short.
 ///
 /// ```swift
 /// Badge(count: unread)
 /// Badge("New", tone: .success)
 /// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
+/// Badge("Mentioned", systemImage: "at")
 /// ```
 ///
-/// VoiceOver reads its count or words; a count above the maximum as "More than 99", and a discount as "50 percent
-/// off". The badge only draws, and writes nothing to the log: the app writes the change that sets it.
+/// VoiceOver reads its count or words; a count above the maximum as "More than 99", a discount as "50 percent off",
+/// and a symbol by its name, skipping one without a name, whose row already says what it means. The badge only
+/// draws, and writes nothing to the log: the app writes the change that sets it.
 ///
-/// Don't put a sentence in it: it holds a count or a word or two. Say more with a ``Banner`` or text beside it.
+/// Don't put a sentence in it: it holds a count, a word or two, or a symbol. Say more with a ``Banner`` or text
+/// beside it.
 ///
-/// - Made of: the count or words in the caption style, on the tone's fill in the theme's small-control shape.
-/// - Used by: ``ListRow``'s trailing content, and an app's counts and labels.
+/// - Made of: the count or words in the caption style, or an ``Icon``, on the tone's fill in the theme's
+///   small-control shape.
+/// - Used by: ``ListRow``'s trailing content, and an app's counts, labels and marks.
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)
         case label(Text)
         case discount(percent: Int?)
+        case symbol(String, name: Text?)
     }
 
     private let content: Content
@@ -83,6 +89,64 @@ public struct Badge: View {
         self.tone = tone
     }
 
+    /// Creates a badge with an SF Symbol that VoiceOver skips, because the row it sits in already says what it means.
+    ///
+    /// - Parameters:
+    ///   - systemImage: The SF Symbol to show, such as "at" for a mention or "crown.fill" for a premium member.
+    ///   - tone: The tone the badge is drawn in.
+    public init(systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: nil)
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, a localized string from the app's main bundle, which VoiceOver
+    /// reads.
+    ///
+    /// - Parameters:
+    ///   - nameKey: What the symbol means, for VoiceOver, such as "Mentioned".
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    public init(_ nameKey: LocalizedStringKey, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(nameKey))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, from a localized string resource, such as one from a package's
+    /// own bundle.
+    ///
+    /// - Parameters:
+    ///   - nameResource: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    @_disfavoredOverload
+    public init(_ nameResource: LocalizedStringResource, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(nameResource))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, read as it is.
+    ///
+    /// - Parameters:
+    ///   - name: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    @_disfavoredOverload
+    public init<Name: StringProtocol>(_ name: Name, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(name))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name as a `Text`.
+    ///
+    /// - Parameters:
+    ///   - name: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    public init(_ name: Text, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: name)
+        self.tone = tone
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
     @ScaledMetric(relativeTo: .caption) private var minimumSide = BadgeMetrics.minimumSide
@@ -100,21 +164,26 @@ public struct Badge: View {
             capsule(label)
         case .discount(percent: let percent?):
             capsule(Self.discount(percent))
+        case .symbol(let systemImage, _):
+            capsule(Icon(systemImage: systemImage, coloring: .inherited))
         }
     }
 
     /// What VoiceOver hears of the badge: its count or words as they show, a count above the maximum as "More than
-    /// 99", and a discount as "50 percent off". A badge that shows nothing has nothing to read.
+    /// 99", a discount as "50 percent off", and a symbol by its name. A badge that shows nothing, or a symbol without
+    /// a name, has nothing to read.
     var accessibility: ViewAccessibility {
         switch content {
-        case .count(.hidden), .discount(percent: nil):
+        case .count(.hidden), .discount(percent: nil), .symbol(_, name: nil):
             .hidden
         case .count(.exact), .label:
             ViewAccessibility()
         case .count(.overflow(let maximum)):
-            ViewAccessibility(label: .text(Self.spokenOverflow(maximum)))
+            ViewAccessibility(label: .words(Self.spokenOverflow(maximum)))
         case .discount(percent: let percent?):
-            ViewAccessibility(label: .text(Self.spokenDiscount(percent)))
+            ViewAccessibility(label: .words(Self.spokenDiscount(percent)))
+        case .symbol(_, name: let name?):
+            .reading(.given(name))
         }
     }
 
@@ -135,12 +204,12 @@ public struct Badge: View {
     }
 
     /// "50 percent off": the same for VoiceOver.
-    private static func spokenDiscount(_ percent: Int) -> Text {
-        Text(
+    private static func spokenDiscount(_ percent: Int) -> ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "\(percent) percent off",
             bundle: #bundle,
             comment: "VoiceOver's reading of a badge's discount, such as 50 percent off."
-        )
+        ))
     }
 
     /// "99+": the largest count the badge shows, with a plus sign.
@@ -149,18 +218,18 @@ public struct Badge: View {
     }
 
     /// "More than 99": the same for VoiceOver.
-    private static func spokenOverflow(_ maximum: Int) -> Text {
-        Text(
+    private static func spokenOverflow(_ maximum: Int) -> ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "More than \(maximum)",
             bundle: #bundle,
             comment: "VoiceOver's reading of a badge's count above its maximum."
-        )
+        ))
     }
 
-    private func capsule(_ text: Text) -> some View {
+    private func capsule(_ content: some View) -> some View {
         let palette = theme.palette
         let isMuted = prominence == .decreased
-        return text
+        return content
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
             .lineLimit(theme.labelLineLimit)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
@@ -208,6 +277,8 @@ enum BadgeCount: Hashable {
             Badge(discount: Decimal(string: "0.5"))
             Badge(discount: Decimal(string: "0.339"), tone: .danger)
             Badge(count: 3).badgeProminence(.decreased)
+            Badge(Text(verbatim: "Mentioned"), systemImage: "at")
+            Badge(systemImage: "crown.fill", tone: .warning)
         }
     }
 }

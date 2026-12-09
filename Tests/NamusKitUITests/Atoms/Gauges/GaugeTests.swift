@@ -64,8 +64,8 @@ struct GaugeAccessibilityTests {
         let accessibility = GaugeLook.accessibility(value: 0.674)
         #expect(accessibility.element == .ignoringParts)
         #expect(accessibility.label == .configuration)
-        #expect(accessibility.spokenValue == "67%")
-        #expect(GaugeLook.accessibility(value: 0.996).spokenValue == "99%")
+        #expect(accessibility.englishValue == "67%")
+        #expect(GaugeLook.accessibility(value: 0.996).englishValue == "99%")
         #expect(!accessibility.isControl)
     }
 }

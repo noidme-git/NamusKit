@@ -27,14 +27,14 @@ enum AppliedAccessibilityReading {
 }
 
 /// What a ``ViewAccessibility`` gives VoiceOver and touch besides its words: whether it's skipped, how its parts make
-/// up elements, where its label comes from, whether it has a value and a hint, its traits and its tap area. Each
-/// component's own tests check its words; this is what a drawn component is checked against, since the words of a
-/// countdown or a timestamp change with the moment it's drawn.
+/// up elements, where its label comes from, whether it has a value and a hint, its traits, its tap area and whether a
+/// long press shows it large. Each component's own tests check its words; this is what a drawn component is checked
+/// against, since the words of a countdown or a timestamp change with the moment it's drawn.
 struct AccessibilityStructure: Equatable, CustomStringConvertible {
     /// Where a label comes from.
     enum LabelSource: Equatable {
         case own
-        case text
+        case words
         case configuration
     }
 
@@ -45,6 +45,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
     let hasHint: Bool
     let traits: AccessibilityTraits
     let minimumHitSide: CGFloat?
+    let showsLargeContentViewer: Bool
 
     /// The structure of `accessibility`.
     init(_ accessibility: ViewAccessibility) {
@@ -52,19 +53,21 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         element = accessibility.element
         label = switch accessibility.label {
         case .own: .own
-        case .text: .text
+        case .words: .words
         case .configuration: .configuration
         }
         hasValue = accessibility.value != nil
         hasHint = accessibility.hint != nil
         traits = accessibility.traits
         minimumHitSide = accessibility.minimumHitSide
+        showsLargeContentViewer = accessibility.showsLargeContentViewer
     }
 
     var description: String {
         """
         hidden=\(isHidden) element=\(element) label=\(label) value=\(hasValue) hint=\(hasHint) \
-        traits=\(String(describing: traits)) hitSide=\(minimumHitSide.map { "\($0)" } ?? "none")
+        traits=\(String(describing: traits)) hitSide=\(minimumHitSide.map { "\($0)" } ?? "none") \
+        largeContent=\(showsLargeContentViewer)
         """
     }
 }

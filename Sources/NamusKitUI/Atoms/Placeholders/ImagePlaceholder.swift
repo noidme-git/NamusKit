@@ -47,22 +47,22 @@ public struct ImagePlaceholder: View {
 
         /// What VoiceOver adds to the image's label: why it doesn't show; nil for an empty image, which only stands
         /// for one.
-        var spokenState: Text? {
+        var spokenState: ViewAccessibility.Words? {
             switch self {
             case .empty:
                 nil
             case .failed:
-                Text(
+                .kit(LocalizedStringResource(
                     "Couldn't load",
                     bundle: #bundle,
                     comment: "VoiceOver's reading of an image that failed to load, after the image's label."
-                )
+                ))
             case .concealed:
-                Text(
+                .kit(LocalizedStringResource(
                     "Hidden",
                     bundle: #bundle,
                     comment: "VoiceOver's reading of an image hidden until the person may see it, after its label."
-                )
+                ))
             }
         }
 
@@ -78,7 +78,7 @@ public struct ImagePlaceholder: View {
             ViewAccessibility(
                 isHidden: isDecorative(hasLabel: label != nil),
                 element: .ignoringParts,
-                label: label.map(ViewAccessibility.Label.text) ?? .own,
+                label: label.map { .words(.given($0)) } ?? .own,
                 value: spokenState,
                 traits: .isImage
             )

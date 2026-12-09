@@ -64,7 +64,7 @@ public struct CountText: View {
 
     /// What VoiceOver hears of a count: every digit and the noun, never the compact form or the parentheses.
     static func accessibility(_ count: Int, noun: ((Int) -> Text)?) -> ViewAccessibility {
-        ViewAccessibility(label: .text(spoken(count, noun: noun)))
+        ViewAccessibility(label: .words(spoken(count, noun: noun)))
     }
 
     /// The count as it's shown.
@@ -76,10 +76,11 @@ public struct CountText: View {
     }
 
     /// The count as VoiceOver reads it: every digit, and the noun.
-    static func spoken(_ count: Int, noun: ((Int) -> Text)?) -> Text {
+    static func spoken(_ count: Int, noun: ((Int) -> Text)?) -> ViewAccessibility.Words {
         let exact = CountFormat.shown(count)
-        let number = Text(exact, format: CountFormat.style(for: .exact))
-        return noun.map { Self.counted(number, noun: $0(exact)) } ?? number
+        let style = CountFormat.style(for: .exact)
+        guard let noun else { return .formatted(exact, format: style) }
+        return .given(Self.counted(Text(exact, format: style), noun: noun(exact)))
     }
 
     /// "1.2K ratings".

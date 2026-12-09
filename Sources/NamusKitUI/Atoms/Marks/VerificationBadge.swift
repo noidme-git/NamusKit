@@ -66,12 +66,12 @@ public struct VerificationBadge: View {
     }
 
     /// What VoiceOver says a badge that explains does when it's activated.
-    static var explainHint: Text {
-        Text(
+    static var explainHint: ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "Shows what was checked",
             bundle: #bundle,
             comment: "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how."
-        )
+        ))
     }
 
     /// What a tap does: writes it to `log`, then runs the app's explanation.
@@ -122,7 +122,7 @@ extension VerificationKind {
     /// What VoiceOver hears of a badge's mark, its symbol and words: one element, read by the kind's words, whether or
     /// not they show.
     var badgeAccessibility: ViewAccessibility {
-        ViewAccessibility(element: .ignoringParts, label: .text(badgeTitle))
+        .reading(.given(badgeTitle))
     }
 
     /// The words a badge shows and VoiceOver reads: the kit's own for its kinds, and the app's for a custom kind.

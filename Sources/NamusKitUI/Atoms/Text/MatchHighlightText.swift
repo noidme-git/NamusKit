@@ -53,7 +53,7 @@ public struct MatchHighlightText: View {
 enum MatchHighlight {
     /// What VoiceOver hears of the text: the words as they are, once, without the emphasis of the matches.
     static func accessibility(text: String) -> ViewAccessibility {
-        ViewAccessibility(label: .text(Text(verbatim: text)))
+        ViewAccessibility(label: .words(.given(Text(verbatim: text))))
     }
 
     /// A run of the text: one that matched, or one between matches.

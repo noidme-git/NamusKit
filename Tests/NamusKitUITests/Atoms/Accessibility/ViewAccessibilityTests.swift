@@ -45,18 +45,57 @@ struct ViewAccessibilityTests {
         #expect(!ViewAccessibility.toggle(isOn: false).isHidden)
     }
 
-    @Test("Only words given in place of the view's own are a label's text")
-    func labelText() {
-        let words = Text(verbatim: "Ada")
-        #expect(ViewAccessibility.Label.text(words).text == words)
-        #expect(ViewAccessibility.Label.own.text == nil)
-        #expect(ViewAccessibility.Label.configuration.text == nil)
+    @Test("Only words given in place of the view's own are a label's words")
+    func labelWords() {
+        let words = ViewAccessibility.Words.given(Text(verbatim: "Ada"))
+        #expect(ViewAccessibility.Label.words(words).words == words)
+        #expect(ViewAccessibility.Label.own.words == nil)
+        #expect(ViewAccessibility.Label.configuration.words == nil)
+    }
+
+    @Test("Characters read as they are, a length of time and a number in the reader's locale")
+    func words() {
+        let india = Locale(identifier: "en_IN")
+        #expect(ViewAccessibility.Words.characters("12345").string(in: india) == "12345")
+        let style = Duration.UnitsFormatStyle(allowedUnits: [.minutes, .seconds], width: .wide)
+        let length = ViewAccessibility.Words.formatted(Duration.seconds(272), format: style)
+        #expect(length.string(in: india) == "4 minutes, 32 seconds")
+        let percent = FloatingPointFormatStyle<Double>.Percent().precision(.fractionLength(0))
+        let share = ViewAccessibility.Words.formatted(0.67, format: percent)
+        let german = Locale(identifier: "de_DE")
+        #expect(share.string(in: india) == "67%")
+        #expect(share.string(in: german) == 0.67.formatted(percent.locale(german)))
+        #expect(share.string(in: german) != share.string(in: india))
+        #expect(ViewAccessibility.Words.given(Text(verbatim: "Ada")).string(in: india) == nil)
+    }
+
+    @Test("Formatted words are equal only with the same value written by the same style")
+    func formattedEquality() {
+        let style = Duration.UnitsFormatStyle(allowedUnits: [.minutes, .seconds], width: .wide)
+        let words = ViewAccessibility.Words.formatted(Duration.seconds(272), format: style)
+        #expect(words == .formatted(Duration.seconds(272), format: style))
+        #expect(words != .formatted(Duration.seconds(273), format: style))
+        let seconds = Duration.UnitsFormatStyle(allowedUnits: [.seconds], width: .wide)
+        #expect(words != .formatted(Duration.seconds(272), format: seconds))
+    }
+
+    @Test("A reading is one element read by its words; two are equal only with the same words, traits and large view")
+    func reading() {
+        let sent = ViewAccessibility.reading(.characters("1"))
+        #expect(sent.element == .ignoringParts && sent.label == .words(.characters("1")))
+        #expect(sent == .reading(.characters("1")))
+        #expect(sent != .reading(.characters("2")))
+        #expect(sent != .reading(.characters("1"), traits: .updatesFrequently))
+        var large = sent
+        large.showsLargeContentViewer = true
+        #expect(sent != large)
+        #expect(!ViewAccessibility.hidden.showsLargeContentViewer)
     }
 
     @Test("A view reports each value it applies, inner views first, and a view that applies none reports nothing")
     @MainActor
     func reported() {
-        let named = ViewAccessibility(label: .text(Text(verbatim: "Ada")), traits: .isImage)
+        let named = ViewAccessibility.reading(.given(Text(verbatim: "Ada")), traits: .isImage)
         let view = Text(verbatim: "Ada")
             .viewAccessibility(named)
             .viewAccessibility(.control)

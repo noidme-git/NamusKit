@@ -248,8 +248,21 @@ ends with what it's made of and what uses it.
 - ``SwiftUI/View/legibilityScrim(edge:)``
 - ``SwiftUI/View/concealed(_:label:)``
 
+### Atoms: conversation shapes, marks and text
+
+- ``BubbleShape``
+- ``DeliveryMark``
+- ``DurationText``
+- ``WaveformBars``
+- ``TypingDots``
+- ``CaptionLabelStyle``
+- ``DistanceText``
+- ``CodeGroupsText``
+- ``SwiftUI/View/watermark(_:)``
+
 ### Molecules
 
 - ``ListRow``
 - ``Banner``
 - ``EmptyState``
+- ``QRCodeImage``

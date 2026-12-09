@@ -55,8 +55,9 @@ struct VerificationBadgeTests {
 
     @Test("A badge that explains tells VoiceOver what activating it does, apart from what it reads as its label")
     func hint() {
+        #expect(VerificationBadge.explainHint.english == "Shows what was checked")
         for kind in Self.builtInKinds {
-            #expect(VerificationBadge.explainHint != kind.badgeTitle, "\(kind)")
+            #expect(kind.badgeTitle != Text.kit("Shows what was checked"), "\(kind)")
         }
     }
 
@@ -88,13 +89,13 @@ struct VerificationBadgeAccessibilityTests {
         ]
         for (kind, words) in expected {
             #expect(kind.badgeAccessibility.element == .ignoringParts)
-            #expect(kind.badgeAccessibility.label == .text(words))
+            #expect(kind.badgeAccessibility.label == .words(.given(words)))
         }
     }
 
     @Test("A badge that explains is a button VoiceOver says shows what was checked, named by the badge's words")
     func explains() {
-        #expect(VerificationBadge.explainAccessibility.hint == Text.kit("Shows what was checked"))
+        #expect(VerificationBadge.explainAccessibility.englishHint == "Shows what was checked")
         #expect(VerificationBadge.explainAccessibility.label == .own)
         #expect(!VerificationBadge.explainAccessibility.isHidden)
     }
