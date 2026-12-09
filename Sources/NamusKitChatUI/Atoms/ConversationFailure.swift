@@ -1,3 +1,5 @@
+import Foundation
+
 /// Something the person asked of a conversation that didn't happen, for the screen to tell them: a message that
 /// couldn't be sent, an edit that couldn't be saved, history that couldn't be read.
 ///
@@ -10,7 +12,7 @@ public struct ConversationFailure: Sendable, Identifiable, Equatable {
     /// What didn't happen.
     public enum Operation: Sendable, Hashable, CaseIterable {
         /// Opening the conversation: its latest messages couldn't be read.
-        case load
+        case open
         /// Reading older messages.
         case loadOlderMessages
         /// Sending a message.
@@ -20,19 +22,34 @@ public struct ConversationFailure: Sendable, Identifiable, Equatable {
         /// Reacting to a message, or taking a reaction back.
         case react
         /// Sending a message again.
-        case retry
+        case resend
         /// Deleting a message for everyone.
         case delete
         /// Removing a message from this device.
-        case removeMessage
+        case remove
     }
 
     /// The failure's identifier, new for each failure, so the same failure twice shows twice.
-    public let id: Int
+    public let id: UUID
     /// What didn't happen.
     public let operation: Operation
     /// Why.
     public let error: any Error
+
+    /// Creates a failure with a new identifier, as the model does, or for a preview of the screen that tells it.
+    ///
+    /// ```swift
+    /// ConversationFailure(operation: .send, error: MessagingError.tooLarge)
+    /// ```
+    ///
+    /// - Parameters:
+    ///   - operation: What didn't happen.
+    ///   - error: Why.
+    public init(operation: Operation, error: any Error) {
+        id = UUID()
+        self.operation = operation
+        self.error = error
+    }
 
     /// Whether two values are the same failure.
     public static func == (lhs: ConversationFailure, rhs: ConversationFailure) -> Bool {

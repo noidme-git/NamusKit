@@ -18,7 +18,7 @@ views take, and carries out what they ask.
   ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, deletion for everyone
   of the person's own, and nothing that would answer a stranger in a request, unless the app allows it.
 - **The model.** A ``ConversationModel`` reads the conversation through a ``ConversationService``, pages older
-  messages, follows changes, keeps the composer's draft, reply and edit, sends, retries, reacts, deletes, marks read,
+  messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read,
   and shows who's typing, timing them out on an injected clock.
 
 NamusKitMessaging knows people by their fingerprints and files by reference; the app knows names, pictures and media

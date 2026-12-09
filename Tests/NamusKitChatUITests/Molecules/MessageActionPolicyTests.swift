@@ -20,7 +20,7 @@ struct MessageActionPolicyTests {
         #expect(actions == [.reply, .react, .forward, .remove])
     }
 
-    @Test("The person's delivered message allows everything but retry")
+    @Test("The person's delivered message allows everything but resend")
     func ownDelivered() {
         let actions = policy.actions(for: outgoing("Hi", state: .delivered), in: chat, at: at(60))
         #expect(actions == [.reply, .react, .copy, .forward, .edit, .info, .delete, .remove])
@@ -69,7 +69,7 @@ struct MessageActionPolicyTests {
     @Test("Only the person's own message can be edited, deleted for everyone, retried or shown with its info")
     func ownActionsOnly() {
         let message = incoming("Hi")
-        for action in [MessageAction.edit, .delete, .retry, .info] {
+        for action in [MessageAction.edit, .delete, .resend, .info] {
             #expect(!policy.allows(action, for: message, in: chat, at: at(0)))
         }
     }
@@ -83,14 +83,14 @@ struct MessageActionPolicyTests {
     @Test("A failed message can be retried, deleted and removed, not replied to or reacted to")
     func failedMessage() {
         let actions = policy.actions(for: outgoing("Hi", state: .failed(.expired)), in: chat, at: at(0))
-        #expect(actions == [.copy, .forward, .info, .retry, .delete, .remove])
+        #expect(actions == [.copy, .forward, .info, .resend, .delete, .remove])
     }
 
     @Test("A group message that failed for one member can be retried")
     func groupFailure() {
         var message = outgoing("Hi", in: team, state: .delivered)
         message.deliveryStates[ravi.fingerprint] = .failed(.refused)
-        #expect(policy.allows(.retry, for: message, in: team, at: at(0)))
+        #expect(policy.allows(.resend, for: message, in: team, at: at(0)))
     }
 
     @Test("A deleted message can only be removed")

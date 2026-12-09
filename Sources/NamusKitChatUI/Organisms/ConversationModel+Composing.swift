@@ -5,7 +5,7 @@ extension ConversationModel {
     /// Shows that `author` is composing `kind` in the conversation, or that they stopped, for nil: as the app's
     /// transport hears it.
     ///
-    /// Someone shows in ``composers`` until they stop, a message from them arrives, or the app hasn't heard they're
+    /// Someone shows in ``composingAuthors`` until they stop, a message from them arrives, or the app hasn't heard they're
     /// composing for the model's composing timeout, so a lost "stopped" never leaves them typing. Pass them again as
     /// often as the transport hears it, each time putting their timeout off.
     ///
@@ -19,13 +19,13 @@ extension ConversationModel {
         }
         composingDeadlines[author.id] = stopwatch.elapsed + composingTimeout
         let composer = ComposingAuthor(author: author, kind: kind)
-        if let index = composers.firstIndex(where: { $0.id == author.id }) {
-            if composers[index] != composer {
-                composers[index] = composer
+        if let index = composingAuthors.firstIndex(where: { $0.id == author.id }) {
+            if composingAuthors[index] != composer {
+                composingAuthors[index] = composer
                 log.debug("\(redacted: author.id) is composing \(public: kind.logName) now")
             }
         } else {
-            composers.append(composer)
+            composingAuthors.append(composer)
             log.debug("\(redacted: author.id) started composing \(public: kind.logName)")
         }
         scheduleComposingExpiry()
@@ -34,8 +34,8 @@ extension ConversationModel {
     /// Stops showing the person with `id` as composing.
     func endComposing(by id: String, because reason: String) {
         let wasComposing = composingDeadlines.removeValue(forKey: id) != nil
-        guard wasComposing || composers.contains(where: { $0.id == id }) else { return }
-        composers.removeAll { $0.id == id }
+        guard wasComposing || composingAuthors.contains(where: { $0.id == id }) else { return }
+        composingAuthors.removeAll { $0.id == id }
         log.debug("\(redacted: id) stopped composing: \(public: reason)")
         scheduleComposingExpiry()
     }
@@ -65,7 +65,7 @@ extension ConversationModel {
             composingDeadlines[id] = nil
         }
         if !quiet.isEmpty {
-            composers.removeAll { quiet.contains($0.id) }
+            composingAuthors.removeAll { quiet.contains($0.id) }
             log.debug("\(quiet.count) stopped composing, unheard for \(composingTimeout)")
         }
         scheduleComposingExpiry()

@@ -8,9 +8,9 @@ extension QuoteSummary {
     /// words, and a small picture of a photo or a video.
     ///
     /// A message its author deleted is still quoted, as ``ContentKind/deleted`` with no words. The words are the
-    /// message's own, with runs of spaces and line breaks made one space and cut to ``maximumExcerptLength``
-    /// characters, so a long message quotes as its start. A photo's or video's caption is its excerpt, and the
-    /// attachment's reference is its thumbnail's, for the app's image loader.
+    /// message's own, with runs of spaces and line breaks made one space and cut to 200 characters, so a long message
+    /// quotes as its start. A photo's or video's caption is its excerpt, and the attachment's reference is its
+    /// thumbnail's, for the app's image loader.
     ///
     /// ```swift
     /// let quote = QuoteSummary(original, author: people.author(of: original))
@@ -40,13 +40,13 @@ extension QuoteSummary {
     }
 
     /// The most characters of a message's words a quote keeps, before "…".
-    public static let maximumExcerptLength = 200
+    static let maximumExcerptLength = 200
 
     /// The quote of a message that isn't on this device: it says so, and holds nothing of it, its author included.
     static let unavailable = QuoteSummary(author: Text(verbatim: ""), colorSeed: "", content: .unavailable)
 
     /// `text` as a quote shows it: runs of white space, line breaks included, made one space, the ends trimmed, and
-    /// cut to ``maximumExcerptLength`` characters with "…"; nil when nothing is left.
+    /// cut to `maximumExcerptLength` characters with "…"; nil when nothing is left.
     static func excerpt(of text: String) -> String? {
         let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !words.isEmpty else { return nil }

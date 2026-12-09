@@ -24,6 +24,24 @@ extension LogCoverageTests {
     }
 }
 
+// MARK: - Queries that don't log
+
+extension LogCoverageTests {
+    @Test("The model's queries, which screens ask while they draw, write nothing")
+    func queriesAreSilent() async {
+        let service = ScriptedConversationService(messages: [zebraIncoming("theirs", at: 950)])
+        let model = loggedModel(service)
+        await model.start()
+        let written = sink.entries.count
+        _ = model.actions(for: zid("theirs"))
+        _ = model.actions(for: zid("nowhere"))
+        _ = model.message(zid("theirs"))
+        _ = model.canSend
+        #expect(sink.entries.count == written)
+        #expect(Set(LogCoverage.silentMembers.keys) == ["actions(for:)", "message(_:)", "canSend"])
+    }
+}
+
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
 enum LogCoverage {
     /// The public types that log, and the category each writes under.
@@ -53,6 +71,16 @@ enum LogCoverage {
         "MessageAction": "A value: the model logs an action it carries out, or turns down.",
         "RunPolicy": "Pure value code that decides runs while the timeline is laid out; nothing to recover from.",
         "MessageActionPolicy": "Pure value code: the model logs what it allows, and every action it turns down."
+    ]
+
+    /// The members of types that log which write nothing, and why.
+    static let silentMembers: [String: String] = [
+        "actions(for:)": """
+            ConversationModel's query for a message's menu, which screens ask while they draw: the model logs an \
+            action when it's taken or turned down.
+            """,
+        "message(_:)": "ConversationModel's lookup of a message shown, a query with nothing to decide.",
+        "canSend": "ConversationModel's query for the send controls: the model logs a send it turns down."
     ]
 
     /// The types of other kits this kit extends, and why their extensions don't log.

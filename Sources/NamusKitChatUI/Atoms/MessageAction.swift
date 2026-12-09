@@ -3,7 +3,7 @@
 ///
 /// The cases are in the order a menu lists them.
 public enum MessageAction: Sendable, Hashable, CaseIterable {
-    /// Reply to it, quoting it: ``ConversationModel/reply(to:)``.
+    /// Reply to it, quoting it: ``ConversationModel/startReply(to:)``.
     case reply
     /// React to it with an emoji: ``ConversationModel/react(to:with:)``.
     case react
@@ -15,10 +15,10 @@ public enum MessageAction: Sendable, Hashable, CaseIterable {
     case edit
     /// Show who it reached, and when: the app shows it.
     case info
-    /// Send it again to those it failed to reach: ``ConversationModel/retry(_:)``.
-    case retry
+    /// Send it again to those it failed to reach: ``ConversationModel/resend(_:)``.
+    case resend
     /// Delete it for everyone: ``ConversationModel/delete(_:)``.
     case delete
-    /// Remove it from this device alone: ``ConversationModel/removeMessage(_:)``.
+    /// Remove it from this device alone: ``ConversationModel/remove(_:)``.
     case remove
 }

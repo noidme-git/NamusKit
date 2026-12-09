@@ -53,11 +53,11 @@ extension LogCoverageTests {
         model.updateComposing(nil, by: ashaAuthor)
         model.updateComposing(.media, by: ashaAuthor)
         await service.deliver(zebraIncoming("done", at: 1))
-        #expect(await eventually { model.composers.isEmpty })
+        #expect(await eventually { model.composingAuthors.isEmpty })
         model.updateComposing(.text, by: raviAuthor)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(7))
-        #expect(await eventually { model.composers.isEmpty })
+        #expect(await eventually { model.composingAuthors.isEmpty })
 
         let ashaToken = token(ashaAuthor.id)
         expectEntry(.debug, "\(ashaToken) started composing text")

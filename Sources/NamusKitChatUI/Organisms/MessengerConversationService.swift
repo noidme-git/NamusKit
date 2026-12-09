@@ -13,9 +13,9 @@ import NamusKitMessaging
 /// ```
 public struct MessengerConversationService: ConversationService {
     /// The messenger that sends, edits, deletes, reacts and marks read.
-    public let messenger: Messenger
+    private let messenger: Messenger
     /// The store the messenger keeps its conversations in.
-    public let store: MessageStore
+    private let store: MessageStore
 
     /// Creates the service.
     ///

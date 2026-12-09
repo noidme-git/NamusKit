@@ -154,12 +154,12 @@ struct ConversationModelFollowingTests {
         let model = makeModel(service)
         await model.start()
         model.updateComposing(.text, by: asha.author)
-        model.reply(to: id("a"))
+        model.startReply(to: id("a"))
         await service.publish(change)
         #expect(await eventually { model.phase == .missing })
         #expect(model.timeline.isEmpty)
         #expect(model.conversation == nil)
-        #expect(model.composers.isEmpty)
+        #expect(model.composingAuthors.isEmpty)
         #expect(model.composerMode == .newMessage)
     }
 
@@ -168,7 +168,7 @@ struct ConversationModelFollowingTests {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", at: 999, isRead: true)])
         let model = makeModel(service)
         await model.start()
-        model.reply(to: id("a"))
+        model.startReply(to: id("a"))
         #expect(model.composerMode.messageID == id("a"))
         await service.publish(.messagesRemoved([id("a")], from: chat.id))
         #expect(await eventually { model.composerMode == .newMessage })
@@ -197,7 +197,7 @@ struct ConversationModelFollowingTests {
         let service = ScriptedConversationService(messages: [original])
         let model = makeModel(service)
         await model.start()
-        model.reply(to: id("a"))
+        model.startReply(to: id("a"))
         var edited = original
         edited.body.text = "After"
         edited.editDate = at(1_000)

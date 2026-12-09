@@ -15,9 +15,9 @@ struct ConversationModelTypingTests {
         let model = makeModel(ScriptedConversationService())
         model.updateComposing(.text, by: asha.author)
         model.updateComposing(.text, by: asha.author)
-        #expect(model.composers == [ComposingAuthor(author: asha.author, kind: .text)])
+        #expect(model.composingAuthors == [ComposingAuthor(author: asha.author, kind: .text)])
         model.updateComposing(.audio, by: asha.author)
-        #expect(model.composers == [ComposingAuthor(author: asha.author, kind: .audio)])
+        #expect(model.composingAuthors == [ComposingAuthor(author: asha.author, kind: .audio)])
     }
 
     @Test("People composing show in the order they started")
@@ -26,7 +26,7 @@ struct ConversationModelTypingTests {
         model.updateComposing(.text, by: ravi.author)
         model.updateComposing(.media, by: asha.author)
         model.updateComposing(.text, by: ravi.author)
-        #expect(model.composers.map(\.id) == [ravi.author.id, asha.author.id])
+        #expect(model.composingAuthors.map(\.id) == [ravi.author.id, asha.author.id])
     }
 
     @Test("Someone who stopped goes at once")
@@ -35,9 +35,9 @@ struct ConversationModelTypingTests {
         model.updateComposing(.text, by: asha.author)
         model.updateComposing(.text, by: ravi.author)
         model.updateComposing(nil, by: asha.author)
-        #expect(model.composers.map(\.id) == [ravi.author.id])
+        #expect(model.composingAuthors.map(\.id) == [ravi.author.id])
         model.updateComposing(nil, by: asha.author)
-        #expect(model.composers.map(\.id) == [ravi.author.id])
+        #expect(model.composingAuthors.map(\.id) == [ravi.author.id])
     }
 
     @Test("Someone unheard for the timeout goes")
@@ -48,9 +48,9 @@ struct ConversationModelTypingTests {
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(6))
         await settle()
-        #expect(model.composers.count == 1)
+        #expect(model.composingAuthors.count == 1)
         clock.advance(by: .seconds(1))
-        #expect(await eventually { model.composers.isEmpty })
+        #expect(await eventually { model.composingAuthors.isEmpty })
     }
 
     @Test("Hearing someone again puts their timeout off")
@@ -64,9 +64,9 @@ struct ConversationModelTypingTests {
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(5))
         await settle()
-        #expect(model.composers.count == 1)
+        #expect(model.composingAuthors.count == 1)
         clock.advance(by: .seconds(2))
-        #expect(await eventually { model.composers.isEmpty })
+        #expect(await eventually { model.composingAuthors.isEmpty })
     }
 
     @Test("Each person times out on their own")
@@ -79,10 +79,10 @@ struct ConversationModelTypingTests {
         model.updateComposing(.text, by: ravi.author)
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(6))
-        #expect(await eventually { model.composers.map(\.id) == [ravi.author.id] })
+        #expect(await eventually { model.composingAuthors.map(\.id) == [ravi.author.id] })
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(4))
-        #expect(await eventually { model.composers.isEmpty })
+        #expect(await eventually { model.composingAuthors.isEmpty })
     }
 
     @Test("A message from someone composing ends their indicator")
@@ -93,7 +93,7 @@ struct ConversationModelTypingTests {
         model.updateComposing(.text, by: asha.author)
         model.updateComposing(.text, by: ravi.author)
         await service.deliver(incoming("Done typing", id: "a", from: asha, at: 1))
-        #expect(await eventually { model.composers.map(\.id) == [ravi.author.id] })
+        #expect(await eventually { model.composingAuthors.map(\.id) == [ravi.author.id] })
     }
 
     @Test("Stopping the model forgets who was composing")
@@ -102,6 +102,6 @@ struct ConversationModelTypingTests {
         await model.start()
         model.updateComposing(.text, by: asha.author)
         model.stop()
-        #expect(model.composers.isEmpty)
+        #expect(model.composingAuthors.isEmpty)
     }
 }

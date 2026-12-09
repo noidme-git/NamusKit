@@ -7,14 +7,12 @@ extension ConversationModel {
 
     /// The actions the message with `id` allows now, in the order its menu lists them; none for a message the
     /// timeline doesn't show.
+    ///
+    /// A query a screen asks as it builds a menu, so it writes nothing to the log; an action that's taken, or turned
+    /// down, is logged then.
     public func actions(for id: Message.ID) -> [MessageAction] {
-        guard let message = message(id), let conversation else {
-            log.debug("Message \(redacted: id) isn't shown: no actions")
-            return []
-        }
-        let actions = actionPolicy.actions(for: message, in: conversation, at: now())
-        log.debug("Message \(redacted: id) allows \(actions.count) actions")
-        return actions
+        guard let message = message(id), let conversation else { return [] }
+        return actionPolicy.actions(for: message, in: conversation, at: now())
     }
 
     // MARK: Composing
@@ -22,7 +20,7 @@ extension ConversationModel {
     /// Starts a reply to the message with `id`: the composer quotes it, and ``send()`` sends the draft as its reply.
     ///
     /// An edit under way ends first, giving back the draft from before it.
-    public func reply(to id: Message.ID) {
+    public func startReply(to id: Message.ID) {
         guard let message = allowedMessage(id, for: .reply) else { return }
         if case .edit = composerMode {
             endReplyOrEdit()
@@ -207,14 +205,14 @@ extension ConversationModel {
     }
 
     /// Sends the message with `id` again to those it failed to reach.
-    public func retry(_ id: Message.ID) async {
-        guard allowedMessage(id, for: .retry, operation: .retry) != nil else { return }
+    public func resend(_ id: Message.ID) async {
+        guard allowedMessage(id, for: .resend, operation: .resend) != nil else { return }
         do {
             try await service.resend(id)
             log.info("Sending \(redacted: id) again")
         } catch {
             log.error("Couldn't send \(redacted: id) again: \(error)")
-            report(.retry, error)
+            report(.resend, error)
         }
     }
 
@@ -231,14 +229,14 @@ extension ConversationModel {
     }
 
     /// Removes the message with `id` from this device alone; others keep their copies.
-    public func removeMessage(_ id: Message.ID) async {
-        guard allowedMessage(id, for: .remove, operation: .removeMessage) != nil else { return }
+    public func remove(_ id: Message.ID) async {
+        guard allowedMessage(id, for: .remove, operation: .remove) != nil else { return }
         do {
             try await service.removeMessage(id)
             log.info("Removed \(redacted: id) from this device")
         } catch {
             log.error("Couldn't remove \(redacted: id) from this device: \(error)")
-            report(.removeMessage, error)
+            report(.remove, error)
         }
     }
 
@@ -283,7 +281,7 @@ extension MessageAction {
         case .forward: "forwarding"
         case .edit: "editing"
         case .info: "showing its info"
-        case .retry: "sending again"
+        case .resend: "sending again"
         case .delete: "deleting for everyone"
         case .remove: "removing from this device"
         }

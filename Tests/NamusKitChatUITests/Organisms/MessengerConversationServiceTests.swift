@@ -58,7 +58,7 @@ struct MessengerConversationServiceTests {
     func reply() async throws {
         try await store.add(incoming("Dinner?", id: "q", at: 999, isRead: true))
         await model.start()
-        model.reply(to: id("q"))
+        model.startReply(to: id("q"))
         model.draft = "Yes"
         await model.send()
         #expect(await eventually { model.timeline.messageItems.last?.inReplyTo == id("q") })
@@ -101,7 +101,7 @@ struct MessengerConversationServiceTests {
     func remove() async throws {
         try await store.add(incoming("Spam", id: "a", at: 1, isRead: true))
         await model.start()
-        await model.removeMessage(id("a"))
+        await model.remove(id("a"))
         #expect(await eventually { model.timeline.isEmpty })
     }
 

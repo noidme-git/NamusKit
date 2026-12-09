@@ -5,7 +5,7 @@ import NamusKitSync
 import NamusKitUI
 import Testing
 
-/// Reacting, retrying, deleting and removing go through the service as each message allows, and what isn't allowed
+/// Reacting, sending again, deleting and removing go through the service as each message allows, and what isn't allowed
 /// leaves a failure that says which action was turned down.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
@@ -104,32 +104,32 @@ struct ConversationModelActionsTests {
         #expect(model.failure?.error as? ConversationError == .messageNotShown)
     }
 
-    // MARK: Retry, delete, remove
+    // MARK: Resend, delete, remove
 
     @Test("A failed message is sent again")
-    func retry() async {
+    func resend() async {
         let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.refused))])
         #expect(model.item("a")?.status == .failed)
-        await model.retry(id("a"))
+        await model.resend(id("a"))
         #expect(await service.calls.contains(.resend(id("a"))))
         #expect(await eventually { model.item("a")?.status == .pending })
     }
 
     @Test("A message that didn't fail isn't sent again")
-    func retryRefused() async {
+    func resendRefused() async {
         let (model, service) = await open([outgoing("Fine", id: "a", at: 1, state: .delivered)])
-        await model.retry(id("a"))
+        await model.resend(id("a"))
         #expect(await service.calls.allSatisfy { if case .resend = $0 { false } else { true } })
-        #expect(model.failure?.operation == .retry)
-        #expect(model.failure?.error as? ConversationError == .notAllowed(.retry))
+        #expect(model.failure?.operation == .resend)
+        #expect(model.failure?.error as? ConversationError == .notAllowed(.resend))
     }
 
-    @Test("A retry that fails leaves a failure")
-    func retryFails() async {
+    @Test("Sending again that fails leaves a failure")
+    func resendFails() async {
         let (model, service) = await open([outgoing("Lost", id: "a", at: 1, state: .failed(.refused))])
         await service.fail(.resend, with: ScriptedError())
-        await model.retry(id("a"))
-        #expect(model.failure?.operation == .retry)
+        await model.resend(id("a"))
+        #expect(model.failure?.operation == .resend)
     }
 
     @Test("Deleting the person's message for everyone leaves its placeholder")
@@ -175,7 +175,7 @@ struct ConversationModelActionsTests {
             incoming("Theirs", id: "a", at: 1, isRead: true),
             incoming("Next", id: "b", at: 2, isRead: true)
         ])
-        await model.removeMessage(id("a"))
+        await model.remove(id("a"))
         #expect(await service.calls.contains(.removeMessage(id("a"))))
         #expect(await eventually { model.shownIDs == [id("b")] })
     }
@@ -183,7 +183,7 @@ struct ConversationModelActionsTests {
     @Test("A deleted message can still be removed")
     func removeDeleted() async {
         let (model, service) = await open([incoming("", id: "a", at: 1, isDeleted: true)])
-        await model.removeMessage(id("a"))
+        await model.remove(id("a"))
         #expect(await service.calls.contains(.removeMessage(id("a"))))
     }
 
@@ -191,8 +191,8 @@ struct ConversationModelActionsTests {
     func removeFails() async {
         let (model, service) = await open([incoming("Theirs", id: "a", at: 1, isRead: true)])
         await service.fail(.removeMessage, with: ScriptedError())
-        await model.removeMessage(id("a"))
-        #expect(model.failure?.operation == .removeMessage)
+        await model.remove(id("a"))
+        #expect(model.failure?.operation == .remove)
     }
 
     // MARK: Failures
@@ -218,9 +218,9 @@ struct ConversationModelActionsTests {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", at: 1)])
         let model = makeModel(service)
         await model.react(to: id("a"), with: "👍")
-        await model.retry(id("a"))
+        await model.resend(id("a"))
         await model.delete(id("a"))
-        await model.removeMessage(id("a"))
+        await model.remove(id("a"))
         #expect(await service.calls.isEmpty)
         #expect(model.failure == nil)
     }

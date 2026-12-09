@@ -90,7 +90,7 @@ struct ConversationModelOpeningTests {
         let model = makeModel(service)
         await model.start()
         #expect(model.phase == .failed)
-        #expect(model.failure?.operation == .load)
+        #expect(model.failure?.operation == .open)
         #expect(model.failure?.error is ScriptedError)
         await model.start()
         #expect(model.phase == .ready)

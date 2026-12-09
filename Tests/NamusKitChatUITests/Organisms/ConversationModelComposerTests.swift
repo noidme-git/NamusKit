@@ -47,7 +47,7 @@ struct ConversationModelComposerTests {
         let service = ScriptedConversationService(messages: [incoming("Question", id: "q", at: 999, isRead: true)])
         let model = await openModel(service)
         await service.fail(.send, with: MessagingError.tooLarge)
-        model.reply(to: id("q"))
+        model.startReply(to: id("q"))
         model.draft = "Answer"
         await model.send()
         #expect(model.draft == "Answer")
@@ -78,7 +78,7 @@ struct ConversationModelComposerTests {
         let service = ScriptedConversationService(messages: [question])
         let model = await openModel(service)
         model.draft = "Still typing"
-        model.reply(to: id("q"))
+        model.startReply(to: id("q"))
         let photo = Attachment(reference: "p", contentType: "image/jpeg")
         await model.send([photo], caption: " Here ")
         #expect(await service.calls.contains(.send(text: "Here", attachmentCount: 1, inReplyTo: id("q"))))
@@ -153,7 +153,7 @@ struct ConversationModelComposerTests {
         let question = incoming("Dinner?", id: "q", at: 999, isRead: true)
         let service = ScriptedConversationService(messages: [question])
         let model = await openModel(service)
-        model.reply(to: id("q"))
+        model.startReply(to: id("q"))
         #expect(model.composerMode == .reply(id("q"), quote: QuoteSummary(question, author: asha.author)))
         model.draft = "Yes"
         await model.send()
@@ -165,7 +165,7 @@ struct ConversationModelComposerTests {
     func cancelReply() async {
         let service = ScriptedConversationService(messages: [incoming("Dinner?", id: "q", at: 999, isRead: true)])
         let model = await openModel(service)
-        model.reply(to: id("q"))
+        model.startReply(to: id("q"))
         model.draft = "Maybe"
         model.cancelReplyOrEdit()
         #expect(model.composerMode == .newMessage)
@@ -176,8 +176,8 @@ struct ConversationModelComposerTests {
     func replyRefused() async {
         let service = ScriptedConversationService(messages: [incoming("", id: "gone", at: 999, isDeleted: true)])
         let model = await openModel(service)
-        model.reply(to: id("gone"))
-        model.reply(to: id("nowhere"))
+        model.startReply(to: id("gone"))
+        model.startReply(to: id("nowhere"))
         #expect(model.composerMode == .newMessage)
         #expect(model.failure == nil)
     }
@@ -245,7 +245,7 @@ struct ConversationModelComposerTests {
         model.startEditing(id("a"))
         model.startEditing(id("b"))
         #expect(model.draft == "Two")
-        model.reply(to: id("c"))
+        model.startReply(to: id("c"))
         #expect(model.draft == "Before")
         #expect(model.composerMode.messageID == id("c"))
     }

@@ -14,14 +14,14 @@ import Observation
 /// - **Opening.** ``start()`` reads the latest page of history, with the unread messages before it, places the unread
 ///   line above the first of them, and follows the conversation's changes until ``stop()``. ``loadOlderMessages()``
 ///   reads the page before, as the person scrolls up.
-/// - **Composing.** The ``draft`` is the composer's text. ``reply(to:)`` and ``startEditing(_:)`` set the
+/// - **Composing.** The ``draft`` is the composer's text. ``startReply(to:)`` and ``startEditing(_:)`` set the
 ///   ``composerMode`` and the quote above the composer; ``send()`` sends the draft, as a reply when replying, or saves
 ///   the edit when editing.
-/// - **Acting on messages.** ``react(to:with:)``, ``retry(_:)``, ``delete(_:)`` and ``removeMessage(_:)`` act on a
+/// - **Acting on messages.** ``react(to:with:)``, ``resend(_:)``, ``delete(_:)`` and ``remove(_:)`` act on a
 ///   message as its ``actions(for:)`` allow, by the ``MessageActionPolicy``; ``markRead(through:)`` marks what the
 ///   person has seen.
 /// - **Typing.** ``updateComposing(_:by:)`` takes what the app's transport hears, and each person shows in
-///   ``composers`` until they stop, send a message, or go quiet for the composing timeout.
+///   ``composingAuthors`` until they stop, send a message, or go quiet for the composing timeout.
 ///
 /// What the screen shows comes from the service's stream of changes, never from what an action returns, so it always
 /// matches the store, whichever device or transport made a change. An action that fails, or that the policy no longer
@@ -81,7 +81,7 @@ public final class ConversationModel {
     /// What the composer is writing: a new message, a reply, or an edit, with the quote above it.
     public internal(set) var composerMode: ComposerMode = .newMessage
     /// The people composing something in the conversation now, in the order they started.
-    public internal(set) var composers: [ComposingAuthor] = []
+    public internal(set) var composingAuthors: [ComposingAuthor] = []
     /// The latest action that didn't happen, until ``dismissFailure()``.
     public internal(set) var failure: ConversationFailure?
 
@@ -146,8 +146,6 @@ public final class ConversationModel {
     @ObservationIgnored var nextReadTarget: Message.ID?
     /// Counts starts and stops, so work begun before the latest one drops its result.
     @ObservationIgnored var session = 0
-    /// How many failures there have been, for each one's identifier.
-    @ObservationIgnored var failureCount = 0
 
     /// The jobs the model runs tasks for.
     enum Job: Hashable, Sendable {
@@ -238,7 +236,7 @@ public final class ConversationModel {
         } catch {
             guard session == self.session else { return }
             phase = .failed
-            report(.load, error)
+            report(.open, error)
             log.error("Couldn't open \(redacted: conversationID): \(error)")
             return
         }
@@ -297,7 +295,7 @@ public final class ConversationModel {
         isMarkingRead = false
         nextReadTarget = nil
         composingDeadlines = [:]
-        composers = []
+        composingAuthors = []
         timeline = []
     }
 
@@ -324,8 +322,7 @@ public final class ConversationModel {
 
     /// Keeps a failure for the screen to show.
     func report(_ operation: ConversationFailure.Operation, _ error: any Error) {
-        failureCount += 1
-        failure = ConversationFailure(id: failureCount, operation: operation, error: error)
+        failure = ConversationFailure(operation: operation, error: error)
     }
 }
 
@@ -333,14 +330,14 @@ extension ConversationFailure.Operation {
     /// The operation's name, for logs.
     var logName: String {
         switch self {
-        case .load: "open the conversation"
+        case .open: "open the conversation"
         case .loadOlderMessages: "load older messages"
         case .send: "send"
         case .edit: "edit"
         case .react: "react"
-        case .retry: "send again"
+        case .resend: "send again"
         case .delete: "delete for everyone"
-        case .removeMessage: "remove from this device"
+        case .remove: "remove from this device"
         }
     }
 }
