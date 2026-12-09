@@ -87,7 +87,7 @@ let package = Package(
         // Domain: wiring of NamusKitCalls' media seam over NamusKitRTC's sessions
         .target(name: "NamusKitCallsRTC", dependencies: ["NamusKitCore", "NamusKitCalls", "NamusKitRTC"]),
         // Wave 6: screen wiring
-        .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"]),
+        .target(name: "NamusKitSettingsUI", dependencies: ["NamusKitCore", "NamusKitUI"], resources: [.process("Resources")]),
         .target(name: "NamusKitOnboardingUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .target(name: "NamusKitPlacesUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitPlaces"]),
         .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
@@ -122,7 +122,7 @@ let package = Package(
         .testTarget(name: "NamusKitTorTests", dependencies: ["NamusKitTor", "NamusKitCore", "NamusKitAPI", "NamusKitTesting"]),
         .testTarget(name: "NamusKitRTCTests", dependencies: ["NamusKitRTC", "NamusKitCore", "NamusKitTesting"]),
         .testTarget(name: "NamusKitCallsRTCTests", dependencies: ["NamusKitCallsRTC", "NamusKitRTC", "NamusKitCalls", "NamusKitCore", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitSettingsUITests", dependencies: ["NamusKitSettingsUI", "NamusKitCore", "NamusKitUI", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitSettingsUITests", dependencies: ["NamusKitSettingsUI", "NamusKitCore"]),
         .testTarget(name: "NamusKitOnboardingUITests", dependencies: ["NamusKitOnboardingUI", "NamusKitCore", "NamusKitUI", "NamusKitNotifications", "NamusKitPlaces"]),
         .testTarget(name: "NamusKitPlacesUITests", dependencies: ["NamusKitPlacesUI", "NamusKitCore", "NamusKitUI", "NamusKitPlaces", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore", "NamusKitTesting"]),
