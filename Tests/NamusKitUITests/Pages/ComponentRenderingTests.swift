@@ -15,20 +15,64 @@ import Testing
 @MainActor
 struct ComponentRenderingTests {
     @Test(
-        "Every component renders in every theme, light and dark",
-        arguments: ThemeFamily.allCases, [ColorScheme.light, .dark]
+        "Every component renders in every theme, light and dark, in both directions, and at the largest text size",
+        arguments: ThemeFamily.allCases, Drawing.all
     )
-    func rendersEveryComponent(family: ThemeFamily, colorScheme: ColorScheme) throws {
+    func rendersEveryComponent(family: ThemeFamily, drawing: Drawing) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for sample in ComponentSample.allCases {
             let view = ComponentSampleView(sample: sample)
                 .theme(theme)
-                .environment(\.colorScheme, colorScheme)
+                .environment(\.colorScheme, drawing.colorScheme)
+                .environment(\.layoutDirection, drawing.layoutDirection)
+                .environment(\.dynamicTypeSize, drawing.textSize)
                 .environment(\._accessibilityReduceTransparency, true)
             let image = try #require(OffscreenDrawing.image(of: view), "\(sample) didn't render, or at zero size")
             let pixels = try #require(Pixels(image))
             #expect(pixels.hasVisiblePixels, "\(sample) rendered empty")
         }
+    }
+
+    /// A row's mark is drawn at its leading edge: right-to-left layouts would put it on the wrong side if it were drawn
+    /// from the left.
+    @Test("A selecting row's mark comes in at the leading edge: the left, or the right in right-to-left languages")
+    func selectableRowMirrors() throws {
+        func markColumns(_ direction: LayoutDirection) throws -> (columns: ClosedRange<Int>, width: Int) {
+            // Nothing but the mark draws: the row's content is clear.
+            let view = Color.clear
+                .frame(width: 200, height: 24)
+                .selectableRow(isSelecting: true, isSelected: .constant(true))
+                .theme(.solid)
+                .environment(\.layoutDirection, direction)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            let pixels = try #require(Pixels(image))
+            let columns = (0..<pixels.width).filter { column in
+                (0..<pixels.height).contains { row in pixels.colour(column: column, row: row).alpha > 0 }
+            }
+            return (try #require(columns.first)...(try #require(columns.last)), pixels.width)
+        }
+        let leftToRight = try markColumns(.leftToRight)
+        #expect(leftToRight.columns.upperBound < leftToRight.width / 2)
+        let rightToLeft = try markColumns(.rightToLeft)
+        #expect(rightToLeft.columns.lowerBound > rightToLeft.width / 2)
+    }
+
+    @Test("A segmented ring with no items draws nothing, and with items draws inside the square it's given")
+    func segmentedRingDraws() throws {
+        func image(_ seen: [Bool]) throws -> Pixels {
+            let view = SegmentedRing(seen: seen)
+                .frame(width: 40, height: 40)
+                .padding(8)
+                .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            return try #require(Pixels(image))
+        }
+        #expect(try !image([]).hasVisiblePixels)
+        let ring = try image([false, true, false])
+        let scale = ring.width / 56
+        let square = PixelFrame(left: 8, top: 8, width: 40, height: 40).scaled(by: scale)
+        #expect(ring.isVisible(inside: square))
+        #expect(!ring.isVisible(outside: square))
     }
 
     @Test("The whole gallery renders in every theme", arguments: ThemeFamily.allCases)
@@ -152,6 +196,23 @@ struct ComponentRenderingTests {
                 #expect(probe.pixels.isVisible(justOutside: probe.frame) == castsShadow, "\(context)")
             }
         }
+    }
+}
+
+/// The conditions every component is drawn in: an appearance, a layout direction and a text size.
+struct Drawing: Sendable, CustomTestStringConvertible {
+    let colorScheme: ColorScheme
+    let layoutDirection: LayoutDirection
+    let textSize: DynamicTypeSize
+
+    /// Light and dark, each left to right and right to left, at the default text size; and light, each way, at the
+    /// largest accessibility size.
+    static let all: [Drawing] = [ColorScheme.light, .dark].flatMap { colorScheme in
+        LayoutDirection.allCases.map { Drawing(colorScheme: colorScheme, layoutDirection: $0, textSize: .large) }
+    } + LayoutDirection.allCases.map { Drawing(colorScheme: .light, layoutDirection: $0, textSize: .accessibility5) }
+
+    var testDescription: String {
+        "\(colorScheme), \(layoutDirection), \(textSize)"
     }
 }
 

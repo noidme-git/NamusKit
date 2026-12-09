@@ -13,12 +13,14 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
     /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
-    /// swatches, the symbol toggle, the gauges and the code box.
+    /// swatches, the symbol toggle, the gauges, the code box, the rings and the checkbox toggle.
     case control(ControlSample)
+    /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
+    case gesture(GestureSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
-            + ControlSample.allCases.map(Self.control)
+            + ControlSample.allCases.map(Self.control) + GestureSample.allCases.map(Self.gesture)
     }
 
     var id: Self {
@@ -32,6 +34,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
         case .control(let sample): sample.rawValue
+        case .gesture(let sample): sample.rawValue
         }
     }
 }
@@ -93,6 +96,7 @@ struct ComponentSampleView: View {
         case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
         case .control(let sample): ControlSampleView(sample: sample)
+        case .gesture(let sample): GestureSampleView(sample: sample)
         }
     }
 }

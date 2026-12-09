@@ -93,6 +93,7 @@ struct LogCoverageTests {
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
         case .swatch: driveSwatch(log)
+        case .selectionMarkToggle: driveSelectionMarkToggle(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -262,6 +263,7 @@ extension LogCoverageTests {
         case capacityGauge
         case ringGauge
         case digitBox
+        case segmentedRing, ringProgress, gestureModifiers
 
         /// Why it writes nothing.
         var reason: String {
@@ -339,6 +341,9 @@ extension LogCoverageTests {
                 "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
             case .digitBox:
                 "DigitBox only draws one character of a code; the code field writes its state once, never the code."
+            case .segmentedRing: "SegmentedRing only draws which items were seen; the app writes what's opened."
+            case .ringProgress: "RingProgressViewStyle only draws a task's progress; the task's owner writes it."
+            case .gestureModifiers: "The gesture modifiers run or change only what the app gives; the app writes it."
             }
         }
     }
@@ -351,6 +356,7 @@ extension LogCoverageTests {
         case .text(let sample): textDuty(of: sample)
         case .mark(let sample): markDuty(of: sample)
         case .control(let sample): controlDuty(of: sample)
+        case .gesture(let sample): gestureDuty(of: sample)
         }
     }
 
