@@ -24,6 +24,9 @@ extension View {
     /// A surface only draws, and writes nothing to the log. An input people type into takes
     /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
     ///
+    /// - Made of: the material, fill, edge and height the theme gives the role.
+    /// - Used by: every component with a background: chips, fields, buttons, banners, cards.
+    ///
     /// - Parameters:
     ///   - role: What the surface is for.
     ///   - isSelected: Whether the surface is selected: it takes the accent's colours, and an accent edge where the
@@ -99,6 +102,10 @@ struct SurfaceRequest: Hashable, Sendable {
     var tint: Tone?
     /// Whether the surface is selected.
     var isSelected = false
+    /// Whether the surface's tint marks a state of what's on it, such as the reaction a person gave, rather than only
+    /// colouring it: with Differentiate Without Color on, it's outlined in the tint's colour too, so the state shows
+    /// by more than colour.
+    var tintMarksState = false
     /// Whether the surface has the keyboard's focus.
     var isFocused = false
     /// Whether what's on the surface is invalid.
@@ -128,7 +135,12 @@ struct SurfaceRequest: Hashable, Sendable {
 
     /// The edge the surface's state calls for.
     var edge: SurfaceEdge {
-        SurfaceEdge(isSelected: isSelected, isFocused: isFocused, isInvalid: isInvalid)
+        SurfaceEdge(
+            isSelected: isSelected,
+            isFocused: isFocused,
+            isInvalid: isInvalid,
+            tintMarksState: tintMarksState
+        )
     }
 }
 
@@ -169,15 +181,30 @@ enum SurfaceContent: Hashable, CaseIterable, Sendable {
     }
 }
 
-/// Which edge a surface's state calls for. An invalid surface shows as invalid even while it's focused.
+/// Which edge a surface's state calls for. An invalid surface shows as invalid even while it's focused, and a selected
+/// one as selected even while its tint marks a state.
 enum SurfaceEdge: Hashable {
+    /// No state of its own: the role's edge at rest.
     case resting
+    /// A tint that marks a state, such as the reaction a person gave.
+    case tintedState
+    /// Selected.
     case selected
+    /// With the keyboard's focus.
     case focused
+    /// What's on it is invalid.
     case invalid
 
-    init(isSelected: Bool, isFocused: Bool, isInvalid: Bool) {
-        self = isInvalid ? .invalid : isFocused ? .focused : isSelected ? .selected : .resting
+    init(isSelected: Bool, isFocused: Bool, isInvalid: Bool, tintMarksState: Bool = false) {
+        self = if isInvalid {
+            .invalid
+        } else if isFocused {
+            .focused
+        } else if isSelected {
+            .selected
+        } else {
+            tintMarksState ? .tintedState : .resting
+        }
     }
 }
 

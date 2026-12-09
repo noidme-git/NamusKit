@@ -30,13 +30,13 @@ struct DurationTextTests {
     @Test("VoiceOver reads the time in words, and a counting time as one that updates often")
     func reading() {
         let start = Self.now.addingTimeInterval(-272)
-        let counting = DurationFormat.reading(.running(since: start, pausedAt: nil), now: Self.now)
+        let counting = DurationFormat.accessibility(.running(since: start, pausedAt: nil), now: Self.now)
         #expect(counting.englishLabel == "4 minutes, 32 seconds")
         #expect(counting.traits == .updatesFrequently)
-        let paused = DurationFormat.reading(.running(since: start, pausedAt: Self.now), now: Self.now)
+        let paused = DurationFormat.accessibility(.running(since: start, pausedAt: Self.now), now: Self.now)
         #expect(paused.englishLabel == "4 minutes, 32 seconds")
         #expect(paused.traits == [])
-        let length = DurationFormat.reading(.length(.seconds(3_605)), now: Self.now)
+        let length = DurationFormat.accessibility(.length(.seconds(3_605)), now: Self.now)
         #expect(length.englishLabel == "1 hour, 5 seconds")
         #expect(length.traits == [] && length.value == nil && !length.isHidden)
     }
@@ -69,13 +69,13 @@ struct DurationTextTests {
         #expect(DurationFormat.shown(content, now: start) == .counting(from: start))
         for offset in -2...8 {
             let moment = Self.now.addingTimeInterval(Double(offset) + 0.5)
-            let read = DurationFormat.reading(content, now: moment).label
+            let read = DurationFormat.accessibility(content, now: moment).label.words
             switch DurationFormat.shown(content, now: moment) {
             case .fixed(let shown):
-                #expect(read == .duration(shown, DurationFormat.spokenStyle), "at \(offset)")
+                #expect(read == .formatted(shown, format: DurationFormat.spokenStyle), "at \(offset)")
             case .counting(let from):
                 let counted = Duration.seconds(moment.timeIntervalSince(from).rounded(.down))
-                #expect(read == .duration(counted, DurationFormat.spokenStyle), "at \(offset)")
+                #expect(read == .formatted(counted, format: DurationFormat.spokenStyle), "at \(offset)")
             }
         }
         // The view updates at the start, so the system counts from there.

@@ -35,6 +35,6 @@ struct WatermarkTests {
             #expect(look.ink == dark.primaryText && look.edge == light.primaryText)
             #expect(look.ink.relativeLuminance > look.edge.relativeLuminance, "the ink is lighter than its edge")
         }
-        #expect(WatermarkLayout.reading == .hidden)
+        #expect(WatermarkLayout.accessibility == .hidden)
     }
 }

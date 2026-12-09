@@ -20,8 +20,10 @@ Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme
 See <doc:Themes>.
 
 The components read the theme from the environment, follow Dynamic Type through the system's text styles, name
-themselves to VoiceOver, and take taps over Apple's minimum area. The theme applies the accessibility settings once
-for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type.
+themselves to VoiceOver and Voice Control, take taps over Apple's minimum area, and lay out from the leading edge, so
+they mirror in right-to-left languages. Each says in its documentation what VoiceOver reads of it. The theme applies
+the accessibility settings once for all of them: Increase Contrast, Reduce Transparency, Reduce Motion, Differentiate
+Without Color and Dynamic Type.
 
 The components write what people do with them, what they show and what fails to NamusKitCore's `Log`, once an app
 gives them one with `log(_:)`, and never the text the app gave them. See <doc:Logging>.
@@ -54,8 +56,8 @@ struct Summary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
-            Text("Storage").textStyle(.headline)
-            Text("12 GB of 64 GB used").foregroundStyle(theme.palette.secondaryText)
+            Text("Storage").textRole(.headline)
+            Text("12 GB of 64 GB used").textRole(.secondary)
         }
         .padding(theme.spacing.large)
         .surface(.card)
@@ -96,10 +98,10 @@ Button("Done") { finish() }
 
 Every component takes its words as SwiftUI's own views do. Its title, or its name for VoiceOver, comes first and
 unlabelled: a `LocalizedStringKey`, looked up in the app's main bundle; a `LocalizedStringResource`, from any bundle,
-such as a package's own `#bundle`; or a string shown as it is, such as a person's name. The molecules, whose titles
-are often formatted or styled, also take a `Text`. Any further words are labelled `Text` values: a row's `subtitle:`,
-an empty state's `description:` (as `ContentUnavailableView` calls it) and a banner's `message:` (as TipKit's tips
-call it).
+such as a package's own `#bundle`; or a string shown as it is, such as a person's name. Each also takes a `Text`,
+for a title that's formatted or styled, except an avatar, whose initials come from its name as a string. Any further
+words are labelled `Text` values: a row's `subtitle:`, an empty state's `description:` (as `ContentUnavailableView`
+calls it) and a banner's `message:` (as TipKit's tips call it).
 
 ```swift
 ListRow("Wi-Fi")                                               // the app's own string
@@ -124,13 +126,17 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 ## Topics
 
+The kit's parts are grouped by level, as its folders are: atoms are the smallest views, styles and modifiers, and the
+values under them (the theme, tokens, colour and surfaces); molecules are made of atoms. Each part's documentation
+ends with what it's made of and what uses it.
+
 ### Essentials
 
 - <doc:Themes>
 - <doc:Logging>
 - <doc:Values>
 
-### Themes
+### Atoms: themes
 
 - ``Theme``
 - ``ResolvedTheme``
@@ -140,8 +146,9 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``ToneColors``
 - ``Tone``
 - ``Appearance``
+- ``SwiftUI/View/theme(_:)``
 
-### Theme parts
+### Atoms: theme parts
 
 - ``Theme/Surfaces``
 - ``Theme/SurfaceMaterial``
@@ -156,47 +163,54 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``Theme/Haptics``
 - ``Theme/HapticEvent``
 
-### Surfaces
-
-- ``SurfaceRole``
-- ``GlassSurface``
-
-### Colour and contrast
+### Atoms: colour and contrast
 
 - ``SRGBColor``
 - ``ContrastRequirement``
 - ``ContrastFailure``
 
-### Tokens
+### Atoms: tokens
 
 - ``Spacing``
 - ``Motion``
 - ``HitArea``
 - ``AvatarSize``
 
-### Buttons
+### Atoms: styling modifiers
+
+- ``SurfaceRole``
+- ``GlassSurface``
+- ``SwiftUI/View/surface(_:isSelected:isFocused:isInvalid:isInteractive:)``
+- ``SwiftUI/View/surface(_:in:isSelected:isFocused:isInvalid:isInteractive:)``
+- ``TextRole``
+- ``SwiftUI/View/textRole(_:)``
+- ``SwiftUI/View/textStyle(_:)``
+- ``SwiftUI/View/motion(_:value:)``
+- ``SwiftUI/View/motionTransition(_:)``
+- ``SwiftUI/View/haptic(_:trigger:)``
+- ``SwiftUI/View/minimumHitArea(_:)``
+- ``SwiftUI/View/log(_:)``
+
+### Atoms: buttons and fields
 
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
-- ``IconButton``
 - ``CardSurfaceButtonStyle``
+- ``IconButton``
+- ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
 
-### Components
+### Atoms: people, labels and symbols
 
 - ``Avatar``
 - ``Badge``
 - ``Chip``
 - ``ChipToggleStyle``
-- ``ListRow``
-- ``Banner``
-- ``EmptyState``
-
-### Text, prices and counts
-
-- ``TextRole``
 - ``Icon``
 - ``Separator``
+
+### Atoms: text, prices and counts
+
 - ``PriceText``
 - ``OriginalPriceText``
 - ``CountText``
@@ -205,7 +219,7 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``StockStatusText``
 - ``MatchHighlightText``
 
-### Marks
+### Atoms: marks
 
 - ``RatingSymbol``
 - ``IndicatorDot``
@@ -215,31 +229,26 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``StepConnector``
 - ``SwipeStamp``
 
-### Placeholders
+### Atoms: placeholders
 
 - ``ImagePlaceholder``
 - ``SkeletonBlock``
+- ``SwiftUI/View/skeleton(_:)``
 
-### Controls
+### Atoms: controls and gauges
 
 - ``SymbolToggleStyle``
 - ``Swatch``
-- ``SliderThumb``
-- ``SliderTrack``
-- ``DigitBox``
-
-### Gauges
-
 - ``CapacityGaugeStyle``
 - ``RingGaugeStyle``
 
-### Layout and overlays
+### Atoms: layout and overlays
 
 - ``FlowStack``
 - ``SwiftUI/View/legibilityScrim(edge:)``
 - ``SwiftUI/View/concealed(_:label:)``
 
-### Conversation shapes, marks and text
+### Atoms: conversation shapes, marks and text
 
 - ``BubbleShape``
 - ``DeliveryMark``
@@ -249,5 +258,11 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 - ``CaptionLabelStyle``
 - ``DistanceText``
 - ``CodeGroupsText``
-- ``QRCodeImage``
 - ``SwiftUI/View/watermark(_:)``
+
+### Molecules
+
+- ``ListRow``
+- ``Banner``
+- ``EmptyState``
+- ``QRCodeImage``

@@ -73,10 +73,11 @@ struct DeliveryMarkTests {
         (.failed, "Not sent")
     ] as [(DeliveryStatus, String)])
     func reading(status: DeliveryStatus, words: String) {
-        let reading = DeliveryMark.reading(for: status)
-        #expect(reading.englishLabel == words)
-        #expect(reading.value == nil && reading.traits == [] && !reading.isHidden)
-        #expect(reading.showsLargeContentViewer)
+        let accessibility = DeliveryMark.accessibility(for: status)
+        #expect(accessibility.englishLabel == words)
+        #expect(accessibility.element == .ignoringParts)
+        #expect(accessibility.value == nil && accessibility.traits == [] && !accessibility.isHidden)
+        #expect(accessibility.showsLargeContentViewer)
     }
 
     @Test("The mark is the theme's smallest caption at the default text size, at every text size")

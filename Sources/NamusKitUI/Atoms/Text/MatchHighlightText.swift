@@ -1,103 +1,114 @@
 import SwiftUI
 
-/// A search suggestion with the part that matches what the person typed in bold: for "red sh", "**Red** running
-/// **sh**oes".
+/// Text with the parts a search matched in bold, such as a suggestion or a result's title: for "red sh",
+/// "**Red** running **sh**oes".
 ///
-/// Each word typed matches where a word of the suggestion starts with it, ignoring case and accents, so "creme"
-/// matches "Crème"; a typed word with a hyphen or an apostrophe can match across the suggestion's words. The match
-/// is drawn in the primary text colour and bold, the rest in the quieter text colour, so it shows by weight as well
-/// as colour. VoiceOver reads the suggestion as plain text. The view only draws: it writes nothing to the log, and
-/// never the suggestion or what was typed.
+/// The view only styles the matches it's given; it never searches, so a result is highlighted exactly as the search
+/// found it. Give it the matches as ranges of character offsets, counting `Character`s as Swift does (what a person
+/// sees as one letter, syllable or emoji): the shape NamusKitSearch's `HighlightedText` has, so a search result's
+/// title passes straight through. For a list the app filters itself, NamusKitSearch's `SearchQuery.match(in:)` finds
+/// the same matches its index would.
 ///
 /// ```swift
-/// ForEach(suggestions, id: \.self) { suggestion in
-///     MatchHighlightText(suggestion, matching: query)
+/// ForEach(results) { result in
+///     MatchHighlightText(result.title.text, highlights: result.title.highlights)
 /// }
 /// ```
+///
+/// The matches are drawn in the primary text colour and bold, the rest in the quieter text colour, so they show by
+/// weight as well as colour. Matches may come in any order, and those that overlap or touch are drawn as one; a
+/// match that runs past the end of the text is cut there, and one outside it is passed over. VoiceOver reads the text
+/// as plain text. The view only draws: it writes nothing to the log, and never the text.
+///
+/// Don't use it to show what the person typed: it marks the matches in what was found.
+///
+/// - Made of: `Text` in the body text role, with the matches strongly emphasised; no other component.
+/// - Used by: search suggestions and results.
 public struct MatchHighlightText: View {
     private let text: String
-    private let query: String
+    private let segments: [MatchHighlight.Segment]
 
-    /// Creates a suggestion with its match in bold.
+    /// Creates text with the parts a search matched in bold.
     ///
     /// - Parameters:
-    ///   - text: The suggestion, shown as it is.
-    ///   - query: What the person typed; empty for no match.
-    public init(_ text: String, matching query: String) {
+    ///   - text: The text, shown as it is.
+    ///   - highlights: The parts that matched, as ranges of character offsets in `text`; none for plain text.
+    public init(_ text: String, highlights: [Range<Int>]) {
         self.text = text
-        self.query = query
+        segments = MatchHighlight.segments(of: text, highlighting: highlights)
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @Environment(\.locale) private var locale
 
-    /// The suggestion.
+    /// The text.
     public var body: some View {
         let palette = theme.palette
-        Text(MatchHighlight.attributed(
-            text,
-            highlighting: MatchHighlight.ranges(in: text, matching: query, locale: locale),
-            matched: palette.primaryText,
-            other: palette.secondaryText
-        ))
-        .textRole(.body)
-        .accessibilityLabel(Text(verbatim: text))
+        Text(MatchHighlight.attributed(segments, matched: palette.primaryText, other: palette.secondaryText))
+            .textRole(.body)
+            .viewAccessibility(MatchHighlight.accessibility(text: text))
     }
 }
 
-/// Where a suggestion matches what was typed, and the suggestion with those parts marked.
+/// A text split into the parts a search matched and the parts between them, and drawn so the matches stand out.
 enum MatchHighlight {
-    /// The parts of `text` that match `query`: for each word of `text`, the longest typed word it starts with,
-    /// ignoring case and accents. Overlapping parts are joined, and the parts are in order.
-    static func ranges(in text: String, matching query: String, locale: Locale) -> [Range<String.Index>] {
-        let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !terms.isEmpty else { return [] }
-        var matches: [Range<String.Index>] = []
-        text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .byWords) { _, word, _, _ in
-            let rest = word.lowerBound..<text.endIndex
-            let longest = terms
-                .compactMap { term in
-                    text.range(
-                        of: term,
-                        options: [.anchored, .caseInsensitive, .diacriticInsensitive],
-                        range: rest,
-                        locale: locale
-                    )
-                }
-                .max { $0.upperBound < $1.upperBound }
-            if let longest {
-                matches.append(longest)
-            }
-        }
-        return joined(matches)
+    /// What VoiceOver hears of the text: the words as they are, once, without the emphasis of the matches.
+    static func accessibility(text: String) -> ViewAccessibility {
+        ViewAccessibility(label: .words(.given(Text(verbatim: text))))
     }
 
-    /// `ranges`, in order, with those that overlap or touch joined into one.
-    static func joined(_ ranges: [Range<String.Index>]) -> [Range<String.Index>] {
-        var joined: [Range<String.Index>] = []
-        for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-            if let last = joined.last, range.lowerBound <= last.upperBound {
-                joined[joined.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+    /// A run of the text: one that matched, or one between matches.
+    struct Segment: Hashable {
+        /// The run's characters.
+        var text: Substring
+        /// Whether the run matched.
+        var isMatch: Bool
+    }
+
+    /// `text` split by `highlights`, ranges of character offsets: in order, with highlights that overlap or touch
+    /// joined, one past the end cut there, and one outside the text, or empty, passed over. Worked out once, when the
+    /// view is made, never in its `body`.
+    static func segments(of text: String, highlighting highlights: [Range<Int>]) -> [Segment] {
+        let count = text.count
+        var matches: [Range<Int>] = []
+        for highlight in highlights.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            let lower = max(highlight.lowerBound, 0)
+            let upper = min(highlight.upperBound, count)
+            guard lower < upper else { continue }
+            if let last = matches.last, lower <= last.upperBound {
+                matches[matches.count - 1] = last.lowerBound..<max(last.upperBound, upper)
             } else {
-                joined.append(range)
+                matches.append(lower..<upper)
             }
         }
-        return joined
+        var segments: [Segment] = []
+        var position = text.startIndex
+        var offset = 0
+        for match in matches {
+            let start = text.index(position, offsetBy: match.lowerBound - offset)
+            let end = text.index(start, offsetBy: match.count)
+            if position < start {
+                segments.append(Segment(text: text[position..<start], isMatch: false))
+            }
+            segments.append(Segment(text: text[start..<end], isMatch: true))
+            position = end
+            offset = match.upperBound
+        }
+        if position < text.endIndex {
+            segments.append(Segment(text: text[position...], isMatch: false))
+        }
+        return segments
     }
 
-    /// `text` with the parts in `ranges` strongly emphasised and in `matched`, and the rest in `other`.
-    static func attributed(
-        _ text: String,
-        highlighting ranges: [Range<String.Index>],
-        matched: Color,
-        other: Color
-    ) -> AttributedString {
-        var attributed = AttributedString(text)
-        attributed.swiftUI.foregroundColor = other
-        for range in ranges {
-            guard let marked = Range(range, in: attributed) else { continue }
-            attributed[marked].swiftUI.foregroundColor = matched
-            attributed[marked].inlinePresentationIntent = .stronglyEmphasized
+    /// `segments` as one string: the matches strongly emphasised and in `matched`, and the rest in `other`.
+    static func attributed(_ segments: [Segment], matched: Color, other: Color) -> AttributedString {
+        var attributed = AttributedString()
+        for segment in segments {
+            var run = AttributedString(segment.text)
+            run.swiftUI.foregroundColor = segment.isMatch ? matched : other
+            if segment.isMatch {
+                run.inlinePresentationIntent = .stronglyEmphasized
+            }
+            attributed.append(run)
         }
         return attributed
     }
@@ -106,9 +117,9 @@ enum MatchHighlight {
 #Preview {
     ThemesPreview {
         VStack(alignment: .leading) {
-            MatchHighlightText("Red running shoes", matching: "red sh")
-            MatchHighlightText("Crème brûlée", matching: "creme")
-            MatchHighlightText("Blue jacket", matching: "")
+            MatchHighlightText("Red running shoes", highlights: [0..<3, 12..<14])
+            MatchHighlightText("Crème brûlée", highlights: [0..<5])
+            MatchHighlightText("Blue jacket", highlights: [])
         }
     }
 }

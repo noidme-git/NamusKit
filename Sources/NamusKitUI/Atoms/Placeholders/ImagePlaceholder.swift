@@ -20,6 +20,12 @@ import SwiftUI
 /// "Hidden" when it failed or is hidden. It never reads what a hidden image shows, which the placeholder doesn't know.
 /// An empty placeholder without a label is decoration, and VoiceOver skips it. It writes nothing to the log: the view
 /// that loads the image writes its loads and failures.
+///
+/// Don't use it for a whole view that's loading: mark that view with `skeleton(_:)`.
+///
+/// - Made of: the theme's card surface and an ``Icon`` of the reason's symbol, fitted to the space, in the palette's
+///   colour for marks.
+/// - Used by: ``QRCodeImage`` for a code it can't draw, and an app's images while they load, fail or stay hidden.
 public struct ImagePlaceholder: View {
     /// Why there's no image.
     public enum Reason: Sendable, Hashable, CaseIterable {
@@ -35,28 +41,28 @@ public struct ImagePlaceholder: View {
             switch self {
             case .empty: "photo"
             case .failed: "photo.badge.exclamationmark"
-            case .concealed: "lock.fill"
+            case .concealed: ConcealedLook.symbol
             }
         }
 
         /// What VoiceOver adds to the image's label: why it doesn't show; nil for an empty image, which only stands
         /// for one.
-        var spokenState: Text? {
+        var spokenState: ViewAccessibility.Words? {
             switch self {
             case .empty:
                 nil
             case .failed:
-                Text(
+                .kit(LocalizedStringResource(
                     "Couldn't load",
                     bundle: #bundle,
                     comment: "VoiceOver's reading of an image that failed to load, after the image's label."
-                )
+                ))
             case .concealed:
-                Text(
+                .kit(LocalizedStringResource(
                     "Hidden",
                     bundle: #bundle,
                     comment: "VoiceOver's reading of an image hidden until the person may see it, after its label."
-                )
+                ))
             }
         }
 
@@ -64,6 +70,18 @@ public struct ImagePlaceholder: View {
         /// hidden one says so, label or not.
         func isDecorative(hasLabel: Bool) -> Bool {
             self == .empty && !hasLabel
+        }
+
+        /// What VoiceOver hears of a placeholder for an image labelled `label`: one element, read as the image it
+        /// stands for, by its label, with why it doesn't show as its value; nothing for an empty one without a label.
+        func accessibility(label: Text?) -> ViewAccessibility {
+            ViewAccessibility(
+                isHidden: isDecorative(hasLabel: label != nil),
+                element: .ignoringParts,
+                label: label.map { .words(.given($0)) } ?? .own,
+                value: spokenState,
+                traits: .isImage
+            )
         }
     }
 
@@ -86,19 +104,12 @@ public struct ImagePlaceholder: View {
     /// The placeholder.
     public var body: some View {
         let side = ImagePlaceholderMetrics.largestSymbolSide(textScale: textScale / 100)
-        Image(systemName: reason.systemImage)
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(theme.palette.icon)
+        Icon(systemImage: reason.systemImage, sizing: .fitted)
             .frame(maxWidth: side, maxHeight: side)
             .padding(theme.spacing.xSmall)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .surface(.card, in: Rectangle())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel ?? Text(verbatim: ""))
-            .accessibilityValue(reason.spokenState ?? Text(verbatim: ""))
-            .accessibilityAddTraits(.isImage)
-            .accessibilityHidden(reason.isDecorative(hasLabel: accessibilityLabel != nil))
+            .viewAccessibility(reason.accessibility(label: accessibilityLabel))
     }
 }
 

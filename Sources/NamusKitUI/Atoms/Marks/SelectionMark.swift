@@ -22,6 +22,12 @@ import SwiftUI
 ///
 /// VoiceOver skips it: give the row it marks the `.isSelected` trait while it's selected. It writes nothing to the
 /// log; the row people tap writes the choice.
+///
+/// Don't use it as a control by itself: put it in the row people tap, a `Button`, which takes the tap and carries the
+/// selected trait.
+///
+/// - Made of: an ``Icon`` of its state's symbol, in the accent's or the palette's outline colour.
+/// - Used by: an app's rows that people choose.
 public struct SelectionMark: View {
     /// Whether a mark is for one choice or several.
     public enum Style: Sendable, Hashable, CaseIterable {
@@ -49,14 +55,20 @@ public struct SelectionMark: View {
 
     /// The mark.
     public var body: some View {
-        Image(systemName: SelectionMarkLook.symbol(style, isSelected: isSelected))
+        Icon(
+            systemImage: SelectionMarkLook.symbol(style, isSelected: isSelected),
+            coloring: .inherited,
+            textStyle: .body
+        )
             .foregroundStyle(SelectionMarkLook.color(isSelected: isSelected, isEnabled: isEnabled, in: theme.palette))
-            .font(theme.typography.font(.body))
             .imageScale(.large)
             .contentTransition(theme.motion.fadesTransitions ? .opacity : .symbolEffect(.replace))
             .animation(theme.motion.animation(.quick), value: isSelected)
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the row it marks is read as selected.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// What a selection mark draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it

@@ -17,6 +17,9 @@ import SwiftUI
 /// The font and colour are the text's around it; give it a role with `textRole(_:)`. Don't pass a distance the app
 /// may not show: rounding hides the exact figure, not the fact. It only draws, and writes nothing to the log: a
 /// distance is never logged.
+///
+/// - Made of: `Text` formatting the distance in whole units of the locale, rounded down.
+/// - Used by: an app's people and places nearby.
 public struct DistanceText: View {
     private let distance: Measurement<UnitLength>?
     private let floor: Measurement<UnitLength>
@@ -42,7 +45,7 @@ public struct DistanceText: View {
         if let shown = distance.flatMap({ ShownDistance($0, floor: floor, locale: locale) }) {
             DistanceFormat.words(shown, width: .abbreviated, locale: locale)
                 .text(in: locale)
-                .accessibilityReading(DistanceFormat.reading(shown, locale: locale))
+                .viewAccessibility(DistanceFormat.accessibility(shown, locale: locale))
         }
     }
 }
@@ -107,7 +110,7 @@ enum DistanceFormat {
         _ shown: ShownDistance,
         width: Measurement<UnitLength>.FormatStyle.UnitWidth,
         locale: Locale
-    ) -> AccessibilityReading.Words {
+    ) -> ViewAccessibility.Words {
         let written = style(width, locale: locale)
         let measurement = shown.measurement
         if shown.isBelowFloor {
@@ -128,9 +131,9 @@ enum DistanceFormat {
 
     /// What VoiceOver reads: the distance with its unit in full, such as "3 kilometres away"; nothing for an unknown
     /// one, which draws nothing.
-    static func reading(_ shown: ShownDistance?, locale: Locale) -> AccessibilityReading {
+    static func accessibility(_ shown: ShownDistance?, locale: Locale) -> ViewAccessibility {
         guard let shown else { return .hidden }
-        return AccessibilityReading(label: words(shown, width: .wide, locale: locale))
+        return .reading(words(shown, width: .wide, locale: locale))
     }
 }
 

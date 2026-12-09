@@ -39,9 +39,10 @@ struct CaptionLabelStyleTests {
         }
     }
 
-    @Test("VoiceOver reads the words and skips the icon")
+    @Test("VoiceOver reads the label as one element, its words, and skips the icon")
     func reading() {
-        #expect(CaptionLabelStyle.iconReading == .hidden)
+        #expect(CaptionLabelStyle.accessibility == ViewAccessibility(element: .combined))
+        #expect(CaptionLabelStyle.iconAccessibility == .hidden)
     }
 
     /// The test only built the shorthands, so it passed whatever tone they gave.

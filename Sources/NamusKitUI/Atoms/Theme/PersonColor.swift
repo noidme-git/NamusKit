@@ -7,8 +7,8 @@ extension ResolvedTheme {
     ///
     /// The hue comes from the seed alone, the same on every device and every launch: pass a stable identifier, not a
     /// name that can change. The colour is deep in a light appearance and bright in a dark one, and moves only as far
-    /// as it must to read on the role's surface at WCAG AA (4.5:1), at AAA (7:1) with Increase Contrast, and never
-    /// below the palette's own quietest text, so it reads as well as text does in the high-contrast family. On a role
+    /// as it must to read on the role's surface at the theme's text contrast: WCAG AA (4.5:1), or AAA (7:1) with
+    /// Increase Contrast and in the high-contrast family, and never below the palette's own quietest text. On a role
     /// the theme doesn't fill, such as glass or an outlined card, it reads on every neutral surface of the palette.
     ///
     /// ```swift
@@ -61,15 +61,21 @@ extension Theme {
         } else {
             PersonColor.neutralSurfaces(of: palette)
         }
-        return PersonColor.color(hue: hue, on: backgrounds, in: appearance, palette: palette)
+        return PersonColor.color(
+            hue: hue,
+            on: backgrounds,
+            in: appearance,
+            reaching: textContrast(in: appearance),
+            palette: palette
+        )
     }
 }
 
 /// The one owner of a person's colour: their hue, worked out from a seed, and the shades of it the kit draws.
 ///
-/// Avatars draw their circle in ``surface(hue:in:)`` and their initials in ``color(hue:on:in:palette:)`` on it;
-/// names and quote bars take the same hue through ``ResolvedTheme/personColor(seed:on:)``. Pure maths: it reads no
-/// environment and writes nothing to the log.
+/// Avatars draw their circle in ``surface(hue:in:)`` and their initials in ``color(hue:on:in:reaching:palette:)`` on
+/// it, through the theme's ``Theme/avatarColors(hue:)``; names and quote bars take the same hue through
+/// ``ResolvedTheme/personColor(seed:on:)``. Pure maths: it reads no environment and writes nothing to the log.
 enum PersonColor {
     /// The lightness and chroma a person's colour starts from before it's moved to read: a deep shade in a light
     /// appearance, a bright one in a dark one.
@@ -99,15 +105,16 @@ enum PersonColor {
             : OKLCH(lightness: 0.90, chroma: 0.06, hue: radians).srgb
     }
 
-    /// The shade of `hue` that reads as text on every one of `backgrounds` in `appearance`: at AA, AAA with increased
-    /// contrast, and at least as well as `palette`'s quietest text does on its own surfaces, when a palette is given.
+    /// The shade of `hue` that reads as text on every one of `backgrounds` in `appearance`: at `requirement`, the
+    /// contrast the theme's text reads at there, and at least as well as `palette`'s quietest text does on its own
+    /// surfaces, when a palette is given.
     static func color(
         hue: Int,
         on backgrounds: [SRGBColor],
         in appearance: Appearance,
+        reaching requirement: ContrastRequirement,
         palette: Palette<SRGBColor>? = nil
     ) -> SRGBColor {
-        let requirement: ContrastRequirement = appearance.isIncreasedContrast ? .enhancedText : .text
         let quietestText = palette.map { $0.secondaryText.lowestContrast(against: neutralSurfaces(of: $0)) } ?? 0
         let target = max(requirement.minimumRatio + PaletteGenerator.margin, quietestText)
         return start(hue: hue, isDark: appearance.isDark).adjusted(toReach: target, against: backgrounds)

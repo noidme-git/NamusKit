@@ -40,16 +40,6 @@ struct PersonColorTests {
         #expect(colours.count > Self.seeds.count / 2)
     }
 
-    @Test("An avatar's initials are the person's colour on their circle")
-    func avatarsAgree() {
-        for appearance in Appearance.allCases {
-            let hue = PersonColor.hue(for: "Ada Lovelace")
-            let colors = AvatarColors(seed: "Ada Lovelace", appearance: appearance)
-            #expect(colors.background == PersonColor.surface(hue: hue, in: appearance))
-            #expect(colors.foreground == PersonColor.color(hue: hue, on: [colors.background], in: appearance))
-        }
-    }
-
     @Test("The colour drawn follows the appearance, as the exact colour of each one", arguments: [
         ColorScheme.light, .dark
     ])

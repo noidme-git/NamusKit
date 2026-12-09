@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -110,7 +111,7 @@ struct TimestampTextTests {
     // MARK: - The styles that name days
 
     /// `style`'s words for `date` at ``now``, in UTC, in India's English.
-    private static func words(_ style: TimestampText.Style, _ date: Date) -> AccessibilityReading.Words {
+    private static func words(_ style: TimestampText.Style, _ date: Date) -> ViewAccessibility.Words {
         TimestampFormat.words(style, at: moment(date))
     }
 
@@ -145,7 +146,7 @@ struct TimestampTextTests {
     @Test("A list row's time is the time today, Yesterday, the weekday this week, else a short date")
     func compact() {
         let time = TimestampFormat.timeStyle(calendar: Self.calendar, timeZone: Self.utc).locale(Self.india)
-        #expect(Self.words(.compact, Self.day(0)) == .date(Self.day(0), time))
+        #expect(Self.words(.compact, Self.day(0)) == .formatted(Self.day(0), format: time))
         #expect(Self.words(.compact, Self.day(1)).string(in: Self.india) == "Yesterday")
         #expect(Self.words(.compact, Self.day(3)).string(in: Self.india) == "Friday")
         #expect(Self.words(.compact, Self.day(10)).string(in: Self.india) == "20/11/2026")
@@ -174,14 +175,14 @@ struct TimestampTextTests {
     func readings() {
         let spoken = TimestampFormat.spokenStyle(calendar: Self.calendar, timeZone: Self.utc)
         for style in [TimestampText.Style.relative, .date, .time, .compact] {
-            let reading = TimestampFormat.reading(style, at: Self.moment(Self.day(3)))
-            #expect(reading.label == .date(Self.day(3), spoken))
-            #expect(reading.value == nil && reading.traits == [] && !reading.isHidden)
+            let accessibility = TimestampFormat.accessibility(style, at: Self.moment(Self.day(3)))
+            #expect(accessibility == .reading(.formatted(Self.day(3), format: spoken)))
+            #expect(accessibility.value == nil && accessibility.traits == [] && !accessibility.isHidden)
         }
-        let day = TimestampFormat.reading(.day, at: Self.moment(Self.day(1)))
+        let day = TimestampFormat.accessibility(.day, at: Self.moment(Self.day(1)))
         #expect(day.englishLabel == "Sunday, 29 November 2026")
-        let lastSeen = TimestampFormat.reading(.lastSeen, at: Self.moment(Self.day(1)))
-        #expect(lastSeen.label == Self.words(.lastSeen, Self.day(1)))
+        let lastSeen = TimestampFormat.accessibility(.lastSeen, at: Self.moment(Self.day(1)))
+        #expect(lastSeen == .reading(Self.words(.lastSeen, Self.day(1))))
     }
 
     @Test("The styles that name days update as each day starts where they're shown, and a time never does")

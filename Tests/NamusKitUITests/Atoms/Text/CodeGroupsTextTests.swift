@@ -35,10 +35,11 @@ struct CodeGroupsTextTests {
 
     @Test("VoiceOver reads one group at a time, spelling out its characters")
     func reading() {
-        let reading = CodeGroups.reading(of: "05217")
-        #expect(reading.label == .characters("05217"))
-        #expect(reading.englishLabel == "05217")
-        #expect(!reading.isHidden && reading.traits == [])
+        let accessibility = CodeGroups.accessibility(of: "05217")
+        #expect(accessibility == .reading(.characters("05217")))
+        #expect(accessibility.englishLabel == "05217")
+        #expect(!accessibility.isHidden && accessibility.traits == [])
+        #expect(CodeGroups.containerAccessibility == ViewAccessibility(element: .container))
     }
 
     /// Two people compare a code on phones in different languages: in a right-to-left layout the code must still read

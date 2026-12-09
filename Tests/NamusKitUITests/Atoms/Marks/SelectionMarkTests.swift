@@ -60,3 +60,11 @@ struct SelectionMarkTests {
         }
     }
 }
+
+struct SelectionMarkAccessibilityTests {
+    @Test("VoiceOver skips it, since the row it marks is read as selected")
+    func hidden() {
+        #expect(SelectionMark.accessibility.isHidden)
+        #expect(!SelectionMark.accessibility.isControl)
+    }
+}

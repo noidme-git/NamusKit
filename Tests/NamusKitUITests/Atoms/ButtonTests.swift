@@ -168,9 +168,10 @@ struct IconButtonTests {
         }
     }
 
-    @Test("The symbol fills a little under half the button", arguments: [24, 36, 44, 88] as [CGFloat])
+    @Test("The symbol fills a little under half the button, in whole points", arguments: [24, 36, 44, 88] as [CGFloat])
     func symbolSize(diameter: CGFloat) {
         let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
+        #expect(size == (diameter * IconButtonMetrics.symbolScale).rounded())
         #expect(size > diameter * 0.4)
         #expect(size < diameter * 0.5)
     }
@@ -250,4 +251,73 @@ private struct Tap {
 @MainActor
 private final class TapCounter {
     var taps = 0
+}
+
+@MainActor
+struct IconButtonTitleTests {
+    @Test("A button named by a Text runs its action and writes its tap as any other, never its name")
+    func textTitle() {
+        let sink = InMemoryLogSink()
+        var taps = 0
+        let button = IconButton(Text(verbatim: "Kq3 Close"), systemImage: "xmark", style: .borderless(.warning)) {
+            taps += 1
+        }
+        button.tap(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        #expect(taps == 1)
+        #expect(sink.entries.map(\.message) == ["tapped style=borderless role=none"])
+    }
+}
+
+@MainActor
+struct ButtonAccessibilityTests {
+    @Test("VoiceOver and Voice Control know an icon button by its name, from each way of giving one")
+    func iconButtonName() {
+        // Each way of naming it, with the name VoiceOver reads.
+        let buttons = [
+            (IconButton("Share", systemImage: "square.and.arrow.up") {}, Text("Share")),
+            (
+                IconButton(LocalizedStringResource("Share"), systemImage: "square.and.arrow.up") {},
+                Text(LocalizedStringResource("Share"))
+            ),
+            (IconButton(String("Share"), systemImage: "square.and.arrow.up") {}, Text(String("Share"))),
+            (
+                IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up", style: .floating) {},
+                Text(verbatim: "Share")
+            )
+        ]
+        for (button, name) in buttons {
+            #expect(button.accessibility.label == .words(.given(name)))
+            #expect(!button.accessibility.isHidden)
+        }
+    }
+
+    @Test("A button's label is read as the system reads it, and takes taps over Apple's minimum area")
+    func labelAccessibility() {
+        let label = ButtonChromeLook.labelAccessibility
+        #expect(label.label == .own)
+        #expect(label.traits == [])
+        #expect(!label.isHidden)
+        #expect(label.minimumHitSide == HitArea.minimumSize)
+    }
+
+    /// The tap area was a value the tests built, so a chrome that stopped applying it failed nothing.
+    @Test("The solid, floating, icon and mark buttons, as drawn, each give their label the kit button's tap area")
+    func styledButtons() {
+        func label() -> Text {
+            Text(verbatim: "Continue")
+        }
+        let drawn = [
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.primary)),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.secondary)),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(.floating)),
+            AppliedAccessibilityReading.values(in: IconButton("Share", systemImage: "square.and.arrow.up") {}),
+            AppliedAccessibilityReading.values(
+                in: IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) {}
+            ),
+            AppliedAccessibilityReading.values(in: Button {} label: { label() }.buttonStyle(MarkButtonStyle()))
+        ]
+        for (index, values) in drawn.enumerated() {
+            #expect(values.contains(ButtonChromeLook.labelAccessibility), "button \(index)")
+        }
+    }
 }

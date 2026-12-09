@@ -24,6 +24,10 @@ import SwiftUI
 /// Don't put a secret in a code people show in public. It writes to the log under "ui.qr-code": at debug when it's
 /// drawn, a warning when the string is too long and an error when drawing fails, each once for each string, and never
 /// the string or its length.
+///
+/// - Made of: a light tile of the code's modules, drawn from the string, in the theme's medium corners, and an
+///   ``ImagePlaceholder`` for a string it can't draw.
+/// - Used by: an app's share and pairing screens.
 public struct QRCodeImage: View {
     private let payload: String
     private let label: Text
@@ -74,19 +78,19 @@ public struct QRCodeImage: View {
     public var body: some View {
         let outcome = drawing?.payload == payload ? drawing?.outcome : nil
         QRCodeTile(outcome: outcome)
-            .accessibilityReading(Self.reading(label: label, outcome: outcome))
+            .viewAccessibility(Self.accessibility(label: label, outcome: outcome))
             .task(id: payload) {
                 await QRCodeDrawer(log: log).draw(payload, into: $drawing)
             }
     }
 
     /// What VoiceOver reads: the app's label, as an image, and "Couldn't load" after it when the code can't be drawn.
-    static func reading(label: Text, outcome: QRCodeOutcome?) -> AccessibilityReading {
-        let failed: AccessibilityReading.Words? = switch outcome {
-        case .tooLong?, .failed?: ImagePlaceholder.Reason.failed.spokenState.map { .given($0) }
+    static func accessibility(label: Text, outcome: QRCodeOutcome?) -> ViewAccessibility {
+        let failed: ViewAccessibility.Words? = switch outcome {
+        case .tooLong?, .failed?: ImagePlaceholder.Reason.failed.spokenState
         case .modules?, nil: nil
         }
-        return AccessibilityReading(label: .given(label), value: failed, traits: .isImage)
+        return .reading(.given(label), value: failed, traits: .isImage)
     }
 }
 
@@ -266,9 +270,12 @@ extension QRCodeColors where Value == SRGBColor {
 struct QRCodeEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.qr-code"
+
     /// Events written to `log`, under the code's category.
     init(log: Log) {
-        self.log = log.component(.qrCode)
+        self.log = log.component(Self.category)
     }
 
     /// The code was drawn with `outcome`.

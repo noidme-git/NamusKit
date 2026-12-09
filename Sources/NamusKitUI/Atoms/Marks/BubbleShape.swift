@@ -24,6 +24,9 @@ import SwiftUI
 /// Don't draw a bubble's fill or edge yourself: give the shape to `surface(_:in:)` with ``SurfaceRole/outgoingBubble``
 /// or ``SurfaceRole/incomingBubble``. A shape has nothing for VoiceOver: the bubble it outlines is the element. It
 /// only draws, and writes nothing to the log.
+///
+/// - Made of: a path with the theme's medium and small corner radii, and a tail where the theme draws tails.
+/// - Used by: an app's message and typing bubbles, as the shape it gives `surface(_:in:)`.
 public struct BubbleShape: InsettableShape {
     /// The side the author's tail points at: trailing for the person using the app, leading for everyone else.
     public var side: HorizontalEdge

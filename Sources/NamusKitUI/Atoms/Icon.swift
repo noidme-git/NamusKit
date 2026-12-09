@@ -17,8 +17,16 @@ import SwiftUI
 /// permission screens show symbols. A filled icon is sized to its text style, body when it has none, glyph and shape
 /// alike; it grows with the text up to about twice its size, and its square takes the theme's small corners.
 ///
-/// Don't use an icon as a button: ``IconButton`` gives it a tap area, a name for Voice Control and a press response.
 /// It only draws, and writes nothing to the log.
+///
+/// Don't make it a button: an action is an ``IconButton``, which gives it a tap area, a name for VoiceOver and Voice
+/// Control, and a press response.
+///
+/// - Made of: an SF Symbol in one of the palette's colours, sized to a text style, on a filled shape when it's
+///   filled.
+/// - Used by: ``Avatar``, ``Chip``, ``ImagePlaceholder``, ``SymbolToggleStyle``, ``VerificationBadge``,
+///   ``SelectionMark``, ``StepMarker``, ``CountdownText``, ``DeliveryMark``, ``Badge``, ``Banner``, ``EmptyState``,
+///   `fieldSurface(isFocused:isInvalid:)`, `concealed(_:label:)`, and an app's rows and marks.
 public struct Icon: View {
     /// Which colour an icon is drawn in.
     public enum Coloring: Sendable, Hashable {
@@ -48,6 +56,15 @@ public struct Icon: View {
             case .inherited: nil
             }
         }
+    }
+
+    /// How an icon's symbol is sized.
+    enum Sizing: Sendable, Hashable {
+        /// To a text style, so it grows with Dynamic Type; nil takes the font of the text around it.
+        case textStyle(Font.TextStyle?)
+        /// To fit the frame it's given, keeping its proportions, as a placeholder's symbol fits a thumbnail of any
+        /// size.
+        case fitted
     }
 
     /// The shape a filled icon's glyph sits on.
@@ -90,7 +107,7 @@ public struct Icon: View {
     private let glyph: Glyph
     private let name: Text?
     private let coloring: Coloring
-    private let textStyle: Font.TextStyle?
+    private let sizing: Sizing
     private var filling: (shape: FillShape, fill: Fill)?
 
     /// Creates a decorative icon, which VoiceOver skips.
@@ -100,7 +117,13 @@ public struct Icon: View {
     ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     public init(systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: nil, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: nil, systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
+    }
+
+    /// Creates a decorative icon sized by `sizing`, which VoiceOver skips: for a kit view whose symbol fits a frame
+    /// rather than a text style.
+    init(systemImage: String, coloring: Coloring = .neutral, sizing: Sizing) {
+        self.init(name: nil, systemImage: systemImage, coloring: coloring, sizing: sizing)
     }
 
     /// Creates an icon named by a localized string from the app's main bundle, which VoiceOver reads.
@@ -116,7 +139,7 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameKey), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: Text(nameKey), systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
     /// Creates an icon named by a localized string resource, such as one from a package's own bundle.
@@ -133,7 +156,12 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameResource), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(
+            name: Text(nameResource),
+            systemImage: systemImage,
+            coloring: coloring,
+            sizing: .textStyle(textStyle)
+        )
     }
 
     /// Creates an icon named by a string read as it is.
@@ -150,7 +178,7 @@ public struct Icon: View {
         coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(name), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: Text(name), systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
     /// Creates an icon named by a `Text`, such as a formatted one.
@@ -161,19 +189,23 @@ public struct Icon: View {
     ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     public init(_ name: Text, systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: name, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
+        self.init(name: name, systemImage: systemImage, coloring: coloring, sizing: .textStyle(textStyle))
     }
 
-    private init(name: Text?, systemImage: String, coloring: Coloring, textStyle: Font.TextStyle?) {
-        self.init(name: name, glyph: .symbol(systemImage), coloring: coloring, textStyle: textStyle)
+    private init(name: Text?, systemImage: String, coloring: Coloring, sizing: Sizing) {
+        self.init(name: name, glyph: .symbol(systemImage), coloring: coloring, sizing: sizing)
     }
 
     /// Creates an icon that draws `glyph`: the kit's own marks use it for a symbol drawn twice.
     init(name: Text?, glyph: Glyph, coloring: Coloring, textStyle: Font.TextStyle?) {
+        self.init(name: name, glyph: glyph, coloring: coloring, sizing: .textStyle(textStyle))
+    }
+
+    private init(name: Text?, glyph: Glyph, coloring: Coloring, sizing: Sizing) {
         self.glyph = glyph
         self.name = name
         self.coloring = coloring
-        self.textStyle = textStyle
+        self.sizing = sizing
     }
 
     /// This icon's glyph on a filled `shape`: in a tone's fill with the tone's content colour, which reads on it, so
@@ -215,15 +247,23 @@ public struct Icon: View {
         name == nil
     }
 
-    /// What VoiceOver reads: the icon's name, or nothing for a decorative one.
-    var reading: AccessibilityReading {
-        name.map { AccessibilityReading(label: .given($0), traits: .isImage) } ?? .hidden
+    /// What VoiceOver hears of the icon: its name, as an image, or nothing for an icon without one, which is
+    /// decoration.
+    var accessibility: ViewAccessibility {
+        name.map { .reading(.given($0), traits: .isImage) } ?? .hidden
     }
 
     /// The text style the icon is sized to: its own; a filled icon's is body when it has none, so its glyph and its
-    /// shape are sized alike; nil for an icon that takes the font around it.
+    /// shape are sized alike; nil for an icon that takes the font around it or fits its frame.
     var sizingTextStyle: Font.TextStyle? {
-        filling == nil ? textStyle : textStyle ?? IconMetrics.filledTextStyle
+        let textStyle: Font.TextStyle? = if case .textStyle(let textStyle) = sizing { textStyle } else { nil }
+        return filling == nil ? textStyle : textStyle ?? IconMetrics.filledTextStyle
+    }
+
+    /// Whether the glyph fits the frame it's given: an icon sized to fit that isn't filled, as a filled one is sized
+    /// to its text style, glyph and shape alike.
+    var fitsFrame: Bool {
+        sizing == .fitted && filling == nil
     }
 
     /// The icon.
@@ -233,116 +273,12 @@ public struct Icon: View {
             glyph: glyph,
             style: IconStyle(coloring: coloring, fill: filling?.fill, in: theme),
             textStyle: textStyle,
-            shape: filling.map { IconMetrics.shape($0.shape, corners: theme.corners) }
+            shape: filling.map { IconMetrics.shape($0.shape, corners: theme.corners) },
+            fitsFrame: fitsFrame
         )
         .font(textStyle.map(theme.typography.font) ?? surroundingFont)
         .dynamicTypeSize(filling == nil ? IconMetrics.anyTextSize : IconMetrics.filledTextSizes)
-        .accessibilityReading(reading)
-    }
-}
-
-/// An icon's sizes and shapes.
-enum IconMetrics {
-    /// A filled icon's side, as a multiple of its text style's size: the glyph with a margin around it.
-    static let filledSideToTextSize: CGFloat = 1.7
-    /// How far a filled icon's shape grows with the text: up to twice its size, as icon buttons do; its glyph stops
-    /// with it at ``filledTextSizes``.
-    static let filledGrowth = DynamicTypeGrowth.twice
-    /// How far apart a doubled glyph's two copies sit, as a share of one copy's width: they overlap by the rest.
-    static let doubledOffset: CGFloat = 0.42
-    /// The text style a filled icon without one is sized to, glyph and shape alike.
-    static let filledTextStyle = Font.TextStyle.body
-    /// The text sizes a filled icon follows: up to the second accessibility size, about twice its default size, so
-    /// a row of them stays beside its text.
-    static let filledTextSizes: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility2
-    /// Every text size: an icon that isn't filled grows with its text.
-    static let anyTextSize: ClosedRange<DynamicTypeSize> = .xSmall ... .accessibility5
-
-    /// The side of a filled icon sized to `textStyle` while text is drawn at `textScale` times its default size, in
-    /// whole points: grown with larger text, up to twice, and kept for smaller text.
-    static func filledSide(textStyle: Font.TextStyle, textScale: CGFloat) -> CGFloat {
-        filledGrowth.scaled(Typography.pointSize(of: textStyle) * filledSideToTextSize, textScale: textScale)
-    }
-
-    /// The shape a filled icon's glyph sits on: a circle, or a square with the theme's small corners.
-    static func shape(_ shape: Icon.FillShape, corners: Theme.Corners) -> SurfaceShape {
-        switch shape {
-        case .circle: .circle
-        case .roundedSquare: .roundedRectangle(radius: corners.small)
-        }
-    }
-}
-
-/// An icon's glyph, in its colour, on its filled shape when it has one. A symbol drawn once is one image; one drawn
-/// twice adds its second copy beside the first, in a layout that keeps the first copy's identity, so a change of
-/// status between the two moves no more than the second copy.
-private struct IconFace: View {
-    let glyph: Icon.Glyph
-    let style: IconStyle<Color>
-    let shape: SurfaceShape?
-
-    @ScaledMetric private var textScale: CGFloat
-    private let textStyle: Font.TextStyle
-
-    init(glyph: Icon.Glyph, style: IconStyle<Color>, textStyle: Font.TextStyle?, shape: SurfaceShape?) {
-        self.glyph = glyph
-        self.style = style
-        self.shape = shape
-        self.textStyle = textStyle ?? IconMetrics.filledTextStyle
-        _textScale = ScaledMetric(wrappedValue: 100, relativeTo: textStyle ?? IconMetrics.filledTextStyle)
-    }
-
-    var body: some View {
-        let side = shape.map { _ in IconMetrics.filledSide(textStyle: textStyle, textScale: textScale / 100) }
-        let layout = glyph.isDoubled
-            ? AnyLayout(OverlappedPair(offset: IconMetrics.doubledOffset))
-            : AnyLayout(ZStackLayout())
-        layout {
-            Image(systemName: glyph.systemImage)
-            if glyph.isDoubled {
-                Image(systemName: glyph.systemImage)
-            }
-        }
-        .foregroundStyle(style.glyph.map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
-        .frame(width: side, height: side)
-        .background {
-            if let shape, let fill = style.fill {
-                shape.fill(fill)
-            }
-        }
-    }
-}
-
-/// Two copies of a view, the second placed `offset` of a copy's width after the first, so they overlap by the rest.
-/// Its vertical guides, text baselines included, are the first copy's, so a doubled icon lines up with the text
-/// beside it as a single one does.
-private struct OverlappedPair: Layout {
-    let offset: CGFloat
-
-    func explicitAlignment(
-        of guide: VerticalAlignment,
-        in bounds: CGRect,
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) -> CGFloat? {
-        guard let first = subviews.first else { return nil }
-        return bounds.minY + first.dimensions(in: ProposedViewSize(first.sizeThatFits(.unspecified)))[guide]
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let first = subviews.first else { return .zero }
-        let size = first.sizeThatFits(.unspecified)
-        return CGSize(width: size.width * (1 + offset), height: size.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let first = subviews.first else { return }
-        let size = first.sizeThatFits(.unspecified)
-        for (index, subview) in subviews.enumerated() {
-            let origin = CGPoint(x: bounds.minX + CGFloat(index) * size.width * offset, y: bounds.minY)
-            subview.place(at: origin, proposal: ProposedViewSize(size))
-        }
+        .viewAccessibility(accessibility)
     }
 }
 

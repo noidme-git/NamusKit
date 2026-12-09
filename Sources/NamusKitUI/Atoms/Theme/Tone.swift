@@ -1,7 +1,7 @@
 /// What a colour means: the brand's accent, or a status.
 ///
-/// Components take a tone to colour themselves: a ``PrimaryButtonStyle`` filled with the accent, a ``Banner`` on a
-/// warning's surface, a ``Badge`` in danger's fill.
+/// Components take a tone to colour themselves: a ``PrimaryButtonStyle`` filled with the accent, a
+/// ``SecondaryButtonStyle`` on a warning's surface, a ``Badge`` in danger's fill.
 public enum Tone: Sendable, Hashable, CaseIterable {
     /// The brand's own colour: the main actions, selection, links.
     case accent

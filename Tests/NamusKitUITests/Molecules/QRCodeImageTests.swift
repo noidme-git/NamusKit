@@ -145,10 +145,10 @@ struct QRCodeImageTests {
     @MainActor
     func reading() {
         let label = Text(verbatim: "Your code")
-        let drawn = QRCodeImage.reading(label: label, outcome: nil)
-        #expect(drawn == AccessibilityReading(label: .given(label), traits: .isImage))
-        #expect(QRCodeImage.reading(label: label, outcome: .tooLong).value != nil)
-        #expect(QRCodeImage.reading(label: label, outcome: .failed).value != nil)
+        let drawn = QRCodeImage.accessibility(label: label, outcome: nil)
+        #expect(drawn == .reading(.given(label), traits: .isImage))
+        #expect(QRCodeImage.accessibility(label: label, outcome: .tooLong).englishValue == "Couldn't load")
+        #expect(QRCodeImage.accessibility(label: label, outcome: .failed).englishValue == "Couldn't load")
     }
 }
 

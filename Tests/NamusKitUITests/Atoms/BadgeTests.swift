@@ -68,8 +68,39 @@ struct BadgeTests {
     @Test("VoiceOver reads a symbol badge's name, and skips one without a name, whose row says what it means")
     @MainActor
     func symbolReading() {
-        let named = Badge.symbolReading(name: Text(verbatim: "Mentioned"))
-        #expect(named == AccessibilityReading(label: .given(Text(verbatim: "Mentioned"))))
-        #expect(Badge.symbolReading(name: nil) == .hidden)
+        let named = Badge(Text(verbatim: "Mentioned"), systemImage: "at").accessibility
+        #expect(named == .reading(.given(Text(verbatim: "Mentioned"))))
+        #expect(Badge(systemImage: "at").accessibility == .hidden)
+    }
+}
+
+struct BadgeMetricsTests {
+    @Test("A badge is at least as tall as a line of caption text, so a one-digit count sits in a circle")
+    func minimumSide() {
+        #expect(BadgeMetrics.minimumSide >= Typography.pointSize(of: .caption))
+    }
+}
+
+@MainActor
+struct BadgeAccessibilityTests {
+    @Test("VoiceOver reads a count or words as they show, a count over the maximum as More than, a discount in words")
+    func reading() {
+        #expect(Badge(count: 7).accessibility == ViewAccessibility())
+        #expect(Badge(Text(verbatim: "New")).accessibility == ViewAccessibility())
+        #expect(Badge(count: 1_000).accessibility.englishLabel == "More than 99")
+        #expect(Badge(count: 12, maximum: 9).accessibility.englishLabel == "More than 9")
+        #expect(Badge(discount: Decimal(string: "0.5")).accessibility.englishLabel == "50 percent off")
+    }
+
+    @Test("A badge that shows nothing has nothing for VoiceOver to read")
+    func empty() {
+        #expect(Badge(count: 0).accessibility.isHidden)
+        #expect(Badge(discount: nil).accessibility.isHidden)
+        #expect(Badge(discount: Decimal(string: "0.004")).accessibility.isHidden)
+    }
+
+    @Test("A badge is never a control: it takes no taps of its own")
+    func notAControl() {
+        #expect(!Badge(count: 7).accessibility.isControl)
     }
 }
