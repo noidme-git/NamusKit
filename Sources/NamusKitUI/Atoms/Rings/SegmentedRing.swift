@@ -128,16 +128,15 @@ enum SegmentedRingLook {
         isSeen ? palette.secondaryText : palette.accent.text
     }
 
-    /// How thick an item's arc is: the theme's emphasized edge; with Differentiate Without Color on, thick while it's
-    /// new and a hairline once it's seen, the widest and narrowest edges a theme draws, at least a point apart on any
-    /// screen, where a step thinner could be half a point.
+    /// How thick an item's arc is: the theme's emphasized edge; with Differentiate Without Color on, the widths the
+    /// theme's edges give a mark whose state shows by its width, marked while the item is new.
     static func thickness(
         isSeen: Bool,
         borders: Theme.Borders,
         differentiatesWithoutColor: Bool
     ) -> Theme.BorderWidth {
         guard differentiatesWithoutColor else { return borders.emphasized }
-        return isSeen ? .hairline : .thick
+        return borders.stateWidth(isMarked: !isSeen)
     }
 
     /// The arcs of the items `seen` says, in `palette`, each as thick as `thickness` gives for it.

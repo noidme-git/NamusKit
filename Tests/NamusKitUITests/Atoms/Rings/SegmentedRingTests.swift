@@ -54,8 +54,9 @@ struct SegmentedRingTests {
         }
     }
 
+    /// The ring picked thick and hairline itself, past the theme's edges.
     @Test(
-        "Arcs are the theme's emphasized edge; with Differentiate Without Color, new ones thick and seen a hairline",
+        "Arcs are the theme's emphasized edge; with Differentiate Without Color, the theme's widths for a marked state",
         arguments: Theme.Family.allCases
     )
     func thickness(family: Theme.Family) {
@@ -66,9 +67,20 @@ struct SegmentedRingTests {
         #expect(SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: false)
             == emphasized)
         #expect(SegmentedRingLook.thickness(isSeen: false, borders: borders, differentiatesWithoutColor: true)
-            == .thick)
+            == borders.stateWidth(isMarked: true))
         #expect(SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: true)
-            == .hairline)
+            == borders.stateWidth(isMarked: false))
+    }
+
+    @Test(
+        "A theme marks a state by width with its emphasized edge, at least thick, against a hairline",
+        arguments: [Theme.BorderWidth.thin, .thick]
+    )
+    func stateWidths(emphasized: Theme.BorderWidth) {
+        var borders = Theme.Borders.standard
+        borders.emphasized = emphasized
+        #expect(borders.stateWidth(isMarked: true) == max(emphasized, .thick))
+        #expect(borders.stateWidth(isMarked: false) == .hairline)
     }
 
     /// A step thinner was half a point to a point at 3x, too slight a cue to tell seen from new without colour.
