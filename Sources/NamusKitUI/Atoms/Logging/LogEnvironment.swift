@@ -15,7 +15,7 @@ extension View {
     /// }
     /// ```
     ///
-    /// Each view writes on a copy of `log` under a category of its own, such as "ui.banner", at the levels ``Log``
+    /// Each view writes on a copy of `log` under a category of its own, such as "ui.banner", at the levels `Log`
     /// describes, and never writes the words, symbols or other text the app gave it. Apply the modifier again where a
     /// part of the app writes to another log, such as one with a lower minimum level. See <doc:Logging>.
     public func log(_ log: Log) -> some View {
@@ -39,7 +39,7 @@ private struct LogModifier: ViewModifier {
 
 /// The log a `.log(_:)` hands down, kept behind a reference.
 ///
-/// A ``Log`` holds its clock as a closure, and the environment can't compare closures, so a log handed down as a value
+/// A `Log` holds its clock as a closure, and the environment can't compare closures, so a log handed down as a value
 /// would count as changed at every update above a view and draw again every view that reads it. The environment
 /// compares a reference by its identity instead, and this one stays the same for the life of its modifier.
 @MainActor
@@ -58,7 +58,7 @@ extension EnvironmentValues {
     @Entry var logReference: LogReference?
 }
 
-/// The log the kit's views and modifiers write to: the one `.log(_:)` handed down, or ``Log/disabled`` where none did.
+/// The log the kit's views and modifiers write to: the one `.log(_:)` handed down, or `Log.disabled` where none did.
 ///
 /// Read it in actions and in `onChange`, `task`, `onAppear` and `onDisappear`, never in `body`, and write through a
 /// component's own events, which give it the component's category:
@@ -75,12 +75,12 @@ struct EnvironmentLog: DynamicProperty {
     /// Reads the log from the environment.
     init() {}
 
-    /// The log handed down, or ``Log/disabled``.
+    /// The log handed down, or `Log.disabled`.
     @MainActor var wrappedValue: Log {
         Self.log(from: reference)
     }
 
-    /// The log `reference` holds, or ``Log/disabled`` without one.
+    /// The log `reference` holds, or `Log.disabled` without one.
     @MainActor static func log(from reference: LogReference?) -> Log {
         reference?.log ?? .disabled
     }
