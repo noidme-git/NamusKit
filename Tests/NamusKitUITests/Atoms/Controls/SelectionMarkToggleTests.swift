@@ -18,6 +18,14 @@ struct SelectionMarkToggleTests {
         #expect(whileOn.hitSide >= HitArea.minimumSize)
     }
 
+    @Test("The mark sits beside the label, and above it at the accessibility text sizes, as side-by-side parts stack",
+          arguments: DynamicTypeSize.allCases)
+    func stacksAtAccessibilitySizes(size: DynamicTypeSize) {
+        let theme = ResolvedTheme(theme: .glass, settings: AccessibilityPreferences(dynamicTypeSize: size))
+        #expect(SelectionMarkToggleLook.stacksMark(in: theme) == size.isAccessibilitySize, "\(size)")
+        #expect(SelectionMarkToggleLook.stacksMark(in: theme) == (size >= .accessibility1))
+    }
+
     @Test("The label is the primary text colour, and the kit's disabled colour while disabled")
     func labelColour() {
         let palette = Theme.glass.palette(for: .light)

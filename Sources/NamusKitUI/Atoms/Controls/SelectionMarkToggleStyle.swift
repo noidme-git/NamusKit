@@ -30,6 +30,9 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.selection-mark-toggle": each tap at info, and each change of its value, by a person
 /// or by the app, at debug. Never its label.
+///
+/// - Made of: a ``SelectionMark`` of the checkbox kind beside the toggle's label, in a button over the whole row.
+/// - Used by: an app's consent rows, one purpose each, agreeing to terms, and "select all" over a list.
 public struct SelectionMarkToggleStyle: ToggleStyle {
     /// Creates the style.
     public init() {}
@@ -58,7 +61,7 @@ struct SelectionMarkToggle: View {
     var body: some View {
         let isOn = configuration.isOn
         let element = SelectionMarkToggleLook.element(isOn: isOn)
-        let layout = theme.stacksContent
+        let layout = SelectionMarkToggleLook.stacksMark(in: theme)
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xSmall))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small))
         Button {
@@ -85,6 +88,12 @@ struct SelectionMarkToggle: View {
 
 /// What a checkbox toggle draws besides its mark, and what assistive technologies get from it.
 enum SelectionMarkToggleLook {
+    /// Whether the mark sits above the label rather than beside it: at accessibility text sizes, where side-by-side
+    /// parts stack, as the system's own toggles do.
+    static func stacksMark(in theme: ResolvedTheme) -> Bool {
+        theme.stacksContent
+    }
+
     /// The colour of the label: the palette's primary text colour, or the kit's disabled colour while disabled, both
     /// of which read on every surface.
     static func labelColor<Value>(isEnabled: Bool, in palette: Palette<Value>) -> Value {
