@@ -32,13 +32,15 @@ public enum RunPosition: Sendable, Hashable, CaseIterable {
         }
     }
 
-    /// Whether the item before it is in the same run: for ``middle`` and ``last``.
-    public var continuesPrevious: Bool {
+    /// Whether the item before it is in the same run: for ``middle`` and ``last``. The kit's views read it to join the
+    /// item's bubble to the one before.
+    var continuesPrevious: Bool {
         self == .middle || self == .last
     }
 
-    /// Whether the item after it is in the same run: for ``first`` and ``middle``.
-    public var continuesNext: Bool {
+    /// Whether the item after it is in the same run: for ``first`` and ``middle``. The kit's views read it to join the
+    /// item's bubble to the one after.
+    var continuesNext: Bool {
         self == .first || self == .middle
     }
 }
