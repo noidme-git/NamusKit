@@ -111,7 +111,9 @@ ListRow(Text(lastSeen, style: .relative))                      // formatted
 The kit's own few words, such as the name of a banner's close button, a badge's count above its maximum, a stock
 status or a price of zero, are in its String Catalog, in English, Hindi, Tamil and Telugu. So are a verification
 badge's words for the kit's kinds, such as "Photo verified", and its hint, "Shows what was checked", and what
-VoiceOver hears of placeholders: "Loading", "Couldn't load" and "Hidden". To add a language, add it to every word in
+VoiceOver hears of placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progress ring that can't
+say how far it's gone, "In progress", and the actions offered in place of gestures: "Move to top left" and the other
+corners, and "Confirm". To add a language, add it to every word in
 `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that every word has the same languages.
 
 ### Keeping views still
@@ -223,6 +225,7 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 ### Controls
 
 - ``SymbolToggleStyle``
+- ``SelectionMarkToggleStyle``
 - ``Swatch``
 - ``SliderThumb``
 - ``SliderTrack``
@@ -232,6 +235,19 @@ theme once (a `static let` or `@State`), not in a view's `body`. Views read it t
 
 - ``CapacityGaugeStyle``
 - ``RingGaugeStyle``
+
+### Rings
+
+- ``RingProgressViewStyle``
+- ``SegmentedRing``
+
+### Gestures
+
+- ``SwiftUI/View/edgeSwipeAction(edge:systemImage:label:perform:)``
+- ``SwiftUI/View/selectableRow(isSelecting:isSelected:)``
+- ``SwiftUI/View/snapsToCorners(allowed:corner:)``
+- ``ScreenCorner``
+- ``SwiftUI/View/holdAction(duration:progress:label:perform:)``
 
 ### Layout and overlays
 

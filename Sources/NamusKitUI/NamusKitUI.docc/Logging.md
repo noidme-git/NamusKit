@@ -55,6 +55,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.swatch` | ``Swatch`` | for a pattern, `imageLoaded`, `imageLoadFailed` with the error's summary, or `imageLoaderMissing`; never the image's reference |
+| `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
@@ -62,7 +63,10 @@ roles, the views that format a price, a count, a time or a stock status, the mar
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls' parts and layouts
 (`legibilityScrim(edge:)`, ``FlowStack``, ``SliderThumb``, ``SliderTrack``, ``CapacityGaugeStyle``,
-``RingGaugeStyle`` and ``DigitBox``). The app, or the view that owns the action, writes the change. None of them
+``RingGaugeStyle`` and ``DigitBox``), the rings (``RingProgressViewStyle`` and ``SegmentedRing``) and the gesture
+modifiers (`edgeSwipeAction(edge:systemImage:label:perform:)`, `selectableRow(isSelecting:isSelected:)`,
+`snapsToCorners(allowed:corner:)` and `holdAction(duration:progress:label:perform:)`), which run the app's action or
+change the binding it gives. The app, or the view that owns the action, writes the change. None of them
 writes an amount of money, and ``MatchHighlightText`` never writes a suggestion or what was typed.
 
 ### Levels

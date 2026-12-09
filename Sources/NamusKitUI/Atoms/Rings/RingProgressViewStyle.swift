@@ -28,6 +28,9 @@ import SwiftUI
 /// often, and reads it again when people ask. It doesn't read the current value's label. It writes nothing to the
 /// log; the task's owner writes its progress.
 ///
+/// Its ring is drawn as every ring in the kit is. It shows a transfer's progress on a photo or a file, and how long is
+/// left of a hold, beside `holdAction(duration:progress:label:perform:)`.
+///
 /// Use it for a task's progress. For a value that isn't a task, such as how complete a profile is, use a gauge with
 /// ``RingGaugeStyle``; for several items, such as updates seen and not, ``SegmentedRing``.
 public struct RingProgressViewStyle: ProgressViewStyle {

@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// Lets people swipe this view sideways, away from `edge`, past a threshold to act, such as replying to a message:
-    /// the view follows the finger, uncovering `systemImage` at `edge`, and acts when it's let go past the threshold.
+    /// the view follows the finger, uncovering `systemImage`, drawn as an ``Icon``, at `edge`, and acts when it's let
+    /// go past the threshold.
     ///
     /// The drag starts only when the finger moves more sideways than up or down, so a list or a scroll view around the
     /// view keeps every vertical scroll; a drag the other way does nothing. Past the threshold the symbol turns from
