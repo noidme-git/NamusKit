@@ -34,6 +34,11 @@ struct ControlSampleView: View {
     private static let navy = Color(red: 0.11, green: 0.2, blue: 0.45)
     private static let olive = Color(red: 0.42, green: 0.45, blue: 0.2)
     private static let rust = Color(red: 0.6, green: 0.24, blue: 0.12)
+    private static let pattern = LinearGradient(
+        colors: [navy, olive, rust],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
 
     var body: some View {
         switch sample {
@@ -93,22 +98,22 @@ struct ControlSampleView: View {
                 .frame(width: Self.rowWidth)
         case .swatch:
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.color(Self.navy), isSelected: true)
-                Swatch(.color(.white))
-                Swatch(.color(Self.olive), isAvailable: false)
-                Swatch(.color(Self.rust))
+                Swatch(Self.navy, isSelected: true)
+                Swatch(.white)
+                Swatch(Self.olive, isAvailable: false)
+                Swatch(Self.rust)
             }
         case .swatchDisabled:
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.color(Self.navy), isSelected: true)
-                Swatch(.color(Self.olive), isAvailable: false)
+                Swatch(Self.navy, isSelected: true)
+                Swatch(Self.olive, isAvailable: false)
             }
             .disabled(true)
         case .swatchPattern:
-            // No loader is given, so the pattern shows the palette's fill.
+            // A gradient stands in for a pattern's image, loaded before the swatch is drawn.
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.image(ImageReference(id: "herringbone")), isSelected: true)
-                Swatch(.image(ImageReference(id: "paisley")), isAvailable: false)
+                Swatch(isSelected: true) { Self.pattern }
+                Swatch(isAvailable: false) { Self.pattern }
             }
         case .symbolToggle:
             HStack(spacing: theme.spacing.medium) {

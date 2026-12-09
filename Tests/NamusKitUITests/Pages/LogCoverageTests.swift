@@ -92,7 +92,6 @@ struct LogCoverageTests {
         case .verificationBadge: driveVerificationBadge(log)
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
-        case .swatch: driveSwatch(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -259,6 +258,7 @@ extension LogCoverageTests {
         case flowStack
         case sliderThumb
         case sliderTrack
+        case swatch
         case capacityGauge
         case ringGauge
         case digitBox
@@ -333,6 +333,9 @@ extension LogCoverageTests {
                 "SliderThumb only draws the knob; the slider that handles the drag writes what people do."
             case .sliderTrack:
                 "SliderTrack only draws the share it's given; the slider or gauge around it writes the change."
+            case .swatch:
+                "Swatch only draws the colour or face it's given; the picker around it writes the choice, and the view "
+                    + "that loads a pattern's image writes its loads."
             case .capacityGauge:
                 "CapacityGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
             case .ringGauge:

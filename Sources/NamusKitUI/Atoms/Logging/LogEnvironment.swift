@@ -120,8 +120,6 @@ enum LoggingComponent: String, CaseIterable, Sendable {
     case concealed
     /// ``SymbolToggleStyle``: a symbol turned on or off.
     case symbolToggle = "symbol-toggle"
-    /// ``Swatch``: a pattern's image loaded, failed, or with no loader to load it.
-    case swatch
 
     /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
     var category: String {

@@ -18,7 +18,7 @@ extension LogCoverageTests {
         case .sliderTrack, .slider:
             .silent(.sliderTrack)
         case .swatch, .swatchDisabled, .swatchPattern:
-            .writes(.swatch)
+            .silent(.swatch)
         case .symbolToggle, .symbolToggleDisabled:
             .writes(.symbolToggle)
         case .capacityGauge:
@@ -64,27 +64,5 @@ extension LogCoverageTests {
             Written(.debug, "changed isOn=false"),
             Written(.info, "toggled isOn=true")
         ]
-    }
-
-    static func driveSwatch(_ log: Log) -> [Written] {
-        // Drawing a colour writes nothing; a pattern's load ends through the seam its task calls.
-        _ = Stage(Swatch(.color(.blue), isSelected: true, isAvailable: false).log(log))
-        let events = SwatchEvents(log: log)
-        _ = events.finished(.loaded(Image(systemName: "photo")))
-        _ = events.finished(.failed(UnavailableImage()))
-        _ = events.finished(.cancelled)
-        _ = events.finished(.noLoader)
-        return [
-            Written(.debug, "imageLoaded"),
-            Written(.warning, "imageLoadFailed error=unavailable"),
-            Written(.notice, "imageLoaderMissing")
-        ]
-    }
-
-    /// A loader's failure whose summary is one word, as an entry's field is.
-    private struct UnavailableImage: LoggableError {
-        var logDescription: String {
-            "unavailable"
-        }
     }
 }
