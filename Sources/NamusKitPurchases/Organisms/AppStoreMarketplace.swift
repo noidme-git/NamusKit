@@ -18,40 +18,6 @@ import StoreKit
 /// through ``Sheets``, or leave them out and ``requestRefund(for:)`` and ``redeemOfferCode()`` fail with
 /// ``PurchaseError/unsupported``.
 public actor AppStoreMarketplace: Marketplace {
-    /// Shows the App Store sheets that need a window, which the app's interface supplies.
-    ///
-    /// Find the window when the sheet is asked for, as it can change while the app runs:
-    ///
-    /// ```swift
-    /// let sheets = AppStoreMarketplace.Sheets(
-    ///     requestRefund: { transactionID in
-    ///         try await Transaction.beginRefundRequest(for: transactionID, in: try activeWindowScene())
-    ///     },
-    ///     redeemOfferCode: {
-    ///         try await AppStore.presentOfferCodeRedeemSheet(in: try activeWindowScene())
-    ///     }
-    /// )
-    /// ```
-    public struct Sheets: Sendable {
-        /// Shows the refund request sheet for the transaction with the given identifier, and returns how it ended.
-        public var requestRefund: (@MainActor @Sendable (UInt64) async throws -> Transaction.RefundRequestStatus)?
-        /// Shows the sheet for redeeming an offer code.
-        public var redeemOfferCode: (@MainActor @Sendable () async throws -> Void)?
-
-        /// Creates the sheets; a sheet left out can't be shown.
-        ///
-        /// - Parameters:
-        ///   - requestRefund: Shows the refund request sheet for a transaction identifier.
-        ///   - redeemOfferCode: Shows the sheet for redeeming an offer code.
-        public init(
-            requestRefund: (@MainActor @Sendable (UInt64) async throws -> Transaction.RefundRequestStatus)? = nil,
-            redeemOfferCode: (@MainActor @Sendable () async throws -> Void)? = nil
-        ) {
-            self.requestRefund = requestRefund
-            self.redeemOfferCode = redeemOfferCode
-        }
-    }
-
     private let sheets: Sheets
     private let log: Log
     /// Products loaded so far, by identifier, to buy without loading them again, and the storefront they were loaded
@@ -184,15 +150,20 @@ public actor AppStoreMarketplace: Marketplace {
     /// non-renewing subscription.
     ///
     /// StoreKit's current entitlements hold only the latest transaction of each non-renewing subscription, so the
-    /// earlier ones, which may still run, are read from the transaction history.
+    /// earlier ones, which may still run, are read from that product's transaction history.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         var entitlements: [Verification<Purchase>] = []
         for await entitlement in Transaction.currentEntitlements {
             entitlements.append(verification(of: entitlement))
         }
+        let nonRenewingProductIDs = Set(entitlements.map(\.unsafeValue).filter { purchase in
+            purchase.productKind == .nonRenewingSubscription
+        }.map(\.productID))
         var nonRenewing: [Verification<Purchase>] = []
-        for await transaction in Transaction.all where transaction.unsafePayloadValue.productType == .nonRenewable {
-            nonRenewing.append(verification(of: transaction))
+        for productID in nonRenewingProductIDs.sorted() {
+            for await transaction in Transaction.all(for: productID) {
+                nonRenewing.append(verification(of: transaction))
+            }
         }
         let merged = entitlements.mergingNonRenewingPurchases(from: nonRenewing)
         log.debug("""
