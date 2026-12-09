@@ -11,10 +11,10 @@ The kit has no views of its own. An app's settings screens are SwiftUI views mad
 - A ``Setting`` is one row: a switch, a choice, a number, text, a link, an action or a value to read, with a key, a
   default and the rules its values follow.
 - A ``SettingsSection`` groups settings under a title and a footer, in an order.
-- A ``SettingsRegistry`` collects every contributor's sections, keeps them in order, searches them, and decides
-  which settings show while another is on.
-- A ``SettingsModel`` keeps the person's values in a `KeyValueStore`, checks and saves each change, resets, exports
-  and imports, runs actions, and streams every change.
+- A ``SettingsRegistry`` collects every contributor's sections, keeps them in order, and leaves out settings made
+  wrongly or under a key that's taken.
+- A ``SettingsModel`` keeps the person's values in a `KeyValueStore`, checks and saves each change, searches, shows
+  each setting only while its condition holds, resets, exports and imports, runs actions, and streams every change.
 
 ### Getting started
 
@@ -65,7 +65,14 @@ List(settings.sections) { section in
 .searchable(text: $settings.searchText)
 ```
 
-A kit follows its own settings with ``SettingsModel/changes()``, from any thread.
+A kit follows its own settings with ``SettingsModel/updates()``, from any thread. When a value is refused, a screen
+shows the error's ``SettingsError/message`` beside the setting.
+
+### What's stored
+
+The store holds only what the person changed away from a setting's default: setting a value back to its default, or
+importing it, removes the stored one. So a default the app changes in a later version reaches everyone who never
+changed that setting, and an export carries only the person's own changes.
 
 ### Private settings
 
@@ -76,8 +83,8 @@ contacts are. It's stored like any other, but ``SettingsModel/exportValues()`` l
 ### Logging
 
 The registry writes under "settings-ui.registry" and the model under "settings-ui": setting keys and section IDs,
-which name settings, and counts; a switch's state, a number or an option ID for settings that aren't private; never
-text, a title, a search or a private value.
+which name settings, and counts; a switch's state for settings that aren't private, and an option ID only redacted;
+never a number, text, a title, a search or a private value.
 
 ## Topics
 

@@ -6,27 +6,39 @@ import Observation
 /// each setting depends on, with the person's values kept in a `KeyValueStore`.
 ///
 /// - **Values.** Read a setting with ``value(for:)`` or ``isOn(_:)``, and change it with ``set(_:for:)``, which checks
-///   the value against the setting (its kind, range, options or length) and saves it at once. Values are read from the
-///   store when the model is made and again with ``load()``; a stored value that no longer fits its setting, such as
-///   an option a newer version dropped, gives way to the default.
+///   the value against the setting (its kind, range, options or length) and saves it at once. The store holds only
+///   what the person changed away from the default, so a default the app changes in a later version reaches everyone
+///   who never changed the setting. Values are read from the store when the model is made and again with ``load()``;
+///   a stored value that no longer fits its setting, such as an option a newer version dropped, gives way to the
+///   default.
 /// - **What's shown.** ``sections`` hold the settings that match ``searchText`` and whose
 ///   ``Setting/shownWhen`` condition holds, leaving out sections with none.
 /// - **Reset, export and import.** ``reset()`` puts every setting back to its default; ``exportValues()`` and
-///   ``importValues(from:)`` carry the settings that aren't private to another device or a backup.
+///   ``importValues(from:)`` carry what the person changed in the settings that aren't private to another device or
+///   a backup.
 /// - **Actions.** ``perform(_:)`` runs an action setting, once at a time, and ``runningActions`` says which are
 ///   running.
-/// - **Changes.** The model is `@Observable` for SwiftUI, and ``changes()`` streams each change to code elsewhere,
+/// - **Updates.** The model is `@Observable` for SwiftUI, and ``updates()`` streams each change to code elsewhere,
 ///   such as a kit that follows one of its own settings.
 ///
 /// ```swift
 /// struct SettingsScreen: View {
 ///     @State private var settings: SettingsModel
 ///
+///     init(settings: SettingsModel) {
+///         _settings = State(initialValue: settings)
+///     }
+///
 ///     var body: some View {
 ///         List(settings.sections) { section in
 ///             Section(section.title) {
 ///                 ForEach(section.settings) { setting in
-///                     SettingRow(setting: setting, settings: settings)
+///                     if case .toggle = setting.kind {
+///                         Toggle(setting.title, isOn: Binding(
+///                             get: { settings.isOn(setting.key) },
+///                             set: { try? settings.set(.bool($0), for: setting.key) }
+///                         ))
+///                     }
 ///                 }
 ///             }
 ///         }
@@ -35,8 +47,8 @@ import Observation
 /// }
 /// ```
 ///
-/// The model logs under "settings-ui": every change as a notice with the setting's key, with its value only when the
-/// value is a switch, a number or an option and the setting isn't private; never text, a title or what was searched
+/// The model logs under "settings-ui": every change as a notice with the setting's key, with a switch's state when the
+/// setting isn't private, and a choice's option ID only redacted; never a number, text, a title or what was searched
 /// for.
 @MainActor
 @Observable
@@ -58,11 +70,20 @@ public final class SettingsModel {
     /// Every setting's value, by key, defaults included.
     private(set) var values: [SettingKey: SettingValue] = [:]
 
+    /// The keys whose value the store holds: those the person changed away from the default.
+    @ObservationIgnored private(set) var storedKeys: Set<SettingKey> = []
+
+    /// The run of each action running now, for a second call to wait on.
+    @ObservationIgnored var actionRuns: [SettingKey: Task<Void, any Error>] = [:]
+
+    /// The words of every section and setting, folded on the first search.
+    @ObservationIgnored private var searchIndex: SearchIndex?
+
     // MARK: Dependencies
 
     let registry: SettingsRegistry
     @ObservationIgnored let store: any KeyValueStore
-    @ObservationIgnored let keyPrefix: String
+    @ObservationIgnored let namespace: String
     @ObservationIgnored let locale: Locale
     @ObservationIgnored let log: Log
     @ObservationIgnored let broadcast: ChangeBroadcast
@@ -72,14 +93,15 @@ public final class SettingsModel {
     /// - Parameters:
     ///   - registry: The sections to show, with their settings.
     ///   - store: Where the values are kept, such as NamusKitCore's `UserDefaultsKeyValueStore`.
-    ///   - keyPrefix: What goes before each setting's key in the store, so settings never meet the app's other values;
-    ///     `"settings."` by default.
+    ///   - namespace: The start of every key the model writes into the store, followed by a dot and the setting's key,
+    ///     so settings never meet the app's other values: `"settings.privacy.read-receipts"`. `"settings"` by
+    ///     default.
     ///   - locale: The language titles and keywords are searched in; the person's by default.
     ///   - log: Where the model writes what it does, under "settings-ui"; nothing by default.
     public init(
         registry: SettingsRegistry,
         store: any KeyValueStore,
-        keyPrefix: String = "settings.",
+        namespace: String = "settings",
         locale: Locale = .current,
         log: Log = .disabled
     ) {
@@ -87,18 +109,19 @@ public final class SettingsModel {
         log.category = "settings-ui"
         self.registry = registry
         self.store = store
-        self.keyPrefix = keyPrefix
+        self.namespace = namespace
         self.locale = locale
         self.log = log
         broadcast = ChangeBroadcast(log: log)
         for (key, problem) in registry.conditionProblems {
-            log.warning("\(public: key) is never shown: \(public: problem)")
+            log.warning("The condition of \(public: key) doesn't work: \(public: problem)")
         }
-        let (values, storedCount) = readStore()
+        let (values, storedKeys) = readStore()
         self.values = values
+        self.storedKeys = storedKeys
         log.info("""
-            Loaded \(values.count) settings in \(registry.sections.count) sections, \(storedCount) of them set by the \
-            person
+            Loaded \(values.count) settings in \(registry.sections.count) sections, \(storedKeys.count) of them set by \
+            the person
             """)
         sections = shownSections()
     }
@@ -130,7 +153,8 @@ public final class SettingsModel {
     /// Changes the setting under `key` to `value`, and saves it.
     ///
     /// The value is checked against the setting first, and kept as the setting keeps it: a number rounded to its step,
-    /// text on one line. A value the setting already holds changes nothing.
+    /// text on one line. A value the setting already holds changes nothing, and the setting's default removes the
+    /// person's value from the store.
     ///
     /// - Throws: ``SettingsError`` when no section has a setting under `key`, it holds no value, or the value doesn't
     ///   fit it. Nothing changes then.
@@ -147,19 +171,22 @@ public final class SettingsModel {
             log.debug("\(public: key) already holds that value; nothing saved")
             return
         }
-        save(checked, for: key)
+        save(checked, for: setting)
         commit([SettingChange(key: key, value: checked, cause: .set)])
     }
 
     /// Reads every value from the store again, for when something else changed it, such as an extension sharing the
     /// store. Each value that differs is a change.
     public func load() {
-        let (stored, storedCount) = readStore()
+        let (stored, storedKeys) = readStore()
+        self.storedKeys = storedKeys
         let changes = stored.keys.sorted().compactMap { key -> SettingChange? in
             guard let value = stored[key], values[key] != value else { return nil }
             return SettingChange(key: key, value: value, cause: .load)
         }
-        log.info("Read \(stored.count) settings again, \(storedCount) set by the person; \(changes.count) changed")
+        log.info("""
+            Read \(stored.count) settings again, \(storedKeys.count) set by the person; \(changes.count) changed
+            """)
         commit(changes)
     }
 
@@ -181,18 +208,18 @@ public final class SettingsModel {
         commit([resetChange(for: setting)].compactMap(\.self))
     }
 
-    // MARK: Changes
+    // MARK: Updates
 
     /// A stream of every change from now on, in order, until whoever follows it stops or the model goes away.
     ///
     /// Each call makes a stream of its own, so several parts of an app can follow the settings at once.
     ///
     /// ```swift
-    /// for await change in settings.changes() where change.key == "privacy.read-receipts" {
+    /// for await change in settings.updates() where change.key == "privacy.read-receipts" {
     ///     receipts.isEnabled = change.value.boolValue ?? true
     /// }
     /// ```
-    public nonisolated func changes() -> AsyncStream<SettingChange> {
+    public nonisolated func updates() -> AsyncStream<SettingChange> {
         broadcast.stream()
     }
 
@@ -213,16 +240,31 @@ public final class SettingsModel {
 
     /// Where the setting under `key` is kept in the store.
     func storeKey(for key: SettingKey) -> String {
-        keyPrefix + key.rawValue
+        namespace + "." + key.rawValue
     }
 
-    /// Saves a checked value.
-    func save(_ value: SettingValue, for key: SettingKey) {
+    /// Saves a value checked against `setting`; its default removes the stored value instead, so the store holds only
+    /// what the person changed.
+    func save(_ value: SettingValue, for setting: Setting) {
+        let key = setting.key
+        guard value != setting.defaultValue else {
+            removeStoredValue(of: setting)
+            return
+        }
         do {
             store.save(try JSONEncoder().encode(value), to: storeKey(for: key))
+            storedKeys.insert(key)
         } catch {
             // A checked value is a finite number, a Boolean or text, which always encode.
             log.error("Couldn't save \(public: key): \(error)")
+        }
+    }
+
+    /// Removes the stored value of `setting`, if any.
+    private func removeStoredValue(of setting: Setting) {
+        store.remove(storeKey(for: setting.key))
+        if storedKeys.remove(setting.key) != nil {
+            log.debug("Removed the stored value of \(public: setting.key): it's back to its default")
         }
     }
 
@@ -244,16 +286,18 @@ public final class SettingsModel {
     /// The change that resetting `setting` makes, after removing its stored value; nil when it already holds its
     /// default.
     private func resetChange(for setting: Setting) -> SettingChange? {
+        // Removed whether or not it's known to be there, so a stored value that no longer fits goes too.
         store.remove(storeKey(for: setting.key))
+        storedKeys.remove(setting.key)
         guard let defaultValue = setting.defaultValue, values[setting.key] != defaultValue else { return nil }
         return SettingChange(key: setting.key, value: defaultValue, cause: .reset)
     }
 
-    /// Every setting's value from the store, or its default where the store has none that fits; and how many came
-    /// from the store.
-    private func readStore() -> (values: [SettingKey: SettingValue], storedCount: Int) {
+    /// Every setting's value from the store, or its default where the store has none that fits; and the keys whose
+    /// value came from the store.
+    private func readStore() -> (values: [SettingKey: SettingValue], storedKeys: Set<SettingKey>) {
         var values: [SettingKey: SettingValue] = [:]
-        var storedCount = 0
+        var storedKeys: Set<SettingKey> = []
         for setting in registry.allSettings {
             guard let defaultValue = setting.defaultValue else { continue }
             values[setting.key] = defaultValue
@@ -264,15 +308,16 @@ public final class SettingsModel {
             }
             do {
                 values[setting.key] = try setting.validated(stored)
-                storedCount += 1
+                storedKeys.insert(setting.key)
             } catch {
                 log.warning("The stored value of \(public: setting.key) doesn't fit it (\(error)); using its default")
             }
         }
-        return (values, storedCount)
+        return (values, storedKeys)
     }
 
-    /// Writes a change: the key always, the value only when it's safe and not private.
+    /// Writes a change: the key always; a switch's state when the setting isn't private, and a choice's option ID only
+    /// redacted; never a number, which can be an amount, a weight or an age, nor text.
     private func logChange(_ change: SettingChange) {
         let cause = change.cause.logName
         guard let setting = registry.setting(for: change.key), !setting.isPrivate else {
@@ -282,11 +327,9 @@ public final class SettingsModel {
         switch (setting.kind, change.value) {
         case (.toggle, .bool(let isOn)):
             log.notice("Turned \(public: change.key) \(public: isOn ? "on" : "off") by \(public: cause)")
-        case (.number, .number(let number)):
-            log.notice("Set \(public: change.key) to \(number) by \(public: cause)")
-        case (.choice(let options, _), .text(let id)) where options.contains(where: { $0.id == id }):
-            // Option IDs are the app's own names for its options, checked to be one of them, never what a person typed.
-            log.notice("Set \(public: change.key) to option \(public: id) by \(public: cause)")
+        case (.choice, .text(let id)):
+            // An app may build option IDs from what identifies an account or a person, so they're only redacted.
+            log.notice("Set \(public: change.key) to option \(redacted: id) by \(public: cause)")
         default:
             log.notice("Changed \(public: change.key) by \(public: cause)")
         }
@@ -304,11 +347,22 @@ public final class SettingsModel {
 
     /// The sections that match the search, each with only the settings shown by their conditions.
     private func shownSections() -> [SettingsSection] {
-        registry.matches(for: searchText, locale: locale).compactMap { section in
+        matchingSections().compactMap { section in
             var shown = section
             shown.settings = section.settings.filter { setting in registry.isShown(setting) { values[$0] } }
             return shown.settings.isEmpty ? nil : shown
         }
+    }
+
+    /// The sections that match the search, through the index, which is folded on the first search.
+    private func matchingSections() -> [SettingsSection] {
+        let words = SearchText.words(of: searchText, locale: locale)
+        guard !words.isEmpty else { return registry.sections }
+        if searchIndex == nil {
+            searchIndex = SearchIndex(sections: registry.sections, locale: locale)
+            log.debug("Folded the words of \(registry.sections.count) sections for search")
+        }
+        return searchIndex?.sections(matching: words) ?? registry.sections
     }
 
     /// How many settings ``sections`` show.

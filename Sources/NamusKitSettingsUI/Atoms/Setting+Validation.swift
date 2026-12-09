@@ -26,7 +26,7 @@ extension Setting {
             guard case .text(let id) = value else { throw .typeMismatch(key) }
             guard options.contains(where: { $0.id == id }) else { throw .unknownOption(key) }
             return value
-        case .number(let range, let step, _):
+        case .number(let range, let step, _, _):
             guard case .number(let number) = value else { throw .typeMismatch(key) }
             return .number(try Self.validated(number, in: range, step: step, key: key))
         case .text(_, let maximumLength, let allowsEmpty):
@@ -44,7 +44,7 @@ extension Setting {
         switch kind {
         case .choice(let options, _):
             if Set(options.map(\.id)).count != options.count { return .duplicateOptions }
-        case .number(let range, let step, _):
+        case .number(let range, let step, _, _):
             if !range.lowerBound.isFinite || !range.upperBound.isFinite { return .invalidRange }
             if let step, !step.isFinite || step <= 0 { return .invalidStep }
         case .text(_, let maximumLength, _):
@@ -72,12 +72,26 @@ extension Setting {
         }
         let snapped = range.lowerBound + steps * step
         // A number already on a step stays exactly as it is, so a default such as 0.3 on steps of 0.1 isn't turned
-        // into 0.30000000000000004; one that's moved is rounded well below the step's own digits for the same reason.
+        // into 0.30000000000000004; one that's moved is rounded well below the digits of its step and of the lower
+        // bound it counts from, for the same reason.
         if abs(snapped - number) <= step * 1e-9 { return number }
-        let digits = min(15.0, max(0, (-log10(step)).rounded(.up)) + 6)
+        let wanted = Double(max(decimalPlaces(of: step), decimalPlaces(of: range.lowerBound)) + 6)
+        // Rounding past the digits a Double holds at this size would move the number instead of tidying it.
+        let held = (log10(9_007_199_254_740_992 / max(abs(snapped), 1))).rounded(.down)
+        let digits = min(wanted, held)
+        guard digits > 0 else { return min(max(snapped, range.lowerBound), range.upperBound) }
         let scale = pow(10, digits)
         let tidy = (snapped * scale).rounded() / scale
         return min(max(tidy, range.lowerBound), range.upperBound)
+    }
+
+    /// How many decimal places `number` is written with, at most 15: 1 for 0.1, 0 for 3, 9 for 0.123456789.
+    private static func decimalPlaces(of number: Double) -> Int {
+        for places in 0..<15 {
+            let scale = pow(10, Double(places))
+            if (number * scale).rounded() / scale == number { return places }
+        }
+        return 15
     }
 
     /// The text on one line, as long as allowed and not empty unless allowed.
@@ -88,7 +102,7 @@ extension Setting {
         key: SettingKey
     ) throws(SettingsError) -> String {
         let line = oneLine(text)
-        if let maximumLength, line.count > maximumLength { throw .tooLong(key) }
+        if let maximumLength, line.count > maximumLength { throw .tooLong(key, maximumLength: maximumLength) }
         if line.isEmpty, !allowsEmpty { throw .empty(key) }
         return line
     }

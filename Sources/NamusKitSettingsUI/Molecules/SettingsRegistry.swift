@@ -1,7 +1,7 @@
 import Foundation
 import NamusKitCore
 
-/// Every settings section the kits and the app contribute, in order, with search and the rules for what's shown.
+/// Every settings section the kits and the app contribute, in order, with the rules for what's shown.
 ///
 /// Build one at start-up from the sections each contributor adds, then give it to a ``SettingsModel``:
 ///
@@ -22,12 +22,12 @@ import NamusKitCore
 /// - **One key, one setting.** Settings are stored by key, so a key is used once in the whole registry: a second
 ///   setting with a key that's taken is left out, and so is one made wrongly, such as with a default outside its own
 ///   range. Each is written to the log as a warning.
-/// - **Search.** ``sections(matching:locale:)`` keeps the settings whose words hold every word searched for.
-/// - **Dependencies.** ``isShown(_:values:)`` says whether a setting's ``Setting/shownWhen`` condition holds, following
-///   chains of them.
+///
+/// A ``SettingsModel`` searches the sections, and shows each setting only while its ``Setting/shownWhen`` condition
+/// holds.
 ///
 /// The registry logs under "settings-ui.registry": section IDs and setting keys, which name settings, and never a
-/// title, a value or what was searched for.
+/// title or a value.
 public struct SettingsRegistry: Sendable {
     /// The sections, as added and checked, in the order they were first added.
     private var added: [SettingsSection] = []
@@ -99,37 +99,6 @@ public struct SettingsRegistry: Sendable {
         sections.flatMap(\.settings)
     }
 
-    // MARK: Search
-
-    /// The sections, each with only the settings that match `query`, leaving out those with none.
-    ///
-    /// The query is split into words, and a setting matches when every word is part of its words: its title, its
-    /// subtitle, its keywords, its options' titles, and its section's title and keywords. Case, accents and the width
-    /// of characters are ignored, in `locale`'s way. A section whose own title and keywords hold every word keeps all
-    /// its settings. An empty query, or one of only spaces, matches everything.
-    ///
-    /// The log gets how many settings matched, never the query.
-    public func sections(matching query: String, locale: Locale = .current) -> [SettingsSection] {
-        let found = matches(for: query, locale: locale)
-        log.debug("Search matched \(found.reduce(0) { $0 + $1.settings.count }) settings in \(found.count) sections")
-        return found
-    }
-
-    /// The sections that match `query`, as ``sections(matching:locale:)`` finds them, without logging.
-    func matches(for query: String, locale: Locale) -> [SettingsSection] {
-        let words = SearchText.words(of: query, locale: locale)
-        guard !words.isEmpty else { return sections }
-        return sections.compactMap { section in
-            let sectionText = SearchText(section: section, locale: locale)
-            if sectionText.holdsAll(words) { return section }
-            var found = section
-            found.settings = section.settings.filter { setting in
-                SearchText(setting: setting, locale: locale, after: sectionText).holdsAll(words)
-            }
-            return found.settings.isEmpty ? nil : found
-        }
-    }
-
     // MARK: Dependencies
 
     /// Whether `setting` is shown, when the settings hold the `values` given.
@@ -137,7 +106,7 @@ public struct SettingsRegistry: Sendable {
     /// A setting with no ``Setting/shownWhen`` condition is always shown. One with a condition is shown while the
     /// setting it names is shown itself and holds what the condition asks for, so hiding a setting hides those that
     /// depend on it too. A condition that names a key no section has, or that leads back to itself, never holds.
-    public func isShown(_ setting: Setting, values: (SettingKey) -> SettingValue?) -> Bool {
+    func isShown(_ setting: Setting, values: (SettingKey) -> SettingValue?) -> Bool {
         var visited: Set<SettingKey> = [setting.key]
         var current = setting
         while let condition = current.shownWhen {
@@ -148,8 +117,9 @@ public struct SettingsRegistry: Sendable {
         return true
     }
 
-    /// Why each setting whose condition can never hold can't: it names a key no section has, or one that holds no
-    /// value, or its chain of conditions goes round in a circle.
+    /// Why each setting whose condition can never hold, or is sure to hold, isn't as it was meant: it names a key no
+    /// section has, or one that holds no value, or asks for a value its setting can't hold, such as a mistyped option;
+    /// or its chain of conditions goes round in a circle.
     var conditionProblems: [(key: SettingKey, problem: String)] {
         allSettings.compactMap { setting in
             guard let condition = setting.shownWhen else { return nil }
@@ -157,6 +127,10 @@ public struct SettingsRegistry: Sendable {
                 return (setting.key, "it depends on a key no section has")
             }
             guard other.holdsValue else { return (setting.key, "it depends on a setting that holds no value") }
+            let required = condition.requirement.value
+            guard (try? other.validated(required)) == required else {
+                return (setting.key, "it asks for a value its setting can't hold")
+            }
             return isCycle(from: setting) ? (setting.key, "its chain of conditions goes round in a circle") : nil
         }
     }
