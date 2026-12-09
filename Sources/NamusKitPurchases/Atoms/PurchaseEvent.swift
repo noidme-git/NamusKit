@@ -44,3 +44,13 @@ public enum PurchaseEvent: Sendable, Hashable {
         }
     }
 }
+
+extension PurchaseEvent {
+    /// The event's name, without its purchase, for logs.
+    var logName: String {
+        switch self {
+        case .purchased: "purchased"
+        case .revoked: "revoked"
+        }
+    }
+}

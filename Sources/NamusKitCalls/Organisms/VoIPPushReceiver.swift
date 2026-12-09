@@ -71,7 +71,8 @@ public final class VoIPPushReceiver {
     ///   - decodePush: Reads what a push's JSON payload asks for, opening and checking it as the app's pushes need,
     ///     or throws for a payload that asks for nothing. It runs on the main actor while iOS waits for the call, so
     ///     keep it quick, and never wait on the network in it.
-    ///   - log: Where the receiver writes what pushes do, under its own category.
+    ///   - log: Where the receiver writes what pushes do, under "calls.voip-push", with call identifiers redacted and
+    ///     never a token.
     public init(
         center: CallCenter,
         source: any VoIPPushSource,
@@ -84,18 +85,20 @@ public final class VoIPPushReceiver {
         self.registration = registration
         self.decodePush = decodePush
         var log = log
-        log.category = "voip"
+        log.category = "calls.voip-push"
         self.log = log
     }
 
     /// Starts VoIP pushes. Call it early at every launch: a push that launched the app is delivered once the app
     /// starts them.
     public func start() {
+        log.info("Started VoIP pushes")
         source.start(self)
     }
 
     /// Stops VoIP pushes.
     public func stop() {
+        log.info("Stopped VoIP pushes")
         source.stop()
     }
 
@@ -109,6 +112,7 @@ public final class VoIPPushReceiver {
     ///   - completion: Called on the main actor once the system has the call; the source tells iOS the push is
     ///     handled then.
     public func didReceivePush(_ payload: Data, completion: @escaping @MainActor () -> Void) {
+        log.debug("A VoIP push arrived: \(payload.count) bytes")
         let push: VoIPPush
         do {
             push = try decodePush(payload)
@@ -122,6 +126,7 @@ public final class VoIPPushReceiver {
             log.info("A VoIP push rings call \(redacted: incoming.id)")
             center.receivePushedCall(incoming, completion: completion)
         case .end(let id, let reason):
+            log.info("A VoIP push ends call \(redacted: id): \(public: reason.logName)")
             center.receivePushedEnd(of: id, reason: reason, completion: completion)
         }
     }
@@ -138,6 +143,7 @@ public final class VoIPPushReceiver {
             log.notice("The VoIP push token stopped working")
             return
         }
+        log.debug("A VoIP push token arrived: handing it to the registration")
         let registration = registration
         let previous = tokenUpdate
         tokenUpdate = Task {

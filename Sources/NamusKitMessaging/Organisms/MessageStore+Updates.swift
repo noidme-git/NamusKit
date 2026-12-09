@@ -38,13 +38,17 @@ extension MessageStore {
     /// ``loadSummaries(includingArchived:)``, page by page with ``loadMessages(in:sentSince:limit:)``. A stream ends
     /// when the task iterating it is cancelled, or when the store is released.
     public func updates() -> AsyncStream<Change> {
-        subscribe(to: nil)
+        let stream = subscribe(to: nil)
+        log.debug("Started a stream of every change: \(changeSubscribers.count) open")
+        return stream
     }
 
     /// A stream of the changes to one conversation from now on: its messages saved and removed, the conversation
     /// saved, and its removal. ``Change/allRemoved`` comes too.
     public func updates(in conversationID: Conversation.ID) -> AsyncStream<Change> {
-        subscribe(to: conversationID)
+        let stream = subscribe(to: conversationID)
+        log.debug("Started a stream of the changes to \(redacted: conversationID): \(changeSubscribers.count) open")
+        return stream
     }
 
     /// A stream of the list of conversations, as ``loadSummaries(includingArchived:)`` returns it: now, and again
@@ -65,10 +69,10 @@ extension MessageStore {
             guard let self else { return }
             Task { await self.unsubscribe(id) }
         }
-        do {
-            continuation.yield(try loadSummaries(includingArchived: includingArchived))
-        } catch {
-            log.error("Couldn't list conversations: \(error)")
+        log.debug("Started a stream of the list of conversations: \(summarySubscribers.count) open")
+        // A list that can't be read is logged as it fails; the stream gets the next one.
+        if let summaries = try? loadSummaries(includingArchived: includingArchived) {
+            continuation.yield(summaries)
         }
         return stream
     }
@@ -90,8 +94,12 @@ extension MessageStore {
     }
 
     private func unsubscribe(_ id: Int) {
-        changeSubscribers[id] = nil
-        summarySubscribers[id] = nil
+        if changeSubscribers.removeValue(forKey: id) != nil {
+            log.debug("A stream of changes ended: \(changeSubscribers.count) open")
+        }
+        if summarySubscribers.removeValue(forKey: id) != nil {
+            log.debug("A stream of the list of conversations ended: \(summarySubscribers.count) open")
+        }
     }
 
     /// Tells the subscribers about `changes`.
@@ -121,15 +129,14 @@ extension MessageStore {
         isSummaryRefreshScheduled = false
         var lists: [Bool: [ConversationSummary]] = [:]
         for subscriber in summarySubscribers.values {
-            do {
-                let list = try lists[subscriber.includingArchived]
-                    ?? loadSummaries(includingArchived: subscriber.includingArchived)
-                lists[subscriber.includingArchived] = list
-                subscriber.continuation.yield(list)
-            } catch {
-                log.error("Couldn't list conversations: \(error)")
-            }
+            // A list that can't be read is logged as it fails; the stream gets the next one.
+            guard let list = try? lists[subscriber.includingArchived]
+                ?? loadSummaries(includingArchived: subscriber.includingArchived)
+            else { continue }
+            lists[subscriber.includingArchived] = list
+            subscriber.continuation.yield(list)
         }
+        log.debug("Sent the list of conversations to \(summarySubscribers.count) streams")
     }
 }
 

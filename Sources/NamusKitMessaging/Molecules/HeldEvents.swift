@@ -55,10 +55,13 @@ struct HeldEvents {
 
     /// Keeps `event` until `wait` is met. A change replaces the one of its kind from the same sender unless that's
     /// as recent; a copy of a group's event kept already is left as it is.
-    mutating func hold(_ event: Event, from sender: PublicIdentity, byteCount: Int, until wait: Wait) {
+    ///
+    /// - Returns: How many events kept before were forgotten to stay within the caps.
+    @discardableResult
+    mutating func hold(_ event: Event, from sender: PublicIdentity, byteCount: Int, until wait: Wait) -> Int {
         let slot = Self.slot(for: event, from: sender.fingerprint, waiting: wait)
         if let kept = entries[wait]?[slot] {
-            guard case .message = wait, kept.event.date < event.date else { return }
+            guard case .message = wait, kept.event.date < event.date else { return 0 }
             remove(slot, of: wait)
         }
         entries[wait, default: [:]][slot] = Entry(
@@ -70,9 +73,12 @@ struct HeldEvents {
         nextSequence &+= 1
         count += 1
         self.byteCount += byteCount
+        var forgotten = 0
         while count > maximumCount || self.byteCount > maximumByteCount {
             removeOldest()
+            forgotten += 1
         }
+        return forgotten
     }
 
     /// The events kept for `wait`, oldest first, which are forgotten.

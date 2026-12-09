@@ -89,3 +89,13 @@ public enum MetadataPolicy: Sendable, Hashable {
     /// Keep all of it, the place included.
     case keepAll
 }
+
+extension ImageFormat {
+    /// The format's name, for logs.
+    var logName: String {
+        switch self {
+        case .jpeg: "JPEG"
+        case .heic: "HEIC"
+        }
+    }
+}

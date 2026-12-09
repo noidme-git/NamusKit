@@ -80,12 +80,14 @@ extension MessageStore {
     }
 
     /// The conversation the store holds with `conversation`'s ID, or `conversation` itself, added now.
-    func loadOrAdd(_ conversation: Conversation) throws -> Conversation {
+    ///
+    /// - Returns: The conversation, and whether it was added now.
+    func loadOrAdd(_ conversation: Conversation) throws -> (conversation: Conversation, isNew: Bool) {
         if let existing = try loadConversation(conversation.id) {
-            return existing
+            return (existing, false)
         }
         try save(conversation)
-        return conversation
+        return (conversation, true)
     }
 
     /// The outgoing messages that haven't reached every participant, oldest first: in one conversation or all, and

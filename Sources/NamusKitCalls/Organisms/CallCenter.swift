@@ -39,7 +39,12 @@ public final class CallCenter {
     ///
     /// A change applies from then on: to the next call that comes in or starts, and to each time limit armed as a
     /// call next changes state. Time limits armed already run as they were armed.
-    public var policy: Policy
+    public var policy: Policy {
+        didSet {
+            guard policy != oldValue else { return }
+            log.notice("The call policy changed: \(public: policy.logDescription)")
+        }
+    }
 
     /// The system's call screen.
     let system: any CallSystem
@@ -98,8 +103,8 @@ public final class CallCenter {
     ///   - policy: The time limits, and what happens with a second call.
     ///   - clock: The clock that times rings and connections.
     ///   - now: The date calls connect and end at.
-    ///   - log: Where the center writes what happens to calls, under its own category, with their identifiers
-    ///     redacted.
+    ///   - log: Where the center writes what happens to calls, under "calls", with call identifiers redacted and
+    ///     never a handle or a name.
     public init(
         system: any CallSystem,
         media: any CallMediaEngine,
@@ -161,10 +166,16 @@ public final class CallCenter {
         subscribers[id] = continuation
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor in
-                self?.subscribers[id] = nil
+                self?.removeSubscriber(id)
             }
         }
+        log.debug("Started a stream of call updates: \(subscribers.count) open")
         return stream
+    }
+
+    private func removeSubscriber(_ id: UInt64) {
+        guard subscribers.removeValue(forKey: id) != nil else { return }
+        log.debug("A stream of call updates ended: \(subscribers.count) open")
     }
 
     // MARK: What the person does
@@ -191,13 +202,14 @@ public final class CallCenter {
         hasVideo: Bool = false
     ) async throws(CallError) -> Call {
         guard records[id] == nil, !hasEnded(id) else {
-            log.notice("A call wasn't started: call \(redacted: id) exists already")
+            log.warning("Didn't start call \(redacted: id): one with its identifier exists already")
             throw .callAlreadyExists
         }
         guard !isBusy else {
-            log.notice("A call wasn't started: busy in another")
+            log.warning("Didn't start call \(redacted: id): busy in another")
             throw .busy
         }
+        log.info("Starting call \(redacted: id), video \(hasVideo)")
         let call = Call(id: id, direction: .outgoing, handle: handle, displayName: displayName, hasVideo: hasVideo)
         records[id] = Record(call: call)
         let ringing = try transition(id, .dialed)
@@ -207,7 +219,7 @@ public final class CallCenter {
             makeWay(for: id)
         }
         if case .failure(let error) = started {
-            log.warning("The system didn't start call \(redacted: id): \(error)")
+            log.error("The system didn't start call \(redacted: id): \(error)")
             end(id, reason: .failed, system: .none)
             throw error
         }
@@ -222,14 +234,21 @@ public final class CallCenter {
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live, and
     ///   ``CallError/invalidTransition(from:event:)`` for one that isn't ringing here.
     public func answer(_ id: UUID) throws(CallError) {
-        try answerCall(id, requestingSystem: true)
+        do throws(CallError) {
+            try answerCall(id, requestingSystem: true)
+        } catch {
+            log.warning("Couldn't answer call \(redacted: id): \(error)")
+            throw error
+        }
+        log.info("Answered call \(redacted: id)")
     }
 
     /// Ends a call: hangs up, cancels a call ringing at the other end, or declines one ringing here.
     ///
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live.
     public func end(_ id: UUID) throws(CallError) {
-        guard let call = records[id]?.call else { throw missingCallError(id) }
+        guard let call = records[id]?.call else { throw refuse("end", id, missingCallError(id)) }
+        log.info("Ending call \(redacted: id)")
         end(id, reason: Self.localEndReason(for: call), system: .request)
     }
 
@@ -239,8 +258,9 @@ public final class CallCenter {
     ///
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live.
     public func setMuted(_ isMuted: Bool, for id: UUID) throws(CallError) {
-        guard records[id] != nil else { throw missingCallError(id) }
+        guard records[id] != nil else { throw refuse(isMuted ? "mute" : "unmute", id, missingCallError(id)) }
         guard mute(id, isMuted) else { return }
+        log.info("\(public: isMuted ? "Muted" : "Unmuted") call \(redacted: id)")
         request(.setMuted(id, isMuted: isMuted))
     }
 
@@ -251,13 +271,22 @@ public final class CallCenter {
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live, and
     ///   ``CallError/invalidTransition(from:event:)`` for one that's still ringing.
     public func setHeld(_ isOnHold: Bool, for id: UUID) throws(CallError) {
-        guard let call = records[id]?.call else { throw missingCallError(id) }
-        guard (call.state == .held) != isOnHold else { return }
-        if isOnHold {
-            try hold(id, requestingSystem: true)
-        } else {
-            try resume(id, requestingSystem: true)
+        let action = isOnHold ? "hold" : "resume"
+        guard let call = records[id]?.call else { throw refuse(action, id, missingCallError(id)) }
+        guard (call.state == .held) != isOnHold else {
+            log.debug("Call \(redacted: id) is \(public: call.state.logName) already: \(public: action) does nothing")
+            return
         }
+        do throws(CallError) {
+            if isOnHold {
+                try hold(id, requestingSystem: true)
+            } else {
+                try resume(id, requestingSystem: true)
+            }
+        } catch {
+            throw refuse(action, id, error)
+        }
+        log.info("\(public: isOnHold ? "Put" : "Took") call \(redacted: id) \(public: isOnHold ? "on" : "off") hold")
     }
 
     /// Marks a call as a video call or a voice call, as the system's screen shows it. The media is the app's to
@@ -265,78 +294,36 @@ public final class CallCenter {
     ///
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live.
     public func setVideo(_ hasVideo: Bool, for id: UUID) throws(CallError) {
-        try update(id) { $0.hasVideo = hasVideo }
+        let changed: Bool
+        do throws(CallError) {
+            changed = try update(id) { $0.hasVideo = hasVideo }
+        } catch {
+            throw refuse("set the video of", id, error)
+        }
+        if changed {
+            log.info("Call \(redacted: id) is a \(public: hasVideo ? "video" : "voice") call")
+        }
     }
 
     /// Changes the name the call screens show for a call, such as a group call's as people join.
     ///
     /// - Throws: ``CallError/callNotFound`` or ``CallError/callEnded`` for a call that isn't live.
     public func setDisplayName(_ displayName: String?, for id: UUID) throws(CallError) {
-        try update(id) { $0.displayName = displayName }
+        let changed: Bool
+        do throws(CallError) {
+            changed = try update(id) { $0.displayName = displayName }
+        } catch {
+            throw refuse("rename", id, error)
+        }
+        if changed {
+            log.info("Changed the name call \(redacted: id) shows")
+        }
     }
 
-    // MARK: What happens elsewhere
-
-    /// Rings a call that came in through the app's own signalling, on the system's call screen.
-    ///
-    /// A call that's here already, such as one a VoIP push rang first, is left as it is. A call that comes in
-    /// during another rings only when the policy's call waiting allows.
-    ///
-    /// - Returns: The call as it is once the system has it: ringing, or ended when it ended meanwhile.
-    /// - Throws: ``CallError/busy`` when the policy turns the call away, now or when a push brought it first: tell
-    ///   the caller. The call comes through ``updates()`` once, ended as ``CallEndReason/busy``.
-    ///   ``CallError/callEnded`` for a late copy of a call that ended otherwise. When the system won't ring it, why,
-    ///   such as ``CallError/filteredByFocus``; the call then ends as ``CallEndReason/silenced`` or
-    ///   ``CallEndReason/failed``.
-    public func reportIncomingCall(_ incoming: IncomingCall) async throws(CallError) -> Call {
-        if let call = records[incoming.id]?.call {
-            return call
-        }
-        if let ended = latest(incoming.id) {
-            throw ended.state == .ended(.busy) ? .busy : .callEnded
-        }
-        guard !isBusy else {
-            // The system never had the call, so it isn't told.
-            turnAway(incoming, reportingToSystem: false)
-            throw .busy
-        }
-        let ringing = admit(incoming)
-        let system = system
-        let shown: Result<Void, CallError> = await systemRequests.run { @MainActor in
-            await withCheckedContinuation { continuation in
-                system.reportIncomingCall(ringing) { continuation.resume(returning: $0) }
-            }
-        }
-        if case .failure(let error) = shown {
-            systemDidNotShow(incoming.id, error)
-            throw error
-        }
-        return latest(incoming.id) ?? ringing
-    }
-
-    /// The other side answered this device's call, which now connects, or is connected when its media came through
-    /// while it rang.
-    public func reportAnswered(_ id: UUID) {
-        _ = try? transition(id, .remoteAnswered)
-    }
-
-    /// The call's media is through: the call is connected. A call on hold is connected when it's resumed, and one
-    /// that still rings is connected as it's answered.
-    ///
-    /// As the call is first connected, its ``Call/connectedDate`` is set and the system's call timer starts.
-    public func reportConnected(_ id: UUID) {
-        _ = try? transition(id, .connected)
-    }
-
-    /// The call's media dropped: the call reconnects, with the policy's reconnect time to get its connection
-    /// back. A call that still rings waits for its media to come through again.
-    public func reportConnectionLost(_ id: UUID) {
-        _ = try? transition(id, .connectionLost)
-    }
-
-    /// The call ended elsewhere: the other side hung up, declined or was busy, or the signalling failed.
-    public func reportEnded(_ id: UUID, reason: CallEndReason) {
-        end(id, reason: reason, system: .report)
+    /// Logs a request the center turns down, and returns its error to throw.
+    private func refuse(_ action: String, _ id: UUID, _ error: CallError) -> CallError {
+        log.warning("Couldn't \(public: action) call \(redacted: id): \(error)")
+        return error
     }
 }
 
@@ -352,6 +339,14 @@ extension CallSystemAction {
         case .activateAudio: "activateAudio"
         case .deactivateAudio: "deactivateAudio"
         case .reset: "reset"
+        }
+    }
+
+    /// The call the action is about, or nil for one about the audio session or every call.
+    var callID: UUID? {
+        switch self {
+        case .start(let id), .answer(let id), .end(let id), .setHeld(let id, _), .setMuted(let id, _): id
+        case .activateAudio, .deactivateAudio, .reset: nil
         }
     }
 }

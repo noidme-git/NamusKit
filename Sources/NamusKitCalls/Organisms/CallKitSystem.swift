@@ -64,13 +64,14 @@ public final class CallKitSystem: NSObject, CallSystem {
     ///     waiting, two with), handle types, ringtone, icon, and whether the system's recent calls keep them.
     ///   - placeholderCallerName: The name shown for the moment a call that ends at once is up, for a VoIP push
     ///     with no call to ring; nil shows no name.
-    ///   - log: Where it writes what the system does, under its own category.
+    ///   - log: Where it writes what it tells and asks CallKit and what CallKit does, under "calls.callkit", with call
+    ///     identifiers redacted and never a handle or a name.
     public init(configuration: CXProviderConfiguration, placeholderCallerName: String? = nil, log: Log = .disabled) {
         provider = CXProvider(configuration: configuration)
         includesCallsInRecents = configuration.includesCallsInRecents
         self.placeholderCallerName = placeholderCallerName
         var log = log
-        log.category = "callkit"
+        log.category = "calls.callkit"
         self.log = log
         super.init()
         provider.setDelegate(self, queue: nil)
@@ -84,15 +85,18 @@ public final class CallKitSystem: NSObject, CallSystem {
         let update = Self.update(for: call)
         update.remoteHandle = Self.handle(for: call.handle)
         let isNew = appCalls.insert(call.id).inserted
+        log.debug("Reporting call \(redacted: call.id) to CallKit, new: \(isNew)")
         provider.reportNewIncomingCall(with: call.id, update: update) { error in
             let error = error.map { $0 as NSError }
             Task { @MainActor in
-                if let error = CallError.reportingIncomingCall(failedWith: error, domain: CXErrorDomainIncomingCall) {
+                if let failure = CallError.reportingIncomingCall(failedWith: error, domain: CXErrorDomainIncomingCall) {
+                    self.log.debug("CallKit didn't ring call \(redacted: call.id): \(error), so \(failure)")
                     if isNew {
                         self.forget(call.id)
                     }
-                    completion(.failure(error))
+                    completion(.failure(failure))
                 } else {
+                    self.log.debug("CallKit rings call \(redacted: call.id)")
                     completion(.success(()))
                 }
             }
@@ -102,6 +106,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// Reports a call under an identifier of its own and ends it at once, out of the system's recent calls.
     public func reportDiscardedCall(completion: @escaping @MainActor () -> Void) {
         let id = UUID()
+        log.debug("Reporting call \(redacted: id) to CallKit, to end it at once")
         discardedCalls.insert(id)
         applyRecents()
         let update = CXCallUpdate()
@@ -121,27 +126,37 @@ public final class CallKitSystem: NSObject, CallSystem {
     /// The other side answered this device's call: the screen says it's connecting.
     public func reportConnecting(_ id: UUID) {
         guard outgoingCalls[id] != nil else { return }
+        log.debug("Call \(redacted: id) shows connecting")
         provider.reportOutgoingCall(with: id, startedConnectingAt: nil)
     }
 
     /// The call connected: its timer starts from `date`, and a held Accept is let go.
     public func reportConnected(_ id: UUID, at date: Date) {
         if outgoingCalls[id] != nil {
+            log.debug("Call \(redacted: id) shows connected")
             provider.reportOutgoingCall(with: id, connectedAt: date)
+        } else if let answer = heldAnswers.connect(id, at: date) {
+            log.debug("Call \(redacted: id) connected: its held Accept is let go")
+            answer.letGo(connectedAt: date)
         } else {
-            heldAnswers.connect(id, at: date)?.letGo(connectedAt: date)
+            log.debug("Call \(redacted: id) connected before the system's Accept: it's let go as it comes")
         }
     }
 
     /// The call ended other than by the person here.
     public func reportEnded(_ id: UUID, reason: CallEndReason, at date: Date) {
+        log.debug("Reporting call \(redacted: id) ended to CallKit: \(public: reason.logName)")
         provider.reportCall(with: id, endedAt: date, reason: Self.endedReason(for: reason))
         forget(id)
     }
 
     /// Shows the call's name and video as they are now, for a call the system has.
     public func reportUpdated(_ call: Call) {
-        guard controller.callObserver.calls.contains(where: { $0.uuid == call.id }) else { return }
+        guard controller.callObserver.calls.contains(where: { $0.uuid == call.id }) else {
+            log.debug("CallKit doesn't have call \(redacted: call.id): its update isn't reported")
+            return
+        }
+        log.debug("Reporting how call \(redacted: call.id) shows to CallKit")
         provider.reportCall(with: call.id, updated: Self.update(for: call))
     }
 
@@ -170,6 +185,7 @@ public final class CallKitSystem: NSObject, CallSystem {
         case .setMuted(let id, let isMuted):
             action = CXSetMutedCallAction(call: id, muted: isMuted)
         }
+        log.debug("Asking CallKit to \(public: request.logName) call \(redacted: request.callID)")
         submit(action) { result in
             if case .failure = result, case .start(let call) = request {
                 self.forget(call.id)
@@ -184,7 +200,9 @@ public final class CallKitSystem: NSObject, CallSystem {
             let error = error.map { $0 as NSError }
             Task { @MainActor in
                 if let error {
-                    completion(.failure(CallError.request(failedWith: error, domain: CXErrorDomainRequestTransaction)))
+                    let failure = CallError.request(failedWith: error, domain: CXErrorDomainRequestTransaction)
+                    self.log.debug("CallKit refused a transaction: \(error), so \(failure)")
+                    completion(.failure(failure))
                 } else {
                     completion(.success(()))
                 }
@@ -208,6 +226,7 @@ public final class CallKitSystem: NSObject, CallSystem {
     func applyRecents() {
         let includes = includesCallsInRecents && discardedCalls.isEmpty
         guard provider.configuration.includesCallsInRecents != includes else { return }
+        log.debug("The system's recent calls keep calls: \(includes)")
         let configuration = provider.configuration.copy() as? CXProviderConfiguration ?? provider.configuration
         configuration.includesCallsInRecents = includes
         provider.configuration = configuration
@@ -219,10 +238,12 @@ public final class CallKitSystem: NSObject, CallSystem {
     func holdAnswer(_ action: CXAnswerCallAction) {
         let id = action.callUUID
         if let date = heldAnswers.connectedDate(of: id) {
+            log.debug("Call \(redacted: id) connected already: its Accept is let go at once")
             action.fulfill(withDateConnected: date)
             return
         }
         let wait = HeldAnswers<HeldAnswer>.wait(until: action.timeoutDate, now: Date())
+        log.debug("Holding the Accept of call \(redacted: id) until it connects, for at most \(wait)")
         let deadline = Task { [weak self] in
             do {
                 try await Task.sleep(for: wait)
@@ -230,8 +251,9 @@ public final class CallKitSystem: NSObject, CallSystem {
                 return
             }
             // Let go meanwhile, on the main actor, after the sleep ended.
-            guard !Task.isCancelled else { return }
-            self?.heldAnswers.release(id)?.letGo(connectedAt: Date())
+            guard !Task.isCancelled, let self, let answer = self.heldAnswers.release(id) else { return }
+            self.log.notice("Call \(redacted: id) didn't connect before CallKit's limit: its Accept is let go")
+            answer.letGo(connectedAt: Date())
         }
         heldAnswers.hold(HeldAnswer(action: action, deadline: deadline), for: id)?.letGo(connectedAt: Date())
     }
