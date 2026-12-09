@@ -3,9 +3,23 @@ import Foundation
 /// One entry in a list of calls: who, which way, voice or video, how it went, and when.
 ///
 /// The app makes it from its call history, and may fold calls in a row with one person into one entry with a count.
-/// With NamusKitCalls, a `Call` gives the ``direction`` (the same two words), ``hasVideo``, and the ``duration`` from
-/// its connected and ended dates; whether it was answered, missed or declined is the app's to record, since a call
-/// center keeps only live calls.
+/// With NamusKitCalls, the app records each `Call` as it ends: the call gives the ``direction`` (the same two words)
+/// and ``hasVideo``, the ``duration`` from its connected and ended dates, and the ``outcome`` from whether it has a
+/// `connectedDate` and the `CallEndReason` in its `state`. An outcome says how the call went for the person viewing,
+/// and a reason how it ended, so the words don't always match: an incoming call nobody answered is missed, whoever
+/// gave up first.
+///
+/// | The ended call | Incoming | Outgoing |
+/// |---|---|---|
+/// | It has a `connectedDate`, however it ended | ``Outcome/answered`` | ``Outcome/answered`` |
+/// | `declined`, `declinedElsewhere`, `remoteDeclined` | ``Outcome/declined`` | ``Outcome/declined`` |
+/// | `answeredElsewhere` | ``Outcome/answered``, with no duration | |
+/// | `hungUp` | ``Outcome/missed`` | ``Outcome/cancelled`` |
+/// | `unanswered`, `remoteHungUp`, `silenced`, `busy`, `remoteBusy` | ``Outcome/missed`` | ``Outcome/unanswered`` |
+/// | `couldNotConnect`, `connectionLost`, `failed` | ``Outcome/missed`` | ``Outcome/unanswered`` |
+///
+/// A reason ends only the calls it can: `declined`, `busy`, `silenced` and the ends on another device only incoming
+/// ones, and `remoteDeclined` and `remoteBusy` only outgoing ones.
 ///
 /// ```swift
 /// CallSummary(id: record.id, name: contact.name, direction: .incoming, outcome: .missed, date: record.date)

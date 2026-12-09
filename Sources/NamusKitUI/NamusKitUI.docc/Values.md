@@ -50,7 +50,7 @@ types with one name; the app maps one into the other, and NamusKitUI imports nei
 | NamusKitMessaging | `ConversationSummary` | ``ThreadSummary`` |
 | NamusKitMessaging | `Reaction`, one per person | ``ReactionSummary``, one per emoji, with a count |
 | NamusKitMedia | `MediaKind` | ``ContentKind`` |
-| NamusKitCalls | `Call` | ``CallSummary``, with the same direction and `hasVideo` |
+| NamusKitCalls | `Call`, once it has ended | ``CallSummary``, with the same direction and `hasVideo`; its outcome comes from the call's `connectedDate` and `CallEndReason`, as ``CallSummary`` maps them: connected is answered, and an incoming call nobody answered is missed, an outgoing one unanswered |
 | NamusKitNotifications | `NotificationAuthorization` | ``PermissionStatus``: `provisional` is limited |
 
 ### Links
