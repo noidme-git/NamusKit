@@ -41,7 +41,7 @@ enum WebsiteGallery {
     struct Drawing: Codable, Equatable {
         /// The ``Entry/id`` of the sample drawn.
         let sample: String
-        /// The ``ThemeFamily`` it's drawn in.
+        /// The ``Theme/Family`` it's drawn in.
         let theme: String
         /// "light" or "dark".
         let appearance: String
@@ -55,7 +55,7 @@ enum WebsiteGallery {
 
     /// What the website's gallery page is built from.
     struct Manifest: Codable, Equatable {
-        /// The built-in themes, in the order the page offers them: each ``ThemeFamily``'s raw value.
+        /// The built-in themes, in the order the page offers them: each ``Theme/Family``'s raw value.
         let themes: [String]
         /// The appearances each sample is drawn in.
         let appearances: [String]
@@ -175,7 +175,7 @@ enum WebsiteGallery {
     static func write(to folder: URL) throws -> Manifest {
         let entries = try entries()
         var images: [Drawing] = []
-        for family in ThemeFamily.allCases {
+        for family in Theme.Family.allCases {
             for appearance in [Appearance.light, .dark] {
                 let name = appearance.isDark ? "dark" : "light"
                 let directory = folder.appending(path: "\(family.rawValue)/\(name)", directoryHint: .isDirectory)
@@ -199,7 +199,7 @@ enum WebsiteGallery {
             }
         }
         let manifest = Manifest(
-            themes: ThemeFamily.allCases.map(\.rawValue),
+            themes: Theme.Family.allCases.map(\.rawValue),
             appearances: ["light", "dark"],
             samples: entries,
             images: images
@@ -211,7 +211,7 @@ enum WebsiteGallery {
     }
 
     /// `sample` in `family` and `appearance`, on the theme's background, a phone's width.
-    static func tile(_ sample: ComponentSample, family: ThemeFamily, appearance: Appearance) -> some View {
+    static func tile(_ sample: ComponentSample, family: Theme.Family, appearance: Appearance) -> some View {
         Tile(sample: sample)
             .theme(family.theme)
             .environment(\.colorScheme, appearance.colorScheme)

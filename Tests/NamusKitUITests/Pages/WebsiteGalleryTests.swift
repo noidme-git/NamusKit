@@ -120,7 +120,7 @@ struct WebsiteGalleryTests {
     func writesTheGallery() throws {
         let folder = try #require(WebsiteGallery.requestedOutput)
         let manifest = try WebsiteGallery.write(to: folder)
-        #expect(manifest.images.count == ComponentSample.allCases.count * ThemeFamily.allCases.count * 2)
+        #expect(manifest.images.count == ComponentSample.allCases.count * Theme.Family.allCases.count * 2)
         for image in manifest.images {
             #expect(FileManager.default.fileExists(atPath: folder.appending(path: image.file).path))
         }
