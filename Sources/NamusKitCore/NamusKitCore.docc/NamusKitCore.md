@@ -66,6 +66,20 @@ public struct Uploader {
 let uploader = Uploader(log: log)
 ```
 
+The kit's own services take a log the same way. ``DataWipe``, ``DiskFileStore``, ``KeychainSecretStore`` and
+``UserDefaultsKeyValueStore`` write what they read, write, run and remove, and what fails, under "core.data-wipe",
+"core.disk-files", "core.keychain" and "core.user-defaults", with step IDs, paths and keys redacted. A redactor that
+keeps its salt says under "core.redactor" whether it found, made or couldn't keep one, so whoever reads a log knows
+when its tokens can't be matched with an earlier launch's. Give it a log without a redactor, as the app's log doesn't
+exist yet:
+
+```swift
+let startup = Log(category: "app", sink: sink)
+let redactor = Redactor(keepingSaltIn: secrets, key: "log.salt", log: startup)
+let log = Log(category: "app", sink: sink, redactor: redactor)
+let files = DiskFileStore(directory: directory, log: log)
+```
+
 Collect what each part of the app adds. Before anything else starts, finish a wipe the app was closed during, or
 that had a step fail: ``DataWipe/resume()`` runs only the steps that hadn't finished. Until it completes, don't start
 the app's usual work, which could save data a step then erases:

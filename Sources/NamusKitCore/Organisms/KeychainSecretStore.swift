@@ -55,6 +55,7 @@ public struct KeychainSecretStore: SecretStore {
     public let protection: Protection
 
     private let keychain: any KeychainCalls
+    private let log: Log
 
     /// Creates a store for the items under `service`.
     ///
@@ -62,20 +63,38 @@ public struct KeychainSecretStore: SecretStore {
     ///   - service: The service every item is saved under, such as "com.example.app.tokens".
     ///   - accessGroup: The keychain access group to share the items in, or nil for none; see ``accessGroup``.
     ///   - protection: When the items can be read; `.afterFirstUnlockThisDeviceOnly` by default.
+    ///   - log: Where the store writes what it reads, saves and removes, and what fails, under "core.keychain". Keys
+    ///     are written redacted, and secrets never.
     public init(
         service: String,
         accessGroup: String? = nil,
-        protection: Protection = .afterFirstUnlockThisDeviceOnly
+        protection: Protection = .afterFirstUnlockThisDeviceOnly,
+        log: Log = .disabled
     ) {
-        self.init(service: service, accessGroup: accessGroup, protection: protection, keychain: SystemKeychain())
+        self.init(
+            service: service,
+            accessGroup: accessGroup,
+            protection: protection,
+            keychain: SystemKeychain(),
+            log: log
+        )
     }
 
     /// Creates a store that makes its keychain calls through `keychain`, for tests.
-    init(service: String, accessGroup: String?, protection: Protection, keychain: any KeychainCalls) {
+    init(
+        service: String,
+        accessGroup: String?,
+        protection: Protection,
+        keychain: any KeychainCalls,
+        log: Log = .disabled
+    ) {
         self.service = service
         self.accessGroup = accessGroup
         self.protection = protection
         self.keychain = keychain
+        var log = log
+        log.category = "core.keychain"
+        self.log = log
     }
 
     /// The secret saved under `key`, or nil when there's none.
@@ -90,13 +109,19 @@ public struct KeychainSecretStore: SecretStore {
         switch status {
         case errSecSuccess:
             guard let data = result as? Data else {
-                throw CoreError.unexpected(domain: NSOSStatusErrorDomain, code: Int(errSecDecode))
+                let failure = CoreError.unexpected(domain: NSOSStatusErrorDomain, code: Int(errSecDecode))
+                log.error("The item under \(redacted: key) holds something other than data: \(failure)")
+                throw failure
             }
+            log.debug("Loaded the secret under \(redacted: key)")
             return data
         case errSecItemNotFound:
+            log.debug("No secret under \(redacted: key)")
             return nil
         default:
-            throw Self.error(for: status)
+            let failure = Self.error(for: status)
+            log.error("Couldn't load the secret under \(redacted: key): \(failure)")
+            throw failure
         }
     }
 
@@ -112,15 +137,20 @@ public struct KeychainSecretStore: SecretStore {
         ]
         var status = keychain.update(query, with: attributes)
         if status == errSecItemNotFound {
+            log.debug("No item under \(redacted: key) to update: adding one")
             status = keychain.add(query.merging(attributes) { _, new in new })
             // Another writer added the item between the update and the add: update it rather than lose either value.
             if status == errSecDuplicateItem {
+                log.warning("Another writer added an item under \(redacted: key) first: updating it instead")
                 status = keychain.update(query, with: attributes)
             }
         }
         guard status == errSecSuccess else {
-            throw Self.error(for: status)
+            let failure = Self.error(for: status)
+            log.error("Couldn't save the secret under \(redacted: key): \(failure)")
+            throw failure
         }
+        log.debug("Saved the secret under \(redacted: key)")
     }
 
     /// Removes the secret saved under `key`. Does nothing when there's none.
@@ -128,7 +158,16 @@ public struct KeychainSecretStore: SecretStore {
     /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
     ///   ``CoreError/unexpected(domain:code:)``.
     public func remove(_ key: String) throws {
-        try delete(itemQuery(for: key))
+        do {
+            if try delete(itemQuery(for: key)) {
+                log.debug("Removed the secret under \(redacted: key)")
+            } else {
+                log.debug("No secret under \(redacted: key) to remove")
+            }
+        } catch {
+            log.error("Couldn't remove the secret under \(redacted: key): \(error)")
+            throw error
+        }
     }
 
     /// Removes every item under the store's service: in its access group or, for a store without one, in every group
@@ -137,13 +176,25 @@ public struct KeychainSecretStore: SecretStore {
     /// - Throws: ``CoreError/deviceLocked``, ``CoreError/missingEntitlement``, or
     ///   ``CoreError/unexpected(domain:code:)``.
     public func removeAll() throws {
-        try delete(serviceQuery())
+        do {
+            if try delete(serviceQuery()) {
+                log.info("Removed every secret in the store")
+            } else {
+                log.info("Removed every secret in the store: there were none")
+            }
+        } catch {
+            log.error("Couldn't remove every secret in the store: \(error)")
+            throw error
+        }
     }
 
-    private func delete(_ query: [String: Any]) throws {
+    /// Deletes the items `query` matches, and returns whether there were any.
+    private func delete(_ query: [String: Any]) throws(CoreError) -> Bool {
         let status = keychain.delete(query)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw Self.error(for: status)
+        switch status {
+        case errSecSuccess: return true
+        case errSecItemNotFound: return false
+        default: throw Self.error(for: status)
         }
     }
 
