@@ -20,6 +20,13 @@ struct RegionTracker: Sendable {
     /// Whether the next crossing counts at once, without waiting for the debounce.
     private var countsNextCrossingAtOnce = false
 
+    /// The side to compare the system's record with after a relaunch: the confirmed side, or, while the first side is
+    /// still being learned, the one reported, which needn't last first since reaching it wasn't a crossing. Unknown
+    /// before any.
+    var baseline: RegionState {
+        confirmed == .unknown ? (pending?.state ?? .unknown) : confirmed
+    }
+
     /// A side reported and not yet confirmed.
     struct Pending: Sendable, Equatable {
         /// The side reported.

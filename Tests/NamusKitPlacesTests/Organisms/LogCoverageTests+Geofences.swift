@@ -27,6 +27,9 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "The device is still outside \(homeToken), waiting to confirm")
         expectEntry(.info, category, "The device exited \(homeToken)")
         expectEntry(.info, category, "Stopped watching \(token("tiny")); 1 left")
+        expectEntry(.debug, category, "Kept outside as the side of \(tinyToken)")
+        expectEntry(.debug, category, "Kept inside as the side of \(homeToken)")
+        expectEntry(.debug, category, "Forgot the side kept for \(tinyToken)")
         expectEntry(
             .debug,
             category,
@@ -114,7 +117,7 @@ extension LogCoverageTests {
 
         let homeToken = token("home")
         let schoolToken = token("school")
-        expectEntry(.debug, category, "Read the sides the app was told of: 1")
+        expectEntry(.debug, category, "Read the sides kept for the geofences: 1")
         expectEntry(.info, category, "Took back \(homeToken), inside when the system last said; 1 of 20")
         expectEntry(.info, category, "The device crossed \(homeToken) while the app wasn't running")
         expectEntry(.debug, category, "Counted a crossing of \(homeToken) at once: the system kept watching it")

@@ -21,6 +21,12 @@ struct GeofenceRelaunchTests {
         testStartDate.addingTimeInterval(seconds)
     }
 
+    /// The sides the monitors keep in the store, by geofence.
+    func storedSides() throws -> [String: RegionState] {
+        let saved = try #require(store.load("places.geofence-sides"))
+        return try JSONDecoder().decode([String: RegionState].self, from: saved)
+    }
+
     /// Reports `state` for `id` at the clock's present date, then lets the debounce run out and be confirmed.
     func report(_ state: RegionState, for id: String, to monitor: GeofenceMonitor) async {
         source.report(state, for: id, at: clock.date)
@@ -88,6 +94,43 @@ struct GeofenceRelaunchTests {
         #expect(await events.next()?.crossing == .exited)
     }
 
+    @Test("A first side still being learned is kept at once, so a crossing from it made while away is told")
+    func firstSideKeptBeforeItLasts() async throws {
+        do {
+            let firstLaunch = makeMonitor()
+            try await firstLaunch.add(home)
+            source.report(.outside, for: "home", at: date(0))
+            await source.waitUntilHandled()
+            #expect(await firstLaunch.state(of: "home") == .unknown)
+        }
+        #expect(try storedSides() == ["home": .outside])
+
+        // The app is gone before the debounce; the system records the device going in, and wakes the app for it.
+        let kept = MonitoredRegion(region: home.region, state: .inside, date: date(600))
+        let woke = RegionUpdate(identifier: "home", state: .inside, date: date(600))
+        let system = ScriptedLocationSource(monitored: ["home": kept], reportsAtLaunch: [woke])
+        let relaunched = GeofenceMonitor(source: system, store: store, clock: clock)
+        try await relaunched.replaceAll(with: [home])
+        var events = relaunched.events.makeAsyncIterator()
+        #expect(await events.next() == GeofenceMonitor.Event(geofenceID: "home", crossing: .entered, date: date(600)))
+    }
+
+    @Test("A side the app said to assume is kept at once, so the crossing it asked to hear is told after a relaunch")
+    func assumedSideKept() async throws {
+        do {
+            let firstLaunch = makeMonitor()
+            try await firstLaunch.add(home, assuming: .outside)
+        }
+        #expect(try storedSides() == ["home": .outside])
+
+        let kept = MonitoredRegion(region: home.region, state: .inside, date: date(600))
+        let system = ScriptedLocationSource(monitored: ["home": kept])
+        let relaunched = GeofenceMonitor(source: system, store: store, clock: clock)
+        try await relaunched.replaceAll(with: [home])
+        var events = relaunched.events.makeAsyncIterator()
+        #expect(await events.next() == GeofenceMonitor.Event(geofenceID: "home", crossing: .entered, date: date(600)))
+    }
+
     @Test("After the first crossing from a side taken back, crossings wait for the debounce again")
     func debounceAfterTakingBack() async throws {
         let source = ScriptedLocationSource(monitored: ["home": MonitoredRegion(region: home.region, state: .outside)])
@@ -120,17 +163,21 @@ struct GeofenceRelaunchTests {
         #expect(await other.monitoredRegions["home"] == MonitoredRegion(region: moved.region))
     }
 
-    @Test("The monitor keeps the side it last told of in its store, and forgets it with the geofence")
+    @Test("The monitor keeps the side it counts crossings from in its store, and forgets it with the geofence")
     func sidesAreKept() async throws {
         let monitor = makeMonitor()
         try await monitor.add(home, assuming: .outside)
-        await report(.inside, for: "home", to: monitor)
-        let saved = try #require(store.load("places.geofence-sides"))
-        #expect(try JSONDecoder().decode([String: RegionState].self, from: saved) == ["home": .inside])
+        #expect(try storedSides() == ["home": .outside])
+        source.report(.inside, for: "home", at: clock.date)
+        await source.waitUntilHandled()
+        #expect(try storedSides() == ["home": .outside])
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: monitor.debounce)
+        await monitor.waitForDebounces()
+        #expect(try storedSides() == ["home": .inside])
 
         await monitor.remove("home")
-        let emptied = try #require(store.load("places.geofence-sides"))
-        #expect(try JSONDecoder().decode([String: RegionState].self, from: emptied).isEmpty)
+        #expect(try storedSides().isEmpty)
     }
 
     @Test("Two monitors, each on a source of its own, don't touch each other's regions")

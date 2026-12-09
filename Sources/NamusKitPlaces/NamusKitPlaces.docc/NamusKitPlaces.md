@@ -106,8 +106,10 @@ for await event in monitor.events {
 Do this early at every launch: the system watches the regions while the app isn't running, and wakes it at a
 crossing. ``GeofenceMonitor/replaceAll(with:)`` listens before it asks the system anything, so it hears the crossing
 that woke the app, and takes each geofence the system still watches back with the side the system kept, instead of
-starting it over. That first crossing counts at once, since the app may have only seconds; the monitor keeps the
-side it last told the app of in its store, so a crossing is told once whichever way the system hands it over.
+starting it over. That first crossing counts at once, since the app may have only seconds. The monitor keeps the
+side of each geofence in its store as soon as it knows one: the side it last told the app of, the one the app said to
+assume, or, while it's still learning the first, the one the system reported, without waiting for the debounce. So a
+crossing from a side the monitor knew is told once, whichever way the system hands it over.
 
 Adding, removing and replacing geofences run one at a time, in the order they're asked for, so a call made while
 another waits on the system starts from the geofences that one leaves.

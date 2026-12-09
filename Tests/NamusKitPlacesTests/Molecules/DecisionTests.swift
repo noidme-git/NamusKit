@@ -92,6 +92,21 @@ struct DecisionTests {
         #expect(tracker.pending == nil)
     }
 
+    @Test("The baseline is the side confirmed, or, while the first is learned, the side reported")
+    func baseline() {
+        var tracker = RegionTracker(assuming: .unknown)
+        #expect(tracker.baseline == .unknown)
+        #expect(tracker.receive(.outside, at: testStartDate) == .pending(generation: 1))
+        #expect(tracker.baseline == .outside)
+        #expect(tracker.receive(.inside, at: testStartDate) == .pending(generation: 2))
+        #expect(tracker.baseline == .inside)
+        #expect(tracker.confirm(2) == .learned(.inside))
+        #expect(tracker.receive(.outside, at: testStartDate) == .pending(generation: 3))
+        #expect(tracker.baseline == .inside)
+        #expect(RegionTracker(assuming: .outside).baseline == .outside)
+        #expect(RegionTracker(takenBackAt: .inside).baseline == .inside)
+    }
+
     @Test("A new side that lasts is a crossing, dated when it was first reported")
     func crossing() {
         var tracker = RegionTracker(assuming: .outside)
