@@ -201,7 +201,7 @@ extension Conformance {
             ("33 bytes", String(repeating: "c", count: 33)),
             ("256 bytes", String(repeating: "d", count: 256)),
             ("257 bytes", String(repeating: "e", count: 257)),
-            ("longest", String(SampleText.words(20_000).prefix(ConversationKey.maximumPlaintextLength)))
+            ("longest", String(SampleText.words(20_000).prefix(ConversationKey.Limits.longestShortLength)))
         ]
         for (index, text) in SampleText.edgeCases.enumerated() where !text.isEmpty {
             texts.append(("sample text \(index)", text))

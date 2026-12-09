@@ -67,6 +67,7 @@ checks; nothing from nostr-tools ships in the kit.
 ### Encryption
 
 - ``ConversationKey``
+- ``ConversationKey/Limits``
 - ``GiftWrapping``
 
 ### Protocol messages
