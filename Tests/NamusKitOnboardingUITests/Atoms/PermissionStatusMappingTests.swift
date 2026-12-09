@@ -23,17 +23,17 @@ struct PermissionStatusMappingTests {
     @Test("Every notification authorization maps to a status that allows use exactly when it allows delivery")
     func notificationsAllowUseWhenTheyDeliver() {
         for authorization in NotificationAuthorization.allCases {
-            let ask = PermissionAsk(permission: .notifications, status: PermissionStatus(authorization))
-            #expect(ask.allowsUse == authorization.allowsDelivery, "\(authorization)")
+            let state = PermissionState(permission: .notifications, status: PermissionStatus(authorization))
+            #expect(state.allowsUse == authorization.allowsDelivery, "\(authorization)")
         }
     }
 
     @Test(
-        "Location: granted is authorized, or limited without Precise Location; services off reads as a refusal",
+        "Location: granted is authorized, or limited without Precise Location; services off is restricted",
         arguments: [
             (LocationAuthorization.notDetermined, PermissionStatus.notDetermined),
             (LocationAuthorization(access: .denied), .denied),
-            (LocationAuthorization(access: .servicesOff), .denied),
+            (LocationAuthorization(access: .servicesOff), .restricted),
             (LocationAuthorization(access: .restricted), .restricted),
             (LocationAuthorization(access: .granted(.whileInUse)), .authorized),
             (LocationAuthorization(access: .granted(.always)), .authorized),
@@ -45,6 +45,12 @@ struct PermissionStatusMappingTests {
         #expect(PermissionStatus(authorization) == expected)
     }
 
+    @Test("Location Services off for the whole device offers nothing, since the app's Settings page can't turn it on")
+    func servicesOffOffersNothing() {
+        let status = PermissionStatus(LocationAuthorization(access: .servicesOff))
+        #expect(PermissionState(permission: .location, status: status).action == nil)
+    }
+
     @Test("Every location authorization allows use exactly when it allows updates")
     func locationAllowsUseWhenItUpdates() {
         let accesses: [LocationAuthorization.Access] = [
@@ -53,8 +59,8 @@ struct PermissionStatusMappingTests {
         for access in accesses {
             for accuracy in LocationAuthorization.Accuracy.allCases {
                 let authorization = LocationAuthorization(access: access, accuracy: accuracy)
-                let ask = PermissionAsk(permission: .location, status: PermissionStatus(authorization))
-                #expect(ask.allowsUse == authorization.allowsUpdates, "\(authorization)")
+                let state = PermissionState(permission: .location, status: PermissionStatus(authorization))
+                #expect(state.allowsUse == authorization.allowsUpdates, "\(authorization)")
             }
         }
     }

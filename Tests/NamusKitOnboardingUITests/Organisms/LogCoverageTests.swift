@@ -20,30 +20,30 @@ struct LogCoverageTests {
     /// The types that don't log, each with the reason.
     static let silentTypes: [String: String] = [
         "Permission": "A value.",
-        "PermissionAsk": "A value: what a screen offers is worked out, not done.",
+        "PermissionState": "A value: what a screen offers is worked out, not done.",
         "PermissionSource": "A seam: the sources that do I/O log, or leave it to the service they ask through.",
         "OnboardingStep": "A value.",
         "OnboardingProgress": "A value; the model logs reading and saving it.",
         "OnboardingError": "A value; the model logs the failure it stands for.",
         "OnboardingPolicy": "Pure rules; the model logs each move they decide, and each step passed over.",
-        "NotificationPermission":
+        "NotificationPermissionSource":
             "Asks through NamusKitNotifications' Notifier, which logs the ask and the answer under \"notifications\".",
-        "LocationPermission":
+        "LocationPermissionSource":
             "Asks through NamusKitPlaces' Locator, which logs the ask and the answer under \"places\".",
         "ScriptedPermissionSource": "A stand-in for tests and previews: fakes don't log."
     ]
 
     /// The organism files that don't log, each with the reason.
     static let silentOrganisms: [String: String] = [
-        "NotificationPermission.swift": silentTypes["NotificationPermission"]!,
-        "LocationPermission.swift": silentTypes["LocationPermission"]!,
+        "NotificationPermissionSource.swift": silentTypes["NotificationPermissionSource"]!,
+        "LocationPermissionSource.swift": silentTypes["LocationPermissionSource"]!,
         "ScriptedPermissionSource.swift": silentTypes["ScriptedPermissionSource"]!,
         "LogMessage+Onboarding.swift": "How the kit's values read in a message; it writes nothing itself."
     ]
 
     /// The one logging type the tests can't drive: it shows the system's prompt.
     static let undriven: [String: String] = [
-        "SystemContactsPermission":
+        "SystemContactsPermissionSource":
             "Asks the system's Contacts framework, whose prompt a test can't answer; its source's category is checked."
     ]
 
@@ -134,8 +134,10 @@ struct LogCoverageTests {
 
     @Test("Asking, answers, refusals and failures")
     func permissions() async {
-        var policy = OnboardingPolicy(steps: [.permission(.notifications), .permission(.location), .finish])
-        policy.afterRefusal = .showSettings
+        let policy = OnboardingPolicy(
+            steps: [.permission(.notifications), .permission(.location), .finish],
+            afterRefusal: .showSettings
+        )
         world.notifications.answer = .denied
         let model = world.model(policy)
         await model.start()
@@ -146,8 +148,6 @@ struct LogCoverageTests {
         expectEntry(.notice, "Showing the way to Settings for permission notifications")
         await model.requestPermission()
         expectEntry(.warning, "Not asking for permission notifications: it's denied")
-        model.settingsOpened(for: .notifications)
-        expectEntry(.info, "Opened Settings for permission notifications")
         world.notifications.setStatus(.authorized)
         await model.refreshPermissions()
         expectEntry(.info, "Permission notifications is allowed now: going on from its step")
@@ -187,10 +187,53 @@ struct LogCoverageTests {
         await gated.waitUntilAsked()
         await other.requestPermission()
         expectEntry(.debug, "Already asking for permission location")
+        other.advance()
+        expectEntry(.warning, "Can't continue while the system's prompt is showing")
+        other.skip()
+        expectEntry(.warning, "Can't skip while the system's prompt is showing")
+        other.skipAhead()
+        expectEntry(.warning, "Can't skip ahead while the system's prompt is showing")
         other.goBack()
+        expectEntry(.warning, "Can't go back while the system's prompt is showing")
+        other.reset()
         gated.answer(.authorized)
         await request.value
         expectEntry(.debug, "The step changed while asking")
+        expectNothingPersonal()
+    }
+
+    @Test("Starting twice at once, a read that comes too late, and an allowed step gone back to")
+    func concurrentReads() async {
+        let gated = GatedPermissionSource(.notifications)
+        let model = OnboardingModel(
+            policy: OnboardingPolicy(steps: [.welcome, .permission(.notifications), .finish]),
+            permissions: [gated],
+            store: world.store,
+            log: world.log
+        )
+        gated.holdReads()
+        let start = Task { await model.start() }
+        await gated.waitUntilReading()
+        await model.start()
+        expectEntry(.debug, "Already starting")
+        gated.releaseReads()
+        await start.value
+        model.advance()
+
+        let request = Task { await model.requestPermission() }
+        await gated.waitUntilAsked()
+        gated.holdReads()
+        let refresh = Task { await model.refreshPermissions() }
+        await gated.waitUntilReading()
+        gated.answer(.authorized)
+        await request.value
+        gated.releaseReads()
+        await refresh.value
+        expectEntry(.debug, "Dropping a read of permission notifications that began before a newer status")
+
+        model.goBack()
+        await model.refreshPermissions()
+        expectEntry(.debug, "Permission notifications was allowed already: staying on its step")
         expectNothingPersonal()
     }
 
@@ -207,6 +250,9 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+}
+
+extension LogCoverageTests {
     // MARK: What logs, and what doesn't
 
     @Test("Every source file that sets a category sets the kit's")
@@ -218,8 +264,8 @@ struct LogCoverageTests {
                 #expect(isTheKits, "\(file.lastPathComponent)")
             }
         }
-        let contacts = try Self.source(of: "SystemContactsPermission.swift")
-        #expect(contacts.contains(#".category = "onboarding-ui.permissions""#))
+        let contacts = try Self.source(of: "SystemContactsPermissionSource.swift")
+        #expect(contacts.contains(#".category = "onboarding-ui.contacts""#))
         let model = try Self.source(of: "OnboardingModel.swift")
         #expect(model.contains(#".category = "onboarding-ui""#))
     }

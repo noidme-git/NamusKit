@@ -34,7 +34,48 @@ struct OnboardingPolicyTests {
     @Test("Refusals move on unless the app says otherwise")
     func defaultRefusal() {
         #expect(policy.afterRefusal == .moveOn)
+        let settings = OnboardingPolicy(steps: [.permission(.location)], afterRefusal: .showSettings)
+        #expect(settings.afterRefusal == .showSettings)
     }
+
+    // MARK: Programmer errors
+
+    #if os(macOS)
+    @Test("A flow without steps stops the process")
+    func emptyStepsTrap() async {
+        await #expect(processExitsWith: .failure) {
+            _ = OnboardingPolicy(steps: [])
+        }
+    }
+
+    @Test("A step listed twice stops the process")
+    func duplicateStepTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = OnboardingPolicy(steps: [.welcome, .profile, .welcome])
+        }
+    }
+
+    @Test("A finish step that isn't last stops the process")
+    func finishNotLastTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = OnboardingPolicy(steps: [.welcome, .finish, .profile])
+        }
+    }
+
+    @Test("An optional step that isn't in the flow stops the process")
+    func optionalStepOutsideTheFlowTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = OnboardingPolicy(steps: [.welcome, .finish], optionalSteps: [.profile])
+        }
+    }
+
+    @Test("A finish step made optional stops the process")
+    func optionalFinishTraps() async {
+        await #expect(processExitsWith: .failure) {
+            _ = OnboardingPolicy(steps: [.welcome, .finish], optionalSteps: [.finish])
+        }
+    }
+    #endif
 
     // MARK: Resuming
 

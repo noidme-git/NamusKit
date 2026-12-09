@@ -93,8 +93,24 @@ extension OnboardingModelTests {
         #expect(model.currentStep == .welcome)
         model.skipAhead()
         #expect(model.currentStep == .custom("theme"))
-        #expect(model.progress.outcome(of: .welcome) == .skipped)
+        #expect(model.progress.outcome(of: .welcome) == .completed)
         #expect(model.progress.outcome(of: .profile) == .completed)
+    }
+
+    @Test("Skipping ahead from a permission the person allowed and went back to keeps it completed")
+    func skipAheadKeepsAnAllowedPermission() async {
+        let policy = OnboardingPolicy(steps: [.welcome, .permission(.notifications), .permission(.location), .finish])
+        let model = world.model(policy)
+        await model.start()
+        model.advance()
+        await model.requestPermission()
+        #expect(model.currentStep == .permission(.location))
+        model.goBack()
+        #expect(model.currentStep == .permission(.notifications))
+        model.skipAhead()
+        #expect(model.currentStep == .finish)
+        #expect(world.savedProgress?.outcome(of: .permission(.notifications)) == .completed)
+        #expect(world.savedProgress?.outcome(of: .permission(.location)) == .skipped)
     }
 
     // MARK: Going back

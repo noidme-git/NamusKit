@@ -11,7 +11,7 @@ struct PermissionSourceTests {
     @Test("Notifications are read and asked for through the notifier, with the options given")
     func notificationsThroughTheNotifier() async throws {
         let scheduler = InMemoryNotificationScheduler(answer: .denied)
-        let source = NotificationPermission(notifier: Notifier(scheduler: scheduler))
+        let source = NotificationPermissionSource(notifier: Notifier(scheduler: scheduler))
         #expect(source.permission == .notifications)
         #expect(await source.status == .notDetermined)
         #expect(try await source.request() == .denied)
@@ -22,7 +22,10 @@ struct PermissionSourceTests {
     @Test("Asking for quiet notifications reads as limited")
     func provisionalNotifications() async throws {
         let scheduler = InMemoryNotificationScheduler()
-        let source = NotificationPermission(notifier: Notifier(scheduler: scheduler), options: [.alert, .provisional])
+        let source = NotificationPermissionSource(
+            notifier: Notifier(scheduler: scheduler),
+            options: [.alert, .provisional]
+        )
         #expect(try await source.request() == .limited)
         #expect(scheduler.authorizationRequests == [[.alert, .provisional]])
     }
@@ -31,7 +34,7 @@ struct PermissionSourceTests {
     func notificationsFailure() async {
         let scheduler = InMemoryNotificationScheduler()
         scheduler.failure = .notAllowed
-        let source = NotificationPermission(notifier: Notifier(scheduler: scheduler))
+        let source = NotificationPermissionSource(notifier: Notifier(scheduler: scheduler))
         await #expect(throws: NotificationError.notAllowed) {
             try await source.request()
         }
@@ -42,7 +45,7 @@ struct PermissionSourceTests {
     @Test("Location is asked for while in use, through the locator")
     func locationThroughTheLocator() async throws {
         let places = ScriptedLocationSource()
-        let source = LocationPermission(locator: Locator(source: places))
+        let source = LocationPermissionSource(locator: Locator(source: places))
         #expect(source.permission == .location)
         #expect(await source.status == .notDetermined)
         #expect(try await source.request() == .authorized)
@@ -54,16 +57,15 @@ struct PermissionSourceTests {
         let places = ScriptedLocationSource(
             answer: LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced)
         )
-        let source = LocationPermission(locator: Locator(source: places))
+        let source = LocationPermissionSource(locator: Locator(source: places))
         #expect(try await source.request() == .limited)
     }
 
-    @Test("An app that needs it always can ask for always access")
-    func alwaysLocation() async throws {
-        let places = ScriptedLocationSource(answer: LocationAuthorization(access: .granted(.always)))
-        let source = LocationPermission(locator: Locator(source: places), scope: .always)
-        #expect(try await source.request() == .authorized)
-        #expect(places.authorizationRequests == [.always])
+    @Test("Location Services off for the whole device reads as restricted, with no prompt")
+    func locationServicesOff() async throws {
+        let places = ScriptedLocationSource(authorization: LocationAuthorization(access: .servicesOff))
+        let source = LocationPermissionSource(locator: Locator(source: places))
+        #expect(await source.status == .restricted)
     }
 
     // MARK: The stand-in

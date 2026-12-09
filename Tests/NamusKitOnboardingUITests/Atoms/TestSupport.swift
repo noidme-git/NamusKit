@@ -61,13 +61,17 @@ struct World {
     }
 }
 
-/// A permission source whose prompt stays up until the test answers it, to act while it shows.
+/// A permission source whose prompt stays up until the test answers it, to act while it shows, and whose status reads
+/// can be held, to act while one is under way.
 final class GatedPermissionSource: PermissionSource {
     private struct State {
         var status: PermissionStatus
         var isAsked = false
         var prompt: CheckedContinuation<PermissionStatus, Never>?
         var askWaiters: [CheckedContinuation<Void, Never>] = []
+        var holdsReads = false
+        var heldReads: [(reader: CheckedContinuation<PermissionStatus, Never>, status: PermissionStatus)] = []
+        var readWaiters: [CheckedContinuation<Void, Never>] = []
     }
 
     let permission: Permission
@@ -78,8 +82,55 @@ final class GatedPermissionSource: PermissionSource {
         state = Mutex(State(status: status))
     }
 
+    /// The status as it is when the read begins, returned at once, or, while reads are held, once they're released.
     var status: PermissionStatus {
-        get async { state.withLock { $0.status } }
+        get async {
+            await withCheckedContinuation { reader in
+                typealias Outcome = (now: PermissionStatus?, waiters: [CheckedContinuation<Void, Never>])
+                let (now, waiters) = state.withLock { state -> Outcome in
+                    guard state.holdsReads else { return (state.status, []) }
+                    state.heldReads.append((reader, state.status))
+                    defer { state.readWaiters = [] }
+                    return (nil, state.readWaiters)
+                }
+                if let now {
+                    reader.resume(returning: now)
+                }
+                waiters.forEach { $0.resume() }
+            }
+        }
+    }
+
+    /// Holds every status read from now on until ``releaseReads()``; each returns the status as it began.
+    func holdReads() {
+        state.withLock { $0.holdsReads = true }
+    }
+
+    /// Returns once a read is held.
+    func waitUntilReading() async {
+        await withCheckedContinuation { continuation in
+            let isReading = state.withLock { state in
+                if state.heldReads.isEmpty {
+                    state.readWaiters.append(continuation)
+                }
+                return !state.heldReads.isEmpty
+            }
+            if isReading {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Lets the held reads return, and the next ones return at once.
+    func releaseReads() {
+        let held = state.withLock { state in
+            state.holdsReads = false
+            defer { state.heldReads = [] }
+            return state.heldReads
+        }
+        for read in held {
+            read.reader.resume(returning: read.status)
+        }
     }
 
     func request() async throws -> PermissionStatus {

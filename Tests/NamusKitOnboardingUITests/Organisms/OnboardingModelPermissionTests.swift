@@ -10,6 +10,12 @@ struct OnboardingModelPermissionTests {
     /// A flow of one step and one permission step after it.
     static let shortFlow = OnboardingPolicy(steps: [.welcome, .permission(.notifications), .finish])
 
+    /// The short flow, staying on a refused permission's step to show the way to Settings.
+    static let settingsFlow = OnboardingPolicy(
+        steps: [.welcome, .permission(.notifications), .finish],
+        afterRefusal: .showSettings
+    )
+
     /// A model at the notification step of `policy`.
     func modelAtNotifications(
         _ world: World,
@@ -28,11 +34,11 @@ struct OnboardingModelPermissionTests {
     func allowedGoesOn() async {
         let world = World()
         let model = await modelAtNotifications(world)
-        #expect(model.currentAsk == PermissionAsk(permission: .notifications, status: .notDetermined))
+        #expect(model.currentPermissionState == PermissionState(permission: .notifications, status: .notDetermined))
         await model.requestPermission()
         #expect(world.notifications.promptCount == 1)
         #expect(model.currentStep == .finish)
-        #expect(model.ask(for: .notifications)?.status == .authorized)
+        #expect(model.permissionState(for: .notifications)?.status == .authorized)
         #expect(world.savedProgress?.outcome(of: .permission(.notifications)) == .completed)
         #expect(!model.isRequesting)
     }
@@ -53,7 +59,7 @@ struct OnboardingModelPermissionTests {
         let model = await modelAtNotifications(world)
         await model.requestPermission()
         #expect(model.currentStep == .finish)
-        #expect(model.ask(for: .notifications)?.action == .openSettings)
+        #expect(model.permissionState(for: .notifications)?.action == .openSettings)
         #expect(world.savedProgress?.outcome(of: .permission(.notifications)) == .completed)
 
         let later = world.model(Self.shortFlow)
@@ -68,12 +74,10 @@ struct OnboardingModelPermissionTests {
     func refusedShowsSettings() async {
         let world = World()
         world.notifications.answer = .denied
-        var policy = Self.shortFlow
-        policy.afterRefusal = .showSettings
-        let model = await modelAtNotifications(world, policy: policy)
+        let model = await modelAtNotifications(world, policy: Self.settingsFlow)
         await model.requestPermission()
         #expect(model.currentStep == .permission(.notifications))
-        #expect(model.currentAsk?.action == .openSettings)
+        #expect(model.currentPermissionState?.action == .openSettings)
         #expect(model.canSkip)
         await model.requestPermission()
         #expect(world.notifications.requestCount == 1)
@@ -89,7 +93,7 @@ struct OnboardingModelPermissionTests {
         let model = await modelAtNotifications(world)
         await model.requestPermission()
         #expect(model.currentStep == .finish)
-        #expect(model.ask(for: .notifications)?.action == nil)
+        #expect(model.permissionState(for: .notifications)?.action == nil)
     }
 
     @Test("A prompt closed without an answer leaves the step as it was, to ask again")
@@ -99,7 +103,7 @@ struct OnboardingModelPermissionTests {
         let model = await modelAtNotifications(world)
         await model.requestPermission()
         #expect(model.currentStep == .permission(.notifications))
-        #expect(model.currentAsk?.action == .request)
+        #expect(model.currentPermissionState?.action == .request)
         #expect(model.progress.outcome(of: .permission(.notifications)) == nil)
         world.notifications.answer = .authorized
         await model.requestPermission()
@@ -112,7 +116,7 @@ struct OnboardingModelPermissionTests {
         let model = await modelAtNotifications(world)
         await model.requestPermission()
         #expect(world.notifications.promptCount == 1)
-        #expect(model.ask(for: .notifications)?.status == .authorized)
+        #expect(model.permissionState(for: .notifications)?.status == .authorized)
         #expect(model.currentStep == .finish)
     }
 
@@ -161,22 +165,66 @@ struct OnboardingModelPermissionTests {
         #expect(model.isFinished)
     }
 
-    @Test("An answer that comes after the person moved on updates the status but leaves the flow where it is")
-    func answerAfterMovingOn() async {
+    @Test("While the prompt shows, the person can't leave the step, and the answer decides what's recorded")
+    func leavingWhileAsking() async {
         let gated = GatedPermissionSource(.notifications)
-        let store = InMemoryKeyValueStore()
-        let model = OnboardingModel(policy: Self.shortFlow, permissions: [gated], store: store)
+        let model = OnboardingModel(policy: Self.shortFlow, permissions: [gated], store: InMemoryKeyValueStore())
         await model.start()
         model.advance()
         let request = Task { await model.requestPermission() }
         await gated.waitUntilAsked()
+        model.advance()
+        model.skip()
+        model.skipAhead()
         model.goBack()
-        #expect(model.currentStep == .welcome)
+        #expect(model.currentStep == .permission(.notifications))
+        #expect(model.progress.outcome(of: .permission(.notifications)) == nil)
+        gated.answer(.authorized)
+        await request.value
+        #expect(model.currentStep == .finish)
+        #expect(model.progress.outcome(of: .permission(.notifications)) == .completed)
+    }
+
+    @Test("An answer that comes after a reset updates the status but leaves the flow where it is")
+    func answerAfterReset() async {
+        let gated = GatedPermissionSource(.notifications)
+        let model = OnboardingModel(policy: Self.shortFlow, permissions: [gated], store: InMemoryKeyValueStore())
+        await model.start()
+        model.advance()
+        let request = Task { await model.requestPermission() }
+        await gated.waitUntilAsked()
+        model.reset()
         gated.answer(.denied)
         await request.value
-        #expect(model.currentStep == .welcome)
-        #expect(model.ask(for: .notifications)?.status == .denied)
+        #expect(model.currentStep == nil)
+        #expect(model.permissionState(for: .notifications)?.status == .denied)
         #expect(model.progress.outcome(of: .permission(.notifications)) == nil)
+    }
+
+    @Test("A status read that began before the prompt's answer arrived can't replace the answer")
+    func staleReadLosesToTheAnswer() async {
+        let world = World()
+        let gated = GatedPermissionSource(.notifications)
+        let model = OnboardingModel(policy: Self.shortFlow, permissions: [gated], store: world.store, log: world.log)
+        await model.start()
+        model.advance()
+        let request = Task { await model.requestPermission() }
+        await gated.waitUntilAsked()
+        gated.holdReads()
+        let refresh = Task { await model.refreshPermissions() }
+        await gated.waitUntilReading()
+        gated.answer(.authorized)
+        await request.value
+        #expect(model.currentStep == .finish)
+        gated.releaseReads()
+        await refresh.value
+        #expect(model.permissionState(for: .notifications)?.status == .authorized)
+        #expect(model.currentStep == .finish)
+        #expect(!world.sink.entries.contains { $0.message.contains("changed from authorized") })
+        model.goBack()
+        #expect(model.currentStep == .permission(.notifications))
+        #expect(model.currentPermissionState?.action == nil)
+        #expect(model.visibleSteps == [.welcome, .permission(.notifications), .finish])
     }
 
     @Test("Reading the permissions while the prompt shows leaves the step to the answer")
@@ -197,17 +245,17 @@ struct OnboardingModelPermissionTests {
         #expect(model.progress.outcome(of: .permission(.notifications)) == .completed)
     }
 
+}
+
+extension OnboardingModelPermissionTests {
     // MARK: Settings
 
     @Test("Turned on in Settings, the step is completed as the app comes back")
     func refreshAfterSettings() async {
         let world = World()
         world.notifications.answer = .denied
-        var policy = Self.shortFlow
-        policy.afterRefusal = .showSettings
-        let model = await modelAtNotifications(world, policy: policy)
+        let model = await modelAtNotifications(world, policy: Self.settingsFlow)
         await model.requestPermission()
-        model.settingsOpened(for: .notifications)
         world.notifications.setStatus(.authorized)
         await model.refreshPermissions()
         #expect(model.currentStep == .finish)
@@ -218,9 +266,7 @@ struct OnboardingModelPermissionTests {
     func refreshStillOff() async {
         let world = World()
         world.notifications.answer = .denied
-        var policy = Self.shortFlow
-        policy.afterRefusal = .showSettings
-        let model = await modelAtNotifications(world, policy: policy)
+        let model = await modelAtNotifications(world, policy: Self.settingsFlow)
         await model.requestPermission()
         await model.refreshPermissions()
         #expect(model.currentStep == .permission(.notifications))
@@ -234,6 +280,22 @@ struct OnboardingModelPermissionTests {
         await model.refreshPermissions()
         #expect(model.currentStep == .finish)
         #expect(world.notifications.requestCount == 0)
+    }
+
+    @Test("Gone back to a permission already allowed, a refresh or a new start leaves the person there")
+    func refreshKeepsAnAllowedStepGoneBackTo() async {
+        let world = World()
+        let model = await modelAtNotifications(world)
+        await model.requestPermission()
+        #expect(model.currentStep == .finish)
+        model.goBack()
+        #expect(model.currentStep == .permission(.notifications))
+        await model.refreshPermissions()
+        #expect(model.currentStep == .permission(.notifications))
+        await model.start()
+        #expect(model.currentStep == .permission(.notifications))
+        model.advance()
+        #expect(model.currentStep == .finish)
     }
 
     @Test("A permission changed while another step shows only changes what's ahead")

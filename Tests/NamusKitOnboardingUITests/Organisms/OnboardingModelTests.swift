@@ -21,18 +21,18 @@ struct OnboardingModelTests {
         #expect(model.visibleSteps == World.fullFlow.steps)
         #expect(!model.canSkip)
         #expect(!model.canGoBack)
-        #expect(model.currentAsk == nil)
+        #expect(model.currentPermissionState == nil)
     }
 
     @Test("Starting reads every permission the flow asks for")
     func startReadsStatuses() async {
         let world = World(notifications: .limited, location: .denied)
         let model = world.model()
-        #expect(model.ask(for: .notifications) == nil)
+        #expect(model.permissionState(for: .notifications) == nil)
         await model.start()
-        #expect(model.ask(for: .notifications)?.status == .limited)
-        #expect(model.ask(for: .contacts)?.status == .notDetermined)
-        #expect(model.ask(for: .location)?.status == .denied)
+        #expect(model.permissionState(for: .notifications)?.status == .limited)
+        #expect(model.permissionState(for: .contacts)?.status == .notDetermined)
+        #expect(model.permissionState(for: .location)?.status == .denied)
     }
 
     @Test("Whether onboarding is finished is known as the model is made, before starting")
@@ -85,7 +85,28 @@ struct OnboardingModelTests {
         world.location.setStatus(.denied)
         await model.start()
         #expect(model.currentStep == .profile)
-        #expect(model.ask(for: .location)?.status == .denied)
+        #expect(model.permissionState(for: .location)?.status == .denied)
+    }
+
+    @Test("Starting again while the first start is reading the permissions does nothing more")
+    func startingTwiceAtOnce() async {
+        let gated = GatedPermissionSource(.location)
+        let model = OnboardingModel(
+            policy: OnboardingPolicy(steps: [.welcome, .permission(.location)]),
+            permissions: [gated],
+            store: world.store,
+            log: world.log
+        )
+        gated.holdReads()
+        let first = Task { await model.start() }
+        await gated.waitUntilReading()
+        await model.start()
+        #expect(world.entries(at: .debug).contains { $0.message == "Already starting" })
+        #expect(model.currentStep == nil)
+        gated.releaseReads()
+        await first.value
+        #expect(model.currentStep == .welcome)
+        #expect(world.sink.entries.count(where: { $0.message.hasPrefix("Showing step") }) == 1)
     }
 
     @Test("Saved progress that can't be read starts the flow over")
