@@ -15,8 +15,11 @@ import SwiftUI
 /// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing, and
 /// keeps the smallest of it above and below its content, so the marks Devanagari, Tamil and Telugu draw above and below
 /// the line stay inside the row when its words fill it.
-/// VoiceOver reads it as one element: the title, the subtitle and the trailing content, then what the leading content
-/// says, so the row's name comes first and a state after it, as in "Family, Muted". An ``Avatar`` at the leading edge
+/// VoiceOver reads it as one element. The row asks for the title, the subtitle and the trailing content first, then
+/// what the leading content says, so the row's name comes first and a state after it, as in "Family, Muted": it gives
+/// the leading content a lower sort priority within the row. That's the intended order, not a proven one: the tests
+/// check the priority the row applies, but SwiftUI on the Mac builds no accessibility tree for a view off screen, so
+/// they can't read the combined label it makes, and need an app on a device for that. An ``Avatar`` at the leading edge
 /// is skipped, since the title already says its name, and so is an ``Icon`` without a name, which is decoration;
 /// anything else there is read, such as an icon named for a state ("Muted", "Pinned"). That includes a bare
 /// `Image(systemName:)`, which VoiceOver reads by its symbol's name, such as "bell slash": give the leading slot an
@@ -127,7 +130,8 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         ViewAccessibility(element: .combined)
     }
 
-    /// What VoiceOver hears of the leading content: what it says, after the row's words, which name the row.
+    /// What VoiceOver hears of the leading content: what it says, asked for after the row's words, which name the row,
+    /// by a lower sort priority within the row's one element.
     nonisolated static var leadingAccessibility: ViewAccessibility {
         ViewAccessibility(sortPriority: -1)
     }

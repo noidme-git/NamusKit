@@ -183,6 +183,10 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
 - **The largest text size, on the Mac.** The suite runs with `swift test` on the Mac, where text doesn't grow with
   Dynamic Type: there AX5 proves the layouts it switches to (stacking, line limits, wrapping), not text grown to AX5's
   size. That takes a run on iOS, which this package's tests don't do yet.
+- **What VoiceOver reads, as applied.** The tests read what each view applies, not what VoiceOver says: SwiftUI on the
+  Mac builds no accessibility tree for a view drawn off screen, even in a window, so an element's combined label, and
+  the order its parts are read in (a `ListRow`'s title before its leading content), are the intended ones until an app
+  on a device checks them.
 - **Settings.** Reduce Motion, Differentiate Without Color, Increase Contrast and Reduce Transparency change what a
   component draws in ways its tests check, and no state shows by colour alone.
 
