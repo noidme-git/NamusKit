@@ -268,9 +268,17 @@ struct ChipLook: Hashable {
         self.isInteractive = isInteractive
     }
 
-    /// The surface the chip asks for: the accent's while selected, the highlight's tone, or the neutral chip.
+    /// The surface the chip asks for: the accent's while selected, the highlight's tone, or the neutral chip. A
+    /// highlight marks a state, so where the theme outlines selection, as it does with Differentiate Without Color,
+    /// it's outlined in its tone, as selection is in the accent.
     var request: SurfaceRequest {
-        SurfaceRequest(role: .chip, tint: highlight, isSelected: isSelected, isInteractive: isInteractive)
+        SurfaceRequest(
+            role: .chip,
+            tint: highlight,
+            isSelected: isSelected,
+            isHighlighted: highlight != nil,
+            isInteractive: isInteractive
+        )
     }
 
     /// The symbol before the title: the checkmark while selected, else the chip's own, if it has one.

@@ -73,7 +73,7 @@ struct SymbolToggle: View {
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             Icon(systemImage: systemImage, coloring: coloring, textStyle: .body)
-                .symbolVariant(isOn ? .fill : .none)
+                .symbolVariant(SymbolToggleLook.variant(isOn: isOn))
                 .symbolEffect(.bounce, value: isOn)
                 .symbolEffectsRemoved(theme.motion.fadesTransitions)
                 .imageScale(.large)
@@ -95,6 +95,11 @@ enum SymbolToggleLook {
     /// on. Voice Control answers to the same label.
     static func accessibility(isOn: Bool) -> ViewAccessibility {
         .toggle(isOn: isOn, label: .configuration)
+    }
+
+    /// The symbol's form: filled while on and its outline while off, so the two differ by shape as well as colour.
+    static func variant(isOn: Bool) -> SymbolVariants {
+        isOn ? .fill : .none
     }
 
     /// The symbol's colouring: the tone's while on, the colour for marks while off, each of which shows on every

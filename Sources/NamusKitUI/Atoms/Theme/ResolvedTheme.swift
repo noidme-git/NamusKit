@@ -63,7 +63,8 @@ extension AccessibilityPreferences {
 ///   thin edge on everything people act on, selection outlined, and clear glass turned regular.
 /// - Reduce Transparency: glass and system materials turn solid.
 /// - Reduce Motion: the ``Theme/MotionStyle/reduced`` motion, and views that come and go fade.
-/// - Differentiate Without Color: selection outlined as well as coloured.
+/// - Differentiate Without Color: selection and highlights outlined as well as coloured, and the states the kit's
+///   views show by colour, such as a countdown ending soon or an invalid field, marked by a symbol too.
 /// - Dynamic Type: a compact density turns regular at accessibility sizes, and layouts stack.
 ///
 /// The theme as the app made it, before any setting, is ``theme``, and `\.theme` in the environment.
@@ -142,6 +143,12 @@ public struct ResolvedTheme: Equatable, Sendable {
     /// Whether layouts that sit side by side should stack, because text is at an accessibility size.
     public var stacksContent: Bool {
         settings.usesAccessibilityTextSize
+    }
+
+    /// Whether a state shown by colour should show another way too, because Differentiate Without Color is on. The
+    /// theme's edges answer it themselves (``borders``); a view that marks a state with a symbol asks here.
+    var differentiatesWithoutColor: Bool {
+        settings.differentiatesWithoutColor
     }
 
     /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to

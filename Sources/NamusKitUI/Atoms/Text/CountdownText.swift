@@ -2,7 +2,9 @@ import NamusKitCore
 import SwiftUI
 
 /// The time left until a date the app gives, counting down: "2:14:09", then in the warning's colour once little is
-/// left (the last hour, unless the app says otherwise), then the app's words for the end, such as "Ended".
+/// left (the last hour, unless the app says otherwise), then the app's words for the end, such as "Ended". With
+/// Differentiate Without Color on, an hourglass leads the time once little is left, so the warning shows by more than
+/// its colour.
 ///
 /// The countdown shows only the end it's given: it never makes one up, never restarts, and never moves an end to
 /// hurry anyone. The system counts the seconds without drawing the view again; the view updates once a minute, for
@@ -20,7 +22,8 @@ import SwiftUI
 ///
 /// Don't use it for time that counts up, or for a time of day: ``TimestampText`` shows when something happened.
 ///
-/// - Made of: `Text`'s timer, in the emphasis text role and the phase's palette colour; no other component.
+/// - Made of: `Text`'s timer, in the emphasis text role and the phase's palette colour, and an ``Icon`` before it once
+///   little is left, with Differentiate Without Color.
 /// - Used by: an app's sale, auction and offer timers.
 public struct CountdownText: View {
     private let end: Date
@@ -72,6 +75,13 @@ enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
     static func interval(_ duration: Duration) -> TimeInterval {
         let (seconds, attoseconds) = duration.components
         return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
+    }
+
+    /// The symbol that marks the phase where its colour alone would: an hourglass once little is left, while states
+    /// must show by more than colour (`differentiatesWithoutColor`); nil otherwise, and in the other phases, whose
+    /// words or time say enough.
+    func symbol(differentiatesWithoutColor: Bool) -> String? {
+        self == .endingSoon && differentiatesWithoutColor ? "hourglass" : nil
     }
 
     /// The colour of the time left in `palette`.
@@ -205,15 +215,20 @@ private struct CountdownFace: View {
 
     var body: some View {
         let phase = CountdownPhase(now: now, end: end, warning: warning)
-        Group {
-            if phase == .ended {
-                endedText
-            } else {
-                Text(timerInterval: min(now, end)...end, countsDown: true)
-                    .monospacedDigit()
+        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
+            if let symbol = phase.symbol(differentiatesWithoutColor: theme.differentiatesWithoutColor) {
+                Icon(systemImage: symbol, coloring: .inherited)
             }
+            Group {
+                if phase == .ended {
+                    endedText
+                } else {
+                    Text(timerInterval: min(now, end)...end, countsDown: true)
+                        .monospacedDigit()
+                }
+            }
+            .viewAccessibility(CountdownSpeech.accessibility(now: now, end: end, endedText: endedText))
         }
-        .viewAccessibility(CountdownSpeech.accessibility(now: now, end: end, endedText: endedText))
         .foregroundStyle(phase.color(in: theme.palette))
         .textRole(.emphasis)
         .animation(theme.motion.animation(.standard), value: phase)

@@ -180,10 +180,11 @@ struct SurfaceLook<Value> {
         solidGlassOutline = colors.outline
     }
 
-    /// The edge of a surface: danger while invalid, the accent while focused or (where the theme outlines it)
-    /// selected, at the theme's emphasized width; else the role's edge at rest, a control's or a separator, except on
-    /// Liquid Glass, which draws its own. A surface that shows its boundary takes a control's edge, at least thin,
-    /// wherever it isn't glass; any other glass that turned solid keeps its separator outline.
+    /// The edge of a surface: danger while invalid, the accent while focused, and, where the theme outlines selection,
+    /// its tone while selected or highlighted, at the theme's emphasized width; else the role's edge at rest, a
+    /// control's or a separator, except on Liquid Glass, which draws its own. A surface that shows its boundary takes a
+    /// control's edge, at least thin, wherever it isn't glass; any other glass that turned solid keeps its separator
+    /// outline.
     private static func edge(
         for request: SurfaceRequest,
         borders: Theme.Borders,
@@ -197,9 +198,11 @@ struct SurfaceLook<Value> {
             return Edge(color: palette.danger.text, width: emphasized)
         case .focused:
             return Edge(color: palette.accent.text, width: emphasized)
-        case .selected where borders.outlinesSelection:
-            return Edge(color: palette.accent.text, width: emphasized)
-        case .selected, .resting:
+        case .selected, .highlighted:
+            if borders.outlinesSelection {
+                return Edge(color: palette[request.tone ?? .accent].text, width: emphasized)
+            }
+        case .resting:
             break
         }
         guard !isGlass else { return nil }

@@ -29,6 +29,27 @@ struct ChipTests {
         #expect(ViewAccessibility.toggle(isOn: true) == ViewAccessibility(traits: [.isToggle, .isSelected]))
     }
 
+    /// A highlight was colour alone: with Differentiate Without Color on, a reaction a person gave looked like any
+    /// other to someone who can't tell the tints apart.
+    @Test(
+        "With Differentiate Without Color, a highlighted chip is outlined in its tone, and without it isn't",
+        arguments: ThemeFamily.allCases
+    )
+    func highlightWithoutColor(family: ThemeFamily) {
+        let request = ChipLook(isSelected: false, highlight: .success).request
+        let palette = family.theme.palette(for: .light)
+        let marked = SurfaceLook(
+            request,
+            in: family.theme,
+            appearance: .light,
+            settings: AccessibilityPreferences(differentiatesWithoutColor: true)
+        )
+        #expect(marked.edge?.color == palette.success.text)
+        #expect((marked.edge?.width ?? Theme.BorderWidth.none) >= .thin)
+        let plain = SurfaceLook(ChipLook(isSelected: false).request, in: family.theme, appearance: .light)
+        #expect(plain.edge?.color != palette.success.text)
+    }
+
     @Test("A highlight tints the chip without selecting it, and selection wins over it", arguments: Tone.allCases)
     func highlight(tone: Tone) {
         let highlighted = ChipLook(isSelected: false, highlight: tone).request
