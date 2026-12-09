@@ -95,6 +95,8 @@ public actor GroupStore {
         self.secrets = secrets
         self.namespace = namespace
         self.limits = limits
+        var log = log
+        log.category = "groups"
         self.log = log
         self.now = now
         self.removesExpiredKeysWhenReading = removesExpiredKeysWhenReading
@@ -111,9 +113,12 @@ public actor GroupStore {
     /// It reads no keys, so it works while the secret store is locked. A group whose stored data can't be read is
     /// left out: ``unreadableGroups()`` lists those.
     public func groups() throws -> [GroupState] {
-        try groupIDs()
-            .compactMap { try readableHistory(of: $0)?.state }
-            .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
+        do {
+            return try readableGroups()
+        } catch {
+            log.write("Couldn't list the groups: \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// The groups the store keeps whose history or keys can't be read: damaged, or written by a newer version of this
@@ -123,20 +128,35 @@ public actor GroupStore {
     /// be. Remove one with ``remove(_:)``, or keep it until the app is updated. Since it reads the groups' keys, it
     /// throws the secret store's errors while that can't be read, as when the device is locked.
     public func unreadableGroups() throws -> [GroupID] {
-        try groupIDs().filter { try readableHistory(of: $0) == nil || !hasReadableKeys($0) }
+        do {
+            return try groupIDs().filter { try readableHistory(of: $0) == nil || !hasReadableKeys($0) }
+        } catch {
+            log.write("Couldn't list the unreadable groups: \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// Every change in effect in a group, in the order they apply: the lines a conversation shows, rebuilt.
     ///
     /// - Throws: ``GroupsError/groupNotFound`` if the store holds no such group.
     public func changes(in id: GroupID) throws -> [Change] {
-        guard let group = try history(of: id) else { throw GroupsError.groupNotFound }
-        return group.fold.applied.compactMap { group.history[$0]?.change }
+        do {
+            guard let group = try history(of: id) else { throw GroupsError.groupNotFound }
+            return group.fold.applied.compactMap { group.history[$0]?.change }
+        } catch {
+            log.write("Couldn't list the changes in group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// The group with `id`, or nil when the store holds none. It reads no keys.
     public func load(_ id: GroupID) throws -> GroupState? {
-        try history(of: id)?.state
+        do {
+            return try history(of: id)?.state
+        } catch {
+            log.write("Couldn't load group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// The store's groups now, and again after every change, for as long as the stream is iterated.
@@ -144,16 +164,25 @@ public actor GroupStore {
     /// The stream holds only the newest list a slow reader hasn't taken yet. A group whose stored data can't be read is
     /// left out, as from ``groups()``. It finishes when the store goes.
     public func updates() throws -> AsyncStream<[GroupState]> {
-        let groups = try groups()
-        let (stream, continuation) = AsyncStream.makeStream(of: [GroupState].self, bufferingPolicy: .bufferingNewest(1))
-        let id = UUID()
-        observers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.removeObserver(id) }
+        do {
+            let groups = try readableGroups()
+            let (stream, continuation) = AsyncStream.makeStream(
+                of: [GroupState].self,
+                bufferingPolicy: .bufferingNewest(1)
+            )
+            let id = UUID()
+            observers[id] = continuation
+            continuation.onTermination = { [weak self] _ in
+                guard let self else { return }
+                Task { await self.removeObserver(id) }
+            }
+            continuation.yield(groups)
+            log.debug("Started a stream of updates: \(observers.count) open")
+            return stream
+        } catch {
+            log.write("Couldn't start a stream of updates: \(error)", at: Self.level(of: error))
+            throw error
         }
-        continuation.yield(groups)
-        return stream
     }
 
     // MARK: Changing
@@ -171,30 +200,35 @@ public actor GroupStore {
     /// - Throws: ``GroupsError/groupFull`` for more than ``GroupState/maximumMemberCount`` members with you, and
     ///   ``GroupsError/alreadyAMember`` when two of them share a signing key.
     public func create(named name: String, members: [PublicIdentity]) throws -> Report {
-        var seen: Set<Fingerprint> = [identity.fingerprint]
-        let others = members.filter { seen.insert($0.fingerprint).inserted }.map { Member(identity: $0) }
-        let initial = [Member(identity: identity.publicIdentity, role: .admin)] + others
-        guard initial.count <= GroupState.maximumMemberCount else { throw GroupsError.groupFull }
-        let body = Record.Body.create(nonce: Self.randomNonce(), name: GroupName.clean(name), members: initial)
-        try Roster().check(body, by: identity.fingerprint)
-        let creation = try RecordFormat.make(
-            body,
-            in: nil,
-            parents: [],
-            milliseconds: currentMilliseconds(),
-            signedBy: identity
-        )
-        var group = HeldGroup(history: try History(genesis: creation))
-        let rotation = try rotateKey(in: &group)
-        let deliveries = try deliveries(of: [creation, rotation], in: &group, before: [])
-        try save(group, isNew: true)
-        log.info("Created group \(redacted: group.id) with \(initial.count) members")
-        return Report(
-            state: group.state,
-            changes: [creation, rotation].compactMap(\.change),
-            deliveries: deliveries,
-            isMissingChanges: false
-        )
+        do {
+            var seen: Set<Fingerprint> = [identity.fingerprint]
+            let others = members.filter { seen.insert($0.fingerprint).inserted }.map { Member(identity: $0) }
+            let initial = [Member(identity: identity.publicIdentity, role: .admin)] + others
+            guard initial.count <= GroupState.maximumMemberCount else { throw GroupsError.groupFull }
+            let body = Record.Body.create(nonce: Self.randomNonce(), name: GroupName.clean(name), members: initial)
+            try Roster().check(body, by: identity.fingerprint)
+            let creation = try RecordFormat.make(
+                body,
+                in: nil,
+                parents: [],
+                milliseconds: currentMilliseconds(),
+                signedBy: identity
+            )
+            var group = HeldGroup(history: try History(genesis: creation))
+            let rotation = try rotateKey(in: &group)
+            let deliveries = try deliveries(of: [creation, rotation], in: &group, before: [])
+            try save(group, isNew: true)
+            log.info("Created group \(redacted: group.id) with \(initial.count) members")
+            return Report(
+                state: group.state,
+                changes: [creation, rotation].compactMap(\.change),
+                deliveries: deliveries,
+                isMissingChanges: false
+            )
+        } catch {
+            log.write("Couldn't create a group: \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// Makes a change to a group: signs it, applies it, and rotates the group's key when it changes who's in the
@@ -213,33 +247,39 @@ public actor GroupStore {
     ///   and ``GroupsError/unsupportedVersion`` while the group's history holds a critical change a newer version
     ///   made.
     public func apply(_ edit: Change.Edit, to id: GroupID) throws -> Report {
-        guard var group = try held(id) else { throw GroupsError.groupNotFound }
-        let body = Record.Body(edit)
-        try group.fold.roster.check(body, by: identity.fingerprint)
-        guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
-        let membersBefore = group.fold.roster.memberIDs
-        var made: [Record] = []
-        if case .rotateKey = edit {
-            made.append(try rotateKey(in: &group))
-        } else {
-            let record = try append(body, to: &group)
-            // It follows every record the store has, so it applies last, exactly as checked.
-            guard group.fold.appliedIDs.contains(record.id) else { throw GroupsError.notAllowed }
-            made.append(record)
-            let membersAfter = group.fold.roster.memberIDs
-            if membersAfter != membersBefore, membersAfter.contains(identity.fingerprint) {
+        do {
+            guard var group = try held(id) else { throw GroupsError.groupNotFound }
+            let body = Record.Body(edit)
+            try group.fold.roster.check(body, by: identity.fingerprint)
+            guard !group.fold.requiresNewerVersion else { throw GroupsError.unsupportedVersion }
+            let membersBefore = group.fold.roster.memberIDs
+            var made: [Record] = []
+            if case .rotateKey = edit {
                 made.append(try rotateKey(in: &group))
+            } else {
+                let record = try append(body, to: &group)
+                // It follows every record the store has, so it applies last, exactly as checked.
+                guard group.fold.appliedIDs.contains(record.id) else { throw GroupsError.notAllowed }
+                made.append(record)
+                let membersAfter = group.fold.roster.memberIDs
+                if membersAfter != membersBefore, membersAfter.contains(identity.fingerprint) {
+                    made.append(try rotateKey(in: &group))
+                }
             }
+            let deliveries = try deliveries(of: made, in: &group, before: membersBefore)
+            try save(group)
+            log.info("Changed group \(redacted: id): \(public: body.name)")
+            return Report(
+                state: group.state,
+                changes: made.compactMap(\.change),
+                deliveries: deliveries,
+                isMissingChanges: !group.history.pending.isEmpty
+            )
+        } catch {
+            let kind = Record.Body(edit).name
+            log.write("Couldn't change group \(redacted: id), \(public: kind): \(error)", at: Self.level(of: error))
+            throw error
         }
-        let deliveries = try deliveries(of: made, in: &group, before: membersBefore)
-        try save(group)
-        log.info("Changed group \(redacted: id): \(public: body.name)")
-        return Report(
-            state: group.state,
-            changes: made.compactMap(\.change),
-            deliveries: deliveries,
-            isMissingChanges: !group.history.pending.isEmpty
-        )
     }
 
     // MARK: Removing
@@ -249,11 +289,17 @@ public actor GroupStore {
     /// It tells nobody. To leave the group, apply ``Change/Edit/leave`` and deliver what it returns first. If a member
     /// sends the group's history again, ``receive(_:)`` reports it as an invitation.
     public func remove(_ id: GroupID) throws {
-        try secrets.remove(secretKey(for: id))
-        try files.remove(path(for: id))
-        cache[id] = nil
-        keyRingsLoaded.remove(id)
-        publish()
+        do {
+            try secrets.remove(secretKey(for: id))
+            try files.remove(path(for: id))
+            cache[id] = nil
+            keyRingsLoaded.remove(id)
+            publish()
+            log.info("Removed group \(redacted: id)")
+        } catch {
+            log.write("Couldn't remove group \(redacted: id): \(error)", at: Self.level(of: error))
+            throw error
+        }
     }
 
     /// Drops the keys of every group's earlier epochs that ``Limits`` no longer keeps, from memory and from the
@@ -262,12 +308,20 @@ public actor GroupStore {
     /// Every call that reads a group drops its expired keys, but a group nobody reads keeps them until it's read. Run
     /// this from time to time, for example from a background task, so old keys don't outlive their lifetime.
     public func removeExpiredKeys() throws {
-        for id in try groupIDs() {
-            do {
-                _ = try held(id, savingKeys: .always)
-            } catch GroupsError.malformedStoredData, GroupsError.unsupportedVersion {
-                continue
+        do {
+            let ids = try groupIDs()
+            for id in ids {
+                do {
+                    _ = try held(id, savingKeys: .always)
+                } catch GroupsError.malformedStoredData, GroupsError.unsupportedVersion {
+                    log.warning("Skipped group \(redacted: id) for expired keys: its stored data can't be read")
+                    continue
+                }
             }
+            log.info("Removed the expired keys of \(ids.count) group(s)")
+        } catch {
+            log.write("Couldn't remove the expired keys: \(error)", at: Self.level(of: error))
+            throw error
         }
     }
 
@@ -275,13 +329,19 @@ public actor GroupStore {
     ///
     /// It's what an app's data wipe runs for this store. If it fails part way, calling it again finishes the job.
     public func removeAll() throws {
-        for id in try groupIDs() {
-            try secrets.remove(secretKey(for: id))
+        do {
+            for id in try groupIDs() {
+                try secrets.remove(secretKey(for: id))
+            }
+            try files.remove(namespace)
+            cache.removeAll()
+            keyRingsLoaded.removeAll()
+            publish()
+            log.info("Removed every group")
+        } catch {
+            log.write("Couldn't remove every group: \(error)", at: Self.level(of: error))
+            throw error
         }
-        try files.remove(namespace)
-        cache.removeAll()
-        keyRingsLoaded.removeAll()
-        publish()
     }
 
     /// Adds a step to `registry` that runs ``removeAll()`` when the app wipes its data.

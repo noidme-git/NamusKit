@@ -6,6 +6,14 @@ extension GroupStore {
     // MARK: Groups
 
     /// The identifiers of the groups the store keeps on file.
+    /// The groups whose stored data can be read, oldest first: ``GroupStore/groups()`` without its log of failures,
+    /// for the store's own use.
+    func readableGroups() throws -> [GroupState] {
+        try groupIDs()
+            .compactMap { try readableHistory(of: $0)?.state }
+            .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
+    }
+
     func groupIDs() throws -> [GroupID] {
         try files.contentsOfDirectory(at: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }
@@ -42,6 +50,7 @@ extension GroupStore {
         guard !dropped.isEmpty || !learned.isEmpty else { return group }
         guard savingKeys == .always || removesExpiredKeysWhenReading else {
             // Nothing is written, so the next read, or removeExpiredKeys(), loads the stored ring again and settles it.
+            log.debug("Left the settled keys of group \(redacted: id) unsaved, for removing expired keys later")
             keyRingsLoaded.remove(id)
             return group
         }
@@ -49,6 +58,7 @@ extension GroupStore {
             var stored = try loadKeyRing(of: id)
             stored.merge(dropped: dropped, learned: learned)
             try secrets.save(StoredGroup.encode(stored), to: secretKey(for: id))
+            log.debug("Saved the keys of group \(redacted: id): \(dropped.count) dropped, \(learned.count) learned")
         } catch {
             // The next read loads the stored ring again, settles it and tries again.
             keyRingsLoaded.remove(id)
@@ -72,6 +82,7 @@ extension GroupStore {
         let history = try StoredGroup.decodeHistory(data, groupID: id, waitingLimit: limits.waitingLimit)
         let group = HeldGroup(history: history)
         cache[id] = group
+        log.debug("Read group \(redacted: id) from its file")
         return group
     }
 
@@ -198,6 +209,7 @@ extension GroupStore {
             do {
                 try secrets.save(keys, to: secretKey(for: group.id))
             } catch {
+                log.warning("Took back the history of group \(redacted: group.id): its keys couldn't be saved")
                 try? files.remove(path(for: group.id))
                 throw error
             }
@@ -207,6 +219,7 @@ extension GroupStore {
         }
         cache[group.id] = group
         keyRingsLoaded.insert(group.id)
+        log.debug("Saved group \(redacted: group.id), new: \(isNew)")
         publish()
     }
 
@@ -242,6 +255,16 @@ extension GroupStore {
         return Data((0 ..< RecordFormat.nonceByteCount).map { _ in UInt8.random(in: .min ... .max, using: &generator) })
     }
 
+    // MARK: Logging
+
+    /// The level a failure is written at: a warning for input the store turned away, such as a change it doesn't allow
+    /// or a message for an epoch it has no key for; an error for stored data that can't be read, and for every error
+    /// that isn't the kit's, such as a store that can't be written.
+    static func level(of error: any Error) -> LogLevel {
+        guard let error = error as? GroupsError, error != .malformedStoredData else { return .error }
+        return .warning
+    }
+
     // MARK: Observers
 
     /// Sends the store's groups to every stream ``updates()`` made. A group that can't be read is left out; when the
@@ -250,7 +273,7 @@ extension GroupStore {
         guard !observers.isEmpty else { return }
         let groups: [GroupState]
         do {
-            groups = try self.groups()
+            groups = try readableGroups()
         } catch {
             log.warning("Couldn't list the groups for their observers: \(error)")
             return
@@ -262,6 +285,7 @@ extension GroupStore {
 
     func removeObserver(_ id: UUID) {
         observers[id] = nil
+        log.debug("Ended a stream of updates: \(observers.count) open")
     }
 }
 
