@@ -76,7 +76,8 @@ enum LogCoverage {
 
     /// The molecules and organisms, by their files, that don't log, and why.
     static let silentFiles: [String: String] = [
-        "Molecules/SearchText.swift": "Pure value code: folds words for matching; the registry and model log searches.",
+        "Molecules/SearchIndex.swift": "Pure value code: matches folded words; the model logs folding and searches.",
+        "Molecules/SearchText.swift": "Pure value code: folds words for matching; the model logs searches.",
         "Molecules/SettingsExport.swift": "Pure value code: a codec; the model logs exporting, importing and refusals."
     ]
 

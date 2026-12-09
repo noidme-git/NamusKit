@@ -25,8 +25,10 @@ struct SettingValidationTests {
         #expect(Self.link.defaultValue == nil)
         #expect(Self.action.defaultValue == nil)
         #expect(Self.info.defaultValue == nil)
-        #expect([Self.toggle, Self.choice, Self.number, Self.text].allSatisfy(\.holdsValue))
-        #expect(![Self.link, Self.action, Self.info].contains(where: \.holdsValue))
+        let holding = [Self.toggle, Self.choice, Self.number, Self.text].map(\.holdsValue)
+        let holdingNone = [Self.link, Self.action, Self.info].map(\.holdsValue)
+        #expect(holding == [true, true, true, true])
+        #expect(holdingNone == [false, false, false])
     }
 
     @Test("A setting's ID is its key, and the factories keep what they're given")
@@ -84,6 +86,40 @@ struct SettingValidationTests {
         #expect(try offset.validated(1.6) == .number(1.5))
     }
 
+    @Test("Rounding counts from a lower bound with more digits than the step, and lands on a step")
+    func lowerBoundDigits() throws {
+        let setting = Setting.number("a.fine", title: "Fine", in: 0.123456789...10, step: 1, default: 0.123456789)
+        #expect(try setting.validated(1.2) == .number(0.123456789 + 1))
+        #expect(try setting.validated(3.9) == .number(0.123456789 + 4))
+        let tenths = Setting.number("a.tenths", title: "Tenths", in: 0.1...1, step: 0.1, default: 0.1)
+        #expect(try tenths.validated(0.31) == .number(0.3))
+    }
+
+    @Test("A large range with a tiny step stays within what a number holds, and in range")
+    func largeRangeTinyStep() throws {
+        let setting = Setting.number("a.large", title: "Large", in: 0...1_000_000, step: 1e-9, default: 0)
+        let value = try #require(try setting.validated(123_456.7891234567).numberValue)
+        #expect(abs(value - 123_456.7891234567) < 1e-6)
+        #expect((0...1_000_000).contains(value))
+    }
+
+    @Test("A number's format is how a screen writes it; a plain number by default")
+    func numberFormat() throws {
+        let percent = Setting.number("a.percent", title: "Percent", in: 0...1, default: 0.8, format: .percent)
+        guard case .number(_, _, _, let format) = percent.kind else {
+            Issue.record("Not a number")
+            return
+        }
+        #expect(format.format(0.8).contains("80"))
+        #expect(format.format(0.8).contains("%"))
+        guard case .number(_, _, _, let plain) = Self.free.kind else {
+            Issue.record("Not a number")
+            return
+        }
+        #expect(plain.format(2.5).contains("5"))
+        #expect(!plain.format(2.5).contains("%"))
+    }
+
     @Test("A number without a step is kept as it is")
     func freeNumbers() throws {
         #expect(try Self.free.validated(3.14159) == .number(3.14159))
@@ -114,7 +150,7 @@ struct SettingValidationTests {
         #expect(try Self.text.validated("  abcde  ") == "abcde")
         #expect(try Self.text.validated("héllo") == "héllo")
         #expect(try Self.text.validated("👩‍👩‍👧‍👦👍") == "👩‍👩‍👧‍👦👍")
-        #expect(throws: SettingsError.tooLong("a.text")) { try Self.text.validated("abcdef") }
+        #expect(throws: SettingsError.tooLong("a.text", maximumLength: 5)) { try Self.text.validated("abcdef") }
     }
 
     @Test("Empty text is refused only where it's needed")

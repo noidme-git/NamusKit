@@ -184,6 +184,28 @@ struct SettingsRegistryTests {
         #expect(problems["x.c"] == "its chain of conditions goes round in a circle")
     }
 
+    @Test("A condition that asks for a value its setting can't hold is found, and says why")
+    func impossibleValue() {
+        let registry = world.registry([SettingsSection("x", title: "X", settings: [
+            .choice("x.mode", title: "Mode", options: [
+                SettingOption("auto", title: "Auto"), SettingOption("custom", title: "Custom")
+            ], default: "auto"),
+            .toggle("x.on", title: "On", default: true),
+            .number("x.level", title: "Level", in: 0...10, step: 1, default: 5),
+            .toggle("x.typo", title: "Typo", default: true, shownWhen: .equals("x.mode", "custon")),
+            .toggle("x.kind", title: "Kind", default: true, shownWhen: .isOn("x.mode")),
+            .toggle("x.out", title: "Out", default: true, shownWhen: .differs("x.level", 11)),
+            .toggle("x.custom", title: "Custom", default: true, shownWhen: .equals("x.mode", "custom")),
+            .toggle("x.off", title: "Off", default: true, shownWhen: .isOff("x.on")),
+            .toggle("x.high", title: "High", default: true, shownWhen: .differs("x.level", 10))
+        ])])
+        let problems = Dictionary(uniqueKeysWithValues: registry.conditionProblems.map { ($0.key, $0.problem) })
+        #expect(Set(problems.keys) == ["x.typo", "x.kind", "x.out"])
+        #expect(problems["x.typo"] == "it asks for a value its setting can't hold")
+        #expect(problems["x.kind"] == "it asks for a value its setting can't hold")
+        #expect(problems["x.out"] == "it asks for a value its setting can't hold")
+    }
+
     @Test("A condition may name a setting in a section added later")
     func laterSection() throws {
         let registry = world.registry([
