@@ -27,9 +27,9 @@ extension AccessibilityCoverageTests {
         case .distanceText:
             distance()
         case .codeGroups:
-            .element(CodeGroups.accessibility(of: "052171390645231098765432109876543210987654321098765432101234"))
+            .element(CodeGroups.accessibility(of: "05217"))
         case .qrCode:
-            .element(QRCodeImage.accessibility(label: Text(verbatim: "Your code"), outcome: nil))
+            .element(QRCodeImage.accessibility(label: Text(verbatim: "Your code"), outcome: nil, isCopyable: true))
         case .watermark:
             .hidden(WatermarkLayout.accessibility)
         case .personColor:
