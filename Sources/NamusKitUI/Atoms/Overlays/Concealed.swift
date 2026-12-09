@@ -6,10 +6,12 @@ extension View {
     /// accepted: blurred past recognition, with a lock and `label`, saying when it shows, over it.
     ///
     /// While concealed, the view is blurred in proportion to its size, so a line of text is as unreadable as a
-    /// photo; it takes no taps, and VoiceOver skips it and reads `label` instead, never what's hidden. The lock and
-    /// the label sit on the theme's ``SurfaceRole/floatingControl`` surface, which reads over any picture in every
-    /// theme; where the view is too small for both, the lock shows alone. The change between hidden and shown moves
-    /// as the theme's motion does.
+    /// photo, and the blur and what's over it stay inside the view's bounds; it takes no taps, and VoiceOver skips it
+    /// and reads `label` instead, never what's hidden. The lock and the label sit on the theme's
+    /// ``SurfaceRole/floatingControl`` surface, which reads over any picture in every theme, the label wrapping to the
+    /// view's width. Where the view is too short for both, the lock shows alone on the surface, and where it's too
+    /// short even for that, such as a line of text, the lock alone. The change between hidden and shown moves as the
+    /// theme's motion does.
     ///
     /// ```swift
     /// photo
@@ -53,6 +55,7 @@ private struct ConcealedModifier: ViewModifier {
                         .motionTransition(.opacity)
                 }
             }
+            .clipShape(ConcealedClip(isConcealed: isConcealed))
             .motion(.standard, value: isConcealed)
             .onChange(of: isConcealed) { wasConcealed, isConcealed in
                 ConcealedEvents(log: log).changed(from: wasConcealed, to: isConcealed)
@@ -60,7 +63,8 @@ private struct ConcealedModifier: ViewModifier {
     }
 }
 
-/// The lock and the label on the floating surface, or the lock alone where both don't fit: one element, which
+/// The lock and the label on the floating surface, the label wrapped to the view's width; the lock alone on it where
+/// the view is too short for both; or the lock by itself where it's too short even for that. One element, which
 /// VoiceOver reads by the label.
 private struct ConcealedCover: View {
     let label: Text
@@ -68,30 +72,26 @@ private struct ConcealedCover: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        ViewThatFits {
+        // Measured by height only, so the label wraps to the width the view gives it rather than counting as one line.
+        ViewThatFits(in: .vertical) {
             panel {
                 VStack(spacing: theme.spacing.xSmall) {
-                    lock
+                    lock(.inherited)
                     label.multilineTextAlignment(.center)
                 }
             }
-            panel {
-                HStack(spacing: theme.spacing.xSmall) {
-                    lock
-                    label.lineLimit(1)
-                }
-            }
-            panel { lock }
+            panel { lock(.inherited) }
+            lock(.neutral)
         }
-        .font(theme.typography.font(.footnote).weight(.semibold))
-        .padding(theme.spacing.xSmall)
+        .textLook(ConcealedLook.text)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
 
-    private var lock: some View {
-        Image(systemName: ConcealedLook.symbol)
-            .accessibilityHidden(true)
+    /// The lock a hidden image's placeholder shows, in `coloring`: the surface's colour on the panel, the colour for
+    /// marks by itself.
+    private func lock(_ coloring: Icon.Coloring) -> some View {
+        Icon(systemImage: ImagePlaceholder.Reason.concealed.systemImage, coloring: coloring)
     }
 
     private func panel<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -100,13 +100,25 @@ private struct ConcealedCover: View {
             .padding(.horizontal, padding.horizontal)
             .padding(.vertical, padding.vertical)
             .surface(.floatingControl)
+            .padding(theme.spacing.xSmall)
+    }
+}
+
+/// What concealed content is clipped to: its own bounds while it's hidden, so the blur's spread and the cover stay
+/// inside them, and no bounds while it's shown, so nothing it draws past its edges is cut.
+struct ConcealedClip: Shape {
+    /// Whether the content is hidden.
+    var isConcealed: Bool
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        Path(isConcealed ? rect : .infinite)
     }
 }
 
 /// What hidden content looks like.
 enum ConcealedLook {
-    /// The SF Symbol over hidden content.
-    static let symbol = "lock.fill"
+    /// The cover's type: the footnote style, semibold, in the colour of what it sits on.
+    static let text = TextLook(.footnote, weight: .semibold, coloring: .inherited)
 
     /// The share of a view's longer side that its blur spreads over while hidden: an eighth, which leaves a photo
     /// only colours and a line of text nothing.

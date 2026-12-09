@@ -62,6 +62,47 @@ struct ComponentRenderingTests {
         #expect(!pixels.isVisible(outside: inside))
     }
 
+    /// The cover chose its layout by each one's ideal width, a label's whole line, so on a photo narrower than that
+    /// only the lock showed.
+    @Test("A concealed photo about 160 points square shows its label under the lock, wrapped to its width")
+    func concealedLabelShows() throws {
+        func coverRows(width: CGFloat, height: CGFloat) throws -> Int {
+            // Nothing but the cover draws: the hidden content is clear, and the solid family casts no shadow.
+            let view = Color.clear
+                .frame(width: width, height: height)
+                .concealed(true, label: Text(verbatim: "Visible once you accept their request"))
+                .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            return try #require(Pixels(image)).visibleRows.count
+        }
+        let lockAlone = try coverRows(width: 160, height: 40)
+        #expect(lockAlone > 0)
+        #expect(try coverRows(width: 160, height: 160) > lockAlone)
+    }
+
+    /// SwiftUI's blur isn't clipped to the view: a hidden line of text spread its colours over the rows around it.
+    @Test("A concealed view's blur and cover stay inside it, and a shown one draws past its edges as it would")
+    func concealedStaysInside() throws {
+        let frame = PixelFrame(left: 40, top: 40, width: 200, height: 20)
+        func drawn(isConcealed: Bool) throws -> (pixels: Pixels, frame: PixelFrame) {
+            let view = Color.red
+                .frame(width: CGFloat(frame.width), height: CGFloat(frame.height))
+                .shadow(color: .red, radius: 8)
+                .concealed(isConcealed, label: Text(verbatim: "Shared after you connect"))
+                .padding(CGFloat(frame.left))
+                .theme(.solid)
+            let image = try #require(OffscreenDrawing.image(of: view))
+            let pointWidth = frame.width + 2 * frame.left
+            try #require(image.width % pointWidth == 0, "drawn at a fractional scale: \(image.width) pixels")
+            return (try #require(Pixels(image)), frame.scaled(by: image.width / pointWidth))
+        }
+        let hidden = try drawn(isConcealed: true)
+        #expect(hidden.pixels.isVisible(inside: hidden.frame))
+        #expect(!hidden.pixels.isVisible(outside: hidden.frame))
+        let shown = try drawn(isConcealed: false)
+        #expect(shown.pixels.isVisible(outside: shown.frame), "the shown view's shadow was cut")
+    }
+
     /// A theme that maps a role to nothing, or a surface that drops its fill, edge or shadow, fails here: a surface
     /// with nothing on it shows only what the theme draws for it.
     @Test(

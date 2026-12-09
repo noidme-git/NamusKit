@@ -1,5 +1,6 @@
 import CoreGraphics
 import NamusKitCore
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -23,6 +24,15 @@ struct ConcealedTests {
     ])
     func degenerateSizes(size: CGSize) {
         #expect(ConcealedLook.blurRadius(isConcealed: true, size: size) == 0)
+    }
+
+    @Test("Hidden content is clipped to its bounds, and shown content to nothing")
+    func clip() {
+        let rect = CGRect(x: 0, y: 0, width: 300, height: 20)
+        #expect(ConcealedClip(isConcealed: true).path(in: rect).boundingRect == rect)
+        let shown = ConcealedClip(isConcealed: false).path(in: rect)
+        #expect(shown.contains(CGPoint(x: -1_000, y: -1_000)))
+        #expect(shown.contains(CGPoint(x: 10_000, y: 10_000)))
     }
 
     @Test("Each change between hidden and shown is written at debug, and an unchanged value writes nothing")
