@@ -136,18 +136,19 @@ public struct Icon: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.font) private var surroundingFont
 
-    /// Whether VoiceOver skips the icon: it has no name.
-    var isDecorative: Bool {
-        name == nil
-    }
-
     /// The icon.
     public var body: some View {
         Image(systemName: systemImage)
             .font(textStyle.map(theme.typography.font) ?? surroundingFont)
             .foregroundStyle(coloring.color(in: theme.palette).map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
-            .accessibilityLabel(name ?? Text(verbatim: ""))
-            .accessibilityHidden(isDecorative)
+            .viewAccessibility(accessibility)
+    }
+
+    /// What VoiceOver hears of the icon: its name, as an image, or nothing for an icon without one, which is
+    /// decoration.
+    var accessibility: ViewAccessibility {
+        guard let name else { return .hidden }
+        return ViewAccessibility(label: .text(name), traits: .isImage)
     }
 }
 

@@ -93,7 +93,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
             : AnyLayout(HStackLayout(spacing: spacing.medium))
         HStack(spacing: spacing.medium) {
             leading
-                .accessibilityHidden(true)
+                .viewAccessibility(Self.leadingAccessibility)
             layout {
                 VStack(alignment: .leading, spacing: spacing.xxSmall) {
                     title
@@ -108,6 +108,16 @@ public struct ListRow<Leading: View, Trailing: View>: View {
             }
         }
         .frame(minHeight: theme.density.minimumRowHeight)
-        .accessibilityElement(children: .combine)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver hears of a row: one element, its title, subtitle and trailing content in turn.
+    nonisolated static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .combined)
+    }
+
+    /// What VoiceOver hears of the leading content: nothing, since an avatar or a symbol there repeats the title.
+    nonisolated static var leadingAccessibility: ViewAccessibility {
+        .hidden
     }
 }

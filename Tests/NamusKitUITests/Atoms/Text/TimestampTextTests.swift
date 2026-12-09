@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -105,5 +106,22 @@ struct TimestampTextTests {
     func spoken(locale: Locale, words: String) {
         let style = TimestampFormat.spokenStyle(calendar: Self.calendar, timeZone: Self.utc)
         #expect(Self.now.formatted(style.locale(locale)) == words)
+    }
+}
+
+@MainActor
+struct TimestampAccessibilityTests {
+    @Test("VoiceOver reads a timestamp's whole date and time in words, whatever its style shows")
+    func reading() throws {
+        let utc = try #require(TimeZone(identifier: "UTC"))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 14, minute: 5)))
+        let accessibility = TimestampFormat.accessibility(date: date, calendar: calendar, timeZone: utc)
+        let words = try #require(accessibility.spokenLabel)
+        #expect(words.contains("Monday"))
+        #expect(words.contains("March"))
+        #expect(words.contains("2026"))
+        #expect(!accessibility.isHidden)
     }
 }

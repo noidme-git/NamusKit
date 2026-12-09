@@ -47,10 +47,18 @@ public struct OriginalPriceText: View {
             Text(PriceFormat.shownAmount(of: price), format: PriceFormat.shownStyle(for: price))
                 .strikethrough()
                 .monospacedDigit()
-                .accessibilityLabel(Self.spoken(price))
+                .viewAccessibility(Self.amountAccessibility(price))
         }
         .textRole(.secondary)
-        .accessibilityElement(children: .combine)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver hears of an original price: one element, the caption, if there is one, then the struck amount.
+    static let accessibility = ViewAccessibility(element: .combined)
+
+    /// What VoiceOver hears of the struck amount: "Original price", then the amount in words.
+    static func amountAccessibility(_ price: Price) -> ViewAccessibility {
+        ViewAccessibility(label: .text(spoken(price)))
     }
 
     /// "Original price 999 Indian rupees": the struck price as VoiceOver reads it.

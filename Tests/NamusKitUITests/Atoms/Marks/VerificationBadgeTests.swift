@@ -74,3 +74,27 @@ struct VerificationBadgeTests {
 private final class TapCount {
     var count = 0
 }
+
+@MainActor
+struct VerificationBadgeAccessibilityTests {
+    @Test("VoiceOver reads a badge as one element, by its kind's words, whether or not they show")
+    func words() {
+        let expected: [(VerificationKind, String)] = [
+            (.identity, "Identity verified"), (.photo, "Photo verified"), (.phone, "Phone verified"),
+            (.email, "Email verified"), (.purchase, "Verified purchase"), (.seller, "Verified seller"),
+            (.custom(id: "background", title: Text(verbatim: "Background checked"), systemImage: "shield"),
+             "Background checked")
+        ]
+        for (kind, words) in expected {
+            #expect(kind.badgeAccessibility.element == .ignoringParts)
+            #expect(kind.badgeAccessibility.spokenLabel == words)
+        }
+    }
+
+    @Test("A badge that explains is a button VoiceOver says shows what was checked, named by the badge's words")
+    func explains() {
+        #expect(VerificationBadge.explainAccessibility.spokenHint == "Shows what was checked")
+        #expect(VerificationBadge.explainAccessibility.label == .own)
+        #expect(!VerificationBadge.explainAccessibility.isHidden)
+    }
+}

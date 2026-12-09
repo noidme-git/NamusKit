@@ -67,7 +67,6 @@ public struct Avatar: View {
     public var body: some View {
         let colors = theme.personColors(seed: colorSeed ?? name)
         let initials = systemImage == nil ? AvatarLook.initials(from: name) : ""
-        let accessibility = AvatarLook.Accessibility(name: name)
         let diameter = size.diameter
         ZStack {
             Circle()
@@ -83,10 +82,7 @@ public struct Avatar: View {
             }
         }
         .frame(width: diameter, height: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: accessibility.label))
-        .accessibilityAddTraits(AvatarLook.Accessibility.traits)
-        .accessibilityHidden(accessibility.isHidden)
+        .viewAccessibility(AvatarLook.accessibility(name: name))
     }
 }
 
@@ -157,23 +153,15 @@ enum AvatarLook {
     /// The symbol for a name without initials: a person's silhouette.
     static let placeholderSymbol = "person.fill"
 
-    /// What VoiceOver hears of an avatar.
-    struct Accessibility: Hashable {
-        /// The traits it has: an image.
-        static var traits: AccessibilityTraits {
-            .isImage
-        }
-
-        /// What VoiceOver reads: the name.
-        let label: String
-        /// Whether VoiceOver skips it: an avatar without a name is decoration.
-        let isHidden: Bool
-
-        /// What VoiceOver hears of an avatar for `name`.
-        init(name: String) {
-            label = name
-            isHidden = name.isEmpty
-        }
+    /// What VoiceOver hears of an avatar for `name`: one element, the name, as an image; an avatar without a name is
+    /// decoration, which VoiceOver skips.
+    static func accessibility(name: String) -> ViewAccessibility {
+        ViewAccessibility(
+            isHidden: name.isEmpty,
+            element: .ignoringParts,
+            label: .text(Text(verbatim: name)),
+            traits: .isImage
+        )
     }
 
     /// Up to two initials: the first letter, digit or emoji of the first two words of `name`, upper-cased. Words are

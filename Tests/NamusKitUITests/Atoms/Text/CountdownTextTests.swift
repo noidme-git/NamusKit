@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -129,5 +130,31 @@ struct CountdownTextTests {
     func spokenWords(seconds: Int64, words: String) {
         let style = CountdownSpeech.style.locale(Locale(identifier: "en_US"))
         #expect(Duration.seconds(seconds).formatted(style) == words)
+    }
+}
+
+@MainActor
+struct CountdownAccessibilityTests {
+    private static let end = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    @Test("VoiceOver calls a countdown Time left, reads the time left in words, and knows it changes often")
+    func running() {
+        let now = Self.end.addingTimeInterval(-(2 * 3_600 + 14 * 60 + 9))
+        let accessibility = CountdownSpeech.accessibility(now: now, end: Self.end, endedText: Text(verbatim: "Ended"))
+        #expect(accessibility.spokenLabel == "Time left")
+        #expect(accessibility.spokenValue == "2 hours, 14 minutes")
+        #expect(accessibility.traits == .updatesFrequently)
+    }
+
+    @Test("Once it's ended, VoiceOver reads the app's words for the end, and no longer hears it change")
+    func ended() {
+        let accessibility = CountdownSpeech.accessibility(
+            now: Self.end.addingTimeInterval(5),
+            end: Self.end,
+            endedText: Text(verbatim: "Ended")
+        )
+        #expect(accessibility.spokenLabel == "Time left")
+        #expect(accessibility.spokenValue == "Ended")
+        #expect(accessibility.traits == [])
     }
 }

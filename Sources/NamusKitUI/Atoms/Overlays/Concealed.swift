@@ -51,7 +51,7 @@ private struct ConcealedModifier: ViewModifier {
                 effect.blur(radius: ConcealedLook.blurRadius(isConcealed: isConcealed, size: proxy.size))
             }
             .allowsHitTesting(!isConcealed)
-            .accessibilityHidden(isConcealed)
+            .viewAccessibility(ConcealedLook.contentAccessibility(isConcealed: isConcealed))
             .overlay {
                 if isConcealed {
                     ConcealedCover(label: label)
@@ -87,8 +87,7 @@ private struct ConcealedCover: View {
             lock(.neutral)
         }
         .textLook(ConcealedLook.text)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
+        .viewAccessibility(ConcealedLook.coverAccessibility(label: label))
     }
 
     /// The lock, in `coloring`: the surface's colour on the panel, the colour for marks by itself.
@@ -117,8 +116,18 @@ struct ConcealedClip: Shape {
     }
 }
 
-/// What hidden content looks like.
+/// What hidden content looks like, and what VoiceOver hears of it.
 enum ConcealedLook {
+    /// What VoiceOver hears of the content: nothing while it's hidden, never what's hidden; itself once it's shown.
+    static func contentAccessibility(isConcealed: Bool) -> ViewAccessibility {
+        ViewAccessibility(isHidden: isConcealed)
+    }
+
+    /// What VoiceOver hears of the cover over hidden content: one element, the app's label, such as when it will show.
+    static func coverAccessibility(label: Text) -> ViewAccessibility {
+        ViewAccessibility(element: .ignoringParts, label: .text(label))
+    }
+
     /// The symbol for anything hidden until the person may see it: a lock. The one place it's decided; a hidden
     /// image's placeholder shows it too.
     static let symbol = "lock.fill"

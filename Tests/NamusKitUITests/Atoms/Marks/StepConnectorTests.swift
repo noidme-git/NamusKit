@@ -45,3 +45,11 @@ struct StepConnectorTests {
         }
     }
 }
+
+struct StepConnectorAccessibilityTests {
+    @Test("VoiceOver skips it, since the markers and their view read the steps")
+    func hidden() {
+        #expect(StepConnector.accessibility.isHidden)
+        #expect(!StepConnector.accessibility.isControl)
+    }
+}

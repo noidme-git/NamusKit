@@ -51,3 +51,30 @@ struct ImagePlaceholderTests {
         }
     }
 }
+
+@MainActor
+struct ImagePlaceholderAccessibilityTests {
+    @Test("VoiceOver reads a placeholder as the image it stands for: its label, then why it doesn't show")
+    func labelled() {
+        let label = Text(verbatim: "Blue cotton shirt")
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: label)
+        #expect(failed.spokenLabel == "Blue cotton shirt")
+        #expect(failed.spokenValue == "Couldn't load")
+        #expect(failed.traits == .isImage)
+        #expect(failed.element == .ignoringParts)
+        #expect(ImagePlaceholder.Reason.concealed.accessibility(label: label).spokenValue == "Hidden")
+        let empty = ImagePlaceholder.Reason.empty.accessibility(label: label)
+        #expect(empty.spokenLabel == "Blue cotton shirt")
+        #expect(empty.value == nil)
+        #expect(!empty.isHidden)
+    }
+
+    @Test("Without a label, a failed or hidden placeholder still says why, and an empty one is skipped")
+    func unlabelled() {
+        #expect(ImagePlaceholder.Reason.empty.accessibility(label: nil).isHidden)
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: nil)
+        #expect(!failed.isHidden)
+        #expect(failed.label == .own)
+        #expect(failed.spokenValue == "Couldn't load")
+    }
+}

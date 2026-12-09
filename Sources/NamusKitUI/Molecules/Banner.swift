@@ -165,9 +165,16 @@ public struct Banner<Actions: View>: View {
                 SurfaceRequest(role: .card, tint: tone),
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
-            .accessibilityElement(children: .contain)
+            .viewAccessibility(Self.accessibility(title: title))
             .logsPresence(summary, as: BannerEvents.self)
         }
+    }
+
+    /// What VoiceOver hears of a banner: a group named by its title, whose parts keep their own elements, so its
+    /// words are read in turn and its actions and close button stay buttons. Its symbol is decoration, since the
+    /// words say what it means.
+    static func accessibility(title: Text) -> ViewAccessibility {
+        ViewAccessibility(element: .container, label: .text(title))
     }
 }
 

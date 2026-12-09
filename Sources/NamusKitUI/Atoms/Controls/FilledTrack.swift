@@ -51,13 +51,16 @@ struct FilledTrack: View {
                         .padding(.leading, proxy.size.width * span.lowerBound)
                 }
             }
-            .accessibilityHidden(true)
+            .viewAccessibility(TrackLook.accessibility)
     }
 }
 
-/// A track's thickness, what it fills, and in which colour, from any palette: the view reads it from a
-/// `Palette<Color>`, and the tests check it on a `Palette<SRGBColor>`. A ring gauge fills its ring the same way.
+/// A track's thickness, what it fills, in which colour, and what VoiceOver hears of it, from any palette: the view
+/// reads it from a `Palette<Color>`, and the tests check it on a `Palette<SRGBColor>`. A ring gauge fills its ring the
+/// same way.
 enum TrackLook {
+    /// What VoiceOver hears of a track: nothing, since the slider or gauge around it is the element it reads.
+    static let accessibility = ViewAccessibility.hidden
     /// The track's thickness at the default text size: a line's weight, the same at every density.
     static let thickness: CGFloat = 4
     /// How far the track thickens with Dynamic Type: with the text, up to half as thick again.

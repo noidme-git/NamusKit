@@ -42,6 +42,6 @@ struct SeparatorTests {
 struct SeparatorAccessibilityTests {
     @Test("A separator is decoration, so VoiceOver skips it")
     func hidden() {
-        #expect(Separator.isAccessibilityHidden)
+        #expect(Separator.accessibility.isHidden)
     }
 }

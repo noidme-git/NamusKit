@@ -97,11 +97,14 @@ public struct PriceText: View {
             if let unitPrice {
                 PriceFormat.unitPriceText(unitPrice)
                     .textRole(.secondary)
-                    .accessibilityLabel(PriceFormat.spokenUnitPrice(unitPrice))
+                    .viewAccessibility(PriceFormat.unitPriceAccessibility(unitPrice))
             }
         }
-        .accessibilityElement(children: .combine)
+        .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of a price: one element, the amount in words, then the unit price, if there is one.
+    static let accessibility = ViewAccessibility(element: .combined)
 
     @ViewBuilder private var amount: some View {
         if PriceFormat.showsFree(price, zero: zero) {
@@ -113,7 +116,7 @@ public struct PriceText: View {
             Text(shown, format: PriceFormat.shownStyle(for: price))
                 .monospacedDigit()
                 .textRole(emphasis.role)
-                .accessibilityLabel(Text(shown, format: PriceFormat.spokenStyle(for: price)))
+                .viewAccessibility(PriceFormat.amountAccessibility(price))
         }
     }
 }
@@ -197,6 +200,17 @@ enum PriceFormat {
             bundle: #bundle,
             comment: "A unit price shown after a price: one unit's price, a slash, then the unit: ₹99/100 g."
         )
+    }
+
+    /// What VoiceOver hears of an amount: the amount with its currency in words, such as "499.50 Indian rupees". "Free"
+    /// is read as it shows.
+    static func amountAccessibility(_ price: Price) -> ViewAccessibility {
+        ViewAccessibility(label: .text(Text(shownAmount(of: price), format: spokenStyle(for: price))))
+    }
+
+    /// What VoiceOver hears of a unit price: the unit's price in words, then the unit: "99 rupees per 100 g".
+    static func unitPriceAccessibility(_ unitPrice: PriceText.UnitPrice) -> ViewAccessibility {
+        ViewAccessibility(label: .text(spokenUnitPrice(unitPrice)))
     }
 
     /// "99 Indian rupees per 100 g": a unit price as VoiceOver reads it.

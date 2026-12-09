@@ -55,3 +55,11 @@ struct LegibilityScrimTests {
         #expect(LegibilityScrimLook.overlayDimming(of: .glass(.clear)) == GlassSurface.clear.dimming)
     }
 }
+
+struct LegibilityScrimAccessibilityTests {
+    @Test("The scrim is decoration: VoiceOver skips it, and reads only the words on it")
+    func hidden() {
+        #expect(LegibilityScrimLook.accessibility.isHidden)
+        #expect(!LegibilityScrimLook.accessibility.isControl)
+    }
+}

@@ -42,3 +42,14 @@ private final class Presentation {
     }
     var changes = 0
 }
+
+@MainActor
+struct BannerAccessibilityTests {
+    @Test("VoiceOver reads a banner as a group named by its title, whose words and buttons keep their own elements")
+    func reading() {
+        let accessibility = Banner<EmptyView>.accessibility(title: Text(verbatim: "You're offline"))
+        #expect(accessibility.element == .container)
+        #expect(accessibility.spokenLabel == "You're offline")
+        #expect(!accessibility.isHidden)
+    }
+}

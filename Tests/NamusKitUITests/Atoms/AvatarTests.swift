@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -28,17 +29,20 @@ struct AvatarTests {
         #expect(AvatarLook.initials(from: name).isEmpty)
     }
 
-    @Test("VoiceOver reads an avatar's name, as an image")
+    @Test("VoiceOver reads an avatar as one element, its name, as an image, never its initials")
+    @MainActor
     func accessibility() {
-        let named = AvatarLook.Accessibility(name: "Ada Lovelace")
-        #expect(named.label == "Ada Lovelace")
+        let named = AvatarLook.accessibility(name: "Ada Lovelace")
+        #expect(named.spokenLabel == "Ada Lovelace")
+        #expect(named.element == .ignoringParts)
+        #expect(named.traits == .isImage)
         #expect(!named.isHidden)
-        #expect(AvatarLook.Accessibility.traits == .isImage)
+        #expect(!named.isControl)
     }
 
     @Test("An avatar without a name is decoration, which VoiceOver skips")
     func unnamedIsHidden() {
-        #expect(AvatarLook.Accessibility(name: "").isHidden)
+        #expect(AvatarLook.accessibility(name: "").isHidden)
     }
 
     @Test("The initials fill the circle without touching its edge, and shrink before they're cut")

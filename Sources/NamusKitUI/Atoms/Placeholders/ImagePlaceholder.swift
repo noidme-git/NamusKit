@@ -68,6 +68,18 @@ public struct ImagePlaceholder: View {
         func isDecorative(hasLabel: Bool) -> Bool {
             self == .empty && !hasLabel
         }
+
+        /// What VoiceOver hears of a placeholder for an image labelled `label`: one element, read as the image it
+        /// stands for, by its label, with why it doesn't show as its value; nothing for an empty one without a label.
+        func accessibility(label: Text?) -> ViewAccessibility {
+            ViewAccessibility(
+                isHidden: isDecorative(hasLabel: label != nil),
+                element: .ignoringParts,
+                label: label.map(ViewAccessibility.Label.text) ?? .own,
+                value: spokenState,
+                traits: .isImage
+            )
+        }
     }
 
     private let reason: Reason
@@ -97,11 +109,7 @@ public struct ImagePlaceholder: View {
             .padding(theme.spacing.xSmall)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .surface(.card, in: Rectangle())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityLabel ?? Text(verbatim: ""))
-            .accessibilityValue(reason.spokenState ?? Text(verbatim: ""))
-            .accessibilityAddTraits(.isImage)
-            .accessibilityHidden(reason.isDecorative(hasLabel: accessibilityLabel != nil))
+            .viewAccessibility(reason.accessibility(label: accessibilityLabel))
     }
 }
 

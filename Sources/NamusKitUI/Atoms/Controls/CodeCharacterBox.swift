@@ -64,7 +64,7 @@ struct CodeCharacterBox: View {
             }
             .font(theme.typography.font(.title2).weight(.semibold).monospacedDigit())
             .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
-            .accessibilityHidden(true)
+            .viewAccessibility(CodeCharacterBoxLook.accessibility)
     }
 }
 
@@ -85,8 +85,12 @@ enum CodeAlphabet: Hashable, CaseIterable {
     }
 }
 
-/// What a box shows, by what's typed in it and its focus.
+/// What a box shows, by what's typed in it and its focus, and what VoiceOver hears of it.
 enum CodeCharacterBoxLook {
+    /// What VoiceOver hears of a box: nothing, since the code field around it is the one element it reads, and never
+    /// the code.
+    static let accessibility = ViewAccessibility.hidden
+
     /// What shows in a box.
     enum Content: Hashable {
         /// The typed character.

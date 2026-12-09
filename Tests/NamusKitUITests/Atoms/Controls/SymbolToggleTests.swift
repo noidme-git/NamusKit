@@ -32,3 +32,16 @@ struct SymbolToggleTests {
         }
     }
 }
+
+struct SymbolToggleAccessibilityTests {
+    @Test("VoiceOver reads a symbol toggle by the label it was given, as a toggle, selected while it's on")
+    func reading() {
+        #expect(
+            SymbolToggleLook.accessibility(isOn: false) == ViewAccessibility(label: .configuration, traits: .isToggle)
+        )
+        #expect(
+            SymbolToggleLook.accessibility(isOn: true)
+                == ViewAccessibility(label: .configuration, traits: [.isToggle, .isSelected])
+        )
+    }
+}

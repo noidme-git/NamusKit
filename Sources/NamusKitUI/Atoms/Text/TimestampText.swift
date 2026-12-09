@@ -69,12 +69,17 @@ public struct TimestampText: View {
 
     /// `text`, which VoiceOver reads as the full date and time.
     private func spoken(_ text: Text) -> some View {
-        text.accessibilityLabel(Text(date, format: TimestampFormat.spokenStyle(calendar: calendar, timeZone: timeZone)))
+        text.viewAccessibility(TimestampFormat.accessibility(date: date, calendar: calendar, timeZone: timeZone))
     }
 }
 
 /// How the kit writes a timestamp: the one owner of the rules, for every view that shows one.
 enum TimestampFormat {
+    /// What VoiceOver hears of a timestamp, whatever its style: the whole date and time, in words.
+    static func accessibility(date: Date, calendar: Calendar, timeZone: TimeZone) -> ViewAccessibility {
+        ViewAccessibility(label: .text(Text(date, format: spokenStyle(calendar: calendar, timeZone: timeZone))))
+    }
+
     /// How old a date can be and still read "now": a minute, the least a relative time updates by.
     static let nowInterval: TimeInterval = 60
 

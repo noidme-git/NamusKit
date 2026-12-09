@@ -78,3 +78,11 @@ struct StepMarkerMetricsTests {
         #expect(StepMarkerMetrics.diameter(textScale: textScale) == diameter)
     }
 }
+
+struct StepMarkerAccessibilityTests {
+    @Test("VoiceOver skips it, since the view laying out the steps reads each")
+    func hidden() {
+        #expect(StepMarker.accessibility.isHidden)
+        #expect(!StepMarker.accessibility.isControl)
+    }
+}

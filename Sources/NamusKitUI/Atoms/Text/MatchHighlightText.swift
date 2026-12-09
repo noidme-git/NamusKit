@@ -45,12 +45,17 @@ public struct MatchHighlightText: View {
         let palette = theme.palette
         Text(MatchHighlight.attributed(segments, matched: palette.primaryText, other: palette.secondaryText))
             .textRole(.body)
-            .accessibilityLabel(Text(verbatim: text))
+            .viewAccessibility(MatchHighlight.accessibility(text: text))
     }
 }
 
 /// A text split into the parts a search matched and the parts between them, and drawn so the matches stand out.
 enum MatchHighlight {
+    /// What VoiceOver hears of the text: the words as they are, once, without the emphasis of the matches.
+    static func accessibility(text: String) -> ViewAccessibility {
+        ViewAccessibility(label: .text(Text(verbatim: text)))
+    }
+
     /// A run of the text: one that matched, or one between matches.
     struct Segment: Hashable {
         /// The run's characters.

@@ -69,8 +69,11 @@ public struct IndicatorDot: View {
                 )
             )
             .frame(width: diameter, height: diameter)
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the view it marks says what it means.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// The colours of a dot, from any palette: the view reads them from a `Palette<Color>`, and the tests check them on

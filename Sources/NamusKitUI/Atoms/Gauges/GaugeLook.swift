@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the kit's gauge styles share: how a gauge's value is kept in range, and how VoiceOver reads it.
+/// What the kit's gauge styles share: how a gauge's value is kept in range, and how VoiceOver reads the gauge.
 enum GaugeLook {
     /// `value` kept within 0 to 1, as the share of a track it fills; a value that isn't a number counts as 0.
     static func fraction(_ value: Double) -> Double {
@@ -21,15 +21,18 @@ enum GaugeLook {
     static func spokenValue(_ value: Double) -> Text {
         Text(spokenFraction(value), format: .percent.precision(.fractionLength(0)))
     }
+
+    /// What VoiceOver hears of a gauge drawn by one of the kit's styles at `value`: one element, read by the gauge's
+    /// label, with its value as a whole percentage. The current value's own label is left to the eye: the styles ask
+    /// for one that says the same percentage, since a view can't be compared with it.
+    static func accessibility(value: Double) -> ViewAccessibility {
+        ViewAccessibility(element: .ignoringParts, label: .configuration, value: spokenValue(value))
+    }
 }
 
 extension View {
-    /// One element for a gauge drawn by one of the kit's styles: read by the gauge's label, with its value as a
-    /// percentage. The current value's own label is left to the eye: the styles ask for one that says the same
-    /// percentage, since a view can't be compared with it.
+    /// Gives a gauge drawn by one of the kit's styles what ``GaugeLook/accessibility(value:)`` says.
     func gaugeAccessibility(_ configuration: GaugeStyleConfiguration) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel { _ in configuration.label }
-            .accessibilityValue(GaugeLook.spokenValue(configuration.value))
+        viewAccessibility(GaugeLook.accessibility(value: configuration.value), configurationLabel: configuration.label)
     }
 }

@@ -50,3 +50,20 @@ struct ConcealedTests {
         ])
     }
 }
+
+@MainActor
+struct ConcealedAccessibilityTests {
+    @Test("While hidden, VoiceOver skips the content, never reading what's hidden, and reads the cover's label")
+    func concealed() {
+        #expect(ConcealedLook.contentAccessibility(isConcealed: true).isHidden)
+        let cover = ConcealedLook.coverAccessibility(label: Text(verbatim: "Visible once you accept"))
+        #expect(cover.element == .ignoringParts)
+        #expect(cover.spokenLabel == "Visible once you accept")
+        #expect(!cover.isHidden)
+    }
+
+    @Test("Once shown, VoiceOver reads the content as it is")
+    func shown() {
+        #expect(ConcealedLook.contentAccessibility(isConcealed: false) == ViewAccessibility())
+    }
+}

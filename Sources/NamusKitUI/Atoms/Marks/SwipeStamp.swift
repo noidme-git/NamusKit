@@ -75,8 +75,11 @@ public struct SwipeStamp: View {
             )
             .surface(SurfaceRequest(role: .overlayOnMedia, tint: tone), in: shape)
             .opacity(Self.opacity(for: progress))
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the card names its actions in place of the gesture.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 
     /// The stamp's opacity at `progress`: the progress kept between 0 and 1, and 0 when it isn't a number.
     nonisolated static func opacity(for progress: Double) -> Double {

@@ -89,20 +89,31 @@ public struct Badge: View {
     /// The badge.
     public var body: some View {
         switch content {
-        case .count(.hidden):
+        case .count(.hidden), .discount(percent: nil):
             EmptyView()
         case .count(.exact(let count)):
             capsule(Text(count, format: .number))
         case .count(.overflow(let maximum)):
             capsule(Self.overflow(maximum))
-                .accessibilityLabel(Self.spokenOverflow(maximum))
         case .label(let label):
             capsule(label)
-        case .discount(percent: nil):
-            EmptyView()
         case .discount(percent: let percent?):
             capsule(Self.discount(percent))
-                .accessibilityLabel(Self.spokenDiscount(percent))
+        }
+    }
+
+    /// What VoiceOver hears of the badge: its count or words as they show, a count above the maximum as "More than
+    /// 99", and a discount as "50 percent off". A badge that shows nothing has nothing to read.
+    var accessibility: ViewAccessibility {
+        switch content {
+        case .count(.hidden), .discount(percent: nil):
+            .hidden
+        case .count(.exact), .label:
+            ViewAccessibility()
+        case .count(.overflow(let maximum)):
+            ViewAccessibility(label: .text(Self.spokenOverflow(maximum)))
+        case .discount(percent: let percent?):
+            ViewAccessibility(label: .text(Self.spokenDiscount(percent)))
         }
     }
 
@@ -155,6 +166,7 @@ public struct Badge: View {
             .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
             .frame(minWidth: minimumSide, minHeight: minimumSide)
             .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
+            .viewAccessibility(accessibility)
     }
 }
 

@@ -155,6 +155,17 @@ enum CountdownSpeech {
         return minutes >= 1 ? .timeLeft(.seconds(minutes * 60)) : .underAMinute
     }
 
+    /// What VoiceOver hears of a countdown at `now`: "Time left", then the time left in words or the app's words once
+    /// it's ended, as a value that updates often until then.
+    static func accessibility(now: Date, end: Date, endedText: Text) -> ViewAccessibility {
+        let value = value(now: now, end: end)
+        return ViewAccessibility(
+            label: .text(label),
+            value: spoken(value, endedText: endedText),
+            traits: value == .ended ? [] : .updatesFrequently
+        )
+    }
+
     /// "Time left": what VoiceOver calls a countdown in every phase.
     static var label: Text {
         Text(
@@ -202,9 +213,7 @@ private struct CountdownFace: View {
                     .monospacedDigit()
             }
         }
-        .accessibilityLabel(CountdownSpeech.label)
-        .accessibilityValue(CountdownSpeech.spoken(CountdownSpeech.value(now: now, end: end), endedText: endedText))
-        .accessibilityAddTraits(phase == .ended ? [] : .updatesFrequently)
+        .viewAccessibility(CountdownSpeech.accessibility(now: now, end: end, endedText: endedText))
         .foregroundStyle(phase.color(in: theme.palette))
         .textRole(.emphasis)
         .animation(theme.motion.animation(.standard), value: phase)

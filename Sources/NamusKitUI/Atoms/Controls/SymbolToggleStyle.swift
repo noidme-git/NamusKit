@@ -80,8 +80,7 @@ struct SymbolToggle: View {
                 .foregroundStyle(SymbolToggleLook.disabledColor(in: theme.palette))
         }
         .buttonStyle(MarkButtonStyle())
-        .accessibilityLabel { _ in configuration.label }
-        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
+        .viewAccessibility(SymbolToggleLook.accessibility(isOn: isOn), configurationLabel: configuration.label)
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
@@ -90,8 +89,14 @@ struct SymbolToggle: View {
 }
 
 /// How a symbol toggle is coloured: the icon's colouring while it's enabled, and the kit's disabled colour, which the
-/// toggle gives what's around the icon, while it isn't.
+/// toggle gives what's around the icon, while it isn't; and what VoiceOver hears of it.
 enum SymbolToggleLook {
+    /// What VoiceOver hears of the toggle: the label it was given, which doesn't show, as a toggle, selected while it's
+    /// on. Voice Control answers to the same label.
+    static func accessibility(isOn: Bool) -> ViewAccessibility {
+        .toggle(isOn: isOn, label: .configuration)
+    }
+
     /// The symbol's colouring: the tone's while on, the colour for marks while off, each of which shows on every
     /// surface; while disabled, what's around it, which is ``disabledColor(in:)``.
     static func coloring(isOn: Bool, isEnabled: Bool, tone: Tone) -> Icon.Coloring {

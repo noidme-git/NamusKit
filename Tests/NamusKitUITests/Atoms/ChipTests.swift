@@ -14,17 +14,19 @@ struct ChipTests {
         #expect(ChipLook(isSelected: false, highlight: .accent).symbol("paintbrush") == "paintbrush")
     }
 
-    @Test("VoiceOver hears a selected chip as selected, and a highlighted one as neither selected nor a toggle")
-    func traits() {
-        #expect(ChipLook(isSelected: false).traits == [])
-        #expect(ChipLook(isSelected: true).traits == .isSelected)
-        #expect(ChipLook(isSelected: false, highlight: .success).traits == [])
+    @Test("VoiceOver hears a chip's symbol and title as one element, selected while it's selected, never a toggle")
+    func titleAccessibility() {
+        #expect(ChipLook(isSelected: false).titleAccessibility == ViewAccessibility(element: .combined))
+        let selected = ViewAccessibility(element: .combined, traits: .isSelected)
+        #expect(ChipLook(isSelected: true).titleAccessibility == selected)
+        #expect(ChipLook(isSelected: false, highlight: .success).titleAccessibility.traits == [])
+        #expect(!ChipLook(isSelected: true).titleAccessibility.isControl)
     }
 
-    @Test("A chip toggle is a toggle, and selected while it's on")
-    func toggleTraits() {
-        #expect(ChipLook.toggleTraits(isOn: false) == .isToggle)
-        #expect(ChipLook.toggleTraits(isOn: true) == [.isToggle, .isSelected])
+    @Test("A chip toggle is read by its label, as a toggle, and as selected while it's on")
+    func toggleAccessibility() {
+        #expect(ViewAccessibility.toggle(isOn: false) == ViewAccessibility(traits: .isToggle))
+        #expect(ViewAccessibility.toggle(isOn: true) == ViewAccessibility(traits: [.isToggle, .isSelected]))
     }
 
     @Test("A highlight tints the chip without selecting it, and selection wins over it", arguments: Tone.allCases)

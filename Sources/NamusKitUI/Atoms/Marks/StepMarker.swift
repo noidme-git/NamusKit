@@ -63,8 +63,11 @@ public struct StepMarker: View {
                     lineWidth: theme.borders.emphasized.points(displayScale: displayScale)
                 )
             )
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the view that lays the steps out reads each.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// A step marker's size.

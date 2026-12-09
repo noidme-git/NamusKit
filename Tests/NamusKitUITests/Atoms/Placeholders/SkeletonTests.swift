@@ -45,21 +45,25 @@ struct SkeletonBlockTests {
 
 struct SkeletonAccessibilityTests {
     @Test("While loading, VoiceOver skips the placeholder's parts and hears one Loading element in their place")
-    func loading() {
+    @MainActor
+    func loading() throws {
         let accessibility = SkeletonAccessibility(isLoading: true)
-        #expect(accessibility.hidesContent)
-        #expect(accessibility.readsLoading)
+        #expect(accessibility.content.isHidden)
+        let loading = try #require(accessibility.loading)
+        #expect(loading.element == .ignoringParts)
+        #expect(loading.spokenLabel == "Loading")
+        #expect(!loading.isHidden)
     }
 
     @Test("Once loaded, VoiceOver reads the content itself, and no Loading element")
     func loaded() {
         let accessibility = SkeletonAccessibility(isLoading: false)
-        #expect(!accessibility.hidesContent)
-        #expect(!accessibility.readsLoading)
+        #expect(accessibility.content == ViewAccessibility())
+        #expect(accessibility.loading == nil)
     }
 
     @Test("A block of its own stands for nothing yet, so VoiceOver skips it")
     func block() {
-        #expect(SkeletonAccessibility.hidesBlock)
+        #expect(SkeletonAccessibility.block.isHidden)
     }
 }

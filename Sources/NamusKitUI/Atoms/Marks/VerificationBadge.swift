@@ -20,7 +20,9 @@ import SwiftUI
 /// under "ui.verification-badge", with the kind: the kit's name for its own kinds, and only "custom" and the redacted
 /// identifier for the app's.
 ///
-/// - Made of: the kind's SF Symbol in the accent's text colour, its words in the caption style, and a `Button` when it
+/// Don't use it for a state that isn't the result of a check, such as "Popular": that's a ``Badge``.
+///
+/// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, and a `Button` when it
 ///   explains.
 /// - Used by: an app's profiles, reviews and sellers.
 public struct VerificationBadge: View {
@@ -51,10 +53,16 @@ public struct VerificationBadge: View {
                 VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
             }
             .buttonStyle(MarkButtonStyle())
-            .accessibilityHint(Self.explainHint)
+            .viewAccessibility(Self.explainAccessibility)
         } else {
             VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
         }
+    }
+
+    /// What VoiceOver hears of a badge that explains: a button, by the kind's words, which it says shows what was
+    /// checked. Voice Control answers to the same words, which the badge shows when it has a caption.
+    static var explainAccessibility: ViewAccessibility {
+        ViewAccessibility(hint: explainHint)
     }
 
     /// What VoiceOver says a badge that explains does when it's activated.
@@ -109,6 +117,12 @@ extension VerificationKind {
         case .purchase, .seller: "checkmark.seal.fill"
         case .custom(_, _, let systemImage): systemImage
         }
+    }
+
+    /// What VoiceOver hears of a badge's mark, its symbol and words: one element, read by the kind's words, whether or
+    /// not they show.
+    var badgeAccessibility: ViewAccessibility {
+        ViewAccessibility(element: .ignoringParts, label: .text(badgeTitle))
     }
 
     /// The words a badge shows and VoiceOver reads: the kit's own for its kinds, and the app's for a custom kind.
@@ -169,8 +183,7 @@ private struct VerificationBadgeMark: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
             : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
         layout {
-            Image(systemName: kind.badgeSymbol)
-                .foregroundStyle(theme.palette.accent.text)
+            Icon(systemImage: kind.badgeSymbol, coloring: .accent)
             if showsCaption {
                 kind.badgeTitle
                     .textLook(TextLook(.footnote, weight: .medium, coloring: .secondary))
@@ -178,8 +191,7 @@ private struct VerificationBadgeMark: View {
             }
         }
         .font(theme.typography.font(.footnote).weight(.medium))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(kind.badgeTitle)
+        .viewAccessibility(kind.badgeAccessibility)
     }
 }
 

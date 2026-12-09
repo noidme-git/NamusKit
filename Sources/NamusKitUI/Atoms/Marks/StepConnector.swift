@@ -47,8 +47,11 @@ public struct StepConnector: View {
             .stroke(look.color, style: look.stroke(width: width))
             .frame(width: isHorizontal ? nil : width, height: isHorizontal ? width : nil)
             .frame(maxWidth: isHorizontal ? .infinity : nil, maxHeight: isHorizontal ? nil : .infinity)
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the markers and the view that lays them out read the steps.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// What a step connector draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it

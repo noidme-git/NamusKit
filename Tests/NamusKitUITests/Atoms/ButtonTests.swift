@@ -266,3 +266,28 @@ struct IconButtonTitleTests {
         #expect(sink.entries.map(\.message) == ["tapped style=borderless role=none"])
     }
 }
+
+@MainActor
+struct ButtonAccessibilityTests {
+    @Test("VoiceOver and Voice Control know an icon button by its name, from each way of giving one")
+    func iconButtonName() {
+        let buttons = [
+            IconButton("Share", systemImage: "square.and.arrow.up") {},
+            IconButton(LocalizedStringResource("Share"), systemImage: "square.and.arrow.up") {},
+            IconButton(String("Share"), systemImage: "square.and.arrow.up") {},
+            IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up", style: .floating) {}
+        ]
+        for button in buttons {
+            #expect(button.accessibility.spokenLabel == "Share")
+            #expect(!button.accessibility.isHidden)
+        }
+    }
+
+    @Test("A button in the kit's styles is read as the system reads it, and takes taps over Apple's minimum area")
+    func styledButtons() {
+        // The solid, floating, icon and mark buttons' chromes all give their labels this.
+        #expect(ViewAccessibility.control.label == .own)
+        #expect(ViewAccessibility.control.traits == [])
+        #expect(ViewAccessibility.control.minimumHitSide == HitArea.minimumSize)
+    }
+}

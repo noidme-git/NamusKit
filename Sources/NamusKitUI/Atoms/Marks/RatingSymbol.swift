@@ -72,8 +72,11 @@ public struct RatingSymbol: View {
                     }
             }
             .font(theme.typography.font(size.textStyle))
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the view that shows the rating reads the whole of it.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// How full a rating symbol is.

@@ -57,7 +57,12 @@ public struct CountText: View {
     public var body: some View {
         Self.shown(count, noun: noun, notation: notation, isParenthesized: isParenthesized)
             .monospacedDigit()
-            .accessibilityLabel(Self.spoken(count, noun: noun))
+            .viewAccessibility(Self.accessibility(count, noun: noun))
+    }
+
+    /// What VoiceOver hears of a count: every digit and the noun, never the compact form or the parentheses.
+    static func accessibility(_ count: Int, noun: ((Int) -> Text)?) -> ViewAccessibility {
+        ViewAccessibility(label: .text(spoken(count, noun: noun)))
     }
 
     /// The count as it's shown.

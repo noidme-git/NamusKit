@@ -58,8 +58,11 @@ public struct SelectionMark: View {
             .imageScale(.large)
             .contentTransition(theme.motion.fadesTransitions ? .opacity : .symbolEffect(.replace))
             .animation(theme.motion.animation(.quick), value: isSelected)
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
     }
+
+    /// What VoiceOver hears of it: nothing, since the row it marks is read as selected.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 }
 
 /// What a selection mark draws, from any palette: the view reads it from a `Palette<Color>`, and the tests check it

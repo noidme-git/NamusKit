@@ -46,8 +46,7 @@ struct SliderThumb: View {
                 motion: theme.motion
             ))
             .animation(theme.motion.animation(.quick), value: isDragging)
-            .minimumHitArea()
-            .accessibilityHidden(true)
+            .viewAccessibility(.controlPart)
     }
 }
 

@@ -53,3 +53,11 @@ struct MatchHighlightTextTests {
         #expect(String(attributed.characters) == "Red running shoes")
     }
 }
+
+@MainActor
+struct MatchHighlightAccessibilityTests {
+    @Test("VoiceOver reads the words once, as they are, whatever is highlighted")
+    func reading() {
+        #expect(MatchHighlight.accessibility(text: "Red running shoes").spokenLabel == "Red running shoes")
+    }
+}

@@ -85,7 +85,7 @@ extension View {
 struct MarkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .minimumHitArea()
+            .viewAccessibility(.control)
             .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }
@@ -129,7 +129,7 @@ struct SolidButtonChrome: View {
             .padding(.horizontal, metrics.horizontalPadding(in: shape))
             .background(colors.fill ?? .clear, in: shape)
             .controlEdge(in: shape)
-            .minimumHitArea()
+            .viewAccessibility(.control)
             .pressResponse(isPressed: configuration.isPressed)
     }
 }
@@ -165,7 +165,7 @@ struct FloatingButtonChrome: View {
                 ),
                 in: shape
             )
-            .minimumHitArea()
+            .viewAccessibility(.control)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
     }
 }

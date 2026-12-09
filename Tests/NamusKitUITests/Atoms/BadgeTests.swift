@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -69,5 +70,29 @@ struct BadgeMetricsTests {
     @Test("A badge is at least as tall as a line of caption text, so a one-digit count sits in a circle")
     func minimumSide() {
         #expect(BadgeMetrics.minimumSide >= Typography.pointSize(of: .caption))
+    }
+}
+
+@MainActor
+struct BadgeAccessibilityTests {
+    @Test("VoiceOver reads a count or words as they show, a count over the maximum as More than, a discount in words")
+    func reading() {
+        #expect(Badge(count: 7).accessibility == ViewAccessibility())
+        #expect(Badge(Text(verbatim: "New")).accessibility == ViewAccessibility())
+        #expect(Badge(count: 1_000).accessibility.spokenLabel == "More than 99")
+        #expect(Badge(count: 12, maximum: 9).accessibility.spokenLabel == "More than 9")
+        #expect(Badge(discount: Decimal(string: "0.5")).accessibility.spokenLabel == "50 percent off")
+    }
+
+    @Test("A badge that shows nothing has nothing for VoiceOver to read")
+    func empty() {
+        #expect(Badge(count: 0).accessibility.isHidden)
+        #expect(Badge(discount: nil).accessibility.isHidden)
+        #expect(Badge(discount: Decimal(string: "0.004")).accessibility.isHidden)
+    }
+
+    @Test("A badge is never a control: it takes no taps of its own")
+    func notAControl() {
+        #expect(!Badge(count: 7).accessibility.isControl)
     }
 }

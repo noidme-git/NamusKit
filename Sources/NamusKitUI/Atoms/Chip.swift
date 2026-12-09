@@ -230,10 +230,10 @@ struct ChipToggle: View {
             } accessory: {
                 EmptyView()
             }
-            .minimumHitArea()
+            .viewAccessibility(.control)
         }
         .buttonStyle(ChipPressStyle())
-        .accessibilityAddTraits(ChipLook.toggleTraits(isOn: configuration.isOn))
+        .viewAccessibility(.toggle(isOn: configuration.isOn))
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
             ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
@@ -248,16 +248,11 @@ extension ToggleStyle where Self == ChipToggleStyle {
     }
 }
 
-/// What a chip draws and what VoiceOver hears of it, by its state: its surface, its leading symbol, and the traits of
-/// its title.
+/// What a chip draws and what VoiceOver hears of it, by its state: its surface, its leading symbol, and how its title
+/// is read.
 struct ChipLook: Hashable {
     /// The symbol a selected chip leads with.
     static let selectionSymbol = "checkmark"
-
-    /// The traits VoiceOver hears on a chip toggle: a toggle, and selected while it's on.
-    static func toggleTraits(isOn: Bool) -> AccessibilityTraits {
-        ChipLook(isSelected: isOn).traits.union(.isToggle)
-    }
 
     /// Whether the chip is selected.
     let isSelected: Bool
@@ -283,10 +278,10 @@ struct ChipLook: Hashable {
         isSelected ? Self.selectionSymbol : systemImage
     }
 
-    /// The traits VoiceOver hears on the title: selected while selected, and nothing for a highlight, which isn't a
-    /// state of the chip.
-    var traits: AccessibilityTraits {
-        isSelected ? .isSelected : []
+    /// What VoiceOver hears of the symbol and title: one element, their words, selected while the chip is selected;
+    /// nothing more for a highlight, which the app says in words. The accessory stays its own elements.
+    var titleAccessibility: ViewAccessibility {
+        ViewAccessibility(element: .combined, traits: isSelected ? .isSelected : [])
     }
 }
 
@@ -320,8 +315,7 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
                 }
                 title
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(look.traits)
+            .viewAccessibility(look.titleAccessibility)
             accessory
         }
         .font(theme.typography.font(.subheadline).weight(.medium))

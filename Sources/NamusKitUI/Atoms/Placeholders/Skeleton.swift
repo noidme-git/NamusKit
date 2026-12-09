@@ -72,25 +72,25 @@ public struct SkeletonBlock: View {
             .fill(theme.palette.fill)
             .frame(width: size.width, height: size.height)
             .frame(maxWidth: size.width == nil ? .infinity : nil)
-            .accessibilityHidden(SkeletonAccessibility.hidesBlock)
+            .viewAccessibility(SkeletonAccessibility.block)
     }
 }
 
 /// What VoiceOver hears of placeholders: a block of its own is skipped, and a view shown as placeholders is one
 /// "Loading" element in place of its parts.
-struct SkeletonAccessibility: Hashable {
-    /// Whether VoiceOver skips a ``SkeletonBlock`` of its own: always, since it stands for nothing yet.
-    static let hidesBlock = true
+struct SkeletonAccessibility: Equatable {
+    /// A ``SkeletonBlock`` of its own: skipped, since it stands for nothing yet.
+    static let block = ViewAccessibility.hidden
 
-    /// Whether VoiceOver skips the view's own parts, which are placeholders while it loads.
-    let hidesContent: Bool
-    /// Whether VoiceOver reads one "Loading" element in the view's place.
-    let readsLoading: Bool
+    /// The view's own parts: skipped while they're placeholders, and read as they are once loaded.
+    let content: ViewAccessibility
+    /// The one "Loading" element read in the view's place while it loads; nil once it's loaded.
+    let loading: ViewAccessibility?
 
     /// What VoiceOver hears of a view that's loading, or not.
     init(isLoading: Bool) {
-        hidesContent = isLoading
-        readsLoading = isLoading
+        content = ViewAccessibility(isHidden: isLoading)
+        loading = isLoading ? ViewAccessibility(element: .ignoringParts, label: .text(Self.label)) : nil
     }
 
     /// "Loading": what VoiceOver reads for a view shown as placeholders.
@@ -177,12 +177,11 @@ private struct SkeletonModifier: ViewModifier {
                 .opacity(pulse?.opacity(at: context.date) ?? 1)
         }
         .allowsHitTesting(!isLoading)
-        .accessibilityHidden(accessibility.hidesContent)
+        .viewAccessibility(accessibility.content)
         .overlay {
-            if accessibility.readsLoading {
+            if let loading = accessibility.loading {
                 Color.clear
-                    .accessibilityElement()
-                    .accessibilityLabel(SkeletonAccessibility.label)
+                    .viewAccessibility(loading)
             }
         }
     }

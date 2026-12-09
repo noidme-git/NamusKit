@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -151,5 +152,19 @@ struct PriceTextTests {
     /// `price` as VoiceOver reads it in `locale`.
     static func spoken(_ price: Price, in locale: Locale) -> String {
         PriceFormat.shownAmount(of: price).formatted(PriceFormat.spokenStyle(for: price).locale(locale))
+    }
+}
+
+@MainActor
+struct PriceTextAccessibilityTests {
+    @Test("VoiceOver reads a price as one element: the amount with its currency in words, then the unit price")
+    func reading() {
+        let price = Price(amount: Decimal(49_950) / 100, currencyCode: "INR")
+        let english = Locale(identifier: "en_US")
+        #expect(PriceFormat.amountAccessibility(price).spokenLabel == PriceTextTests.spoken(price, in: english))
+        let unit = PriceText.UnitPrice(Price(amount: 99, currencyCode: "INR"), per: Text(verbatim: "100 g"))
+        let unitWords = PriceTextTests.spoken(unit.price, in: english)
+        #expect(PriceFormat.unitPriceAccessibility(unit).spokenLabel == "\(unitWords) per 100 g")
+        #expect(PriceText.accessibility == ViewAccessibility(element: .combined))
     }
 }

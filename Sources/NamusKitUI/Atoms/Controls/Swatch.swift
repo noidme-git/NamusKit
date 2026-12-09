@@ -88,8 +88,7 @@ public struct Swatch<Face: View>: View {
         }
         .frame(width: metrics.side, height: metrics.side)
         .animation(theme.motion.animation(.quick), value: isSelected)
-        .minimumHitArea()
-        .accessibilityHidden(true)
+        .viewAccessibility(.controlPart)
     }
 }
 

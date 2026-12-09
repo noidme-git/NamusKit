@@ -40,11 +40,11 @@ public struct Separator: View {
             .frame(height: Self.thickness(in: theme.borders, displayScale: displayScale))
             .frame(maxWidth: .infinity)
             .padding(.leading, Self.inset(leadingInset, in: theme.spacing))
-            .accessibilityHidden(Self.isAccessibilityHidden)
+            .viewAccessibility(Self.accessibility)
     }
 
-    /// Whether VoiceOver skips the line: always, since it's decoration.
-    nonisolated static let isAccessibilityHidden = true
+    /// What VoiceOver hears of the line: nothing, since it's decoration.
+    nonisolated static let accessibility = ViewAccessibility.hidden
 
     /// The line's thickness in points: the separator width of `borders`, on a screen of `displayScale` pixels a point.
     nonisolated static func thickness(in borders: Theme.Borders, displayScale: CGFloat) -> CGFloat {
