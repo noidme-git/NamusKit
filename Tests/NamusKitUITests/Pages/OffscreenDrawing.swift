@@ -75,6 +75,29 @@ struct Pixels {
         return (SRGBColor(red: bytes[index], green: bytes[index + 1], blue: bytes[index + 2]), bytes[index + 3])
     }
 
+    /// How many opaque pixels in `columns` are `colour`, within colour management's rounding.
+    func count(of colour: SRGBColor, inColumns columns: Range<Int>) -> Int {
+        (0..<height).reduce(0) { total, row in
+            total + columns.filter { column in
+                let pixel = self.colour(column: column, row: row)
+                return pixel.alpha == 255 && pixel.colour.isClose(to: colour)
+            }.count
+        }
+    }
+
+    /// The middle of the columns where opaque pixels are `colour`, within colour management's rounding; nil where none
+    /// is.
+    func centreColumn(of colour: SRGBColor) -> Double? {
+        let columns = (0..<width).filter { column in
+            (0..<height).contains { row in
+                let pixel = self.colour(column: column, row: row)
+                return pixel.alpha == 255 && pixel.colour.isClose(to: colour)
+            }
+        }
+        guard let first = columns.first, let last = columns.last else { return nil }
+        return Double(first + last) / 2
+    }
+
     /// The rows, top first, with a pixel that is not fully transparent.
     var visibleRows: [Int] {
         (0..<height).filter { row in

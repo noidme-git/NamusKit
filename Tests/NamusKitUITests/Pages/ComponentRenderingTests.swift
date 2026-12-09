@@ -3,10 +3,11 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// Every public component, drawn off screen in each built-in theme, light and dark: a check that each one draws
-/// something, at a size, in every theme, and that each surface role draws the fill, edge and shadow its look says.
-/// What each component draws is covered by the tests of its logic; this proves none comes out empty, or at zero size,
-/// and no surface drops what its theme gives it.
+/// Every public component, drawn off screen in each built-in theme, light and dark, left to right and right to left,
+/// at the default text size and the largest: a check that each one draws something, at a size, in every theme and
+/// setting, and that each surface role draws the fill, edge and shadow its look says. What each component draws is
+/// covered by the tests of its logic; this proves none comes out empty, or at zero size, and no surface drops what its
+/// theme gives it. The parts that run from the leading edge are drawn in both directions and checked to mirror.
 ///
 /// Liquid Glass can't be drawn off screen: a hosting view's display cache comes out empty wherever there's real glass.
 /// So the components and the gallery are drawn as Reduce Transparency draws them, solid, in the same shapes and sizes,
@@ -15,20 +16,94 @@ import Testing
 @MainActor
 struct ComponentRenderingTests {
     @Test(
-        "Every component renders in every theme, light and dark",
-        arguments: ThemeFamily.allCases, [ColorScheme.light, .dark]
+        "Every component renders in every theme, light and dark, in either direction, at the default size and AX5",
+        arguments: ThemeFamily.allCases, RenderSetting.allCases
     )
-    func rendersEveryComponent(family: ThemeFamily, colorScheme: ColorScheme) throws {
+    func rendersEveryComponent(family: ThemeFamily, setting: RenderSetting) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for sample in ComponentSample.allCases {
             let view = ComponentSampleView(sample: sample)
                 .theme(theme)
-                .environment(\.colorScheme, colorScheme)
+                .environment(\.colorScheme, setting.colorScheme)
+                .environment(\.layoutDirection, setting.layoutDirection)
+                .environment(\.dynamicTypeSize, setting.textSize)
                 .environment(\._accessibilityReduceTransparency, true)
             let image = try #require(OffscreenDrawing.image(of: view), "\(sample) didn't render, or at zero size")
             let pixels = try #require(Pixels(image))
             #expect(pixels.hasVisiblePixels, "\(sample) rendered empty")
         }
+    }
+
+    /// Where `colour` shows in a drawing of `view` in `direction`: how many of its pixels fall in the first third of
+    /// its width, the left, and how many in the last third, the right.
+    private static func thirds(
+        of view: some View,
+        in direction: LayoutDirection,
+        showing colour: SRGBColor
+    ) throws -> (left: Int, right: Int) {
+        let image = try #require(OffscreenDrawing.image(of: view.environment(\.layoutDirection, direction)))
+        let pixels = try #require(Pixels(image))
+        let third = pixels.width / 3
+        return (
+            pixels.count(of: colour, inColumns: 0..<third),
+            pixels.count(of: colour, inColumns: (pixels.width - third)..<pixels.width)
+        )
+    }
+
+    @Test(
+        "A half-full rating symbol fills from the leading edge: the left left to right, the right right to left",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft]
+    )
+    func ratingSymbolMirrors(direction: LayoutDirection) throws {
+        let fill = Theme.solid.palette(for: .light).warning.text
+        let view = RatingSymbol(fill: 0.5, size: .input)
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+        let filled = try Self.thirds(of: view, in: direction, showing: fill)
+        let leading = direction == .leftToRight ? filled.left : filled.right
+        let trailing = direction == .leftToRight ? filled.right : filled.left
+        #expect(leading > 0)
+        #expect(trailing == 0)
+    }
+
+    @Test(
+        "A capacity gauge's bar fills from the leading edge: the left left to right, the right right to left",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft]
+    )
+    func capacityGaugeMirrors(direction: LayoutDirection) throws {
+        let fill = Theme.solid.palette(for: .light).accent.text
+        let view = Gauge(value: 0.25) {
+            EmptyView()
+        }
+        .gaugeStyle(.capacity)
+        .frame(width: 240)
+        .theme(.solid)
+        .environment(\.colorScheme, .light)
+        let filled = try Self.thirds(of: view, in: direction, showing: fill)
+        let leading = direction == .leftToRight ? filled.left : filled.right
+        let trailing = direction == .leftToRight ? filled.right : filled.left
+        #expect(leading > 0)
+        #expect(trailing == 0)
+    }
+
+    @Test(
+        "A flow lays its views from the leading edge: the first left of the second, or right of it right to left",
+        arguments: [LayoutDirection.leftToRight, .rightToLeft]
+    )
+    func flowStackMirrors(direction: LayoutDirection) throws {
+        let first = SRGBColor(red: 255, green: 0, blue: 0)
+        let second = SRGBColor(red: 0, green: 0, blue: 255)
+        let view = FlowStack {
+            Color(first).frame(width: 40, height: 20)
+            Color(second).frame(width: 40, height: 20)
+        }
+        .theme(.solid)
+        .environment(\.layoutDirection, direction)
+        let image = try #require(OffscreenDrawing.image(of: view))
+        let pixels = try #require(Pixels(image))
+        let firstColumn = try #require(pixels.centreColumn(of: first))
+        let secondColumn = try #require(pixels.centreColumn(of: second))
+        #expect(direction == .leftToRight ? firstColumn < secondColumn : firstColumn > secondColumn)
     }
 
     @Test("The whole gallery renders in every theme", arguments: ThemeFamily.allCases)
@@ -152,6 +227,28 @@ struct ComponentRenderingTests {
                 #expect(probe.pixels.isVisible(justOutside: probe.frame) == castsShadow, "\(context)")
             }
         }
+    }
+}
+
+/// How a component is drawn: its appearance, its reading direction, and its text size.
+struct RenderSetting: Sendable, CaseIterable, CustomTestStringConvertible {
+    let colorScheme: ColorScheme
+    let layoutDirection: LayoutDirection
+    let textSize: DynamicTypeSize
+
+    /// Light and dark, left to right and right to left, at the default text size and the largest accessibility one.
+    static let allCases: [RenderSetting] = [ColorScheme.light, .dark].flatMap { colorScheme in
+        [LayoutDirection.leftToRight, .rightToLeft].flatMap { direction in
+            [DynamicTypeSize.large, .accessibility5].map { size in
+                RenderSetting(colorScheme: colorScheme, layoutDirection: direction, textSize: size)
+            }
+        }
+    }
+
+    var testDescription: String {
+        "\(colorScheme == .dark ? "dark" : "light"), "
+            + "\(layoutDirection == .rightToLeft ? "right to left" : "left to right"), "
+            + "\(textSize == .large ? "default size" : "AX5")"
     }
 }
 
