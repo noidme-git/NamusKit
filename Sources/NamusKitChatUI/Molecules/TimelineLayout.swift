@@ -67,6 +67,6 @@ struct TimelineLayout {
         guard let original = quoted[id], original.conversationID == message.conversationID else {
             return .unavailable
         }
-        return QuoteSummary(original, author: people.author(of: original), media: media)
+        return QuoteSummary(original, author: people.summary(of: original.author), media: media)
     }
 }

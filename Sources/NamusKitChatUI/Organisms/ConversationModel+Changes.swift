@@ -91,7 +91,7 @@ extension ConversationModel {
             }
         }
         for message in added where message.direction == .incoming {
-            endComposing(by: people.author(of: message).id, because: "a message from them arrived")
+            endComposing(by: message.author, because: "a message from them arrived")
         }
         log.debug("Showed \(saved.count) saved messages: \(added.count) new, a change \(changed)")
         if held > 0 {

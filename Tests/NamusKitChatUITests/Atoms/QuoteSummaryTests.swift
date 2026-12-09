@@ -11,7 +11,7 @@ struct QuoteSummaryTests {
 
     @Test("A message's words quote with its author's name and colour")
     func words() {
-        let author = AuthorSummary(id: "a", name: "Asha", colorSeed: "seed")
+        let author = AuthorSummary(id: asha.fingerprint, name: "Asha", colorSeed: "seed")
         let quote = QuoteSummary(incoming("See you at 5"), author: author)
         #expect(quote.author == Text(verbatim: "Asha"))
         #expect(quote.colorSeed == "seed")

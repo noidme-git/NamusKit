@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitChatUI
 import NamusKitCore
+import NamusKitIdentity
 import NamusKitMessaging
 import NamusKitSync
 import NamusKitTesting
@@ -95,14 +96,12 @@ struct LogCoverageTests {
     }
 }
 
-/// Names everyone "zebra", and gives the person viewing's reactions away by their fingerprint.
+/// Names everyone "zebra".
 private struct ZebraPeople: PeopleDirectory {
-    func author(of message: Message) -> AuthorSummary {
-        AuthorSummary(id: message.author.hexEncodedString(), name: "zebra name", colorSeed: "zebra seed")
-    }
+    var you = yourFingerprint
 
-    func isYours(_ reaction: Reaction) -> Bool {
-        reaction.author == you.fingerprint
+    func author(_ person: Fingerprint) -> AuthorSummary {
+        AuthorSummary(id: person, name: "zebra name", colorSeed: "zebra seed")
     }
 }
 

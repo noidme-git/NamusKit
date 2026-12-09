@@ -45,12 +45,14 @@ struct TestPerson: Sendable {
 
     /// How the test directory shows them.
     var author: AuthorSummary {
-        AuthorSummary(id: fingerprint.hexEncodedString(), name: name)
+        AuthorSummary(id: fingerprint, name: name)
     }
 }
 
 /// The person viewing.
 let you = TestPerson("you")
+/// The person viewing's fingerprint, for directories, whose own `you` hides the person.
+let yourFingerprint = you.fingerprint
 /// Someone the person talks to.
 let asha = TestPerson("asha")
 /// A second person, in groups.
@@ -128,18 +130,15 @@ func reaction(_ emoji: String, by person: TestPerson, at seconds: TimeInterval =
 
 /// Names the test's people, and someone else as "Someone".
 struct TestPeople: PeopleDirectory {
+    var you = yourFingerprint
     var names: [Fingerprint: String] = [
-        you.fingerprint: you.name,
+        yourFingerprint: "you",
         asha.fingerprint: asha.name,
         ravi.fingerprint: ravi.name
     ]
 
-    func author(of message: Message) -> AuthorSummary {
-        AuthorSummary(id: message.author.hexEncodedString(), name: names[message.author] ?? "Someone")
-    }
-
-    func isYours(_ reaction: Reaction) -> Bool {
-        reaction.author == you.fingerprint
+    func author(_ person: Fingerprint) -> AuthorSummary {
+        AuthorSummary(id: person, name: names[person] ?? "Someone")
     }
 }
 

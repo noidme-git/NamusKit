@@ -107,11 +107,11 @@ struct TimelineValueTests {
         #expect(ComposerMode.edit(id("b"), quote: quote).quote == quote)
     }
 
-    @Test("Someone composing is identified by their author, and an author's colour seed is their identifier by default")
+    @Test("Someone composing is identified by their fingerprint, and an author's colour seed is it by default")
     func composingAuthor() {
         let composing = ComposingAuthor(author: asha.author, kind: .audio)
-        #expect(composing.id == asha.author.id)
-        #expect(AuthorSummary(id: "x", name: "X").colorSeed == "x")
-        #expect(AuthorSummary(id: "x", name: "X", colorSeed: "y").colorSeed == "y")
+        #expect(composing.id == asha.fingerprint)
+        #expect(AuthorSummary(id: asha.fingerprint, name: "X").colorSeed == asha.fingerprint.hexEncodedString())
+        #expect(AuthorSummary(id: asha.fingerprint, name: "X", colorSeed: "y").colorSeed == "y")
     }
 }

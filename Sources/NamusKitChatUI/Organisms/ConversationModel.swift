@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitIdentity
 import NamusKitMessaging
 import NamusKitUI
 import Observation
@@ -138,8 +139,8 @@ public final class ConversationModel {
     @ObservationIgnored var unreadDivider: UnreadDivider?
     /// The draft as it was before editing began, to give back when the edit ends.
     @ObservationIgnored var draftBeforeEditing: String?
-    /// When each person composing stops showing, by their identifier, as the stopwatch reads.
-    @ObservationIgnored var composingDeadlines: [String: Duration] = [:]
+    /// When each person composing stops showing, by their fingerprint, as the stopwatch reads.
+    @ObservationIgnored var composingDeadlines: [Fingerprint: Duration] = [:]
     /// Whether a read mark is on its way to the service.
     @ObservationIgnored var isMarkingRead = false
     /// The message to mark read through once the read mark on its way is done.

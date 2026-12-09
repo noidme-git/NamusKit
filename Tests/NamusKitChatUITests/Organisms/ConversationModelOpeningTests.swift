@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitChatUI
+import NamusKitIdentity
 import NamusKitMessaging
 import NamusKitUI
 import Testing
@@ -117,7 +118,7 @@ struct ConversationModelOpeningTests {
         ])
         let model = makeModel(service, pageSize: 3)
         await model.start()
-        let quote = QuoteSummary(older, author: TestPeople().author(of: older))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
         #expect(model.item("r")?.quote == quote)
         #expect(model.item("r2")?.quote == quote)
         #expect(await service.calls.filter { $0 == .loadMessages([id("older")]) }.count == 1)
@@ -202,15 +203,14 @@ struct ConversationModelOpeningTests {
     }
 }
 
-/// A directory that counts Asha's reactions as the person viewing's.
+/// A directory in which Asha is the person viewing.
 private struct AshaIsYou: PeopleDirectory {
     var base: TestPeople
-
-    func author(of message: Message) -> AuthorSummary {
-        base.author(of: message)
+    var you: Fingerprint {
+        asha.fingerprint
     }
 
-    func isYours(_ reaction: Reaction) -> Bool {
-        reaction.author == asha.fingerprint
+    func author(_ person: Fingerprint) -> AuthorSummary {
+        base.author(person)
     }
 }

@@ -33,7 +33,7 @@ extension ConversationModel {
 
     /// The quote of `message` above the composer.
     func composerQuote(of message: Message) -> QuoteSummary {
-        QuoteSummary(message, author: people.author(of: message), media: media)
+        QuoteSummary(message, author: people.summary(of: message.author), media: media)
     }
 
     /// Keeps the composer's quote current with the message it's about.

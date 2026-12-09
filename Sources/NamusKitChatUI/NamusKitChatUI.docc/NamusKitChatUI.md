@@ -13,7 +13,7 @@ views take, and carries out what they ask.
   ``AttachmentItem``s, the quote of the message it replies to, its `DeliveryStatus`, its reactions as
   `ReactionSummary` tallies, and whether it was edited or deleted. The adapters behind them are pure:
   `DeliveryStatus(message)`, `ContentKind(attachment, descriptor:)`, `QuoteSummary(message, author:)` and
-  `ReactionSummary.summaries(of:isYours:)`.
+  `ReactionSummary.summaries(of:you:)`.
 - **Policies.** A ``RunPolicy`` says when messages from one author run together, and a ``MessageActionPolicy`` which
   ``MessageAction``s a message allows: edits for 15 minutes once a message has left the device, deletion for everyone
   of the person's own, and nothing that would answer a stranger in a request, unless the app allows it.
@@ -46,16 +46,9 @@ struct People: PeopleDirectory {
     var you: Fingerprint
     var names: [Fingerprint: String]
 
-    func author(of message: Message) -> AuthorSummary {
-        let id = message.author.hexEncodedString()
-        let name = message.author == you
-            ? String(localized: "You")
-            : names[message.author] ?? message.author.formatted(.short)
-        return AuthorSummary(id: id, name: name)
-    }
-
-    func isYours(_ reaction: Reaction) -> Bool {
-        reaction.author == you
+    func author(_ person: Fingerprint) -> AuthorSummary {
+        let name = person == you ? String(localized: "You") : names[person] ?? person.formatted(.short)
+        return AuthorSummary(id: person, name: name)
     }
 }
 
@@ -89,7 +82,7 @@ struct ConversationScreen: View {
 As messages come into view, call ``ConversationModel/markRead(through:)``; as the person scrolls to the top,
 ``ConversationModel/loadOlderMessages()``. Bind the composer to ``ConversationModel/draft``, enable its send button
 by ``ConversationModel/canSend``, and send with ``ConversationModel/send()``. When the app's transport hears someone
-typing, pass it to ``ConversationModel/updateComposing(_:by:)``.
+typing, pass it to ``ConversationModel/updateComposing(_:by:)`` with their fingerprint.
 
 ## Topics
 

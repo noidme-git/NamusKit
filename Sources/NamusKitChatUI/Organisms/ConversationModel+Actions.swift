@@ -189,7 +189,7 @@ extension ConversationModel {
     /// Reacting with the emoji the person gave already takes it back, as tapping it again in a picker does.
     public func react(to id: Message.ID, with emoji: String?) async {
         guard let message = allowedMessage(id, for: .react, operation: .react) else { return }
-        let yours = message.reactions.first(where: people.isYours)?.emoji
+        let yours = message.reactions.first { $0.author == people.you }?.emoji
         let chosen = emoji == yours ? nil : emoji
         guard chosen != yours else {
             log.debug("No reaction to \(redacted: id) to take back")

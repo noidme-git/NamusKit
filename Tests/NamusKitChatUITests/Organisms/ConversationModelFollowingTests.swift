@@ -113,7 +113,7 @@ struct ConversationModelFollowingTests {
         let model = makeModel(service, pageSize: 2)
         await model.start()
         await service.deliver(incoming("Re", id: "r", at: 10, inReplyTo: id("older")))
-        let quote = QuoteSummary(older, author: TestPeople().author(of: older))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
         #expect(await eventually { model.item("r")?.quote == quote })
     }
 
@@ -153,7 +153,7 @@ struct ConversationModelFollowingTests {
         let service = ScriptedConversationService(messages: [incoming("Hi", id: "a", isRead: true)])
         let model = makeModel(service)
         await model.start()
-        model.updateComposing(.text, by: asha.author)
+        model.updateComposing(.text, by: asha.fingerprint)
         model.startReply(to: id("a"))
         await service.publish(change)
         #expect(await eventually { model.phase == .missing })

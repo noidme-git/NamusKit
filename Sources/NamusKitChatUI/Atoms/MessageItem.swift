@@ -63,7 +63,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
         id = message.id
         direction = message.direction
         self.run = run
-        author = showsAuthor ? people.author(of: message) : nil
+        author = showsAuthor ? people.summary(of: message.author) : nil
         text = message.isDeleted ? "" : message.body.text
         attachments = message.isDeleted
             ? []
@@ -74,7 +74,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
         status = DeliveryStatus(message)
         isEdited = message.isEdited && !message.isDeleted
         isDeleted = message.isDeleted
-        reactions = message.isDeleted ? [] : ReactionSummary.summaries(of: message.reactions, isYours: people.isYours)
+        reactions = message.isDeleted ? [] : ReactionSummary.summaries(of: message.reactions, you: people.you)
         kind = ContentKind(message, media: media)
     }
 }

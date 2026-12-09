@@ -13,7 +13,7 @@ extension QuoteSummary {
     /// thumbnail's, for the app's image loader.
     ///
     /// ```swift
-    /// let quote = QuoteSummary(original, author: people.author(of: original))
+    /// let quote = QuoteSummary(original, author: people.author(original.author))
     /// ```
     ///
     /// - Parameters:

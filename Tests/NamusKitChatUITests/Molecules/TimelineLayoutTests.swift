@@ -113,8 +113,8 @@ struct TimelineLayoutTests {
             quoted: [older]
         )
         let people = TestPeople()
-        #expect(timeline.messageItems[1].quote == QuoteSummary(shown, author: people.author(of: shown)))
-        #expect(timeline.messageItems[2].quote == QuoteSummary(older, author: people.author(of: older)))
+        #expect(timeline.messageItems[1].quote == QuoteSummary(shown, author: people.author(shown.author)))
+        #expect(timeline.messageItems[2].quote == QuoteSummary(older, author: people.author(older.author)))
     }
 
     @Test("A reply shows no quote while its original is looked up, and an unavailable one once it isn't found")

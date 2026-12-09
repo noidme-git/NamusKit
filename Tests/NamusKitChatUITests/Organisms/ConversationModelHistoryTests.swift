@@ -44,7 +44,7 @@ struct ConversationModelHistoryTests {
         await settle()
         #expect(model.item("r")?.quote == nil)
         await service.release(.loadMessages)
-        let quote = QuoteSummary(older, author: TestPeople().author(of: older))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
         #expect(await eventually { model.item("r")?.quote == quote })
     }
 
@@ -90,7 +90,7 @@ struct ConversationModelHistoryTests {
         #expect(await applyChangesSoFar(service, model))
         await service.release(.loadPage)
         await reading.value
-        let quote = QuoteSummary(older, author: TestPeople().author(of: older))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
         #expect(await eventually { model.item("r")?.quote == quote })
     }
 
@@ -215,7 +215,7 @@ struct ConversationModelHistoryTests {
         await settle()
         #expect(model.timeline.isEmpty)
         await model.start()
-        let quote = QuoteSummary(older, author: TestPeople().author(of: older))
+        let quote = QuoteSummary(older, author: TestPeople().author(older.author))
         #expect(model.item("r")?.quote == quote)
     }
 

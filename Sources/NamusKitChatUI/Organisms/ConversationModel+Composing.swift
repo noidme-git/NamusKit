@@ -1,42 +1,44 @@
 import NamusKitCore
+import NamusKitIdentity
 import NamusKitUI
 
 extension ConversationModel {
-    /// Shows that `author` is composing `kind` in the conversation, or that they stopped, for nil: as the app's
-    /// transport hears it.
+    /// Shows that the person with fingerprint `person` is composing `kind` in the conversation, or that they
+    /// stopped, for nil: as the app's transport hears it.
     ///
-    /// Someone shows in ``composingAuthors`` until they stop, a message from them arrives, or the app hasn't heard they're
-    /// composing for the model's composing timeout, so a lost "stopped" never leaves them typing. Pass them again as
-    /// often as the transport hears it, each time putting their timeout off.
+    /// Someone shows in ``composingAuthors``, as the ``PeopleDirectory`` shows them, until they stop, a message from
+    /// them arrives, or the app hasn't heard they're composing for the model's composing timeout, so a lost "stopped"
+    /// never leaves them typing. Pass them again as often as the transport hears it, each time putting their timeout
+    /// off.
     ///
     /// - Parameters:
     ///   - kind: What they're composing, or nil once they stopped.
-    ///   - author: Who, as the ``PeopleDirectory`` shows them.
-    public func updateComposing(_ kind: Presence.Composing?, by author: AuthorSummary) {
+    ///   - person: Who: their fingerprint, as their messages' author.
+    public func updateComposing(_ kind: Presence.Composing?, by person: Fingerprint) {
         guard let kind else {
-            endComposing(by: author.id, because: "they stopped")
+            endComposing(by: person, because: "they stopped")
             return
         }
-        composingDeadlines[author.id] = stopwatch.elapsed + composingTimeout
-        let composer = ComposingAuthor(author: author, kind: kind)
-        if let index = composingAuthors.firstIndex(where: { $0.id == author.id }) {
+        composingDeadlines[person] = stopwatch.elapsed + composingTimeout
+        let composer = ComposingAuthor(author: people.summary(of: person), kind: kind)
+        if let index = composingAuthors.firstIndex(where: { $0.id == person }) {
             if composingAuthors[index] != composer {
                 composingAuthors[index] = composer
-                log.debug("\(redacted: author.id) is composing \(public: kind.logName) now")
+                log.debug("\(redacted: person) is composing \(public: kind.logName) now")
             }
         } else {
             composingAuthors.append(composer)
-            log.debug("\(redacted: author.id) started composing \(public: kind.logName)")
+            log.debug("\(redacted: person) started composing \(public: kind.logName)")
         }
         scheduleComposingExpiry()
     }
 
-    /// Stops showing the person with `id` as composing.
-    func endComposing(by id: String, because reason: String) {
-        let wasComposing = composingDeadlines.removeValue(forKey: id) != nil
-        guard wasComposing || composingAuthors.contains(where: { $0.id == id }) else { return }
-        composingAuthors.removeAll { $0.id == id }
-        log.debug("\(redacted: id) stopped composing: \(public: reason)")
+    /// Stops showing the person with fingerprint `person` as composing.
+    func endComposing(by person: Fingerprint, because reason: String) {
+        let wasComposing = composingDeadlines.removeValue(forKey: person) != nil
+        guard wasComposing || composingAuthors.contains(where: { $0.id == person }) else { return }
+        composingAuthors.removeAll { $0.id == person }
+        log.debug("\(redacted: person) stopped composing: \(public: reason)")
         scheduleComposingExpiry()
     }
 

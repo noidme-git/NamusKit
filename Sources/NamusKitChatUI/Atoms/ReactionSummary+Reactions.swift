@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitIdentity
 import NamusKitMessaging
 import NamusKitUI
 
@@ -11,16 +12,16 @@ extension ReactionSummary {
     /// depends on how the reactions were stored.
     ///
     /// ```swift
-    /// let tally = ReactionSummary.summaries(of: message.reactions, isYours: people.isYours)
+    /// let tally = ReactionSummary.summaries(of: message.reactions, you: people.you)
     /// ```
     ///
     /// - Parameters:
     ///   - reactions: A message's reactions: NamusKitMessaging keeps at most one from each person.
-    ///   - isYours: Whether the person viewing gave a reaction.
+    ///   - you: The fingerprint of the person viewing, whose reaction the tally marks.
     /// - Returns: The summaries, most given first; none for no reaction.
     public static func summaries(
         of reactions: [Reaction],
-        isYours: (Reaction) -> Bool
+        you: Fingerprint
     ) -> [ReactionSummary] {
         struct Tally {
             var count = 0
@@ -32,7 +33,7 @@ extension ReactionSummary {
             var tally = tallies[reaction.emoji, default: Tally()]
             tally.count += 1
             tally.first = min(tally.first, reaction.date)
-            tally.includesYou = tally.includesYou || isYours(reaction)
+            tally.includesYou = tally.includesYou || reaction.author == you
             tallies[reaction.emoji] = tally
         }
         return tallies
