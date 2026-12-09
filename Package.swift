@@ -9,6 +9,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
+        .library(name: "NamusKitNostr", targets: ["NamusKitNostr"]),
         .library(name: "NamusKitCore", targets: ["NamusKitCore"]),
         .library(name: "NamusKitWire", targets: ["NamusKitWire"]),
         .library(name: "NamusKitIdentity", targets: ["NamusKitIdentity"]),
@@ -27,6 +28,10 @@ let package = Package(
         .library(name: "NamusKitContacts", targets: ["NamusKitContacts"]),
         .library(name: "NamusKitSearch", targets: ["NamusKitSearch"]),
         .library(name: "NamusKitGroups", targets: ["NamusKitGroups"]),
+    ],
+    dependencies: [
+        // secp256k1 (BIP-340 Schnorr signatures and ECDH) for the Nostr kit; MIT, wraps bitcoin-core libsecp256k1.
+        .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", .upToNextMinor(from: "0.25.1")),
     ],
     targets: [
         // Base layer
@@ -54,6 +59,7 @@ let package = Package(
         .target(name: "NamusKitMedia", dependencies: ["NamusKitCore", "NamusKitWire"]),
         .target(name: "NamusKitCalls", dependencies: ["NamusKitCore", "NamusKitNotifications"]),
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
+        .target(name: "NamusKitNostr", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitRealtime", .product(name: "P256K", package: "swift-secp256k1")]),
         .testTarget(name: "NamusKitCoreTests", dependencies: ["NamusKitCore"]),
         .testTarget(name: "NamusKitWireTests", dependencies: ["NamusKitWire"]),
         .testTarget(name: "NamusKitIdentityTests", dependencies: ["NamusKitIdentity", "NamusKitCore"]),
@@ -75,6 +81,7 @@ let package = Package(
         .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
         .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch"]),
         .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
+        .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore"]),
     ],
     swiftLanguageModes: [.v6]
 )

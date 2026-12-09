@@ -1,0 +1,198 @@
+import Foundation
+import NamusKitCore
+import NamusKitRealtime
+
+/// A connection to one Nostr relay: it publishes events and collects the relay's answers, runs subscriptions, and
+/// presents credentials when the relay asks (NIP-42).
+///
+/// A relay runs on a NamusKitRealtime `WebSocketConnection`, which reconnects with backoff, checks its socket with
+/// pings and moves between networks. On every new socket, the relay restores its subscriptions and sends again the
+/// events it hasn't had an answer for, so a reconnect loses neither.
+///
+/// ```swift
+/// let relay = Relay(url: URL(string: "wss://relay.example.com")!)
+/// await relay.start()
+///
+/// let outcome = await relay.publish(event)
+///
+/// for await update in try await relay.subscribe(to: [Filter(authors: [friend], kinds: [.textNote])]) {
+///     if case .event(let note, _) = update { show(note) }
+/// }
+/// ```
+///
+/// Relays aren't trusted: every event they send is checked to be authentic and to match the subscription's filters,
+/// and is delivered once.
+///
+/// When the relay challenges the client for credentials (NIP-42), a relay given keys answers with a signed response
+/// for each, then sends again the subscriptions and events the relay refused for want of them. To present them
+/// before the first subscription goes out, set ``Configuration/challengeTimeout``.
+public actor Relay {
+    /// The relay's URL.
+    public nonisolated let url: URL
+
+    /// The messages the relay sends for people, `NOTICE`s, in order. Read them from one task.
+    ///
+    /// The stream keeps the newest 64 notices nobody has read, so a relay that sends many costs no more memory than
+    /// that when the app never reads them.
+    ///
+    /// They're the relay's own text: show or log them only when the app trusts the relay to put nothing personal in
+    /// them.
+    public nonisolated let notices: AsyncStream<String>
+
+    /// How many unread notices ``notices`` keeps.
+    static let noticeQueueCapacity = 64
+
+    nonisolated let configuration: Configuration
+    nonisolated let connection: WebSocketConnection
+    nonisolated let session: RelaySession
+    let sleep: @Sendable (Duration) async throws -> Void
+    let now: @Sendable () -> Date
+    let log: Log
+    let noticeContinuation: AsyncStream<String>.Continuation
+    let controlStream: AsyncStream<ClientMessage>
+    let controlContinuation: AsyncStream<ClientMessage>.Continuation
+
+    /// Open subscriptions, by ID.
+    var channels: [String: SubscriptionChannel] = [:]
+    /// Events waiting for the relay's answer, by ID.
+    var publications: [Event.ID: PendingPublication] = [:]
+    /// The last token given to a subscription or a publish; tokens are never reused.
+    var lastToken: UInt64 = 0
+    /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
+    var queuedCloses: [String: Int] = [:]
+    /// The timer that makes refusals for want of credentials final when the socket gets no challenge.
+    var challengeDeadline: (socket: UInt64, task: Task<Void, Never>)?
+    private var reading: Task<Void, Never>?
+    private var sending: Task<Void, Never>?
+
+    /// Creates a relay, disconnected until ``start()`` is called.
+    ///
+    /// - Parameters:
+    ///   - url: The relay's `wss` URL.
+    ///   - connector: Opens the sockets; by default a `URLSessionWebSocketConnector` on a direct route.
+    ///   - networkMonitor: Tells the connection which network the device is on; by default the system's.
+    ///   - credentials: The keys to present when the relay challenges the client (NIP-42); none by default.
+    ///   - configuration: How the relay connects, waits and presents credentials.
+    ///   - clock: The clock every wait and timeout goes through.
+    ///   - now: The current date, for the challenge responses the relay signs.
+    ///   - log: Where the relay logs what happens to it, under the category "nostr": outcomes and codes, with URLs
+    ///     and keys redacted, never content or the relay's text. Silent by default.
+    public init(
+        url: URL,
+        connector: some WebSocketConnector = URLSessionWebSocketConnector(),
+        networkMonitor: (any NetworkMonitor)? = SystemNetworkMonitor(),
+        credentials: [PrivateKey] = [],
+        configuration: Configuration = Configuration(),
+        clock: some Clock<Duration> = ContinuousClock(),
+        now: @escaping @Sendable () -> Date = { Date() },
+        log: Log = .disabled
+    ) {
+        self.url = url
+        self.configuration = configuration
+        self.now = now
+        let sleep: @Sendable (Duration) async throws -> Void = { duration in
+            try await clock.sleep(for: duration)
+        }
+        self.sleep = sleep
+        var log = log
+        log.category = "nostr"
+        self.log = log
+        let session = RelaySession()
+        session.withState { $0.credentials = credentials }
+        self.session = session
+        connection = WebSocketConnection(
+            request: URLRequest(url: url),
+            connector: connector,
+            authenticator: RelaySocketSetup(
+                session: session,
+                relayURL: url,
+                challengeTimeout: configuration.challengeTimeout,
+                verdictTimeout: configuration.credentialTimeout,
+                sleep: sleep,
+                now: now
+            ),
+            networkMonitor: networkMonitor,
+            configuration: configuration.connection,
+            clock: clock,
+            log: log
+        )
+        (notices, noticeContinuation) = AsyncStream.makeStream(
+            of: String.self,
+            bufferingPolicy: .bufferingNewest(Self.noticeQueueCapacity)
+        )
+        (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
+    }
+
+    deinit {
+        reading?.cancel()
+        sending?.cancel()
+        challengeDeadline?.task.cancel()
+        for channel in channels.values {
+            channel.continuation.finish()
+        }
+        noticeContinuation.finish()
+        controlContinuation.finish()
+    }
+
+    /// The connection's state now: closed, connecting, open, or waiting to try again.
+    public nonisolated var state: WebSocketConnection.State {
+        connection.state
+    }
+
+    /// The connection's state now, and then each change, until the task iterating the stream stops.
+    public nonisolated func stateUpdates() -> AsyncStream<WebSocketConnection.State> {
+        connection.stateUpdates()
+    }
+
+    /// The keys the relay accepted as credentials on the current socket.
+    public var acceptedKeys: Set<PublicKey> {
+        session.withState { $0.acceptedKeys }
+    }
+
+    /// Starts connecting, and returns at once; follow ``stateUpdates()`` to see the relay open.
+    ///
+    /// While the connection waits to retry, it tries again at once, as for a "Retry now" button.
+    public func start() async {
+        if reading == nil {
+            let messages = connection.messages()
+            reading = Task { [weak self] in
+                for await message in messages {
+                    guard let self else { return }
+                    await self.receive(message)
+                }
+            }
+        }
+        if sending == nil {
+            let control = controlStream
+            sending = Task { [connection, weak self] in
+                // One message at a time, in order, so a subscription's REQ never overtakes its CLOSE.
+                for await message in control {
+                    try? await connection.send(.text(message.encoded()))
+                    if case .close(let id) = message {
+                        await self?.noteCloseWritten(id)
+                    }
+                }
+            }
+        }
+        log.info("Starting \(redacted: url.absoluteString)")
+        await connection.start()
+    }
+
+    /// Disconnects. Events waiting for an answer get ``PublishOutcome/failed(_:)`` with `stopped`; subscriptions stay
+    /// open, and are sent again when the relay starts again.
+    public func stop() async {
+        log.info("Stopping \(redacted: url.absoluteString)")
+        await connection.stop()
+        for id in Array(publications.keys) {
+            resolveAll(id, with: .failed(.stopped))
+        }
+    }
+
+    /// Sets the keys to present when the relay next challenges the client (NIP-42), replacing any given before.
+    ///
+    /// The relay learns every key presented to it, so give only the keys whose events this relay should serve, such
+    /// as those private messages are addressed to.
+    public func setCredentials(_ keys: [PrivateKey]) {
+        session.withState { $0.credentials = keys }
+    }
+}
