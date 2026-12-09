@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// A message about the state of things, on the theme's card surface in a tone's quiet colours: a title, an optional
@@ -26,6 +27,9 @@ import SwiftUI
 ///
 /// The symbol is in the tone's text colour and the words in the theme's text colour, all of which read on the tone's
 /// surface. VoiceOver reads the banner's words, then its actions and the close button.
+///
+/// The banner writes to the log under "ui.banner": at notice when it appears, when its tone or parts change and when
+/// it goes, and at info when people close it. It writes its tone and which parts it has, never its words or symbol.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?
@@ -119,6 +123,17 @@ public struct Banner<Actions: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// What the log may say about the banner: its tone and which parts it has.
+    var summary: BannerSummary {
+        BannerSummary(
+            tone: tone,
+            hasMessage: message != nil,
+            hasActions: Actions.self != EmptyView.self,
+            isClosable: isPresented != nil
+        )
+    }
 
     /// The banner, or nothing while it isn't presented.
     public var body: some View {
@@ -148,7 +163,64 @@ public struct Banner<Actions: View>: View {
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
             .accessibilityElement(children: .contain)
+            .onAppear {
+                BannerEvents(log: log).appeared(summary)
+            }
+            .onChange(of: summary) { _, summary in
+                BannerEvents(log: log).changed(summary)
+            }
+            .onDisappear {
+                BannerEvents(log: log).disappeared()
+            }
         }
+    }
+}
+
+/// What the log may say about a banner: its tone and which parts it has, never its words.
+struct BannerSummary: Equatable {
+    /// The banner's tone.
+    let tone: Tone
+    /// Whether it has a message under its title.
+    let hasMessage: Bool
+    /// Whether it has actions.
+    let hasActions: Bool
+    /// Whether people can close it.
+    let isClosable: Bool
+}
+
+/// What a banner writes to the log, under "ui.banner". The banner calls it, and so do the tests, without a view.
+struct BannerEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the banner's category.
+    init(log: Log) {
+        self.log = log.component(.banner)
+    }
+
+    /// The banner appeared.
+    func appeared(_ summary: BannerSummary) {
+        log.notice("""
+            appeared tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
+            closable=\(summary.isClosable)
+            """)
+    }
+
+    /// The banner's tone or parts changed while it showed.
+    func changed(_ summary: BannerSummary) {
+        log.notice("""
+            changed tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
+            closable=\(summary.isClosable)
+            """)
+    }
+
+    /// A person closed the banner with its close button.
+    func closed() {
+        log.info("closed")
+    }
+
+    /// The banner went: closed, hidden by the app, or gone with its screen.
+    func disappeared() {
+        log.notice("disappeared")
     }
 }
 
@@ -179,11 +251,12 @@ struct BannerCloseButton: View {
     let color: Color
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
     @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 13
 
     var body: some View {
         Button {
-            Self.close(isPresented, motion: theme.motion)
+            Self.close(isPresented, motion: theme.motion, events: BannerEvents(log: log))
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: symbolSize, weight: .semibold))
@@ -196,8 +269,10 @@ struct BannerCloseButton: View {
         )
     }
 
-    /// What the button does: sets `isPresented` to `false`, animating the change in the standard motion of `motion`.
-    static func close(_ isPresented: Binding<Bool>, motion: Theme.MotionStyle) {
+    /// What the button does: writes that a person closed the banner to `events`, and sets `isPresented` to `false`,
+    /// animating the change in the standard motion of `motion`.
+    static func close(_ isPresented: Binding<Bool>, motion: Theme.MotionStyle, events: BannerEvents) {
+        events.closed()
         withAnimation(motion.animation(.standard)) {
             isPresented.wrappedValue = false
         }

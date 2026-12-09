@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
@@ -303,6 +304,9 @@ extension View {
     ///
     /// The tint is a text colour, so for a filled button use ``PrimaryButtonStyle``, which pairs the accent's fill
     /// with the content colour that reads on it, rather than a system style that puts white text on the tint.
+    ///
+    /// The theme writes to the log under "ui.theme", at notice, when it's installed and when it changes: its
+    /// density, motion and haptics. Give the log outside this modifier, with `.log(_:)`, for these to be written.
     public func theme(_ theme: Theme) -> some View {
         modifier(ThemeModifier(theme: theme))
     }
@@ -311,11 +315,45 @@ extension View {
 private struct ThemeModifier: ViewModifier {
     let theme: Theme
 
+    @EnvironmentLog private var log
+
     func body(content: Content) -> some View {
         content
             .environment(\.theme, theme)
             .tint(theme.palette.accent.text)
             .fontDesign(theme.typography.design)
             .font(theme.bodyFont)
+            .onAppear {
+                ThemeEvents(log: log).installed(theme)
+            }
+            .onChange(of: theme) { _, theme in
+                ThemeEvents(log: log).changed(to: theme)
+            }
+    }
+}
+
+/// What `.theme(_:)` writes to the log, under "ui.theme". The modifier calls it, and so do the tests, without a view.
+///
+/// The accessibility settings the theme follows are left out: they can tell a reader about a person's health.
+struct ThemeEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the theme's category.
+    init(log: Log) {
+        self.log = log.component(.theme)
+    }
+
+    /// `theme` was installed where views appeared.
+    func installed(_ theme: Theme) {
+        log.notice(
+            "installed density=\(name: theme.density) motion=\(name: theme.motion) haptics=\(name: theme.haptics)"
+        )
+    }
+
+    /// The theme installed here changed to `theme`, such as when a person picked another one.
+    func changed(to theme: Theme) {
+        log.notice(
+            "changed density=\(name: theme.density) motion=\(name: theme.motion) haptics=\(name: theme.haptics)"
+        )
     }
 }

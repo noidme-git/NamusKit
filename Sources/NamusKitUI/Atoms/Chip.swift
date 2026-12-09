@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// A compact label on the theme's chip surface, such as a tag or a filter, optionally with a symbol.
@@ -49,13 +50,28 @@ public struct Chip: View {
 
 /// A toggle drawn as a chip: selected, with a checkmark, while it's on. VoiceOver reports it as a toggle, and as
 /// selected while on.
+///
+/// It writes to the log under "ui.chip": each tap at info, and each change of its value, by a person or by the app,
+/// at debug. Never its label.
 public struct ChipToggleStyle: ToggleStyle {
     /// Creates the style.
     public init() {}
 
     /// Draws the toggle.
     public func makeBody(configuration: Configuration) -> some View {
+        ChipToggle(configuration: configuration)
+    }
+}
+
+/// A toggle's chip, and what it writes to the log.
+private struct ChipToggle: View {
+    let configuration: ToggleStyleConfiguration
+
+    @EnvironmentLog private var log
+
+    var body: some View {
         Button {
+            ChipToggleEvents(log: log).toggled(isOn: !configuration.isOn)
             configuration.isOn.toggle()
         } label: {
             ChipChrome(isSelected: configuration.isOn, isInteractive: true, systemImage: nil) {
@@ -65,6 +81,29 @@ public struct ChipToggleStyle: ToggleStyle {
         }
         .buttonStyle(ChipPressStyle())
         .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : .isToggle)
+        .onChange(of: configuration.isOn) { _, isOn in
+            ChipToggleEvents(log: log).changed(isOn: isOn)
+        }
+    }
+}
+
+/// What a chip toggle writes to the log, under "ui.chip". The view calls it, and so do the tests, without a view.
+struct ChipToggleEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the chip's category.
+    init(log: Log) {
+        self.log = log.component(.chip)
+    }
+
+    /// A person tapped the chip, turning it on or off.
+    func toggled(isOn: Bool) {
+        log.info("toggled isOn=\(isOn)")
+    }
+
+    /// The chip's value changed, by a person or by the app.
+    func changed(isOn: Bool) {
+        log.debug("changed isOn=\(isOn)")
     }
 }
 

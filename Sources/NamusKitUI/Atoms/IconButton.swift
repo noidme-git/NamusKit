@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// A round button showing only a symbol, with a name for VoiceOver and pointer tooltips.
@@ -13,6 +14,9 @@ import SwiftUI
 /// IconButton("Delete", systemImage: "trash", style: .secondary, role: .destructive) { delete() }
 /// IconButton("Favourite", systemImage: "star.fill", style: .borderless(.warning)) { favourite() }
 /// ```
+///
+/// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
+/// or its symbol, which the app chose.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.
@@ -119,9 +123,13 @@ public struct IconButton: View {
         self.action = action
     }
 
+    @EnvironmentLog private var log
+
     /// The button.
     public var body: some View {
-        Button(role: role, action: action) {
+        Button(role: role) {
+            tap(log: log)
+        } label: {
             Label {
                 title
             } icon: {
@@ -132,6 +140,40 @@ public struct IconButton: View {
         .buttonStyle(IconButtonChromeStyle(style: style))
         .help(title)
     }
+
+    /// What a tap does: writes it to `log`, then runs the action.
+    func tap(log: Log) {
+        IconButtonEvents(log: log).tapped(style: style, role: role)
+        action()
+    }
+}
+
+/// What an icon button writes to the log, under "ui.icon-button". The view calls it, and so do the tests, without a
+/// view.
+struct IconButtonEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the icon button's category.
+    init(log: Log) {
+        self.log = log.component(.iconButton)
+    }
+
+    /// A person tapped the button.
+    func tapped(style: IconButton.Style, role: ButtonRole?) {
+        log.info("tapped style=\(public: style.kind.name) role=\(public: Self.name(of: role))")
+    }
+
+    /// The role's name: "none" without one.
+    static func name(of role: ButtonRole?) -> String {
+        guard let role else { return "none" }
+        return switch role {
+        case .destructive: "destructive"
+        case .cancel: "cancel"
+        case .confirm: "confirm"
+        case .close: "close"
+        default: "other"
+        }
+    }
 }
 
 /// What draws an icon button.
@@ -140,6 +182,17 @@ enum IconButtonKind: Sendable, Hashable {
     case solid(ButtonEmphasis, Tone)
     /// The symbol on a circle of a floating surface, over a backdrop, tinted or not.
     case floating(FloatingButtonStyle.Backdrop, tint: Tone?)
+
+    /// The style's name, as the button's styles are called: "primary", "floatingOverMedia" and so on.
+    var name: String {
+        switch self {
+        case .solid(.prominent, _): "primary"
+        case .solid(.tinted, _): "secondary"
+        case .solid(.borderless, _): "borderless"
+        case .floating(.content, _): "floating"
+        case .floating(.media, _): "floatingOverMedia"
+        }
+    }
 }
 
 /// The circle's size.

@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// Every public component of the kit, in the states worth seeing: what the previews show in each built-in theme, and
@@ -230,6 +231,7 @@ private struct MediaBackdrop<Content: View>: View {
 /// Every sample in one column, on the theme's grouped background.
 struct ComponentGallery: View {
     @Environment(\.theme) private var theme
+    @EnvironmentLog private var log
 
     var body: some View {
         ScrollView {
@@ -246,12 +248,45 @@ struct ComponentGallery: View {
             .padding(theme.spacing.large)
         }
         .background(theme.palette.groupedBackground)
+        .onAppear {
+            GalleryEvents(log: log).appeared(sampleCount: ComponentSample.allCases.count)
+        }
+        .onDisappear {
+            GalleryEvents(log: log).disappeared()
+        }
     }
 }
 
-/// The gallery in `theme`, light and dark side by side.
+/// What the gallery writes to the log, under "ui.gallery". The page calls it, and so do the tests, without a view.
+struct GalleryEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the gallery's category.
+    init(log: Log) {
+        self.log = log.component(.gallery)
+    }
+
+    /// The gallery appeared, showing `sampleCount` samples.
+    func appeared(sampleCount: Int) {
+        log.notice("appeared samples=\(sampleCount)")
+    }
+
+    /// The gallery went.
+    func disappeared() {
+        log.notice("disappeared")
+    }
+}
+
+/// The gallery in `theme`, light and dark side by side, writing every level of the kit's entries to the system log,
+/// where Xcode's console shows them.
 private struct ThemePreview: View {
     let theme: Theme
+
+    @State private var log = Log(
+        category: "ui",
+        sink: SystemLogSink(subsystem: "NamusKitUI", privacy: .public),
+        minimumLevel: .debug
+    )
 
     var body: some View {
         HStack(spacing: 0) {
@@ -261,6 +296,7 @@ private struct ThemePreview: View {
                 .environment(\.colorScheme, .dark)
         }
         .theme(theme)
+        .log(log)
     }
 }
 

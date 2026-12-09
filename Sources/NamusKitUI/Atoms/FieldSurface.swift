@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 extension View {
@@ -17,6 +18,9 @@ extension View {
     ///
     /// For an input with its own layout, such as one box of a code, draw it on `.surface(.field, isFocused:isInvalid:)`
     /// instead.
+    ///
+    /// The field writes to the log under "ui.field": a field that turns invalid, or shows up invalid, at warning, and
+    /// focus changes and a field that turns valid again at debug. Never what's typed in it.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
     }
@@ -28,6 +32,7 @@ private struct FieldSurfaceModifier: ViewModifier {
     let isInvalid: Bool
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
 
     func body(content: Content) -> some View {
         content
@@ -40,5 +45,36 @@ private struct FieldSurfaceModifier: ViewModifier {
                 theme.motion.animation(.quick),
                 value: SurfaceEdge(isSelected: false, isFocused: isFocused, isInvalid: isInvalid)
             )
+            .onChange(of: isFocused) { _, isFocused in
+                FieldEvents(log: log).focusChanged(isFocused: isFocused)
+            }
+            .onChange(of: isInvalid, initial: true) { wasInvalid, isInvalid in
+                FieldEvents(log: log).validityChanged(from: wasInvalid, to: isInvalid)
+            }
+    }
+}
+
+/// What a field writes to the log, under "ui.field". The modifier calls it, and so do the tests, without a view.
+struct FieldEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the field's category.
+    init(log: Log) {
+        self.log = log.component(.field)
+    }
+
+    /// The field gained or lost focus.
+    func focusChanged(isFocused: Bool) {
+        log.debug("focusChanged isFocused=\(isFocused)")
+    }
+
+    /// The field's validity went from `wasInvalid` to `isInvalid`, or, when the two are the same, the field appeared
+    /// with it: an invalid field is a warning, a field valid again a debug entry, and a valid field nothing.
+    func validityChanged(from wasInvalid: Bool, to isInvalid: Bool) {
+        if isInvalid {
+            log.warning("invalid")
+        } else if wasInvalid {
+            log.debug("valid")
+        }
     }
 }

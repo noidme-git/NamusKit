@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 
 /// What a screen shows when it has nothing to show: a symbol, a title, a description and actions.
@@ -12,6 +13,9 @@ import SwiftUI
 ///         .buttonStyle(.primary)
 /// }
 /// ```
+///
+/// The empty state writes to the log at notice under "ui.empty-state" when it appears, when the parts it has change
+/// and when it goes: which parts it has, never its words or symbol.
 public struct EmptyState<Actions: View>: View {
     private let title: Text
     private let systemImage: String
@@ -70,6 +74,12 @@ public struct EmptyState<Actions: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// What the log may say about the empty state: which parts it has.
+    var summary: EmptyStateSummary {
+        EmptyStateSummary(hasDescription: description != nil, hasActions: Actions.self != EmptyView.self)
+    }
 
     /// The empty state.
     public var body: some View {
@@ -88,5 +98,48 @@ public struct EmptyState<Actions: View>: View {
         } actions: {
             actions
         }
+        .onAppear {
+            EmptyStateEvents(log: log).appeared(summary)
+        }
+        .onChange(of: summary) { _, summary in
+            EmptyStateEvents(log: log).changed(summary)
+        }
+        .onDisappear {
+            EmptyStateEvents(log: log).disappeared()
+        }
+    }
+}
+
+/// What the log may say about an empty state: which parts it has, never its words.
+struct EmptyStateSummary: Equatable {
+    /// Whether it has a description under its title.
+    let hasDescription: Bool
+    /// Whether it has actions.
+    let hasActions: Bool
+}
+
+/// What an empty state writes to the log, under "ui.empty-state". The view calls it, and so do the tests, without a
+/// view.
+struct EmptyStateEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the empty state's category.
+    init(log: Log) {
+        self.log = log.component(.emptyState)
+    }
+
+    /// The empty state appeared.
+    func appeared(_ summary: EmptyStateSummary) {
+        log.notice("appeared description=\(summary.hasDescription) actions=\(summary.hasActions)")
+    }
+
+    /// The parts the empty state has changed while it showed.
+    func changed(_ summary: EmptyStateSummary) {
+        log.notice("changed description=\(summary.hasDescription) actions=\(summary.hasActions)")
+    }
+
+    /// The empty state went, such as when content arrived.
+    func disappeared() {
+        log.notice("disappeared")
     }
 }
