@@ -28,7 +28,7 @@ struct IconTests {
     )
     func contrast(family: ThemeFamily, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true)).palette(for: appearance)
-        let check = MarkContrast.Case(palette: palette, appearance: appearance, name: "\(family), \(appearance)")
+        let check = ContrastCases.Case(palette: palette, appearance: appearance, name: "\(family), \(appearance)")
         let neutral = try #require(Icon.Coloring.neutral.color(in: palette))
         for surface in check.surfaces {
             #expect(check.nonText.isMet(by: neutral.contrastRatio(with: surface)), "\(check.name)")

@@ -29,7 +29,7 @@ struct StockStatusTextTests {
         arguments: ThemeFamily.allCases, Appearance.allCases
     )
     func contrast(family: ThemeFamily, appearance: Appearance) {
-        let check = MarkContrast.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
+        let check = ContrastCases.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
         for phrase in [StockPhrase.inStock, .onlyLeft(2), .outOfStock, .unavailableHere] {
             for surface in check.surfaces {
                 let ratio = phrase.color(in: check.palette).contrastRatio(with: surface)

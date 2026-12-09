@@ -30,7 +30,7 @@ struct CountdownTextTests {
         arguments: ThemeFamily.allCases, Appearance.allCases
     )
     func contrast(family: ThemeFamily, appearance: Appearance) {
-        let check = MarkContrast.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
+        let check = ContrastCases.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
         for phase in CountdownPhase.allCases {
             for surface in check.surfaces {
                 let ratio = phase.color(in: check.palette).contrastRatio(with: surface)
