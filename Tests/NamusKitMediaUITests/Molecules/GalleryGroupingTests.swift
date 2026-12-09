@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitMediaUI
 
@@ -130,9 +131,15 @@ struct GalleryGroupingTests {
         ])
     }
 
-    @Test("A section's title is the kit's word for today and yesterday")
-    func titles() {
-        #expect(GalleryHeading.today.text == Words.today)
-        #expect(GalleryHeading.yesterday.text == Words.yesterday)
+    @Test("A section made for a preview keeps its interval, items and the app's title")
+    func previewSection() {
+        let interval = DateInterval(start: now, duration: day)
+        let items = [makeItem("a", date: now), makeItem("b", date: now)]
+        let section = GallerySection(interval: interval, items: items, title: Text(verbatim: "Holiday"))
+        #expect(section.id == now)
+        #expect(section.interval == interval)
+        #expect(section.items == items)
+        #expect(section.heading == .title(Text(verbatim: "Holiday")))
+        #expect(section.heading != .title(Text(verbatim: "Work")))
     }
 }

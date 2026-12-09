@@ -11,7 +11,7 @@ extension ImageReference {
     ///
     /// ```swift
     /// if let picture = ImageReference(item) {
-    ///     LoadedImage(picture)
+    ///     PhotoCell(picture)  // the app's own view, which loads the picture through its ImageLoader
     /// } else {
     ///     ImagePlaceholder(ImagePlaceholder.Reason(item, transferState: viewer.transferState(of: item.id)))
     /// }

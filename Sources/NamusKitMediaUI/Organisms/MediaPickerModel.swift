@@ -16,7 +16,7 @@ import SwiftUI
 ///
 /// LazyVGrid(columns: columns) {
 ///     ForEach(recent) { item in
-///         Thumbnail(item, number: picker.position(of: item.id))
+///         PhotoCell(item, number: picker.position(of: item.id))  // the app's own cell view
 ///             .onTapGesture { picker.toggle(item) }
 ///     }
 /// }

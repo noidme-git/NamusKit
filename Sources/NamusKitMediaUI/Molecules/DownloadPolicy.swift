@@ -15,9 +15,12 @@ import NamusKitMedia
 /// ```
 ///
 /// A concealed item never downloads by itself, and one on the device already needs no download.
-public struct DownloadPolicy: Sendable, Hashable {
-    /// When media of one kind downloads without the person asking.
-    public enum Rule: Sendable, Hashable, CaseIterable {
+///
+/// It's the person's setting, so it's `Codable`, to keep in the app's settings store as it is, and each ``Rule`` is
+/// stored by a name that stays the same from one version to the next.
+public struct DownloadPolicy: Sendable, Hashable, Codable {
+    /// When media of one kind downloads without the person asking. Its raw value is the name it's stored by.
+    public enum Rule: String, Sendable, Hashable, CaseIterable, Codable {
         /// On any network, but a constrained one.
         case always
         /// Only on an ``NetworkCost/unmetered`` network, such as Wi-Fi.
@@ -35,12 +38,9 @@ public struct DownloadPolicy: Sendable, Hashable {
     /// When media of any other kind, such as one the app added, downloads.
     public var otherKinds: Rule
     /// The largest download that starts without the person asking, in bytes, or nil for no limit. With a limit, media
-    /// whose size isn't known waits for the person to ask too.
-    ///
-    /// - Precondition: Larger than zero when given.
-    public var maximumByteCount: Int? {
-        didSet { Self.checkByteCount(maximumByteCount) }
-    }
+    /// whose size isn't known waits for the person to ask too, and a limit of zero or less, as a setting stored as
+    /// zero may hold, lets nothing download by itself.
+    public var maximumByteCount: Int?
 
     /// Creates a policy. The defaults are those of ``standard``.
     ///
@@ -49,8 +49,8 @@ public struct DownloadPolicy: Sendable, Hashable {
     ///   - videos: When videos download; only on unmetered networks by default.
     ///   - voiceNotes: When voice notes download; always by default.
     ///   - otherKinds: When media of other kinds downloads; only on unmetered networks by default.
-    ///   - maximumByteCount: The largest download that starts by itself, in bytes; no limit by default.
-    /// - Precondition: `maximumByteCount` is larger than zero when given.
+    ///   - maximumByteCount: The largest download that starts by itself, in bytes; no limit by default. Zero or less
+    ///     lets nothing download by itself.
     public init(
         photos: Rule = .always,
         videos: Rule = .whenUnmetered,
@@ -58,7 +58,6 @@ public struct DownloadPolicy: Sendable, Hashable {
         otherKinds: Rule = .whenUnmetered,
         maximumByteCount: Int? = nil
     ) {
-        Self.checkByteCount(maximumByteCount)
         self.photos = photos
         self.videos = videos
         self.voiceNotes = voiceNotes
@@ -107,7 +106,7 @@ public struct DownloadPolicy: Sendable, Hashable {
         case constrainedNetwork
         /// The network is metered, and its kind's rule wants an unmetered one.
         case meteredNetwork
-        /// It's larger than the limit.
+        /// It's larger than the limit, or the limit is zero or less.
         case overSizeLimit
         /// There's a limit, and its size isn't known.
         case unknownSize
@@ -141,6 +140,7 @@ public struct DownloadPolicy: Sendable, Hashable {
             break
         }
         if let maximumByteCount {
+            guard maximumByteCount > 0 else { return .wait(.overSizeLimit) }
             guard let byteCount = item.byteCount, byteCount >= 0 else { return .wait(.unknownSize) }
             if byteCount > maximumByteCount { return .wait(.overSizeLimit) }
         }
@@ -155,9 +155,5 @@ public struct DownloadPolicy: Sendable, Hashable {
         case .voiceNote: voiceNotes
         default: otherKinds
         }
-    }
-
-    private static func checkByteCount(_ byteCount: Int?) {
-        precondition(byteCount.map { $0 > 0 } ?? true, "A maximum byte count must be larger than zero")
     }
 }

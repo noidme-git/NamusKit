@@ -1,3 +1,4 @@
+import Foundation
 import NamusKitMedia
 import Testing
 @testable import NamusKitMediaUI
@@ -57,6 +58,17 @@ struct DownloadPolicyTests {
         #expect(policy.decision(for: makeItem("negative", byteCount: -1), over: .unmetered) == .wait(.unknownSize))
     }
 
+    @Test("A limit of zero or less, as a stored setting may hold, lets nothing download by itself", arguments: [0, -1])
+    func zeroLimit(limit: Int) {
+        var policy = DownloadPolicy.standard
+        policy.maximumByteCount = limit
+        for byteCount in [0, 1, nil] as [Int?] {
+            let item = makeItem("item", byteCount: byteCount)
+            #expect(policy.decision(for: item, over: .unmetered) == .wait(.overSizeLimit))
+        }
+        #expect(DownloadPolicy(maximumByteCount: limit).allowsAutomaticDownload(of: photo, over: .unmetered) == false)
+    }
+
     @Test("Without a limit, an item of any size or none downloads")
     func noLimit() {
         #expect(DownloadPolicy.standard.allowsAutomaticDownload(of: makeItem("huge", byteCount: .max), over: .metered))
@@ -78,6 +90,32 @@ struct DownloadPolicyTests {
         #expect(policy.rule(for: .video) == .never)
         #expect(policy.rule(for: .voiceNote) == .whenUnmetered)
         #expect(policy.rule(for: MediaKind(rawValue: 200)) == .never)
+    }
+
+    @Test("A policy survives being stored and read back, its rules stored by stable names")
+    func coding() throws {
+        let policy = DownloadPolicy(
+            photos: .whenUnmetered,
+            videos: .never,
+            voiceNotes: .always,
+            otherKinds: .never,
+            maximumByteCount: 16_000_000
+        )
+        let decoder = JSONDecoder()
+        for stored in [policy, .standard, .manual] {
+            #expect(try decoder.decode(DownloadPolicy.self, from: JSONEncoder().encode(stored)) == stored)
+        }
+        #expect(DownloadPolicy.Rule.allCases.map(\.rawValue) == ["always", "whenUnmetered", "never"])
+
+        let noLimit = #"{"photos":"always","videos":"never","voiceNotes":"always","otherKinds":"never"}"#
+        let read = try decoder.decode(DownloadPolicy.self, from: Data(noLimit.utf8))
+        #expect(read == DownloadPolicy(photos: .always, videos: .never, voiceNotes: .always, otherKinds: .never))
+
+        let zeroLimit = #"{"photos":"always","videos":"always","voiceNotes":"always","otherKinds":"always","#
+            + #""maximumByteCount":0}"#
+        let zero = try decoder.decode(DownloadPolicy.self, from: Data(zeroLimit.utf8))
+        #expect(zero.maximumByteCount == 0)
+        #expect(zero.allowsAutomaticDownload(of: photo, over: .unmetered) == false)
     }
 
     @Test("Each reason has a name of its own for logs")

@@ -20,8 +20,13 @@ public struct ShareableFile: Sendable, Identifiable, Hashable {
     /// The file on this device.
     public let url: URL
 
-    /// A request to share `item`'s file at `url`, with a new identifier.
-    init(item: MediaItem, url: URL) {
+    /// A request to share `item`'s file at `url`, with a new identifier: as the model makes one, or for a preview or a
+    /// test of the screen that shows the share sheet.
+    ///
+    /// - Parameters:
+    ///   - item: The item the file holds.
+    ///   - url: The file on this device.
+    public init(item: MediaItem, url: URL) {
         id = UUID()
         self.item = item
         self.url = url
