@@ -163,6 +163,37 @@ all of this on every test run; a kit whose move into the levels hasn't merged ye
   highest: a test that goes through a service sits with the organisms, whatever it checks. Shared fixtures and
   support files sit in `Atoms`, unless only one level uses them.
 
+## Accessibility, proven
+
+NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
+
+- **Words, not only structure.** Every gallery sample is drawn, and what its views apply through `ViewAccessibility`
+  is checked against what its component says: the structure (element, traits, tap area, actions) and the English
+  words of its label, value, hint, actions and Voice Control names.
+- **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu. A word that holds a count has a form
+  for one and a form for several in each, resolved from the built bundle for 1 and 5. The release gate
+  (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word awaits a speaker's review.
+- **Every script.** The atoms and molecules that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and
+  in those scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn
+  in the script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an
+  ellipsis, a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over
+  another part. A badge's and a chip's words take one line at the default sizes, by design, so there they're proven
+  whole at their own width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts
+  falls back to the system's.
+- **The largest text size, on the Mac.** The suite runs with `swift test` on the Mac, where text doesn't grow with
+  Dynamic Type: there AX5 proves the layouts it switches to (stacking, line limits, wrapping), not text grown to AX5's
+  size. That takes a run on iOS, which this package's tests don't do yet.
+- **What VoiceOver reads, as applied.** The tests read what each view applies, not what VoiceOver says: SwiftUI on the
+  Mac builds no accessibility tree for a view drawn off screen, even in a window, so an element's combined label, and
+  the order its parts are read in (a `ListRow`'s title before its leading content), are the intended ones until an app
+  on a device checks them.
+- **Settings.** Reduce Motion, Differentiate Without Color, Increase Contrast and Reduce Transparency change what a
+  component draws in ways its tests check, and no state shows by colour alone.
+
+Right-to-left layout is supported for Arabic and Hebrew scripts as built; which right-to-left languages the kit ships
+waits for a decision. A full audit with `performAccessibilityAudit` needs an app host and a UI test bundle, which a
+Swift package can't declare, so it runs in an app that uses the kits, not here.
+
 ## Logging
 
 Code at every level, atoms to pages, logs what it does, except pure value code (see below), and all of it goes
