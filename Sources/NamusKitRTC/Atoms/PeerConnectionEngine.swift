@@ -33,8 +33,12 @@ public protocol PeerConnectionEngine: Sendable {
 
 /// One WebRTC peer connection, as an engine adapts it.
 ///
-/// Every method is called from one task at a time, in order. Media tracks are named by their kind and data channels by
-/// their label: a call has one audio track, one video track at most, and a few channels.
+/// The negotiation methods (``makeOffer(restartsICE:)``, ``makeAnswer()``, ``setLocalDescription(_:)`` and
+/// ``setRemoteDescription(_:)``) are called one at a time, in order, never two at once. Every other method may be
+/// called while one of them is suspended, such as a remote candidate added or a track muted while a description is
+/// being set, so an adapter keeps its state safe across them, as WebRTC does on its signalling thread. Media tracks
+/// are named by their kind and data channels by their label: a call has one audio track, one video track at most, and
+/// a few channels.
 public protocol PeerConnection: Sendable {
     /// What the connection reports, from when it's made until it closes; one consumer reads it.
     var events: AsyncStream<PeerConnectionEvent> { get }
