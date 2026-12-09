@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The typing dots: their turns, their stillness where motion is reduced, and their sizes.
+/// The typing dots: their turns, their stillness where motion is reduced, their sizes, and the side they start from.
 struct TypingDotsTests {
     static let now = Date(timeIntervalSince1970: 1_796_000_000)
 
@@ -66,5 +66,30 @@ struct TypingDotsTests {
     @MainActor
     func reading() {
         #expect(TypingDots.reading == .hidden)
+    }
+
+    /// Right to left was claimed, not drawn: the dots' turns must start at the leading edge in either direction.
+    @Test("The first dot is at the leading edge: on the left, and on the right in a right-to-left layout",
+          arguments: [LayoutDirection.leftToRight, .rightToLeft])
+    @MainActor
+    func firstDotLeads(direction: LayoutDirection) throws {
+        let metrics = TypingDotsMetrics(spacing: Theme.Density.regular.spacing, textScale: 1)
+        let resting = TypingDotsLook.Dot(opacity: 1, rise: 0)
+        let risen = TypingDotsLook.Dot(opacity: 1, rise: 1)
+        let view = TypingDotsCanvas(dots: [risen, resting, resting], metrics: metrics, color: .red)
+            .environment(\.layoutDirection, direction)
+        let image = try #require(OffscreenDrawing.image(of: view))
+        let pixels = try #require(Pixels(image))
+        let scale = Double(image.width) / metrics.width
+        // Only the risen first dot reaches into the band it rises through.
+        let row = Int(metrics.rise * scale / 2)
+        let drawn = (0..<pixels.width).filter { pixels.colour(column: $0, row: row).alpha > 0 }
+        let third = pixels.width / 3
+        #expect(!drawn.isEmpty)
+        if direction == .leftToRight {
+            #expect(drawn.allSatisfy { $0 < third }, "\(drawn)")
+        } else {
+            #expect(drawn.allSatisfy { $0 >= pixels.width - third }, "\(drawn)")
+        }
     }
 }

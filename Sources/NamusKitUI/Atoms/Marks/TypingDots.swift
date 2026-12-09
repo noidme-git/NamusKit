@@ -7,6 +7,10 @@ import SwiftUI
 /// Reduce Motion or by the theme, they stand still and fully bright. They're the palette's colour for marks, and grow
 /// with the text up to twice their size.
 ///
+/// The dots are the size of an ``IndicatorDot`` but not three of them: together they carry one meaning, they're
+/// drawn as one canvas and move on one clock, and they're filled in the colour for marks at a brightness that
+/// changes, which no indicator dot draws (an active one is filled in a tone, an inactive one is a ring).
+///
 /// ```swift
 /// TypingDots()
 ///     .padding(theme.spacing.medium)
@@ -34,21 +38,35 @@ public struct TypingDots: View {
             paused: pulse == nil
         )
         TimelineView(schedule) { context in
-            let dots = TypingDotsLook.dots(at: context.date, pulse: pulse)
-            Canvas { canvas, _ in
-                for (index, dot) in dots.enumerated() {
-                    let circle = Path(ellipseIn: metrics.rect(of: index, rise: dot.rise))
-                    canvas.fill(circle, with: .color(color.opacity(dot.opacity)))
-                }
-            }
-            .frame(width: metrics.width, height: metrics.height)
+            TypingDotsCanvas(dots: TypingDotsLook.dots(at: context.date, pulse: pulse), metrics: metrics, color: color)
         }
-        .flipsForRightToLeftLayoutDirection(true)
         .accessibilityReading(Self.reading)
     }
 
     /// What VoiceOver reads: nothing, since the view around the dots says who is typing.
     static let reading = AccessibilityReading.hidden
+}
+
+/// The dots at one moment, the first at the leading edge, so they take turns from it in either direction.
+struct TypingDotsCanvas: View {
+    /// Each dot's brightness and height, first to last.
+    let dots: [TypingDotsLook.Dot]
+    /// Their sizes.
+    let metrics: TypingDotsMetrics
+    /// Their colour.
+    let color: Color
+
+    var body: some View {
+        let (dots, metrics, color) = (dots, metrics, color)
+        Canvas { canvas, _ in
+            for (index, dot) in dots.enumerated() {
+                let circle = Path(ellipseIn: metrics.rect(of: index, rise: dot.rise))
+                canvas.fill(circle, with: .color(color.opacity(dot.opacity)))
+            }
+        }
+        .frame(width: metrics.width, height: metrics.height)
+        .flipsForRightToLeftLayoutDirection(true)
+    }
 }
 
 /// How bright and how high each dot is at a moment.

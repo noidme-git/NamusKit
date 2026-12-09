@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// A clip's bars: how levels become bars, which have played, their sizes and colours.
+/// A clip's bars: how levels become bars, which have played, their sizes and colours, and the side they play from.
 struct WaveformBarsTests {
     static func levels(_ bars: [WaveformBar]) -> [Double] {
         bars.map(\.level)
@@ -95,5 +95,31 @@ struct WaveformBarsTests {
     @MainActor
     func reading() {
         #expect(WaveformBars.reading == .hidden)
+    }
+
+    /// Right to left was claimed, not drawn: the played bars must fill from the leading edge in either direction.
+    @Test("A quarter played fills the bars from the leading edge: the left, and the right in a right-to-left layout",
+          arguments: [LayoutDirection.leftToRight, .rightToLeft])
+    @MainActor
+    func playsFromTheLeadingEdge(direction: LayoutDirection) throws {
+        let width = 200
+        let view = WaveformBars(levels: Array(repeating: 1, count: 40), progress: 0.25)
+            .frame(width: CGFloat(width))
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+            .environment(\.layoutDirection, direction)
+        let image = try #require(OffscreenDrawing.image(of: view))
+        try #require(image.width % width == 0, "drawn at a fractional scale: \(image.width) pixels")
+        let pixels = try #require(Pixels(image))
+        let played = Theme.solid.palette(for: .light).accent.text
+        // Every bar is full height, so the middle row crosses each one.
+        let columns = pixels.columns(in: pixels.height / 2, drawnIn: played)
+        let half = pixels.width / 2
+        #expect(!columns.isEmpty, "no played bar was drawn")
+        if direction == .leftToRight {
+            #expect(columns.allSatisfy { $0 < half }, "\(columns)")
+        } else {
+            #expect(columns.allSatisfy { $0 >= half }, "\(columns)")
+        }
     }
 }
