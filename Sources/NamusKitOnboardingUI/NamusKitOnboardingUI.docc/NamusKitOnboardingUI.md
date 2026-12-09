@@ -54,7 +54,7 @@ struct PermissionPage: View {
     var body: some View {
         if let ask = onboarding.currentAsk {
             VStack {
-                FeatureRow("Know when a message arrives", systemImage: "bell.fill")
+                Text("Turn on notifications to know when something new arrives.")
                 switch ask.action {
                 case .request?:
                     Button("Continue") { Task { await onboarding.requestPermission() } }
