@@ -63,4 +63,20 @@ struct PluralWordsTests {
         #expect(one?.string(in: locale) == reading.one)
         #expect(five?.string(in: locale) == reading.five)
     }
+
+    @Test(
+        "A ring with one new item and with five reads in each language's form for that count",
+        .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
+        arguments: [
+            Reading(language: "en", one: "1 new", five: "5 new"),
+            Reading(language: "hi", one: "1 नया", five: "5 नए"),
+            Reading(language: "ta", one: "1 புதியது", five: "5 புதியவை"),
+            Reading(language: "te", one: "1 కొత్తది", five: "5 కొత్తవి")
+        ]
+    )
+    func newItems(reading: Reading) throws {
+        let locale = try #require(BuiltStrings.languages[reading.language])
+        #expect(BuiltStrings.string(SegmentedRingLook.newWords(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(SegmentedRingLook.newWords(5), in: locale) == reading.five)
+    }
 }

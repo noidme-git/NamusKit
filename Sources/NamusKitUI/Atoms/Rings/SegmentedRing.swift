@@ -6,9 +6,10 @@ import SwiftUI
 /// The ring fills the square it's given, so lay it around what it marks, and its arcs run clockwise from the top in
 /// the order of `seen`, in every layout direction, as a clock does. One item draws a whole ring; with more, a gap
 /// separates each from the next, narrowing as the count grows so many items still read as a ring. The arcs are as
-/// thick as the theme's emphasized edge (``Theme/Borders/emphasized``), and with Differentiate Without Color on, the
-/// seen ones are a step thinner, so what's new shows by shape as well as colour. An empty `seen` draws nothing. Both
-/// colours stand out at 3:1 or more on every surface of the palette.
+/// thick as the theme's emphasized edge (``Theme/Borders/emphasized``). With Differentiate Without Color on, the new
+/// ones are thick and the seen ones a hairline, at least a point apart on every screen, so what's new shows by shape as
+/// well as colour. An empty `seen` draws nothing. Both colours stand out at 3:1 or more on every surface of the
+/// palette.
 ///
 /// ```swift
 /// ZStack {
@@ -16,13 +17,12 @@ import SwiftUI
 ///         .padding(theme.spacing.xxSmall)
 ///     SegmentedRing(seen: person.updates.map(\.isSeen))
 /// }
-/// .accessibilityElement(children: .combine)
-/// .accessibilityValue(Text("3 new updates"))
+/// .accessibilityElement(children: .combine) // "Ada Lovelace, 3 new"
 /// ```
 ///
-/// VoiceOver skips it: say what it shows on the element it sits in, such as "3 new updates", since the ring alone
-/// says it only by colour and shape. It writes nothing to the log; the view that shows the updates writes what people
-/// open.
+/// VoiceOver reads what it shows as its value, in the kit's words: how many items are new, such as "3 new", or "All
+/// seen". Combined into the element it sits in, as above, that follows the element's name. It writes nothing to the
+/// log; the view that shows the updates writes what people open.
 ///
 /// Don't use it for how far something has gone: that's a progress view with ``RingProgressViewStyle``, or a gauge
 /// with ``RingGaugeStyle``.
@@ -62,7 +62,7 @@ public struct SegmentedRing: View {
             hasRoundEnds: false
         )
         .aspectRatio(1, contentMode: .fit)
-        .viewAccessibility(SegmentedRingLook.accessibility)
+        .viewAccessibility(SegmentedRingLook.accessibility(seen: seen))
     }
 }
 
@@ -74,8 +74,34 @@ enum SegmentedRingLook {
     /// The gap as a share of one item's arc, once items are many enough that the widest gap would crowd them.
     static let gapShare = 0.2
 
-    /// VoiceOver skips the ring; the element it sits in says what it shows.
-    static let accessibility = ViewAccessibility.hidden
+    /// What VoiceOver reads of a ring of `seen`: one element whose value says how many items are new, such as "3 new",
+    /// or "All seen"; nothing for a ring of no items, which draws nothing.
+    static func accessibility(seen: [Bool]) -> ViewAccessibility {
+        guard !seen.isEmpty else { return .hidden }
+        let new = seen.count(where: { !$0 })
+        return ViewAccessibility(element: .ignoringParts, value: .kit(new > 0 ? newWords(new) : allSeen))
+    }
+
+    /// "3 new": how many items the person hasn't seen, in the form the language gives that number.
+    static func newWords(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) new",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's value for a ring of a person's updates or stories: how many of them are new, such as \
+                3 new. The one form is for a single item.
+                """
+        )
+    }
+
+    /// "All seen": a ring whose items the person has all seen.
+    static var allSeen: LocalizedStringResource {
+        LocalizedStringResource(
+            "All seen",
+            bundle: #bundle,
+            comment: "VoiceOver's value for a ring of a person's updates or stories once they've seen every one."
+        )
+    }
 
     /// The gap between two items of `count`, in turns: none for one item, else the widest gap, or a fifth of each
     /// item's arc where that's narrower.
@@ -102,18 +128,16 @@ enum SegmentedRingLook {
         isSeen ? palette.secondaryText : palette.accent.text
     }
 
-    /// How thick an item's arc is: the theme's emphasized edge, and, with Differentiate Without Color on, a step
-    /// thinner once it's seen, never less than a hairline.
+    /// How thick an item's arc is: the theme's emphasized edge; with Differentiate Without Color on, thick while it's
+    /// new and a hairline once it's seen, the widest and narrowest edges a theme draws, at least a point apart on any
+    /// screen, where a step thinner could be half a point.
     static func thickness(
         isSeen: Bool,
         borders: Theme.Borders,
         differentiatesWithoutColor: Bool
     ) -> Theme.BorderWidth {
-        let width = borders.emphasized
-        guard isSeen, differentiatesWithoutColor else { return width }
-        let widths = Theme.BorderWidth.allCases
-        let index = widths.firstIndex(of: width) ?? widths.startIndex
-        return max(widths[max(index - 1, widths.startIndex)], .hairline)
+        guard differentiatesWithoutColor else { return borders.emphasized }
+        return isSeen ? .hairline : .thick
     }
 
     /// The arcs of the items `seen` says, in `palette`, each as thick as `thickness` gives for it.
