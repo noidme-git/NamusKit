@@ -104,7 +104,7 @@ enum MatchHighlight {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             MatchHighlightText("Red running shoes", matching: "red sh")
             MatchHighlightText("Crème brûlée", matching: "creme")

@@ -144,7 +144,7 @@ public struct Icon: View {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         HStack {
             Icon(systemImage: "chevron.right", textStyle: .body)
             Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", tone: .accent, textStyle: .title2)

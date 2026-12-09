@@ -55,7 +55,7 @@ public struct OriginalPriceText: View {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             OriginalPriceText(Price(amount: 999, currencyCode: "INR"))
             OriginalPriceText(Price(amount: 1_999, currencyCode: "INR"), caption: Text(verbatim: "MRP"))

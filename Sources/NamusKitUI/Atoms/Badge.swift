@@ -167,7 +167,7 @@ enum BadgeCount: Hashable {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         HStack {
             Badge(count: 7)
             Badge(count: 1_000)

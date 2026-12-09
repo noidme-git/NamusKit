@@ -97,7 +97,7 @@ enum CountFormat {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             CountText(1_204)
             CountText(1_204, notation: .compact, isParenthesized: true)

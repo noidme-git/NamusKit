@@ -196,7 +196,7 @@ struct CountdownEvents {
 
 #Preview {
     @Previewable @State var start = Date.now
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             CountdownText(until: start.addingTimeInterval(3 * 60 * 60), endedText: Text(verbatim: "Ended"))
             CountdownText(until: start.addingTimeInterval(30 * 60), endedText: Text(verbatim: "Ended"))

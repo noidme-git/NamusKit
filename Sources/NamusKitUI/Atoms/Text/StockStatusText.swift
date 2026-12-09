@@ -86,7 +86,7 @@ enum StockPhrase: Hashable {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             StockStatusText(.inStock)
             StockStatusText(.limited(remaining: 3))

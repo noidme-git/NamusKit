@@ -104,7 +104,7 @@ private struct TextRoleModifier: ViewModifier {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             ForEach(TextRole.allCases, id: \.self) { role in
                 Text(verbatim: "\(role)").textRole(role)

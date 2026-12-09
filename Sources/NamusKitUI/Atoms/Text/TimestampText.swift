@@ -98,7 +98,7 @@ enum TimestampFormat {
 
 #Preview {
     @Previewable @State var now = Date.now
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             TimestampText(now.addingTimeInterval(-2 * 60 * 60))
             TimestampText(now.addingTimeInterval(-5 * 24 * 60 * 60), style: .date)

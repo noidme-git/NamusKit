@@ -48,7 +48,7 @@ public struct Separator: View {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             Text(verbatim: "Full width")
             Separator()

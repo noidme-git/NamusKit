@@ -151,7 +151,7 @@ enum PriceFormat {
 }
 
 #Preview {
-    EveryThemePreview {
+    ThemesPreview {
         VStack(alignment: .leading) {
             PriceText(Price(amount: 100_000, currencyCode: "INR"))
             PriceText(Price(amount: Decimal(49_950) / 100, currencyCode: "INR"), emphasis: .prominent)
