@@ -1,0 +1,53 @@
+# Contributing to NamusKit
+
+Thank you for helping. Read [docs/KITS.md](docs/KITS.md) first: it maps the kits and their layers, and sets the rules
+every kit follows, from naming and the five folder levels to logging and tests.
+
+## Build and test
+
+```sh
+swift build
+swift test
+```
+
+Tests use Swift Testing, with injected clocks and in-memory stores: no network, no sleeps and no real keychain. A test
+sits at the same level as the code it drives, under `Tests/<Kit>Tests/`. Add a test that fails before your change and
+passes after it.
+
+## Build the documentation website
+
+The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of
+every kit, a landing page listing the kits by layer, and a gallery of every public NamusKitUI component in each
+built-in theme, light and dark. Build it on a Mac with Xcode 27 or later and `python3`:
+
+```sh
+Tools/docs/build-site.sh              # into build/site, which git ignores
+Tools/docs/build-site.sh ~/namuskit-site
+```
+
+It takes three steps, all with Xcode's own tools and no package plugin:
+
+1. The documentation: `xcodebuild docbuild` for iOS, then DocC's static-hosting transform for each library product
+   in `Package.swift`, so each kit sits at `<kit>/documentation/<kit>/`, such as
+   `namuskitcore/documentation/namuskitcore/`.
+2. The gallery: NamusKitUI's `WebsiteGalleryTests` draws every sample the kit's render tests draw, from the same list,
+   into `gallery/` as PNG images with a manifest. The test writes only when `NAMUSKIT_GALLERY_OUTPUT` names a folder;
+   in a plain `swift test` it checks the listing and skips the drawing.
+3. The pages: `Tools/docs/pages.py` writes `index.html` from `docs/KITS.md` and the README's first paragraph, and
+   `gallery/index.html` from the manifest. Both are plain HTML and CSS, with no scripts and nothing loaded from
+   elsewhere.
+
+`Tools/docs/build-site.sh --help` lists its options: `--derived-data` and `--scratch-path` for the build folders,
+`--hosting-base-path` for a site served from somewhere other than `/NamusKit/`, and `--no-gallery`. It refuses to
+empty a folder it didn't build, and stops if the site names the machine it was built on.
+
+To look at the site before it's published, serve the folder under the path it's built for:
+
+```sh
+mkdir -p /tmp/site-preview && ln -sfn "$PWD/build/site" /tmp/site-preview/NamusKit
+python3 -m http.server --directory /tmp/site-preview 8000   # then open http://localhost:8000/NamusKit/
+```
+
+A new sample in NamusKitUI's gallery shows on the website once
+`Tests/NamusKitUITests/Pages/WebsiteGallery+Levels.swift` names the level of its components; the tests don't compile
+until it does. The built site isn't committed: maintainers publish it to GitHub Pages.
