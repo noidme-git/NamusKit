@@ -95,6 +95,8 @@ public actor InMemoryMarketplace: Marketplace {
     public private(set) var offerCodeRequestCount = 0
     /// How many sequences from ``updates()`` are open now: their readers haven't stopped or dropped them.
     public var listenerCount: Int { listeners.count }
+    /// How many sequences from ``storefrontUpdates()`` are open now.
+    public var storefrontListenerCount: Int { storefrontListeners.count }
 
     // MARK: What it holds
 
@@ -111,6 +113,9 @@ public actor InMemoryMarketplace: Marketplace {
     private var heldRequests: Set<Request> = []
     private var waitingCalls: [Request: [CheckedContinuation<Void, Never>]] = [:]
     private var listeners: [Int: AsyncStream<Verification<Purchase>>.Continuation] = [:]
+    private var storefront: MarketplaceStorefront?
+    private var storefrontListeners: [Int: AsyncStream<MarketplaceStorefront>.Continuation] = [:]
+    private var storefrontListenerID = 0
     private let now: @Sendable () -> Date
 
     /// Creates a marketplace.
@@ -167,6 +172,15 @@ public actor InMemoryMarketplace: Marketplace {
     /// Sets how refund requests end; ``RefundRequestOutcome/submitted`` at first.
     public func setRefundOutcome(_ outcome: RefundRequestOutcome) {
         refundOutcome = outcome
+    }
+
+    /// Sets the person's storefront and reports it to every reader of ``storefrontUpdates()``, even when it's the one
+    /// set before, as StoreKit may; none at first.
+    public func setStorefront(_ storefront: MarketplaceStorefront) {
+        self.storefront = storefront
+        for listener in storefrontListeners.values {
+            listener.yield(storefront)
+        }
     }
 
     /// Sets whether an auto-renewable subscription is in a billing grace period, which keeps it among the current
@@ -278,6 +292,21 @@ public actor InMemoryMarketplace: Marketplace {
         return stream
     }
 
+    /// A new sequence of the storefronts set with ``setStorefront(_:)``, starting with the one set last.
+    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
+        storefrontListenerID += 1
+        let id = storefrontListenerID
+        let (stream, continuation) = AsyncStream.makeStream(of: MarketplaceStorefront.self)
+        storefrontListeners[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { await self?.removeStorefrontListener(id) }
+        }
+        if let storefront {
+            continuation.yield(storefront)
+        }
+        return stream
+    }
+
     /// The current entitlements of each product, bought and shared by family, in the order they were first held,
     /// without auto-renewable subscriptions that have expired outside a grace period.
     public func currentEntitlements() async -> [Verification<Purchase>] {
@@ -362,6 +391,10 @@ public actor InMemoryMarketplace: Marketplace {
 
     private func removeListener(_ id: Int) {
         listeners[id] = nil
+    }
+
+    private func removeStorefrontListener(_ id: Int) {
+        storefrontListeners[id] = nil
     }
 
     /// Waits for ``release(_:)`` when the call was held.

@@ -37,8 +37,8 @@ import NamusKitCore
 ///   reports it twice at once; over the app's life it can go again, as after a crash between handling and finishing
 ///   it, so key what `handle` does by ``Purchase/id``.
 /// - **Listening starts once.** ``start()`` listens for purchases that arrive outside a call to
-///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device; calling it again does
-///   nothing until ``stop()``.
+///   ``purchase(_:options:)``, such as renewals, refunds and purchases made on another device, and for changes of
+///   the person's storefront; calling it again does nothing until ``stop()``.
 /// - **Entitlements come from the device.** No server is asked: ``entitlements`` are what the marketplace reported
 ///   on this device at the last read, which includes a subscription in a billing grace period, without the
 ///   subscriptions whose period has ended since. While started, a subscription's end is watched, so
@@ -54,6 +54,7 @@ public actor PurchaseCenter {
     private var startCount = 0
     private var isStarted = false
     private var listener: Task<Void, Never>?
+    private var storefrontListener: Task<Void, Never>?
     /// Waits for the next subscription period to end, then reads the entitlements again.
     private var expiryWatch: Task<Void, Never>?
 
@@ -66,8 +67,11 @@ public actor PurchaseCenter {
     /// one.
     private var refreshCount = 0
     private var appliedRefresh = 0
-    private var subscribers: [Int: AsyncStream<Entitlements>.Continuation] = [:]
-    private var subscriberCount = 0
+    private var entitlementReaders = Subscribers<Entitlements>()
+
+    /// The storefront the marketplace last reported, and the readers of its changes.
+    private var reportedStorefront: MarketplaceStorefront?
+    private var storefrontReaders = Subscribers<MarketplaceStorefront>()
 
     /// The purchases being handled now, which a later report of the same purchase waits for, and whether the last
     /// event of each purchase handled and finished since this object was made was a revocation: a report that
@@ -105,16 +109,17 @@ public actor PurchaseCenter {
 
     deinit {
         listener?.cancel()
+        storefrontListener?.cancel()
         expiryWatch?.cancel()
-        for subscriber in subscribers.values {
-            subscriber.finish()
-        }
+        entitlementReaders.finish()
+        storefrontReaders.finish()
     }
 
     // MARK: Starting
 
-    /// Starts listening for purchases that arrive outside a call to ``purchase(_:options:)``, handles and finishes
-    /// those left unfinished, reads the entitlements, and watches for subscription periods to end.
+    /// Starts listening for purchases that arrive outside a call to ``purchase(_:options:)`` and for changes of the
+    /// storefront, handles and finishes the purchases left unfinished, reads the entitlements, and watches for
+    /// subscription periods to end.
     ///
     /// Call it as early as possible at launch, so no purchase waits. Calling it again while started does nothing.
     public func start() async {
@@ -126,6 +131,7 @@ public actor PurchaseCenter {
         startCount += 1
         let start = startCount
         let updates = await marketplace.updates()
+        let storefronts = await marketplace.storefrontUpdates()
         guard isStarted, start == startCount else {
             log.debug("Stopped while the start waited for the marketplace: not listening")
             return
@@ -135,13 +141,18 @@ public actor PurchaseCenter {
                 await self?.receive(update)
             }
         }
+        storefrontListener = Task { [weak self] in
+            for await storefront in storefronts {
+                await self?.receive(storefront)
+            }
+        }
         log.info("Started listening for purchases")
         await handleUnfinished()
         await refreshEntitlements()
     }
 
-    /// Stops listening for purchases and watching for subscription periods to end. The entitlements stay as they
-    /// were last read, without subscriptions whose period ends meanwhile.
+    /// Stops listening for purchases and storefront changes, and watching for subscription periods to end. The
+    /// entitlements stay as they were last read, without subscriptions whose period ends meanwhile.
     public func stop() {
         guard isStarted else {
             log.debug("Not listening for purchases: the stop does nothing")
@@ -152,6 +163,8 @@ public actor PurchaseCenter {
         let wasListening = listener != nil
         listener?.cancel()
         listener = nil
+        storefrontListener?.cancel()
+        storefrontListener = nil
         expiryWatch?.cancel()
         expiryWatch = nil
         if wasListening {
@@ -301,6 +314,48 @@ public actor PurchaseCenter {
     }
 }
 
+// The person's storefront: learned at start, and sent to readers each time it changes, so the app loads products and
+// prices again.
+extension PurchaseCenter {
+    // MARK: Storefront
+
+    /// The person's storefront as the marketplace last reported it while started; nil before that, or when the
+    /// marketplace can't tell.
+    public var storefront: MarketplaceStorefront? { reportedStorefront }
+
+    /// The storefront now, once it's known, then again each time it changes, for as long as the caller reads them.
+    ///
+    /// Load the products again on each change: their prices, currency and whether they're sold at all belong to the
+    /// storefront they were loaded in. Each call returns a new sequence. Changes are heard while started.
+    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
+        let stream = storefrontReaders.add(startingWith: reportedStorefront) { [weak self] reader in
+            Task { await self?.removeStorefrontReader(reader) }
+        }
+        log.debug("Started a stream of storefronts: \(storefrontReaders.count) open")
+        return stream
+    }
+
+    /// Takes a storefront the marketplace reported, passing it on when it's new.
+    private func receive(_ storefront: MarketplaceStorefront) {
+        guard storefront != reportedStorefront else {
+            log.debug("The marketplace reported the same storefront again: no change")
+            return
+        }
+        if reportedStorefront == nil {
+            log.debug("Learned the person's storefront")
+        } else {
+            log.notice("The storefront changed: products and prices need loading again")
+        }
+        reportedStorefront = storefront
+        storefrontReaders.send(storefront)
+    }
+
+    private func removeStorefrontReader(_ reader: Int) {
+        storefrontReaders.remove(reader)
+        log.debug("A stream of storefronts ended: \(storefrontReaders.count) open")
+    }
+}
+
 // What the person is entitled to: read from the marketplace, sent to subscribers as it changes, and read again as
 // subscription periods end.
 extension PurchaseCenter {
@@ -317,15 +372,10 @@ extension PurchaseCenter {
     /// Each call returns a new sequence. A reader that falls behind gets the newest entitlements, skipping those in
     /// between.
     public func entitlementUpdates() -> AsyncStream<Entitlements> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Entitlements.self, bufferingPolicy: .bufferingNewest(1))
-        subscriberCount += 1
-        let id = subscriberCount
-        subscribers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeSubscriber(id) }
+        let stream = entitlementReaders.add(startingWith: entitlements) { [weak self] reader in
+            Task { await self?.removeEntitlementReader(reader) }
         }
-        continuation.yield(entitlements)
-        log.debug("Started a stream of entitlements: \(subscribers.count) open")
+        log.debug("Started a stream of entitlements: \(entitlementReaders.count) open")
         return stream
     }
 
@@ -369,9 +419,7 @@ extension PurchaseCenter {
         guard current != published else { return }
         published = current
         log.debug("The entitlements changed: \(current.purchases.count) products")
-        for subscriber in subscribers.values {
-            subscriber.yield(current)
-        }
+        entitlementReaders.send(current)
     }
 
     /// While started, waits until the next subscription period that was running at the last read ends, then reads
@@ -398,8 +446,8 @@ extension PurchaseCenter {
         await refreshEntitlements()
     }
 
-    private func removeSubscriber(_ id: Int) {
-        subscribers[id] = nil
-        log.debug("A stream of entitlements ended: \(subscribers.count) open")
+    private func removeEntitlementReader(_ reader: Int) {
+        entitlementReaders.remove(reader)
+        log.debug("A stream of entitlements ended: \(entitlementReaders.count) open")
     }
 }

@@ -320,6 +320,8 @@ struct ReversingMarketplace: Marketplace {
     }
 
     func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
+
+    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront> { await base.storefrontUpdates() }
 }
 
 /// A marketplace that counts how often it was asked for the unfinished purchases, so a test knows when a restore
@@ -370,6 +372,8 @@ struct UnfinishedReadCountingMarketplace: Marketplace {
     }
 
     func redeemOfferCode() async throws(PurchaseError) { try await base.redeemOfferCode() }
+
+    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront> { await base.storefrontUpdates() }
 }
 
 /// A count that tasks can raise safely at once.

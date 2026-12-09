@@ -54,8 +54,10 @@ public actor AppStoreMarketplace: Marketplace {
 
     private let sheets: Sheets
     private let log: Log
-    /// Products loaded so far, by identifier, to buy without loading them again.
+    /// Products loaded so far, by identifier, to buy without loading them again, and the storefront they were loaded
+    /// in, once one was reported: a change of storefront drops them.
     private var loadedProducts: [String: Product] = [:]
+    private var productsStorefrontID: String?
 
     /// Creates the App Store marketplace.
     ///
@@ -225,6 +227,31 @@ public actor AppStoreMarketplace: Marketplace {
         log.debug("StoreKit holds transaction \(redacted: purchase.id) finished already: nothing to finish")
     }
 
+    /// The current storefront, then each one StoreKit reports. Products loaded in an earlier storefront are dropped,
+    /// to be loaded again in the new one before they're bought.
+    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
+        log.debug("Listening to StoreKit's storefront updates")
+        let log = log
+        return AsyncStream { continuation in
+            let task = Task { [weak self] in
+                if let current = await Storefront.current {
+                    await self?.storefrontReported(current)
+                    continuation.yield(MarketplaceStorefront(current))
+                }
+                for await storefront in Storefront.updates {
+                    guard let self else { break }
+                    await self.storefrontReported(storefront)
+                    continuation.yield(MarketplaceStorefront(storefront))
+                }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in
+                task.cancel()
+                log.debug("Stopped listening to StoreKit's storefront updates")
+            }
+        }
+    }
+
     /// Syncs the person's transactions with the App Store, which may ask them to sign in.
     public func sync() async throws(PurchaseError) {
         do {
@@ -315,6 +342,16 @@ public actor AppStoreMarketplace: Marketplace {
     }
 
     // MARK: Helpers
+
+    /// Drops the products loaded in another storefront than `storefront`.
+    private func storefrontReported(_ storefront: Storefront) {
+        guard storefront.id != productsStorefrontID else { return }
+        if productsStorefrontID != nil, !loadedProducts.isEmpty {
+            log.debug("The storefront changed: dropped \(loadedProducts.count) loaded products")
+            loadedProducts = [:]
+        }
+        productsStorefrontID = storefront.id
+    }
 
     private func loadedProduct(_ productID: String) async throws(PurchaseError) -> Product {
         if let product = loadedProducts[productID] {

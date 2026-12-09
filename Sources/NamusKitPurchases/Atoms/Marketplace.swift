@@ -65,6 +65,13 @@ public protocol Marketplace: Sendable {
 
     /// Shows the marketplace's sheet for redeeming an offer code. A redeemed code arrives through ``updates()``.
     func redeemOfferCode() async throws(PurchaseError)
+
+    /// The person's storefront now, when the marketplace knows it, then again each time it changes.
+    ///
+    /// Each call returns a new sequence, which ends when its task is cancelled. It may report the same storefront more
+    /// than once; ``PurchaseCenter`` passes on only changes. A marketplace that keeps products it loaded drops those
+    /// of an earlier storefront, whose prices and availability no longer hold.
+    func storefrontUpdates() async -> AsyncStream<MarketplaceStorefront>
 }
 
 /// What a marketplace answered when asked for a purchase.

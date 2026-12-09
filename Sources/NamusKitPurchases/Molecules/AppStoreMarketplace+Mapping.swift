@@ -33,6 +33,13 @@ extension MarketplaceProduct {
     }
 }
 
+extension MarketplaceStorefront {
+    /// A storefront as StoreKit reports it.
+    init(_ storefront: Storefront) {
+        self.init(id: storefront.id, countryCode: storefront.countryCode)
+    }
+}
+
 extension ProductKind {
     /// A product type; an unknown one is taken as a consumable, which never grants an entitlement.
     init(_ type: Product.ProductType) {

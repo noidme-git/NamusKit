@@ -380,6 +380,7 @@ enum LogCoverage {
         "MarketplaceProduct": "A value whose names and prices are the app's: the center logs its identifier, redacted.",
         "Purchase": "A value: the center logs its identifier and product, redacted.",
         "PurchaseOptions": "A value whose account token, quantity and offer, with its signature, stay out of logs.",
-        "SubscriptionTerms": "A value."
+        "SubscriptionTerms": "A value.",
+        "MarketplaceStorefront": "A value: the person's country, which the center never logs."
     ]
 }
