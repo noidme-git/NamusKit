@@ -12,7 +12,7 @@ import SwiftUI
 /// their contacts and their groups, with filters, search, and the actions a row offers.
 ///
 /// - **Live.** ``start()`` lists the conversations and follows the stores from then on: a message that arrives, a
-///   contact renamed or a group renamed changes the rows it touches. Each row is a ``InboxRow`` with the
+///   contact renamed or a group renamed changes the rows it touches. Each row is an ``InboxRow`` with the
 ///   ``NamusKitUI/ThreadSummary`` NamusKitUI's inbox views show.
 /// - **Filters.** ``filter`` picks what ``rows`` holds: the main list, its unread conversations, groups, contacts,
 ///   one of the person's ``folders``, the archive or the requests (see ``InboxFilter``).
