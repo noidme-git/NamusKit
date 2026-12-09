@@ -15,7 +15,7 @@ extension Node {
                 receiveFrame(bytes, over: link, at: now)
             }
         case nil:
-            log.debug("Dropped a datagram that doesn't parse")
+            log.warning("Dropped a datagram that doesn't parse, from \(redacted: link)")
         }
     }
 
@@ -35,11 +35,15 @@ extension Node {
 
     /// Answers the first challenge that comes over a link with this device's proof.
     mutating func answerChallenge(_ bytes: Data, over link: Mesh.LinkID) {
-        guard let challenge = LinkChallenge(decoding: bytes), links[link]?.hasAnsweredChallenge == false else { return }
+        guard let challenge = LinkChallenge(decoding: bytes), links[link]?.hasAnsweredChallenge == false else {
+            log.debug("Ignored a challenge on \(redacted: link): it's answered already, or doesn't parse")
+            return
+        }
         links[link]?.hasAnsweredChallenge = true
         do {
             let proof = try LinkProof(answering: challenge, as: identity)
             enqueue(proof.encoded(), on: link, urgency: .control)
+            log.debug("Answered the challenge on \(redacted: link)")
         } catch {
             log.error("Couldn't answer a link's challenge: \(error)")
         }
@@ -50,28 +54,36 @@ extension Node {
         guard let current = links[link], current.peer == nil,
               let proof = LinkProof(decoding: bytes), proof.answers(current.challenge)
         else {
-            log.debug("Dropped a link proof that doesn't answer its challenge")
+            log.warning("Dropped a link proof on \(redacted: link) that doesn't answer its challenge")
             return
         }
         let peer = proof.identity.fingerprint
-        guard peer != fingerprint else { return }
+        guard peer != fingerprint else {
+            log.debug("\(redacted: link) leads back to this device")
+            return
+        }
         links[link]?.peer = peer
         outputs.peersChanged = true
+        log.debug("\(redacted: link) proved it leads to \(redacted: peer.rawRepresentation)")
     }
 
     // MARK: Packets
 
     mutating func receivePacket(_ bytes: Data, over link: Mesh.LinkID, at now: Moment) {
         guard bytes.count <= policy.maximumPacketLength, var packet = Packet(decoding: bytes) else {
-            log.debug("Dropped a packet that doesn't parse")
+            log.warning("Dropped a packet that doesn't parse, from \(redacted: link)")
             return
         }
-        guard !isOwn(packet.sender, at: now) else { return }
+        guard !isOwn(packet.sender, at: now) else {
+            log.debug("Dropped a copy of this device's own packet")
+            return
+        }
         guard isFresh(packet.timestamp, at: now) else {
             log.debug("Dropped a stale packet from \(redacted: packet.sender)")
             return
         }
         guard !seen.contains(packet.key, at: now.elapsed) else {
+            log.debug("Dropped a copy of a packet already taken")
             noteCopy(of: packet, over: link, at: now)
             return
         }
@@ -108,11 +120,14 @@ extension Node {
               content.peerID == packet.sender,
               packet.isSigned(by: content.identity.verifyingKey)
         else {
-            log.debug("Dropped an announce that doesn't check")
+            log.warning("Dropped an announce that doesn't check, from \(redacted: link)")
             return
         }
         let peer = content.identity.fingerprint
-        guard peer != fingerprint else { return }
+        guard peer != fingerprint else {
+            log.debug("Dropped this device's own announce, under an earlier peer ID")
+            return
+        }
         let outcome = peerTable.accept(
             content,
             timestamp: packet.timestamp,
@@ -120,16 +135,22 @@ extension Node {
             neighborhood: neighborhood,
             at: now.elapsed
         )
+        let token = peer.rawRepresentation
         switch outcome {
         case .stale:
+            log.debug("Dropped an announce from \(redacted: token) older than the last one taken")
             return
         case .refused:
             log.notice("Left out a peer: its neighbour holds its share of the peers known")
             return
-        case .added, .changed:
+        case .added:
             outputs.peersChanged = true
+            log.debug("Found \(redacted: token), \(Int(packet.hopCount) + 1) hop(s) away")
+        case .changed:
+            outputs.peersChanged = true
+            log.debug("\(redacted: token) announced a change")
         case .unchanged:
-            break
+            log.debug("\(redacted: token) announced itself again")
         }
         // Only an announce taken goes in: one refused or stale is no more than junk, and mustn't push others out.
         seen.insert(packet.key, signedBy: peer, over: link, at: now.elapsed)
@@ -142,7 +163,7 @@ extension Node {
         guard let payload = MessageContent.payload(decoding: packet.content),
               payload.count <= policy.maximumMessageLength
         else {
-            log.debug("Dropped a message that doesn't parse")
+            log.warning("Dropped a message that doesn't parse, from \(redacted: link)")
             return
         }
         guard let sender = peerTable.fingerprint(holding: packet.sender, at: now.elapsed),
@@ -152,7 +173,7 @@ extension Node {
             return
         }
         guard packet.isSigned(by: record.identity.verifyingKey) else {
-            log.notice("Dropped a message whose signature doesn't match its sender")
+            log.warning("Dropped a message whose signature doesn't match \(redacted: sender.rawRepresentation)")
             return
         }
         take(packet, payload: payload, from: record.identity, over: link, at: now)
@@ -170,6 +191,10 @@ extension Node {
         seen.insert(packet.key, signedBy: sender.fingerprint, over: link, at: now.elapsed)
         let isForThisDevice = packet.recipient.map { isOwn($0, at: now) } ?? true
         if isForThisDevice {
+            log.debug("""
+                Received a \(public: packet.recipient == nil ? "broadcast" : "message") from \
+                \(redacted: sender.fingerprint.rawRepresentation), \(Int(packet.hopCount) + 1) hop(s) away
+                """)
             outputs.messages.append(Mesh.Message(
                 sender: sender,
                 payload: payload,
@@ -186,15 +211,20 @@ extension Node {
     /// peer timeout: long enough for the sender's next announce to come by any route. A copy already held isn't kept
     /// twice; one that differs is, so a forged copy can't push out the real one by coming first.
     mutating func hold(_ packet: Packet, payload: Data, from link: Mesh.LinkID, at now: Moment) {
-        guard !held.contains(where: { $0.packet.key == packet.key && $0.packet.body == packet.body }) else { return }
+        guard !held.contains(where: { $0.packet.key == packet.key && $0.packet.body == packet.body }) else {
+            log.debug("Dropped a copy of a message held already")
+            return
+        }
         held.append(HeldMessage(
             packet: packet,
             payload: payload,
             ingress: link,
             expiry: now.elapsed + policy.peerTimeout
         ))
+        log.debug("Holding a message until its sender announces itself: \(held.count) held")
         if held.count > Self.maximumHeldMessages {
             held.removeFirst()
+            log.warning("Dropped the oldest held message: more than \(Self.maximumHeldMessages) were held")
         }
     }
 
@@ -209,7 +239,9 @@ extension Node {
         held.removeAll { $0.packet.sender == sender }
         for message in released where !seen.contains(message.packet.key, at: now.elapsed) {
             guard message.packet.isSigned(by: record.identity.verifyingKey) else {
-                log.notice("Dropped a held message whose signature doesn't match its sender")
+                log.warning("""
+                    Dropped a held message whose signature doesn't match \(redacted: fingerprint.rawRepresentation)
+                    """)
                 continue
             }
             take(message.packet, payload: message.payload, from: record.identity, over: message.ingress, at: now)

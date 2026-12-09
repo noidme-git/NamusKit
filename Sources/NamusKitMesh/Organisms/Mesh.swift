@@ -67,7 +67,8 @@ public actor Mesh {
     ///   - policy: How the mesh announces, relays and bounds what it holds.
     ///   - clock: The clock that times announces, relays and timeouts.
     ///   - now: The date stamped on packets, which other devices compare with their own clocks.
-    ///   - log: Where the mesh writes what happens, under the category "mesh", with peer IDs redacted.
+    ///   - log: Where the mesh writes what happens, under the category "mesh", with peers, links and peer IDs
+    ///     redacted, and never a payload or an announcement.
     ///
     /// - Precondition: `announcement` is at most ``maximumAnnouncementLength`` bytes. A longer one is a programmer
     ///   error, as it is for ``setAnnouncement(_:)``, which throws instead for announcements made at run time.
@@ -143,14 +144,20 @@ public actor Mesh {
     ///
     /// On iOS, starting the Bluetooth radio the first time asks the person for permission.
     public func start() async {
-        guard !node.isRunning else { return }
+        guard !node.isRunning else {
+            log.debug("Asked to start while running: nothing to do")
+            return
+        }
         generation += 1
         let current = generation
         node.start(at: moment)
         log.info("Started")
         publishState()
         let events = await radio.start()
-        guard generation == current else { return }
+        guard generation == current else {
+            log.debug("A start gave way to a stop or start that came while the radio started")
+            return
+        }
         radioTask?.cancel()
         radioTask = Task { [weak self] in
             for await event in events {
@@ -166,7 +173,10 @@ public actor Mesh {
     /// Call it when the app is done with the mesh. A mesh released while running also stops its radio, but only after
     /// it has gone, from a task of its own.
     public func stop() async {
-        guard node.isRunning else { return }
+        guard node.isRunning else {
+            log.debug("Asked to stop while stopped: nothing to do")
+            return
+        }
         generation += 1
         node.stop()
         radioTask?.cancel()
@@ -256,7 +266,7 @@ extension Mesh {
         switch event {
         case .availabilityChanged(let availability):
             self.availability = availability
-            log.info("Radio is \(public: String(describing: availability))")
+            log.notice("Radio is \(public: String(describing: availability))")
             if availability != .available {
                 node.closeAllLinks(at: moment)
             }
@@ -265,7 +275,10 @@ extension Mesh {
             node.openLink(link, maximumDatagramLength: maximumDatagramLength, at: moment)
         case .linkClosed(let link):
             node.closeLink(link, at: moment)
-            writers.removeValue(forKey: link)?.task.cancel()
+            if let writer = writers.removeValue(forKey: link) {
+                log.debug("Stopped writing to \(redacted: link)")
+                writer.task.cancel()
+            }
         case .received(let datagram, let link):
             node.receive(datagram, over: link, at: moment)
         }
@@ -312,7 +325,7 @@ extension Mesh {
             do {
                 try await radio.send(datagram, over: link)
             } catch {
-                log.debug("A write failed: \(error)")
+                log.warning("A write to \(redacted: link) failed: \(error)")
                 break
             }
         }
@@ -364,6 +377,10 @@ extension Mesh {
     private func publishState() {
         let state = State(availability: availability, isRunning: node.isRunning, peers: node.peers)
         guard state != stateFanOut.latest else { return }
+        log.debug("""
+            Now \(public: state.isRunning ? "running" : "stopped"), radio \
+            \(public: String(describing: state.availability)), \(state.peers.count) peer(s) in reach
+            """)
         stateFanOut.yield(state)
     }
 }

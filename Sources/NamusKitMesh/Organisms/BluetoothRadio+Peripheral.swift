@@ -16,14 +16,19 @@ extension BluetoothRadio {
             service.characteristics = [characteristic]
             self.characteristic = characteristic
             isServiceAdded = true
+            log.debug("Adding the mesh service")
             peripheralManager.add(service)
         }
         guard !peripheralManager.isAdvertising else { return }
+        log.debug("Advertising the mesh service")
         peripheralManager.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceUUID]])
     }
 
     func serviceAdded(error: (any Error)?) {
-        guard error != nil else { return }
+        guard error != nil else {
+            log.debug("Added the mesh service")
+            return
+        }
         log.error("Couldn't add the mesh service: \(error)")
         isServiceAdded = false
         characteristic = nil
@@ -35,10 +40,11 @@ extension BluetoothRadio {
         centralLinks[id] = central
         let length = min(512, central.maximumUpdateValueLength)
         continuation?.yield(.linkOpened(link, maximumDatagramLength: length))
-        log.debug("Linked to a device as a peripheral")
+        log.debug("Linked to \(redacted: id) as a peripheral: \(redacted: link)")
     }
 
     func unsubscribed(_ central: CBCentral) {
+        log.debug("\(redacted: central.identifier) unsubscribed")
         closeLink(.peripheral, to: central.identifier)
     }
 
@@ -60,6 +66,7 @@ extension BluetoothRadio {
     /// Replaces the service the system restored with a fresh one, so the radio holds the characteristic it sends on.
     /// Devices subscribed to the old one subscribe again.
     func restoreService() {
+        log.notice("Adding the mesh service afresh after the system restored the radio")
         peripheralManager?.removeAllServices()
         isServiceAdded = false
         characteristic = nil

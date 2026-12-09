@@ -40,13 +40,14 @@ extension Node {
             relays[key] = nil
             sendRelay(relay, at: time)
         }
-        if reassembly.removeExpired(at: time) > 0 {
-            log.debug("Dropped a message whose fragments stopped coming")
+        let expiredFragments = reassembly.removeExpired(at: time)
+        if expiredFragments > 0 {
+            log.debug("Dropped \(expiredFragments) message(s) whose fragments stopped coming")
         }
         let heldCount = held.count
         held.removeAll { $0.expiry <= time }
         if held.count < heldCount {
-            log.debug("Dropped messages whose sender never announced itself")
+            log.debug("Dropped \(heldCount - held.count) message(s) whose sender never announced itself")
         }
         retiredPeerIDs = retiredPeerIDs.filter { $0.value > time }
         let bound = boundPeers
@@ -56,12 +57,14 @@ extension Node {
         for record in expired {
             peerTable.remove(record.identity.fingerprint, at: time)
             outputs.peersChanged = true
+            log.debug("Forgot \(redacted: record.identity.fingerprint.rawRepresentation): not heard from for long")
         }
     }
 
     mutating func rotatePeerID(at now: Moment) {
         retiredPeerIDs[peerID] = now.elapsed + policy.peerTimeout
         takeNewPeerID()
+        log.info("Changed the peer ID, as the policy asks, and announcing the new one")
         nextRotation = policy.peerIDLifetime.map { now.elapsed + $0 }
         announce(on: orderedLinkIDs(), at: now)
         nextAnnounce = now.elapsed + jitteredAnnounceInterval()
@@ -76,7 +79,8 @@ extension Node {
         ).encoded()
         do {
             let packet = try makePacket(kind: .announce, recipient: nil, content: content, at: now)
-            transmit(packet, on: targets, urgency: .control)
+            let queued = transmit(packet, on: targets, urgency: .control)
+            log.debug("Announced on \(queued) of \(targets.count) link(s)")
         } catch {
             log.error("Couldn't sign an announce: \(error)")
         }
@@ -92,6 +96,7 @@ extension Node {
         } while id == peerID || retiredPeerIDs[id] != nil
         peerID = id
         peerIDNonce = nonce
+        log.debug("Took the peer ID \(redacted: id.rawValue)")
     }
 
     mutating func jitteredAnnounceInterval() -> Duration {
