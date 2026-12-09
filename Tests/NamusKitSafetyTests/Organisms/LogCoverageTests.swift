@@ -21,7 +21,7 @@ struct LogCoverageTests {
     let redactor = Redactor(salt: Data(0..<32))
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
     let store = InMemoryFileStore()
 
     /// The log every logged part is given: every level, and the test's redactor.
@@ -229,7 +229,7 @@ extension LogCoverageTests {
     }
 
     @Test func anSOSLogsWhyItGoesWithoutALocationAtOnce() async throws {
-        let denied = makeSOS(source: ScriptedLocationSource(permission: LocationPermission(access: .denied)))
+        let denied = makeSOS(source: ScriptedLocationSource(authorization: LocationAuthorization(access: .denied)))
         try denied.start(alerting: [.sam])
         await expectEntryEventually(.notice, "safety.sos", "Location isn't allowed: alerts go without it")
         await pass(5)

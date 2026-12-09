@@ -53,7 +53,7 @@ extension IncidentReporter {
             } else {
                 sendLocationUpdate()
             }
-        case .failure(.notPermitted):
+        case .failure(.notAuthorized):
             log.notice("Location isn't allowed: alerts go without it")
             raisePendingWithoutLocation()
         case .failure(.cancelled):

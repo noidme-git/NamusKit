@@ -13,7 +13,7 @@ import Testing
 struct SOSTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
     let store = InMemoryFileStore()
 
     func makeSOS(
@@ -236,7 +236,7 @@ extension SOSTests {
     }
 
     @Test func withLocationNotAllowedItGoesWithoutWaiting() async throws {
-        let denied = ScriptedLocationSource(permission: LocationPermission(access: .denied))
+        let denied = ScriptedLocationSource(authorization: LocationAuthorization(access: .denied))
         let sos = makeSOS(source: denied)
         try sos.start(alerting: [.sam])
         await clock.waitForSleepers(count: 1)
@@ -244,7 +244,7 @@ extension SOSTests {
         clock.advance(by: .seconds(5))
         #expect(await eventually { sender.delivered.count == 1 })
         #expect(sender.delivered[0].alert.location == nil)
-        #expect(denied.permissionRequests.isEmpty)
+        #expect(denied.authorizationRequests.isEmpty)
     }
 
     @Test func whenTheSourceStopsGivingLocationsItGoesWithoutWaitingAndLooksAgainSoon() async throws {

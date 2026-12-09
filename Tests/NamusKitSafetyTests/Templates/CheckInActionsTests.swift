@@ -14,7 +14,7 @@ import Testing
 struct CheckInActionsTests {
     let clock: ManualClock
     let sender = FakeAlertSender()
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
     let scheduler: InMemoryNotificationScheduler

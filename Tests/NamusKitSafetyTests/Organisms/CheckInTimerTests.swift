@@ -13,7 +13,7 @@ import Testing
 struct CheckInTimerTests {
     let clock = ManualClock()
     let sender = FakeAlertSender()
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
     let store = InMemoryFileStore()
 
     /// A check-in every hour, with ten minutes' grace.

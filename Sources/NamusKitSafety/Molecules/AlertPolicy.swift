@@ -7,7 +7,7 @@ import NamusKitPlaces
 ///
 /// ```swift
 /// var alerts = AlertPolicy.standard
-/// alerts.locationPrecision = .approximate
+/// alerts.locationPrecision = .neighborhood
 /// alerts.locationUpdateInterval = .seconds(120)
 /// ```
 public struct AlertPolicy: Sendable, Hashable {
