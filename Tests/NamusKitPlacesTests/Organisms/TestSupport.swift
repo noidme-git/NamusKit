@@ -292,3 +292,8 @@ struct ShareHarness {
         clock.advance(by: duration)
     }
 }
+
+/// The regions `source` watches, without their sides.
+func circles(watchedBy source: ScriptedLocationSource) async -> [String: Region] {
+    await source.monitoredRegions.mapValues(\.region)
+}

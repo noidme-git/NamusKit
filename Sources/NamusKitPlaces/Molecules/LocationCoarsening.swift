@@ -38,11 +38,11 @@ extension Location {
     /// The smallest of `step`, twice `step`, four times `step` and so on that is at least `measured`: a coarse
     /// accuracy that takes only a few values, whatever the device measured.
     static func accuracy(covering measured: Distance, inStepsOf step: Distance) -> Distance {
-        var accuracy = step
-        while accuracy < measured {
-            accuracy = accuracy * 2
+        var meters = step.meters
+        while meters < measured.meters {
+            meters *= 2
         }
-        return accuracy
+        return .meters(meters)
     }
 }
 

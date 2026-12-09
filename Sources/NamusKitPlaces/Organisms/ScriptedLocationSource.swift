@@ -14,8 +14,10 @@ import Synchronization
 /// It behaves as the system does where the kit's services depend on it: the prompt is shown only while the system
 /// could still show it, and asking for always access while the app has while-in-use access returns the permission
 /// as it was, with the answer arriving through the streams. A new location stream starts with the location reported
-/// last, as the system's first location is the one it kept. No location goes out while the permission doesn't allow
-/// updates, and only regions being watched report.
+/// last, as the system's first location is the one it kept. No location goes out while the person doesn't allow
+/// updates, and only regions being watched report. Each watched region keeps the side reported last, as the system
+/// does, and watching a region again starts it over. Reports held for a launch (`reportsAtLaunch`) go out at the first
+/// use of the source's regions, as the system's do, to the region streams open then.
 public final class ScriptedLocationSource: LocationSource {
     private struct State {
         var authorization: LocationAuthorization
@@ -23,7 +25,9 @@ public final class ScriptedLocationSource: LocationSource {
         var hasAskedForAlways = false
         var authorizationRequests: [LocationAuthorization.Scope] = []
         var location: Location?
-        var monitored: [String: Region]
+        var monitored: [String: MonitoredRegion]
+        /// The reports held for the first use of the regions; nil once they've gone.
+        var reportsAtLaunch: [RegionUpdate]?
         var authorizationWatchers: [UInt64: AsyncStream<LocationAuthorization>.Continuation] = [:]
         var locationWatchers: [UInt64: Feed<LocationUpdate>] = [:]
         var regionWatchers: [UInt64: Feed<RegionUpdate>] = [:]
@@ -71,14 +75,26 @@ public final class ScriptedLocationSource: LocationSource {
     ///   - authorization: What the person allows at the start; not asked yet by default.
     ///   - answer: What the person answers when asked; while in use, with full accuracy, by default.
     ///   - location: Where the device was last, given first to each new location stream; none by default.
-    ///   - monitored: Regions already watched, as the system keeps them from an earlier launch, by identifier.
+    ///   - monitored: Regions already watched, as the system keeps them from an earlier launch, by identifier, each
+    ///     with the side it last reported.
+    ///   - reportsAtLaunch: Reports the system holds for the app, as it does for the crossing that woke it. They go
+    ///     out at the first use of the source's regions: reading ``monitoredRegions``, starting or stopping one, or
+    ///     opening ``regionUpdates()``; to the region streams open then, the one being opened included, and to no one
+    ///     if none is. A report for a region not watched is left out.
     public init(
         authorization: LocationAuthorization = .notDetermined,
         answer: LocationAuthorization = LocationAuthorization(access: .granted(.whileInUse)),
         location: Location? = nil,
-        monitored: [String: Region] = [:]
+        monitored: [String: MonitoredRegion] = [:],
+        reportsAtLaunch: [RegionUpdate] = []
     ) {
-        state = Mutex(State(authorization: authorization, answer: answer, location: location, monitored: monitored))
+        state = Mutex(State(
+            authorization: authorization,
+            answer: answer,
+            location: location,
+            monitored: monitored,
+            reportsAtLaunch: reportsAtLaunch
+        ))
     }
 
     // MARK: Setting it up
@@ -127,18 +143,13 @@ public final class ScriptedLocationSource: LocationSource {
     }
 
     /// Reports to every region stream that the device is on the `state` side of the region watched under
-    /// `identifier`, first seen at `date`.
+    /// `identifier`, first seen at `date`, and keeps it as the region's side.
     ///
     /// - Returns: Whether it was reported: false when no region is watched under `identifier`.
     @discardableResult
     public func report(_ state: RegionState, for identifier: String, at date: Date) -> Bool {
         self.state.withLock { current in
-            guard current.monitored[identifier] != nil else { return false }
-            let update = RegionUpdate(identifier: identifier, state: state, date: date)
-            for watcher in current.regionWatchers.values {
-                watcher.push(update)
-            }
-            return true
+            Self.deliver(RegionUpdate(identifier: identifier, state: state, date: date), in: &current)
         }
     }
 
@@ -147,11 +158,6 @@ public final class ScriptedLocationSource: LocationSource {
     /// The scope of every permission request, in order.
     public var authorizationRequests: [LocationAuthorization.Scope] {
         state.withLock { $0.authorizationRequests }
-    }
-
-    /// The regions being watched, by identifier.
-    public var monitoredRegions: [String: Region] {
-        state.withLock { $0.monitored }
     }
 
     /// How many location streams are open: while any is, the device would be following its location.
@@ -251,20 +257,31 @@ public final class ScriptedLocationSource: LocationSource {
         return feed.makeStream()
     }
 
-    /// Starts watching `region` under `identifier`.
+    /// Starts watching `region` under `identifier`, its side unknown, as the system starts a region over.
     public func startMonitoring(_ region: Region, identifier: String) async {
-        state.withLock { $0.monitored[identifier] = region }
+        state.withLock { state in
+            Self.releaseReportsAtLaunch(in: &state)
+            state.monitored[identifier] = MonitoredRegion(region: region)
+        }
     }
 
     /// Stops watching the region under `identifier`.
     public func stopMonitoring(_ identifier: String) async {
-        state.withLock { _ = $0.monitored.removeValue(forKey: identifier) }
+        state.withLock { state in
+            Self.releaseReportsAtLaunch(in: &state)
+            state.monitored[identifier] = nil
+        }
     }
 
-    /// The identifiers of the regions being watched.
-    public var monitoredIdentifiers: Set<String> {
+    /// The regions being watched, each with the side reported last. At the first use of the regions, they're the
+    /// regions as they were before the reports held for the launch go out.
+    public var monitoredRegions: [String: MonitoredRegion] {
         get async {
-            state.withLock { Set($0.monitored.keys) }
+            state.withLock { state in
+                let regions = state.monitored
+                Self.releaseReportsAtLaunch(in: &state)
+                return regions
+            }
         }
     }
 
@@ -276,6 +293,7 @@ public final class ScriptedLocationSource: LocationSource {
         }
         let ready = state.withLock { state in
             state.regionWatchers[id] = feed
+            Self.releaseReportsAtLaunch(in: &state)
             return state.takeReadyWaiters()
         }
         ready.forEach { $0.resume() }
@@ -284,7 +302,7 @@ public final class ScriptedLocationSource: LocationSource {
 
     // MARK: Inside
 
-    /// Sets the permission to `permission`, and reports it if it changed.
+    /// Sets the authorization to `authorization`, and reports it if it changed.
     private static func apply(_ authorization: LocationAuthorization, to state: inout State) {
         guard authorization != state.authorization else { return }
         state.authorization = authorization
@@ -326,6 +344,29 @@ public final class ScriptedLocationSource: LocationSource {
             }
         } onCancel: {
             state.withLock { $0.countWaiters.removeValue(forKey: id) }?.continuation.resume()
+        }
+    }
+}
+
+// The regions: reports handed out, and the reports held for the launch.
+extension ScriptedLocationSource {
+    /// Hands `update` to every region stream and keeps its side, if its region is watched. Says whether it is.
+    private static func deliver(_ update: RegionUpdate, in state: inout State) -> Bool {
+        guard state.monitored[update.identifier] != nil else { return false }
+        state.monitored[update.identifier]?.state = update.state
+        state.monitored[update.identifier]?.date = update.state == .unknown ? nil : update.date
+        for watcher in state.regionWatchers.values {
+            watcher.push(update)
+        }
+        return true
+    }
+
+    /// Sends the reports held for the launch, the first time the regions are used.
+    private static func releaseReportsAtLaunch(in state: inout State) {
+        guard let reports = state.reportsAtLaunch else { return }
+        state.reportsAtLaunch = nil
+        for update in reports {
+            _ = deliver(update, in: &state)
         }
     }
 }

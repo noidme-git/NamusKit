@@ -61,7 +61,8 @@ public struct Locator: Sendable {
     ///
     /// When the app hasn't asked yet, it asks for while-in-use access first. It returns the first location that's
     /// no older than `maximumAge` and accurate enough for the precision: 100 m when exact, 1 km for a
-    /// neighbourhood, 5 km for a district. If none comes within `timeout`, it returns the most accurate recent one that came, if any.
+    /// neighbourhood, 5 km for a district. If none comes within `timeout`, it returns the most accurate recent one
+    /// that came, if any.
     ///
     /// - Parameters:
     ///   - precision: How precise the location needs to be; a district's by default, the coarsest.
@@ -100,44 +101,51 @@ public struct Locator: Sendable {
 
     /// Follows the source's updates through `search` until it finds a location, the stopwatch reads `deadline`, or
     /// the search can't go on.
+    ///
+    /// One child task forwards the source's updates and another waits for the deadline, both into one stream of
+    /// events that this task reads; the group cancels both when the search is over, and ends with it.
     private func search(_ search: LocationSearch, until deadline: Duration) async throws(PlacesError) -> Location {
         var search = search
         let (events, continuation) = AsyncStream.makeStream(of: SearchEvent.self)
+        defer { continuation.finish() }
         // Subscribed here, before anything waits, so a location reported meanwhile isn't missed.
         let updates = source.locationUpdates()
-        let forwarding = Task {
-            for await update in updates {
-                continuation.yield(.update(update))
-            }
-            continuation.yield(.sourceEnded)
-        }
-        let timer = Task { [stopwatch] in
-            do {
-                try await stopwatch.sleep(until: deadline)
-                continuation.yield(.timedOut)
-            } catch {
-                // Cancelled: the search is over.
-            }
-        }
-        defer {
-            forwarding.cancel()
-            timer.cancel()
-            continuation.finish()
-        }
-        for await event in events {
-            switch event {
-            case .update(let update):
-                if let location = try take(search.receive(update, now: now())) {
-                    return location
+        let outcome = await withTaskGroup(of: Void.self) { group -> Result<Location, PlacesError> in
+            group.addTask {
+                for await update in updates {
+                    continuation.yield(.update(update))
                 }
-            case .sourceEnded:
-                return try fallBack(on: search, reason: "the system stopped giving locations")
-            case .timedOut:
-                return try fallBack(on: search, reason: "time ran out")
+                continuation.yield(.sourceEnded)
             }
+            group.addTask { [stopwatch] in
+                do {
+                    try await stopwatch.sleep(until: deadline)
+                    continuation.yield(.timedOut)
+                } catch {
+                    // Cancelled: the search is over.
+                }
+            }
+            defer { group.cancelAll() }
+            for await event in events where !Task.isCancelled {
+                do throws(PlacesError) {
+                    switch event {
+                    case .update(let update):
+                        if let location = try take(search.receive(update, now: now())) {
+                            return .success(location)
+                        }
+                    case .sourceEnded:
+                        return .success(try fallBack(on: search, reason: "the system stopped giving locations"))
+                    case .timedOut:
+                        return .success(try fallBack(on: search, reason: "time ran out"))
+                    }
+                } catch {
+                    return .failure(error)
+                }
+            }
+            log.debug("Stopped looking: the task was cancelled")
+            return .failure(.cancelled)
         }
-        log.debug("Stopped looking: the task was cancelled")
-        throw .cancelled
+        return try outcome.get()
     }
 
     /// The location a search found with `step`, or nil to keep looking.

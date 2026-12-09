@@ -9,9 +9,10 @@ import Testing
 /// coordinate, no geohash, and geofence identifiers only redacted.
 ///
 /// The tests drive the locator, the share (LogCoverageTests+Sharing.swift) and the geofence monitor
-/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms.
-/// ``SystemLocationSource`` needs Core Location's permission prompt and live updates, which a test process doesn't
-/// have, so its lines are left to the app.
+/// (LogCoverageTests+Geofences.swift) over the scripted source, so they sit with the organisms. Of
+/// ``SystemLocationSource``, the lines about what the system says on its updates and region events are driven through
+/// the flags they're logged from; the rest need Core Location's prompt, live updates and monitor, which a test process
+/// doesn't have, so they're left to the app.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -181,6 +182,7 @@ enum LogCoverage {
         "LocationAuthorization": "A value: the services log it by its log name.",
         "LocationUpdate": "A value: the services log each update by its kind, never its location.",
         "RegionUpdate": "A value: the monitor logs each report by its side and redacted identifier.",
+        "MonitoredRegion": "A value whose circle is personal: the monitor logs what it takes back, redacted.",
         "LocationSource": "A protocol: its system implementation logs, and the services log what they get from it.",
         "LocationSender": "A protocol the app implements: the share logs each send and its failure.",
         "Geofence": "A value whose identifier can name a place: logged only redacted, by the monitor.",

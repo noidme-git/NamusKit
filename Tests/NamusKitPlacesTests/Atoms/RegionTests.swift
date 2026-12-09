@@ -80,7 +80,8 @@ struct RegionTests {
     func permissionLogNames() {
         #expect(LocationAuthorization.notDetermined.logName == "notDetermined")
         #expect(LocationAuthorization(access: .granted(.always)).logName == "always")
-        #expect(LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced).logName == "whileInUse, reduced")
+        let reduced = LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced)
+        #expect(reduced.logName == "whileInUse, reduced")
         #expect(LocationAuthorization(access: .servicesOff).logName == "servicesOff")
     }
 

@@ -17,7 +17,8 @@ import Synchronization
 /// iPad, as a live share does, turn on the location background mode and pass `updatesInBackground: true`.
 ///
 /// The regions it watches belong to a Core Location monitor named `monitorName`, which the system keeps across
-/// launches: give each source its own name, and make only one source with a name at a time.
+/// launches: give each source its own name, and make only one source with a name at a time. A ``GeofenceMonitor``
+/// owns every region of the source it's given, so give each monitor a source of its own.
 public final class SystemLocationSource: LocationSource {
     /// What the person is doing while the app follows their location, so the system can follow it the best way.
     public enum Activity: String, Sendable, Hashable, CaseIterable {
@@ -191,47 +192,6 @@ public final class SystemLocationSource: LocationSource {
         return stream
     }
 
-    /// Yields the system's live updates into `continuation` until they end or the task is cancelled.
-    private static func follow(
-        _ activity: Activity,
-        inBackground: Bool,
-        into continuation: AsyncStream<LocationUpdate>.Continuation,
-        log: Log
-    ) async {
-        #if os(iOS)
-        let session = CLServiceSession(authorization: .whenInUse)
-        let backgroundSession = inBackground ? CLBackgroundActivitySession() : nil
-        defer {
-            session.invalidate()
-            backgroundSession?.invalidate()
-        }
-        #endif
-        log.info("Following the location: \(public: activity.rawValue), in the background: \(inBackground)")
-        var isUnavailable = false
-        var count = 0
-        do {
-            for try await update in CLLocationUpdate.liveUpdates(activity.configuration) {
-                if let location = update.location.flatMap(Location.init(systemLocation:)) {
-                    continuation.yield(.location(location))
-                    count += 1
-                    isUnavailable = false
-                } else if update.locationUnavailable, !isUnavailable {
-                    continuation.yield(.unavailable)
-                    isUnavailable = true
-                }
-            }
-            if Task.isCancelled {
-                log.info("Stopped following the location after \(count) locations")
-            } else {
-                log.warning("The system stopped giving locations after \(count)")
-            }
-        } catch is CancellationError {
-            log.info("Stopped following the location after \(count) locations")
-        } catch {
-            log.error("The system's location updates failed after \(count) locations: \(error)")
-        }
-    }
-
     // MARK: Regions
 
     /// Has the source's Core Location monitor watch `region` under `identifier`.
@@ -252,11 +212,23 @@ public final class SystemLocationSource: LocationSource {
         log.info("The system stopped watching \(redacted: identifier)")
     }
 
-    /// The identifiers in the source's Core Location monitor, which keeps them across launches.
-    public var monitoredIdentifiers: Set<String> {
+    /// The regions in the source's Core Location monitor, which keeps them across launches, each with the state of
+    /// the monitor's last event for it. A condition that isn't a circle, which only another user of the monitor's name
+    /// could have added, is left out.
+    public var monitoredRegions: [String: MonitoredRegion] {
         get async {
             let monitor = await monitors.monitor()
-            return Set(await monitor.identifiers)
+            var regions: [String: MonitoredRegion] = [:]
+            for identifier in await monitor.identifiers {
+                guard let record = await monitor.record(for: identifier) else { continue }
+                guard let region = MonitoredRegion(record) else {
+                    log.warning("Left out \(redacted: identifier): the system doesn't watch it as a circle")
+                    continue
+                }
+                regions[identifier] = region
+            }
+            log.debug("The system is watching \(regions.count) regions for this source")
+            return regions
         }
     }
 
@@ -321,6 +293,74 @@ public final class SystemLocationSource: LocationSource {
         let watchers = state.withLock { Array($0.regionWatchers.values) }
         for watcher in watchers {
             watcher.yield(update)
+        }
+    }
+}
+
+// Following the location: the system's live updates, and what it says about them.
+extension SystemLocationSource {
+    /// Yields the system's live updates into `continuation` until they end or the task is cancelled.
+    private static func follow(
+        _ activity: Activity,
+        inBackground: Bool,
+        into continuation: AsyncStream<LocationUpdate>.Continuation,
+        log: Log
+    ) async {
+        #if os(iOS)
+        let session = CLServiceSession(authorization: .whenInUse)
+        let backgroundSession = inBackground ? CLBackgroundActivitySession() : nil
+        defer {
+            session.invalidate()
+            backgroundSession?.invalidate()
+        }
+        #endif
+        log.info("Following the location: \(public: activity.rawValue), in the background: \(inBackground)")
+        var isUnavailable = false
+        var diagnostics: SystemDiagnostics = []
+        var count = 0
+        do {
+            for try await update in CLLocationUpdate.liveUpdates(activity.configuration) {
+                let latest = SystemDiagnostics(update)
+                Self.note(latest, after: diagnostics, in: log)
+                diagnostics = latest
+                if let location = update.location.flatMap(Location.init(systemLocation:)) {
+                    continuation.yield(.location(location))
+                    count += 1
+                    isUnavailable = false
+                } else if !latest.isDisjoint(with: .blockingUpdates), !isUnavailable {
+                    // No location, and none comes until this changes: as when the device can't tell where it is.
+                    continuation.yield(.unavailable)
+                    isUnavailable = true
+                }
+            }
+            if Task.isCancelled {
+                log.info("Stopped following the location after \(count) locations")
+            } else {
+                log.warning("The system stopped giving locations after \(count)")
+            }
+        } catch is CancellationError {
+            log.info("Stopped following the location after \(count) locations")
+        } catch {
+            log.error("The system's location updates failed after \(count) locations: \(error)")
+        }
+    }
+
+    /// Logs each flag the system set or cleared on its live updates since `previous`: at warning for those that keep
+    /// locations from coming, notice when Precise Location is off, and debug for the rest, such as the device being
+    /// still.
+    static func note(_ diagnostics: SystemDiagnostics, after previous: SystemDiagnostics, in log: Log) {
+        for description in SystemDiagnostics.descriptions {
+            let flag = description.flag
+            if diagnostics.contains(flag), !previous.contains(flag) {
+                let level: LogLevel = if SystemDiagnostics.blockingUpdates.contains(flag) {
+                    flag == .locationUnavailable ? .debug : .warning
+                } else {
+                    flag == .accuracyLimited ? .notice : .debug
+                }
+                log.write("Location updates: \(public: description.name), \(public: description.meaning)", at: level)
+            } else if previous.contains(flag), !diagnostics.contains(flag) {
+                log.debug("Location updates: \(public: description.name) no longer")
+            }
         }
     }
 }

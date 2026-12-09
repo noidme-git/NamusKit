@@ -34,15 +34,20 @@ public protocol LocationSource: Sendable {
 
     /// Has the system watch `region` under `identifier`, replacing any region watched under it, and report through
     /// ``regionUpdates()`` whether the device is inside. The system keeps watching while the app isn't running, and,
-    /// with always access, wakes it when the device crosses the region's edge.
+    /// with always access, wakes it when the device crosses the region's edge. The region starts over: its side is
+    /// unknown until the system reports one, even when the same region was watched under `identifier` before.
     func startMonitoring(_ region: Region, identifier: String) async
 
     /// Stops watching the region under `identifier`. Does nothing when none is watched under it.
     func stopMonitoring(_ identifier: String) async
 
-    /// The identifiers of the regions the system is watching for this source, including any it kept watching from an
-    /// earlier launch.
-    var monitoredIdentifiers: Set<String> { get async }
+    /// The regions the system is watching for this source, by identifier, each with the side the device was on when
+    /// the system last said, including any it kept watching from an earlier launch.
+    ///
+    /// The first use of the source's regions in a launch, such as this, may be what has the system pass on the
+    /// reports it holds, the crossing that woke the app among them: open ``regionUpdates()`` first, or they go to no
+    /// one.
+    var monitoredRegions: [String: MonitoredRegion] { get async }
 
     /// Whether the device is inside each watched region, as the system finds out, until the iterating task ends.
     func regionUpdates() -> AsyncStream<RegionUpdate>

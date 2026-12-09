@@ -83,7 +83,7 @@ final class MonitorHolder: Sendable {
         let task = Task { [weak self] in
             do {
                 for try await event in await monitor.events {
-                    Self.note(event, in: log)
+                    Self.note(SystemDiagnostics(event), for: event.identifier, in: log)
                     self?.onUpdate?(RegionUpdate(event))
                 }
             } catch {
@@ -93,25 +93,17 @@ final class MonitorHolder: Sendable {
         state.withLock { $0.listening = task }
     }
 
-    /// Logs what an event says about the system's watching, never where.
-    private static func note(_ event: CLMonitor.Event, in log: Log) {
-        if event.authorizationDenied || event.authorizationDeniedGlobally || event.authorizationRestricted {
-            log.warning("The system can't watch \(redacted: event.identifier): location isn't allowed")
-        }
-        if event.insufficientlyInUse {
-            log.warning("The system can't watch \(redacted: event.identifier): the app isn't in use")
-        }
-        if event.accuracyLimited {
-            log.warning("The system can't watch \(redacted: event.identifier): Precise Location is off")
-        }
-        if event.conditionLimitExceeded {
-            log.error("The system can't watch \(redacted: event.identifier): too many regions are watched")
-        }
-        if event.conditionUnsupported {
-            log.error("The system can't watch \(redacted: event.identifier) on this device")
-        }
-        if event.persistenceUnavailable {
-            log.warning("The system can't keep \(redacted: event.identifier) across launches now")
+    /// Logs each flag the system set on an event for the region `identifier`, never where: at error when it can't
+    /// watch the region at all, warning when it can't watch it as asked, and debug for the rest.
+    static func note(_ diagnostics: SystemDiagnostics, for identifier: String, in log: Log) {
+        for description in SystemDiagnostics.descriptions where diagnostics.contains(description.flag) {
+            let level: LogLevel = switch description.flag {
+            case .conditionLimitExceeded, .conditionUnsupported: .error
+            case _ where SystemDiagnostics.blockingRegions.contains(description.flag): .warning
+            default: .debug
+            }
+            let name = description.name
+            log.write("Watching \(redacted: identifier): \(public: name), \(public: description.meaning)", at: level)
         }
     }
 }

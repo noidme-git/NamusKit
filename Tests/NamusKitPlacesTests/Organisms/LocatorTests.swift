@@ -184,20 +184,49 @@ struct ScriptedLocationSourceTests {
         await source.waitForLocationWatchers(count: 0)
     }
 
-    @Test("Only watched regions report, and the source keeps what it watches")
+    @Test("Only watched regions report, and the source keeps what it watches, with the side reported last")
     func regions() async {
         let leftOver = Region(center: Places.station, radius: .meters(200))
-        let source = ScriptedLocationSource(monitored: ["left-over": leftOver])
-        #expect(await source.monitoredIdentifiers == ["left-over"])
+        let source = ScriptedLocationSource(monitored: ["left-over": MonitoredRegion(region: leftOver)])
+        #expect(await source.monitoredRegions == ["left-over": MonitoredRegion(region: leftOver)])
         let home = Region(center: Places.square, radius: .meters(150))
         await source.startMonitoring(home, identifier: "home")
         await source.stopMonitoring("left-over")
-        #expect(source.monitoredRegions == ["home": home])
+        #expect(await source.monitoredRegions == ["home": MonitoredRegion(region: home)])
 
         var updates = source.regionUpdates().makeAsyncIterator()
         #expect(source.report(.inside, for: "left-over", at: testStartDate) == false)
         #expect(source.report(.inside, for: "home", at: testStartDate))
         #expect(await updates.next() == RegionUpdate(identifier: "home", state: .inside, date: testStartDate))
         #expect(source.regionWatcherCount == 1)
+        #expect(await source.monitoredRegions["home"] == MonitoredRegion(
+            region: home,
+            state: .inside,
+            date: testStartDate
+        ))
+
+        // Watching it again starts it over.
+        await source.startMonitoring(home, identifier: "home")
+        #expect(await source.monitoredRegions["home"] == MonitoredRegion(region: home))
+    }
+
+    @Test("Reports held for a launch go to the region streams open at the first use, and to no one before")
+    func reportsAtLaunch() async {
+        let home = Region(center: Places.square, radius: .meters(150))
+        let kept = MonitoredRegion(region: home, state: .outside, date: testStartDate)
+        let woke = RegionUpdate(identifier: "home", state: .inside, date: testStartDate.addingTimeInterval(60))
+        let stray = RegionUpdate(identifier: "gone", state: .inside, date: testStartDate)
+
+        let listening = ScriptedLocationSource(monitored: ["home": kept], reportsAtLaunch: [stray, woke])
+        var updates = listening.regionUpdates().makeAsyncIterator()
+        #expect(await updates.next() == woke)
+        #expect(await listening.monitoredRegions["home"]?.state == .inside)
+
+        let asking = ScriptedLocationSource(monitored: ["home": kept], reportsAtLaunch: [woke])
+        #expect(await asking.monitoredRegions == ["home": kept])
+        #expect(await asking.monitoredRegions["home"]?.state == .inside)
+        var late = asking.regionUpdates().makeAsyncIterator()
+        asking.report(.outside, for: "home", at: testStartDate.addingTimeInterval(120))
+        #expect(await late.next()?.state == .outside)
     }
 }

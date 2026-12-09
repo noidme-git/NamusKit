@@ -15,11 +15,13 @@ where the test says what the person allows and where the device is. Three servic
   (about 5 km) by default, ``LocationPrecision/neighborhood`` (about a kilometre), or ``LocationPrecision/exact``.
 - **Sharing it live.** A ``LocationShare`` runs for a set time and hands each ``LocationShare/Update`` to a
   ``LocationSender`` the app provides: the kit never sends over a network itself. Its ``LocationShare/Policy`` paces
-  the updates by distance and time, with a heartbeat while the person stays still. It ends on time, when the app stops
-  it, or when the person takes permission away, and says so in a last update.
+  the updates by distance and time, with a heartbeat while the person stays still. It keeps following the location
+  while an update is on its way, so a slow sender never holds it back. It ends on time, when the app stops it, or when
+  the person takes permission away, and says so in a last update.
 - **Entering and leaving places.** A ``GeofenceMonitor`` has the system watch each ``Geofence`` and reports an
   ``GeofenceMonitor/Event`` once a crossing has lasted its debounce, so a location that wanders over the edge and back
-  isn't a crossing.
+  isn't a crossing. It takes its geofences back from the system after a relaunch, so the crossing that woke the app is
+  told, once.
 
 The values are small and pure: a ``Coordinate``, a ``Location`` with its accuracy and date, a ``Region``, a
 ``Distance`` that can be rounded honestly for display (``Distance/rounded(for:)``), and a ``Geohash`` that encodes,
@@ -70,7 +72,7 @@ let channels = Geohash.cells(covering: area).map(\.rawValue)
 struct ChatLocationSender: LocationSender {
     let chat: Chat
     func send(_ update: LocationShare.Update) async throws {
-        try await chat.sendControl(JSONEncoder().encode(update))
+        try await chat.sendEncrypted(JSONEncoder().encode(update), timeout: .seconds(20))
     }
 }
 
@@ -82,24 +84,33 @@ let share = LocationShare(
     log: log
 )
 try await share.start()
-for await state in await share.stateUpdates() { … }
+for await state in share.stateUpdates() { … }
 ```
 
-Updates are numbered, so the receiving side keeps the newest, and each carries the end date, so it stops showing the
-share then even if the end never arrives. Keep the end date and the next number to carry a share on after a relaunch
-with ``LocationShare/init(until:startingAt:precision:policy:source:sender:clock:now:log:)``.
+Updates carry where the person is: send them end-to-end encrypted, and give each send a time limit of its own. They
+encode to a flat, versioned form any platform can read (``LocationShare/Update/formatVersion``), with dates as seconds
+since 1970. Updates are numbered, so the receiving side keeps the newest, and each carries the end date, so it stops
+showing the share then even if the end never arrives. Keep the end date and the next number to carry a share on after
+a relaunch with ``LocationShare/init(until:startingAt:precision:policy:source:sender:clock:now:log:)``.
 
 ### Watch places
 
 ```swift
-let monitor = GeofenceMonitor(source: source, log: log)
+let monitor = GeofenceMonitor(source: source, store: settings, log: log)
 try await monitor.replaceAll(with: savedPlaces)
 for await event in monitor.events {
     notify(event.crossing == .entered ? "Arrived" : "Left", event.geofenceID)
 }
 ```
 
-Do this early at launch: the system watches the regions while the app isn't running, and wakes it at a crossing.
+Do this early at every launch: the system watches the regions while the app isn't running, and wakes it at a
+crossing. ``GeofenceMonitor/replaceAll(with:)`` listens before it asks the system anything, so it hears the crossing
+that woke the app, and takes each geofence the system still watches back with the side the system kept, instead of
+starting it over. That first crossing counts at once, since the app may have only seconds; the monitor keeps the
+side it last told the app of in its store, so a crossing is told once whichever way the system hands it over.
+
+A monitor owns every region its source watches, and stops any it wasn't given. For two monitors, give each its own
+``SystemLocationSource`` (with its own `monitorName`) and its own store key.
 
 ### Test without a device
 
@@ -143,6 +154,7 @@ a geohash or an accuracy.
 - ``RoundedDistance``
 - ``Region``
 - ``RegionState``
+- ``MonitoredRegion``
 - ``Geofence``
 - ``LocationPrecision``
 - ``LocationAuthorization``

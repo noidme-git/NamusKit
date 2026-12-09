@@ -113,24 +113,32 @@ extension Geohash {
             return coordinate.distance(to: Coordinate(checkedLatitude: latitude, longitude: coordinate.longitude))
         }
         // To one side: the nearest point is on the western or the eastern edge, a stretch of a meridian, and on a
-        // sphere it lies poleward of the coordinate's own latitude, so it's worked out on the great circle.
+        // sphere it can lie poleward of the coordinate's own latitude, so it's worked out on the great circle.
         return min(
-            coordinate.distance(to: Self.nearestPoint(to: coordinate, onMeridian: bounds.west, bounds)),
-            coordinate.distance(to: Self.nearestPoint(to: coordinate, onMeridian: bounds.east, bounds))
+            Self.distance(from: coordinate, toMeridian: bounds.west, bounds),
+            Self.distance(from: coordinate, toMeridian: bounds.east, bounds)
         )
     }
 
-    /// The point of the meridian `longitude`, between the latitudes of `bounds`, nearest to `coordinate`.
+    /// How far `coordinate` is from the nearest point of the meridian `longitude` between the latitudes of `bounds`.
     ///
-    /// Along a meridian the distance from `coordinate` falls to its least at the foot of the perpendicular from it,
-    /// the latitude whose tangent is the coordinate's over the cosine of the longitude between them, and grows away
-    /// from there; so the nearest point of a stretch of the meridian is that foot, moved to the stretch's nearer end
-    /// when it falls outside.
-    static func nearestPoint(to coordinate: Coordinate, onMeridian longitude: Double, _ bounds: Bounds) -> Coordinate {
+    /// Along a whole meridian circle the distance from `coordinate` is least at the foot of the perpendicular from
+    /// it, the latitude whose tangent is the coordinate's over the cosine of the longitude between them, and grows
+    /// away from there. So on a stretch of the meridian the nearest point is that foot when the stretch holds it, and
+    /// otherwise one of the stretch's ends: whichever is nearer, which on the far side of the Earth needn't be the end
+    /// nearer the foot in latitude.
+    static func distance(from coordinate: Coordinate, toMeridian longitude: Double, _ bounds: Bounds) -> Distance {
         let latitude = coordinate.latitude * .pi / 180
         let deltaLongitude = (longitude - coordinate.longitude) * .pi / 180
         let foot = atan2(sin(latitude), cos(latitude) * cos(deltaLongitude)) * 180 / .pi
-        return Coordinate(checkedLatitude: min(max(foot, bounds.south), bounds.north), longitude: longitude)
+        var nearest = min(
+            coordinate.distance(to: Coordinate(checkedLatitude: bounds.south, longitude: longitude)),
+            coordinate.distance(to: Coordinate(checkedLatitude: bounds.north, longitude: longitude))
+        )
+        if (bounds.south...bounds.north).contains(foot) {
+            nearest = min(nearest, coordinate.distance(to: Coordinate(checkedLatitude: foot, longitude: longitude)))
+        }
+        return nearest
     }
 
     /// Whether `coordinate` is in this cell or near it: within `margin` of a cell's height or width beyond its edges.

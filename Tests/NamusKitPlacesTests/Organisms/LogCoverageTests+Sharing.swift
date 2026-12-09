@@ -103,7 +103,7 @@ extension LogCoverageTests {
         expectNothingPersonal()
     }
 
-    @Test func aShareLogsWhatItDoesWithASlowSenderAndAnEarlyEnd() async throws {
+    @Test func aShareLogsWhatItDoesWithASlowSender() async throws {
         let category = "places.sharing"
 
         let revoked = GatedShareHarness(log: log)
@@ -138,7 +138,11 @@ extension LogCoverageTests {
         await stopping.value
         expectEntry(.debug, category, "Replaced a location waiting to go with a newer one")
         expectEntry(.debug, category, "Dropped the location waiting to go: the share ended")
+        expectNothingPersonal()
+    }
 
+    @Test func aShareLogsAnUpdateItCancelsAndAnEndDateThatCameFirst() async throws {
+        let category = "places.sharing"
         let clock = ManualClock(startDate: testStartDate)
         let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
         let hanging = HangingSender(hangingFrom: 1)

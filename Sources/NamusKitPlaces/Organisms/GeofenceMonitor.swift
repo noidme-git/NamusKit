@@ -1,11 +1,11 @@
 import Foundation
 import NamusKitCore
 
-/// Tells the app when the device enters or leaves its geofences, once each crossing has lasted.
+/// Tells the app when the device enters or leaves its geofences, once each crossing has lasted, across launches.
 ///
 /// ```swift
-/// let monitor = GeofenceMonitor(source: SystemLocationSource(log: log), log: log)
-/// try await monitor.add(Geofence(id: "home", region: Region(center: doorstep, radius: .meters(150))))
+/// let monitor = GeofenceMonitor(source: SystemLocationSource(log: log), store: settings, log: log)
+/// try await monitor.replaceAll(with: savedGeofences)   // early at every launch
 /// for await event in monitor.events {
 ///     notify(event.crossing == .entered ? "Arrived home" : "Left home")
 /// }
@@ -18,8 +18,15 @@ import NamusKitCore
 /// to assume when it added the geofence.
 ///
 /// The system keeps watching while the app isn't running, and, with always access, wakes it when the device crosses
-/// an edge: make the monitor and add the geofences again early at launch, to hear about it. ``replaceAll(with:)`` does
-/// that in one call, and stops any region left from an earlier launch.
+/// an edge. Call ``replaceAll(with:)`` early at every launch: it takes back each geofence the system still watches,
+/// with the side the system kept, instead of starting it over, and hears the reports the system passes on as the app
+/// first asks, the crossing that woke it among them. A crossing from a side taken back counts at once, without the
+/// debounce: the system has filtered it already, and the app may have only seconds before it's suspended again. The
+/// monitor keeps the side it last told the app of in its store, so a crossing made while the app wasn't running is
+/// told once, after the relaunch, however the system hands it over.
+///
+/// A monitor owns every region its source watches: ``replaceAll(with:)`` stops any it wasn't given. Give each monitor
+/// a source of its own, such as a ``SystemLocationSource`` with its own `monitorName`, and a store key of its own.
 public actor GeofenceMonitor {
     /// How long the device must stay on a new side of a geofence for it to count as a crossing.
     public nonisolated let debounce: Duration
@@ -31,12 +38,19 @@ public actor GeofenceMonitor {
 
     private let eventsContinuation: AsyncStream<Event>.Continuation
     private let source: any LocationSource
+    private let store: any KeyValueStore
+    private let key: String
     private let stopwatch: Stopwatch
     private let log: Log
     private var watched: [String: Geofence] = [:]
     private var trackers: [String: RegionTracker] = [:]
     private var debounceTimers: [String: Task<Void, Never>] = [:]
     private var listening: Task<Void, Never>?
+    /// The latest report for each region the source watches that this monitor doesn't yet, for when it takes the
+    /// region back: the system passes on what it holds as soon as the app first asks about its regions.
+    private var unclaimed: [String: RegionUpdate] = [:]
+    /// The side of each geofence the app was last told of, as kept in the store.
+    private var told: [String: RegionState]
 
     /// The smallest radius the system watches as given; it watches a smaller region as if it were this one.
     static let smallestReliableRadius = Distance.meters(100)
@@ -44,15 +58,22 @@ public actor GeofenceMonitor {
     /// Creates a monitor.
     ///
     /// - Parameters:
-    ///   - source: Where the system's reports come from: ``SystemLocationSource`` in the app.
+    ///   - source: Where the system's reports come from: ``SystemLocationSource`` in the app. The monitor owns every
+    ///     region it watches.
+    ///   - store: Where the monitor keeps the side of each geofence it last told the app of, across launches. It holds
+    ///     geofence identifiers, which can name places: use a store on the device, never one that syncs.
+    ///   - key: The key the sides are kept under; one of its own for each monitor.
     ///   - debounce: How long the device must stay on a new side for it to count; 30 seconds by default.
     ///   - limit: The most geofences watched at once; 20 by default. Lower it when other parts of the app watch
     ///     regions too.
     ///   - clock: The clock the debounce runs on.
-    ///   - log: Where the monitor notes what it does, under the "places.geofences" category: geofences watched and
-    ///     no longer watched, crossings and those dropped, by redacted identifier. Never where anyone or any place is.
+    ///   - log: Where the monitor notes what it does, under the "places.geofences" category: geofences watched, taken
+    ///     back and no longer watched, crossings and those dropped, by redacted identifier. Never where anyone or any
+    ///     place is.
     public init(
         source: any LocationSource,
+        store: any KeyValueStore,
+        key: String = "places.geofence-sides",
         debounce: Duration = .seconds(30),
         limit: Int = 20,
         clock: some Clock<Duration> = ContinuousClock(),
@@ -61,10 +82,13 @@ public actor GeofenceMonitor {
         var log = log
         log.category = "places.geofences"
         self.source = source
+        self.store = store
+        self.key = key
         self.debounce = max(debounce, .zero)
         self.limit = limit
         stopwatch = Stopwatch(clock)
         self.log = log
+        told = Self.loadSides(from: store, key: key, log: log)
         (events, eventsContinuation) = AsyncStream.makeStream(of: Event.self)
     }
 
@@ -89,6 +113,10 @@ public actor GeofenceMonitor {
 
     /// Starts watching `geofence`, replacing the one with its identifier, if any.
     ///
+    /// When the system still watches the same region under the geofence's identifier, as after a relaunch, the
+    /// monitor takes it back with the side the system kept, and `state` doesn't count. To take back every geofence
+    /// at a launch, and stop the ones no longer wanted, call ``replaceAll(with:)`` instead.
+    ///
     /// - Parameters:
     ///   - geofence: The geofence to watch.
     ///   - state: The side to take the device to be on: unknown by default, so the first side the system reports is
@@ -99,8 +127,20 @@ public actor GeofenceMonitor {
             log.warning("Didn't watch \(redacted: geofence.id): \(limit) geofences are watched already")
             throw .tooManyGeofences(limit: limit)
         }
-        watch(geofence, assuming: state)
-        await source.startMonitoring(geofence.region, identifier: geofence.id)
+        // Listening first, so the reports the system passes on as it's first asked reach the monitor.
+        startListening()
+        let kept = watched[geofence.id] == nil ? await source.monitoredRegions[geofence.id] : nil
+        guard watched[geofence.id] != nil || watched.count < limit else {
+            stopListeningIfIdle()
+            log.warning("Didn't watch \(redacted: geofence.id): \(limit) geofences are watched already")
+            throw .tooManyGeofences(limit: limit)
+        }
+        if let kept, kept.region == geofence.region, watched[geofence.id] == nil {
+            takeBack(geofence, kept: kept)
+        } else {
+            watch(geofence, assuming: state)
+            await source.startMonitoring(geofence.region, identifier: geofence.id)
+        }
     }
 
     /// Stops watching the geofence `id`, here and in the system. Does nothing more when it isn't watched.
@@ -110,11 +150,13 @@ public actor GeofenceMonitor {
         } else {
             log.debug("Asked the system to stop watching \(redacted: id), which this monitor didn't watch")
         }
+        stopListeningIfIdle()
         await source.stopMonitoring(id)
     }
 
-    /// Watches exactly `geofences`: adds the new ones, replaces the changed ones and stops the rest, including any
-    /// region the source still watches from an earlier launch. A geofence that hasn't changed keeps its state.
+    /// Watches exactly `geofences`: takes back the ones the system still watches from an earlier launch, adds the new
+    /// ones, replaces the changed ones and stops the rest, including any other region the source watches. A geofence
+    /// that hasn't changed keeps its side.
     ///
     /// - Parameter geofences: The geofences to watch. Of two with one identifier, the later one counts.
     /// - Throws: ``PlacesError/tooManyGeofences(limit:)`` when there are more than ``limit``; then nothing changes.
@@ -124,20 +166,35 @@ public actor GeofenceMonitor {
             log.warning("Didn't replace the geofences: \(wanted.count) is more than \(limit)")
             throw .tooManyGeofences(limit: limit)
         }
-        let monitored = await source.monitoredIdentifiers
-        let unwanted = monitored.union(watched.keys).subtracting(wanted.keys)
+        // Listening first, so the reports the system passes on as it's first asked reach the monitor.
+        startListening()
+        let kept = await source.monitoredRegions
+        let unwanted = Set(kept.keys).union(watched.keys).subtracting(wanted.keys)
         for id in unwanted.sorted() {
             forget(id)
             await source.stopMonitoring(id)
         }
         var added = 0
-        for geofence in wanted.values.sorted(by: { $0.id < $1.id })
-        where watched[geofence.id] != geofence || !monitored.contains(geofence.id) {
-            watch(geofence, assuming: .unknown)
-            await source.startMonitoring(geofence.region, identifier: geofence.id)
-            added += 1
+        var takenBack = 0
+        for geofence in wanted.values.sorted(by: { $0.id < $1.id }) {
+            let isWatched = watched[geofence.id] == geofence
+            if isWatched, kept[geofence.id] != nil {
+                continue
+            }
+            if !isWatched, let region = kept[geofence.id], region.region == geofence.region {
+                takeBack(geofence, kept: region)
+                takenBack += 1
+            } else {
+                watch(geofence, assuming: .unknown)
+                await source.startMonitoring(geofence.region, identifier: geofence.id)
+                added += 1
+            }
         }
-        log.info("Replaced the geofences: \(added) watched anew, \(unwanted.count) stopped, \(wanted.count) in all")
+        stopListeningIfIdle()
+        let count = wanted.count
+        log.info(
+            "Replaced the geofences: \(added) anew, \(takenBack) taken back, \(unwanted.count) stopped, \(count) in all"
+        )
     }
 
     // MARK: The system's reports
@@ -145,7 +202,8 @@ public actor GeofenceMonitor {
     private func receive(_ update: RegionUpdate) {
         let id = update.identifier
         guard var tracker = trackers[id] else {
-            log.debug("Dropped a report for \(redacted: id), which this monitor doesn't watch")
+            unclaimed[id] = update
+            log.debug("Kept a report for \(redacted: id), which this monitor doesn't watch yet")
             return
         }
         let reception = tracker.receive(update.state, at: update.date)
@@ -160,6 +218,10 @@ public actor GeofenceMonitor {
         case .droppedFlicker:
             debounceTimers.removeValue(forKey: id)?.cancel()
             log.debug("Dropped a crossing of \(redacted: id) that didn't last")
+        case .settled(let generation):
+            debounceTimers.removeValue(forKey: id)?.cancel()
+            log.debug("Counted a crossing of \(redacted: id) at once: the system kept watching it")
+            confirm(id, generation: generation)
         case .pending(let generation):
             debounceTimers.removeValue(forKey: id)?.cancel()
             guard debounce > .zero else {
@@ -187,10 +249,12 @@ public actor GeofenceMonitor {
         case .crossed(let crossing, let date):
             debounceTimers[id] = nil
             log.info("The device \(public: crossing.rawValue) \(redacted: id)")
+            remember(tracker.confirmed, for: id)
             eventsContinuation.yield(Event(geofenceID: id, crossing: crossing, date: date))
         case .learned(let state):
             debounceTimers[id] = nil
             log.debug("Learned the device is \(public: state.rawValue) \(redacted: id)")
+            remember(state, for: id)
         case .stale:
             break
         }
@@ -206,13 +270,15 @@ public actor GeofenceMonitor {
         }
     }
 
-    /// Keeps `geofence` with a fresh tracker, and listens to the system's reports.
+    /// Keeps `geofence` with a fresh tracker, as the system starts watching it over.
     private func watch(_ geofence: Geofence, assuming state: RegionState) {
         let isReplacing = watched[geofence.id] != nil
         watched[geofence.id] = geofence
         trackers[geofence.id] = RegionTracker(assuming: state)
         debounceTimers.removeValue(forKey: geofence.id)?.cancel()
-        startListening()
+        // The system starts the region over, so what it said about it before, and what the app was told, are past.
+        unclaimed[geofence.id] = nil
+        remember(nil, for: geofence.id)
         let verb: StaticString = isReplacing ? "Replaced" : "Watching"
         let count = watched.count
         log.info("\(public: verb) \(redacted: geofence.id), assuming \(public: state.rawValue); \(count) of \(limit)")
@@ -221,18 +287,35 @@ public actor GeofenceMonitor {
         }
     }
 
-    /// Forgets the geofence `id`, and stops listening when none is left. Says whether it was watched.
+    /// Keeps `geofence`, which the system still watches as `kept`, without starting it over: from the side the app
+    /// was last told of, or else the one the system kept. When the system's side differs from the one the app was
+    /// told of, the device crossed while the app wasn't running, and the crossing counts now; a report the system
+    /// passed on before the geofence was taken back counts after it.
+    private func takeBack(_ geofence: Geofence, kept: MonitoredRegion) {
+        let id = geofence.id
+        watched[id] = geofence
+        let lastTold = told[id]
+        trackers[id] = RegionTracker(takenBackAt: lastTold ?? kept.state)
+        let state = kept.state.rawValue
+        log.info("Took back \(redacted: id), \(public: state) when the system last said; \(watched.count) of \(limit)")
+        if let lastTold, lastTold != kept.state, kept.state != .unknown, let date = kept.date {
+            log.info("The device crossed \(redacted: id) while the app wasn't running")
+            receive(RegionUpdate(identifier: id, state: kept.state, date: date))
+        }
+        if let report = unclaimed.removeValue(forKey: id) {
+            log.debug("Passing on a report for \(redacted: id) that came before it was taken back")
+            receive(report)
+        }
+    }
+
+    /// Forgets the geofence `id`. Says whether it was watched.
     @discardableResult
     private func forget(_ id: String) -> Bool {
         debounceTimers.removeValue(forKey: id)?.cancel()
         trackers[id] = nil
-        let wasWatched = watched.removeValue(forKey: id) != nil
-        if watched.isEmpty, let listening {
-            listening.cancel()
-            self.listening = nil
-            log.debug("Stopped listening to the system: no geofence is left")
-        }
-        return wasWatched
+        unclaimed[id] = nil
+        remember(nil, for: id)
+        return watched.removeValue(forKey: id) != nil
     }
 
     private func startListening() {
@@ -245,5 +328,39 @@ public actor GeofenceMonitor {
             }
         }
         log.debug("Listening to the system's region reports")
+    }
+
+    /// Stops listening to the system when no geofence is watched.
+    private func stopListeningIfIdle() {
+        guard watched.isEmpty, let listening else { return }
+        listening.cancel()
+        self.listening = nil
+        unclaimed = [:]
+        log.debug("Stopped listening to the system: no geofence is left")
+    }
+}
+
+// The sides the app was told of, kept in the store across launches.
+extension GeofenceMonitor {
+    /// Keeps `state` as the side of `id` the app was last told of, or forgets it for nil.
+    private func remember(_ state: RegionState?, for id: String) {
+        guard told[id] != state else { return }
+        told[id] = state
+        // A dictionary of strings always encodes.
+        if let data = try? JSONEncoder().encode(told) {
+            store.save(data, to: key)
+        }
+    }
+
+    private static func loadSides(from store: any KeyValueStore, key: String, log: Log) -> [String: RegionState] {
+        guard let data = store.load(key) else { return [:] }
+        do {
+            let sides = try JSONDecoder().decode([String: RegionState].self, from: data)
+            log.debug("Read the sides the app was told of: \(sides.count)")
+            return sides
+        } catch {
+            log.warning("Couldn't read the sides of the geofences kept before, so starting without them: \(error)")
+            return [:]
+        }
     }
 }
