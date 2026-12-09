@@ -140,8 +140,14 @@ Kits ready on `main`:
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
   motion and haptics from the theme, which applies the accessibility settings once for every view; and accessible
-  components (avatar, badge, chip, buttons, banner, empty state, list row, field) that write what people do with
-  them to Core's log, once the app turns it on, and never the app's text.
+  components: avatar, badge, chip, icon and buttons; a conversation's marks (bubble shape, delivery ticks, typing
+  dots, waveform, verification badge, swipe stamp) and marks for steps, ratings and selection; text for counts,
+  prices, durations, distances, timestamps, countdowns and search matches; slider, toggle, code box and gauge styles;
+  skeletons, image placeholders, scrims, watermarks and concealed content; and banner, empty state, list row, field
+  and QR code. Each component is drawn right to left, and at the largest accessibility size where its text grows, in
+  its tests; a state it shows by colour also shows by a shape or symbol when Differentiate Without Color is on; what
+  VoiceOver reads of it is a tested value; and it writes what people do with it to Core's log, once the app turns it
+  on, and never the app's text.
 - **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself: it turns a
   conversation's messages into the values NamusKitUI's conversation views take (each message with its run position,
   author, attachments, quote, delivery status, reactions and edits, each day's start and the unread line), pages older
