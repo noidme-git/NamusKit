@@ -68,8 +68,7 @@ private struct ThemesPreviewCell<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.small) {
             Text(verbatim: name)
-                .textStyle(.caption)
-                .foregroundStyle(theme.palette.secondaryText)
+                .textRole(.caption)
             HStack(spacing: theme.spacing.medium) {
                 content
             }

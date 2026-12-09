@@ -1,9 +1,12 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
 struct CountdownTextTests {
     static let end = Date(timeIntervalSince1970: 1_796_000_000)
+    /// The warning a countdown gives by default: its last hour.
+    static let hour: TimeInterval = 3_600
 
     @Test("A countdown runs, ends soon in its last hour, and ends when no time is left", arguments: [
         (7_200.0, CountdownPhase.running),
@@ -14,7 +17,39 @@ struct CountdownTextTests {
         (-5, .ended)
     ])
     func phase(secondsLeft: TimeInterval, phase: CountdownPhase) {
-        #expect(CountdownPhase(now: Self.end.addingTimeInterval(-secondsLeft), end: Self.end) == phase)
+        let now = Self.end.addingTimeInterval(-secondsLeft)
+        #expect(CountdownPhase(now: now, end: Self.end, warning: Self.hour) == phase)
+    }
+
+    @Test("An app's own threshold decides when it ends soon; zero or less never warns", arguments: [
+        (601.0, 600.0, CountdownPhase.running),
+        (600, 600, .endingSoon),
+        (30, 600, .endingSoon),
+        (30, 0, .running),
+        (30, -60, .running),
+        (0, 600, .ended)
+    ])
+    func customThreshold(secondsLeft: TimeInterval, warning: TimeInterval, phase: CountdownPhase) {
+        let now = Self.end.addingTimeInterval(-secondsLeft)
+        #expect(CountdownPhase(now: now, end: Self.end, warning: warning) == phase)
+    }
+
+    @Test("A threshold is read in seconds, with its fraction, and never below zero")
+    func interval() {
+        #expect(CountdownPhase.interval(.seconds(3_600)) == 3_600)
+        #expect(CountdownPhase.interval(.milliseconds(1_500)) == 1.5)
+        #expect(CountdownPhase.interval(.seconds(-5)) == 0)
+    }
+
+    /// With a threshold off the whole minutes, the phase would change up to a minute late.
+    @Test("The updates take in the moment an app's own threshold starts warning")
+    func customWarningUpdate() {
+        let start = Self.end.addingTimeInterval(-200)
+        let dates = Array(CountdownSchedule(end: Self.end, warning: 90).entries(from: start, mode: .normal))
+        #expect(dates == [
+            start, Self.end.addingTimeInterval(-180), Self.end.addingTimeInterval(-120),
+            Self.end.addingTimeInterval(-90), Self.end.addingTimeInterval(-60), Self.end
+        ])
     }
 
     @Test("Ending soon takes the warning's text colour; running and ended read as text too")
@@ -42,14 +77,14 @@ struct CountdownTextTests {
     @Test("The view updates now, at each whole minute counted back from the end, and at the end, then stops")
     func schedule() {
         let start = Self.end.addingTimeInterval(-150)
-        let dates = Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal))
+        let dates = Array(CountdownSchedule(end: Self.end, warning: Self.hour).entries(from: start, mode: .normal))
         #expect(dates == [start, Self.end.addingTimeInterval(-120), Self.end.addingTimeInterval(-60), Self.end])
     }
 
     @Test("The updates take in the start of the last hour, so the phase changes on time")
     func lastHour() {
         let start = Self.end.addingTimeInterval(-3_700)
-        let dates = Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal))
+        let dates = Array(CountdownSchedule(end: Self.end, warning: Self.hour).entries(from: start, mode: .normal))
         #expect(dates.contains(Self.end.addingTimeInterval(-3_600)))
         #expect(dates.last == Self.end)
         #expect(dates.count == 63)
@@ -58,8 +93,9 @@ struct CountdownTextTests {
     @Test("A countdown that has ended updates once, and never again")
     func ended() {
         let start = Self.end.addingTimeInterval(10)
-        #expect(Array(CountdownSchedule(end: Self.end).entries(from: start, mode: .normal)) == [start])
-        #expect(Array(CountdownSchedule(end: Self.end).entries(from: Self.end, mode: .normal)) == [Self.end])
+        let schedule = CountdownSchedule(end: Self.end, warning: Self.hour)
+        #expect(Array(schedule.entries(from: start, mode: .normal)) == [start])
+        #expect(Array(schedule.entries(from: Self.end, mode: .normal)) == [Self.end])
     }
 
     /// The value changes while the label, "Time left", stays: a view around the countdown can label it in its own
@@ -83,7 +119,7 @@ struct CountdownTextTests {
     func valueFollowsPhase(secondsLeft: TimeInterval) {
         let now = Self.end.addingTimeInterval(-secondsLeft)
         let isEnded = CountdownSpeech.value(now: now, end: Self.end) == .ended
-        #expect(isEnded == (CountdownPhase(now: now, end: Self.end) == .ended))
+        #expect(isEnded == (CountdownPhase(now: now, end: Self.end, warning: Self.hour) == .ended))
     }
 
     @Test("VoiceOver hears the time left in words, in at most two units", arguments: [
@@ -94,5 +130,31 @@ struct CountdownTextTests {
     func spokenWords(seconds: Int64, words: String) {
         let style = CountdownSpeech.style.locale(Locale(identifier: "en_US"))
         #expect(Duration.seconds(seconds).formatted(style) == words)
+    }
+}
+
+@MainActor
+struct CountdownAccessibilityTests {
+    private static let end = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    @Test("VoiceOver calls a countdown Time left, reads the time left in words, and knows it changes often")
+    func running() {
+        let now = Self.end.addingTimeInterval(-(2 * 3_600 + 14 * 60 + 9))
+        let accessibility = CountdownSpeech.accessibility(now: now, end: Self.end, endedText: Text(verbatim: "Ended"))
+        #expect(accessibility.englishLabel == "Time left")
+        #expect(accessibility.englishValue == "2 hours, 14 minutes")
+        #expect(accessibility.traits == .updatesFrequently)
+    }
+
+    @Test("Once it's ended, VoiceOver reads the app's words for the end, and no longer hears it change")
+    func ended() {
+        let accessibility = CountdownSpeech.accessibility(
+            now: Self.end.addingTimeInterval(5),
+            end: Self.end,
+            endedText: Text(verbatim: "Ended")
+        )
+        #expect(accessibility.englishLabel == "Time left")
+        #expect(accessibility.value == .given(Text(verbatim: "Ended")))
+        #expect(accessibility.traits == [])
     }
 }

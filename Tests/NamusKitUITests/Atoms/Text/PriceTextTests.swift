@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -90,9 +91,18 @@ struct PriceTextTests {
 
     @Test("Only an amount of zero is free")
     func free() throws {
-        #expect(PriceFormat.isFree(Price(amount: 0, currencyCode: "INR")))
-        #expect(!PriceFormat.isFree(Price(amount: try #require(Decimal(string: "0.01")), currencyCode: "INR")))
-        #expect(!PriceFormat.isFree(Price(amount: -1, currencyCode: "INR")))
+        #expect(PriceFormat.showsFree(Price(amount: 0, currencyCode: "INR"), zero: .free))
+        let cent = Price(amount: try #require(Decimal(string: "0.01")), currencyCode: "INR")
+        #expect(!PriceFormat.showsFree(cent, zero: .free))
+        #expect(!PriceFormat.showsFree(Price(amount: -1, currencyCode: "INR"), zero: .free))
+    }
+
+    /// A balance or a fee line of zero read "Free", which is wrong there.
+    @Test("An app can show a zero as the amount, not as free")
+    func zeroAsAmount() {
+        let zero = Price(amount: 0, currencyCode: "INR")
+        #expect(!PriceFormat.showsFree(zero, zero: .amount))
+        #expect(Self.shown(zero, in: Locale(identifier: "en_IN")) == "₹0")
     }
 
     @Test("An amount needs the digits after the point it has, without trailing zeros", arguments: [
@@ -119,6 +129,13 @@ struct PriceTextTests {
     ])
     func minorUnits(currency: String, digits: Int) {
         #expect(PriceFormat.minorUnits(of: currency) == digits)
+        #expect(PriceFormat.minorUnits(of: currency.lowercased()) == digits)
+    }
+
+    @Test("A code the system doesn't list is written with 2 minor units")
+    func unlistedCurrency() {
+        #expect(PriceFormat.minorUnits(of: "QQQ") == PriceFormat.defaultMinorUnits)
+        #expect(PriceFormat.defaultMinorUnits == 2)
     }
 
     @Test("A regular price is drawn as a price, a prominent one as a title")
@@ -135,5 +152,19 @@ struct PriceTextTests {
     /// `price` as VoiceOver reads it in `locale`.
     static func spoken(_ price: Price, in locale: Locale) -> String {
         PriceFormat.shownAmount(of: price).formatted(PriceFormat.spokenStyle(for: price).locale(locale))
+    }
+}
+
+@MainActor
+struct PriceTextAccessibilityTests {
+    @Test("VoiceOver reads a price as one element: the amount with its currency in words, then the unit price")
+    func reading() {
+        let price = Price(amount: Decimal(49_950) / 100, currencyCode: "INR")
+        let english = Locale(identifier: "en_IN")
+        #expect(PriceFormat.amountAccessibility(price).englishLabel == PriceTextTests.spoken(price, in: english))
+        let unit = PriceText.UnitPrice(Price(amount: 99, currencyCode: "INR"), per: Text(verbatim: "100 g"))
+        let unitWords = PriceTextTests.spoken(unit.price, in: english)
+        #expect(PriceFormat.unitPriceAccessibility(unit).spokenGivenLabel == "\(unitWords) per 100 g")
+        #expect(PriceText.accessibility == ViewAccessibility(element: .combined))
     }
 }

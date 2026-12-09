@@ -62,6 +62,15 @@ struct ButtonMetrics: Hashable {
     }
 }
 
+/// What a kit button's label gives VoiceOver and touch, whichever chrome draws it: the solid and floating buttons',
+/// the icon button's, the chip toggle's and the mark button's.
+enum ButtonChromeLook {
+    /// Nothing VoiceOver reads of its own, so it reads the button as the system does, by its label, as a button; and
+    /// taps over at least ``HitArea/minimumSize``. It's given to the label a `Button` shows, where SwiftUI looks for
+    /// the area a button takes taps over.
+    static let labelAccessibility = ViewAccessibility.control
+}
+
 /// What a pressed button does: it dims, and settles a little unless motion is reduced.
 enum ButtonPress {
     static let opacity = 0.75
@@ -85,7 +94,7 @@ extension View {
 struct MarkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .minimumHitArea()
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }
@@ -129,7 +138,7 @@ struct SolidButtonChrome: View {
             .padding(.horizontal, metrics.horizontalPadding(in: shape))
             .background(colors.fill ?? .clear, in: shape)
             .controlEdge(in: shape)
-            .minimumHitArea()
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed)
     }
 }
@@ -165,7 +174,7 @@ struct FloatingButtonChrome: View {
                 ),
                 in: shape
             )
-            .minimumHitArea()
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
     }
 }

@@ -16,6 +16,11 @@ import SwiftUI
 /// CountText(1_204, notation: .compact, isParenthesized: true) // (1.2K)
 /// CountText(bids) { count in Text("bids \(count)") }          // 14 bids
 /// ```
+///
+/// Don't use it for an amount of money: that's ``PriceText``.
+///
+/// - Made of: `Text` formatting the count, with the app's noun after it.
+/// - Used by: a ``Chip``'s accessory, and an app's ratings, bids and results.
 public struct CountText: View {
     /// How a count's number is written.
     public enum Notation: Sendable, Hashable, CaseIterable {
@@ -54,7 +59,12 @@ public struct CountText: View {
     public var body: some View {
         Self.shown(count, noun: noun, notation: notation, isParenthesized: isParenthesized)
             .monospacedDigit()
-            .accessibilityLabel(Self.spoken(count, noun: noun))
+            .viewAccessibility(Self.accessibility(count, noun: noun))
+    }
+
+    /// What VoiceOver hears of a count: every digit and the noun, never the compact form or the parentheses.
+    static func accessibility(_ count: Int, noun: ((Int) -> Text)?) -> ViewAccessibility {
+        ViewAccessibility(label: .words(spoken(count, noun: noun)))
     }
 
     /// The count as it's shown.
@@ -66,10 +76,11 @@ public struct CountText: View {
     }
 
     /// The count as VoiceOver reads it: every digit, and the noun.
-    static func spoken(_ count: Int, noun: ((Int) -> Text)?) -> Text {
+    static func spoken(_ count: Int, noun: ((Int) -> Text)?) -> ViewAccessibility.Words {
         let exact = CountFormat.shown(count)
-        let number = Text(exact, format: CountFormat.style(for: .exact))
-        return noun.map { Self.counted(number, noun: $0(exact)) } ?? number
+        let style = CountFormat.style(for: .exact)
+        guard let noun else { return .formatted(exact, format: style) }
+        return .given(Self.counted(Text(exact, format: style), noun: noun(exact)))
     }
 
     /// "1.2K ratings".

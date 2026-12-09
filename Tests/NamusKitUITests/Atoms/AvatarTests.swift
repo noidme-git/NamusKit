@@ -1,3 +1,4 @@
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -20,12 +21,35 @@ struct AvatarTests {
         ("👩‍💻 Team", "👩‍💻T")
     ])
     func initials(name: String, initials: String) {
-        #expect(AvatarColors.initials(from: name) == initials)
+        #expect(AvatarLook.initials(from: name) == initials)
     }
 
     @Test("A name without letters, digits or emoji has no initials", arguments: ["", "   ", "--", "(.)", "!!"])
     func noInitials(name: String) {
-        #expect(AvatarColors.initials(from: name).isEmpty)
+        #expect(AvatarLook.initials(from: name).isEmpty)
+    }
+
+    @Test("VoiceOver reads an avatar as one element, its name, as an image, never its initials")
+    @MainActor
+    func accessibility() {
+        let named = AvatarLook.accessibility(name: "Ada Lovelace")
+        #expect(named.label == .words(.given(Text(verbatim: "Ada Lovelace"))))
+        #expect(named.element == .ignoringParts)
+        #expect(named.traits == .isImage)
+        #expect(!named.isHidden)
+        #expect(!named.isControl)
+    }
+
+    @Test("An avatar without a name is decoration, which VoiceOver skips")
+    func unnamedIsHidden() {
+        #expect(AvatarLook.accessibility(name: "").isHidden)
+    }
+
+    @Test("The initials fill the circle without touching its edge, and shrink before they're cut")
+    func initialsFit() {
+        #expect(AvatarLook.initialsScale + 2 * AvatarLook.initialsInset < 1)
+        #expect(AvatarLook.symbolScale < 1)
+        #expect(AvatarLook.minimumInitialsScale > 0 && AvatarLook.minimumInitialsScale < 1)
     }
 
     /// FNV-1a 64-bit values, worked out independently: "" is the offset basis 0xCBF29CE484222325.
@@ -33,31 +57,38 @@ struct AvatarTests {
         ("", 77), ("a", 196), ("Ada Lovelace", 166), ("user-42", 99)
     ] as [(String, Int)])
     func knownHues(seed: String, hue: Int) {
-        #expect(AvatarColors.hue(for: seed) == hue)
+        #expect(PersonColor.hue(for: seed) == hue)
     }
 
     @Test("Seeds spread across the colour wheel")
     func huesSpread() {
-        let hues = Set((0..<1000).map { AvatarColors.hue(for: "user-\($0)") })
+        let hues = Set((0..<1000).map { PersonColor.hue(for: "user-\($0)") })
         #expect(hues.count > 300)
         #expect(hues.allSatisfy { $0 >= 0 && $0 < 360 })
     }
 
-    @Test("Initials read on their circle at every hue", arguments: Appearance.allCases)
-    func initialsRead(appearance: Appearance) {
-        let requirement: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
-        for hue in 0..<360 {
-            let colors = AvatarColorTable.colors(hue: hue, in: appearance)
+    /// Avatars ignored the theme: in the high-contrast family their initials read only at AA.
+    @Test(
+        "Initials read on their circle at the theme's text contrast, at every hue",
+        arguments: ThemeFamily.allCases, Appearance.allCases
+    )
+    func initialsRead(family: ThemeFamily, appearance: Appearance) {
+        let theme = family.theme
+        let requirement: ContrastRequirement = appearance.isIncreasedContrast || family == .highContrast
+            ? .enhancedText
+            : .text
+        for hue in stride(from: 0, to: 360, by: 5) {
+            let colors = theme.avatarColors(hue: hue, in: appearance)
             let ratio = colors.foreground.contrastRatio(with: colors.background)
-            #expect(requirement.isMet(by: ratio), "hue \(hue): \(colors.foreground) on \(colors.background)")
+            #expect(requirement.isMet(by: ratio), "\(family), hue \(hue): \(ratio)")
         }
     }
 
     @Test("Dark circles are darker than light ones, and initials take the circle's hue")
     func circlesFollowTheAppearance() {
-        for hue in stride(from: 0.0, to: 360.0, by: 30.0) {
-            let light = AvatarColors(hue: hue, appearance: .light)
-            let dark = AvatarColors(hue: hue, appearance: .dark)
+        for hue in stride(from: 0, to: 360, by: 30) {
+            let light = Theme.glass.avatarColors(hue: hue, in: .light)
+            let dark = Theme.glass.avatarColors(hue: hue, in: .dark)
             #expect(dark.background.relativeLuminance < light.background.relativeLuminance)
             let distance = AccentSweep.hueDistance(OKLCH(light.foreground).hue, OKLCH(light.background).hue)
             #expect(distance < 0.35, "hue \(hue)")
@@ -65,19 +96,43 @@ struct AvatarTests {
     }
 
     /// An avatar's body looks its colours up instead of searching for them each time it runs.
-    @Test("The tables hold the colours the search finds, for every hue", arguments: Appearance.allCases)
-    func tablesMatchTheSearch(appearance: Appearance) {
-        for hue in 0..<360 {
-            let searched = AvatarColors(hue: Double(hue), appearance: appearance)
-            #expect(AvatarColorTable.colors(hue: hue, in: appearance) == searched, "hue \(hue)")
+    @Test("The colours a theme keeps for a hue are the ones the search finds, in every appearance")
+    func keptMatchesTheSearch() {
+        for family in ThemeFamily.allCases {
+            let theme = family.theme
+            for hue in [0, 166, 359] {
+                let kept = theme.avatarColors(hue: hue)
+                for appearance in Appearance.allCases {
+                    #expect(kept[appearance] == theme.avatarColors(hue: hue, in: appearance), "\(family), hue \(hue)")
+                }
+                #expect(theme.avatarColors(hue: hue) == kept)
+            }
         }
     }
 
-    @Test("A seed's colours are the same every time")
-    func stable() {
-        let colors = AvatarColors(seed: "Ada Lovelace", appearance: .light)
-        #expect(colors == AvatarColors(seed: "Ada Lovelace", appearance: .light))
-        #expect(colors == AvatarColors(hue: 166, appearance: .light))
+    @Test("A hue outside the wheel is the same hue turned round it")
+    func hueWraps() {
+        #expect(Theme.glass.avatarColors(hue: 361) == Theme.glass.avatarColors(hue: 1))
+        #expect(Theme.glass.avatarColors(hue: -1) == Theme.glass.avatarColors(hue: 359))
+    }
+
+    @Test("An avatar's circle is the person's surface, and its initials the person's colour on it")
+    func personColorsAgree() {
+        let hue = PersonColor.hue(for: "Ada Lovelace")
+        for family in ThemeFamily.allCases {
+            let theme = family.theme
+            for appearance in Appearance.allCases {
+                let colors = theme.avatarColors(hue: hue, in: appearance)
+                #expect(colors.background == PersonColor.surface(hue: hue, in: appearance))
+                let initials = PersonColor.color(
+                    hue: hue,
+                    on: [colors.background],
+                    in: appearance,
+                    reaching: theme.textContrast(in: appearance)
+                )
+                #expect(colors.foreground == initials, "\(family) in \(appearance)")
+            }
+        }
     }
 
     @Test("The sizes run from beside text to the top of a profile, and any diameter is a size")

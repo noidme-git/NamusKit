@@ -8,6 +8,7 @@ struct ImagePlaceholderTests {
         #expect(ImagePlaceholder.Reason.empty.systemImage == "photo")
         #expect(ImagePlaceholder.Reason.failed.systemImage == "photo.badge.exclamationmark")
         #expect(ImagePlaceholder.Reason.concealed.systemImage == "lock.fill")
+        #expect(ImagePlaceholder.Reason.concealed.systemImage == ConcealedLook.symbol)
         let symbols = ImagePlaceholder.Reason.allCases.map(\.systemImage)
         #expect(Set(symbols).count == symbols.count)
     }
@@ -48,5 +49,32 @@ struct ImagePlaceholderTests {
             let ratio = palette.icon.contrastRatio(with: background)
             #expect(requirement.isMet(by: ratio), "\(family), \(appearance): \(ratio)")
         }
+    }
+}
+
+@MainActor
+struct ImagePlaceholderAccessibilityTests {
+    @Test("VoiceOver reads a placeholder as the image it stands for: its label, then why it doesn't show")
+    func labelled() {
+        let label = Text(verbatim: "Blue cotton shirt")
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: label)
+        #expect(failed.label == .words(.given(label)))
+        #expect(failed.englishValue == "Couldn't load")
+        #expect(failed.traits == .isImage)
+        #expect(failed.element == .ignoringParts)
+        #expect(ImagePlaceholder.Reason.concealed.accessibility(label: label).englishValue == "Hidden")
+        let empty = ImagePlaceholder.Reason.empty.accessibility(label: label)
+        #expect(empty.label == .words(.given(label)))
+        #expect(empty.value == nil)
+        #expect(!empty.isHidden)
+    }
+
+    @Test("Without a label, a failed or hidden placeholder still says why, and an empty one is skipped")
+    func unlabelled() {
+        #expect(ImagePlaceholder.Reason.empty.accessibility(label: nil).isHidden)
+        let failed = ImagePlaceholder.Reason.failed.accessibility(label: nil)
+        #expect(!failed.isHidden)
+        #expect(failed.label == .own)
+        #expect(failed.englishValue == "Couldn't load")
     }
 }

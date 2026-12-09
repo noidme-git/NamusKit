@@ -22,6 +22,14 @@ import SwiftUI
 ///
 /// The row draws no surface of its own, so it takes the look of what it sits in: a `List`'s rows, or a section of
 /// rows that the section draws on `.surface(.card)`.
+///
+/// It writes nothing to the log: the row's action, or the list's selection, writes what people do. Don't put more than
+/// one button in it: VoiceOver reads the row as one element, so give a row's other actions a context menu or swipe
+/// actions.
+///
+/// - Made of: the title and subtitle in text roles, with the caller's leading and trailing content, such as an
+///   ``Avatar`` and a ``Badge``.
+/// - Used by: an app's lists and settings.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?
@@ -84,12 +92,10 @@ public struct ListRow<Leading: View, Trailing: View>: View {
     /// The row.
     public var body: some View {
         let spacing = theme.spacing
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing.xSmall))
-            : AnyLayout(HStackLayout(spacing: spacing.medium))
+        let layout = theme.sideBySideLayout(spacing: spacing.medium, stackedSpacing: spacing.xSmall)
         HStack(spacing: spacing.medium) {
             leading
-                .accessibilityHidden(true)
+                .viewAccessibility(Self.leadingAccessibility)
             layout {
                 VStack(alignment: .leading, spacing: spacing.xxSmall) {
                     title
@@ -104,6 +110,16 @@ public struct ListRow<Leading: View, Trailing: View>: View {
             }
         }
         .frame(minHeight: theme.density.minimumRowHeight)
-        .accessibilityElement(children: .combine)
+        .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver hears of a row: one element, its title, subtitle and trailing content in turn.
+    nonisolated static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .combined)
+    }
+
+    /// What VoiceOver hears of the leading content: nothing, since an avatar or a symbol there repeats the title.
+    nonisolated static var leadingAccessibility: ViewAccessibility {
+        .hidden
     }
 }
