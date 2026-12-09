@@ -17,63 +17,15 @@ import Foundation
 ///
 /// It behaves like the App Store where tests need it to. A completed purchase gets the next identifier, starting at
 /// 1, and stays unfinished until finished; one of a product that lasts becomes the product's current entitlement,
-/// and every purchase of a non-renewing subscription is one. A purchase fails with
-/// ``PurchaseError/productUnavailable`` for a product it doesn't sell, and with ``PurchaseError/paymentsNotAllowed``
-/// while payments aren't allowed. An auto-renewable subscription whose period has ended by its clock leaves the
-/// current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
+/// beside any shared by family, and every purchase of a non-renewing subscription is one. A purchase fails with
+/// ``PurchaseError/productUnavailable`` for a product it doesn't sell, with ``PurchaseError/paymentsNotAllowed``
+/// while payments aren't allowed, and with ``PurchaseError/offerUnavailable`` for an offer the product it sells
+/// doesn't list; one with an offer carries it. An auto-renewable subscription whose period has ended by its clock
+/// leaves the current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
 ///
-/// To test what happens while a call is slow, ``hold(_:)`` the next call of a request and ``release(_:)`` it later.
+/// To test a failure, ``setError(_:for:)`` the request; to test what happens while a call is slow, ``hold(_:)`` the
+/// next call of a request and ``release(_:)`` it later.
 public actor InMemoryMarketplace: Marketplace {
-    /// What the marketplace does when asked for a purchase.
-    public enum PurchaseBehavior: Sendable, Hashable {
-        /// Charges and signs a purchase whose signature verifies.
-        case complete
-        /// Charges and signs a purchase whose signature doesn't verify, as a tampered one wouldn't.
-        case completeUnverified
-        /// Waits for approval, such as Ask to Buy. Approve it later by sending the purchase with ``send(_:)``.
-        case pending
-        /// The person closes the payment sheet.
-        case cancel
-        /// Fails with the error.
-        case fail(PurchaseError)
-    }
-
-    /// A request the marketplace can be told to fail or to hold.
-    public enum Request: Sendable, Hashable, CaseIterable {
-        /// ``products(for:)``.
-        case products
-        /// ``sync()``.
-        case sync
-        /// ``subscriptions(inGroup:)``.
-        case subscriptions
-        /// ``requestRefund(for:)``.
-        case refund
-        /// ``redeemOfferCode()``.
-        case offerCode
-        /// ``updates()``, which can be held but never fails.
-        case updates
-        /// ``currentEntitlements()``, which can be held but never fails.
-        case entitlements
-    }
-
-    /// A purchase the marketplace was asked for.
-    public struct PurchaseRequest: Sendable, Hashable {
-        /// The product asked for.
-        public var productID: String
-        /// The options it was asked with.
-        public var options: PurchaseOptions
-
-        /// A request, as a test expects it.
-        ///
-        /// - Parameters:
-        ///   - productID: The product asked for.
-        ///   - options: The options it was asked with.
-        public init(productID: String, options: PurchaseOptions = PurchaseOptions()) {
-            self.productID = productID
-            self.options = options
-        }
-    }
-
     // MARK: What it was asked
 
     /// The purchases asked for, in order.
@@ -89,7 +41,9 @@ public actor InMemoryMarketplace: Marketplace {
     /// How many times the offer code sheet was asked for.
     public private(set) var offerCodeRequestCount = 0
     /// How many sequences from ``updates()`` are open now: their readers haven't stopped or dropped them.
-    public var listenerCount: Int { listeners.count }
+    public var listenerCount: Int { updateReaders.count }
+    /// How many sequences from ``storefrontUpdates()`` are open now.
+    public var storefrontListenerCount: Int { storefrontReaders.count }
 
     // MARK: What it holds
 
@@ -105,7 +59,10 @@ public actor InMemoryMarketplace: Marketplace {
     private var productsInGracePeriod: Set<String> = []
     private var heldRequests: Set<Request> = []
     private var waitingCalls: [Request: [CheckedContinuation<Void, Never>]] = [:]
-    private var listeners: [Int: AsyncStream<Verification<Purchase>>.Continuation] = [:]
+    private var storefront: MarketplaceStorefront?
+    private var updateReaders = Readers<Verification<Purchase>>(keepingEveryValue: true)
+    private var subscriptionReaders = Readers<Verification<GroupSubscription>>(keepingEveryValue: true)
+    private var storefrontReaders = Readers<MarketplaceStorefront>(keepingEveryValue: true)
     private let now: @Sendable () -> Date
 
     /// Creates a marketplace.
@@ -113,8 +70,11 @@ public actor InMemoryMarketplace: Marketplace {
     /// - Parameters:
     ///   - products: The products it sells.
     ///   - entitlements: The purchases the person already holds, reported as the current entitlements: the last one
-    ///     for each product, and every one of a non-renewing subscription.
-    ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered.
+    ///     for each product they bought, the last one for each product shared with them by family, and every one of
+    ///     a non-renewing subscription.
+    ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered. Each is held as it was
+    ///     when it arrived, as the App Store counts a purchase among the current entitlements whether or not it's
+    ///     finished; the `entitlements` are held after them, so each one given is reported whatever came before.
     ///   - now: The clock that dates new purchases and their subscription periods.
     public init(
         products: [MarketplaceProduct] = [],
@@ -126,8 +86,8 @@ public actor InMemoryMarketplace: Marketplace {
         self.unfinished = unfinished
         self.now = now
         var held = HeldEntitlements()
-        for entitlement in entitlements {
-            held.hold(entitlement)
+        for purchase in unfinished + entitlements {
+            held.hold(purchase)
         }
         self.held = held
         let highestID = (entitlements + unfinished).map(\.unsafeValue.id).max() ?? 0
@@ -142,8 +102,9 @@ public actor InMemoryMarketplace: Marketplace {
         purchaseBehavior = behavior
     }
 
-    /// Makes a request fail with `error` from now on, or succeed again when `error` is nil. ``Request/updates`` and
-    /// ``Request/entitlements`` never fail.
+    /// Makes a request fail with `error` from now on, or succeed again when `error` is nil. A purchase that fails
+    /// charges nothing, whatever ``setPurchaseBehavior(_:)`` set. ``Request/updates`` and ``Request/entitlements``
+    /// never fail, as a marketplace's sequences and entitlements can't.
     public func setError(_ error: PurchaseError?, for request: Request) {
         errors[request] = error
     }
@@ -153,9 +114,13 @@ public actor InMemoryMarketplace: Marketplace {
         paymentsAllowed = canMakePayments
     }
 
-    /// Sets the subscriptions reported in a subscription group.
+    /// Sets the subscriptions reported in a subscription group, and reports each to every reader of
+    /// ``subscriptionUpdates()``, as the App Store does when a subscription's state changes.
     public func setSubscriptions(_ subscriptions: [Verification<GroupSubscription>], inGroup groupID: String) {
         subscriptionsByGroup[groupID] = subscriptions
+        for subscription in subscriptions {
+            subscriptionReaders.send(subscription)
+        }
     }
 
     /// Sets how refund requests end; ``RefundRequestOutcome/submitted`` at first.
@@ -163,8 +128,18 @@ public actor InMemoryMarketplace: Marketplace {
         refundOutcome = outcome
     }
 
+    /// Sets the person's storefront and reports it to every reader of ``storefrontUpdates()``, even when it's the one
+    /// set before, as StoreKit may; none at first.
+    public func setStorefront(_ storefront: MarketplaceStorefront) {
+        self.storefront = storefront
+        storefrontReaders.send(storefront)
+    }
+
     /// Sets whether an auto-renewable subscription is in a billing grace period, which keeps it among the current
     /// entitlements after its expiration date, as the App Store does while it retries the payment; false at first.
+    ///
+    /// The App Store reports a grace period ending as a change of the subscription's state: report it with
+    /// ``setSubscriptions(_:inGroup:)``.
     ///
     /// - Parameters:
     ///   - isInGracePeriod: Whether the subscription is in a grace period.
@@ -205,15 +180,15 @@ public actor InMemoryMarketplace: Marketplace {
     /// Sends a purchase that arrives outside a purchase request, such as a renewal, a refund or an approved Ask to
     /// Buy request, to every listener.
     ///
-    /// The purchase is left unfinished. For a product that lasts, it becomes the product's current entitlement, or,
-    /// when refunded, revoked or upgraded, ends it.
+    /// The purchase is left unfinished. For a product that lasts, it becomes the product's current entitlement as
+    /// the person owns it, bought or shared by family, or, when refunded, revoked or upgraded, ends that one. Send a
+    /// purchase again without its revocation, with a later ``Purchase/signedDate``, to reverse a refund, as the
+    /// marketplace signs each report anew; it's sent as it's given.
     public func send(_ update: Verification<Purchase>) {
         unfinished.removeAll { $0.unsafeValue.id == update.unsafeValue.id }
         unfinished.append(update)
         held.hold(update)
-        for listener in listeners.values {
-            listener.yield(update)
-        }
+        updateReaders.send(update)
     }
 
     // MARK: Marketplace
@@ -229,43 +204,48 @@ public actor InMemoryMarketplace: Marketplace {
         return answer
     }
 
-    /// Records the request, then does what ``setPurchaseBehavior(_:)`` set.
+    /// Records the request, then fails with the error ``setError(_:for:)`` set for ``Request/purchase``, or does
+    /// what ``setPurchaseBehavior(_:)`` set.
     public func purchase(
         _ productID: String,
         options: PurchaseOptions
     ) async throws(PurchaseError) -> PurchaseResponse {
         purchaseRequests.append(PurchaseRequest(productID: productID, options: options))
-        guard let product = catalog[productID] else { throw .productUnavailable }
-        guard paymentsAllowed else { throw .paymentsNotAllowed }
-        switch purchaseBehavior {
-        case .complete:
-            return .completed(complete(.verified(newPurchase(of: product, options: options))))
-        case .completeUnverified:
-            return .completed(complete(.unverified(newPurchase(of: product, options: options))))
-        case .pending:
-            return .pending
-        case .cancel:
-            return .cancelled
-        case .fail(let error):
-            throw error
+        let answer: Result<PurchaseResponse, PurchaseError> = if let error = errors[.purchase] {
+            .failure(error)
+        } else {
+            respond(toPurchaseOf: productID, options: options)
         }
+        await waitIfHeld(.purchase)
+        return try answer.get()
     }
 
     /// A new sequence of the purchases sent with ``send(_:)``.
     public func updates() async -> AsyncStream<Verification<Purchase>> {
         updatesCallCount += 1
-        let id = updatesCallCount
-        let (stream, continuation) = AsyncStream.makeStream(of: Verification<Purchase>.self)
-        listeners[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            Task { await self?.removeListener(id) }
+        let stream = updateReaders.add(startingWith: nil) { [weak self] reader in
+            Task { await self?.removeUpdateReader(reader) }
         }
         await waitIfHeld(.updates)
         return stream
     }
 
-    /// The current entitlement of each product, in the order they were first held, without auto-renewable
-    /// subscriptions that have expired outside a grace period.
+    /// A new sequence of the subscriptions set with ``setSubscriptions(_:inGroup:)`` from now on.
+    public func subscriptionUpdates() -> AsyncStream<Verification<GroupSubscription>> {
+        subscriptionReaders.add(startingWith: nil) { [weak self] reader in
+            Task { await self?.removeSubscriptionReader(reader) }
+        }
+    }
+
+    /// A new sequence of the storefronts set with ``setStorefront(_:)``, starting with the one set last.
+    public func storefrontUpdates() -> AsyncStream<MarketplaceStorefront> {
+        storefrontReaders.add(startingWith: storefront) { [weak self] reader in
+            Task { await self?.removeStorefrontReader(reader) }
+        }
+    }
+
+    /// The current entitlements of each product, bought and shared by family, in the order they were first held,
+    /// without auto-renewable subscriptions that have expired outside a grace period.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         let date = now()
         let answer = held.entitlements.filter { entitlement in
@@ -323,6 +303,32 @@ public actor InMemoryMarketplace: Marketplace {
 
     // MARK: Helpers
 
+    /// What a purchase request gets, as ``setPurchaseBehavior(_:)`` set; a completed purchase is made at once.
+    private func respond(
+        toPurchaseOf productID: String,
+        options: PurchaseOptions
+    ) -> Result<PurchaseResponse, PurchaseError> {
+        guard let product = catalog[productID] else { return .failure(.productUnavailable) }
+        guard paymentsAllowed else { return .failure(.paymentsNotAllowed) }
+        if let offer = options.offer, !product.lists(offer) { return .failure(.offerUnavailable) }
+        switch purchaseBehavior {
+        case .complete:
+            return .success(.completed(complete(.verified(newPurchase(of: product, options: options)))))
+        case .completeUnverified:
+            return .success(.completed(complete(.unverified(newPurchase(of: product, options: options)))))
+        case .changeAtRenewal:
+            if let groupID = product.subscription?.groupID,
+               let current = held.entitlements.last(where: { $0.unsafeValue.subscriptionGroupID == groupID }) {
+                return .success(.completed(current))
+            }
+            return .success(.completed(complete(.verified(newPurchase(of: product, options: options)))))
+        case .pending:
+            return .success(.pending)
+        case .cancel:
+            return .success(.cancelled)
+        }
+    }
+
     private func newPurchase(of product: MarketplaceProduct, options: PurchaseOptions) -> Purchase {
         let id = nextPurchaseID
         nextPurchaseID += 1
@@ -332,8 +338,10 @@ public actor InMemoryMarketplace: Marketplace {
             productID: product.id,
             productKind: product.kind,
             purchaseDate: date,
+            signedDate: date,
             expirationDate: product.subscription.map { $0.period.end(from: date) },
             quantity: options.quantity,
+            offer: options.offer.map(Purchase.Offer.init),
             appAccountToken: options.appAccountToken,
             subscriptionGroupID: product.subscription?.groupID
         )
@@ -345,8 +353,16 @@ public actor InMemoryMarketplace: Marketplace {
         return purchase
     }
 
-    private func removeListener(_ id: Int) {
-        listeners[id] = nil
+    private func removeUpdateReader(_ reader: Int) {
+        updateReaders.remove(reader)
+    }
+
+    private func removeSubscriptionReader(_ reader: Int) {
+        subscriptionReaders.remove(reader)
+    }
+
+    private func removeStorefrontReader(_ reader: Int) {
+        storefrontReaders.remove(reader)
     }
 
     /// Waits for ``release(_:)`` when the call was held.
@@ -354,41 +370,6 @@ public actor InMemoryMarketplace: Marketplace {
         guard heldRequests.remove(request) != nil else { return }
         await withCheckedContinuation { (call: CheckedContinuation<Void, Never>) in
             waitingCalls[request, default: []].append(call)
-        }
-    }
-}
-
-/// The current entitlements, in the order they were first held: one for each product, and every purchase of a
-/// non-renewing subscription.
-private struct HeldEntitlements {
-    private var byKey: [Key: Verification<Purchase>] = [:]
-    private var order: [Key] = []
-
-    /// A product, or, for a non-renewing subscription, one purchase of it.
-    private enum Key: Hashable {
-        case product(String)
-        case purchase(UInt64)
-
-        init(_ purchase: Purchase) {
-            self = purchase.productKind == .nonRenewingSubscription
-                ? .purchase(purchase.id)
-                : .product(purchase.productID)
-        }
-    }
-
-    var entitlements: [Verification<Purchase>] { order.compactMap { byKey[$0] } }
-
-    /// Makes a purchase of a product that lasts a current entitlement, replacing the product's earlier one unless
-    /// it's a non-renewing subscription, or ends the entitlement when the purchase was refunded, revoked or upgraded.
-    mutating func hold(_ entitlement: Verification<Purchase>) {
-        let purchase = entitlement.unsafeValue
-        guard purchase.productKind != .consumable else { return }
-        let key = Key(purchase)
-        if purchase.revocationDate != nil || purchase.isUpgraded {
-            byKey[key] = nil
-            order.removeAll { $0 == key }
-        } else if byKey.updateValue(entitlement, forKey: key) == nil {
-            order.append(key)
         }
     }
 }

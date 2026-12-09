@@ -64,28 +64,32 @@ struct PurchasingTests {
         #expect(await marketplace.finishedPurchaseIDs == [7])
     }
 
-    @Test(arguments: [
-        InMemoryMarketplace.PurchaseBehavior.cancel,
-        .fail(.cancelled)
-    ])
-    func closingThePaymentSheetIsCancelledNotFailed(behavior: InMemoryMarketplace.PurchaseBehavior) async {
+    @Test(arguments: [true, false])
+    func closingThePaymentSheetIsCancelledNotFailed(closedAsAnError: Bool) async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
-        await marketplace.setPurchaseBehavior(behavior)
+        if closedAsAnError {
+            await marketplace.setError(.cancelled, for: .purchase)
+        } else {
+            await marketplace.setPurchaseBehavior(.cancel)
+        }
         let center = makeCenter(marketplace)
 
         #expect(await center.purchase(Sample.lifetime) == .cancelled)
         #expect(await marketplace.finishedPurchaseIDs.isEmpty)
     }
 
-    @Test func aMarketplaceFailureIsReportedAsIs() async {
+    @Test func aMarketplaceFailureIsReportedAsIsAndChargesNothing() async {
         let marketplace = InMemoryMarketplace(products: Sample.all, now: clock.closure)
-        await marketplace.setPurchaseBehavior(.fail(.networkUnavailable))
+        await marketplace.setError(.networkUnavailable, for: .purchase)
         let center = makeCenter(marketplace)
 
         let outcome = await center.purchase(Sample.lifetime)
 
         #expect(outcome == .failed(.networkUnavailable))
         #expect(PurchaseError.networkUnavailable.isRetryable)
+        #expect(await marketplace.unfinishedPurchases().isEmpty)
+        await marketplace.setError(nil, for: .purchase)
+        #expect(await center.purchase(Sample.lifetime) == .purchased(Sample.purchase(1)))
     }
 
     @Test func aProductTheMarketplaceDoesntSellFails() async {
@@ -175,7 +179,8 @@ struct PurchasingTests {
     }
 
     @Test func productsComeInTheOrderAskedWhateverTheMarketplaceReturns() async throws {
-        let marketplace = ReversingMarketplace(InMemoryMarketplace(products: Sample.all, now: clock.closure))
+        let base = InMemoryMarketplace(products: Sample.all, now: clock.closure)
+        let marketplace = WrappedMarketplace(base, reversesProducts: true)
         let center = PurchaseCenter(marketplace: marketplace, clock: clock, now: clock.closure)
 
         let products = try await center.products(for: ["lifetime", "coins", "pro.monthly"])
@@ -260,7 +265,7 @@ struct PurchasingTests {
 
     @Test func aRestoreThatArrivesWhileAFailingAttemptRunsHandlesTheEventItself() async throws {
         let base = InMemoryMarketplace(products: Sample.all, now: clock.closure)
-        let marketplace = UnfinishedReadCountingMarketplace(base)
+        let marketplace = WrappedMarketplace(base)
         let gate = Gate()
         let revocationAttempts = Counter()
         let recorder = recorder

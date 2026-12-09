@@ -16,6 +16,8 @@ public enum PurchaseError: Error, Hashable, Sendable {
     case offerUnavailable
     /// The quantity asked for is less than one or more than the marketplace allows.
     case invalidQuantity
+    /// A purchase of the same product is under way, as when the person taps Buy twice: wait for it to end.
+    case purchaseInProgress
     /// A refund was already requested for this purchase.
     case refundAlreadyRequested
     /// The purchase can't be refunded through the app, such as one that isn't eligible for a refund request.
@@ -52,6 +54,7 @@ extension PurchaseError: LoggableError {
         case .verificationFailed: "PurchaseError.verificationFailed"
         case .offerUnavailable: "PurchaseError.offerUnavailable"
         case .invalidQuantity: "PurchaseError.invalidQuantity"
+        case .purchaseInProgress: "PurchaseError.purchaseInProgress"
         case .refundAlreadyRequested: "PurchaseError.refundAlreadyRequested"
         case .refundNotAllowed: "PurchaseError.refundNotAllowed"
         case .cancelled: "PurchaseError.cancelled"
@@ -69,8 +72,8 @@ extension PurchaseError {
         switch self {
         case .cancelled:
             .info
-        case .productUnavailable, .paymentsNotAllowed, .offerUnavailable, .invalidQuantity, .refundAlreadyRequested,
-             .refundNotAllowed:
+        case .productUnavailable, .paymentsNotAllowed, .offerUnavailable, .invalidQuantity, .purchaseInProgress,
+             .refundAlreadyRequested, .refundNotAllowed:
             .warning
         case .verificationFailed, .networkUnavailable, .marketplaceUnavailable, .unsupported, .unexpected:
             .error
