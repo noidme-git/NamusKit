@@ -126,7 +126,7 @@ public final class MediaViewerModel {
             }
         }
         if duplicateCount > 0 {
-            log.warning("Left out \(duplicateCount) items that repeat another's identifier")
+            log.warning("Left out items that repeat another's identifier: \(duplicateCount)")
         }
         self.service = service
         self.downloadPolicy = downloadPolicy
@@ -163,7 +163,7 @@ public final class MediaViewerModel {
             downloads[id] = nil
         }
         tasks.cancelAll()
-        log.notice("The viewer closed, stopping \(stopped.count) downloads")
+        log.notice("The viewer closed; downloads stopped: \(stopped.count)")
     }
 
     /// The position of the item showing among the pages, from 0; nil when there are no pages.
@@ -224,7 +224,7 @@ public final class MediaViewerModel {
     public func update(_ items: [MediaItem]) {
         let (unique, duplicateCount) = Self.unique(items)
         if duplicateCount > 0 {
-            log.warning("Left out \(duplicateCount) items that repeat another's identifier")
+            log.warning("Left out items that repeat another's identifier: \(duplicateCount)")
         }
         log.debug("The items changed: \(unique.count) pages")
         replaceItems(with: unique)
@@ -258,7 +258,8 @@ public final class MediaViewerModel {
         } else {
             let index = min(previousIndex ?? 0, items.count - 1)
             shownID = items[index].id
-            log.debug("Showing item \(redacted: items[index].id) in place of the one that went, \(public: pageDescription)")
+            let id = items[index].id
+            log.debug("Showing item \(redacted: id) in place of the one that went, \(public: pageDescription)")
         }
         considerAutomaticDownload()
     }

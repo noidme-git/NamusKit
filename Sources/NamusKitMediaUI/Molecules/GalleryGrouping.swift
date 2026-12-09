@@ -81,7 +81,11 @@ public struct GalleryGrouping: Sendable, Hashable {
     /// The heading over the section that begins at `start`.
     func heading(for start: Date, now: Date) -> GalleryHeading {
         let isThisYear = calendar.isDate(start, equalTo: now, toGranularity: .year)
-        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone, capitalizationContext: .standalone)
+        let style = Date.FormatStyle(
+            calendar: calendar,
+            timeZone: calendar.timeZone,
+            capitalizationContext: .standalone
+        )
         switch period {
         case .day:
             if calendar.isDate(start, inSameDayAs: now) {

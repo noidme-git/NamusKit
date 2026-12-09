@@ -28,13 +28,13 @@ enum Words {
             return Text(
                 "Photo, \(date)",
                 bundle: #bundle,
-                comment: "What VoiceOver reads for a photo in a gallery or viewer. The argument is its date, as 3 June 2026."
+                comment: "What VoiceOver reads for a photo in a gallery or viewer. The argument is its date."
             )
         case .video:
             return Text(
                 "Video, \(date)",
                 bundle: #bundle,
-                comment: "What VoiceOver reads for a video in a gallery or viewer. The argument is its date, as 3 June 2026."
+                comment: "What VoiceOver reads for a video in a gallery or viewer. The argument is its date."
             )
         default:
             return nil

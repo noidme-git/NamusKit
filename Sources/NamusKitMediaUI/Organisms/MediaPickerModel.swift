@@ -127,7 +127,7 @@ public final class MediaPickerModel {
             return
         }
         selection.remove(at: index)
-        log.info("Took item \(redacted: id) out of the selection: \(selection.count) are left")
+        log.info("Took item \(redacted: id) out of the selection; picks left: \(selection.count)")
         selectionDidChange()
     }
 
@@ -158,7 +158,7 @@ public final class MediaPickerModel {
             return
         }
         selection.move(fromOffsets: source, toOffset: destination)
-        log.info("Moved \(source.count) picked items")
+        log.info("Moved picked items: \(source.count)")
         selectionDidChange()
     }
 
@@ -170,7 +170,7 @@ public final class MediaPickerModel {
         }
         let count = selection.count
         selection.removeAll()
-        log.info("Took all \(count) items out of the selection")
+        log.info("Took every item out of the selection: \(count)")
         selectionDidChange()
     }
 
@@ -186,7 +186,7 @@ public final class MediaPickerModel {
     /// - Returns: The items picked, in order.
     public func finish() -> [MediaItem] {
         let picked = selection
-        log.info("Finished picking \(picked.count) items")
+        log.info("Finished picking; items picked: \(picked.count)")
         selection.removeAll()
         selectionDidChange()
         return picked
@@ -212,13 +212,13 @@ public final class MediaPickerModel {
         guard limits != previous else { return }
         let kept = Self.fitting(selection, within: limits)
         guard kept.count < selection.count else {
-            log.notice("The limits changed: all \(selection.count) picked items still fit")
+            log.notice("The limits changed; every pick still fits: \(selection.count)")
             return
         }
         let dropped = selection.count - kept.count
         selection = kept
         selectionDidChange()
-        log.notice("The limits changed: \(dropped) picked items no longer fit, \(kept.count) are left")
+        log.notice("The limits changed; picks that no longer fit: \(dropped), picks left: \(kept.count)")
     }
 
     /// The items of `items` that fit `limits`, each once, in order, up to its count.

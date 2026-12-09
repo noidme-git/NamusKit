@@ -81,7 +81,7 @@ extension MediaViewerModel {
             return false
         }
         replaceItems(with: items.filter { $0.id != item.id })
-        log.info("Deleted item \(redacted: item.id): \(items.count) pages are left")
+        log.info("Deleted item \(redacted: item.id); pages left: \(items.count)")
         return true
     }
 

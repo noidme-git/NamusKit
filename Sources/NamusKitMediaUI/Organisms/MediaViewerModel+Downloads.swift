@@ -56,7 +56,9 @@ extension MediaViewerModel {
         }
         switch downloadPolicy.decision(for: item, over: network) {
         case .download:
-            log.debug("The policy downloads \(public: item.kind) item \(redacted: item.id) on a \(public: network.logName) network")
+            let kind = item.kind
+            let cost = network.logName
+            log.debug("The policy downloads \(public: kind) item \(redacted: item.id) on a network that's \(public: cost)")
             log.info("Downloading item \(redacted: item.id) by itself")
             startDownload(of: item, isAutomatic: true)
         case .wait(let reason):
