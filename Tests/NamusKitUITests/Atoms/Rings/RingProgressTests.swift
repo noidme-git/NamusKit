@@ -44,8 +44,9 @@ struct RingProgressTests {
         #expect(!RingProgressLook.isTurning(fraction: nil, motion: resolved.motion))
     }
 
-    /// The percentage itself is the gauges' reading, a whole percentage rounded down, which `GaugeTests` checks; a
-    /// formatted `Text` can't be compared with another, so this checks that it's that reading and not the other.
+    /// The percentage itself is a ``PercentReading``, a whole percentage rounded down, which `PercentReadingTests`
+    /// checks; a formatted `Text` can't be compared with another, so this checks that it's that reading and not the
+    /// other.
     @Test("VoiceOver reads the label, then a percentage, and hears that it changes often")
     func determinateReading() {
         for fraction in [0.0, 0.4, 0.996, 1.0] {
@@ -66,6 +67,20 @@ struct RingProgressTests {
         #expect(element.value == RingProgressLook.inProgress)
         #expect(element.traits == .updatesFrequently)
         #expect(StringCatalogTests.kitWords.contains("In progress"))
+    }
+
+    /// A hold set its progress to 1 in a two-second linear animation, and the ring's own spring replaced it: the ring
+    /// showed full long before the hold acted.
+    @Test("A value that moves in an animation of its own moves in it; others ease in the theme's motion")
+    func followsTheCallersAnimation() {
+        let hold = Animation.linear(duration: 2)
+        for motion in Theme.MotionStyle.allCases {
+            #expect(RingProgressLook.animation(for: Transaction(animation: hold), motion: motion) == hold)
+            #expect(RingProgressLook.animation(for: Transaction(), motion: motion) == motion.animation(.standard))
+            var still = Transaction()
+            still.disablesAnimations = true
+            #expect(RingProgressLook.animation(for: still, motion: motion) == nil)
+        }
     }
 
     @Test("The arc stands out on every surface in every tone, and while disabled")

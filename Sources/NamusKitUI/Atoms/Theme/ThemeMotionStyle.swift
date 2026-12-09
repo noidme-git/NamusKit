@@ -52,6 +52,11 @@ extension Theme {
             }
         }
 
+        /// How often a view the clock moves is drawn again while it moves, such as a pulsing placeholder, a turning
+        /// progress ring or a hold's progress: often enough for motion this steady to look smooth, and no more, so a
+        /// screen of them doesn't redraw at the display's full rate, 120 times a second on some displays.
+        static let frameInterval: TimeInterval = 1.0 / 30
+
         /// Whether views that come and go fade rather than move.
         var fadesTransitions: Bool {
             self == .reduced
@@ -73,10 +78,6 @@ extension Theme.MotionStyle {
     /// A pulse: an opacity that falls and rises smoothly, again and again, on a clock every view shares, so all that
     /// pulse do it together.
     struct Pulse: Hashable, Sendable {
-        /// How often a pulse's opacity is worked out while it runs: often enough for a fade this slow to look smooth,
-        /// and no more, so a screen of pulsing views doesn't redraw at the display's full rate.
-        static let frameInterval: TimeInterval = 1.0 / 30
-
         /// The time of one pulse, in seconds.
         let period: TimeInterval
         /// The lowest opacity in a pulse, halfway through it.

@@ -134,7 +134,7 @@ private struct SkeletonModifier: ViewModifier {
     func body(content: Content) -> some View {
         let pulse = isLoading ? theme.motion.pulse : nil
         let schedule = AnimationTimelineSchedule(
-            minimumInterval: Theme.MotionStyle.Pulse.frameInterval,
+            minimumInterval: Theme.MotionStyle.frameInterval,
             paused: pulse == nil
         )
         TimelineView(schedule) { context in
