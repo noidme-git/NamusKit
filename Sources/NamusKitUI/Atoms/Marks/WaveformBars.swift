@@ -30,10 +30,11 @@ public struct WaveformBars: View {
     ///
     /// - Parameters:
     ///   - levels: The clip's loudness over its length, each from 0 (silent) to 1 (loudest), in any number.
-    ///   - progress: How much of the clip has played, from 0 to 1.
+    ///   - progress: How much of the clip has played, from 0 to 1; outside that it's kept inside it, and a progress
+    ///     that isn't a number is none.
     public init(levels: [Double], progress: Double = 0) {
         self.levels = levels
-        self.progress = progress
+        self.progress = progress.shownFraction ?? 0
         isLive = false
     }
 
@@ -123,11 +124,11 @@ struct WaveformBar: Hashable {
 /// How levels become bars: pure maths, with no drawing.
 enum WaveformLevels {
     /// The bars of `levels` in `count` slots: a clip's levels resampled to the slots, each the loudest level of its
-    /// stretch; a recording's latest levels, one a slot, at the trailing end. Levels outside 0...1 are clamped, and
-    /// levels that aren't numbers are silent.
+    /// stretch; a recording's latest levels, one a slot, at the trailing end. Levels are kept inside 0...1 by the
+    /// kit's one fraction rule, and levels that aren't numbers are silent.
     static func bars(_ levels: [Double], count: Int, isLive: Bool) -> [WaveformBar] {
         let count = max(count, 0)
-        let clean = levels.map { $0.isFinite ? min(max($0, 0), 1) : 0 }
+        let clean = levels.map { $0.shownFraction ?? 0 }
         guard count > 0 else { return [] }
         if isLive {
             let latest = clean.suffix(count)

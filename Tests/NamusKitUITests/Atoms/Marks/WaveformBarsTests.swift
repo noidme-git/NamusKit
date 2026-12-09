@@ -18,10 +18,10 @@ struct WaveformBarsTests {
         #expect(slots == [0, 1, 2])
     }
 
-    @Test("Levels outside 0 to 1 are clamped, and levels that aren't numbers are silent")
+    @Test("Levels outside 0 to 1 are kept inside it, and levels that aren't numbers are silent")
     func cleaning() {
         let bars = WaveformLevels.bars([-1, 2, .nan, .infinity], count: 4, isLive: false)
-        #expect(Self.levels(bars) == [0, 1, 0, 0])
+        #expect(Self.levels(bars) == [0, 1, 0, 1])
     }
 
     @Test("A recording shows its latest levels, one a bar, arriving at the trailing end")
