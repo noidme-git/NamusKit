@@ -21,9 +21,12 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
     public enum Kind: Sendable, Equatable {
         /// A list of options: one of them, or any number where `allowsMultiple` is true.
         case options([Option], allowsMultiple: Bool)
-        /// A span of numbers inside the bounds given, moved in steps of `step` (any amount when nil) and read as
-        /// `format` says.
-        case range(ClosedRange<Double>, step: Double? = nil, format: RangeFormat = .number)
+        /// A span of numbers inside the bounds given, moved in steps of `step` from the lower bound (any amount when
+        /// nil) and read as `format` says.
+        ///
+        /// The numbers are `Decimal`s, so a step of 0.1 or an amount of money stays exact: a chosen span is snapped
+        /// onto the steps, and the app runs its query on the same numbers the person saw.
+        case range(ClosedRange<Decimal>, step: Decimal? = nil, format: RangeFormat = .number)
         /// On or off, such as "Pay on delivery" or "Verified profiles only".
         case toggle
         /// A least rating, from 1 to `maximum`, such as "4 stars and up".
@@ -61,6 +64,10 @@ public struct FilterFacet: Sendable, Equatable, Identifiable {
         /// Plain numbers, such as ages: "18–30".
         case number
         /// Amounts of money in a currency, an ISO 4217 code: "₹500–₹2,000".
+        ///
+        /// The bounds, the step and the span chosen are in the currency's main unit: 500 is ₹500, 0.5 is 50 paise.
+        /// Give a step of the currency's minor unit or a multiple of it; with no step, the app rounds a chosen span to
+        /// the minor unit when it builds its query.
         case currency(code: String)
         /// Fractions shown as percentages: 0.1 reads "10%".
         case percent

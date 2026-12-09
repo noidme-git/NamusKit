@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -36,11 +37,11 @@ struct FilterSelectionTests {
     @Test("Toggling options in a facet that takes many adds and removes each")
     func toggleMany() {
         var selection = FilterSelection()
-        let choseNavy = selection.toggle("navy", in: colour)
-        let choseRed = selection.toggle("red", in: colour)
+        let choseNavy = selection.toggleOption("navy", in: colour)
+        let choseRed = selection.toggleOption("red", in: colour)
         #expect(choseNavy && choseRed)
         #expect(selection.choice(for: colour) == .options(["navy", "red"]))
-        let unchoseNavy = selection.toggle("navy", in: colour)
+        let unchoseNavy = selection.toggleOption("navy", in: colour)
         #expect(unchoseNavy)
         #expect(selection.choice(for: colour) == .options(["red"]))
     }
@@ -48,8 +49,8 @@ struct FilterSelectionTests {
     @Test("Unchoosing the last option clears the facet")
     func toggleLastOff() {
         var selection = FilterSelection()
-        selection.toggle("navy", in: colour)
-        selection.toggle("navy", in: colour)
+        selection.toggleOption("navy", in: colour)
+        selection.toggleOption("navy", in: colour)
         #expect(selection.choice(for: colour) == nil)
         #expect(selection.isEmpty)
     }
@@ -57,36 +58,36 @@ struct FilterSelectionTests {
     @Test("In a facet that takes one option, choosing another replaces it")
     func toggleOne() {
         var selection = FilterSelection()
-        selection.toggle("s", in: size)
-        selection.toggle("l", in: size)
+        selection.toggleOption("s", in: size)
+        selection.toggleOption("l", in: size)
         #expect(selection.choice(for: size) == .options(["l"]))
-        selection.toggle("l", in: size)
+        selection.toggleOption("l", in: size)
         #expect(selection.choice(for: size) == nil)
     }
 
-    @Test("A disabled option can't be chosen, but can be unchosen")
+    @Test("A disabled option can't be chosen by a toggle, but the app can set it, and a toggle can unchoose it")
     func disabledOption() {
         var selection = FilterSelection()
-        let chose = selection.toggle("olive", in: colour)
+        let chose = selection.toggleOption("olive", in: colour)
         #expect(!chose)
         #expect(selection.choice(for: colour) == nil)
 
         selection.set(.options(["olive"]), for: colour)
         #expect(selection.choice(for: colour) == .options(["olive"]))
-        let unchose = selection.toggle("olive", in: colour)
+        let unchose = selection.toggleOption("olive", in: colour)
         #expect(unchose)
         #expect(selection.choice(for: colour) == nil)
     }
 
-    @Test("Toggling an unknown option, or in a facet without options, changes nothing")
+    @Test("Toggling an unknown option, or an option in a facet without options, changes nothing")
     func toggleNothing() {
         var selection = FilterSelection()
-        selection.toggle("navy", in: colour)
+        selection.toggleOption("navy", in: colour)
         let before = selection
         let changed = [
-            selection.toggle("teal", in: colour),
-            selection.toggle("navy", in: price),
-            selection.toggle("navy", in: delivery)
+            selection.toggleOption("teal", in: colour),
+            selection.toggleOption("navy", in: price),
+            selection.toggleOption("navy", in: delivery)
         ]
         #expect(changed == [false, false, false])
         #expect(selection == before)
@@ -110,14 +111,16 @@ struct FilterSelectionTests {
         #expect(selection.choice(for: size) == .options(["m"]))
     }
 
-    @Test("A range is pulled inside the facet's bounds", arguments: [
-        (500.0...1_500.0, 500.0...1_500.0),
-        (-200.0...800.0, 0.0...800.0),
-        (1_000.0...5_000.0, 1_000.0...2_000.0),
-        (3_000.0...4_000.0, 2_000.0...2_000.0),
-        (-50.0...(-10.0), 0.0...0.0)
-    ])
-    func range(given: ClosedRange<Double>, kept: ClosedRange<Double>) {
+    @Test("A range is pulled inside the facet's bounds and onto its steps", arguments: [
+        (500...1_500, 500...1_500),
+        (-200...800, 0...800),
+        (1_000...5_000, 1_000...2_000),
+        (3_000...4_000, 2_000...2_000),
+        (-50...(-10), 0...0),
+        (449...1_551, 400...1_600),
+        (451...1_549, 500...1_500)
+    ] as [(ClosedRange<Decimal>, ClosedRange<Decimal>)])
+    func range(given: ClosedRange<Decimal>, kept: ClosedRange<Decimal>) {
         var selection = FilterSelection()
         selection.set(.range(given), for: price)
         #expect(selection.choice(for: price) == .range(kept))
@@ -170,8 +173,8 @@ struct FilterSelectionTests {
     @Test("The applied count is the number of facets with a choice, and removing all clears every one")
     func appliedCount() {
         var selection = FilterSelection()
-        selection.toggle("navy", in: colour)
-        selection.toggle("red", in: colour)
+        selection.toggleOption("navy", in: colour)
+        selection.toggleOption("red", in: colour)
         selection.set(.range(100...900), for: price)
         selection.set(.toggledOn, for: delivery)
         #expect(selection.appliedCount == 3)
@@ -184,8 +187,79 @@ struct FilterSelectionTests {
     @Test("Facets are told apart by their identifiers")
     func facetsByIdentifier() {
         var selection = FilterSelection()
-        selection.toggle("navy", in: colour)
+        selection.toggleOption("navy", in: colour)
         let renamed = FilterFacet(id: "colour", title: Text("Colours"), kind: colour.kind)
         #expect(selection.choice(for: renamed) == .options(["navy"]))
+    }
+
+    @Test("A fractional step keeps the span exact, even from numbers that passed through a Double")
+    func fractionalStep() throws {
+        let tenth = try #require(Decimal(string: "0.1"))
+        let share = FilterFacet(id: "share", title: Text("Share"), kind: .range(0...1, step: tenth, format: .percent))
+        var selection = FilterSelection()
+        selection.set(.range(Decimal(0.1 + 0.2)...Decimal(0.69999)), for: share)
+        let lower = try #require(Decimal(string: "0.3"))
+        let upper = try #require(Decimal(string: "0.7"))
+        #expect(selection.choice(for: share) == .range(lower...upper))
+    }
+
+    @Test("A range reaches the upper bound even when the steps don't land on it", arguments: [
+        (900...1_049, 900...1_050),
+        (900...1_001, 900...1_000),
+        (1_020...1_050, 1_000...1_050),
+        (1_030...1_050, 1_050...1_050)
+    ] as [(ClosedRange<Decimal>, ClosedRange<Decimal>)])
+    func upperBoundOffTheSteps(given: ClosedRange<Decimal>, kept: ClosedRange<Decimal>) {
+        let distance = FilterFacet(id: "distance", title: Text("Distance"), kind: .range(0...1_050, step: 100))
+        var selection = FilterSelection()
+        selection.set(.range(given), for: distance)
+        #expect(selection.choice(for: distance) == .range(kept))
+    }
+
+    @Test("Toggling an option drops the options chosen before that the facet no longer has")
+    func toggleInChangedFacet() {
+        var selection = FilterSelection()
+        selection.toggleOption("navy", in: colour)
+        let refreshed = FilterFacet(id: "colour", title: Text("Colour"), kind: .options([
+            .init(id: "red", title: Text("Red")),
+            .init(id: "black", title: Text("Black"))
+        ], allowsMultiple: true))
+        selection.toggleOption("red", in: refreshed)
+        #expect(selection.choice(for: refreshed) == .options(["red"]))
+    }
+
+    @Test("Fitting to new facets drops removed options and facets, and follows new bounds")
+    func fitToNewFacets() {
+        var selection = FilterSelection()
+        selection.toggleOption("navy", in: colour)
+        selection.toggleOption("red", in: colour)
+        selection.set(.range(100...1_900), for: price)
+        selection.set(.toggledOn, for: delivery)
+        selection.set(.minimumRating(4), for: rating)
+
+        let colourWithoutNavy = FilterFacet(id: "colour", title: Text("Colour"), kind: .options([
+            .init(id: "red", title: Text("Red"))
+        ], allowsMultiple: true))
+        let cheaper = FilterFacet(id: "price", title: Text("Price"), kind: .range(0...1_000, step: 100))
+        let ratingAsToggle = FilterFacet(id: "rating", title: Text("Rated"), kind: .toggle)
+        let changed = selection.fit(to: [colourWithoutNavy, cheaper, ratingAsToggle])
+
+        #expect(changed)
+        #expect(selection.choice(for: colourWithoutNavy) == .options(["red"]))
+        #expect(selection.choice(for: cheaper) == .range(100...1_000))
+        #expect(selection.choice(for: delivery) == nil)
+        #expect(selection.choice(for: ratingAsToggle) == nil)
+        #expect(selection.appliedCount == 2)
+    }
+
+    @Test("Fitting to the same facets changes nothing")
+    func fitToSameFacets() {
+        var selection = FilterSelection()
+        selection.toggleOption("navy", in: colour)
+        selection.set(.range(100...900), for: price)
+        let before = selection
+        let changed = selection.fit(to: [colour, size, price, delivery, rating])
+        #expect(!changed)
+        #expect(selection == before)
     }
 }
