@@ -3,7 +3,7 @@ import CoreGraphics
 /// How far a control or a mark grows with Dynamic Type: with the text, up to a limit, and never below its size at the
 /// default text size.
 ///
-/// The kit's controls read how large text is drawn with `@ScaledMetric` and size themselves through one of these, so
+/// The kit's controls read how large text is drawn with ``TextScale`` and size themselves through one of these, so
 /// each grows by the same rule.
 struct DynamicTypeGrowth: Hashable, Sendable {
     /// The most it grows, as a multiple of its size at the default text size.

@@ -54,13 +54,13 @@ public struct Swatch<Face: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.displayScale) private var displayScale
     @Environment(\.controlSize) private var controlSize
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The swatch.
     public var body: some View {
         let metrics = SwatchMetrics(
             baseSide: theme.sizes.controlSide(controlSize),
-            textScale: textScale / 100,
+            textScale: textScale,
             borders: theme.borders,
             spacing: theme.spacing,
             displayScale: displayScale

@@ -30,7 +30,7 @@ public struct Avatar: View {
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    private let size: AvatarSize
+    private let size: Size
 
     /// Creates an avatar showing `image`, or the initials of `name` until there is one.
     ///
@@ -39,7 +39,7 @@ public struct Avatar: View {
     ///   - image: A photo, already loaded, drawn over the initials and filling the circle.
     ///   - colorSeed: What picks the colour; pass a stable identifier when names can change. The name by default.
     ///   - size: How large the circle is.
-    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: AvatarSize = .medium) {
+    public init(_ name: String, image: Image? = nil, colorSeed: String? = nil, size: Size = .medium) {
         self.name = name
         self.image = image
         systemImage = nil
@@ -54,7 +54,7 @@ public struct Avatar: View {
     ///   - systemImage: The SF Symbol to show.
     ///   - colorSeed: What picks the colour. The name by default.
     ///   - size: How large the circle is.
-    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: AvatarSize = .medium) {
+    public init(_ name: String, systemImage: String, colorSeed: String? = nil, size: Size = .medium) {
         self.name = name
         image = nil
         self.systemImage = systemImage
@@ -63,12 +63,13 @@ public struct Avatar: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The avatar.
     public var body: some View {
-        let colors = theme.avatarColors(seed: colorSeed ?? name)
+        let colors = theme.personColors(seed: colorSeed ?? name)
         let initials = systemImage == nil ? AvatarLook.initials(from: name) : ""
-        let diameter = size.diameter
+        let diameter = size.diameter(density: theme.density, textScale: textScale)
         ZStack {
             Circle()
                 .fill(colors.background)
@@ -109,34 +110,56 @@ private struct AvatarMark: View {
     }
 }
 
-/// How large an avatar is: one of the sizes for where avatars usually sit, or any diameter.
-///
-/// ```swift
-/// Avatar(contact.name, size: .large)
-/// Avatar(contact.name, size: AvatarSize(diameter: 72))
-/// ```
-public struct AvatarSize: Sendable, Hashable {
-    /// The circle's diameter, in points.
-    public var diameter: CGFloat
+extension Avatar {
+    /// How large an avatar is: one of the sizes for where avatars usually sit, which follow the theme's density and
+    /// grow with Dynamic Type up to half as large again, or a fixed diameter.
+    ///
+    /// ```swift
+    /// Avatar(contact.name, size: .large)
+    /// Avatar(contact.name, size: .custom(diameter: 72))
+    /// ```
+    public enum Size: Sendable, Hashable {
+        /// 28 points at the regular density and text size: beside a line of text.
+        case small
+        /// 40 points: in a list row.
+        case medium
+        /// 56 points: in a prominent row or a card.
+        case large
+        /// 88 points: at the top of a profile.
+        case extraLarge
+        /// Exactly `diameter` points across, whatever the density and the text size: for a layout that fixes the
+        /// circle, such as a photo-sized header. A negative diameter draws nothing.
+        case custom(diameter: CGFloat)
 
-    /// A size `diameter` points across.
-    public init(diameter: CGFloat) {
-        self.diameter = diameter
+        /// The circle's diameter at the regular density and text size.
+        var standardDiameter: CGFloat {
+            switch self {
+            case .small: 28
+            case .medium: 40
+            case .large: 56
+            case .extraLarge: 88
+            case .custom(let diameter): max(diameter, 0)
+            }
+        }
+
+        /// The circle's diameter at `density` while text is drawn at `textScale` times its default size: a named
+        /// size scaled by the density onto the 2-point grid, then grown with the text up to
+        /// ``AvatarLook/growth``'s limit; a custom one as it is.
+        func diameter(density: Theme.Density, textScale: CGFloat) -> CGFloat {
+            if case .custom = self {
+                return standardDiameter
+            }
+            return AvatarLook.growth.scaled(Spacing.onGrid(standardDiameter * density.scale), textScale: textScale)
+        }
     }
-
-    /// 28 points: beside a line of text.
-    public static let small = AvatarSize(diameter: 28)
-    /// 40 points: in a list row.
-    public static let medium = AvatarSize(diameter: 40)
-    /// 56 points: in a prominent row or a card.
-    public static let large = AvatarSize(diameter: 56)
-    /// 88 points: at the top of a profile.
-    public static let extraLarge = AvatarSize(diameter: 88)
 }
 
 /// What an avatar draws inside its circle and what VoiceOver hears of it: its component tokens, its initials, and its
 /// accessibility.
 enum AvatarLook {
+    /// How far a named size grows with Dynamic Type: with the text, up to half as large again, so a row's avatar
+    /// keeps room for its words.
+    static let growth = DynamicTypeGrowth.halfAgain
     /// The initials' size, as a share of the circle's diameter.
     static let initialsScale: CGFloat = 0.4
     /// A symbol's size, as a share of the circle's diameter: a little larger than initials, which are wider.
@@ -173,22 +196,6 @@ enum AvatarLook {
             word.first { $0.isLetter || $0.isNumber || $0.isEmoji }
         }
         return letters.prefix(2).map { String($0).uppercased() }.joined()
-    }
-}
-
-/// An avatar's colours for one hue in one appearance: the person's quiet surface for the circle, and their colour on
-/// it for the initials or symbol, as ``PersonColor`` works them out for every view that draws a person.
-struct AvatarColors: Hashable, Sendable {
-    /// The circle.
-    let background: SRGBColor
-    /// The initials or symbol on it.
-    let foreground: SRGBColor
-
-    /// The colours of `hue`, in whole degrees, in `appearance`, the initials reading on the circle at `requirement`,
-    /// the theme's text contrast there.
-    init(hue: Int, appearance: Appearance, reaching requirement: ContrastRequirement) {
-        background = PersonColor.surface(hue: hue, in: appearance)
-        foreground = PersonColor.color(hue: hue, on: [background], in: appearance, reaching: requirement)
     }
 }
 

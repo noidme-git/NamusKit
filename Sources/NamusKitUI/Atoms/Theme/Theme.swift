@@ -56,9 +56,8 @@ public struct Theme: Sendable, Equatable {
         let raisedSurfaces: AppearanceValues<[SRGBColor]>
         let raisedSurface: [Color]
         let textContrast: ContrastRequirement
-        /// Each hue's avatar colours in every appearance, worked out the first time an avatar asks for them, then
-        /// kept.
-        let avatarColors = Mutex<[Int: AppearanceValues<AvatarColors>]>([:])
+        /// Each hue's person colours in every appearance, worked out the first time a view asks for them, then kept.
+        let personColors = Mutex<[Int: AppearanceValues<PersonColors>]>([:])
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
@@ -306,22 +305,22 @@ public struct Theme: Sendable, Equatable {
         appearance.isIncreasedContrast ? .enhancedText : textContrast
     }
 
-    /// An avatar's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the initials reading at
-    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so an
-    /// avatar's `body` only looks them up.
-    func avatarColors(hue: Int) -> AppearanceValues<AvatarColors> {
+    /// A person's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the foreground reading at
+    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so a view's
+    /// `body`, such as an avatar's, only looks them up.
+    func personColors(hue: Int) -> AppearanceValues<PersonColors> {
         let hue = (hue % 360 + 360) % 360
-        if let kept = storage.avatarColors.withLock({ $0[hue] }) {
+        if let kept = storage.personColors.withLock({ $0[hue] }) {
             return kept
         }
-        let made = AppearanceValues { avatarColors(hue: hue, in: $0) }
-        storage.avatarColors.withLock { $0[hue] = made }
+        let made = AppearanceValues { personColors(hue: hue, in: $0) }
+        storage.personColors.withLock { $0[hue] = made }
         return made
     }
 
-    /// An avatar's colours for `hue` in one appearance.
-    func avatarColors(hue: Int, in appearance: Appearance) -> AvatarColors {
-        AvatarColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
+    /// A person's colours for `hue` in one appearance.
+    func personColors(hue: Int, in appearance: Appearance) -> PersonColors {
+        PersonColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
     }
 
     /// The pairs that read with less contrast than they need, in every appearance.

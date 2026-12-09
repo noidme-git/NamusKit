@@ -163,11 +163,11 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.increasesContrast ? .enhancedText : theme.textContrast
     }
 
-    /// An avatar's colours for the person `seed` picks, such as a stable identifier: the circle in their quiet surface
-    /// and the initials in their colour on it, at the theme's text contrast, the same for the same seed everywhere and
+    /// The colours of the person `seed` picks, such as a stable identifier: their quiet surface, such as an avatar's
+    /// circle, and their colour on it, at the theme's text contrast, the same for the same seed everywhere and
     /// following the appearance they're drawn in.
-    func avatarColors(seed: String) -> (background: Color, foreground: Color) {
-        let colors = theme.avatarColors(hue: PersonColor.hue(for: seed))
+    func personColors(seed: String) -> (background: Color, foreground: Color) {
+        let colors = theme.personColors(hue: PersonColor.hue(for: seed))
         return (
             Color(AdaptiveColor(values: AppearanceValues { colors[$0].background })),
             Color(AdaptiveColor(values: AppearanceValues { colors[$0].foreground }))

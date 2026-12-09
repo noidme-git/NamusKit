@@ -291,12 +291,12 @@ private struct IconButtonChrome: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
         let diameter = IconButtonMetrics.diameter(
             IconButtonMetrics.diameter(controlSize, density: theme.density),
-            textScale: textScale / 100
+            textScale: textScale
         )
         let shape = theme.corners.squareControl
         let symbol = configuration.label

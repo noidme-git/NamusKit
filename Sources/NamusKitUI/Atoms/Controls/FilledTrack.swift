@@ -33,10 +33,10 @@ struct FilledTrack: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let thickness = TrackLook.growth.scaled(TrackLook.thickness, textScale: textScale / 100)
+        let thickness = TrackLook.growth.scaled(TrackLook.thickness, textScale: textScale)
         let shape = theme.corners.smallControl
         let span = TrackLook.span(filled)
         shape

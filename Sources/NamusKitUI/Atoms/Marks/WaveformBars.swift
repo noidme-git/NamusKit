@@ -53,11 +53,11 @@ public struct WaveformBars: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     /// The bars.
     public var body: some View {
-        let metrics = WaveformMetrics(spacing: theme.spacing, textScale: textScale / 100)
+        let metrics = WaveformMetrics(spacing: theme.spacing, textScale: textScale)
         let look = WaveformLook(
             palette: theme.palette,
             outlinesUnplayed: theme.settings.differentiatesWithoutColor,

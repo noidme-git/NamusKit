@@ -73,9 +73,10 @@ extension Theme {
 
 /// The one owner of a person's colour: their hue, worked out from a seed, and the shades of it the kit draws.
 ///
-/// Avatars draw their circle in ``surface(hue:in:)`` and their initials in ``color(hue:on:in:reaching:palette:)`` on
-/// it, through the theme's ``Theme/avatarColors(hue:)``; names and quote bars take the same hue through
-/// ``ResolvedTheme/personColor(seed:on:)``. Pure maths: it reads no environment and writes nothing to the log.
+/// A person's own surface and the colour on it are ``surface(hue:in:)`` and ``color(hue:on:in:reaching:palette:)``,
+/// paired as ``PersonColors`` through the theme's ``Theme/personColors(hue:)``, as an avatar draws them; names and
+/// quote bars take the same hue through ``ResolvedTheme/personColor(seed:on:)``. Pure maths: it reads no environment
+/// and writes nothing to the log.
 enum PersonColor {
     /// The lightness and chroma a person's colour starts from before it's moved to read: a deep shade in a light
     /// appearance, a bright one in a dark one.
@@ -123,5 +124,21 @@ enum PersonColor {
     /// The neutral backgrounds and surfaces of `palette`: what shows behind a surface the theme doesn't fill.
     static func neutralSurfaces(of palette: Palette<SRGBColor>) -> [SRGBColor] {
         [palette.background, palette.groupedBackground, palette.surface, palette.secondarySurface, palette.fill]
+    }
+}
+
+/// A person's colours for one hue in one appearance: their quiet surface, and their colour on it, as ``PersonColor``
+/// works them out. An avatar's circle and its initials or symbol are drawn in them.
+struct PersonColors: Hashable, Sendable {
+    /// The person's quiet surface, such as an avatar's circle.
+    let background: SRGBColor
+    /// The person's colour on it, such as an avatar's initials.
+    let foreground: SRGBColor
+
+    /// The colours of `hue`, in whole degrees, in `appearance`, the foreground reading on the background at
+    /// `requirement`, the theme's text contrast there.
+    init(hue: Int, appearance: Appearance, reaching requirement: ContrastRequirement) {
+        background = PersonColor.surface(hue: hue, in: appearance)
+        foreground = PersonColor.color(hue: hue, on: [background], in: appearance, reaching: requirement)
     }
 }

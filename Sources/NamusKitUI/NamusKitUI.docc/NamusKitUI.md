@@ -176,7 +176,6 @@ ends with what it's made of and what uses it.
 - ``Spacing``
 - ``Motion``
 - ``HitArea``
-- ``AvatarSize``
 
 ### Atoms: styling modifiers
 
