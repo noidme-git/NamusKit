@@ -216,6 +216,33 @@ struct InviteModelTests {
         #expect(world.delivery.messages.count == 1)
     }
 
+    @Test("A contact's code scanned in person marks them verified, and asks nothing")
+    func verifyContactInPerson() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let invites = world.invites()
+        let url = try world.link(from: Cast.ada, name: "Ada")
+        try await invites.open(url.absoluteString, inPerson: true)
+
+        try await invites.sendRequest()
+
+        #expect(try await world.store.load(Cast.ada.id)?.isVerified == true)
+        #expect(invites.opened?.person.verification == .safetyNumber)
+        #expect(world.delivery.messages.isEmpty)
+    }
+
+    @Test("A contact's link opened from afar asks nothing and verifies nothing")
+    func contactFromAfar() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let invites = world.invites()
+        try await invites.open(world.link(from: Cast.ada, name: "Ada"))
+
+        try await invites.sendRequest()
+
+        #expect(try await world.store.load(Cast.ada.id)?.isVerified == false)
+        #expect(try await world.store.snapshot().requests.isEmpty)
+        #expect(world.delivery.messages.isEmpty)
+    }
+
     @Test("Asking with no invite open is refused")
     func sendRequestWithoutInvite() async {
         let invites = world.invites()

@@ -66,17 +66,28 @@ extension InviteModel {
     /// or as a contact.
     ///
     /// The request carries their invite, so their app may accept it at once; asked from a code scanned in person, the
-    /// contact it makes is verified.
+    /// contact it makes is verified. Someone who's a contact already isn't asked anything: a code of theirs scanned in
+    /// person marks them verified, as it would a new contact.
     ///
     /// - Throws: ``PeopleError/notFound`` if no invite is open; ``PeopleError/blocked`` if the person blocked them;
     ///   ``PeopleError/deliveryFailed`` if the request couldn't be handed over, when it's saved all the same;
-    ///   ``PeopleError/storageFailed`` if the store couldn't save.
+    ///   ``PeopleError/storageFailed`` if the store couldn't be read or save.
     public func sendRequest() async throws(PeopleError) {
         guard let opened else {
             log.warning("Couldn't \(public: PersonAction.sendRequest.rawValue) anyone: no invite is open")
             throw .notFound
         }
         let maker = opened.invite.publicIdentity.fingerprint
+        let existing: Contact?
+        do {
+            existing = try await contacts.load(maker)
+        } catch {
+            throw log.failure(of: .sendRequest, on: maker, error)
+        }
+        if let existing {
+            try await verify(existing, from: opened)
+            return
+        }
         let message: ContactMessage
         do {
             message = try await contacts.makeRequest(using: opened.invite, inPerson: opened.isInPerson)
@@ -86,6 +97,22 @@ extension InviteModel {
         log.info("Asked \(redacted: maker) with their invite, in person: \(opened.isInPerson)")
         await refreshOpened()
         try await handoff.deliver(message, after: .sendRequest)
+    }
+
+    /// Marks `contact`, whose invite is `opened`, verified if the person scanned it from their screen in person;
+    /// otherwise asks nothing, since they're a contact already.
+    private func verify(_ contact: Contact, from opened: OpenedInvite) async throws(PeopleError) {
+        guard opened.isInPerson, !contact.isVerified else {
+            log.debug("Asked nothing: \(redacted: contact.id) is a contact already")
+            return
+        }
+        do {
+            try await contacts.update(contact.id) { $0.isVerified = true }
+        } catch {
+            throw log.failure(of: .markVerified, on: contact.id, error)
+        }
+        log.info("Marked \(redacted: contact.id) verified, from their code scanned in person")
+        await refreshOpened()
     }
 
     /// Puts the opened invite away. Putting none away does nothing.

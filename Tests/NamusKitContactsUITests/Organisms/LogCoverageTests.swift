@@ -237,6 +237,11 @@ struct LogCoverageTests {
         _ = try? await invites.open(link.url)
         _ = try? await invites.sendRequest()
 
+        try await invites.open(world.link(from: Cast.ada, name: "Zebra").absoluteString, inPerson: true)
+        try await invites.sendRequest()
+        try await invites.open(world.link(from: Cast.ada, name: "Zebra"))
+        try await invites.sendRequest()
+
         await invites.startShowingCode()
         let code = try #require(invites.code.link?.invite)
         try await world.receiveRequest(from: Cast.eve, name: "Zebra", using: code)
@@ -252,6 +257,8 @@ struct LogCoverageTests {
         expectEntry(.warning, category, "Couldn't open an invite: ContactsError.notAnInviteLink")
         expectEntry(.warning, category, "it's the person's own")
         expectEntry(.warning, category, "Couldn't ask anyone: no invite is open")
+        expectEntry(.info, category, "Marked \(token(Cast.ada.id)) verified, from their code scanned in person")
+        expectEntry(.debug, category, "Asked nothing: \(token(Cast.ada.id)) is a contact already")
         expectEntry(.notice, category, "Started showing an invite code")
         expectEntry(.debug, category, "Showing the invite code \(world.redactor.redact(code.id))")
         expectEntry(.info, category, "A request came with the code \(world.redactor.redact(code.id))")

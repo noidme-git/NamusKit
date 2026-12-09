@@ -193,6 +193,14 @@ struct ContactProfileModelTests {
         await #expect(throws: PeopleError.notFound) { try await profile.remove() }
     }
 
+    @Test("Removing works before the profile reads anything, and refuses someone who isn't a contact")
+    func removeBeforeStart() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        try await world.profile(of: Cast.ada).remove()
+        #expect(try await world.store.load(Cast.ada.id) == nil)
+        await #expect(throws: PeopleError.notFound) { try await world.profile(of: Cast.eve).remove() }
+    }
+
     @Test("A store that can't save keeps the contact as it was")
     func unsaved() async throws {
         let profile = try await adasProfile()
