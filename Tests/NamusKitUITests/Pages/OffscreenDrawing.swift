@@ -75,6 +75,13 @@ struct Pixels {
         return (SRGBColor(red: bytes[index], green: bytes[index + 1], blue: bytes[index + 2]), bytes[index + 3])
     }
 
+    /// The rows, top first, with a pixel that is not fully transparent.
+    var visibleRows: [Int] {
+        (0..<height).filter { row in
+            (0..<width).contains { column in colour(column: column, row: row).alpha > 0 }
+        }
+    }
+
     /// Whether any pixel inside `frame` is not fully transparent.
     func isVisible(inside frame: PixelFrame) -> Bool {
         frame.rows.contains { row in

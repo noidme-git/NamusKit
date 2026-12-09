@@ -71,7 +71,7 @@ struct ChipToggle: View {
 
     var body: some View {
         Button {
-            Self.toggle(configuration.$isOn, events: ChipToggleEvents(log: log))
+            ToggleEvents(log: log, component: .chip).toggle(configuration.$isOn)
         } label: {
             ChipChrome(isSelected: configuration.isOn, isInteractive: true, systemImage: nil) {
                 configuration.label
@@ -82,35 +82,8 @@ struct ChipToggle: View {
         .accessibilityAddTraits(configuration.isOn ? [.isToggle, .isSelected] : .isToggle)
         .haptic(.selection, trigger: configuration.isOn)
         .onChange(of: configuration.isOn) { _, isOn in
-            ChipToggleEvents(log: log).changed(isOn: isOn)
+            ToggleEvents(log: log, component: .chip).changed(isOn: isOn)
         }
-    }
-
-    /// What a tap does: writes it to `events`, then turns `isOn` over.
-    static func toggle(_ isOn: Binding<Bool>, events: ChipToggleEvents) {
-        events.toggled(isOn: !isOn.wrappedValue)
-        isOn.wrappedValue.toggle()
-    }
-}
-
-/// What a chip toggle writes to the log, under "ui.chip": a tap, through ``ChipToggle/toggle(_:events:)``, and each
-/// change of its value.
-struct ChipToggleEvents {
-    private let log: Log
-
-    /// Events written to `log`, under the chip's category.
-    init(log: Log) {
-        self.log = log.component(.chip)
-    }
-
-    /// A person tapped the chip, turning it on or off.
-    func toggled(isOn: Bool) {
-        log.info("toggled isOn=\(isOn)")
-    }
-
-    /// The chip's value changed, by a person or by the app.
-    func changed(isOn: Bool) {
-        log.debug("changed isOn=\(isOn)")
     }
 }
 
