@@ -9,11 +9,12 @@ type. A ``Theme`` works out the rest: a palette for light and dark, at standard 
 text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A colour that already reads is kept
 exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
 from palettes drawn by hand instead, with
-``Theme/init(typography:surfaces:corners:borders:elevation:density:motion:haptics:palette:)``, and checks them with
-``Theme/contrastFailures()``.
+``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:opacities:motion:haptics:components:palette:)``,
+and checks the theme with ``Theme/verify()``.
 
 A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque
-surface at a height, a system material, or only an edge), corners, borders, elevation, density, motion and haptics.
+surface at a height, a system material, or only an edge), corners, borders, elevation, density, the sizes and
+opacities controls share, motion, haptics, and how each kind of component differs from the standard look.
 Six families ship, each made from a brand: ``Theme/glass``, the default, ``Theme/solid``, ``Theme/elevated``,
 ``Theme/outlined``, ``Theme/immersive`` and ``Theme/highContrast``. Views ask for a ``SurfaceRole`` with
 `surface(_:isSelected:isFocused:isInvalid:isInteractive:)`, never for a material, so every view follows the theme.
@@ -84,14 +85,14 @@ Toggle("Unread", isOn: $showsUnreadOnly).toggleStyle(.chip)
 EmptyState("No Messages", systemImage: "tray", description: Text("New messages appear here."))
 ```
 
-Put floating controls on the floating surface, which the glass family draws as Liquid Glass, and check your brand's
-palette in your own tests:
+Put floating controls on the floating surface, which the glass family draws as Liquid Glass, and check your theme in
+your own tests:
 
 ```swift
 Button("Done") { finish() }
     .buttonStyle(.floating(tint: .accent))
 
-#expect(Theme.glass(brand: brand).contrastFailures().isEmpty)
+#expect(Theme.glass(brand: brand).verify().isEmpty)
 ```
 
 ### Words
@@ -135,6 +136,7 @@ ends with what it's made of and what uses it.
 ### Essentials
 
 - <doc:Themes>
+- <doc:CustomisingOneComponent>
 - <doc:Logging>
 - <doc:Values>
 
@@ -160,10 +162,24 @@ ends with what it's made of and what uses it.
 - ``Theme/Borders``
 - ``Theme/BorderWidth``
 - ``Theme/Elevation``
+- ``SurfaceShadow``
 - ``Theme/Density``
+- ``Theme/Sizes``
+- ``Theme/ControlPadding``
+- ``Theme/Opacities``
 - ``Theme/MotionStyle``
 - ``Theme/Haptics``
 - ``Theme/HapticEvent``
+- ``Theme/Family``
+- ``Theme/Problem``
+
+### Atoms: component tokens
+
+- ``Theme/Components``
+- ``ChipTokens``
+- ``IconButtonTokens``
+- ``BubbleTokens``
+- ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
 

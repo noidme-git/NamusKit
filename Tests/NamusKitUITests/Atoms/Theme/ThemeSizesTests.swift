@@ -60,7 +60,7 @@ struct ThemeSizesTests {
         let resolved = ResolvedTheme(theme: theme, settings: .standard)
         #expect(resolved.sizes.controlPadding(.small) == Theme.ControlPadding(vertical: 0, horizontal: 30))
         #expect(resolved.sizes.controlSide(.mini) == 32)
-        #expect(resolved.sizes.ringDiameter(.large) == 0)
+        #expect(theme.sizes.ringDiameter(.large) == 0)
         #expect(ButtonMetrics(.regular, sizes: resolved.sizes).padding.horizontal == 30)
     }
 

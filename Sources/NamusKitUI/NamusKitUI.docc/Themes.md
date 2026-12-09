@@ -11,18 +11,25 @@ values you can mix:
 |---|---|
 | ``Theme/Surfaces`` | What each ``SurfaceRole`` is drawn with: Liquid Glass, an opaque surface at a height, a system material, or nothing but an edge |
 | ``Theme/Corners`` | Four corner radii, and whether controls are capsules |
-| ``Theme/Borders`` | The edge of each role at rest, of anything people act on, and of focused, invalid and selected surfaces, and how thick a ``Separator`` is |
-| ``Theme/Elevation`` | Whether raised surfaces show their height: shadows in light, lighter tones in dark |
+| ``Theme/Borders`` | The edge of each role at rest, of anything people act on, and of focused, invalid and selected surfaces, the tone of a focused one, and how thick a ``Separator`` is |
+| ``Theme/Elevation`` | Whether raised surfaces show their height: shadows in light (the kit's, or a ``SurfaceShadow`` of your own at each height), lighter tones in dark |
 | ``Theme/Density`` | How much space there is between things and inside controls, and how tall rows are |
+| ``Theme/Sizes`` | The sizes controls share by control size: the padding inside buttons and chips, the side of swatches and slider thumbs, a ring's diameter |
+| ``Theme/Opacities`` | How far a pressed control dims and settles, how far disabled content fades, and how faint a pulse gets |
 | ``Theme/MotionStyle`` | How changes move: reduced, calm, standard or expressive |
 | ``Theme/Haptics`` | How strongly events are answered with haptics |
+| ``Theme/Components`` | How one kind of component differs from the standard look: see <doc:CustomisingOneComponent> |
+
+Type is the brand's ``Typography``: the system font in a design, or a font family, and the weight of each ``TextRole``,
+which every view that draws words takes its weight from.
 
 Views never pick a material themselves. They ask for a role with `surface(_:isSelected:isFocused:isInvalid:isInteractive:)`,
 and the theme decides what that role looks like, so one view looks right in every theme.
 
 ### Choose a built-in theme
 
-Each family is made from your brand, so it keeps your colours and type:
+Each family is made from your brand, so it keeps your colours and type. ``Theme/Family`` lists them, for a theme
+picker or for tests that run over every family:
 
 ```swift
 let brand = Brand(accent: 0x6B4FD8, typography: Typography(design: .rounded))
@@ -81,8 +88,14 @@ let borders = Theme.Borders(interactive: .thin) { $0 == .field ? .thin : .none }
 let theme = Theme(brand: brand, surfaces: surfaces, borders: borders, elevation: .raised)
 ```
 
-A designer's own palettes go through ``Theme/init(typography:surfaces:corners:borders:elevation:density:motion:haptics:palette:)``.
-Check them in your tests with ``Theme/contrastFailures()``.
+A designer's own palettes go through
+``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:opacities:motion:haptics:components:palette:)``.
+Check every theme you make in your tests with ``Theme/verify()``, which measures the palette, every surface role and
+every component override in every appearance, and keeps glass off the content layer:
+
+```swift
+#expect(theme.verify().isEmpty)
+```
 
 ### What each surface role means
 
@@ -127,7 +140,8 @@ The kit's views apply the system's settings to the theme in one place, so every 
 - **Dynamic Type**: every font follows the text size; at accessibility sizes a compact density loosens, layouts
   that sit side by side stack, and short labels wrap rather than being cut.
 
-The system's own haptics setting always wins over ``Theme/Haptics``.
+The system's own haptics setting always wins over ``Theme/Haptics``. These rules also hold over every component
+override: see <doc:CustomisingOneComponent>.
 
 Draw your own views with the same values: read ``ResolvedTheme`` from the environment, whose motion, spacing, density
 and edges already follow these settings, rather than the theme as made.

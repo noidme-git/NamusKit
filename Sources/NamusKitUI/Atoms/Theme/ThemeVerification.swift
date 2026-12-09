@@ -36,7 +36,7 @@ extension Theme {
     ///
     /// It checks, in every appearance, increased contrast included:
     ///
-    /// - every pair of the palette's colours, as ``contrastFailures()`` does;
+    /// - every pair of the palette's colours, as ``Palette/contrastFailures(in:)`` does;
     /// - every ``SurfaceRole``, at rest, selected, focused, in each tone, and carrying a destructive or a disabled
     ///   control's label: what it carries reads on what it draws, at the theme's text contrast (a disabled label at
     ///   3:1);

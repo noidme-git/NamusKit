@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A foreground colour drawn on a background with less contrast than it needs.
 ///
-/// ``Palette/contrastFailures(in:)`` and ``Theme/contrastFailures()`` return these. Each names the two roles and the
+/// ``Palette/contrastFailures(in:)`` returns these, and ``Theme/verify()`` reports them as
+/// ``Theme/Problem/contrast(_:)``. Each names the two roles and the
 /// appearance, so a failing check reads like `secondaryText #8A8A8E on fill #E5E5EA is 2.93:1, needs 4.5:1 (light)`.
 public struct ContrastFailure: Sendable, Hashable, CustomStringConvertible {
     /// The foreground's role, such as `secondaryText` or `accent.onFill`.

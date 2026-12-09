@@ -88,14 +88,17 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 
 ## Themes
 
-NamusKitUI's `Theme` decides every visual choice: the palette from a `Brand`, type, the material of each surface
-role, corners, borders, elevation, density, motion and haptics. Six families ship, each made from a brand: `.glass`
+NamusKitUI's `Theme` decides every visual choice: the palette from a `Brand`, type and the weight of each text role,
+the material of each surface role, corners, borders, elevation, density, the sizes and opacities controls share,
+motion and haptics, and per-component overrides (`ChipTokens` and the like, as values, never closures, set on the
+theme or on one part of an app with `.componentTokens(_:_:)`). Six families ship, each made from a brand: `.glass`
 (the default: Liquid Glass on the floating layer, solid content), `.solid`, `.elevated`, `.outlined`, `.immersive`
 and `.highContrast`; an app mixes the same parts into its own theme. Views ask for a `SurfaceRole`
 (`.surface(.card)`), never a material, and take corners, spacing, edges and motion from the theme, so no widget
 hard-codes a radius, a colour or a space, and none calls Liquid Glass directly. The theme applies Increase Contrast,
-Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type once, for every view. Every
-component is checked in every family, light and dark.
+Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type once, for every view, after every
+override. Every component is checked in every family, light and dark, and `Theme.verify()` checks any theme an app
+makes.
 
 ## Rules every kit follows
 

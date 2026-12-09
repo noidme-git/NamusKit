@@ -340,11 +340,9 @@ public struct Theme: Sendable, Equatable {
         PersonColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
     }
 
-    /// The pairs that read with less contrast than they need, in every appearance.
-    ///
-    /// A theme generated from a brand has none; the check is here so an app's own tests can prove it, above all for
-    /// palettes made by hand.
-    public func contrastFailures() -> [ContrastFailure] {
+    /// The pairs of the palettes that read with less contrast than they need, in every appearance: the first of the
+    /// checks ``verify()`` makes, which is the one to call.
+    func contrastFailures() -> [ContrastFailure] {
         Appearance.allCases.flatMap { appearance in
             palette(for: appearance).contrastFailures(in: appearance)
         }
