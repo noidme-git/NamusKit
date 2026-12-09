@@ -172,10 +172,16 @@ NamusKitUI's accessibility is proven by tests, not claimed in its documentation:
 - **Every language.** The kit's words ship in English, Hindi, Tamil and Telugu. A word that holds a count has a form
   for one and a form for several in each, resolved from the built bundle for 1 and 5. The release gate
   (`Tools/release-gate/run.sh`, see CONTRIBUTING.md) fails while a word awaits a speaker's review.
-- **Every script, at every size.** The atoms and molecules that hold words or numbers are drawn in Devanagari, Tamil
-  and Telugu, and in those scripts' digits, at the default text size and AX5: what they draw stays in their frame,
-  and a title isn't cut short or drawn over another part. A brand font without those scripts falls back to the
-  system's.
+- **Every script.** The atoms and molecules that hold words or numbers are drawn in Devanagari, Tamil and Telugu, and
+  in those scripts' digits, at the default text size and AX5: what they draw stays in their frame, numbers are drawn
+  in the script's digits, text in a fixed frame (an avatar's initials, a step marker's number) isn't cut short to an
+  ellipsis, a row's and a banner's title keeps all its ink when it wraps in a narrow space, and no title draws over
+  another part. A badge's and a chip's words take one line at the default sizes, by design, so there they're proven
+  whole at their own width, and at accessibility sizes wrapped in a narrow space. A brand font without those scripts
+  falls back to the system's.
+- **The largest text size, on the Mac.** The suite runs with `swift test` on the Mac, where text doesn't grow with
+  Dynamic Type: there AX5 proves the layouts it switches to (stacking, line limits, wrapping), not text grown to AX5's
+  size. That takes a run on iOS, which this package's tests don't do yet.
 - **Settings.** Reduce Motion, Differentiate Without Color, Increase Contrast and Reduce Transparency change what a
   component draws in ways its tests check, and no state shows by colour alone.
 
