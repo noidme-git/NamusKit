@@ -26,5 +26,6 @@ struct DynamicTypeGrowthTests {
         #expect(RingGaugeMetrics.growth == .halfAgain)
         #expect(IconButtonMetrics.growth == .twice)
         #expect(IndicatorDotMetrics.growth == .twice)
+        #expect(StepMarkerMetrics.growth == .twice)
     }
 }

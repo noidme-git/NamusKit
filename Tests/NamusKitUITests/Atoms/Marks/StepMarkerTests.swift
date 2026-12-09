@@ -68,3 +68,13 @@ struct StepMarkerTests {
         }
     }
 }
+
+struct StepMarkerMetricsTests {
+    /// The marker grew without a cap at the accessibility text sizes, past the line it sits on.
+    @Test("A marker grows with the text, up to twice its size, and never shrinks", arguments: [
+        (0.8, 24), (1, 24), (1.5, 36), (2, 48), (3.5, 48), (.nan, 24)
+    ] as [(CGFloat, CGFloat)])
+    func growth(textScale: CGFloat, diameter: CGFloat) {
+        #expect(StepMarkerMetrics.diameter(textScale: textScale) == diameter)
+    }
+}
