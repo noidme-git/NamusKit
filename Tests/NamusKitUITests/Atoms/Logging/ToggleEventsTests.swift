@@ -8,24 +8,25 @@ import Testing
 struct ToggleEventsTests {
     @Test(
         "A tap writes the value it turns to, at info, under the toggle's category, then turns it over",
-        arguments: [LoggingComponent.chip, .symbolToggle], [false, true]
+        arguments: [ChipToggle.category, SymbolToggle.category], [false, true]
     )
-    func toggle(component: LoggingComponent, wasOn: Bool) {
+    func toggle(category: String, wasOn: Bool) {
         let sink = InMemoryLogSink()
         let value = ToggleValue(isOn: wasOn)
         let isOn = Binding(get: { value.isOn }, set: { value.isOn = $0 })
-        let events = ToggleEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug), component: component)
+        let events = ToggleEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug), category: category)
         events.toggle(isOn)
         #expect(value.isOn == !wasOn)
         #expect(sink.entries.map { "\($0.category) \($0.level) \($0.message)" } == [
-            "\(component.category) info toggled isOn=\(!wasOn)"
+            "\(category) info toggled isOn=\(!wasOn)"
         ])
     }
 
     @Test("Each change of a toggle's value is written at debug, under its category", arguments: [false, true])
     func changed(isOn: Bool) {
         let sink = InMemoryLogSink()
-        let events = ToggleEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug), component: .chip)
+        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let events = ToggleEvents(log: log, category: ChipToggle.category)
         events.changed(isOn: isOn)
         let written = sink.entries.map { "\($0.category) \($0.level) \($0.message)" }
         #expect(written == ["ui.chip debug changed isOn=\(isOn)"])

@@ -13,8 +13,8 @@ struct LogEnvironmentTests {
         let probe = LogProbe()
         render(LogProbeView(probe: probe).log(Log(category: "app", sink: sink, minimumLevel: .debug)))
         let log = try #require(probe.log)
-        log.component(.banner).debug("probe")
-        #expect(sink.entries.map(\.category) == ["ui.banner"])
+        log.component("ui.probe").debug("probe")
+        #expect(sink.entries.map(\.category) == ["ui.probe"])
         #expect(sink.entries.map(\.message) == ["probe"])
     }
 
@@ -24,10 +24,8 @@ struct LogEnvironmentTests {
         render(LogProbeView(probe: probe))
         let log = try #require(probe.log)
         let builder = MessageBuilder()
-        for component in LoggingComponent.allCases {
-            for level in LogLevel.allCases {
-                log.component(component).write(builder.message(), at: level)
-            }
+        for level in LogLevel.allCases {
+            log.component("ui.probe").write(builder.message(), at: level)
         }
         #expect(builder.count == 0)
     }
@@ -68,14 +66,6 @@ struct LogEnvironmentTests {
     @Test("The environment hands down no reference until .log(_:) sets one")
     func noReferenceByDefault() {
         #expect(EnvironmentValues().logReference == nil)
-    }
-
-    @Test("Each component writes under \"ui.\" and its name, in lower case", arguments: LoggingComponent.allCases)
-    func categories(component: LoggingComponent) {
-        let sink = InMemoryLogSink()
-        Log(category: "app", sink: sink, minimumLevel: .warning).component(component).error("probe")
-        #expect(sink.entries.map(\.category) == [component.category])
-        #expect(component.category.wholeMatch(of: #/ui\.[a-z]+(-[a-z]+)*/#) != nil)
     }
 
     private func render(_ view: some View) {

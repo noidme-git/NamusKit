@@ -19,6 +19,12 @@ import SwiftUI
 /// The app decides what is verified; the badge only shows it. Each tap to explain is written to the log at info,
 /// under "ui.verification-badge", with the kind: the kit's name for its own kinds, and only "custom" and the redacted
 /// identifier for the app's.
+///
+/// Don't use it for a state that isn't the result of a check, such as "Popular": that's a ``Badge``.
+///
+/// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, and a `Button` when it
+///   explains.
+/// - Used by: an app's profiles, reviews and sellers.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool
@@ -47,19 +53,25 @@ public struct VerificationBadge: View {
                 VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
             }
             .buttonStyle(MarkButtonStyle())
-            .accessibilityHint(Self.explainHint)
+            .viewAccessibility(Self.explainAccessibility)
         } else {
             VerificationBadgeMark(kind: kind, showsCaption: showsCaption)
         }
     }
 
+    /// What VoiceOver hears of a badge that explains: a button, by the kind's words, which it says shows what was
+    /// checked. Voice Control answers to the same words, which the badge shows when it has a caption.
+    static var explainAccessibility: ViewAccessibility {
+        ViewAccessibility(hint: explainHint)
+    }
+
     /// What VoiceOver says a badge that explains does when it's activated.
-    static var explainHint: Text {
-        Text(
+    static var explainHint: ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
             "Shows what was checked",
             bundle: #bundle,
             comment: "VoiceOver's hint on a verification badge people can tap: it explains what was verified, and how."
-        )
+        ))
     }
 
     /// What a tap does: writes it to `log`, then runs the app's explanation.
@@ -74,9 +86,12 @@ public struct VerificationBadge: View {
 struct VerificationBadgeEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.verification-badge"
+
     /// Events written to `log`, under the badge's category.
     init(log: Log) {
-        self.log = log.component(.verificationBadge)
+        self.log = log.component(Self.category)
     }
 
     /// A person tapped the badge to learn what was checked: the kit's name of its own kinds, and only the redacted
@@ -102,6 +117,12 @@ extension VerificationKind {
         case .purchase, .seller: "checkmark.seal.fill"
         case .custom(_, _, let systemImage): systemImage
         }
+    }
+
+    /// What VoiceOver hears of a badge's mark, its symbol and words: one element, read by the kind's words, whether or
+    /// not they show.
+    var badgeAccessibility: ViewAccessibility {
+        .reading(.given(badgeTitle))
     }
 
     /// The words a badge shows and VoiceOver reads: the kit's own for its kinds, and the app's for a custom kind.
@@ -158,12 +179,9 @@ private struct VerificationBadgeMark: View {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let layout = theme.stacksContent
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
-            : AnyLayout(HStackLayout(spacing: theme.spacing.xSmall))
+        let layout = theme.sideBySideLayout(spacing: theme.spacing.xSmall, stackedSpacing: theme.spacing.xxSmall)
         layout {
-            Image(systemName: kind.badgeSymbol)
-                .foregroundStyle(theme.palette.accent.text)
+            Icon(systemImage: kind.badgeSymbol, coloring: .accent)
             if showsCaption {
                 kind.badgeTitle
                     .textLook(TextLook(.footnote, weight: .medium, coloring: .secondary))
@@ -171,8 +189,7 @@ private struct VerificationBadgeMark: View {
             }
         }
         .font(theme.typography.font(.footnote).weight(.medium))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(kind.badgeTitle)
+        .viewAccessibility(kind.badgeAccessibility)
     }
 }
 

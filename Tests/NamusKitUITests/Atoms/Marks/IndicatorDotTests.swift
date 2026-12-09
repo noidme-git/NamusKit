@@ -57,3 +57,11 @@ struct IndicatorDotTests {
         #expect(IndicatorDotMetrics.ringWidth(Theme.highContrast.borders) == .thick)
     }
 }
+
+struct IndicatorDotAccessibilityTests {
+    @Test("VoiceOver skips it, since the view it marks says what it means")
+    func hidden() {
+        #expect(IndicatorDot.accessibility.isHidden)
+        #expect(!IndicatorDot.accessibility.isControl)
+    }
+}

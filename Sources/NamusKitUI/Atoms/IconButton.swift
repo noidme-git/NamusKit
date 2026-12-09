@@ -3,11 +3,11 @@ import SwiftUI
 
 /// A button showing only a symbol, with a name for VoiceOver and pointer tooltips.
 ///
-/// The name is required, so the button is never silent to VoiceOver. It's as tall as it's wide: a circle where the
-/// theme's controls are capsules, else a square with the theme's medium corners, as its buttons have. Its size follows
-/// `controlSize` and the theme's density, and grows with Dynamic Type; taps count over at least
-/// ``HitArea/minimumSize`` in each direction. Its styles use the words of SwiftUI's and the kit's button styles, and a
-/// destructive role draws any of them in danger, as those styles do.
+/// The name is required, so the button is never silent to VoiceOver, which reads it as a button, and Voice Control
+/// answers to it. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
+/// theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density, and grows with
+/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. Its styles use the words of
+/// SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those styles do.
 ///
 /// ```swift
 /// IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) { share() }
@@ -20,6 +20,12 @@ import SwiftUI
 ///
 /// Each tap is written to the log at info, under "ui.icon-button", with the button's style and role: never its name
 /// or its symbol, which the app chose.
+///
+/// Don't use it for an action that needs words to be understood, such as "Place order": give that a button with a
+/// title.
+///
+/// - Made of: a `Button` labelled by its name and symbol, in the style's surface or colours from the theme.
+/// - Used by: ``Banner``'s close button, and an app's toolbars, cards and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.
@@ -112,6 +118,24 @@ public struct IconButton: View {
         self.init(title: Text(title), systemImage: systemImage, style: style, role: role, action: action)
     }
 
+    /// Creates an icon button named by a `Text`, such as a formatted one or one from the kit's own strings.
+    ///
+    /// - Parameters:
+    ///   - title: The button's name, for VoiceOver and tooltips.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - style: How the button is drawn.
+    ///   - role: The button's role; a destructive role draws any style in danger.
+    ///   - action: What the button does.
+    public init(
+        _ title: Text,
+        systemImage: String,
+        style: Style = .borderless,
+        role: ButtonRole? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(title: title, systemImage: systemImage, style: style, role: role, action: action)
+    }
+
     private init(
         title: Text,
         systemImage: String,
@@ -141,7 +165,14 @@ public struct IconButton: View {
             .labelStyle(.iconOnly)
         }
         .buttonStyle(IconButtonChromeStyle(style: style))
+        .viewAccessibility(accessibility)
         .help(title)
+    }
+
+    /// What VoiceOver hears of the button: its name, as a button, the system's trait. Voice Control answers to the same
+    /// name, which pointer tooltips show, since the symbol has no words of its own.
+    var accessibility: ViewAccessibility {
+        ViewAccessibility(label: .words(.given(title)))
     }
 
     /// What a tap does: writes it to `log`, then runs the action.
@@ -155,9 +186,12 @@ public struct IconButton: View {
 struct IconButtonEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.icon-button"
+
     /// Events written to `log`, under the icon button's category.
     init(log: Log) {
-        self.log = log.component(.iconButton)
+        self.log = log.component(Self.category)
     }
 
     /// A person tapped the button.
@@ -208,9 +242,13 @@ enum IconButtonMetrics {
         growth.scaled(diameter, textScale: textScale)
     }
 
-    /// The symbol's size inside a button `diameter` wide.
+    /// The symbol's size as a share of the button's width: a little under half, so the symbol has room around it on
+    /// every surface, as the system's icon buttons do.
+    static let symbolScale: CGFloat = 0.45
+
+    /// The symbol's size inside a button `diameter` wide: ``symbolScale`` of it, in whole points.
     static func symbolSize(forDiameter diameter: CGFloat) -> CGFloat {
-        (diameter * 0.45).rounded()
+        (diameter * symbolScale).rounded()
     }
 }
 
@@ -239,7 +277,7 @@ private struct IconButtonChrome: View {
         )
         let shape = theme.corners.squareControl
         let symbol = configuration.label
-            .font(.system(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
+            .font(theme.typography.font(size: IconButtonMetrics.symbolSize(forDiameter: diameter), weight: .semibold))
             .frame(width: diameter, height: diameter)
         switch style.kind {
         case .floating(let backdrop, let tint):
@@ -253,7 +291,7 @@ private struct IconButtonChrome: View {
                     ),
                     in: shape
                 )
-                .minimumHitArea()
+                .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
         case .solid(let emphasis, let tone):
             let colors = ButtonColors.colors(
@@ -266,7 +304,7 @@ private struct IconButtonChrome: View {
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: shape)
                 .controlEdge(in: shape, isShown: emphasis != .borderless)
-                .minimumHitArea()
+                .viewAccessibility(ButtonChromeLook.labelAccessibility)
                 .pressResponse(isPressed: configuration.isPressed, settles: emphasis != .borderless)
         }
     }

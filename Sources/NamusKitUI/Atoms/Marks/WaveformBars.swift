@@ -21,6 +21,10 @@ import SwiftUI
 /// VoiceOver skips the bars: the player they sit in is the element, and says how long the clip is and where it's
 /// at. Don't use it as the only control for moving through a clip; the player scrubs. Nothing in it moves on its
 /// own, so Reduce Motion changes nothing, and it writes nothing to the log.
+///
+/// - Made of: bars on one canvas, in the accent's colour and the palette's colour for marks, sized by the theme's
+///   density and shaped by its corners.
+/// - Used by: an app's voice clip players and recorders.
 public struct WaveformBars: View {
     private let levels: [Double]
     private let progress: Double
@@ -78,11 +82,11 @@ public struct WaveformBars: View {
         .frame(height: metrics.height)
         .frame(maxWidth: .infinity)
         .flipsForRightToLeftLayoutDirection(true)
-        .accessibilityReading(Self.reading)
+        .viewAccessibility(Self.accessibility)
     }
 
     /// What VoiceOver reads: nothing, since the player the bars sit in is the element.
-    static let reading = AccessibilityReading.hidden
+    static let accessibility = ViewAccessibility.hidden
 }
 
 /// The colours of the bars, and whether the ones not yet played are outlines. From any palette: the view reads it

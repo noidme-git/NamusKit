@@ -65,7 +65,7 @@ struct TypingDotsTests {
     @Test("VoiceOver skips the dots: the view around them says who is typing")
     @MainActor
     func reading() {
-        #expect(TypingDots.reading == .hidden)
+        #expect(TypingDots.accessibility == .hidden)
     }
 
     /// Right to left was claimed, not drawn: the dots' turns must start at the leading edge in either direction.

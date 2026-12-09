@@ -19,6 +19,10 @@ extension View {
     /// mark text people need to read. It's faint text, not a material behind content, so Reduce Transparency leaves it
     /// as it is, and nothing in it moves. It only draws, and writes nothing to the log: the text is never logged.
     ///
+    /// - Made of: rows of the text in the theme's caption type, in the watermark's ink and edge, on a `Canvas` over
+    ///   the view.
+    /// - Used by: an app's photos and documents shown to one person.
+    ///
     /// - Parameter text: What to mark the view with, such as the viewer's member ID; nil for no mark.
     public func watermark(_ text: Text?) -> some View {
         modifier(WatermarkModifier(text: text))
@@ -62,7 +66,7 @@ private struct WatermarkModifier: ViewModifier {
                 }
             }
             .allowsHitTesting(false)
-            .accessibilityReading(WatermarkLayout.reading)
+            .viewAccessibility(WatermarkLayout.accessibility)
         }
     }
 }
@@ -102,7 +106,7 @@ enum WatermarkLayout {
     /// The blur of the dark edge around the light ink, in points.
     static let edgeRadius: CGFloat = 1
     /// What VoiceOver reads for the mark: nothing, so it never reads the text or gets in the way of the view.
-    static let reading = AccessibilityReading.hidden
+    static let accessibility = ViewAccessibility.hidden
 
     /// The centres of the copies of a mark `tile` wide and tall, `spacing` apart, around the middle of a view of
     /// `size`, far enough out that the rotated rows cover every corner.

@@ -20,8 +20,11 @@ import SwiftUI
 /// TimestampText(contact.lastSeen, style: .lastSeen)   // last seen today at 14:05
 /// ```
 ///
-/// Don't show a last-seen time the person chose to hide: the app decides whether to show one. The view only draws,
-/// and writes nothing to the log.
+/// Don't show a last-seen time the person chose to hide: the app decides whether to show one. Don't use it for a
+/// time still to come that counts down: that's ``CountdownText``. The view only draws, and writes nothing to the log.
+///
+/// - Made of: `Text` formatting the date, in a text role.
+/// - Used by: an app's rows, messages, orders and people.
 public struct TimestampText: View {
     /// How a timestamp is written.
     public enum Style: Sendable, Hashable, CaseIterable {
@@ -71,7 +74,7 @@ public struct TimestampText: View {
             )
             TimestampFormat.words(style, at: moment)
                 .text(in: locale)
-                .accessibilityReading(TimestampFormat.reading(style, at: moment))
+                .viewAccessibility(TimestampFormat.accessibility(style, at: moment))
         }
     }
 }
@@ -156,27 +159,28 @@ enum TimestampFormat {
     }
 
     /// What `style` writes at `moment`: one owner for every style's words, shown and, for a last-seen line, spoken.
-    static func words(_ style: TimestampText.Style, at moment: TimestampMoment) -> AccessibilityReading.Words {
+    static func words(_ style: TimestampText.Style, at moment: TimestampMoment) -> ViewAccessibility.Words {
         let (date, now, calendar, timeZone, locale) = (
             moment.date, moment.now, moment.calendar, moment.timeZone, moment.locale
         )
         switch (style, moment.day) {
         case (.relative, _):
-            return .relativeDate(now, relativeStyle(for: date, now: now, calendar: calendar).locale(locale))
+            return .formatted(now, format: relativeStyle(for: date, now: now, calendar: calendar).locale(locale))
         case (.date, _):
-            return .date(date, dateStyle(for: date, now: now, calendar: calendar, timeZone: timeZone).locale(locale))
+            let style = dateStyle(for: date, now: now, calendar: calendar, timeZone: timeZone)
+            return .formatted(date, format: style.locale(locale))
         case (.time, _), (.compact, .today):
-            return .date(date, timeStyle(calendar: calendar, timeZone: timeZone).locale(locale))
+            return .formatted(date, format: timeStyle(calendar: calendar, timeZone: timeZone).locale(locale))
         case (.compact, .yesterday), (.day, .yesterday):
             return .kit(yesterday(locale: locale))
         case (.compact, .thisWeek), (.day, .thisWeek):
-            return .date(date, weekdayStyle(calendar: calendar, timeZone: timeZone).locale(locale))
+            return .formatted(date, format: weekdayStyle(calendar: calendar, timeZone: timeZone).locale(locale))
         case (.compact, .earlier):
-            return .date(date, numericDateStyle(calendar: calendar, timeZone: timeZone).locale(locale))
+            return .formatted(date, format: numericDateStyle(calendar: calendar, timeZone: timeZone).locale(locale))
         case (.day, .today):
             return .kit(today(locale: locale))
         case (.day, .earlier):
-            return .date(date, longDateStyle(calendar: calendar, timeZone: timeZone).locale(locale))
+            return .formatted(date, format: longDateStyle(calendar: calendar, timeZone: timeZone).locale(locale))
         case (.lastSeen, _):
             return .kit(lastSeen(at: moment))
         }
@@ -184,20 +188,15 @@ enum TimestampFormat {
 
     /// What VoiceOver reads for `style` at `moment`: the full date and time; a day's date without the time; a
     /// last-seen line as it's written.
-    static func reading(_ style: TimestampText.Style, at moment: TimestampMoment) -> AccessibilityReading {
-        switch style {
+    static func accessibility(_ style: TimestampText.Style, at moment: TimestampMoment) -> ViewAccessibility {
+        let (date, calendar, timeZone) = (moment.date, moment.calendar, moment.timeZone)
+        return switch style {
         case .relative, .date, .time, .compact:
-            AccessibilityReading(label: .date(
-                moment.date,
-                spokenStyle(calendar: moment.calendar, timeZone: moment.timeZone)
-            ))
+            .reading(.formatted(date, format: spokenStyle(calendar: calendar, timeZone: timeZone)))
         case .day:
-            AccessibilityReading(label: .date(
-                moment.date,
-                spokenDayStyle(calendar: moment.calendar, timeZone: moment.timeZone)
-            ))
+            .reading(.formatted(date, format: spokenDayStyle(calendar: calendar, timeZone: timeZone)))
         case .lastSeen:
-            AccessibilityReading(label: words(style, at: moment))
+            .reading(words(style, at: moment))
         }
     }
 

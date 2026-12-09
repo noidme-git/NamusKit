@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The line a slider's thumb runs along, with the chosen part of it filled: from the start to a value, or between two
-/// values.
+/// A line with a part of it filled, from the start to a value or between two values: the track a slider's thumb runs
+/// along, a capacity gauge's bar, and the line a scale's marker sits on.
 ///
 /// It runs the width it's given. The whole track is the palette's neutral fill, and the filled part is the tone's text
 /// colour, which stands out at 3:1 or more on every surface; disabled, as `.disabled(true)` makes it, the filled part
@@ -10,13 +10,13 @@ import SwiftUI
 /// in right-to-left languages.
 ///
 /// ```swift
-/// SliderTrack(filled: 0...volume)
-/// SliderTrack(filled: lowerBound...upperBound)
+/// FilledTrack(filled: 0...volume)
+/// FilledTrack(filled: lowerBound...upperBound)
 /// ```
 ///
-/// It's a part of a slider, so VoiceOver skips it: the slider is the element VoiceOver reads and adjusts. It writes
-/// nothing to the log.
-public struct SliderTrack: View {
+/// It's a part, kept inside the kit until an app needs to build its own slider or meter: the view around it is the
+/// element VoiceOver reads, so VoiceOver skips it, and it writes nothing to the log.
+struct FilledTrack: View {
     private let filled: ClosedRange<Double>
     private let tone: Tone
 
@@ -26,7 +26,7 @@ public struct SliderTrack: View {
     ///   - filled: The part that's filled, as shares of the track from 0 (its leading end) to 1 (its trailing end).
     ///     Shares outside that range are kept to it.
     ///   - tone: The colour of the filled part: the accent by default.
-    public init(filled: ClosedRange<Double>, tone: Tone = .accent) {
+    init(filled: ClosedRange<Double>, tone: Tone = .accent) {
         self.filled = filled
         self.tone = tone
     }
@@ -35,11 +35,10 @@ public struct SliderTrack: View {
     @Environment(\.isEnabled) private var isEnabled
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
-    /// The track.
-    public var body: some View {
-        let thickness = SliderMetrics.growth.scaled(SliderMetrics.trackThickness, textScale: textScale / 100)
+    var body: some View {
+        let thickness = TrackLook.growth.scaled(TrackLook.thickness, textScale: textScale / 100)
         let shape = theme.corners.smallControl
-        let span = SliderTrackLook.span(filled)
+        let span = TrackLook.span(filled)
         shape
             .fill(theme.palette.fill)
             .frame(maxWidth: .infinity)
@@ -47,27 +46,35 @@ public struct SliderTrack: View {
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     shape
-                        .fill(SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
+                        .fill(TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette))
                         .frame(width: proxy.size.width * (span.upperBound - span.lowerBound))
                         .padding(.leading, proxy.size.width * span.lowerBound)
                 }
             }
-            .accessibilityHidden(true)
+            .viewAccessibility(TrackLook.accessibility)
     }
 }
 
-/// What a track fills, and in which colour, from any palette: the view reads it from a `Palette<Color>`, and the tests
-/// check it on a `Palette<SRGBColor>`.
-enum SliderTrackLook {
+/// A track's thickness, what it fills, in which colour, and what VoiceOver hears of it, from any palette: the view
+/// reads it from a `Palette<Color>`, and the tests check it on a `Palette<SRGBColor>`. A ring gauge fills its ring the
+/// same way.
+enum TrackLook {
+    /// What VoiceOver hears of a track: nothing, since the slider or gauge around it is the element it reads.
+    static let accessibility = ViewAccessibility.hidden
+    /// The track's thickness at the default text size: a line's weight, the same at every density.
+    static let thickness: CGFloat = 4
+    /// How far the track thickens with Dynamic Type: with the text, up to half as thick again.
+    static let growth = DynamicTypeGrowth.halfAgain
+
     /// `filled` kept within the whole track, 0 to 1.
     static func span(_ filled: ClosedRange<Double>) -> ClosedRange<Double> {
         let lower = share(filled.lowerBound)
         return lower...max(lower, share(filled.upperBound))
     }
 
-    /// `value` as a share of the track: its `shownFraction`, so kept within 0 to 1, and a value that isn't a number
-    /// counts as 0. (A range can't hold one in a debug build, but `ClosedRange(uncheckedBounds:)` makes one in a
-    /// release build.)
+    /// `value` as a share of the track, its `shownFraction`: kept within 0 to 1, so an infinite value fills the track
+    /// or leaves it empty, and 0 for a value that isn't a number. (A range can't hold one in a debug build, but
+    /// `ClosedRange(uncheckedBounds:)` makes one in a release build.)
     static func share(_ value: Double) -> Double {
         value.shownFraction ?? 0
     }
@@ -78,12 +85,12 @@ enum SliderTrackLook {
     }
 }
 
-#Preview("Slider track") {
+#Preview("Filled track") {
     ThemesPreview {
         VStack(spacing: 16) {
-            SliderTrack(filled: 0...0.4)
-            SliderTrack(filled: 0.2...0.7, tone: .success)
-            SliderTrack(filled: 0...0.6).disabled(true)
+            FilledTrack(filled: 0...0.4)
+            FilledTrack(filled: 0.2...0.7, tone: .success)
+            FilledTrack(filled: 0...0.6).disabled(true)
         }
         .frame(width: 160)
     }

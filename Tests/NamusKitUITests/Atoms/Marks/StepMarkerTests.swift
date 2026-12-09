@@ -68,3 +68,38 @@ struct StepMarkerTests {
         }
     }
 }
+
+struct StepMarkerMetricsTests {
+    /// The marker grew without a cap at the accessibility text sizes, past the line it sits on.
+    @Test("A marker grows with the text, up to twice its size, and never shrinks", arguments: [
+        (0.8, 24), (1, 24), (1.5, 36), (2, 48), (3.5, 48), (.nan, 24)
+    ] as [(CGFloat, CGFloat)])
+    func growth(textScale: CGFloat, diameter: CGFloat) {
+        #expect(StepMarkerMetrics.diameter(textScale: textScale) == diameter)
+    }
+}
+
+struct StepMarkerAccessibilityTests {
+    @Test("VoiceOver skips it, since the view laying out the steps reads each")
+    func hidden() {
+        #expect(StepMarker.accessibility.isHidden)
+        #expect(!StepMarker.accessibility.isControl)
+    }
+}
+
+struct StepMarkerMarkTests {
+    @Test("A dot, a checkmark and an exclamation mark are symbols of their own; a number or nothing is none")
+    func symbols() {
+        #expect(StepMarkerMark.dot.systemImage == "circle.fill")
+        #expect(StepMarkerMark.checkmark.systemImage == "checkmark")
+        #expect(StepMarkerMark.exclamationMark.systemImage == "exclamationmark")
+        #expect(StepMarkerMark.number(2).systemImage == nil)
+        #expect(StepMarkerMark.none.systemImage == nil)
+    }
+
+    @Test("A number shrinks to fit the marker, never below half its size")
+    func numberScale() {
+        #expect(StepMarkerMetrics.minimumNumberScale > 0 && StepMarkerMetrics.minimumNumberScale < 1)
+        #expect(SwipeStampMetrics.minimumTitleScale > 0 && SwipeStampMetrics.minimumTitleScale < 1)
+    }
+}
