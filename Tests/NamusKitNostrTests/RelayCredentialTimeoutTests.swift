@@ -148,6 +148,36 @@ struct RelayCredentialTimeoutTests {
         #expect(await updates.next() == nil)
     }
 
+    @Test func aChallengeAtConnectWithNoVerdictLetsTheSubscriptionsGoOutOnceTheCredentialTimeoutPasses() async throws {
+        let harness = RelayHarness(
+            credentials: [alice],
+            configuration: Relay.Configuration(
+                connection: WebSocketConnection.Configuration(pingInterval: nil),
+                challengeTimeout: .seconds(2)
+            )
+        )
+        let subscription = try await harness.relay.subscribe(to: [Filter()], id: "all")
+        await harness.relay.start()
+        let socket = try await harness.server.nextSocket()
+        socket.deliver(.challenge("challenge-1"))
+        socket.accept()
+        _ = try await readChallengeResponse(on: socket, challenge: "challenge-1", key: alice)
+
+        // The relay never gives its verdict, and what else it sends meanwhile doesn't make the client wait longer.
+        await waitUntil { harness.clock.pendingWaits.contains(.seconds(10)) }
+        harness.clock.advance(by: .seconds(5))
+        socket.deliver(.notice("still here"))
+        harness.clock.advance(by: .seconds(5))
+
+        // The socket opens without the key, rather than failing the attempt.
+        #expect(try await socket.nextClientMessage() == .request(subscriptionID: "all", filters: [Filter()]))
+        await harness.relay.waitUntil { $0 == .open }
+        #expect(harness.relay.session.withState { $0.credentialPhase } == .settled(accepted: []))
+        var notices = harness.relay.notices.makeAsyncIterator()
+        #expect(await notices.next() == "still here")
+        withExtendedLifetime(subscription) {}
+    }
+
     @Test func aRefusalReadWhileANewSocketIsSetUpGoesAgainOnceThatSocketAcceptsAKey() async throws {
         let network = ScriptedNetworkMonitor(path: NetworkPath(interface: .wifi))
         let harness = RelayHarness(

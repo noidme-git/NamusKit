@@ -95,12 +95,20 @@ public actor Relay {
             try await clock.sleep(for: duration)
         }
         self.sleep = sleep
+        let start = clock.now
+        let elapsed: @Sendable () -> Duration = { start.duration(to: clock.now) }
         var log = log
         log.category = "nostr"
         self.log = log
         let session = RelaySession()
         session.withState { $0.credentials = credentials }
         self.session = session
+        var connectionConfiguration = configuration.connection
+        if configuration.challengeTimeout > .zero {
+            // A new socket's setup may wait for the challenge, then for the verdicts: the attempt allows for both.
+            connectionConfiguration.authenticationTimeout += configuration.challengeTimeout
+                + configuration.credentialTimeout
+        }
         connection = WebSocketConnection(
             request: URLRequest(url: url),
             connector: connector,
@@ -110,10 +118,11 @@ public actor Relay {
                 challengeTimeout: configuration.challengeTimeout,
                 verdictTimeout: configuration.credentialTimeout,
                 sleep: sleep,
+                elapsed: elapsed,
                 now: now
             ),
             networkMonitor: networkMonitor,
-            configuration: configuration.connection,
+            configuration: connectionConfiguration,
             clock: clock,
             log: log
         )
