@@ -8,9 +8,9 @@ struct SeparatorTests {
         #expect(Separator.thickness(in: Theme.glass.borders, displayScale: displayScale) == points)
     }
 
+    /// A pixel in the standard families; a point in the high-contrast family and with Increase Contrast.
     @Test(
-        "The theme decides the line's thickness: a pixel, or a point in the high-contrast family and with Increase "
-            + "Contrast",
+        "The theme decides the line's thickness, in every family and appearance",
         arguments: ThemeFamily.allCases, Appearance.allCases
     )
     func themedThickness(family: ThemeFamily, appearance: Appearance) {
