@@ -104,9 +104,9 @@ struct DifferentiateWithoutColorTests {
 
     @Test(
         "With the setting on, a selected surface is outlined in its tone, and one whose tint marks a state in its tint",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func outlines(family: ThemeFamily) {
+    func outlines(family: Theme.Family) {
         let settings = AccessibilityPreferences(differentiatesWithoutColor: true)
         let palette = family.theme.palette(for: .dark)
         let toned = SurfaceRequest(role: .chip, tint: .warning, tintMarksState: true)
@@ -125,9 +125,9 @@ struct DifferentiateWithoutColorTests {
     /// the setting, Increase Contrast included.
     @Test(
         "Without the setting, a surface whose tint marks a state isn't outlined in it",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func noOutlineWithoutTheSetting(family: ThemeFamily) {
+    func noOutlineWithoutTheSetting(family: Theme.Family) {
         for settings in [AccessibilityPreferences.standard, AccessibilityPreferences(contrast: .increased)] {
             #expect(!family.theme.borders.resolved(for: settings).outlinesTintedStates, "\(family)")
         }

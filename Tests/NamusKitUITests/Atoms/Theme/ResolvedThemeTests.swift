@@ -8,8 +8,8 @@ struct ResolvedThemeTests {
         ResolvedTheme(theme: theme, settings: settings)
     }
 
-    @Test("With no setting on, the resolved theme is the theme as made", arguments: ThemeFamily.allCases)
-    func defaults(family: ThemeFamily) {
+    @Test("With no setting on, the resolved theme is the theme as made", arguments: Theme.Family.allCases)
+    func defaults(family: Theme.Family) {
         let theme = family.theme
         let resolved = Self.resolved(theme, .standard)
         #expect(resolved.borders == theme.borders)
@@ -24,9 +24,9 @@ struct ResolvedThemeTests {
 
     @Test(
         "Increase Contrast gives everything people act on an edge, and outlines selection",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func increaseContrast(family: ThemeFamily) {
+    func increaseContrast(family: Theme.Family) {
         let borders = Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased)).borders
         #expect(borders.interactive >= .thin)
         #expect(borders.outlinesSelection)
@@ -38,9 +38,9 @@ struct ResolvedThemeTests {
 
     @Test(
         "Text reads at AAA with Increase Contrast, or where the theme's palettes are made for it; else at AA",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func textContrast(family: ThemeFamily) {
+    func textContrast(family: Theme.Family) {
         let standard = Self.resolved(family.theme, .standard).textContrast
         #expect(standard == (family == .highContrast ? .enhancedText : .text))
         let increased = Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased))
@@ -75,9 +75,9 @@ struct ResolvedThemeTests {
 
     @Test(
         "Reduce Transparency turns glass and system materials solid, in every family",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func reduceTransparency(family: ThemeFamily) {
+    func reduceTransparency(family: Theme.Family) {
         var theme = family.theme
         theme.surfaces[.sheet] = .systemMaterial(.thin)
         let settings = AccessibilityPreferences(reducesTransparency: true)
@@ -105,8 +105,8 @@ struct ResolvedThemeTests {
         #expect(look.foreground == .palette(palette[tone].onFill))
     }
 
-    @Test("Reduce Motion reduces every family's motion", arguments: ThemeFamily.allCases)
-    func reduceMotion(family: ThemeFamily) {
+    @Test("Reduce Motion reduces every family's motion", arguments: Theme.Family.allCases)
+    func reduceMotion(family: Theme.Family) {
         let resolved = Self.resolved(family.theme, AccessibilityPreferences(reducesMotion: true))
         #expect(resolved.motion == .reduced)
         #expect(resolved.motion.fadesTransitions)
@@ -115,9 +115,9 @@ struct ResolvedThemeTests {
 
     @Test(
         "Differentiate Without Color outlines selection, so it shows by more than colour",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func differentiateWithoutColor(family: ThemeFamily) {
+    func differentiateWithoutColor(family: Theme.Family) {
         let settings = AccessibilityPreferences(differentiatesWithoutColor: true)
         #expect(Self.resolved(family.theme, settings).borders.outlinesSelection)
         let request = SurfaceRequest(role: .chip, isSelected: true)

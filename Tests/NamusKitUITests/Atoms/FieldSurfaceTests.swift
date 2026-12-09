@@ -52,8 +52,8 @@ struct FieldSurfaceTests {
         }
     }
 
-    @Test("Every built-in theme marks a field's edge at rest, so people can find it", arguments: ThemeFamily.allCases)
-    func everyThemeHasAFieldEdge(family: ThemeFamily) {
+    @Test("Every built-in theme marks a field's edge at rest, so people can find it", arguments: Theme.Family.allCases)
+    func everyThemeHasAFieldEdge(family: Theme.Family) {
         let request = SurfaceRequest(role: .field, isInteractive: true)
         let edge = SurfaceLook(request, in: family.theme, appearance: .light).edge
         #expect((edge?.width ?? Theme.BorderWidth.none) >= .thin)

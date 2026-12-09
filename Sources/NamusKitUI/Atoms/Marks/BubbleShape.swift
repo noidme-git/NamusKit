@@ -5,12 +5,12 @@ import SwiftUI
 ///
 /// Use it as the shape of a bubble's surface, so the theme decides its colour and edge, and pad the content by
 /// ``tailWidth`` on the author's side. The shape keeps that room on every item of a run, whether it draws the tail or
-/// not, so the bubbles of a run line up; a theme without tails keeps none.
+/// not, so the bubbles of a run line up; where bubbles have no tails (``BubbleTokens/drawsTail``) it keeps none.
 ///
 /// ```swift
 /// @Environment(\.resolvedTheme) private var theme
 ///
-/// let shape = BubbleShape(side: .trailing, run: .first, corners: theme.corners)
+/// let shape = BubbleShape(side: .trailing, run: .first, in: theme)
 /// Text(message.text)
 ///     .padding(theme.spacing.medium)
 ///     .padding(.trailing, shape.tailWidth)
@@ -18,14 +18,15 @@ import SwiftUI
 /// ```
 ///
 /// - States: the author's side, leading or trailing, which mirrors in right-to-left layouts with the rest of the
-///   screen; the item's ``RunPosition``; and whether the theme's corners draw tails.
+///   screen; the item's ``RunPosition``; and whether bubbles draw tails where it's drawn, as the theme's and the
+///   app's ``BubbleTokens`` say.
 /// - Corners: the theme's medium radius, and its small one where the bubble meets the next item of its run.
 ///
 /// Don't draw a bubble's fill or edge yourself: give the shape to `surface(_:in:)` with ``SurfaceRole/outgoingBubble``
 /// or ``SurfaceRole/incomingBubble``. A shape has nothing for VoiceOver: the bubble it outlines is the element. It
 /// only draws, and writes nothing to the log.
 ///
-/// - Made of: a path with the theme's medium and small corner radii, and a tail where the theme draws tails.
+/// - Made of: a path with the theme's medium and small corner radii, and a tail where bubbles have tails.
 /// - Used by: an app's message and typing bubbles, as the shape it gives `surface(_:in:)`.
 public struct BubbleShape: InsettableShape {
     /// The side the author's tail points at: trailing for the person using the app, leading for everyone else.
@@ -37,27 +38,39 @@ public struct BubbleShape: InsettableShape {
     /// The radius of the corners on the author's side where the bubble meets another item of its run: the theme's
     /// small radius.
     let joinedRadius: CGFloat
-    /// The room kept for the tail on the author's side, on every item: pad the content by it there. Zero where the
-    /// theme draws no tails.
+    /// The room kept for the tail on the author's side, on every item: pad the content by it there. Zero where
+    /// bubbles have no tails.
     public let tailWidth: CGFloat
 
     private var inset: CGFloat = 0
 
-    /// A bubble on `side`, at `run`'s position in its run, with the theme's `corners`.
+    /// A bubble on `side`, at `run`'s position in its run, in `theme` where it's drawn: its corners, and whether
+    /// bubbles have tails there.
     ///
     /// - Parameters:
     ///   - side: The author's side: trailing for the person using the app, leading for everyone else.
     ///   - run: Where the item sits in its run of items from one author.
-    ///   - corners: The theme's corners: their medium and small radii, and whether bubbles have tails.
-    public init(side: HorizontalEdge, run: RunPosition, corners: Theme.Corners) {
+    ///   - theme: The theme where the bubble is drawn, `\.resolvedTheme`: its medium and small radii, and its
+    ///     bubble tokens, with the app's overrides there.
+    public init(side: HorizontalEdge, run: RunPosition, in theme: ResolvedTheme) {
+        self.init(
+            side: side,
+            run: run,
+            corners: theme.corners,
+            drawsTail: theme.components.bubble.drawsTail ?? true
+        )
+    }
+
+    /// A bubble on `side`, at `run`'s position in its run, with `corners`' radii, and a tail if `drawsTail`.
+    init(side: HorizontalEdge, run: RunPosition, corners: Theme.Corners, drawsTail: Bool) {
         self.side = side
         self.run = run
         radius = corners.medium
         joinedRadius = min(corners.small, corners.medium)
-        tailWidth = corners.drawsBubbleTails ? BubbleMetrics.tailWidth : 0
+        tailWidth = drawsTail ? BubbleMetrics.tailWidth : 0
     }
 
-    /// Whether this item draws the tail: the first item of its run, alone or not, where the theme has tails.
+    /// Whether this item draws the tail: the first item of its run, alone or not, where bubbles have tails.
     public var drawsTail: Bool {
         tailWidth > 0 && !run.continuesPrevious
     }
@@ -128,8 +141,8 @@ public struct BubbleShape: InsettableShape {
     }
 }
 
-/// The size of a bubble's tail: component tokens, the same in every theme, since the tail's size isn't a choice a
-/// theme makes; whether there's a tail at all is (``Theme/Corners/drawsBubbleTails``).
+/// The size of a bubble's tail: the same in every theme, since the tail's size isn't a choice a theme makes; whether
+/// there's a tail at all is (``BubbleTokens/drawsTail``).
 enum BubbleMetrics {
     /// How far the tail reaches past the bubble's body, and so the room every bubble keeps for it, in points.
     static let tailWidth: CGFloat = 7
@@ -163,9 +176,7 @@ private struct BubbleShapePreview: View {
     }
 
     private func bubble(side: HorizontalEdge, run: RunPosition, role: SurfaceRole, tails: Bool = true) -> some View {
-        var corners = theme.corners
-        corners.drawsBubbleTails = tails
-        let shape = BubbleShape(side: side, run: run, corners: corners)
+        let shape = BubbleShape(side: side, run: run, corners: theme.corners, drawsTail: tails)
         return Text(verbatim: "\(run)")
             .padding(theme.spacing.small)
             .padding(side == .leading ? .leading : .trailing, shape.tailWidth)

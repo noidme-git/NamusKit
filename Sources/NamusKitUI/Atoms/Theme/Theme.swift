@@ -2,15 +2,20 @@ import SwiftUI
 import Synchronization
 
 /// A complete design system: a palette for every appearance, type, and every other visual choice the kit's views
-/// make: the material of each kind of surface, corners, borders, elevation, density, motion and haptics.
+/// make: the material of each kind of surface, corners, borders, elevation, density, the sizes controls share, how
+/// controls fade and settle, motion, haptics, and how each kind of component differs from the standard look.
 ///
-/// Pick one of the built-in families, each made from your ``Brand``, or make your own from the same parts:
+/// Pick one of the built-in families (``Family``), each made from your ``Brand``, or make your own from the same
+/// parts:
 ///
 /// ```swift
 /// let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8))       // Liquid Glass on the floating layer
 /// let flat = Theme.solid(brand: brand)                           // opaque everywhere, sharp corners
 /// let own = Theme(brand: brand, surfaces: .outlined, density: .compact)
 /// ```
+///
+/// A part you leave out is the glass family's: `own` above has glass's corners, borders, motion and the rest. Check a
+/// theme of your own with ``verify(overrides:)`` in your tests; every built-in family passes it.
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below draw with it as ``ResolvedTheme``, with the accessibility settings where they're drawn applied:
@@ -56,9 +61,8 @@ public struct Theme: Sendable, Equatable {
         let raisedSurfaces: AppearanceValues<[SRGBColor]>
         let raisedSurface: [Color]
         let textContrast: ContrastRequirement
-        /// Each hue's avatar colours in every appearance, worked out the first time an avatar asks for them, then
-        /// kept.
-        let avatarColors = Mutex<[Int: AppearanceValues<AvatarColors>]>([:])
+        /// Each hue's person colours in every appearance, worked out the first time a view asks for them, then kept.
+        let personColors = Mutex<[Int: AppearanceValues<PersonColors>]>([:])
 
         init(typography: Typography, palettes: AppearanceValues<Palette<SRGBColor>>) {
             self.typography = typography
@@ -74,12 +78,12 @@ public struct Theme: Sendable, Equatable {
                 Color(AdaptiveColor(values: AppearanceValues { clearGlassTints[$0][tone] }))
             }
             let raisedSurfaces = AppearanceValues { appearance in
-                Elevation.levels.map { level in
+                Elevation.heights.map { level in
                     Storage.raisedSurface(level: level, in: palettes[appearance], appearance: appearance)
                 }
             }
             self.raisedSurfaces = raisedSurfaces
-            raisedSurface = Elevation.levels.map { level in
+            raisedSurface = Elevation.heights.map { level in
                 Color(AdaptiveColor(values: AppearanceValues { raisedSurfaces[$0][level] }))
             }
         }
@@ -116,10 +120,16 @@ public struct Theme: Sendable, Equatable {
     public var elevation: Elevation
     /// How closely things are packed.
     public var density: Density
+    /// The sizes controls share, at the regular density: ``density`` scales them where they're drawn.
+    public var sizes: Sizes
+    /// How far controls fade and settle to show their state.
+    public var opacities: Opacities
     /// How things move.
     public var motion: MotionStyle
     /// How strongly events are answered with haptics.
     public var haptics: Haptics
+    /// How each kind of component looks where it differs from the theme's standard look: none by default.
+    public var components: Components
 
     /// Creates a theme from `brand`, generating its palettes, with the parts you choose. Every part defaults to the
     /// glass family's, today's look.
@@ -131,8 +141,11 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - sizes: The sizes controls share, at the regular density.
+    ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
+    ///   - components: How each kind of component looks where it differs from the theme's standard look.
     public init(
         brand: Brand = .standard,
         surfaces: Surfaces = .glass,
@@ -140,8 +153,11 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        sizes: Sizes = .standard,
+        opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
-        haptics: Haptics = .standard
+        haptics: Haptics = .standard,
+        components: Components = Components()
     ) {
         self.init(
             storage: Storage(
@@ -153,8 +169,11 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            sizes: sizes,
+            opacities: opacities,
             motion: motion,
-            haptics: haptics
+            haptics: haptics,
+            components: components
         )
     }
 
@@ -171,8 +190,10 @@ public struct Theme: Sendable, Equatable {
     ///     palette.groupedBackground = appearance.colorScheme == .dark ? 0x121214 : 0xF4F2EE
     ///     return palette
     /// }
-    /// #expect(theme.contrastFailures().isEmpty)
+    /// #expect(theme.verify().isEmpty)
     /// ```
+    ///
+    /// Every part left out is the glass family's.
     ///
     /// - Parameters:
     ///   - typography: The theme's type. The system font by default.
@@ -181,8 +202,11 @@ public struct Theme: Sendable, Equatable {
     ///   - borders: The edges around surfaces and controls.
     ///   - elevation: How raised surfaces show their height.
     ///   - density: How closely things are packed.
+    ///   - sizes: The sizes controls share, at the regular density.
+    ///   - opacities: How far controls fade and settle to show their state.
     ///   - motion: How things move.
     ///   - haptics: How strongly events are answered with haptics.
+    ///   - components: How each kind of component looks where it differs from the theme's standard look.
     ///   - palette: The palette of an appearance. It's called once for each of the four.
     public init(
         typography: Typography = .standard,
@@ -191,8 +215,11 @@ public struct Theme: Sendable, Equatable {
         borders: Borders = .standard,
         elevation: Elevation = .flat,
         density: Density = .regular,
+        sizes: Sizes = .standard,
+        opacities: Opacities = .standard,
         motion: MotionStyle = .standard,
         haptics: Haptics = .standard,
+        components: Components = Components(),
         palette: (Appearance) -> Palette<SRGBColor>
     ) {
         self.init(
@@ -202,8 +229,11 @@ public struct Theme: Sendable, Equatable {
             borders: borders,
             elevation: elevation,
             density: density,
+            sizes: sizes,
+            opacities: opacities,
             motion: motion,
-            haptics: haptics
+            haptics: haptics,
+            components: components
         )
     }
 
@@ -214,8 +244,11 @@ public struct Theme: Sendable, Equatable {
         borders: Borders,
         elevation: Elevation,
         density: Density,
+        sizes: Sizes,
+        opacities: Opacities,
         motion: MotionStyle,
-        haptics: Haptics
+        haptics: Haptics,
+        components: Components
     ) {
         self.storage = storage
         self.surfaces = surfaces
@@ -223,8 +256,11 @@ public struct Theme: Sendable, Equatable {
         self.borders = borders
         self.elevation = elevation
         self.density = density
+        self.sizes = sizes
+        self.opacities = opacities
         self.motion = motion
         self.haptics = haptics
+        self.components = components
     }
 
     /// The colours to draw with. Each follows the appearance it is drawn in.
@@ -286,29 +322,27 @@ public struct Theme: Sendable, Equatable {
         appearance.isIncreasedContrast ? .enhancedText : textContrast
     }
 
-    /// An avatar's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the initials reading at
-    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so an
-    /// avatar's `body` only looks them up.
-    func avatarColors(hue: Int) -> AppearanceValues<AvatarColors> {
+    /// A person's colours for `hue`, in whole degrees from 0 to 359, in every appearance, the foreground reading at
+    /// the theme's text contrast: worked out the first time they're asked for in this theme, then kept, so a view's
+    /// `body`, such as an avatar's, only looks them up.
+    func personColors(hue: Int) -> AppearanceValues<PersonColors> {
         let hue = (hue % 360 + 360) % 360
-        if let kept = storage.avatarColors.withLock({ $0[hue] }) {
+        if let kept = storage.personColors.withLock({ $0[hue] }) {
             return kept
         }
-        let made = AppearanceValues { avatarColors(hue: hue, in: $0) }
-        storage.avatarColors.withLock { $0[hue] = made }
+        let made = AppearanceValues { personColors(hue: hue, in: $0) }
+        storage.personColors.withLock { $0[hue] = made }
         return made
     }
 
-    /// An avatar's colours for `hue` in one appearance.
-    func avatarColors(hue: Int, in appearance: Appearance) -> AvatarColors {
-        AvatarColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
+    /// A person's colours for `hue` in one appearance.
+    func personColors(hue: Int, in appearance: Appearance) -> PersonColors {
+        PersonColors(hue: hue, appearance: appearance, reaching: textContrast(in: appearance))
     }
 
-    /// The pairs that read with less contrast than they need, in every appearance.
-    ///
-    /// A theme generated from a brand has none; the check is here so an app's own tests can prove it, above all for
-    /// palettes made by hand.
-    public func contrastFailures() -> [ContrastFailure] {
+    /// The pairs of the palettes that read with less contrast than they need, in every appearance: the first of the
+    /// checks ``verify(overrides:)`` makes, which is the one to call.
+    func contrastFailures() -> [ContrastFailure] {
         Appearance.allCases.flatMap { appearance in
             palette(for: appearance).contrastFailures(in: appearance)
         }
@@ -321,8 +355,11 @@ public struct Theme: Sendable, Equatable {
             && lhs.borders == rhs.borders
             && lhs.elevation == rhs.elevation
             && lhs.density == rhs.density
+            && lhs.sizes == rhs.sizes
+            && lhs.opacities == rhs.opacities
             && lhs.motion == rhs.motion
             && lhs.haptics == rhs.haptics
+            && lhs.components == rhs.components
             && (lhs.storage === rhs.storage
                 || (lhs.storage.typography == rhs.storage.typography && lhs.storage.palettes == rhs.storage.palettes))
     }

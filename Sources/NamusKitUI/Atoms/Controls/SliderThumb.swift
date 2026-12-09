@@ -31,10 +31,10 @@ struct SliderThumb: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .body) private var textScale
 
     var body: some View {
-        let side = SliderMetrics.growth.scaled(theme.density.controlSide(controlSize), textScale: textScale / 100)
+        let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale)
         let shape = theme.corners.squareControl
         let request = SliderThumbLook.request(isDragging: isDragging, isEnabled: isEnabled)
         Color.clear

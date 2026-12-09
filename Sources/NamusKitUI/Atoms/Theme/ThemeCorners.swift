@@ -8,7 +8,7 @@ extension Theme {
     /// one, sheets the extra large one, and chips, buttons and floating controls are capsules or rounded rectangles.
     /// Corners are continuous, as Apple draws them. For a shape inset inside another, such as a card's image, use
     /// SwiftUI's `ConcentricRectangle`, which takes its corners from the shape it sits in. A bubble in a run takes the
-    /// small radius where it meets the next, and a tail where ``drawsBubbleTails`` says (see ``BubbleShape``).
+    /// small radius where it meets the next (see ``BubbleShape``).
     public struct Corners: Sendable, Hashable {
         /// Tags, badges, small tiles and thumbnails.
         public var small: CGFloat
@@ -20,25 +20,14 @@ extension Theme {
         public var extraLarge: CGFloat
         /// The shape of chips, badges, buttons and floating controls.
         public var controls: ControlShape
-        /// Whether the first bubble of a run points at its author's side with a tail. Without tails, bubbles are
-        /// rounded rectangles that keep no room for one.
-        public var drawsBubbleTails: Bool
 
-        /// Creates corners from their radii, in points, the shape of controls, and whether bubbles have tails.
-        public init(
-            small: CGFloat,
-            medium: CGFloat,
-            large: CGFloat,
-            extraLarge: CGFloat,
-            controls: ControlShape,
-            drawsBubbleTails: Bool = true
-        ) {
+        /// Creates corners from their radii, in points, and the shape of controls.
+        public init(small: CGFloat, medium: CGFloat, large: CGFloat, extraLarge: CGFloat, controls: ControlShape) {
             self.small = small
             self.medium = medium
             self.large = large
             self.extraLarge = extraLarge
             self.controls = controls
-            self.drawsBubbleTails = drawsBubbleTails
         }
 
         /// Nearly square: radii of 2, 4, 6 and 8 points, and rounded-rectangle controls.

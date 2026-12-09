@@ -47,7 +47,7 @@ public struct DeliveryMark: View {
         let look = DeliveryMarkLook(
             status,
             onMedia: isOnMedia,
-            differentiatesWithoutColor: theme.settings.differentiatesWithoutColor
+            differentiatesWithoutColor: theme.differentiatesWithoutColor
         )
         Icon(name: nil, glyph: look.glyph, coloring: look.coloring, textStyle: DeliveryMarkMetrics.textStyle)
             .fontWeight(look.weight)

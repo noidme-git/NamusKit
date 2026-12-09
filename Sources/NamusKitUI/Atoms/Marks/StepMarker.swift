@@ -45,15 +45,15 @@ public struct StepMarker: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .caption) private var textScale
 
     /// The marker.
     public var body: some View {
-        let diameter = StepMarkerMetrics.diameter(textScale: textScale / 100)
+        let diameter = StepMarkerMetrics.diameter(textScale: textScale)
         let look = StepMarkerLook(status: status, number: number, in: theme.palette)
         let shape = theme.corners.smallControl
         StepMarkerContent(mark: look.mark)
-            .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
+            .textLook(.markLabel)
             .lineLimit(1)
             .minimumScaleFactor(StepMarkerMetrics.minimumNumberScale)
             .foregroundStyle(look.content)

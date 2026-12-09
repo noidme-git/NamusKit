@@ -22,9 +22,9 @@ struct WatermarkTests {
 
     /// The test compared the palettes, never `WatermarkLook`: swapping its ink and edge still passed.
     @Test("The mark is faint, at an angle, a light ink with a dark edge from the theme's palettes",
-          arguments: ThemeFamily.allCases)
+          arguments: Theme.Family.allCases)
     @MainActor
-    func look(family: ThemeFamily) {
+    func look(family: Theme.Family) {
         #expect(WatermarkLayout.opacity > 0 && WatermarkLayout.opacity < 0.5)
         #expect(WatermarkLayout.angle.degrees != 0)
         for contrast in [ColorSchemeContrast.standard, .increased] {

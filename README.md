@@ -23,6 +23,13 @@ Add the package in Xcode (File > Add Package Dependencies) or in `Package.swift`
 
 Then add the kits you need to your target, for example `NamusKitUI` and `NamusKitAPI`.
 
+## Documentation
+
+- **Website:** [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), with the DocC documentation
+  of every kit and a [component gallery](https://noidme-git.github.io/NamusKit/gallery/) showing every NamusKitUI
+  component in each built-in theme, light and dark.
+- **Build it yourself:** [CONTRIBUTING.md](CONTRIBUTING.md#build-the-documentation-website).
+
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
@@ -164,6 +171,13 @@ Kits ready on `main`:
   removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
   which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
   the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitCallsUI** (Screens): the models behind a call screen and a calls list, drawing nothing themselves: it
+  follows the Calls kit's call center and turns each call into NamusKitUI's values (what the screen says under the
+  name, who's on the call from the contacts, which controls it offers, how the connection holds, and whether the full
+  screen, a bar or a floating tile shows), carries out what the person asks through the center and through a media
+  service the app provides for the sound's route, the camera and adding people, and keeps a history of ended calls in
+  a file the app's data wipe removes. Video calls and adding people stay off until the app allows them, timing runs on
+  an injected clock, video rendering stays in the app, and the log carries people and calls only redacted.
 - **NamusKitContactsUI** (Screens): the models behind the people screens, drawing nothing themselves: a contact list
   in sections with the requests waiting either way, the blocked and search; a contact's profile with their safety
   number, where the person answers a request, verifies, sets a nickname, mutes, blocks, removes or shares them; and
@@ -172,6 +186,14 @@ Kits ready on `main`:
   the Contacts kit's store changes. Someone new whose name looks like a contact's, or a contact whose keys changed,
   carries a safety notice until the person compares safety numbers again; requests and acceptances go out through a
   delivery the app provides; and the log carries people and invites only redacted, never a name, a link or a search.
+- **NamusKitMediaUI** (Screens): the models behind the screens that show photos and videos, drawing nothing
+  themselves: a full-screen viewer, a gallery grid and a picker. It turns the app's media into items and those into
+  NamusKitUI's media values (an image reference, the kind of content with a clip's length, a download's progress, the
+  reason a picture isn't showing), groups a gallery by day, month or year, decides which media downloads without being
+  asked from what the network costs, pages a viewer through its items while carrying out downloads, saving, sharing and
+  removing through a media service the app provides, keeping the person's place as items change, and keeps a picker's
+  selection in order within the app's limits. Editing, cameras and playback stay in the app, and the log carries media
+  only redacted.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

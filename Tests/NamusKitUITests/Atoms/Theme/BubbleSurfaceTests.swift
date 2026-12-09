@@ -7,8 +7,8 @@ import Testing
 struct BubbleSurfaceTests {
     static let bubbles: [SurfaceRole] = [.outgoingBubble, .incomingBubble]
 
-    @Test("Bubbles are content: never glass or a material, and nothing people act on", arguments: ThemeFamily.allCases)
-    func bubblesStaySolid(family: ThemeFamily) {
+    @Test("Bubbles are content: never glass or a material, and nothing people act on", arguments: Theme.Family.allCases)
+    func bubblesStaySolid(family: Theme.Family) {
         for role in Self.bubbles {
             #expect(!role.isFloating && !role.isInteractive)
             switch family.theme.surfaces[role] {
@@ -20,9 +20,9 @@ struct BubbleSurfaceTests {
 
     @Test(
         "The outgoing bubble reads apart from the incoming one: by its fill, or by its side where neither is filled",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func outgoingDiffers(family: ThemeFamily) {
+    func outgoingDiffers(family: Theme.Family) {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
         for appearance in Appearance.allCases {
             let outgoing = SurfaceLook(SurfaceRequest(role: .outgoingBubble), in: theme, appearance: appearance)
@@ -39,7 +39,7 @@ struct BubbleSurfaceTests {
 
     @Test("Text, quieter text and marks read on both bubbles, in every family and appearance, for a sweep of brands")
     func textReadsOnBubbles() {
-        for family in ThemeFamily.allCases {
+        for family in Theme.Family.allCases {
             for accent in AccentSweep.seeds.prefix(12) {
                 let theme = family.theme(brand: Brand(accent: accent, tintsSurfaces: true))
                 for appearance in Appearance.allCases {
@@ -72,8 +72,8 @@ struct BubbleSurfaceTests {
         }
     }
 
-    @Test("Reduce Transparency leaves bubbles as they are: they're opaque already", arguments: ThemeFamily.allCases)
-    func reduceTransparency(family: ThemeFamily) {
+    @Test("Reduce Transparency leaves bubbles as they are: they're opaque already", arguments: Theme.Family.allCases)
+    func reduceTransparency(family: Theme.Family) {
         let settings = AccessibilityPreferences(reducesTransparency: true)
         for role in Self.bubbles {
             for appearance in Appearance.allCases {
@@ -106,17 +106,18 @@ struct BubbleSurfaceTests {
         #expect(disabled.fill == .color(palette.surface), "a disabled surface is neutral")
     }
 
-    @Test("Bubbles take the medium radius; the built-in corners draw tails, and a theme can turn them off")
+    @Test("Bubbles take the medium radius; the built-in families draw tails, and a theme can turn them off")
     func corners() {
         for corners in [Theme.Corners.sharp, .rounded, .round] {
-            #expect(corners.drawsBubbleTails)
             for role in Self.bubbles {
                 #expect(corners.shape(for: role) == .roundedRectangle(radius: corners.medium))
             }
         }
-        var tailless = Theme.Corners.rounded
-        tailless.drawsBubbleTails = false
-        #expect(tailless != .rounded)
+        for family in Theme.Family.allCases {
+            #expect(family.theme.components.bubble.drawsTail == nil, "\(family)")
+        }
+        let tailless = Theme(components: Theme.Components(bubble: BubbleTokens(drawsTail: false)))
+        #expect(tailless != .glass)
     }
 
     /// What a bubble in `role` is drawn on: its fill, or every neutral surface where it has none.

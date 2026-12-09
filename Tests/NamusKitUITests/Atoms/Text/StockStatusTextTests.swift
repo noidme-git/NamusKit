@@ -26,9 +26,9 @@ struct StockStatusTextTests {
 
     @Test(
         "Every phrase reads as text in every theme and appearance",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func contrast(family: ThemeFamily, appearance: Appearance) {
+    func contrast(family: Theme.Family, appearance: Appearance) {
         let check = ContrastCases.Case(palette: family.theme.palette(for: appearance), appearance: appearance, name: "")
         for phrase in [StockPhrase.inStock, .onlyLeft(2), .outOfStock, .unavailableHere] {
             for surface in check.surfaces {

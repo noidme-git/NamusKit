@@ -49,8 +49,7 @@ struct RingRenderer: View {
     }
 }
 
-/// The proportions the kit's rings share, whose width the theme's density gives
-/// (``Theme/Density/ringDiameter(_:)``).
+/// The proportions the kit's rings share, whose width the theme's sizes give (``Theme/Sizes/ringDiameter(_:)``).
 enum RingMetrics {
     /// How far a ring grows with Dynamic Type: with the text, up to half as large again.
     static let growth = DynamicTypeGrowth.halfAgain
@@ -59,9 +58,9 @@ enum RingMetrics {
     /// How far a value shown inside a ring may shrink to fit it.
     static let minimumLabelScale: CGFloat = 0.6
 
-    /// The width of a ring of `size` at `density`, while text is drawn at `textScale` times its default size.
-    static func side(_ size: ControlSize, density: Theme.Density, textScale: CGFloat) -> CGFloat {
-        growth.scaled(density.ringDiameter(size), textScale: textScale)
+    /// The width of a ring of `size` in `sizes`, while text is drawn at `textScale` times its default size.
+    static func side(_ size: ControlSize, sizes: Theme.Sizes, textScale: CGFloat) -> CGFloat {
+        growth.scaled(sizes.ringDiameter(size), textScale: textScale)
     }
 
     /// The side of the square a value fits in, inside a ring `side` wide: the largest square inside the ring's inner
@@ -149,7 +148,7 @@ struct RingValueLabel<Label: View>: View {
         ViewThatFits {
             ShrinkingLayout(minimumScale: RingMetrics.minimumLabelScale) {
                 label
-                    .textLook(TextLook(.caption, weight: .semibold, usesMonospacedDigits: true))
+                    .textLook(TextLook(.label, textStyle: .caption, usesMonospacedDigits: true, coloring: .primary))
                     .lineLimit(1)
                     .minimumScaleFactor(RingMetrics.minimumLabelScale)
             }

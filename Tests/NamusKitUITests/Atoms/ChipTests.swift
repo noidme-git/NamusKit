@@ -47,9 +47,9 @@ struct ChipTests {
     /// the families that outline selection.
     @Test(
         "With Differentiate Without Color, a chip in a tone is outlined in it, and without it isn't, in every family",
-        arguments: ThemeFamily.allCases
+        arguments: Theme.Family.allCases
     )
-    func toneWithoutColor(family: ThemeFamily) {
+    func toneWithoutColor(family: Theme.Family) {
         let request = ChipLook(isSelected: false, tone: .success).request
         let palette = family.theme.palette(for: .light)
         let marked = SurfaceLook(

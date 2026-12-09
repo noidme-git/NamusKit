@@ -62,7 +62,7 @@ struct CodeCharacterBox: View {
                     EmptyView()
                 }
             }
-            .font(theme.typography.font(.title2).weight(.semibold).monospacedDigit())
+            .textLook(TextLook(.label, textStyle: .title2, usesMonospacedDigits: true, coloring: .inherited))
             .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
             .viewAccessibility(CodeCharacterBoxLook.accessibility)
     }

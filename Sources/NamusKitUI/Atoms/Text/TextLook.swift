@@ -1,10 +1,19 @@
 import SwiftUI
 
-/// How a piece of text looks in the theme: the system text style its font is sized by, the weight it sets, whether
-/// its digits are all one width, and which of the palette's text colours it's drawn in.
+/// How a piece of text looks in the theme: the role whose weight it takes from the theme's type, the system text
+/// style its font is sized by (or a fixed size, for type something else sizes), whether its digits are all one width,
+/// and which of the palette's text colours it's drawn in.
 ///
-/// The one place the kit turns those into a font and a colour. ``TextRole`` names the looks an app gives its own text;
-/// the kit's views that style a `Text` an app hands them give it a look with `textLook(_:)`.
+/// The one place the kit turns a role into a font and a colour, so every weight the kit's own text takes is the
+/// theme's. ``TextRole`` names the looks an app gives its own text; the kit's views that style a `Text` an app hands
+/// them give it a look with `textLook(_:)`, starting from a role and changing its size, digits or colour, or take its
+/// ``font(in:)`` where text is drawn without a view, as a watermark's is in a canvas.
+///
+/// Every font comes from the theme's ``Typography``, which alone knows the brand's family and design. Three things
+/// take a font from it with no role, each on purpose: the app-facing `textStyle(_:)`, which sets only a text style's
+/// own font for words whose colour comes from elsewhere (a role would also bring the theme's weight for that role,
+/// which such words don't ask for); the theme's body font, set once at the root; and an ``Icon`` sized by a text
+/// style, which takes that style's font so its symbol matches the text beside it.
 struct TextLook: Hashable, Sendable {
     /// Which of the palette's text colours text is drawn in. Each reads on every surface and fill of the theme.
     enum Coloring: Hashable, Sendable {
@@ -19,39 +28,51 @@ struct TextLook: Hashable, Sendable {
         case inherited
     }
 
+    /// The role whose weight the look takes from the theme's type.
+    var role: TextRole
     /// The system text style the font is sized by, so it follows the brand's type and Dynamic Type.
     var textStyle: Font.TextStyle
-    /// The weight the look sets, or nil to keep the weight the text style has.
-    var weight: Font.Weight?
+    /// A size in points that doesn't follow Dynamic Type, for type something else sizes, such as the initials that
+    /// fill an avatar's circle or an icon button's symbol; nil to size by ``textStyle``.
+    var pointSize: CGFloat?
     /// Whether the digits are all one width, so amounts in a column line up.
     var usesMonospacedDigits: Bool
     /// The text colour.
     var coloring: Coloring
 
-    /// Creates a look.
+    /// Creates a look in `role`, with any of the role's size, digits and colour changed.
     ///
     /// - Parameters:
-    ///   - textStyle: The system text style the font is sized by.
-    ///   - weight: The weight the look sets; nil, the default, keeps the style's.
-    ///   - usesMonospacedDigits: Whether the digits are all one width; false by default.
-    ///   - coloring: The text colour; the palette's main one by default.
+    ///   - role: The role whose weight the look takes, and whose text style, digits and colour it keeps unless
+    ///     they're given.
+    ///   - textStyle: The text style the font is sized by; the role's by default.
+    ///   - pointSize: A fixed size in points, for type something other than text sizes; none by default.
+    ///   - usesMonospacedDigits: Whether the digits are all one width; the role's choice by default.
+    ///   - coloring: The text colour; the role's by default.
     init(
-        _ textStyle: Font.TextStyle,
-        weight: Font.Weight? = nil,
-        usesMonospacedDigits: Bool = false,
-        coloring: Coloring = .primary
+        _ role: TextRole,
+        textStyle: Font.TextStyle? = nil,
+        pointSize: CGFloat? = nil,
+        usesMonospacedDigits: Bool? = nil,
+        coloring: Coloring? = nil
     ) {
-        self.textStyle = textStyle
-        self.weight = weight
-        self.usesMonospacedDigits = usesMonospacedDigits
-        self.coloring = coloring
+        self.role = role
+        self.textStyle = textStyle ?? role.textStyle
+        self.pointSize = pointSize
+        self.usesMonospacedDigits = usesMonospacedDigits ?? role.usesMonospacedDigits
+        self.coloring = coloring ?? role.coloring
     }
 
-    /// The look's font in `typography`.
+    /// The look's font in `typography`: its text style's, or its fixed size's, in the weight `typography` gives its
+    /// role.
     func font(in typography: Typography) -> Font {
-        let font = typography.font(textStyle)
-        let weighted = weight.map { font.weight($0) } ?? font
-        return usesMonospacedDigits ? weighted.monospacedDigit() : weighted
+        let weight = typography.weight(for: role)
+        let font: Font = if let pointSize {
+            typography.font(size: pointSize, weight: weight ?? .regular)
+        } else {
+            weight.map { typography.font(textStyle).weight($0) } ?? typography.font(textStyle)
+        }
+        return usesMonospacedDigits ? font.monospacedDigit() : font
     }
 
     /// The look's colour in `palette`: one of the palette's text colours, or nil to keep the colour of what the text
@@ -64,6 +85,17 @@ struct TextLook: Hashable, Sendable {
         case .inherited: nil
         }
     }
+}
+
+extension TextLook {
+    /// A control's label at `textStyle`, in the label role's weight and the control's own colour: the kit's buttons.
+    static func controlLabel(_ textStyle: Font.TextStyle) -> TextLook {
+        TextLook(.label, textStyle: textStyle, coloring: .inherited)
+    }
+
+    /// A number or a few words on a small mark, at the caption size, in the label role's weight, with digits of one
+    /// width and the mark's own colour: a badge's count, a step's number.
+    static let markLabel = TextLook(.label, textStyle: .caption, usesMonospacedDigits: true, coloring: .inherited)
 }
 
 extension View {

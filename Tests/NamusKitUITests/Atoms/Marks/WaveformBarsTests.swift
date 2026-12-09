@@ -70,8 +70,8 @@ struct WaveformBarsTests {
     }
 
     @Test("Played and unplayed bars read on every surface and bubble; without colour, the unplayed are outlines",
-          arguments: ThemeFamily.allCases)
-    func look(family: ThemeFamily) {
+          arguments: Theme.Family.allCases)
+    func look(family: Theme.Family) {
         let theme = family.theme(brand: Brand(accent: 0x84CC16, tintsSurfaces: true))
         for appearance in Appearance.allCases {
             let palette = theme.palette(for: appearance)

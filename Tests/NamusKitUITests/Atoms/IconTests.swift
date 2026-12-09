@@ -24,9 +24,9 @@ struct IconTests {
 
     @Test(
         "A toned icon reads as text, and a neutral one as a mark, in every theme and appearance",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func contrast(family: ThemeFamily, appearance: Appearance) throws {
+    func contrast(family: Theme.Family, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true)).palette(for: appearance)
         let check = ContrastCases.Case(palette: palette, appearance: appearance, name: "\(family), \(appearance)")
         let neutral = try #require(Icon.Coloring.neutral.color(in: palette))
@@ -74,9 +74,9 @@ struct IconTests {
 
     @Test(
         "A filled icon's glyph reads on its tone's fill, in every theme and appearance",
-        arguments: ThemeFamily.allCases, Appearance.allCases
+        arguments: Theme.Family.allCases, Appearance.allCases
     )
-    func filledContrast(family: ThemeFamily, appearance: Appearance) throws {
+    func filledContrast(family: Theme.Family, appearance: Appearance) throws {
         let palette = family.theme(brand: Brand(accent: 0xFFD60A, tintsSurfaces: true)).palette(for: appearance)
         let increased = appearance.isIncreasedContrast || family == .highContrast
         let needed: ContrastRequirement = increased ? .enhancedLargeText : .nonText

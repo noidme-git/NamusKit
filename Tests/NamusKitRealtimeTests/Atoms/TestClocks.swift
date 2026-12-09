@@ -20,7 +20,8 @@ struct TestInstant: InstantProtocol {
 /// A clock that moves only when a test moves it.
 ///
 /// Sleepers wait until ``advance(by:)`` takes the clock past their deadline, ``waitForSleepers(_:)`` tells a test
-/// when the code under test has started waiting, and ``pendingWaits`` how long each wait has left.
+/// when the code under test has started waiting, ``pendingWaits`` how long each wait has left, and
+/// ``startedSleepCount`` when the code has started a new wait.
 final class ManualClock: Clock {
     private struct Sleeper {
         let id: UInt64
@@ -38,6 +39,7 @@ final class ManualClock: Clock {
         var now = TestInstant(offset: .zero)
         var lastID: UInt64 = 0
         var sleepers: [Sleeper] = []
+        var startedSleeps = 0
         var watchers: [Watcher] = []
     }
 
@@ -56,6 +58,14 @@ final class ManualClock: Clock {
     /// How many sleeps are waiting for the clock to move.
     var sleeperCount: Int {
         state.withLock { $0.sleepers.count }
+    }
+
+    /// How many sleeps have started waiting for the clock to move, those that have ended since included.
+    ///
+    /// Read before an event that the code under test answers by starting a new wait, it tells when the answer has
+    /// come, however late the code's task runs: even when the new wait looks the same as one that ended meanwhile.
+    var startedSleepCount: Int {
+        state.withLock { $0.startedSleeps }
     }
 
     /// How long each waiting sleep has left, shortest first.
@@ -80,6 +90,7 @@ final class ManualClock: Clock {
                         return (.success(()), [])
                     }
                     state.sleepers.append(Sleeper(id: id, deadline: deadline, continuation: continuation))
+                    state.startedSleeps += 1
                     let waiting = state.sleepers.count
                     let ready = state.watchers.filter { $0.count <= waiting }.map(\.continuation)
                     state.watchers.removeAll { $0.count <= waiting }

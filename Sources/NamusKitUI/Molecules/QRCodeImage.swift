@@ -261,8 +261,7 @@ struct QRCodeColors<Value> {
 extension QRCodeColors where Value == SRGBColor {
     /// The colours in `theme`: its light palette at the contrast the theme reads with.
     init(_ theme: ResolvedTheme) {
-        let appearance = Appearance(colorScheme: .light, contrast: theme.settings.contrast)
-        self.init(lightPalette: theme.theme.palette(for: appearance))
+        self.init(lightPalette: theme.palette(for: .light))
     }
 }
 

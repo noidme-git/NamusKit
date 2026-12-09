@@ -32,8 +32,8 @@ struct SkeletonBlockTests {
         #expect(SkeletonBlockMetrics.textHeight(textScale: 2) == 2 * Typography.pointSize(of: .body))
     }
 
-    @Test("A rounded block takes the theme's small corners", arguments: ThemeFamily.allCases)
-    func corners(family: ThemeFamily) {
+    @Test("A rounded block takes the theme's small corners", arguments: Theme.Family.allCases)
+    func corners(family: Theme.Family) {
         let corners = family.theme.corners
         let rounded = SkeletonBlockMetrics.shape(.roundedRectangle, corners: corners)
         #expect(rounded == .roundedRectangle(radius: corners.small))

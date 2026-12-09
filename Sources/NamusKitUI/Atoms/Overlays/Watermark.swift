@@ -47,7 +47,7 @@ private struct WatermarkModifier: ViewModifier {
     func body(content: Content) -> some View {
         let look = WatermarkLook(theme)
         let mark = text?
-            .font(theme.typography.font(.caption).weight(.semibold))
+            .font(WatermarkLayout.text.font(in: theme.typography))
             .foregroundStyle(Color(look.ink))
         let edge = Color(look.edge)
         let spacing = theme.spacing.xxLarge
@@ -89,11 +89,7 @@ struct WatermarkLook<Value> {
 extension WatermarkLook where Value == SRGBColor {
     /// The colours from `theme`'s palettes, at the contrast it's drawn with.
     init(_ theme: ResolvedTheme) {
-        let contrast = theme.settings.contrast
-        self.init(
-            light: theme.theme.palette(for: Appearance(colorScheme: .light, contrast: contrast)),
-            dark: theme.theme.palette(for: Appearance(colorScheme: .dark, contrast: contrast))
-        )
+        self.init(light: theme.palette(for: .light), dark: theme.palette(for: .dark))
     }
 }
 
@@ -101,6 +97,8 @@ extension WatermarkLook where Value == SRGBColor {
 enum WatermarkLayout {
     /// How opaque the mark is: faint enough to see the photo through.
     static let opacity = 0.22
+    /// The mark's type: a label's weight at the caption size, in the ink the watermark gives it.
+    static let text = TextLook(.label, textStyle: .caption, coloring: .inherited)
     /// The angle the rows run at.
     static let angle = Angle.degrees(-30)
     /// The blur of the dark edge around the light ink, in points.

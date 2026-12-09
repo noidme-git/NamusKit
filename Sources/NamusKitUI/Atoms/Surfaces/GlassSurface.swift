@@ -133,17 +133,19 @@ struct GlassSurfaceColors<Value> {
     let foreground: SurfaceForeground<Value>
 
     /// The colours of `glass` carrying content of `kind`, drawn as `rendering` (the glass's rendering under the
-    /// current settings), in `palette`, with `clearTint` giving a tone's tint on clear glass.
+    /// current settings), with disabled content faded as `opacities` says, in `palette`, with `clearTint` giving a
+    /// tone's tint on clear glass.
     init(
         glass: GlassSurface,
         carrying kind: SurfaceContent,
         rendering: GlassSurface.Rendering,
+        opacities: Theme.Opacities,
         palette: Palette<Value>,
         clearTint: (Tone) -> Value
     ) {
         let toneName = glass.carrying(kind).tint
         let tone = toneName.map { palette[$0] }
-        let opacity = kind.opacity
+        let opacity = kind.opacity(in: opacities)
         switch rendering {
         case .solid:
             tint = nil

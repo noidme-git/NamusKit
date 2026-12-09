@@ -167,10 +167,13 @@ extension LogCoverageTests {
             .silent(.chip)
         case .chipToggle:
             .writes(.chip)
+        case .chipWithTokens:
+            // The chip draws silently; its part of the app's overrides are written by componentTokens(_:_:).
+            .writes(.theme)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
             .silent(.buttonStyles)
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
-             .iconButtonFloatingDisabled, .iconButtonOverMedia:
+             .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
             .writes(.iconButton)
         case .listRow, .listRowPlain:
             .silent(.listRow)

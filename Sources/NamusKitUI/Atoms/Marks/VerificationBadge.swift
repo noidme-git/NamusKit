@@ -16,6 +16,11 @@ import SwiftUI
 /// VerificationBadge(.identity, showsCaption: true) { showsVerificationInfo = true }
 /// ```
 ///
+/// Whether a badge explains is part of what it is: keep `onExplain` given, or nil, for as long as the badge is shown.
+/// A badge given a handler only some of the time changes from a button to a mark and back, and loses its state each
+/// time; for one that can't explain for a while, keep the handler and decide inside it, or give each kind of badge its
+/// own place in the layout.
+///
 /// The app decides what is verified; the badge only shows it. Each tap to explain is written to the log at info,
 /// under "ui.verification-badge", with the kind: the kit's name for its own kinds, and only "custom" and the redacted
 /// identifier for the app's.
@@ -184,11 +189,11 @@ private struct VerificationBadgeMark: View {
             Icon(systemImage: kind.badgeSymbol, coloring: .accent)
             if showsCaption {
                 kind.badgeTitle
-                    .textLook(TextLook(.footnote, weight: .medium, coloring: .secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .font(theme.typography.font(.footnote).weight(.medium))
+        // One look for the seal and its words: the symbol takes the words' size and weight, in its own colour.
+        .textLook(TextLook(.tag, textStyle: .footnote, coloring: .secondary))
         .viewAccessibility(kind.badgeAccessibility)
     }
 }

@@ -64,16 +64,18 @@ struct SelectionMarkToggle: View {
 
     var body: some View {
         let isOn = configuration.isOn
-        let layout = SelectionMarkToggleLook.stacksMark(in: theme)
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xSmall))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small))
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.small,
+            stackedSpacing: theme.spacing.xSmall
+        )
         Button {
             ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             layout {
                 SelectionMark(isSelected: isOn, style: .multiple)
                 configuration.label
-                    .font(theme.typography.font(.body))
+                    .textLook(TextLook(.body, coloring: .inherited))
                     .foregroundStyle(SelectionMarkToggleLook.labelColor(isEnabled: isEnabled, in: theme.palette))
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -91,12 +93,6 @@ struct SelectionMarkToggle: View {
 
 /// What a checkbox toggle draws besides its mark, and what assistive technologies get from it.
 enum SelectionMarkToggleLook {
-    /// Whether the mark sits above the label rather than beside it: at accessibility text sizes, where side-by-side
-    /// parts stack, as the system's own toggles do.
-    static func stacksMark(in theme: ResolvedTheme) -> Bool {
-        theme.stacksContent
-    }
-
     /// The colour of the label: the palette's primary text colour, or the kit's disabled colour while disabled, both
     /// of which read on every surface.
     static func labelColor<Value>(isEnabled: Bool, in palette: Palette<Value>) -> Value {

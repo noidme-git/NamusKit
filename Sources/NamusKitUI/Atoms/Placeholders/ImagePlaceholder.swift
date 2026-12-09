@@ -99,11 +99,11 @@ public struct ImagePlaceholder: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
-    @ScaledMetric(relativeTo: .title2) private var textScale: CGFloat = 100
+    @TextScale(relativeTo: .title2) private var textScale
 
     /// The placeholder.
     public var body: some View {
-        let side = ImagePlaceholderMetrics.largestSymbolSide(textScale: textScale / 100)
+        let side = ImagePlaceholderMetrics.largestSymbolSide(textScale: textScale)
         Icon(systemImage: reason.systemImage, sizing: .fitted)
             .frame(maxWidth: side, maxHeight: side)
             .padding(theme.spacing.xSmall)

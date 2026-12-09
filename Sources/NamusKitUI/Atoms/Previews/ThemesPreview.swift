@@ -22,11 +22,11 @@ struct ThemesPreview<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(PreviewTheme.all) { family in
+                ForEach(Theme.Family.allCases, id: \.self) { family in
                     HStack(spacing: 0) {
-                        ThemesPreviewCell(name: family.name, content: content)
+                        ThemesPreviewCell(name: family.previewName, content: content)
                             .environment(\.colorScheme, .light)
-                        ThemesPreviewCell(name: family.name, content: content)
+                        ThemesPreviewCell(name: family.previewName, content: content)
                             .environment(\.colorScheme, .dark)
                     }
                     .theme(family.theme)
@@ -36,26 +36,18 @@ struct ThemesPreview<Content: View>: View {
     }
 }
 
-/// A built-in theme and its name.
-struct PreviewTheme: Identifiable {
-    /// The family's name, such as "Glass".
-    let name: String
-    /// The family, in the system's colours.
-    let theme: Theme
-
-    var id: String {
-        name
+extension Theme.Family {
+    /// The family's name over its previews, such as "High contrast": for developers, so not localised.
+    var previewName: String {
+        switch self {
+        case .glass: "Glass"
+        case .solid: "Solid"
+        case .elevated: "Elevated"
+        case .outlined: "Outlined"
+        case .immersive: "Immersive"
+        case .highContrast: "High contrast"
+        }
     }
-
-    /// Every built-in family, the default first.
-    static let all = [
-        PreviewTheme(name: "Glass", theme: .glass),
-        PreviewTheme(name: "Solid", theme: .solid),
-        PreviewTheme(name: "Elevated", theme: .elevated),
-        PreviewTheme(name: "Outlined", theme: .outlined),
-        PreviewTheme(name: "Immersive", theme: .immersive),
-        PreviewTheme(name: "High contrast", theme: .highContrast)
-    ]
 }
 
 /// The content in one theme and appearance, under the theme's name, on its background.

@@ -38,15 +38,15 @@ enum ButtonColors {
     }
 }
 
-/// A button's padding and type at each control size, at the theme's density.
+/// A button's padding and type at each control size, from the theme's sizes where it's drawn.
 struct ButtonMetrics: Hashable {
     /// The space around the label.
-    let padding: ControlPadding
+    let padding: Theme.ControlPadding
     /// The text style of the label.
     let textStyle: Font.TextStyle
 
-    init(_ size: ControlSize, density: Theme.Density) {
-        padding = density.controlPadding(size)
+    init(_ size: ControlSize, sizes: Theme.Sizes) {
+        padding = sizes.controlPadding(size)
         textStyle = switch size {
         case .mini: .caption
         case .small: .subheadline
@@ -71,26 +71,18 @@ enum ButtonChromeLook {
     static let labelAccessibility = ViewAccessibility.control
 }
 
-/// What a pressed button does: it dims, and settles a little unless motion is reduced.
-enum ButtonPress {
-    static let opacity = 0.75
-    static let scale: CGFloat = 0.97
-
-    static func scale(isPressed: Bool, motion: Theme.MotionStyle) -> CGFloat {
-        isPressed && motion.settlesPressedControls ? scale : 1
-    }
-}
-
 extension View {
-    /// What a pressed button does, in the theme's quick motion: it dims, and settles a little when `settles` is
-    /// `true` and motion isn't reduced. Liquid Glass answers a press itself, so a button drawn on it doesn't settle.
+    /// What a pressed control does, in the theme's quick motion: it dims to the theme's
+    /// ``Theme/Opacities/pressed``, and settles to its ``Theme/Opacities/pressedScale`` when `settles` is `true` and
+    /// motion isn't reduced. Liquid Glass answers a press itself, so a button drawn on it doesn't settle. Every kit
+    /// control that people press answers through it, so they all dim and ease alike.
     func pressResponse(isPressed: Bool, settles: Bool = true) -> some View {
         modifier(PressResponse(isPressed: isPressed, settles: settles))
     }
 }
 
-/// A button whose label is a mark or a symbol, such as a verification badge that explains itself or a symbol toggle:
-/// no chrome of its own, taps over the minimum area, and a dimmed press.
+/// A button whose label draws its own look, or none, such as a verification badge that explains itself, a symbol
+/// toggle or a chip toggle: no chrome of its own, taps over the minimum area, and a dimmed press that doesn't settle.
 struct MarkButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -107,8 +99,8 @@ private struct PressResponse: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(isPressed ? ButtonPress.opacity : 1)
-            .scaleEffect(ButtonPress.scale(isPressed: isPressed && settles, motion: theme.motion))
+            .opacity(isPressed ? theme.opacities.pressed : 1)
+            .scaleEffect(theme.pressedScale(isPressed: isPressed, settles: settles))
             .animation(theme.motion.animation(.quick), value: isPressed)
     }
 }
@@ -126,12 +118,12 @@ struct SolidButtonChrome: View {
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         let tone = ButtonColors.tone(tone, role: configuration.role)
         let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
         configuration.label
-            .font(theme.typography.font(metrics.textStyle).weight(.semibold))
+            .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .foregroundStyle(colors.label)
             .padding(.vertical, metrics.padding.vertical)
@@ -158,10 +150,10 @@ struct FloatingButtonChrome: View {
     @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let metrics = ButtonMetrics(controlSize, density: theme.density)
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
         let shape = shape ?? theme.corners.button
         configuration.label
-            .font(theme.typography.font(metrics.textStyle).weight(.semibold))
+            .textLook(.controlLabel(metrics.textStyle))
             .multilineTextAlignment(.center)
             .padding(.vertical, metrics.padding.vertical)
             .padding(.horizontal, metrics.horizontalPadding(in: shape))

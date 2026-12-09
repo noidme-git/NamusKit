@@ -25,17 +25,20 @@ struct SurfaceLookTests {
     /// background. Glass is measured by its own tests; system materials and regular glass keep the content's own
     /// colour.
     /// The swatch read the glass colours' own constant for this, so two owners defined how disabled content fades.
-    @Test("Disabled content keeping its own colours fades to half, wherever it's drawn; other content doesn't fade")
+    @Test("Disabled content keeping its own colours fades to the theme's disabled opacity; other content doesn't")
     func disabledOpacity() {
-        #expect(SurfaceContent.disabled.opacity == 0.5)
-        #expect(SurfaceContent.standard.opacity == 1)
-        #expect(SurfaceContent.destructive.opacity == 1)
+        let opacities = Theme.Opacities(disabled: 0.4)
+        #expect(SurfaceContent.disabled.opacity(in: opacities) == 0.4)
+        #expect(SurfaceContent.standard.opacity(in: opacities) == 1)
+        #expect(SurfaceContent.destructive.opacity(in: opacities) == 1)
         let disabled = SurfaceRequest(role: .floatingControl, content: .disabled)
         #expect(SurfaceLook(disabled, in: .glass, appearance: .light).foreground == .own(opacity: 0.5))
+        let faded = Theme(opacities: opacities)
+        #expect(SurfaceLook(disabled, in: faded, appearance: .light).foreground == .own(opacity: 0.4))
     }
 
-    @Test("Content reads on every surface of every family, in every appearance", arguments: ThemeFamily.allCases)
-    func contentReads(family: ThemeFamily) {
+    @Test("Content reads on every surface of every family, in every appearance", arguments: Theme.Family.allCases)
+    func contentReads(family: Theme.Family) {
         for brand in [Brand.standard, Brand(accent: 0xFFD60A, tintsSurfaces: true)] {
             let theme = family.theme(brand: brand)
             for appearance in Appearance.allCases {
@@ -87,7 +90,7 @@ struct SurfaceLookTests {
             for appearance in Appearance.allCases where appearance.colorScheme == .dark {
                 let palette = theme.palette(for: appearance)
                 let needed: ContrastRequirement = appearance.contrast == .increased ? .enhancedText : .text
-                for level in Theme.Elevation.levels {
+                for level in Theme.Elevation.heights {
                     let surface = theme.raisedSurface(level, in: appearance)
                     for text in [palette.primaryText, palette.secondaryText] {
                         let ratio = text.contrastRatio(with: surface)
@@ -105,7 +108,7 @@ struct SurfaceLookTests {
             SurfaceLook(SurfaceRequest(role: $0), in: Theme.elevated, appearance: .light).elevation
         }
         #expect(heights == [0, 1, 0, 0, 2, 3, 3, 4, 3, 0, 1])
-        for family in ThemeFamily.allCases where family != .elevated {
+        for family in Theme.Family.allCases where family != .elevated {
             for role in SurfaceRole.allCases {
                 #expect(SurfaceLook(SurfaceRequest(role: role), in: family.theme, appearance: .light).elevation == 0)
             }
@@ -151,15 +154,15 @@ struct SurfaceLookTests {
         menu.raise = 1
         for appearance in [Appearance.light, .dark] {
             let look = SurfaceLook(menu, in: Theme.elevated, appearance: appearance)
-            #expect(look.elevation == Theme.Elevation.levels.upperBound)
+            #expect(look.elevation == Theme.Elevation.heights.upperBound)
             #expect(look == SurfaceLook(SurfaceRequest(role: .menu), in: Theme.elevated, appearance: appearance))
         }
     }
 
-    @Test("A raise changes nothing in a family that doesn't show height", arguments: ThemeFamily.allCases.filter {
+    @Test("A raise changes nothing in a family that doesn't show height", arguments: Theme.Family.allCases.filter {
         $0 != .elevated
     })
-    func raiseWithoutHeight(family: ThemeFamily) {
+    func raiseWithoutHeight(family: Theme.Family) {
         for role in SurfaceRole.allCases {
             for appearance in Appearance.allCases {
                 let request = SurfaceRequest(role: role, isInteractive: true)

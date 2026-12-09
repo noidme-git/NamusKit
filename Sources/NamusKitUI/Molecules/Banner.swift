@@ -154,7 +154,7 @@ public struct Banner<Actions: View>: View {
                     BannerWords(title: title, message: message)
                     actions
                         .buttonStyle(.borderless)
-                        .font(theme.typography.font(.subheadline).weight(.semibold))
+                        .textLook(.controlLabel(.subheadline))
                         .tint(colors.text)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -242,11 +242,11 @@ private struct BannerWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             title
-                .textLook(TextLook(.subheadline, weight: .semibold))
+                .textLook(TextLook(.emphasis, textStyle: .subheadline))
                 .fixedSize(horizontal: false, vertical: true)
             if let message {
                 message
-                    .textLook(TextLook(.subheadline))
+                    .textLook(TextLook(.body, textStyle: .subheadline))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
