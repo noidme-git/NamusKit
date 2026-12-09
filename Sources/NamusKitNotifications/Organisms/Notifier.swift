@@ -97,7 +97,7 @@ public actor Notifier {
             mutes: mutes,
             policy: presentation,
             timeLimit: responseTimeLimit,
-            sleep: { try await clock.sleep(for: $0) },
+            stopwatch: Stopwatch(clock),
             log: log
         )
         scheduler.setDelegate(responder)

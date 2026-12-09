@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// Paces writes to a server that limits how fast a client may write: a token bucket.
 ///
 /// The budget starts full, with ``burst`` writes that can go at once, and refills by ``refillPerSecond`` writes each
@@ -47,7 +49,7 @@ public actor WriteBudget {
     private static let slack = 1e-9
 
     private let reserves: [Priority: Double]
-    private let timeline: Timeline
+    private let stopwatch: Stopwatch
     private var tokens: Double
     private var refilledAt: Duration
     private var heldUntil: Duration?
@@ -79,10 +81,10 @@ public actor WriteBudget {
         self.burst = burst
         self.refillPerSecond = refillPerSecond
         self.reserves = reserves.mapValues { Double(min(max(0, $0), burst - 1)) }
-        let timeline = Timeline(clock)
-        self.timeline = timeline
+        let stopwatch = Stopwatch(clock)
+        self.stopwatch = stopwatch
         tokens = Double(burst)
-        refilledAt = timeline.now
+        refilledAt = stopwatch.elapsed
     }
 
     deinit {
@@ -120,7 +122,7 @@ public actor WriteBudget {
     ///
     /// - Parameter duration: How long to hold every write before the budget starts to refill.
     public func exhaust(for duration: Duration = .zero) {
-        let now = timeline.now
+        let now = stopwatch.elapsed
         refill(at: now)
         tokens = 0
         if duration > .zero {
@@ -134,7 +136,7 @@ public actor WriteBudget {
     /// The budget never goes above the burst. While writes are held, the server has just said its count is full,
     /// which the write never reached, so nothing is given back.
     func refund() {
-        refill(at: timeline.now)
+        refill(at: stopwatch.elapsed)
         guard heldUntil == nil else { return }
         tokens = min(Double(burst), tokens + 1)
         release()
@@ -167,7 +169,7 @@ public actor WriteBudget {
 
     /// Lets every waiting write the budget has room for go, in order, and sets a timer for when the next one can.
     private func release() {
-        let now = timeline.now
+        let now = stopwatch.elapsed
         refill(at: now)
         if heldUntil == nil {
             while let first = waiters.first, tokens + Self.slack >= 1 + reserve(for: first.priority) {
@@ -213,9 +215,9 @@ public actor WriteBudget {
     /// Runs ``release()`` again at `mark`, in place of any timer set before.
     private func schedule(at mark: Duration) {
         timer?.cancel()
-        timer = Task { [timeline, weak self] in
+        timer = Task { [stopwatch, weak self] in
             do {
-                try await timeline.sleep(until: mark)
+                try await stopwatch.sleep(until: mark)
             } catch {
                 return
             }

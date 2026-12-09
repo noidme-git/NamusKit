@@ -53,7 +53,7 @@ struct Entry: Sendable {
 
     // Kept in memory only: a relaunch tries every item at once.
 
-    /// The moment on the outbox's timeline before which the item isn't tried again.
+    /// The moment on the outbox's stopwatch before which the item isn't tried again.
     var retryMark: Duration?
     /// Whether ``retryMark`` is the backoff after a refusal, which ``Outbox/retry(for:)`` leaves in place: each try
     /// it allows counts towards the policy's most attempts.

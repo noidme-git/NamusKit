@@ -106,7 +106,8 @@ public actor DataWipe {
     private let steps: [Step]
     private let journal: any KeyValueStore
     private let journalKey: String
-    private let clock: any Clock<Duration>
+    /// The clock the steps' time limits are measured on.
+    private let stopwatch: Stopwatch
     private let log: Log
     /// The wipe under way, which later calls join or follow.
     private var current: Run?
@@ -135,7 +136,7 @@ public actor DataWipe {
             .map(\.element)
         self.journal = journal
         self.journalKey = journalKey
-        self.clock = clock
+        stopwatch = Stopwatch(clock)
         var log = log
         log.category = "core.data-wipe"
         self.log = log
@@ -296,10 +297,10 @@ public actor DataWipe {
                 continuation.yield(.failed(error))
             }
         }
-        let clock = clock
+        let stopwatch = stopwatch
         let timer = Task {
             do {
-                try await clock.sleep(for: timeLimit)
+                try await stopwatch.sleep(for: timeLimit)
                 continuation.yield(.timedOut)
             } catch {
                 // Cancelled: the step finished first.

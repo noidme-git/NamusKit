@@ -1,0 +1,130 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// How the theme applies each accessibility setting, once, for every view.
+struct ResolvedThemeTests {
+    static func resolved(_ theme: Theme, _ settings: AccessibilityPreferences) -> ResolvedTheme {
+        ResolvedTheme(theme: theme, settings: settings)
+    }
+
+    @Test("With no setting on, the resolved theme is the theme as made", arguments: ThemeFamily.allCases)
+    func defaults(family: ThemeFamily) {
+        let theme = family.theme
+        let resolved = Self.resolved(theme, .standard)
+        #expect(resolved.borders == theme.borders)
+        #expect(resolved.motion == theme.motion)
+        #expect(resolved.density == theme.density)
+        #expect(resolved.spacing == theme.spacing)
+        #expect(resolved.stacksContent == false)
+        for role in SurfaceRole.allCases {
+            #expect(resolved.material(for: role) == theme.surfaces[role])
+        }
+    }
+
+    @Test(
+        "Increase Contrast gives everything people act on an edge, and outlines selection",
+        arguments: ThemeFamily.allCases
+    )
+    func increaseContrast(family: ThemeFamily) {
+        let borders = Self.resolved(family.theme, AccessibilityPreferences(contrast: .increased)).borders
+        #expect(borders.interactive >= .thin)
+        #expect(borders.outlinesSelection)
+        for role in SurfaceRole.allCases where role.isInteractive {
+            #expect(borders.width(for: role, isInteractive: false) >= .thin, "\(role)")
+        }
+        #expect(borders.width(for: .card, isInteractive: true) >= .thin)
+    }
+
+    @Test("Increase Contrast turns clear glass regular, and gives a solid chip an edge")
+    func increaseContrastSurfaces() {
+        let increased = Appearance(colorScheme: .light, contrast: .increased)
+        let overMedia = SurfaceLook(SurfaceRequest(role: .overlayOnMedia), in: Theme.glass, appearance: increased)
+        #expect(overMedia.liquidGlass?.isClear == false)
+        #expect(overMedia.dimming == 0)
+        let chip = SurfaceLook(SurfaceRequest(role: .chip), in: Theme.glass, appearance: increased)
+        #expect(chip.edge?.width == .thin)
+        #expect(chip.edge?.color == Theme.glass.palette(for: increased).outline)
+        let standardChip = SurfaceLook(SurfaceRequest(role: .chip), in: Theme.glass, appearance: .light)
+        #expect(standardChip.edge == nil)
+    }
+
+    @Test(
+        "Reduce Transparency turns glass and system materials solid, in every family",
+        arguments: ThemeFamily.allCases
+    )
+    func reduceTransparency(family: ThemeFamily) {
+        var theme = family.theme
+        theme.surfaces[.sheet] = .systemMaterial(.thin)
+        let settings = AccessibilityPreferences(reducesTransparency: true)
+        #expect(Self.resolved(theme, settings).material(for: .sheet) == .solid(elevation: 0))
+        for role in SurfaceRole.allCases {
+            for appearance in Appearance.allCases {
+                let request = SurfaceRequest(role: role)
+                let look = SurfaceLook(request, in: theme, appearance: appearance, settings: settings)
+                #expect(look.liquidGlass == nil, "\(family): \(role) in \(appearance)")
+                #expect(look.dimming == 0)
+                if case .material? = look.fill {
+                    Issue.record("\(family): \(role) draws a material with Reduce Transparency")
+                }
+            }
+        }
+    }
+
+    @Test("Glass turned solid keeps its tint", arguments: Tone.allCases)
+    func reduceTransparencyKeepsTint(tone: Tone) {
+        let settings = AccessibilityPreferences(reducesTransparency: true)
+        let request = SurfaceRequest(role: .floatingControl, tint: tone, isInteractive: true)
+        let look = SurfaceLook(request, in: Theme.glass, appearance: .dark, settings: settings)
+        let palette = Theme.glass.palette(for: .dark)
+        #expect(look.fill == .color(palette[tone].fill))
+        #expect(look.foreground == .palette(palette[tone].onFill))
+    }
+
+    @Test("Reduce Motion reduces every family's motion", arguments: ThemeFamily.allCases)
+    func reduceMotion(family: ThemeFamily) {
+        let resolved = Self.resolved(family.theme, AccessibilityPreferences(reducesMotion: true))
+        #expect(resolved.motion == .reduced)
+        #expect(resolved.motion.fadesTransitions)
+        #expect(resolved.motion.settlesPressedControls == false)
+    }
+
+    @Test(
+        "Differentiate Without Color outlines selection, so it shows by more than colour",
+        arguments: ThemeFamily.allCases
+    )
+    func differentiateWithoutColor(family: ThemeFamily) {
+        let settings = AccessibilityPreferences(differentiatesWithoutColor: true)
+        #expect(Self.resolved(family.theme, settings).borders.outlinesSelection)
+        let request = SurfaceRequest(role: .chip, isSelected: true)
+        let look = SurfaceLook(request, in: family.theme, appearance: .light, settings: settings)
+        #expect(look.edge?.color == family.theme.palette(for: .light).accent.text)
+        #expect((look.edge?.width ?? Theme.BorderWidth.none) >= .thin)
+    }
+
+    @Test("At accessibility text sizes, layouts stack and a compact density loosens", arguments: [
+        (DynamicTypeSize.large, false), (.xxxLarge, false), (.accessibility1, true), (.accessibility5, true)
+    ])
+    func dynamicType(size: DynamicTypeSize, isAccessibilitySize: Bool) {
+        var theme = Theme.glass
+        theme.density = .compact
+        let resolved = Self.resolved(theme, AccessibilityPreferences(dynamicTypeSize: size))
+        #expect(resolved.stacksContent == isAccessibilitySize)
+        #expect(resolved.density == (isAccessibilitySize ? .regular : .compact))
+        var comfortable = Theme.glass
+        comfortable.density = .comfortable
+        #expect(Self.resolved(comfortable, AccessibilityPreferences(dynamicTypeSize: size)).density == .comfortable)
+    }
+
+    @Test("The settings are read from the environment")
+    func readsTheEnvironment() {
+        var environment = EnvironmentValues()
+        environment.dynamicTypeSize = .accessibility2
+        let settings = AccessibilityPreferences(environment)
+        #expect(settings.dynamicTypeSize == .accessibility2)
+        #expect(settings.usesAccessibilityTextSize)
+        #expect(AccessibilityPreferences(EnvironmentValues()) == .standard)
+        #expect(environment.resolvedTheme.theme == Theme.glass)
+        #expect(environment.resolvedTheme.settings == settings)
+    }
+}

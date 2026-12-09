@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitCore
 import Synchronization
 
 /// A fake HTTP server inside the test process: it answers with the responses a test queues, records every request,
@@ -32,7 +33,8 @@ public final class StubServer: Sendable {
 
     private let state: Mutex<State>
     private let fallback: @Sendable (RecordedRequest) -> StubResponse
-    private let sleeper: @Sendable (Duration) async throws -> Void
+    /// The server's clock, which times ``StubResponse/delay``.
+    private let stopwatch: Stopwatch
 
     /// Creates a server and makes it reachable from sessions that ``configure(_:)`` set up.
     ///
@@ -50,7 +52,7 @@ public final class StubServer: Sendable {
         host = "\(UUID().uuidString.lowercased()).test"
         state = Mutex(State(responses: responses))
         self.fallback = fallback
-        sleeper = { delay in try await clock.sleep(for: delay) }
+        stopwatch = Stopwatch(clock)
         StubURLProtocol.register(self)
     }
 
@@ -135,6 +137,6 @@ public final class StubServer: Sendable {
     ///
     /// - Throws: `CancellationError` when the waiting task is cancelled.
     func sleep(for delay: Duration) async throws {
-        try await sleeper(delay)
+        try await stopwatch.sleep(for: delay)
     }
 }

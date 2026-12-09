@@ -1,0 +1,29 @@
+import SwiftUI
+
+extension View {
+    /// Plays the theme's haptic for `event` each time `trigger` changes: what ``Theme/Haptics`` gives the event, or
+    /// nothing when the theme's haptics are off. The system's own haptics setting always wins.
+    ///
+    /// The kit's selection controls, such as ``ChipToggleStyle``, play the selection haptic themselves. Buttons, as
+    /// the system's do, play none: mark what an action did instead.
+    ///
+    /// ```swift
+    /// Button("Add to List") { list.add(item) }
+    ///     .haptic(.success, trigger: list.count)
+    /// ```
+    public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
+        modifier(HapticModifier(event: event, trigger: trigger))
+    }
+}
+
+private struct HapticModifier<Trigger: Equatable>: ViewModifier {
+    let event: Theme.HapticEvent
+    let trigger: Trigger
+
+    @Environment(\.resolvedTheme) private var theme
+
+    func body(content: Content) -> some View {
+        let feedback = theme.haptics.feedback(for: event)
+        content.sensoryFeedback(trigger: trigger) { _, _ in feedback }
+    }
+}

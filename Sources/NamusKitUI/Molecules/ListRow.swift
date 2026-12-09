@@ -12,12 +12,16 @@ import SwiftUI
 /// ListRow("Version", trailing: { Text(appVersion) })
 /// ```
 ///
-/// The row is at least ``HitArea/minimumSize`` tall, and VoiceOver reads it as one element: the title, the subtitle,
-/// then the trailing content. The leading content is treated as decoration, since the title already names the row.
-/// At accessibility text sizes the trailing content moves under the title, where it has room.
+/// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing.
+/// VoiceOver reads it as one element: the title, the subtitle, then the trailing content. The leading content is
+/// treated as decoration, since the title already names the row. At accessibility text sizes the trailing content
+/// moves under the title, where it has room.
 ///
 /// Because the row is one element, put controls around it rather than in it: a row can be a button's or a toggle's
 /// label, as in `Toggle(isOn: $isOn) { ListRow("Wi-Fi") }`.
+///
+/// The row draws no surface of its own, so it takes the look of what it sits in: a `List`'s rows, or a section of
+/// rows that the section draws on `.surface(.card)`.
 public struct ListRow<Leading: View, Trailing: View>: View {
     private let title: Text
     private let subtitle: Text?
@@ -75,21 +79,20 @@ public struct ListRow<Leading: View, Trailing: View>: View {
         self.trailing = trailing()
     }
 
-    @Environment(\.theme) private var theme
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.resolvedTheme) private var theme
 
     /// The row.
     public var body: some View {
         let palette = theme.palette
-        let stacksTrailing = dynamicTypeSize.isAccessibilitySize
-        let layout = stacksTrailing
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.xSmall))
-            : AnyLayout(HStackLayout(spacing: Spacing.medium))
-        HStack(spacing: Spacing.medium) {
+        let spacing = theme.spacing
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing.xSmall))
+            : AnyLayout(HStackLayout(spacing: spacing.medium))
+        HStack(spacing: spacing.medium) {
             leading
                 .accessibilityHidden(true)
             layout {
-                VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                VStack(alignment: .leading, spacing: spacing.xxSmall) {
                     title
                         .textAppearance(.body, color: palette.primaryText)
                     if let subtitle {
@@ -101,7 +104,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
                 trailing
             }
         }
-        .frame(minHeight: HitArea.minimumSize)
+        .frame(minHeight: theme.density.minimumRowHeight)
         .accessibilityElement(children: .combine)
     }
 }

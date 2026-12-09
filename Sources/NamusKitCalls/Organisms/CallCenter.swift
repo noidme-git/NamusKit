@@ -44,7 +44,7 @@ public final class CallCenter {
     /// The system's call screen.
     let system: any CallSystem
     let media: any CallMediaEngine
-    let timeline: Timeline
+    let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let log: Log
     /// What the center tells and asks the system, in order. A job waits only while the system is told of a call
@@ -75,7 +75,7 @@ public final class CallCenter {
     /// A time limit armed for a call's state.
     struct Timeout {
         let id: UInt64
-        /// When it runs out, as a time on the center's timeline.
+        /// When it runs out, as a time on the center's stopwatch.
         let deadline: Duration
         let task: Task<Void, Never>
     }
@@ -111,7 +111,7 @@ public final class CallCenter {
         self.system = system
         self.media = media
         self.policy = policy
-        timeline = Timeline(clock)
+        stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
         log.category = "calls"

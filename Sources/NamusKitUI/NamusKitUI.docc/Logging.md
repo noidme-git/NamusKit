@@ -1,0 +1,80 @@
+# Logging
+
+Turn on the kit's logs to see what people did with its views, what the views showed, and what failed.
+
+## Overview
+
+The kit's views write to NamusKitCore's `Log`: the same log, with the same redaction and levels, as the rest of an
+app. Until an app gives them one, they write nothing and build no messages, so logging costs nothing while it's off.
+
+### Turn the logs on
+
+Make a log once, and give it at the root of each scene with `log(_:)`, outside `.theme(_:)` so the theme's own entries
+are written too:
+
+```swift
+@main
+struct ExampleApp: App {
+    private let theme = Theme.glass(brand: Brand(accent: 0x6B4FD8))
+    private let log = Log(
+        category: "app",
+        sink: SystemLogSink(subsystem: "com.example.app"),
+        minimumLevel: .notice
+    )
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .theme(theme)
+                .log(log)
+        }
+    }
+}
+```
+
+The minimum level decides how much is written: `.notice` keeps screens and problems, `.info` adds what people do,
+and `.debug` adds every change of state, for a debug build. Apply `log(_:)` again where a part of the app writes to
+another log, such as one with a lower minimum level; the nearest one wins.
+
+A view never redraws for its log: the log is handed down once, and the views read it only when something happens.
+
+### Categories
+
+Each view writes on a copy of the log, under a category of its own: "ui." and its name, in lower case.
+
+| Category | Written by | Entries |
+|---|---|---|
+| `ui.theme` | `.theme(_:)` | `installed` and `changed`, with the theme's density, motion and haptics |
+| `ui.chip` | ``ChipToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
+| `ui.icon-button` | ``IconButton`` | `tapped`, with its style and role |
+| `ui.field` | `fieldSurface(isFocused:isInvalid:)` | `focusChanged`, `invalid` when it turns or shows up invalid, `valid` when it's valid again |
+| `ui.banner` | ``Banner`` | `appeared`, `changed` and `disappeared`, with its tone and parts; `closed` when a person closes it |
+| `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
+
+Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
+styles, surfaces, text styles, motion and haptics. The app, or the view that owns the action, writes the change.
+
+### Levels
+
+| Level | What the kit writes |
+|---|---|
+| debug | Changes of state: a chip's value, a field's focus, a field valid again |
+| info | What people do: a tap, a toggle, closing a banner |
+| notice | What appears, changes what it shows, or goes: a banner, an empty state, a theme installed or changed |
+| warning | Problems the view recovers from: a field that's invalid |
+| error | Failures: an action the app gave a view that failed (no view takes one yet) |
+
+### What entries never carry
+
+Every entry reads `event field=value …`, such as `appeared tone=warning message=true actions=false closable=true`.
+Its values are the kit's own words, Booleans and counts. An entry never carries the words, symbols or other text the
+app gave a view: no titles, messages, names, labels or what people type. It doesn't carry the accessibility settings
+the theme follows either, since they can tell a reader about a person's health.
+
+Read the entries in Console, or keep the most recent in NamusKitCore's `InMemoryLogSink` for a diagnostics screen or
+for tests:
+
+```swift
+let entries = InMemoryLogSink(capacity: 1_000)
+let log = Log(category: "app", sink: entries, minimumLevel: .debug)
+```

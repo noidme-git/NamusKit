@@ -1,0 +1,173 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+struct SpacingTests {
+    @Test("The regular scale runs from 2 to 48 points")
+    func values() {
+        let spacing = Theme.Density.regular.spacing
+        #expect(spacing.steps == [2, 4, 8, 12, 16, 24, 32, 48])
+        #expect(spacing == Spacing.standard)
+        #expect(spacing.xxSmall == 2)
+        #expect(spacing.medium == 12)
+        #expect(spacing.xxxLarge == 48)
+    }
+
+    @Test("Each step is larger than the last, at every density", arguments: Theme.Density.allCases)
+    func increasing(density: Theme.Density) {
+        let steps = density.spacing.steps
+        for (smaller, larger) in zip(steps, steps.dropFirst()) {
+            #expect(smaller < larger, "\(density): \(steps)")
+        }
+    }
+
+    @Test("Every regular step from 4 up is on the 4-point grid")
+    func onTheGrid() {
+        for value in Spacing.standard.steps.dropFirst() {
+            #expect(value.truncatingRemainder(dividingBy: 4) == 0, "\(value)")
+        }
+    }
+
+    @Test("Every step at every density is on the 2-point grid", arguments: Theme.Density.allCases)
+    func onTheHalfGrid(density: Theme.Density) {
+        for value in density.spacing.steps {
+            #expect(value.truncatingRemainder(dividingBy: 2) == 0 && value >= 2, "\(density): \(value)")
+        }
+    }
+
+    @Test("Compact is tighter and comfortable looser than regular, step by step")
+    func densitiesOrder() {
+        let compact = Theme.Density.compact.spacing.steps
+        let regular = Theme.Density.regular.spacing.steps
+        let comfortable = Theme.Density.comfortable.spacing.steps
+        for index in regular.indices {
+            #expect(compact[index] <= regular[index] && regular[index] <= comfortable[index], "step \(index)")
+        }
+        #expect(compact != regular && comfortable != regular)
+    }
+
+    @Test("A theme's spacing is its density's")
+    func themeSpacing() {
+        #expect(Theme.glass.spacing == Theme.Density.regular.spacing)
+        #expect(Theme.outlined.spacing == Theme.Density.comfortable.spacing)
+    }
+}
+
+struct CornersTests {
+    @Test("Rounded corners are Apple's usual radii, and every preset grows from small to extra large")
+    func values() {
+        #expect(Theme.Corners.rounded.scale == [8, 12, 20, 28])
+        for corners in [Theme.Corners.sharp, .rounded, .round] {
+            #expect(corners.scale == corners.scale.sorted() && Set(corners.scale).count == 4)
+        }
+        #expect(Theme.Corners.sharp.large < Theme.Corners.rounded.large)
+        #expect(Theme.Corners.rounded.large < Theme.Corners.round.large)
+    }
+
+    @Test("Each role takes its shape from the corners", arguments: SurfaceRole.allCases)
+    func roleShapes(role: SurfaceRole) {
+        let rounded = Theme.Corners.rounded
+        let expected: SurfaceShape = switch role {
+        case .background: .rectangle
+        case .card, .menu: .roundedRectangle(radius: rounded.large)
+        case .field: .roundedRectangle(radius: rounded.medium)
+        case .sheet: .roundedRectangle(radius: rounded.extraLarge)
+        case .chip, .bar, .floatingControl, .overlayOnMedia: .capsule
+        }
+        #expect(rounded.shape(for: role) == expected)
+    }
+
+    @Test("Without capsule controls, chips take the small radius and floating controls the medium one")
+    func roundedRectangleControls() {
+        let sharp = Theme.Corners.sharp
+        #expect(sharp.shape(for: .chip) == .roundedRectangle(radius: sharp.small))
+        #expect(sharp.shape(for: .floatingControl) == .roundedRectangle(radius: sharp.medium))
+        #expect(sharp.smallControl == .roundedRectangle(radius: sharp.small))
+    }
+
+    @Test("A circle is centred and as wide as the shorter side")
+    func circle() {
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
+        #expect(SurfaceShape.circle.path(in: rect).boundingRect == CGRect(x: 30, y: 0, width: 40, height: 40))
+        let inset = SurfaceShape.circle.inset(by: 2).path(in: rect).boundingRect
+        #expect(inset == CGRect(x: 32, y: 2, width: 36, height: 36))
+    }
+
+    @Test("A rounded surface shape inset for a border keeps its corners concentric")
+    func insetShape() {
+        let shape = SurfaceShape.roundedRectangle(radius: 12).inset(by: 2)
+        let rect = CGRect(x: 0, y: 0, width: 100, height: 40)
+        #expect(shape.path(in: rect).boundingRect == rect.insetBy(dx: 2, dy: 2))
+    }
+}
+
+struct HitAreaTests {
+    @Test("The minimum is Apple's default for the platform")
+    func minimum() {
+        #if os(macOS)
+        #expect(HitArea.minimumSize == 28)
+        #else
+        #expect(HitArea.minimumSize == 44)
+        #endif
+    }
+
+    @Test("A small view's area grows about its centre", arguments: [
+        (CGRect(x: 10, y: 10, width: 20, height: 20), CGRect(x: -2, y: -2, width: 44, height: 44)),
+        (CGRect(x: 0, y: 0, width: 100, height: 30), CGRect(x: 0, y: -7, width: 100, height: 44)),
+        (CGRect(x: 0, y: 0, width: 30, height: 100), CGRect(x: -7, y: 0, width: 44, height: 100))
+    ] as [(CGRect, CGRect)])
+    func grows(rect: CGRect, area: CGRect) {
+        #expect(HitArea.area(around: rect, minimum: 44) == area)
+    }
+
+    @Test("A view already large enough keeps its own area")
+    func keepsLargeViews() {
+        let rect = CGRect(x: 5, y: 5, width: 60, height: 50)
+        #expect(HitArea.area(around: rect, minimum: 44) == rect)
+    }
+
+    @Test("The hit area's shape is that area")
+    func shape() {
+        let path = MinimumHitAreaShape(minimum: 44).path(in: CGRect(x: 0, y: 0, width: 24, height: 24))
+        #expect(path.boundingRect == CGRect(x: -10, y: -10, width: 44, height: 44))
+    }
+}
+
+struct MotionTests {
+    @Test("Reduce Motion turns every style into the reduced one", arguments: Theme.MotionStyle.allCases)
+    func reducedBySetting(style: Theme.MotionStyle) {
+        #expect(style.resolved(for: AccessibilityPreferences(reducesMotion: true)) == .reduced)
+        #expect(style.resolved(for: .standard) == style)
+    }
+
+    @Test("Reduced motion is one short ease for every kind of change", arguments: Motion.allCases)
+    func reducedIsOneEase(motion: Motion) {
+        #expect(Theme.MotionStyle.reduced.animation(motion) == .easeInOut(duration: 0.15))
+    }
+
+    /// An ease only retimes a change; a view that comes and goes must stop moving, so it fades instead.
+    @Test("Only reduced motion fades views that come and go, and keeps pressed controls still")
+    func transitions() {
+        for style in Theme.MotionStyle.allCases {
+            #expect(style.fadesTransitions == (style == .reduced), "\(style)")
+            #expect(style.settlesPressedControls == (style != .reduced), "\(style)")
+        }
+    }
+
+    @Test("Within each style, each kind of change has its own animation", arguments: [
+        Theme.MotionStyle.calm, .standard, .expressive
+    ])
+    func distinct(style: Theme.MotionStyle) {
+        #expect(style.animation(.standard) != style.animation(.quick))
+        #expect(style.animation(.standard) != style.animation(.emphasized))
+        #expect(style.animation(.quick) != style.animation(.emphasized))
+    }
+
+    @Test("The standard style keeps the kit's springs, and the styles differ from each other")
+    func styles() {
+        #expect(Theme.MotionStyle.standard.animation(.standard) == .spring(duration: 0.35, bounce: 0))
+        #expect(Theme.MotionStyle.standard.animation(.emphasized) == .spring(duration: 0.5, bounce: 0.15))
+        #expect(Theme.MotionStyle.calm.animation(.emphasized) != Theme.MotionStyle.standard.animation(.emphasized))
+        #expect(Theme.MotionStyle.expressive.animation(.standard) != Theme.MotionStyle.standard.animation(.standard))
+    }
+}

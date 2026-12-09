@@ -1,0 +1,209 @@
+import SwiftUI
+
+extension View {
+    /// Draws this view on the surface the theme gives `role`, in the role's shape: Liquid Glass, an opaque surface
+    /// raised to its height, a system material, or nothing but an edge, whatever the theme maps the role to.
+    ///
+    /// This is the one way the kit's views get a background, so a view drawn on `.card` looks right in every theme.
+    /// Apply it after the view's padding and frame, as with any background. The surface also colours what's on it so
+    /// it reads there, unless the content sets its own colour.
+    ///
+    /// ```swift
+    /// VStack(alignment: .leading) { ... }
+    ///     .padding(theme.spacing.large)
+    ///     .surface(.card)
+    ///
+    /// Text("Unread")
+    ///     .padding(.horizontal, theme.spacing.medium)
+    ///     .surface(.chip, isSelected: showsUnreadOnly)
+    /// ```
+    ///
+    /// Place neighbouring floating surfaces in one `GlassEffectContainer`: where a theme draws them as glass, they're
+    /// drawn together and can blend, since glass can't sample other glass.
+    ///
+    /// A surface only draws, and writes nothing to the log. An input people type into takes
+    /// `fieldSurface(isFocused:isInvalid:)`, which draws it on the field surface and writes its focus and validity.
+    ///
+    /// - Parameters:
+    ///   - role: What the surface is for.
+    ///   - isSelected: Whether the surface is selected: it takes the accent's colours, and an accent edge where the
+    ///     theme outlines selection.
+    ///   - isFocused: Whether the surface has the keyboard's focus: it takes an accent edge.
+    ///   - isInvalid: Whether what's on the surface is invalid: it takes a danger edge, even while focused. Say why in
+    ///     words near it; colour alone doesn't tell everyone.
+    ///   - isInteractive: Whether people act on the surface itself, as on a card that's a button: its edge is a
+    ///     control's, and glass reacts to touch. Fields, chips and floating controls always count as interactive for
+    ///     their edges.
+    public func surface(
+        _ role: SurfaceRole,
+        isSelected: Bool = false,
+        isFocused: Bool = false,
+        isInvalid: Bool = false,
+        isInteractive: Bool = false
+    ) -> some View {
+        surface(SurfaceRequest(
+            role: role,
+            isSelected: isSelected,
+            isFocused: isFocused,
+            isInvalid: isInvalid,
+            isInteractive: isInteractive
+        ))
+    }
+
+    /// Draws this view on the surface the theme gives `role`, in `shape` rather than the role's own shape, such as a
+    /// circle for a round button.
+    ///
+    /// - Parameters:
+    ///   - role: What the surface is for.
+    ///   - shape: The surface's shape.
+    ///   - isSelected: Whether the surface is selected.
+    ///   - isFocused: Whether the surface has the keyboard's focus.
+    ///   - isInvalid: Whether what's on the surface is invalid.
+    ///   - isInteractive: Whether people act on the surface itself.
+    public func surface(
+        _ role: SurfaceRole,
+        in shape: some InsettableShape,
+        isSelected: Bool = false,
+        isFocused: Bool = false,
+        isInvalid: Bool = false,
+        isInteractive: Bool = false
+    ) -> some View {
+        surface(
+            SurfaceRequest(
+                role: role,
+                isSelected: isSelected,
+                isFocused: isFocused,
+                isInvalid: isInvalid,
+                isInteractive: isInteractive
+            ),
+            in: shape
+        )
+    }
+
+    /// Draws this view on the surface `request` asks for, in its role's shape.
+    func surface(_ request: SurfaceRequest) -> some View {
+        modifier(RoleShapedSurface(request: request))
+    }
+
+    /// Draws this view on the surface `request` asks for, in `shape`.
+    func surface(_ request: SurfaceRequest, in shape: some InsettableShape) -> some View {
+        modifier(SurfaceModifier(request: request, shape: shape))
+    }
+}
+
+/// What a view asks of a surface: its role, a tone to colour it in, its state, and what it carries.
+struct SurfaceRequest: Hashable, Sendable {
+    /// What the surface is for.
+    var role: SurfaceRole
+    /// A tone to colour the surface in: its fill on a floating surface, its quiet surface on content.
+    var tint: Tone?
+    /// Whether the surface is selected.
+    var isSelected = false
+    /// Whether the surface has the keyboard's focus.
+    var isFocused = false
+    /// Whether what's on the surface is invalid.
+    var isInvalid = false
+    /// Whether people act on the surface itself.
+    var isInteractive = false
+    /// What the surface carries, such as a destructive or disabled control's label.
+    var content = SurfaceContent.standard
+
+    /// The tone the surface is coloured in: its tint, or the accent while selected; none for a disabled control,
+    /// which is neutral.
+    var tone: Tone? {
+        content == .disabled ? nil : tint ?? (isSelected ? .accent : nil)
+    }
+
+    /// Whether the surface's edge is a control's.
+    var hasControlEdge: Bool {
+        isInteractive || role.isInteractive
+    }
+
+    /// The edge the surface's state calls for.
+    var edge: SurfaceEdge {
+        SurfaceEdge(isSelected: isSelected, isFocused: isFocused, isInvalid: isInvalid)
+    }
+}
+
+/// What a surface carries, so that it can colour it to read on what it draws.
+enum SurfaceContent: Hashable, CaseIterable, Sendable {
+    /// Content of the app's own: text, symbols, a control's label.
+    case standard
+    /// The label of a control that deletes or ends something.
+    case destructive
+    /// The label of a disabled control.
+    case disabled
+
+    /// What a button's label is to the surface it sits on: disabled whatever its role, else destructive or standard.
+    init(role: ButtonRole?, isEnabled: Bool) {
+        if !isEnabled {
+            self = .disabled
+        } else if role == .destructive {
+            self = .destructive
+        } else {
+            self = .standard
+        }
+    }
+
+    /// The text colour of this content on the palette's neutral surfaces.
+    func text<Value>(in palette: Palette<Value>) -> Value {
+        switch self {
+        case .standard: palette.primaryText
+        case .destructive: palette.danger.text
+        case .disabled: palette.secondaryText
+        }
+    }
+}
+
+/// Which edge a surface's state calls for. An invalid surface shows as invalid even while it's focused.
+enum SurfaceEdge: Hashable {
+    case resting
+    case selected
+    case focused
+    case invalid
+
+    init(isSelected: Bool, isFocused: Bool, isInvalid: Bool) {
+        self = isInvalid ? .invalid : isFocused ? .focused : isSelected ? .selected : .resting
+    }
+}
+
+/// A surface in its role's shape, from the theme's corners.
+private struct RoleShapedSurface: ViewModifier {
+    let request: SurfaceRequest
+
+    @Environment(\.theme) private var theme
+
+    func body(content: Content) -> some View {
+        content.modifier(SurfaceModifier(request: request, shape: theme.corners.shape(for: request.role)))
+    }
+}
+
+/// Draws a surface in one view structure, whatever its material: switching themes or settings changes values, not
+/// views, so the content keeps its identity and state.
+private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
+    let request: SurfaceRequest
+    let shape: Outline
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        let look = SurfaceLook(request, in: theme)
+        let shadow = theme.elevation.shadow(level: look.elevation)
+        content
+            .foregroundStyle(look.foreground.shapeStyle)
+            .background {
+                shape
+                    .fill(look.fill.shapeStyle)
+                    .shadow(color: shadow?.color ?? .clear, radius: shadow?.radius ?? 0, y: shadow?.yOffset ?? 0)
+            }
+            .overlay(
+                shape.strokeBorder(
+                    look.edge?.color ?? .clear,
+                    lineWidth: look.edge?.width.points(displayScale: displayScale) ?? 0
+                )
+            )
+            .glassEffect(look.glass, in: shape)
+            .background(Color.black.opacity(look.dimming), in: shape)
+    }
+}

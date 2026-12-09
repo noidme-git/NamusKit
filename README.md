@@ -32,7 +32,8 @@ Kits ready on `main`:
 
 - **NamusKitCore** (Base): a log with private-by-default messages, log sinks and JSON Lines export, an identifier
   redactor, secret stores (keychain and in-memory), key-value stores (`UserDefaults` and in-memory), file stores
-  (on disk and in memory), a registry other kits add entries to, and a resumable data wipe.
+  (on disk and in memory), a registry other kits add entries to, a resumable data wipe, and a stopwatch that reads
+  an injected clock as the time since a start.
 - **NamusKitWire** (Base): byte formats: a byte writer and reader for fixed-width integers, LEB128 varints and
   length-prefixed fields, length-prefixed framing with an incremental frame decoder, TLV records, versioned
   envelopes, a strict JSON parser and canonical JSON encoder, and base64url and hex. Every decoder throws a typed
@@ -118,10 +119,12 @@ Kits ready on `main`:
   message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
   whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
   never goes back.
-- **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
-  whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
-  corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce
-  Transparency; and accessible components (avatar, badge, chip, buttons, banner, empty state, list row, field).
+- **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
+  immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
+  surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
+  motion and haptics from the theme, which applies the accessibility settings once for every view; and accessible
+  components (avatar, badge, chip, buttons, banner, empty state, list row, field) that write what people do with
+  them to Core's log, once the app turns it on, and never the app's text.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

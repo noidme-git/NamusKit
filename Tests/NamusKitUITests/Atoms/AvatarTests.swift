@@ -82,7 +82,7 @@ struct AvatarTests {
 
     @Test("The sizes run from beside text to the top of a profile, and any diameter is a size")
     func sizes() {
-        let sizes: [AvatarSize] = [.small, .medium, .large, .xLarge]
+        let sizes: [AvatarSize] = [.small, .medium, .large, .extraLarge]
         #expect(sizes.map(\.diameter) == [28, 40, 56, 88])
         #expect(AvatarSize(diameter: 72).diameter == 72)
         #expect(AvatarSize(diameter: 40) == .medium)

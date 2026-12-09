@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// A small capsule with a count or a short label, such as unread messages or "New".
+/// A small mark with a count or a short label, such as unread messages or "New": a capsule, or a rounded rectangle
+/// where the theme's controls are.
 ///
 /// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
 /// The badge is drawn in its tone's fill, or in neutral colours where `badgeProminence` is decreased (for example,
@@ -51,7 +52,7 @@ public struct Badge: View {
         self.tone = tone
     }
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
     @ScaledMetric(relativeTo: .caption) private var minimumSide: CGFloat = 18
 
@@ -91,9 +92,9 @@ public struct Badge: View {
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
             .lineLimit(1)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
-            .padding(.horizontal, Spacing.xSmall + 2)
+            .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
             .frame(minWidth: minimumSide, minHeight: minimumSide)
-            .background(isMuted ? palette.fill : palette[tone].fill, in: Capsule())
+            .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
     }
 }
 
