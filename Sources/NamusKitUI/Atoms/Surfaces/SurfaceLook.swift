@@ -182,7 +182,8 @@ struct SurfaceLook<Value> {
 
     /// The edge of a surface: danger while invalid, the accent while focused or (where the theme outlines it)
     /// selected, at the theme's emphasized width; else the role's edge at rest, a control's or a separator, except on
-    /// Liquid Glass, which draws its own. Glass that turned solid keeps its separator outline.
+    /// Liquid Glass, which draws its own. A surface that shows its boundary takes a control's edge, at least thin,
+    /// wherever it isn't glass; any other glass that turned solid keeps its separator outline.
     private static func edge(
         for request: SurfaceRequest,
         borders: Theme.Borders,
@@ -203,6 +204,9 @@ struct SurfaceLook<Value> {
         }
         guard !isGlass else { return nil }
         let width = borders.width(for: request.role, isInteractive: request.isInteractive)
+        if request.showsBoundary {
+            return Edge(color: palette.outline, width: max(width, .thin))
+        }
         if width > .none {
             return Edge(color: request.hasControlEdge ? palette.outline : palette.separator, width: width)
         }

@@ -110,6 +110,10 @@ struct SurfaceRequest: Hashable, Sendable {
     /// How many levels the surface rises above the height its theme gives its role, as a card that's a button does
     /// under a pointer. It shows only where the theme shows height, and never above the highest level.
     var raise = 0
+    /// Whether the surface's edge is all that shows where it ends, as for a slider's thumb, which carries nothing:
+    /// wherever it isn't Liquid Glass, which shows its own, it takes a control's edge in the palette's outline colour,
+    /// at least thin, so it stands out at 3:1 on any background, even where the theme draws no edges.
+    var showsBoundary = false
 
     /// The tone the surface is coloured in: its tint, or the accent while selected; none for a disabled control,
     /// which is neutral.

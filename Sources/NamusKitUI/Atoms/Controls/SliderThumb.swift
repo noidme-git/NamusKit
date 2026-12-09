@@ -3,8 +3,8 @@ import SwiftUI
 /// The knob people drag along a slider's track.
 ///
 /// It's drawn on the theme's ``SurfaceRole/floatingControl`` surface, in the shape of the theme's square controls: a
-/// circle where controls are capsules. Where that surface isn't Liquid Glass, it also takes an edge in the palette's
-/// outline colour, at least a point wide, so it stands out at 3:1 on any background. While dragged, it rises a level
+/// circle where controls are capsules. Where that surface isn't Liquid Glass, the surface gives it an edge in the
+/// palette's outline colour, at least a point wide, so it stands out at 3:1 on any background. While dragged, it rises a level
 /// where the theme shows height and grows a little where it settles as the kit's buttons do; Liquid Glass answers the
 /// touch itself. Disabled, as `.disabled(true)` makes it, its glass turns neutral. It grows with Dynamic Type, up to
 /// half as large again, and takes touches over at least ``HitArea/minimumSize``.
@@ -28,7 +28,6 @@ public struct SliderThumb: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.displayScale) private var displayScale
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     /// The thumb.
@@ -36,10 +35,8 @@ public struct SliderThumb: View {
         let side = SliderMetrics.scaled(SliderMetrics.thumbSide, textScale: textScale / 100)
         let shape = theme.corners.squareControl
         let request = SliderThumbLook.request(isDragging: isDragging, isEnabled: isEnabled)
-        let edge = SliderThumbLook.edge(drawsGlass: theme.drawsGlass(for: .floatingControl), borders: theme.borders)
         Color.clear
             .frame(width: side, height: side)
-            .overlay(shape.strokeBorder(theme.palette.outline, lineWidth: edge.points(displayScale: displayScale)))
             .surface(request, in: shape)
             .scaleEffect(SliderThumbLook.scale(
                 isDragging: isDragging,
@@ -54,21 +51,16 @@ public struct SliderThumb: View {
 
 /// What a thumb draws, by its state and the theme.
 enum SliderThumbLook {
-    /// The surface a thumb asks for: the floating control's, which people act on, a level higher while dragged, and
-    /// neutral while disabled.
+    /// The surface a thumb asks for: the floating control's, which people act on, showing its boundary, a level
+    /// higher while dragged, and neutral while disabled.
     static func request(isDragging: Bool, isEnabled: Bool) -> SurfaceRequest {
         SurfaceRequest(
             role: .floatingControl,
             isInteractive: true,
             content: isEnabled ? .standard : .disabled,
-            raise: isDragging ? 1 : 0
+            raise: isDragging ? 1 : 0,
+            showsBoundary: true
         )
-    }
-
-    /// The thumb's own edge in the palette's outline colour: none where its surface is Liquid Glass, which draws its
-    /// own; elsewhere the theme's edge on what people act on, and at least a point.
-    static func edge(drawsGlass: Bool, borders: Theme.Borders) -> Theme.BorderWidth {
-        drawsGlass ? .none : max(borders.interactive, .thin)
     }
 
     /// How large the thumb is drawn: grown while dragged where the theme's motion settles controls and the surface
