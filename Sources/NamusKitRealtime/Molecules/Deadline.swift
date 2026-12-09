@@ -1,4 +1,6 @@
-/// The value `operation` gives, unless `timeout` passes on `timeline` first.
+import NamusKitCore
+
+/// The value `operation` gives, unless `timeout` passes on `stopwatch` first.
 ///
 /// When the timeout wins, `onTimeout` runs, the operation is cancelled, and the call throws ``RealtimeError/timedOut``
 /// at once, without waiting for the operation to end: one that ignores its cancellation finishes on its own, and a
@@ -7,14 +9,14 @@
 /// place, so `onTimeout` never runs once the operation has won.
 func withDeadline<Value: Sendable>(
     _ timeout: Duration,
-    on timeline: Timeline,
+    on stopwatch: Stopwatch,
     onTimeout: @escaping @Sendable () -> Void = {},
     discard: @escaping @Sendable (Value) -> Void = { _ in },
     operation: @escaping @Sendable () async throws(RealtimeError) -> Value
 ) async throws(RealtimeError) -> Value {
     let outcome = CompletionSlot<Value>()
     // The deadline counts from the call, however late the timer's task starts.
-    let deadline = timeline.now + timeout
+    let deadline = stopwatch.elapsed + timeout
     let work = Task {
         let result: Result<Value, RealtimeError>
         do throws(RealtimeError) {
@@ -28,7 +30,7 @@ func withDeadline<Value: Sendable>(
     }
     let timer = Task {
         do {
-            try await timeline.sleep(until: deadline)
+            try await stopwatch.sleep(until: deadline)
         } catch {
             return
         }

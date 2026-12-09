@@ -54,9 +54,9 @@ extension Relay {
                 self.resolve(event.id, token: token, with: .failed(error))
             }
         }
-        let timer = Task { [sleep, configuration] in
+        let timer = Task { [stopwatch, configuration] in
             do {
-                try await sleep(configuration.publishTimeout)
+                try await stopwatch.sleep(for: configuration.publishTimeout)
             } catch {
                 return
             }

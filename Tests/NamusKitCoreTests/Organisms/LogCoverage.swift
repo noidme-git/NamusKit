@@ -1,0 +1,55 @@
+import Testing
+
+// MARK: - What doesn't log
+
+extension LogCoverageTests {
+    @Test("Every public type either logs under its category, or is listed as silent with its reason")
+    func everyPublicTypeIsAccountedFor() throws {
+        let declared = try PublicTypes.declared(inKit: "NamusKitCore")
+        let logging = Set(LogCoverage.categories.keys)
+        let silent = Set(LogCoverage.silentTypes.keys)
+        #expect(logging.isDisjoint(with: silent))
+        #expect(declared == logging.union(silent))
+        for (type, reason) in LogCoverage.silentTypes {
+            #expect(reason.isEmpty == false, "\(type) has no reason")
+        }
+        for category in LogCoverage.categories.values {
+            #expect(category.wholeMatch(of: /core(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
+        }
+    }
+}
+
+/// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
+/// Besides types, the kit's public API holds `jsonLines()` on sequences of entries: an encoder, which doesn't log.
+enum LogCoverage {
+    /// The public types that log, and the category each writes under.
+    static let categories: [String: String] = [
+        "DataWipe": "core.data-wipe",
+        "DiskFileStore": "core.disk-files",
+        "KeychainSecretStore": "core.keychain",
+        "UserDefaultsKeyValueStore": "core.user-defaults",
+        "Redactor": "core.redactor"
+    ]
+
+    /// The public types that don't log, and why.
+    static let silentTypes: [String: String] = [
+        "Log": "It's the log itself: what it writes is what others log.",
+        "LogMessage": "A value: a message's text and the identifiers it redacts.",
+        "LogLevel": "A value.",
+        "LogEntry": "A value.",
+        "LoggableError": "A protocol through which errors summarise themselves for a log.",
+        "LogSink": "A protocol for sinks, which must not log: their entries would come back to them.",
+        "FanOutLogSink": "A sink, which must not log: its entries would come back to it.",
+        "InMemoryLogSink": "A sink, which must not log: its entries would come back to it.",
+        "SystemLogSink": "A sink, which must not log: its entries would come back to it.",
+        "CoreError": "A value: the error the stores throw, and log as they throw it.",
+        "Registry": "A value built at start-up: the code that reads its entries logs what it does with them.",
+        "Stopwatch": "A value that reads and waits on a clock: the code that measures or waits with it logs why.",
+        "SecretStore": "A seam: the stores that implement it log.",
+        "KeyValueStore": "A seam: the stores that implement it log.",
+        "FileStore": "A seam: the stores that implement it log.",
+        "InMemorySecretStore": "A stand-in for tests and previews, silent like the fakes in NamusKitTesting.",
+        "InMemoryKeyValueStore": "A stand-in for tests and previews, silent like the fakes in NamusKitTesting.",
+        "InMemoryFileStore": "A stand-in for tests and previews, silent like the fakes in NamusKitTesting."
+    ]
+}

@@ -53,7 +53,8 @@ public actor RelayPool {
     }
 
     private let configuration: Configuration
-    private let sleep: @Sendable (Duration) async throws -> Void
+    /// The pool's clock, started when the pool was made: its waits go through it.
+    private let stopwatch: Stopwatch
     private let log: Log
     private var members: [Relay]
     private var isStarted = false
@@ -84,7 +85,7 @@ public actor RelayPool {
         }
         members = unique
         self.configuration = configuration
-        sleep = { duration in try await clock.sleep(for: duration) }
+        stopwatch = Stopwatch(clock)
         var log = log
         log.category = "nostr.pool"
         self.log = log
@@ -265,8 +266,8 @@ public actor RelayPool {
         }
         log.info("Subscribing \(redacted: id) on \(sources.count) relay(s), with \(filters.count) filter(s)")
         let timeout = configuration.storedEventsTimeout
-        let task = Task { [weak self, sleep] in
-            await merge.run(sources, storedEventsTimeout: timeout, sleep: sleep)
+        let task = Task { [weak self, stopwatch] in
+            await merge.run(sources, storedEventsTimeout: timeout, stopwatch: stopwatch)
             continuation.finish()
             await self?.forgetMerge(id, token: token)
         }

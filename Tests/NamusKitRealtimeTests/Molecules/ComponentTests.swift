@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitAPI
+import NamusKitCore
 @testable import NamusKitRealtime
 import Testing
 
@@ -181,7 +182,7 @@ struct HeartbeatRunTests {
                 activity: SocketActivity(openedAt: .zero),
                 every: .seconds(5),
                 missedLimit: 3,
-                timeline: Timeline(clock)
+                stopwatch: Stopwatch(clock)
             )
         }
         for _ in 0..<4 {
@@ -202,7 +203,7 @@ struct HeartbeatRunTests {
                 activity: SocketActivity(openedAt: .zero),
                 every: .seconds(5),
                 missedLimit: 3,
-                timeline: Timeline(clock)
+                stopwatch: Stopwatch(clock)
             )
         }
         await clock.waitForSleepers(1)
@@ -221,7 +222,7 @@ struct HeartbeatRunTests {
                 activity: SocketActivity(openedAt: .zero),
                 every: .seconds(5),
                 missedLimit: 3,
-                timeline: Timeline(clock)
+                stopwatch: Stopwatch(clock)
             )
         }
         await clock.waitForSleepers(1)
@@ -237,7 +238,7 @@ struct HeartbeatRunTests {
         let activity = SocketActivity(openedAt: .zero)
         let beating = Task {
             await Heartbeat.run(on: socket, activity: activity, every: .seconds(5), missedLimit: 1,
-                                timeline: Timeline(clock))
+                                stopwatch: Stopwatch(clock))
         }
         for second in [4, 8, 12, 16] {
             await clock.waitForSleepers(1)
@@ -256,7 +257,7 @@ struct HeartbeatRunTests {
         let activity = SocketActivity(openedAt: .zero)
         let beating = Task {
             await Heartbeat.run(on: socket, activity: activity, every: .seconds(5), missedLimit: 1,
-                                timeline: Timeline(clock))
+                                stopwatch: Stopwatch(clock))
         }
         await clock.waitForSleepers(1)
         clock.advance(by: .seconds(5))
@@ -281,7 +282,7 @@ struct HeartbeatRunTests {
         activity.writeStarted(at: .zero)
         let beating = Task {
             await Heartbeat.run(on: socket, activity: activity, every: .seconds(5), missedLimit: 2,
-                                timeline: Timeline(clock))
+                                stopwatch: Stopwatch(clock))
         }
         // A write may hold the pings off for 2 × 5 seconds; then they come, and two missed ones end the socket.
         for _ in 0..<2 {

@@ -2,8 +2,8 @@ import Foundation
 import NamusKitCore
 import Synchronization
 
-/// A secret store in memory that can act like a locked keychain, refuse writes, or share its keys with another
-/// process.
+/// A secret store in memory that can act like a locked keychain, refuse writes, lose a write, or share its keys with
+/// another process.
 final class TestSecretStore: SecretStore {
     /// What the store throws while it's locked or refusing writes.
     struct Unavailable: Error, Equatable {}
@@ -13,6 +13,7 @@ final class TestSecretStore: SecretStore {
         var isLocked = false
         var refusesWrites = false
         var refusedKeys: Set<String> = []
+        var forgottenWrites: Set<String> = []
         var writesFromAnotherProcess: [String: Data] = [:]
     }
 
@@ -39,7 +40,7 @@ final class TestSecretStore: SecretStore {
             guard state.isLocked == false, state.refusesWrites == false, state.refusedKeys.contains(key) == false else {
                 throw Unavailable()
             }
-            state.values[key] = data
+            state.values[key] = state.forgottenWrites.remove(key) == nil ? data : nil
             if let otherData = state.writesFromAnotherProcess.removeValue(forKey: key) {
                 state.values[key] = otherData
             }
@@ -62,6 +63,12 @@ final class TestSecretStore: SecretStore {
     var refusedKeys: Set<String> {
         get { state.withLock { $0.refusedKeys } }
         set { state.withLock { $0.refusedKeys = newValue } }
+    }
+
+    /// Makes the store accept the next write under `key` without throwing and keep nothing there, so the key then
+    /// reads nil, like a keychain item another process removed at once.
+    func forgetNextWrite(to key: String) {
+        state.withLock { _ = $0.forgottenWrites.insert(key) }
     }
 
     /// Makes another process write `data` under `key` right after this store's next write there, as an app extension

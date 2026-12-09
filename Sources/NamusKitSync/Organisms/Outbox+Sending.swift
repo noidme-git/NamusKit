@@ -51,7 +51,7 @@ extension Outbox {
     func step() {
         guard isRunning else { return }
         let date = now()
-        let mark = timeline.now
+        let mark = stopwatch.elapsed
         expireEntries(at: date)
 
         var heads: [String: Candidate] = [:]
@@ -123,7 +123,7 @@ extension Outbox {
                 break
             }
             // Another send may have found it rate limited meanwhile.
-            if let pause = pausedUntil[index], pause > timeline.now { continue }
+            if let pause = pausedUntil[index], pause > stopwatch.elapsed { continue }
             noteSending(key)
             let transportName = transportNames[index]
             log.debug("Sending \(redacted: key.id) for \(redacted: key.destination) by \(public: transportName)")
@@ -139,7 +139,7 @@ extension Outbox {
                 log.debug("\(public: transportName) couldn't send \(redacted: key.id) now")
             case .rateLimited(let retryAfter):
                 report.wasRateLimited = true
-                pause(index, for: retryAfter, at: timeline.now)
+                pause(index, for: retryAfter, at: stopwatch.elapsed)
             }
             if report.acceptedBy != nil { break }
         }
@@ -155,15 +155,15 @@ extension Outbox {
         guard let timeout = policy.sendTimeout else {
             return await transport.send(item)
         }
-        let deadline = timeline.now + max(.zero, timeout)
-        let timeline = self.timeline
+        let deadline = stopwatch.elapsed + max(.zero, timeout)
+        let stopwatch = self.stopwatch
         let (outcome, timedOut) = await withTaskGroup(
             of: SendOutcome?.self,
             returning: (SendOutcome, Bool).self
         ) { group in
             group.addTask { await transport.send(item) }
             group.addTask {
-                try? await timeline.sleep(until: deadline)
+                try? await stopwatch.sleep(until: deadline)
                 return nil
             }
             var timedOut = false
@@ -233,7 +233,7 @@ extension Outbox {
     private func scheduleNextTry(of entry: Entry, sentFor reason: SendReason, after report: AttemptReport) {
         var entry = entry
         let key = entry.key
-        let mark = timeline.now
+        let mark = stopwatch.elapsed
         let wasResendRequested = entry.isResendRequested
         if entry.state != .accepted {
             // Its next send is a first one, which goes as it is now.
@@ -381,9 +381,9 @@ extension Outbox {
             timer = nil
             return
         }
-        timer = Task { [weak self, timeline] in
+        timer = Task { [weak self, stopwatch] in
             do {
-                try await timeline.sleep(until: mark)
+                try await stopwatch.sleep(until: mark)
             } catch {
                 return
             }

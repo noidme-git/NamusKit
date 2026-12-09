@@ -73,9 +73,9 @@ extension Relay {
         credentialDeadline?.task.cancel()
         lastToken += 1
         let token = lastToken
-        let task = Task { [weak self, sleep, configuration] in
+        let task = Task { [weak self, stopwatch, configuration] in
             do {
-                try await sleep(configuration.credentialTimeout)
+                try await stopwatch.sleep(for: configuration.credentialTimeout)
             } catch {
                 return
             }

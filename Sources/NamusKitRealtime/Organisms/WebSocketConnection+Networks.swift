@@ -1,3 +1,5 @@
+import NamusKitCore
+
 extension WebSocketConnection {
     // MARK: - Following the network
 
@@ -18,7 +20,7 @@ extension WebSocketConnection {
     /// Takes a new path: a lost network pauses the retries, a network back resumes them, and a change that holds
     /// moves the connection over.
     func pathChanged(_ path: NetworkPath) {
-        let change = network.observe(path, at: timeline.now)
+        let change = network.observe(path, at: stopwatch.elapsed)
         note(.debug, "The network path is now \(public: path.interfaceName)")
         scheduleSettling()
         switch state {
@@ -48,9 +50,9 @@ extension WebSocketConnection {
         note(.debug, "A new network: waiting until it holds for \(configuration.networkSettleTime)")
         lastID += 1
         let id = lastID
-        let task = Task { [weak self, timeline] in
+        let task = Task { [weak self, stopwatch] in
             do {
-                try await timeline.sleep(until: deadline)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }
@@ -64,7 +66,7 @@ extension WebSocketConnection {
             return
         }
         settling = nil
-        if let change = network.settle(at: timeline.now) {
+        if let change = network.settle(at: stopwatch.elapsed) {
             note(.debug, "The new network held")
             networkChanged(since: change)
         } else {
@@ -141,9 +143,9 @@ extension WebSocketConnection {
         note(.debug, "Trying the new network again in \(delay)")
         lastID += 1
         let id = lastID
-        let task = Task { [weak self, timeline] in
+        let task = Task { [weak self, stopwatch] in
             do {
-                try await timeline.sleep(for: delay)
+                try await stopwatch.sleep(for: delay)
             } catch {
                 return
             }
@@ -183,8 +185,8 @@ extension WebSocketConnection {
         let activity = link.activity
         let timeout = configuration.socketCheckTimeout
         note(.debug, "Pinging the old socket, in case its network is gone")
-        link.check = Task { [weak self, timeline, log] in
-            if let failure = await Heartbeat.check(socket, activity: activity, within: timeout, timeline: timeline) {
+        link.check = Task { [weak self, stopwatch, log] in
+            if let failure = await Heartbeat.check(socket, activity: activity, within: timeout, stopwatch: stopwatch) {
                 await self?.linkFailed(id, failure)
             } else if !Task.isCancelled {
                 log.debug("The old socket answered: it carries on")
@@ -202,9 +204,9 @@ extension WebSocketConnection {
         link.check = nil
         let id = link.id
         let drainTime = configuration.handoverDrainTime
-        link.drainTimer = Task { [weak self, timeline] in
+        link.drainTimer = Task { [weak self, stopwatch] in
             do {
-                try await timeline.sleep(for: drainTime)
+                try await stopwatch.sleep(for: drainTime)
             } catch {
                 return
             }

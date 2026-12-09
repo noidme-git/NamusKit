@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 @testable import NamusKitRealtime
 import Synchronization
 import Testing
@@ -56,7 +57,7 @@ struct CompletionSlotTests {
 struct DeadlineTests {
     @Test func aValueBeforeTheDeadlineIsReturned() async throws {
         let clock = ManualClock()
-        let value = try await withDeadline(.seconds(5), on: Timeline(clock)) { () async throws(RealtimeError) in 42 }
+        let value = try await withDeadline(.seconds(5), on: Stopwatch(clock)) { () async throws(RealtimeError) in 42 }
         #expect(value == 42)
         #expect(clock.sleeperCount == 0)
     }
@@ -68,7 +69,7 @@ struct DeadlineTests {
         let racing = Task {
             try await withDeadline(
                 .seconds(5),
-                on: Timeline(clock),
+                on: Stopwatch(clock),
                 onTimeout: { timedOut.increment() },
                 operation: { () async throws(RealtimeError) in try await slot.value() }
             )
@@ -86,7 +87,7 @@ struct DeadlineTests {
     @Test func theOperationsFailureIsThrownAsItIs() async throws {
         let clock = ManualClock()
         await #expect(throws: RealtimeError.connectionFailed(.cannotFindHost)) {
-            _ = try await withDeadline(.seconds(5), on: Timeline(clock)) { () async throws(RealtimeError) -> Int in
+            _ = try await withDeadline(.seconds(5), on: Stopwatch(clock)) { () async throws(RealtimeError) -> Int in
                 throw .connectionFailed(.cannotFindHost)
             }
         }
@@ -98,7 +99,7 @@ struct DeadlineTests {
         let racing = Task {
             try await withDeadline(
                 .seconds(5),
-                on: Timeline(clock),
+                on: Stopwatch(clock),
                 discard: { _ in discarded.increment() },
                 operation: { () async throws(RealtimeError) -> Int in
                     // Gives a value only once it's cancelled, as an operation that can't stop in time might.
@@ -125,7 +126,7 @@ struct DeadlineTests {
         let racing = Task {
             try await withDeadline(
                 .seconds(5),
-                on: Timeline(clock),
+                on: Stopwatch(clock),
                 discard: { _ in discarded.increment() },
                 operation: { () async throws(RealtimeError) -> Int in
                     await gate.wait()
@@ -148,7 +149,7 @@ struct DeadlineTests {
         let clock = ManualClock()
         let gate = Gate()
         let racing = Task {
-            try await withDeadline(.seconds(5), on: Timeline(clock)) { () async throws(RealtimeError) -> Int in
+            try await withDeadline(.seconds(5), on: Stopwatch(clock)) { () async throws(RealtimeError) -> Int in
                 await gate.wait()
                 return 1
             }

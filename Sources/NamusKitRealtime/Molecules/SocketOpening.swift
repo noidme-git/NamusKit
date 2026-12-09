@@ -13,7 +13,7 @@ struct SocketOpening: Sendable {
     let connector: any WebSocketConnector
     let authenticator: (any SocketAuthenticator)?
     let authenticationTimeout: Duration
-    let timeline: Timeline
+    let stopwatch: Stopwatch
     /// Where each stage's outcome is logged, under "realtime.opening".
     let log: Log
 
@@ -27,7 +27,7 @@ struct SocketOpening: Sendable {
         do throws(RealtimeError) {
             socket = try await withDeadline(
                 handshakeTimeout,
-                on: timeline,
+                on: stopwatch,
                 discard: { $0.close() },
                 operation: { [connector, request] () async throws(RealtimeError) -> any WebSocket in
                     try await connector.connect(request)
@@ -46,7 +46,7 @@ struct SocketOpening: Sendable {
         do throws(RealtimeError) {
             try await withDeadline(
                 authenticationTimeout,
-                on: timeline,
+                on: stopwatch,
                 onTimeout: { socket.close() },
                 operation: { () async throws(RealtimeError) in
                     try await pending.authenticate(with: authenticator)

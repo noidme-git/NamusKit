@@ -73,7 +73,7 @@ public actor WebSocketConnection {
     nonisolated let configuration: Configuration
     nonisolated let opening: SocketOpening
     nonisolated let networkMonitor: (any NetworkMonitor)?
-    nonisolated let timeline: Timeline
+    nonisolated let stopwatch: Stopwatch
     nonisolated let log: Log
     nonisolated let broadcast: StateBroadcast
     nonisolated let inbox: Inbox
@@ -107,7 +107,7 @@ public actor WebSocketConnection {
     /// Follows the network path while the connection runs.
     var watching: Task<Void, Never>?
     var network: NetworkChangeTracker
-    /// When the network last changed for good, on the connection's timeline.
+    /// When the network last changed for good, on the connection's stopwatch.
     var lastNetworkChange: Duration?
     /// The wait for a new network to hold for the settle time.
     var settling: Scheduled?
@@ -137,8 +137,8 @@ public actor WebSocketConnection {
         clock: some Clock<Duration> = ContinuousClock(),
         log: Log = .disabled
     ) {
-        let timeline = Timeline(clock)
-        self.timeline = timeline
+        let stopwatch = Stopwatch(clock)
+        self.stopwatch = stopwatch
         self.configuration = configuration
         self.networkMonitor = networkMonitor
         var openingLog = log
@@ -148,7 +148,7 @@ public actor WebSocketConnection {
             connector: connector,
             authenticator: authenticator,
             authenticationTimeout: configuration.authenticationTimeout,
-            timeline: timeline,
+            stopwatch: stopwatch,
             log: openingLog
         )
         var log = log

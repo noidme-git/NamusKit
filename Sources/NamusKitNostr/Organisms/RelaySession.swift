@@ -144,9 +144,8 @@ struct RelaySocketSetup: SocketAuthenticator {
     let challengeTimeout: Duration
     /// How long to wait, in all, for the relay's verdicts on the credentials.
     let verdictTimeout: Duration
-    let sleep: @Sendable (Duration) async throws -> Void
-    /// How long it has been since the relay was made, on its clock: what a wait's time left is measured with.
-    let elapsed: @Sendable () -> Duration
+    /// The relay's stopwatch: the waits go through it, and their deadlines are its readings.
+    let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     /// The relay's log, under its category.
     let log: Log
@@ -154,7 +153,7 @@ struct RelaySocketSetup: SocketAuthenticator {
     func authenticate(_ socket: PendingSocket) async throws {
         let restoration = session.beginSocket()
         if !restoration.credentials.isEmpty, challengeTimeout > .zero {
-            if let first = try await receive(on: socket, within: challengeTimeout) {
+            if let first = try await receive(on: socket, until: stopwatch.elapsed + challengeTimeout) {
                 if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
                     try await respond(to: challenge, with: restoration.credentials, on: socket)
                 } else {
@@ -195,10 +194,11 @@ struct RelaySocketSetup: SocketAuthenticator {
         for response in responses {
             try await socket.send(.text(ClientMessage.challengeResponse(response).encoded()))
         }
-        let deadline = elapsed() + verdictTimeout
+        let deadline = stopwatch.elapsed + verdictTimeout
         while !pending.isEmpty {
-            let timeLeft = deadline - elapsed()
-            guard timeLeft > .zero, let message = try await receive(on: socket, within: timeLeft) else { break }
+            guard stopwatch.elapsed < deadline, let message = try await receive(on: socket, until: deadline) else {
+                break
+            }
             if case .eventResult(let id, let isAccepted, let reason)? = try? RelayMessage(parsing: message.text ?? ""),
                let key = pending.removeValue(forKey: id) {
                 _ = session.withState { $0.takeVerdict(on: id, isAccepted: isAccepted) }
@@ -218,11 +218,11 @@ struct RelaySocketSetup: SocketAuthenticator {
         _ = session.withState { $0.settle() }
     }
 
-    /// The next message on `socket`, or `nil` when none comes within `limit`. A message that comes just as the time
-    /// runs out is still returned, never lost.
+    /// The next message on `socket`, or `nil` when none comes before the stopwatch reads `deadline`. A message that
+    /// comes just as the time runs out is still returned, never lost.
     private func receive(
         on socket: PendingSocket,
-        within limit: Duration
+        until deadline: Duration
     ) async throws(RealtimeError) -> SocketMessage? {
         enum Outcome: Sendable {
             case message(SocketMessage)
@@ -237,8 +237,8 @@ struct RelaySocketSetup: SocketAuthenticator {
                     return .failure(error)
                 }
             }
-            group.addTask { [sleep] in
-                try? await sleep(limit)
+            group.addTask { [stopwatch] in
+                try? await stopwatch.sleep(until: deadline)
                 return .timeUp
             }
             var outcome = await group.next() ?? .timeUp

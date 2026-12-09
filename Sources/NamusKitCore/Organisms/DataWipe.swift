@@ -106,7 +106,9 @@ public actor DataWipe {
     private let steps: [Step]
     private let journal: any KeyValueStore
     private let journalKey: String
-    private let clock: any Clock<Duration>
+    /// The clock the steps' time limits are measured on.
+    private let stopwatch: Stopwatch
+    private let log: Log
     /// The wipe under way, which later calls join or follow.
     private var current: Run?
     /// The number of the last wipe started, which tells a wipe from the ones after it.
@@ -120,24 +122,32 @@ public actor DataWipe {
     ///     store on disk.
     ///   - journalKey: The key the note is saved under.
     ///   - clock: The clock that measures the steps' time limits.
+    ///   - log: Where the wipe writes what it runs and how each step ends, under "core.data-wipe". Step IDs are
+    ///     written redacted.
     public init(
         steps: [Step],
         journal: any KeyValueStore,
         journalKey: String = "data-wipe.pending",
-        clock: some Clock<Duration> = ContinuousClock()
+        clock: some Clock<Duration> = ContinuousClock(),
+        log: Log = .disabled
     ) {
         self.steps = steps.enumerated()
             .sorted { ($0.element.phase, $0.offset) < ($1.element.phase, $1.offset) }
             .map(\.element)
         self.journal = journal
         self.journalKey = journalKey
-        self.clock = clock
+        stopwatch = Stopwatch(clock)
+        var log = log
+        log.category = "core.data-wipe"
+        self.log = log
     }
 
     /// Whether a wipe started and some of its steps haven't finished: the app was closed during it, or a step failed.
     /// Call ``resume()`` before the app starts its usual work.
     public nonisolated var isPending: Bool {
-        journal.load(journalKey) != nil
+        let isPending = journal.load(journalKey) != nil
+        log.debug("Pending: \(isPending)")
+        return isPending
     }
 
     /// Runs every step and reports what happened: the wipe for a person who asks to erase everything.
@@ -165,11 +175,15 @@ public actor DataWipe {
     /// for a resumed wipe under way to end first.
     func start(everyStep: Bool) -> Task<Report, Never> {
         if let current, current.runsEveryStep || !everyStep {
+            log.debug("Joined the wipe under way")
             return current.task
         }
         lastRunNumber += 1
         let number = lastRunNumber
         let earlier = current?.task
+        if earlier != nil {
+            log.debug("Running every step once the resumed wipe under way ends")
+        }
         let task = Task {
             _ = await earlier?.value
             return await self.runSteps(everyStep: everyStep, number: number)
@@ -184,56 +198,92 @@ public actor DataWipe {
                 current = nil
             }
         }
-        let chosen = everyStep ? steps : unfinishedSteps()
+        let chosen: [Step]
+        if everyStep {
+            chosen = steps
+            log.info("Wiping every step: \(chosen.count)")
+        } else if let listed = unfinishedSteps() {
+            chosen = listed
+            log.info("Resuming a wipe: \(chosen.count) steps unfinished")
+        } else {
+            log.debug("No wipe pending: nothing to resume")
+            return Report(succeeded: [], failures: [])
+        }
         var unfinished = chosen.map(\.id)
         note(unfinished)
         var succeeded: [String] = []
         var failures: [Failure] = []
         for step in chosen {
-            if let error = await perform(step) {
-                failures.append(Failure(stepID: step.id, error: error))
-            } else {
+            log.debug("Running step \(redacted: step.id) in the \(public: step.phase.name) phase")
+            switch await perform(step) {
+            case .succeeded:
+                log.debug("Step \(redacted: step.id) finished")
                 succeeded.append(step.id)
                 if let index = unfinished.firstIndex(of: step.id) {
                     unfinished.remove(at: index)
                 }
+            case .failed(let error):
+                // Whatever the step threw, CoreError.timedOut included: it returned, so nothing was left behind.
+                failures.append(Failure(stepID: step.id, error: error))
+                log.error("Step \(redacted: step.id) failed: \(error)")
+            case .timedOut(let timeLimit):
+                failures.append(Failure(stepID: step.id, error: CoreError.timedOut))
+                log.error("Step \(redacted: step.id) ran past its time limit of \(timeLimit): left it behind")
             }
             // Noted after every step, as the step may have erased the store that holds the journal.
             note(unfinished)
         }
+        log.info("Wipe ended: \(succeeded.count) steps finished, \(failures.count) failed")
         return Report(succeeded: succeeded, failures: failures)
     }
 
-    /// The steps the journal's note lists: none without a note, and every step when the note can't be read as a list.
-    private func unfinishedSteps() -> [Step] {
-        guard let note = journal.load(journalKey) else { return [] }
-        guard let listed = try? JSONDecoder().decode([String].self, from: note) else { return steps }
+    /// The steps the journal's note lists, every step when the note can't be read as a list, or nil without a note.
+    private func unfinishedSteps() -> [Step]? {
+        guard let note = journal.load(journalKey) else { return nil }
+        guard let listed = try? JSONDecoder().decode([String].self, from: note) else {
+            log.notice("The journal's note doesn't list its steps: resuming every step")
+            return steps
+        }
         let ids = Set(listed)
-        return steps.filter { ids.contains($0.id) }
+        let unfinished = steps.filter { ids.contains($0.id) }
+        let droppedCount = ids.subtracting(unfinished.map(\.id)).count
+        if droppedCount > 0 {
+            log.debug("Dropped \(droppedCount) steps the journal lists that this wipe no longer has")
+        }
+        return unfinished
     }
 
     /// Notes the IDs of the steps that haven't finished, or removes the note when none is left.
     private func note(_ unfinished: [String]) {
-        if unfinished.isEmpty {
+        guard !unfinished.isEmpty else {
             journal.remove(journalKey)
-        } else {
-            // A note that can't be encoded is saved empty, which still leaves the wipe pending, and resumes every step.
-            journal.save((try? JSONEncoder().encode(unfinished)) ?? Data(), to: journalKey)
+            log.debug("Removed the journal's note: no step is left")
+            return
         }
+        let note: Data
+        do {
+            note = try JSONEncoder().encode(unfinished)
+        } catch {
+            // Saved empty, it still leaves the wipe pending, and a resume runs every step.
+            log.warning("Couldn't encode the journal's note: \(error); saving it empty, so a resume runs every step")
+            note = Data()
+        }
+        journal.save(note, to: journalKey)
+        log.debug("Noted \(unfinished.count) unfinished steps")
     }
 
-    /// Runs `step` until it returns or its time limit passes, and returns what it threw, ``CoreError/timedOut``, or
-    /// nil when it succeeded.
+    /// Runs `step` until it returns or its time limit passes, and says which came first: the step returning, the step
+    /// throwing, or the time limit, when the wipe cancels the step and leaves it behind.
     ///
     /// A step with a time limit runs in a task of its own, not a child task: a task group waits for its children
     /// however long they take, and the wipe must be able to leave behind a step that doesn't stop when cancelled.
-    private func perform(_ step: Step) async -> (any Error)? {
+    private func perform(_ step: Step) async -> StepOutcome {
         guard let timeLimit = step.timeLimit else {
             do {
                 try await step.action()
-                return nil
+                return .succeeded
             } catch {
-                return error
+                return .failed(error)
             }
         }
         let (outcomes, continuation) = AsyncStream.makeStream(
@@ -248,32 +298,27 @@ public actor DataWipe {
                 continuation.yield(.failed(error))
             }
         }
-        let clock = clock
+        let stopwatch = stopwatch
         let timer = Task {
             do {
-                try await clock.sleep(for: timeLimit)
-                continuation.yield(.timedOut)
+                try await stopwatch.sleep(for: timeLimit)
+                continuation.yield(.timedOut(after: timeLimit))
             } catch {
                 // Cancelled: the step finished first.
             }
         }
         // The stream keeps only the first outcome, whichever task sends it.
-        var first = StepOutcome.timedOut
+        var first = StepOutcome.timedOut(after: timeLimit)
         for await outcome in outcomes {
             first = outcome
             break
         }
         continuation.finish()
         timer.cancel()
-        switch first {
-        case .succeeded:
-            return nil
-        case .failed(let error):
-            return error
-        case .timedOut:
+        if case .timedOut = first {
             work.cancel()
-            return CoreError.timedOut
         }
+        return first
     }
 
     /// A wipe under way.
@@ -286,10 +331,24 @@ public actor DataWipe {
         let task: Task<Report, Never>
     }
 
-    /// How a step with a time limit ended.
+    /// How a step ended, as far as the wipe waited for it.
     private enum StepOutcome: Sendable {
+        /// The step returned.
         case succeeded
+        /// The step threw this error, whatever it is: the step returned, so nothing runs on.
         case failed(any Error)
-        case timedOut
+        /// The step's time limit passed first: the wipe cancelled the step and left it behind.
+        case timedOut(after: Duration)
+    }
+}
+
+extension DataWipe.Phase {
+    /// The phase's name, for the log.
+    var name: String {
+        switch self {
+        case .stop: "stop"
+        case .erase: "erase"
+        case .finish: "finish"
+        }
     }
 }

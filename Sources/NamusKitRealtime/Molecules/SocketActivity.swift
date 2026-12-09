@@ -12,7 +12,7 @@ final class SocketActivity: Sendable {
 
     private let state: Mutex<State>
 
-    /// Starts the record with the moment the socket opened, on the connection's timeline.
+    /// Starts the record with the moment the socket opened, on the connection's stopwatch.
     init(openedAt: Duration) {
         state = Mutex(State(lastTraffic: openedAt))
     }

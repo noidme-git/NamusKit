@@ -24,7 +24,7 @@ it provides doubles for, and nothing imports Testing except test targets.
 
 | # | Kit (product) | Layer | What it gives an app | Wave |
 |---|---|---|---|---|
-| 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics | 1 |
+| 1 | NamusKitCore | Base | logging (`LogSink`), secrets (`SecretStore`, keychain), settings (`KeyValueStore`), files, a registry kits add themselves to, data wipe, diagnostics, a stopwatch on an injected clock (`Stopwatch`) | 1 |
 | 2 | NamusKitWire | Base | encoding: binary fields and framing, TLV records, versioned formats, strict and canonical JSON, base64url and hex | 1 |
 | 3 | NamusKitIdentity | Identity | keys, signing and verifying, sealing and opening (CryptoKit), identities and their storage | 1 |
 | 4 | NamusKitAPI | Network | HTTP API clients: endpoints, requests, retries with backoff, auth hooks, decoding, a network route (direct or private), a write budget | 1 |
@@ -104,6 +104,8 @@ component is checked in every family, light and dark.
 - **Below Design, no UIKit or SwiftUI.** Domain and Network kits build and test on the Mac without a simulator.
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
+- **One clock seam.** A type takes `clock: some Clock<Duration>` and keeps it as Core's `Stopwatch`, which it reads and
+  waits on, never as a `sleep` or `elapsed` closure of its own. NamusKitCore's `ClockUseTests` checks this.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
 - **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)). Code that logs takes
   a `Log` (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error
