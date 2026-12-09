@@ -303,7 +303,7 @@ extension LogCoverageTests {
             case .stockStatusText:
                 "StockStatusText only words the status it's given; the app writes the change that sets it."
             case .matchHighlightText:
-                "MatchHighlightText only draws a suggestion; it never logs the suggestion or what was typed."
+                "MatchHighlightText only styles the matches it's given; it never logs the text."
             case .ratingSymbol:
                 "RatingSymbol only draws the share it's given; the rating view around it writes what people rate."
             case .indicatorDot:

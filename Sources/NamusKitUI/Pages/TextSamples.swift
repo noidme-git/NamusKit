@@ -105,7 +105,7 @@ struct TextSampleView: View {
         case .stockUnavailableHere:
             StockStatusText(.unavailableHere)
         case .matchHighlight:
-            MatchHighlightText("Red running shoes", matching: "red sh")
+            MatchHighlightText("Red running shoes", highlights: [0..<3, 12..<14])
         }
     }
 }
