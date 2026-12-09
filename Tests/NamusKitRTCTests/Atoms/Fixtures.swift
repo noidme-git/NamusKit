@@ -26,7 +26,7 @@ enum Lines {
 
 extension ICECandidate {
     /// A candidate from a line the test knows is well formed.
-    static func line(_ line: String) -> ICECandidate {
+    static func sample(_ line: String) -> ICECandidate {
         // swiftlint:disable:next force_try
         try! ICECandidate(line: line)
     }
@@ -73,16 +73,20 @@ enum SDP {
 }
 
 /// Reads the next element of a stream, or nil once it finished.
-func next<Element>(_ iterator: inout AsyncStream<Element>.Iterator) async -> Element? {
-    await iterator.next()
+func next<Element>(
+    isolation: isolated (any Actor)? = #isolation,
+    _ iterator: inout AsyncStream<Element>.Iterator
+) async -> Element? {
+    await iterator.next(isolation: isolation)
 }
 
 /// Reads a stream until an element matches, and returns it; nil if the stream finished first.
 func first<Element>(
+    isolation: isolated (any Actor)? = #isolation,
     in iterator: inout AsyncStream<Element>.Iterator,
     where matches: (Element) -> Bool
 ) async -> Element? {
-    while let element = await iterator.next() {
+    while let element = await iterator.next(isolation: isolation) {
         if matches(element) {
             return element
         }
@@ -91,7 +95,7 @@ func first<Element>(
 }
 
 /// Waits, without sleeping, until `condition` holds: other tasks run between checks, up to a bound.
-func eventually(_ condition: () async -> Bool) async -> Bool {
+func eventually(isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool) async -> Bool {
     for _ in 0..<10_000 {
         if await condition() { return true }
         await Task.yield()

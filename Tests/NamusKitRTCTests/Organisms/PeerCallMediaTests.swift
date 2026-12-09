@@ -30,19 +30,22 @@ struct PeerCallMediaTests {
         var callerChanges = caller.connectionChanges.makeAsyncIterator()
 
         try await caller.start(call(callID, .outgoing))
-        let offer = try #require(description(await next(&callerSignals)))
+        let offerSignal = await next(&callerSignals)
+        let offer = try #require(description(offerSignal))
         #expect(offer.kind == .offer)
 
         await callee.ring(callID, from: .contact, hasVideo: false)
         try await callee.receive(offer, for: callID)
-        let provisional = try #require(description(await next(&calleeSignals)))
+        let provisionalSignal = await next(&calleeSignals)
+        let provisional = try #require(description(provisionalSignal))
         #expect(provisional.kind == .provisionalAnswer)
         try await caller.receive(provisional, for: callID)
         let connected = await first(in: &callerChanges) { $0.state == .connected }
         #expect(connected == PeerCallMedia.ConnectionChange(callID: callID, state: .connected))
 
         try await callee.start(call(callID, .incoming))
-        let answer = try #require(description(await next(&calleeSignals)))
+        let answerSignal = await next(&calleeSignals)
+        let answer = try #require(description(answerSignal))
         #expect(answer.kind == .answer)
         try await caller.receive(answer, for: callID)
         #expect(await callee.session(for: callID)?.isAccepted == true)
@@ -56,13 +59,15 @@ struct PeerCallMediaTests {
         var callerSignals = caller.signals.makeAsyncIterator()
         var calleeSignals = callee.signals.makeAsyncIterator()
         try await caller.start(call(callID, .outgoing))
-        let offer = try #require(description(await next(&callerSignals)))
+        let offerSignal = await next(&callerSignals)
+        let offer = try #require(description(offerSignal))
 
         await callee.ring(callID, from: .stranger, hasVideo: false)
         try await callee.receive(offer, for: callID)
         #expect(engine.connections.count == 1)
         try await callee.start(call(callID, .incoming))
-        #expect(description(await next(&calleeSignals))?.kind == .answer)
+        let answerSignal = await next(&calleeSignals)
+        #expect(description(answerSignal)?.kind == .answer)
     }
 
     @Test("Signals for a call with no session are turned away")
@@ -71,7 +76,8 @@ struct PeerCallMediaTests {
         await #expect(throws: RTCError.sessionNotFound) {
             try await media.receive(SessionDescription(kind: .offer, sdp: SDP.voiceOffer), for: UUID())
         }
-        await #expect(throws: RTCError.sessionNotFound) { try await media.receive(.line(Lines.hostIPv6), for: UUID()) }
+        let candidate = ICECandidate.sample(Lines.hostIPv6)
+        await #expect(throws: RTCError.sessionNotFound) { try await media.receive(candidate, for: UUID()) }
         await #expect(throws: RTCError.sessionNotFound) { try await media.recover(UUID()) }
     }
 
@@ -144,7 +150,8 @@ struct PeerCallMediaTests {
         try await media.start(call(callID, .outgoing))
         _ = await next(&signals)
         try await media.recover(callID)
-        #expect(description(await next(&signals))?.kind == .offer)
+        let offerSignal = await next(&signals)
+        #expect(description(offerSignal)?.kind == .offer)
         #expect(engine.connections.first?.offers == [false, false])
     }
 }

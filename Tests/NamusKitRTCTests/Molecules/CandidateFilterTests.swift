@@ -15,7 +15,7 @@ struct CandidateFilterTests {
     ])
     func decides(line: String, verdict: CandidateFilter.Verdict) {
         var filter = CandidateFilter()
-        #expect(filter.verdict(for: .line(line)) == verdict)
+        #expect(filter.verdict(for: .sample(line)) == verdict)
     }
 
     @Test("Only the translator range is left out: 192.0.0.0/29")
@@ -42,7 +42,7 @@ struct CandidateFilterTests {
         let verdicts = [
             Lines.hostIPv6(1, network: 1), Lines.hostIPv6(2, network: 1), Lines.hostIPv6(3, network: 1),
             Lines.hostIPv6(4, network: 2)
-        ].map { filter.verdict(for: .line($0)) }
+        ].map { filter.verdict(for: .sample($0)) }
         #expect(verdicts == [.kept, .kept, .surplusIPv6, .kept])
     }
 
@@ -50,8 +50,8 @@ struct CandidateFilterTests {
     func verdictsHoldUntilTheNextDescription() {
         var filter = CandidateFilter()
         let third = ICECandidate.line(Lines.hostIPv6(3, network: 1))
-        _ = filter.verdict(for: .line(Lines.hostIPv6(1, network: 1)))
-        _ = filter.verdict(for: .line(Lines.hostIPv6(2, network: 1)))
+        _ = filter.verdict(for: .sample(Lines.hostIPv6(1, network: 1)))
+        _ = filter.verdict(for: .sample(Lines.hostIPv6(2, network: 1)))
         #expect(filter.verdict(for: third) == .surplusIPv6)
         #expect(filter.verdict(for: third) == .surplusIPv6)
         filter.startDescription()

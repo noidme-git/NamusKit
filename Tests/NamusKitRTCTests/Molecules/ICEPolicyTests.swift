@@ -54,7 +54,7 @@ struct ICEPolicyTests {
         let candidates = [
             Lines.relay, Lines.serverReflexive, Lines.tcpHost, Lines.hostIPv4, Lines.hidden, Lines.peerReflexive,
             Lines.hostIPv6
-        ].map(ICECandidate.line)
+        ].map(ICECandidate.sample)
         let ordered = ICEPolicy().ordered(candidates).map(\.line)
         #expect(ordered == [
             Lines.hostIPv6, Lines.tcpHost, Lines.hostIPv4, Lines.hidden, Lines.peerReflexive, Lines.serverReflexive,
@@ -64,7 +64,7 @@ struct ICEPolicyTests {
 
     @Test("Candidates alike keep their order")
     func orderIsStable() {
-        let candidates = [Lines.hostIPv6(2, network: 1), Lines.hostIPv6(1, network: 1)].map(ICECandidate.line)
+        let candidates = [Lines.hostIPv6(2, network: 1), Lines.hostIPv6(1, network: 1)].map(ICECandidate.sample)
         #expect(ICEPolicy().ordered(candidates) == candidates)
     }
 }

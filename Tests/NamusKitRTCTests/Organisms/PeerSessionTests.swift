@@ -26,7 +26,7 @@ struct PeerSessionTests {
     func offerCarriesFilteredOrderedCandidates() async throws {
         let engine = InMemoryPeerConnectionEngine(candidates: [
             Lines.hostIPv4, Lines.linkLocalIPv6, Lines.hostIPv6, Lines.translator
-        ].map(ICECandidate.line))
+        ].map(ICECandidate.sample))
         let caller = session(engine, role: .caller)
         let offer = try await caller.makeOffer()
         #expect(offer.kind == .offer)
@@ -44,11 +44,11 @@ struct PeerSessionTests {
         _ = try await caller.makeOffer()
         let connection = try #require(engine.connections.first)
         var events = caller.events.makeAsyncIterator()
-        connection.emit(.candidateGathered(.line(Lines.hostIPv6)))
-        connection.emit(.candidateGathered(.line(Lines.serverReflexive)))
-        connection.emit(.candidateGathered(.line(Lines.linkLocalIPv4)))
-        connection.emit(.candidateGathered(.line(Lines.serverReflexive)))
-        connection.emit(.candidateGathered(.line(Lines.relay)))
+        connection.emit(.candidateGathered(.sample(Lines.hostIPv6)))
+        connection.emit(.candidateGathered(.sample(Lines.serverReflexive)))
+        connection.emit(.candidateGathered(.sample(Lines.linkLocalIPv4)))
+        connection.emit(.candidateGathered(.sample(Lines.serverReflexive)))
+        connection.emit(.candidateGathered(.sample(Lines.relay)))
         var trickled: [String] = []
         while trickled.count < 2, let event = await next(&events) {
             if case .candidate(let candidate) = event {
@@ -88,7 +88,7 @@ struct PeerSessionTests {
 
         #expect(await callee.prepareWhileRinging() == false)
         #expect(try await callee.receive(offer) == nil)
-        await callee.receive(.line(Lines.hostIPv6))
+        await callee.receive(.sample(Lines.hostIPv6))
         #expect(engine.connections.count == 1)
 
         let answer = try #require(try await callee.accept())
@@ -170,16 +170,16 @@ struct PeerSessionTests {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
         _ = try await caller.makeOffer()
-        await caller.receive(.line(Lines.hostIPv6))
-        await caller.receive(.line(Lines.hostIPv4))
-        await caller.receive(.line(Lines.hostIPv6 + " ufrag abcd"))
+        await caller.receive(.sample(Lines.hostIPv6))
+        await caller.receive(.sample(Lines.hostIPv4))
+        await caller.receive(.sample(Lines.hostIPv6 + " ufrag abcd"))
         let connection = try #require(engine.connections.first)
         #expect(connection.remoteCandidates.isEmpty)
 
         let answer = try #require(try await session(engine, role: .callee(.contact)).receive(caller.makeOffer()))
         _ = try await caller.receive(answer)
         #expect(connection.remoteCandidates.map(\.line) == [Lines.hostIPv6, Lines.hostIPv4])
-        await caller.receive(.line(Lines.relay))
+        await caller.receive(.sample(Lines.relay))
         #expect(connection.remoteCandidates.map(\.line) == [Lines.hostIPv6, Lines.hostIPv4, Lines.relay])
     }
 
@@ -190,7 +190,7 @@ struct PeerSessionTests {
         let answer = try #require(try await session(engine, role: .callee(.contact)).receive(caller.makeOffer()))
         _ = try await caller.receive(answer)
         for number in 0...PeerSession.maximumRemoteCandidates {
-            await caller.receive(.line(Lines.hostIPv6(number, network: number)))
+            await caller.receive(.sample(Lines.hostIPv6(number, network: number)))
         }
         #expect(engine.connections.first?.remoteCandidates.count == PeerSession.maximumRemoteCandidates)
     }
@@ -202,8 +202,8 @@ struct PeerSessionTests {
         let answer = try #require(try await session(engine, role: .callee(.contact)).receive(caller.makeOffer()))
         _ = try await caller.receive(answer)
         engine.failNext(.addRemoteCandidate, with: .engineFailed(code: 1))
-        await caller.receive(.line(Lines.hostIPv6))
-        await caller.receive(.line(Lines.hostIPv4))
+        await caller.receive(.sample(Lines.hostIPv6))
+        await caller.receive(.sample(Lines.hostIPv4))
         #expect(engine.connections.first?.remoteCandidates.map(\.line) == [Lines.hostIPv4])
     }
 

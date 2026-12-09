@@ -17,15 +17,18 @@ struct LogCoverageTests {
     let redactor = Redactor(salt: Data(0..<32))
     let engine = InMemoryPeerConnectionEngine(candidates: [
         Lines.hostIPv6, Lines.linkLocalIPv6, Lines.hostIPv4, Lines.serverReflexive
-    ].map(ICECandidate.line))
+    ].map(ICECandidate.sample))
 
     /// The log every part is given: every level, and the test's redactor.
     var log: Log {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
     }
 
-    func session(_ role: PeerSession.Role, media: Set<MediaKind> = [.audio], clock: some Clock<Duration> = ImmediateClock())
-        -> PeerSession {
+    func session(
+        _ role: PeerSession.Role,
+        media: Set<MediaKind> = [.audio],
+        clock: some Clock<Duration> = ImmediateClock()
+    ) -> PeerSession {
         PeerSession(engine: engine, role: role, media: media, clock: clock, log: log)
     }
 
@@ -45,8 +48,8 @@ struct LogCoverageTests {
         _ = await first(in: &events) { $0 == .connectionStateChanged(.connected) }
         try await caller.send(Data([1, 2]), on: "zebra-channel")
         _ = try await caller.quality()
-        await caller.receive(.line(Lines.relay))
-        await caller.receive(.line(Lines.relay))
+        await caller.receive(.sample(Lines.relay))
+        await caller.receive(.sample(Lines.relay))
         await caller.setTier(.lowest)
         await caller.setSending(.audio, isEnabled: false)
         await caller.close()
