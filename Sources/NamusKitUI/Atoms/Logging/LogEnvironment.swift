@@ -19,6 +19,9 @@ extension View {
     /// describes, and never writes the words, symbols or other text the app gave it. Apply the modifier again where a
     /// part of the app writes to another log, such as one with a lower minimum level. See <doc:Logging>.
     ///
+    /// It draws nothing, so VoiceOver reads nothing of it. Don't give the kit's views a `LogSink` of the app's own or
+    /// log from a view's `body`: the `Log` given here is what redacts identifiers and skips levels below its minimum.
+    ///
     /// - Made of: an environment value holding the log behind one reference.
     /// - Used by: every kit view that writes to the log.
     public func log(_ log: Log) -> some View {

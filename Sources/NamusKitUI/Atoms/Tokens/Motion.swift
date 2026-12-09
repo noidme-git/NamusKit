@@ -29,6 +29,18 @@ extension View {
     /// Animates changes to `value` with `motion`, as the theme moves it, or with a short ease while Reduce Motion is
     /// on.
     ///
+    /// Each ``Motion`` is timed by the theme's ``Theme/MotionStyle``: ``Motion/quick`` for small changes such as a
+    /// selection, ``Motion/standard`` for most, ``Motion/emphasized`` for one that should be noticed.
+    ///
+    /// ```swift
+    /// Panel(isExpanded: isExpanded)
+    ///     .motion(.standard, value: isExpanded)
+    /// ```
+    ///
+    /// It only times how the view changes, so VoiceOver reads the view as it is, and it writes nothing to the log: the
+    /// change it animates is the app's to write. Don't use it to make a view come or go: an ease doesn't stop a slide
+    /// for people who turned motion down, so give the view ``SwiftUI/View/motionTransition(_:)``.
+    ///
     /// - Made of: the theme's animation for the motion, reduced when motion is reduced.
     /// - Used by: `concealed(_:label:)`, and an app's own changes.
     public func motion<Value: Equatable>(_ motion: Motion, value: Value) -> some View {
@@ -44,6 +56,13 @@ extension View {
     ///         .motionTransition(.move(edge: .trailing))
     /// }
     /// ```
+    ///
+    /// It only moves the view in and out, so VoiceOver reads the view as it is, and it writes nothing to the log: the
+    /// change that shows or hides the view is the app's to write. Don't use it for a change to a view that stays: that
+    /// takes ``SwiftUI/View/motion(_:value:)``.
+    ///
+    /// - Made of: the transition given, or an opacity fade where motion is reduced.
+    /// - Used by: `concealed(_:label:)`, and an app's views that come and go.
     public func motionTransition(_ transition: some Transition) -> some View {
         modifier(MotionTransitionModifier(transition: AnyTransition(transition)))
     }

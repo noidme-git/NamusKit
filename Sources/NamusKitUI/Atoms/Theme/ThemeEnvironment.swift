@@ -30,6 +30,9 @@ extension View {
     /// The theme writes to the log under "ui.theme", at notice, when it's installed and when it changes: its
     /// density, motion and haptics. Give the log outside this modifier, with `.log(_:)`, for these to be written.
     ///
+    /// Don't apply it to each view, or to change one colour: install it once per scene, and make the change in the
+    /// ``Theme``, so every view takes it.
+    ///
     /// - Made of: the environment's theme, tint, font design and body font.
     /// - Used by: every kit view, through `\.resolvedTheme`.
     public func theme(_ theme: Theme) -> some View {
