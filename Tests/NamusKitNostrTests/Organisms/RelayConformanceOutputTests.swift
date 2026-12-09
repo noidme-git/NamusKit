@@ -76,12 +76,3 @@ struct RelayConformanceOutputTests {
         return responses.sorted { $0.signer < $1.signer }
     }
 }
-
-extension ScriptedSocket {
-    /// The next text the relay sends on this socket, as it went over the socket.
-    func nextSentText() async throws -> String {
-        let message = try await nextSentMessage()
-        guard case .text(let text) = message else { throw UnexpectedMessage(message: message) }
-        return text
-    }
-}

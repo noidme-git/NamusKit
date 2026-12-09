@@ -108,11 +108,16 @@ struct UnexpectedMessage: Error {
 }
 
 extension ScriptedSocket {
-    /// The next message the relay sends on this socket, read as a client message.
-    func nextClientMessage() async throws -> ClientMessage {
+    /// The next text the relay sends on this socket, as it went over the socket.
+    func nextSentText() async throws -> String {
         let message = try await nextSentMessage()
         guard case .text(let text) = message else { throw UnexpectedMessage(message: message) }
-        return try ClientMessage(parsing: text)
+        return text
+    }
+
+    /// The next message the relay sends on this socket, read as a client message.
+    func nextClientMessage() async throws -> ClientMessage {
+        try await ClientMessage(parsing: nextSentText())
     }
 
     /// Sends a message to the relay, as its server.
