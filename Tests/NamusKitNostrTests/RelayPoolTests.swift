@@ -62,6 +62,21 @@ struct RelayPoolTests {
         #expect(harness.second.relay.session.withState { $0.unanswered.isEmpty })
     }
 
+    @Test func aRelayThatDoesntAnswerTimesOutWithoutHoldingUpTheOthers() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+        let event = try makeEvent()
+
+        let publishing = Task { await harness.pool.publish(event) }
+        #expect(try await first.nextClientMessage() == .event(event))
+        #expect(try await second.nextClientMessage() == .event(event))
+        first.acknowledge(event)
+        await waitUntil { harness.second.clock.pendingWaits.contains(.seconds(10)) }
+        harness.second.clock.advance(by: .seconds(10))
+
+        #expect(await publishing.value == [relayURL: .accepted(RelayReason("")), otherRelayURL: .timedOut])
+    }
+
     @Test func aSubscriptionDeliversEachEventOnceWhicheverRelaySendsIt() async throws {
         let harness = PoolHarness()
         let (first, second) = try await harness.open()
@@ -177,6 +192,49 @@ struct RelayPoolTests {
         await pool.remove(relayURL)
         #expect(await pool.relays.map(\.url) == [otherRelayURL])
         #expect(await pool.relay(for: relayURL) == nil)
+    }
+
+    @Test func twoAddsOfOneURLAtOnceLeaveOneRelay() async {
+        let pool = RelayPool(relays: [RelayHarness(url: relayURL).relay], clock: ManualClock())
+        let first = RelayHarness(url: relayURL)
+        let second = RelayHarness(url: relayURL)
+
+        async let addingFirst: Void = pool.add(first.relay)
+        async let addingSecond: Void = pool.add(second.relay)
+        _ = await (addingFirst, addingSecond)
+
+        #expect(await pool.relays.count == 1)
+    }
+
+    @Test func twoSubscribesWithOneIDAtOnceLeaveOneWholeSubscription() async throws {
+        let harness = PoolHarness()
+        let (first, second) = try await harness.open()
+
+        async let subscribingFirst = harness.pool.subscribe(to: [Filter()], id: "same")
+        async let subscribingSecond = harness.pool.subscribe(to: [Filter()], id: "same")
+        let subscriptions = try await [subscribingFirst, subscribingSecond]
+        for _ in 0..<2 {
+            _ = try await first.nextClientMessage()
+            _ = try await second.nextClientMessage()
+        }
+
+        // The one made last is open on both relays; the other has ended.
+        let one = try makeEvent("one")
+        let two = try makeEvent("two")
+        first.deliver(.event(subscriptionID: "same", one))
+        second.deliver(.event(subscriptionID: "same", two))
+        var live: [SubscriptionUpdate] = []
+        var endedCount = 0
+        for subscription in subscriptions {
+            var updates = subscription.makeAsyncIterator()
+            guard let update = await updates.next() else {
+                endedCount += 1
+                continue
+            }
+            live = [update, await updates.next()].compactMap { $0 }
+        }
+        #expect(endedCount == 1)
+        #expect(Set(live) == [.event(one, relay: relayURL), .event(two, relay: otherRelayURL)])
     }
 
     @Test func aRelayAddedToAStartedPoolStarts() async throws {

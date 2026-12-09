@@ -20,6 +20,8 @@ public struct Subscription: AsyncSequence, Sendable {
     /// The subscription's ID, the same on every relay it's sent to.
     public let id: String
 
+    /// The token of the subscribe call that made it, so closing it never closes a newer one with the same ID.
+    let token: UInt64
     let updates: AsyncStream<SubscriptionUpdate>
 
     /// Starts iterating the updates.

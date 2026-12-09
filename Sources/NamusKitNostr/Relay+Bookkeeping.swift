@@ -8,6 +8,8 @@ struct SubscriptionChannel {
     let continuation: AsyncStream<SubscriptionUpdate>.Continuation
     var seen: RecentEventIDs
     var hasReachedEnd = false
+    /// How many updates the full queue has dropped since the reader last kept up.
+    var droppedUpdates = 0
     /// The relay's refusal for want of credentials, while the subscription waits to be sent again once a key is
     /// accepted.
     var heldRefusal: HeldRefusal?

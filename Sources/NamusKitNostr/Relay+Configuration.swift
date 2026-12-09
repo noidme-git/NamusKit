@@ -26,6 +26,14 @@ extension Relay {
         /// How many event IDs each subscription remembers to deliver each event once.
         public var deduplicationCapacity: Int
 
+        /// How many updates each subscription keeps for a reader that hasn't taken them yet.
+        ///
+        /// The relay reads its socket as fast as it can, so a slow reader can't hold up the relay's answers or other
+        /// subscriptions. When a reader falls this far behind, the oldest updates it hasn't taken are dropped to make
+        /// room, and the relay logs how many. Keep up, page large backlogs with ``Filter/limit`` and
+        /// ``Filter/until``, or raise this for a reader that does slow work on each event.
+        public var updateQueueCapacity: Int
+
         /// Creates a configuration.
         ///
         /// - Parameters:
@@ -35,18 +43,21 @@ extension Relay {
         ///   - credentialTimeout: How long the relay waits for a verdict on its credentials, or for a challenge after
         ///     a refusal for want of them; 10 seconds by default.
         ///   - deduplicationCapacity: How many event IDs each subscription remembers; 10,000 by default.
+        ///   - updateQueueCapacity: How many updates each subscription keeps for its reader; 1,000 by default.
         public init(
             connection: WebSocketConnection.Configuration = WebSocketConnection.Configuration(),
             publishTimeout: Duration = .seconds(10),
             challengeTimeout: Duration = .zero,
             credentialTimeout: Duration = .seconds(10),
-            deduplicationCapacity: Int = 10_000
+            deduplicationCapacity: Int = 10_000,
+            updateQueueCapacity: Int = 1_000
         ) {
             self.connection = connection
             self.publishTimeout = publishTimeout
             self.challengeTimeout = challengeTimeout
             self.credentialTimeout = credentialTimeout
             self.deduplicationCapacity = deduplicationCapacity
+            self.updateQueueCapacity = updateQueueCapacity
         }
     }
 }

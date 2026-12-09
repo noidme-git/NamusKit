@@ -32,9 +32,15 @@ public actor Relay {
 
     /// The messages the relay sends for people, `NOTICE`s, in order. Read them from one task.
     ///
+    /// The stream keeps the newest 64 notices nobody has read, so a relay that sends many costs no more memory than
+    /// that when the app never reads them.
+    ///
     /// They're the relay's own text: show or log them only when the app trusts the relay to put nothing personal in
     /// them.
     public nonisolated let notices: AsyncStream<String>
+
+    /// How many unread notices ``notices`` keeps.
+    static let noticeQueueCapacity = 64
 
     nonisolated let configuration: Configuration
     nonisolated let connection: WebSocketConnection
@@ -52,6 +58,8 @@ public actor Relay {
     var publications: [Event.ID: PendingPublication] = [:]
     /// The last token given to a subscription or a publish; tokens are never reused.
     var lastToken: UInt64 = 0
+    /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
+    var queuedCloses: [String: Int] = [:]
     /// The timer that makes refusals for want of credentials final when the socket gets no challenge.
     var challengeDeadline: (socket: UInt64, task: Task<Void, Never>)?
     private var reading: Task<Void, Never>?
@@ -108,7 +116,10 @@ public actor Relay {
             clock: clock,
             log: log
         )
-        (notices, noticeContinuation) = AsyncStream.makeStream(of: String.self)
+        (notices, noticeContinuation) = AsyncStream.makeStream(
+            of: String.self,
+            bufferingPolicy: .bufferingNewest(Self.noticeQueueCapacity)
+        )
         (controlStream, controlContinuation) = AsyncStream.makeStream(of: ClientMessage.self)
     }
 
@@ -153,10 +164,13 @@ public actor Relay {
         }
         if sending == nil {
             let control = controlStream
-            sending = Task { [connection] in
+            sending = Task { [connection, weak self] in
                 // One message at a time, in order, so a subscription's REQ never overtakes its CLOSE.
                 for await message in control {
                     try? await connection.send(.text(message.encoded()))
+                    if case .close(let id) = message {
+                        await self?.noteCloseWritten(id)
+                    }
                 }
             }
         }

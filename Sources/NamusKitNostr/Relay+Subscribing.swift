@@ -17,7 +17,10 @@ extension Relay {
         channels.removeValue(forKey: id)?.continuation.finish()
         lastToken += 1
         let token = lastToken
-        let (updates, continuation) = AsyncStream.makeStream(of: SubscriptionUpdate.self)
+        let (updates, continuation) = AsyncStream.makeStream(
+            of: SubscriptionUpdate.self,
+            bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
+        )
         continuation.onTermination = { [weak self] termination in
             guard case .cancelled = termination else { return }
             Task { await self?.endSubscription(id, token: token) }
@@ -29,14 +32,20 @@ extension Relay {
             seen: RecentEventIDs(capacity: configuration.deduplicationCapacity)
         )
         session.addRequest(id, filters: filters)
-        sendControl(.request(subscriptionID: id, filters: filters))
-        return Subscription(id: id, updates: updates)
+        if queuedCloses[id] != nil {
+            // A CLOSE for this ID waits for the next socket, after the session restores it there: the REQ must
+            // follow the CLOSE, or the relay would end the new subscription.
+            controlContinuation.yield(.request(subscriptionID: id, filters: filters))
+        } else {
+            sendControl(.request(subscriptionID: id, filters: filters))
+        }
+        return Subscription(id: id, token: token, updates: updates)
     }
 
-    /// Closes a subscription on the relay, and ends its sequence. Does nothing for one already closed.
+    /// Closes a subscription on the relay, and ends its sequence. Does nothing for one already closed, or replaced
+    /// by a newer one with the same ID.
     public func unsubscribe(_ subscription: Subscription) {
-        guard let channel = channels[subscription.id] else { return }
-        endSubscription(subscription.id, token: channel.token)
+        endSubscription(subscription.id, token: subscription.token)
     }
 
     func endSubscription(_ id: String, token: UInt64) {
@@ -44,7 +53,27 @@ extension Relay {
         channels[id] = nil
         session.removeRequest(id)
         channel.continuation.finish()
-        sendControl(.close(subscriptionID: id))
+        sendClose(id)
+    }
+
+    /// Sends a CLOSE in order with the other control messages, in every state but closed.
+    ///
+    /// A REQ handed to the connection before its socket dropped waits in the connection's queue, and is written on
+    /// the next socket after the session's restored subscriptions; the CLOSE must follow it there, or the relay
+    /// would keep a subscription the client has forgotten. A CLOSE for a subscription the relay doesn't know does no
+    /// harm. Once the connection is closed its queue is emptied, so there's nothing to follow.
+    func sendClose(_ id: String) {
+        if case .closed = connection.state {
+            return
+        }
+        queuedCloses[id, default: 0] += 1
+        controlContinuation.yield(.close(subscriptionID: id))
+    }
+
+    /// The CLOSE for `id` is written, or failed for good.
+    func noteCloseWritten(_ id: String) {
+        guard let count = queuedCloses[id] else { return }
+        queuedCloses[id] = count > 1 ? count - 1 : nil
     }
 
     /// Sends a message in order with the other control messages, when a socket is open or opening. Otherwise the
@@ -74,10 +103,9 @@ extension Relay {
         case .eventResult(let eventID, let isAccepted, let reason):
             answer(eventID, isAccepted: isAccepted, reason: reason)
         case .endOfStoredEvents(let id):
-            guard var channel = channels[id], !channel.hasReachedEnd else { return }
-            channel.hasReachedEnd = true
-            channels[id] = channel
-            channel.continuation.yield(.endOfStoredEvents)
+            guard channels[id]?.hasReachedEnd == false else { return }
+            channels[id]?.hasReachedEnd = true
+            yield(.endOfStoredEvents, to: id)
         case .closed(let id, let reason):
             close(id, reason: reason)
         case .notice(let text):
@@ -95,7 +123,28 @@ extension Relay {
         }
         guard channel.seen.insert(event.id) else { return }
         channels[id] = channel
-        channel.continuation.yield(.event(event, relay: url))
+        yield(.event(event, relay: url), to: id)
+    }
+
+    /// Hands `update` to the subscription's reader, and logs when its full queue drops older updates to make room.
+    func yield(_ update: SubscriptionUpdate, to id: String) {
+        guard let channel = channels[id] else { return }
+        switch channel.continuation.yield(update) {
+        case .dropped:
+            if channel.droppedUpdates == 0 {
+                log.warning("A subscription's reader fell behind; dropping its oldest updates")
+            }
+            channels[id]?.droppedUpdates += 1
+        case .enqueued:
+            if channel.droppedUpdates > 0 {
+                log.warning("A subscription's reader fell behind and lost \(channel.droppedUpdates) updates")
+                channels[id]?.droppedUpdates = 0
+            }
+        case .terminated:
+            break
+        @unknown default:
+            break
+        }
     }
 
     func close(_ id: String, reason: RelayReason) {

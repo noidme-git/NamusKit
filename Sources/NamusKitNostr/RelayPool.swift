@@ -29,14 +29,27 @@ public actor RelayPool {
         /// How many event IDs each merged subscription remembers to deliver each event once.
         public var deduplicationCapacity: Int
 
+        /// How many updates each merged subscription keeps for a reader that hasn't taken them yet.
+        ///
+        /// As for a single relay's ``Relay/Configuration/updateQueueCapacity``: when the reader falls this far
+        /// behind, the oldest updates it hasn't taken are dropped to make room, and the pool logs how many.
+        public var updateQueueCapacity: Int
+
         /// Creates a configuration.
         ///
         /// - Parameters:
         ///   - storedEventsTimeout: How long to wait for every relay's end of stored events; 10 seconds by default.
         ///   - deduplicationCapacity: How many event IDs each merged subscription remembers; 10,000 by default.
-        public init(storedEventsTimeout: Duration = .seconds(10), deduplicationCapacity: Int = 10_000) {
+        ///   - updateQueueCapacity: How many updates each merged subscription keeps for its reader; 1,000 by
+        ///     default.
+        public init(
+            storedEventsTimeout: Duration = .seconds(10),
+            deduplicationCapacity: Int = 10_000,
+            updateQueueCapacity: Int = 1_000
+        ) {
             self.storedEventsTimeout = storedEventsTimeout
             self.deduplicationCapacity = deduplicationCapacity
+            self.updateQueueCapacity = updateQueueCapacity
         }
     }
 
@@ -48,6 +61,9 @@ public actor RelayPool {
     /// The tasks merging each open subscription, by ID, with the token of the subscribe call that started each.
     private var merges: [String: (token: UInt64, task: Task<Void, Never>)] = [:]
     private var lastToken: UInt64 = 0
+    /// Whether a change to the members or the subscriptions is under way; the others wait their turn, in order.
+    private var isChanging = false
+    private var waitingChanges: [CheckedContinuation<Void, Never>] = []
 
     /// Creates a pool of relays, disconnected until ``start()`` is called.
     ///
@@ -87,6 +103,8 @@ public actor RelayPool {
 
     /// Starts every relay connecting, and the relays added later too.
     public func start() async {
+        await beginChange()
+        defer { endChange() }
         isStarted = true
         for relay in members {
             await relay.start()
@@ -95,6 +113,8 @@ public actor RelayPool {
 
     /// Disconnects every relay.
     public func stop() async {
+        await beginChange()
+        defer { endChange() }
         isStarted = false
         for relay in members {
             await relay.stop()
@@ -105,8 +125,11 @@ public actor RelayPool {
     ///
     /// Subscriptions already open stay on the relays they were opened on.
     public func add(_ relay: Relay) async {
-        await remove(relay.url)
+        await beginChange()
+        defer { endChange() }
+        let replaced = takeMember(relay.url)
         members.append(relay)
+        await replaced?.stop()
         if isStarted {
             await relay.start()
         }
@@ -114,9 +137,36 @@ public actor RelayPool {
 
     /// Removes and stops the relay with `url`, if the pool has one.
     public func remove(_ url: URL) async {
-        guard let index = members.firstIndex(where: { $0.url == url }) else { return }
-        let relay = members.remove(at: index)
-        await relay.stop()
+        await beginChange()
+        defer { endChange() }
+        await takeMember(url)?.stop()
+    }
+
+    /// Removes the relay with `url` from the members, and returns it.
+    private func takeMember(_ url: URL) -> Relay? {
+        guard let index = members.firstIndex(where: { $0.url == url }) else { return nil }
+        return members.remove(at: index)
+    }
+
+    /// Waits until no other change to the members or the subscriptions is under way, then starts this one.
+    ///
+    /// Changes await the relays, which lets other calls into the pool run meanwhile; taking turns keeps two of them
+    /// from interleaving, as two subscriptions with one ID, or two relays with one URL.
+    private func beginChange() async {
+        guard isChanging else {
+            isChanging = true
+            return
+        }
+        await withCheckedContinuation { waitingChanges.append($0) }
+    }
+
+    /// Ends a change, and lets the next waiting one start.
+    private func endChange() {
+        if waitingChanges.isEmpty {
+            isChanging = false
+        } else {
+            waitingChanges.removeFirst().resume()
+        }
     }
 
     /// Publishes `event` to the chosen relays at once, and returns each one's answer.
@@ -165,6 +215,8 @@ public actor RelayPool {
     ) async throws(NostrError) -> Subscription {
         let id = id ?? SubscriptionID.random()
         try SubscriptionID.validate(id)
+        await beginChange()
+        defer { endChange() }
         merges.removeValue(forKey: id)?.task.cancel()
         lastToken += 1
         let token = lastToken
@@ -173,16 +225,20 @@ public actor RelayPool {
         for relay in chosen {
             sources.append((relay.url, try await relay.subscribe(to: filters, id: id)))
         }
-        let (updates, continuation) = AsyncStream.makeStream(of: SubscriptionUpdate.self)
+        let (updates, continuation) = AsyncStream.makeStream(
+            of: SubscriptionUpdate.self,
+            bufferingPolicy: .bufferingNewest(max(1, configuration.updateQueueCapacity))
+        )
         let merge = SubscriptionMerge(
             relayCount: sources.count,
             capacity: configuration.deduplicationCapacity,
-            continuation: continuation
+            continuation: continuation,
+            log: log
         )
         guard !sources.isEmpty else {
             merge.endStoredEvents()
             continuation.finish()
-            return Subscription(id: id, updates: updates)
+            return Subscription(id: id, token: token, updates: updates)
         }
         let timeout = configuration.storedEventsTimeout
         let task = Task { [weak self, sleep] in
@@ -192,11 +248,13 @@ public actor RelayPool {
         }
         continuation.onTermination = { _ in task.cancel() }
         merges[id] = (token, task)
-        return Subscription(id: id, updates: updates)
+        return Subscription(id: id, token: token, updates: updates)
     }
 
-    /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already closed.
+    /// Closes a subscription on every relay it's open on, and ends its sequence. Does nothing for one already
+    /// closed, or replaced by a newer one with the same ID.
     public func unsubscribe(_ subscription: Subscription) {
+        guard merges[subscription.id]?.token == subscription.token else { return }
         merges.removeValue(forKey: subscription.id)?.task.cancel()
     }
 
@@ -213,15 +271,19 @@ final class SubscriptionMerge: Sendable {
         var seen: RecentEventIDs
         var answered: Set<URL> = []
         var hasReachedEnd = false
+        /// How many updates the full queue has dropped since the reader last kept up.
+        var droppedUpdates = 0
     }
 
     private let relayCount: Int
     private let continuation: AsyncStream<SubscriptionUpdate>.Continuation
+    private let log: Log
     private let state: Mutex<State>
 
-    init(relayCount: Int, capacity: Int, continuation: AsyncStream<SubscriptionUpdate>.Continuation) {
+    init(relayCount: Int, capacity: Int, continuation: AsyncStream<SubscriptionUpdate>.Continuation, log: Log) {
         self.relayCount = relayCount
         self.continuation = continuation
+        self.log = log
         state = Mutex(State(seen: RecentEventIDs(capacity: capacity)))
     }
 
@@ -274,7 +336,7 @@ final class SubscriptionMerge: Sendable {
             }
         }
         for update in output {
-            continuation.yield(update)
+            yield(update)
         }
     }
 
@@ -285,7 +347,30 @@ final class SubscriptionMerge: Sendable {
             return !state.hasReachedEnd
         }
         if isFirst {
-            continuation.yield(.endOfStoredEvents)
+            yield(.endOfStoredEvents)
+        }
+    }
+
+    /// Hands `update` to the reader, and logs when its full queue drops older updates to make room.
+    private func yield(_ update: SubscriptionUpdate) {
+        let result = continuation.yield(update)
+        let report: (isFirst: Bool, lost: Int)? = state.withLock { state in
+            switch result {
+            case .dropped:
+                state.droppedUpdates += 1
+                return state.droppedUpdates == 1 ? (true, 0) : nil
+            case .enqueued where state.droppedUpdates > 0:
+                defer { state.droppedUpdates = 0 }
+                return (false, state.droppedUpdates)
+            default:
+                return nil
+            }
+        }
+        guard let report else { return }
+        if report.isFirst {
+            log.warning("A merged subscription's reader fell behind; dropping its oldest updates")
+        } else {
+            log.warning("A merged subscription's reader fell behind and lost \(report.lost) updates")
         }
     }
 
