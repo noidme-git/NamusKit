@@ -1,23 +1,30 @@
 import SwiftUI
 
-/// A small mark with a count or a short label, such as unread messages or "New": a capsule, or a rounded rectangle
-/// where the theme's controls are.
+/// A small mark with a count, a short label or a symbol, such as unread messages, "New" or "@" for a mention: a
+/// capsule, or a rounded rectangle where the theme's controls are.
 ///
 /// A count of zero or less shows nothing; a count above `maximum` shows "99+" and VoiceOver says "More than 99".
-/// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. The badge is drawn in its
-/// tone's fill, or in neutral colours where `badgeProminence` is decreased (for example, a muted conversation).
+/// A discount shows "50% off", rounded down to a whole percent, and nothing under 1%. A symbol badge shows one SF
+/// Symbol, such as a crown or a star; VoiceOver reads its name, and skips one without a name, whose row already says
+/// what it means. The badge is drawn in its tone's fill, or in neutral colours where `badgeProminence` is decreased
+/// (for example, a muted conversation).
 ///
 /// ```swift
 /// Badge(count: unread)
 /// Badge("New", tone: .success)
 /// Badge(discount: product.price.discountFraction(from: product.mrp))
 /// Badge(count: unread).badgeProminence(.decreased)
+/// Badge("Mentioned", systemImage: "at")
 /// ```
+///
+/// Don't put a whole sentence in a badge; put it in the row's text. The badge only draws, and writes nothing to the
+/// log: the app writes the change that sets it.
 public struct Badge: View {
     private enum Content: Equatable {
         case count(BadgeCount)
         case label(Text)
         case discount(percent: Int?)
+        case symbol(String, name: Text?)
     }
 
     private let content: Content
@@ -68,6 +75,64 @@ public struct Badge: View {
         self.tone = tone
     }
 
+    /// Creates a badge with an SF Symbol that VoiceOver skips, because the row it sits in already says what it means.
+    ///
+    /// - Parameters:
+    ///   - systemImage: The SF Symbol to show, such as "at" for a mention or "crown.fill" for a premium member.
+    ///   - tone: The tone the badge is drawn in.
+    public init(systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: nil)
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, a localized string from the app's main bundle, which VoiceOver
+    /// reads.
+    ///
+    /// - Parameters:
+    ///   - nameKey: What the symbol means, for VoiceOver, such as "Mentioned".
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    public init(_ nameKey: LocalizedStringKey, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(nameKey))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, from a localized string resource, such as one from a package's
+    /// own bundle.
+    ///
+    /// - Parameters:
+    ///   - nameResource: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    @_disfavoredOverload
+    public init(_ nameResource: LocalizedStringResource, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(nameResource))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name, read as it is.
+    ///
+    /// - Parameters:
+    ///   - name: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    @_disfavoredOverload
+    public init<Name: StringProtocol>(_ name: Name, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: Text(name))
+        self.tone = tone
+    }
+
+    /// Creates a badge with an SF Symbol and its name as a `Text`.
+    ///
+    /// - Parameters:
+    ///   - name: What the symbol means, for VoiceOver.
+    ///   - systemImage: The SF Symbol to show.
+    ///   - tone: The tone the badge is drawn in.
+    public init(_ name: Text, systemImage: String, tone: Tone = .accent) {
+        content = .symbol(systemImage, name: name)
+        self.tone = tone
+    }
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.badgeProminence) private var prominence
     @ScaledMetric(relativeTo: .caption) private var minimumSide: CGFloat = 18
@@ -89,7 +154,15 @@ public struct Badge: View {
         case .discount(percent: let percent?):
             capsule(Self.discount(percent))
                 .accessibilityLabel(Self.spokenDiscount(percent))
+        case .symbol(let systemImage, let name):
+            capsule(Icon(systemImage: systemImage, coloring: .inherited))
+                .accessibilityReading(Self.symbolReading(name: name))
         }
+    }
+
+    /// What VoiceOver reads for a symbol badge: its name, or nothing for one without a name.
+    static func symbolReading(name: Text?) -> AccessibilityReading {
+        name.map { AccessibilityReading(label: .given($0)) } ?? .hidden
     }
 
     /// The whole percent a discount badge shows for `fraction`, by ``Price``'s one rule: rounded down, and nil under
@@ -131,10 +204,10 @@ public struct Badge: View {
         )
     }
 
-    private func capsule(_ text: Text) -> some View {
+    private func capsule(_ content: some View) -> some View {
         let palette = theme.palette
         let isMuted = prominence == .decreased
-        return text
+        return content
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
             .lineLimit(1)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
@@ -174,6 +247,8 @@ enum BadgeCount: Hashable {
             Badge(discount: Decimal(string: "0.5"))
             Badge(discount: Decimal(string: "0.339"), tone: .danger)
             Badge(count: 3).badgeProminence(.decreased)
+            Badge(Text(verbatim: "Mentioned"), systemImage: "at")
+            Badge(systemImage: "crown.fill", tone: .warning)
         }
     }
 }

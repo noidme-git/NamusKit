@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import NamusKitUI
 
@@ -62,5 +63,13 @@ struct BadgeTests {
     func smallMaximum() {
         #expect(BadgeCount(count: 1, maximum: 0) == .exact(1))
         #expect(BadgeCount(count: 2, maximum: -5) == .overflow(maximum: 1))
+    }
+
+    @Test("VoiceOver reads a symbol badge's name, and skips one without a name, whose row says what it means")
+    @MainActor
+    func symbolReading() {
+        let named = Badge.symbolReading(name: Text(verbatim: "Mentioned"))
+        #expect(named == AccessibilityReading(label: .given(Text(verbatim: "Mentioned"))))
+        #expect(Badge.symbolReading(name: nil) == .hidden)
     }
 }
