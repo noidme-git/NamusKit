@@ -28,7 +28,8 @@ enum AppliedAccessibilityReading {
 
 /// What a ``ViewAccessibility`` gives VoiceOver and touch besides its words: whether it's skipped, how its parts make
 /// up elements, where its label comes from, whether it has a value and a hint, its traits, whether activating it runs
-/// an action of its own, how many actions it offers by name, its tap area and whether a long press shows it large.
+/// an action of its own, how many actions it offers by name, whether it's adjustable, its tap area and whether a long
+/// press shows it large.
 /// Each component's own tests check its words and actions; this is what a drawn component is checked against, since
 /// the words of a countdown or a timestamp change with the moment it's drawn.
 struct AccessibilityStructure: Equatable, CustomStringConvertible {
@@ -47,6 +48,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
     let traits: AccessibilityTraits
     let hasActivation: Bool
     let actionCount: Int
+    let isAdjustable: Bool
     let minimumHitSide: CGFloat?
     let showsLargeContentViewer: Bool
 
@@ -64,6 +66,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         traits = accessibility.traits
         hasActivation = accessibility.activation != nil
         actionCount = accessibility.actions.count
+        isAdjustable = accessibility.adjustment != nil
         minimumHitSide = accessibility.minimumHitSide
         showsLargeContentViewer = accessibility.showsLargeContentViewer
     }
@@ -72,6 +75,7 @@ struct AccessibilityStructure: Equatable, CustomStringConvertible {
         """
         hidden=\(isHidden) element=\(element) label=\(label) value=\(hasValue) hint=\(hasHint) \
         traits=\(String(describing: traits)) activation=\(hasActivation) actions=\(actionCount) \
+        adjustable=\(isAdjustable) \
         hitSide=\(minimumHitSide.map { "\($0)" } ?? "none") largeContent=\(showsLargeContentViewer)
         """
     }
