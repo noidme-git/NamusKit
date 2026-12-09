@@ -75,10 +75,11 @@ for await entitlements in await purchaseCenter.entitlementUpdates() {
 }
 ```
 
-While started, the purchase center reads the entitlements again when a subscription period ends, so the loop hears
-of a renewal or an expiry when it comes. A subscription in a billing grace period still counts: only the App Store
-knows when the grace period ends, so read the entitlements again when the app returns to the foreground, with
-``PurchaseCenter/refreshEntitlements()``.
+While started, the purchase center reads the entitlements again when a subscription period ends, and when the App
+Store reports a change of a subscription's state, such as a billing grace period ending, so the loop hears of a
+renewal, an expiry or the end of a grace period when it comes. A subscription in a billing grace period still counts.
+Read the entitlements again when the app returns to the foreground too, with
+``PurchaseCenter/refreshEntitlements()``, to catch up on what changed while it wasn't running.
 
 A non-renewing subscription lasts as long as the app decides, so it's never in ``Entitlements/contains(_:)``: work out
 the time bought from ``Entitlements/nonRenewingPurchases``.
@@ -131,26 +132,30 @@ refund and offer code sheets need a window, which the app's interface supplies t
 ## Edge cases
 
 The kit was checked against the edge cases that apps selling through StoreKit meet in production, case by case, with
-Apple's StoreKit 2 documentation and with RevenueCat's purchases-ios (MIT licence) as the reference: its source, its
-issues and its changelog. No code was copied from it. How the kit handles each case:
+Apple's StoreKit 2 documentation and with RevenueCat's purchases-ios (MIT licence) as the reference: its source and
+its changelog. No code was copied from it. How the kit handles each case:
 
 - **Refunds and revocations.** A refunded or revoked purchase arrives with ``Purchase/revocationDate``: the kit sends
   ``PurchaseEvent/revoked(_:)``, and the purchase leaves ``Entitlements``. A partial refund, such as one of three
-  consumables bought at once, says how much in ``Purchase/revocationPercentage``. When the App Store reverses a
-  refund, the purchase arrives again without its revocation, and the kit sends ``PurchaseEvent/purchased(_:)`` again.
-  Events follow the purchase's state, so each change goes once while the purchase center lives, and the reports of
-  one purchase are handled one at a time, so its refund never overtakes its purchase.
+  consumables bought at once, says how much in ``Purchase/revocationPercentage``, and a later refund of a larger
+  share goes as another revocation. When StoreKit reports a reversed refund on the device, the purchase arrives again
+  without its revocation, and the kit sends ``PurchaseEvent/purchased(_:)`` again. Apple documents the reversal as the
+  App Store Server Notification `REFUND_REVERSED`, so an app with a server should handle it there too. Events follow
+  the order the App Store signed the reports in, ``Purchase/signedDate``: a report signed before one already handled
+  is skipped, so an earlier copy never undoes a later change and each change goes once while the purchase center
+  lives. The reports of one purchase are handled one at a time, so its refund never overtakes its purchase.
 - **Family Sharing.** A purchase shared by family arrives like any other, with ``Purchase/ownership`` set to
   ``Purchase/Ownership/familyShared``, and grants. When the buyer stops sharing or leaves the family, the App Store
   revokes the shared purchase: it's sent as revoked and leaves the entitlements, while the person's own purchase of
   the same product, if they have one, stays. Between purchases that last as long, ``Entitlements`` keeps the person's
   own, which, unlike a shared one, they can ask a refund for.
 - **Renewals, billing retry and grace periods.** Each renewal is a new purchase that arrives through StoreKit's
-  updates. While started, the purchase center reads the entitlements again when a subscription period ends. A
-  subscription in a billing grace period still counts, as StoreKit reports it; one in billing retry doesn't.
-  ``GroupSubscription/state`` tells them apart, and ``GroupSubscription/Renewal/gracePeriodExpirationDate`` says when
-  the grace period ends. Read the entitlements again when the app returns to the foreground: only the App Store knows
-  when a grace period ends.
+  updates. While started, the purchase center reads the entitlements again when a subscription period ends, and when
+  StoreKit reports a change of a subscription's status, which comes without a purchase: a grace period ending, or
+  billing retry starting or stopping. A subscription in a billing grace period still counts, as StoreKit reports it;
+  one in billing retry doesn't. ``GroupSubscription/state`` tells them apart, and
+  ``GroupSubscription/Renewal/gracePeriodExpirationDate`` says when the grace period ends. Read the entitlements again
+  when the app returns to the foreground, to catch up on what changed while it wasn't running.
 - **Upgrades, downgrades and crossgrades.** An upgrade starts at once: the lower subscription's purchase arrives
   marked ``Purchase/isUpgraded``, needs nothing from the app, and leaves the entitlements. A downgrade, or a move to
   the same level with a different period, starts at the next renewal: the App Store answers with the current
@@ -185,14 +190,18 @@ issues and its changelog. No code was copied from it. How the kit handles each c
 - **Storefront changes.** The storefront can change while the app runs, and with it which products are sold and at
   what price. While started, the purchase center hears each change and passes it on through
   ``PurchaseCenter/storefrontUpdates()``, the same storefront reported again being no change: load the products again
-  then. ``AppStoreMarketplace`` drops the products it loaded in the earlier storefront.
+  then. ``AppStoreMarketplace`` keeps with each product it loaded the storefront it was loaded in, and loads a product
+  again before buying it when the storefront has changed since, whether or not anyone listens for the change.
 - **Non-renewing subscriptions bought again.** StoreKit's current entitlements hold only the latest purchase of each
-  non-renewing subscription. ``AppStoreMarketplace`` reads the earlier ones from the transaction history, so a pass
-  bought again while one still runs keeps its time in ``Entitlements/nonRenewingPurchases``.
+  non-renewing subscription, and none when that one was refunded. ``AppStoreMarketplace`` reads every one from the
+  transaction history StoreKit keeps on the device, so a pass bought again while one still runs keeps its time in
+  ``Entitlements/nonRenewingPurchases``, even when the later one is refunded.
 - **Sandbox versus production.** Each purchase carries the environment that signed it in ``Purchase/environment``:
   production in an App Store build, the sandbox in development and TestFlight builds, and local testing for a StoreKit
   configuration run from Xcode. An environment the kit doesn't know is taken as the sandbox, never as real money. An
-  app that sends purchases to its own server can keep test purchases apart by it.
+  app that sends purchases to its own server can keep test purchases apart by it, but mustn't reject them by it alone:
+  App Review buys in the sandbox with the release build, and an app whose server turns those purchases down fails
+  review.
 - **Clock skew.** The marketplace decides what's current at each read. The device clock only ends a subscription that
   was running at the read, when its period ends by that clock, and the next read restores one the clock ended too
   early: a clock set ahead doesn't cut off a subscription StoreKit still reports, and a clock set back never extends
