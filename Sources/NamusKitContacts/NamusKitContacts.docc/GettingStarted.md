@@ -17,7 +17,8 @@ let identity = try await IdentityStore(secrets: keychain).loadOrCreate(named: "m
 let contacts = ContactStore(
     identity: identity,
     profile: try Profile(name: "Ada", appData: mailboxAddress),
-    files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication)
+    files: DiskFileStore(directory: dataDirectory, protection: .completeUntilFirstUserAuthentication),
+    log: log // optional: notes what the store does under "contacts", never a name or an identity in the clear
 )
 
 var registry = Registry()
