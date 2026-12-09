@@ -1,19 +1,19 @@
 import Foundation
 import NamusKitCalls
 import NamusKitCore
+import NamusKitRTC
 
-/// A call's media over WebRTC, as NamusKitCalls' `CallCenter` drives it: one ``PeerSession`` a call, and the call's
+/// A call's media over WebRTC, as NamusKitCalls' `CallCenter` drives it: one `PeerSession` a call, and the call's
 /// audio.
 ///
 /// Give it to the center as its media engine. The center starts a call's media as the other side starts ringing, or as
 /// a call that came in is answered, and the media makes the offer or the answer. The app's signalling carries what
-/// comes out of ``signals`` to the other side, and hands what comes from there to the media's `receive(_:for:)`
-/// methods. A ``CallConnectionReporter`` tells the center when each call's media
-/// connects and drops.
+/// comes out of ``signals`` to the other side, in order, and hands what comes from there to the media's
+/// `receive(_:for:)` methods. A ``CallConnectionReporter`` tells the center when each call's media connects and drops.
 ///
 /// ```swift
-/// let media = PeerCallMedia(engine: engine, policy: policy, audio: CallAudio(session: SystemCallAudioSession(),
-///                                                                         activation: .bySystem), log: log)
+/// let audio = CallAudio(session: SystemCallAudioSession(), activation: .bySystem, log: log)
+/// let media = PeerCallMedia(engine: engine, policy: policy, audio: audio, log: log)
 /// let center = CallCenter(system: CallKitSystem(configuration: configuration), media: media, log: log)
 /// // An offer comes in with the app's signalling, from a contact:
 /// await media.ring(callID, from: .contact, hasVideo: false)
@@ -21,14 +21,14 @@ import NamusKitCore
 /// _ = try await center.reportIncomingCall(IncomingCall(id: callID, handle: handle))
 /// ```
 ///
-/// It reads each session's events itself: read ``signals`` and ``connectionChanges`` instead. It logs under
-/// "rtc.call-media", with call identifiers redacted.
+/// It reads each session's signals and events itself: read ``signals`` and ``connectionChanges`` instead. It logs
+/// under "calls-rtc.media", with call identifiers redacted; each call's session writes under "rtc.session".
 public actor PeerCallMedia: CallMediaEngine {
     /// Something for the app's signalling to carry to the other side of a call.
     public enum Signal: Sendable, Hashable {
         /// An offer or answer for the call.
         case description(SessionDescription, callID: UUID)
-        /// A candidate for the call, gathered after its description went.
+        /// A candidate for the call, gathered after the description before it went.
         case candidate(ICECandidate, callID: UUID)
 
         /// The call it's for.
@@ -45,23 +45,36 @@ public actor PeerCallMedia: CallMediaEngine {
         public let callID: UUID
         /// Where its connection stands now.
         public let state: ConnectionState
+
+        /// Creates a change.
+        public init(callID: UUID, state: ConnectionState) {
+            self.callID = callID
+            self.state = state
+        }
     }
 
-    /// What the app's signalling carries to the other side, in order. One consumer reads it.
+    /// What the app's signalling carries to the other side, each call's in the order it must arrive. One consumer
+    /// reads it.
     public nonisolated let signals: AsyncStream<Signal>
     /// How each call's connection changes, in order. One consumer reads it, such as a ``CallConnectionReporter``.
     public nonisolated let connectionChanges: AsyncStream<ConnectionChange>
 
     private let engine: any PeerConnectionEngine
+    private let policy: ICEPolicy
+    private let preferences: CodecPreferences
+    private let recovery: RecoveryPolicy
     private let audio: CallAudio?
-    /// Makes a call's session with the media's engine, policies, clock and log.
-    private let newSession: @Sendable (_ callID: UUID, _ role: PeerSession.Role, _ media: Set<MediaKind>) -> PeerSession
+    /// The clock every call's session reads and waits on: they only compare their own readings.
+    private let stopwatch: Stopwatch
+    /// The log the sessions are given, which they write under their own category.
+    private let sessionLog: Log
     private let log: Log
     private let signalContinuation: AsyncStream<Signal>.Continuation
     private let changeContinuation: AsyncStream<ConnectionChange>.Continuation
     private var sessions: [UUID: PeerSession] = [:]
     private var videoCalls: Set<UUID> = []
-    private var forwarding: [UUID: Task<Void, Never>] = [:]
+    private var startedCalls: Set<UUID> = []
+    private var forwarding: [UUID: [Task<Void, Never>]] = [:]
 
     /// Creates a call's media.
     ///
@@ -72,7 +85,7 @@ public actor PeerCallMedia: CallMediaEngine {
     ///   - recovery: How each call's connection recovers.
     ///   - audio: The calls' audio session, or nil when the app runs it itself.
     ///   - clock: The clock that times gathering and recovery.
-    ///   - log: Where it writes, under "rtc.call-media"; each call's session writes under "rtc.session".
+    ///   - log: Where it writes, under "calls-rtc.media"; each call's session writes under "rtc.session".
     public init(
         engine: any PeerConnectionEngine,
         policy: ICEPolicy = ICEPolicy(),
@@ -83,37 +96,29 @@ public actor PeerCallMedia: CallMediaEngine {
         log: Log = .disabled
     ) {
         self.engine = engine
+        self.policy = policy
+        self.preferences = preferences
+        self.recovery = recovery
         self.audio = audio
-        newSession = { callID, role, media in
-            PeerSession(
-                engine: engine,
-                role: role,
-                policy: policy,
-                preferences: preferences,
-                recovery: recovery,
-                media: media,
-                id: callID,
-                clock: clock,
-                log: log
-            )
-        }
+        stopwatch = Stopwatch(clock)
+        sessionLog = log
         var log = log
-        log.category = "rtc.call-media"
+        log.category = "calls-rtc.media"
         self.log = log
         (signals, signalContinuation) = AsyncStream.makeStream()
         (connectionChanges, changeContinuation) = AsyncStream.makeStream()
     }
 
     deinit {
-        for task in forwarding.values {
+        for task in forwarding.values.joined() {
             task.cancel()
         }
         signalContinuation.finish()
         changeContinuation.finish()
     }
 
-    /// The session of a live call, to add a track, open a data channel, read its quality or move its tier; nil once
-    /// the call's media stopped.
+    /// The session of a live call, to open a data channel, read its quality or move its tier; nil once the call's media
+    /// stopped. Change its video with ``setVideo(_:for:)``, and its hold and mute through the center.
     public func session(for callID: UUID) -> PeerSession? {
         sessions[callID]
     }
@@ -130,37 +135,57 @@ public actor PeerCallMedia: CallMediaEngine {
         await session.prepareWhileRinging()
     }
 
-    /// Takes an offer or answer for a call from the other side, and sends the answer it calls for, if any.
+    /// Takes an offer or answer for a call from the other side; the answer it calls for, if any, comes out of
+    /// ``signals``.
     ///
-    /// - Throws: ``RTCError/sessionNotFound`` when the call has no session: ring it first. The session's errors.
+    /// - Throws: `RTCError.sessionNotFound` when the call has no session: ring it first. The session's errors.
     public func receive(_ description: SessionDescription, for callID: UUID) async throws(RTCError) {
         let session = try live(callID)
         do {
-            if let answer = try await session.receive(description) {
-                send(.description(answer, callID: callID))
-            }
+            try await session.receive(description)
         } catch {
-            log.warning("""
-                Call \(redacted: callID) couldn't take the other side's \(public: description.kind.logName): \(error)
-                """)
+            log.warning("Call \(redacted: callID) couldn't take the other side's description: \(error)")
             throw error
         }
     }
 
     /// Takes a candidate for a call from the other side.
     ///
-    /// - Throws: ``RTCError/sessionNotFound`` when the call has no session.
+    /// - Throws: `RTCError.sessionNotFound` when the call has no session.
     public func receive(_ candidate: ICECandidate, for callID: UUID) async throws(RTCError) {
         try await live(callID).receive(candidate)
     }
 
-    /// Gets a call's lost connection going again, and sends the offer that takes, if any (``PeerSession/recover()``).
+    /// Gets a call's lost connection going again; the offer that takes, if any, comes out of ``signals``
+    /// (`PeerSession.recover()`).
     ///
-    /// - Throws: ``RTCError/sessionNotFound`` when the call has no session. The session's errors.
+    /// - Throws: `RTCError.sessionNotFound` when the call has no session. The session's errors.
     public func recover(_ callID: UUID) async throws(RTCError) {
+        try await live(callID).recover()
+    }
+
+    /// Turns a call's video on or off: its track is added or removed, and the call's audio and hold follow. A started
+    /// call's caller then offers, for the other side to hear of it; a callee asks the caller to, over the app's
+    /// signalling.
+    ///
+    /// - Throws: `RTCError.sessionNotFound` when the call has no session. The session's errors.
+    public func setVideo(_ hasVideo: Bool, for callID: UUID) async throws(RTCError) {
         let session = try live(callID)
-        if let offer = try await session.recover() {
-            send(.description(offer, callID: callID))
+        guard hasVideo != videoCalls.contains(callID) else {
+            log.debug("Call \(redacted: callID) has its video \(public: hasVideo ? "on" : "off") already")
+            return
+        }
+        log.info("Call \(redacted: callID) turns its video \(public: hasVideo ? "on" : "off")")
+        if hasVideo {
+            try await session.addTrack(.video)
+            videoCalls.insert(callID)
+        } else {
+            await session.removeTrack(.video)
+            videoCalls.remove(callID)
+        }
+        await audio?.setVideo(!videoCalls.isEmpty)
+        if session.role == .caller, startedCalls.contains(callID) {
+            try await session.makeOffer()
         }
     }
 
@@ -174,15 +199,6 @@ public actor PeerCallMedia: CallMediaEngine {
         case .outgoing:
             log.info("Starting the media of outgoing call \(redacted: call.id), video \(call.hasVideo)")
             session = sessions[call.id] ?? makeSession(call.id, role: .caller, hasVideo: call.hasVideo)
-            if call.isMuted {
-                await session.setSending(.audio, isEnabled: false)
-            }
-            do {
-                send(.description(try await session.makeOffer(), callID: call.id))
-            } catch {
-                log.error("Call \(redacted: call.id) couldn't make its offer: \(error)")
-                throw error
-            }
         case .incoming:
             log.info("Starting the media of answered call \(redacted: call.id), video \(call.hasVideo)")
             if let existing = sessions[call.id] {
@@ -191,17 +207,19 @@ public actor PeerCallMedia: CallMediaEngine {
                 log.notice("Call \(redacted: call.id) didn't ring here first: it's taken as a stranger's")
                 session = makeSession(call.id, role: .callee(.stranger), hasVideo: call.hasVideo)
             }
-            if call.isMuted {
-                await session.setSending(.audio, isEnabled: false)
+        }
+        startedCalls.insert(call.id)
+        if call.isMuted {
+            await session.setSending(.audio, isEnabled: false)
+        }
+        do {
+            switch call.direction {
+            case .outgoing: try await session.makeOffer()
+            case .incoming: try await session.accept()
             }
-            do {
-                if let answer = try await session.accept() {
-                    send(.description(answer, callID: call.id))
-                }
-            } catch {
-                log.error("Call \(redacted: call.id) couldn't answer: \(error)")
-                throw error
-            }
+        } catch {
+            log.info("Call \(redacted: call.id)'s media didn't start: \(error)")
+            throw error
         }
     }
 
@@ -212,9 +230,12 @@ public actor PeerCallMedia: CallMediaEngine {
             return
         }
         videoCalls.remove(call.id)
+        startedCalls.remove(call.id)
         log.info("Stopping the media of call \(redacted: call.id)")
         await session.close()
-        forwarding.removeValue(forKey: call.id)?.cancel()
+        for task in forwarding.removeValue(forKey: call.id) ?? [] {
+            task.cancel()
+        }
         changeContinuation.yield(ConnectionChange(callID: call.id, state: .closed))
     }
 
@@ -227,17 +248,14 @@ public actor PeerCallMedia: CallMediaEngine {
         await session.setSending(.audio, isEnabled: !isMuted)
     }
 
-    /// Holds a call, sending nothing, or resumes it.
+    /// Holds a call, sending nothing, or resumes it as it was: muted or paused tracks stay so.
     public func setHeld(_ isOnHold: Bool, for call: Call) async {
         guard let session = sessions[call.id] else {
             log.debug("Call \(redacted: call.id) has no media to hold")
             return
         }
         log.info("\(public: isOnHold ? "Holding" : "Resuming") the media of call \(redacted: call.id)")
-        await session.setSending(.audio, isEnabled: !isOnHold && !call.isMuted)
-        if videoCalls.contains(call.id) {
-            await session.setSending(.video, isEnabled: !isOnHold)
-        }
+        await session.setHeld(isOnHold)
     }
 
     /// Call audio may start: the audio session, then the engine's audio unit.
@@ -265,38 +283,55 @@ public actor PeerCallMedia: CallMediaEngine {
     }
 
     private func makeSession(_ callID: UUID, role: PeerSession.Role, hasVideo: Bool) -> PeerSession {
-        let session = newSession(callID, role, hasVideo ? [.audio, .video] : [.audio])
+        let session = PeerSession(
+            engine: engine,
+            role: role,
+            policy: policy,
+            preferences: preferences,
+            recovery: recovery,
+            tracks: hasVideo ? [.audio, .video] : [.audio],
+            id: callID,
+            stopwatch: stopwatch,
+            log: sessionLog
+        )
         sessions[callID] = session
         if hasVideo {
             videoCalls.insert(callID)
         }
-        forwarding[callID] = Task { [weak self] in
+        let signals = Task { [weak self] in
+            for await signal in session.signals {
+                guard let media = self else { return }
+                await media.forward(signal, for: callID)
+            }
+        }
+        let events = Task { [weak self] in
             for await event in session.events {
                 guard let media = self else { return }
                 await media.forward(event, for: callID)
             }
         }
+        forwarding[callID] = [signals, events]
         return session
+    }
+
+    private func forward(_ signal: PeerSession.Signal, for callID: UUID) {
+        switch signal {
+        case .description(let description):
+            log.debug("Call \(redacted: callID) sends its \(public: description.kind.logName)")
+            signalContinuation.yield(.description(description, callID: callID))
+        case .candidate(let candidate):
+            log.debug("Call \(redacted: callID) sends a candidate")
+            signalContinuation.yield(.candidate(candidate, callID: callID))
+        }
     }
 
     private func forward(_ event: PeerSession.Event, for callID: UUID) {
         switch event {
-        case .candidate(let candidate):
-            send(.candidate(candidate, callID: callID))
         case .connectionStateChanged(let state):
             guard state != .closed || sessions[callID] != nil else { return }
             changeContinuation.yield(ConnectionChange(callID: callID, state: state))
-        case .pathChanged, .dataChannelChanged, .dataReceived:
+        case .pairSelected, .dataChannelChanged, .dataReceived:
             break
         }
-    }
-
-    private func send(_ signal: Signal) {
-        let what = switch signal {
-        case .description(let description, _): "its " + description.kind.logName
-        case .candidate: "a candidate"
-        }
-        log.debug("Call \(redacted: signal.callID) sends \(public: what)")
-        signalContinuation.yield(signal)
     }
 }

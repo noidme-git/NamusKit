@@ -1,5 +1,6 @@
 import NamusKitCalls
 import NamusKitCore
+import NamusKitRTC
 
 /// Tells a `CallCenter` when each call's media connects and drops, from a ``PeerCallMedia``'s connection changes: the
 /// wiring between the two that every app needs.
@@ -10,7 +11,7 @@ import NamusKitCore
 /// ```
 ///
 /// A call's media that connects is reported connected; one that's disconnected or failed is reported lost, and the
-/// center gives it its reconnect time. It logs under "rtc.call-reporter".
+/// center gives it its reconnect time. It logs under "calls-rtc.reporter".
 @MainActor
 public struct CallConnectionReporter {
     private let media: PeerCallMedia
@@ -22,12 +23,12 @@ public struct CallConnectionReporter {
     /// - Parameters:
     ///   - media: The media whose connection changes it reads. It reads them alone.
     ///   - center: The center it reports to.
-    ///   - log: Where it writes, under "rtc.call-reporter".
+    ///   - log: Where it writes, under "calls-rtc.reporter".
     public init(media: PeerCallMedia, center: CallCenter, log: Log = .disabled) {
         self.media = media
         self.center = center
         var log = log
-        log.category = "rtc.call-reporter"
+        log.category = "calls-rtc.reporter"
         self.log = log
     }
 

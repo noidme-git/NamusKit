@@ -1,8 +1,9 @@
 import Foundation
 import NamusKitCalls
+import NamusKitRTC
 import NamusKitTesting
 import Testing
-@testable import NamusKitRTC
+@testable import NamusKitCallsRTC
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
@@ -53,19 +54,11 @@ struct CallConnectionReporterTests {
         let running = Task { await reporter.run() }
         defer { running.cancel() }
 
-        var callerSignals = caller.signals.makeAsyncIterator()
-        var calleeSignals = callee.signals.makeAsyncIterator()
         let call = try await center.startCall(to: CallHandle("handle"))
-        guard case .description(let offer, _)? = await callerSignals.next() else {
-            Issue.record("No offer")
-            return
-        }
+        let offer = try #require(await caller.nextDescription())
         await callee.ring(call.id, from: .contact, hasVideo: false)
         try await callee.receive(offer, for: call.id)
-        guard case .description(let provisional, _)? = await calleeSignals.next() else {
-            Issue.record("No provisional answer")
-            return
-        }
+        let provisional = try #require(await callee.nextDescription())
         try await caller.receive(provisional, for: call.id)
         center.reportAnswered(call.id)
         #expect(await eventually { center.call(call.id)?.state == .connected })
