@@ -39,6 +39,10 @@ Add the kit to your test target only:
 .testTarget(name: "MyAppTests", dependencies: ["MyApp", .product(name: "NamusKitTesting", package: "NamusKit")])
 ```
 
+The kit builds the kits it gives doubles and seed keys for: Core, Wire, Identity, API, AI and, for
+`PrivateKey(testSeed:)`, NamusKitNostr, which brings NamusKitRealtime and the secp256k1 library with it. They build
+with your test target even when its tests don't use them.
+
 ### Time a retry by hand
 
 ```swift
