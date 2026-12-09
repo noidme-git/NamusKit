@@ -140,12 +140,12 @@ struct ButtonMetricsTests {
 struct IconButtonTests {
     @Test("An icon button is a circle where the theme's controls are capsules, else the medium corners, as buttons are")
     func shape() {
-        #expect(Theme.Corners.rounded.iconButton == .circle)
-        #expect(Theme.Corners.round.iconButton == .circle)
+        #expect(Theme.Corners.rounded.squareControl == .circle)
+        #expect(Theme.Corners.round.squareControl == .circle)
         let sharp = Theme.Corners.sharp
-        #expect(sharp.iconButton == .roundedRectangle(radius: sharp.medium))
+        #expect(sharp.squareControl == .roundedRectangle(radius: sharp.medium))
         #expect(sharp.button == .roundedRectangle(radius: sharp.medium))
-        #expect(Theme.solid.corners.iconButton != .circle && Theme.outlined.corners.iconButton != .circle)
+        #expect(Theme.solid.corners.squareControl != .circle && Theme.outlined.corners.squareControl != .circle)
     }
 
     @Test("At the regular density, the button grows with the control size")
