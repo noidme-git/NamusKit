@@ -36,6 +36,7 @@ public final class APIClient: Sendable {
     private let writeBudget: WriteBudget?
     private let timeline: Timeline
     private let log: Log
+    private let redirectGuard: RedirectGuard
 
     /// Creates a client for the API at `baseURL`.
     ///
@@ -51,7 +52,8 @@ public final class APIClient: Sendable {
     ///   - writeBudget: Paces the endpoints that are writes (see ``Endpoint/isWrite``); `nil` sends them as they come.
     ///   - clock: The clock that times retries and timeouts.
     ///   - log: Where the client logs what happens to requests, under the category `api`: methods, statuses,
-    ///     attempts and timings, never paths, queries, headers or bodies.
+    ///     attempts and timings, never paths, queries, headers or bodies. Redirects are logged under
+    ///     `api.redirects`.
     public init(
         baseURL: URL,
         route: some NetworkRoute = DirectRoute(),
@@ -69,6 +71,7 @@ public final class APIClient: Sendable {
         self.timeout = timeout
         self.writeBudget = writeBudget
         self.timeline = Timeline(clock)
+        redirectGuard = RedirectGuard(log: log)
         var log = log
         log.category = "api"
         self.log = log
@@ -97,7 +100,7 @@ public final class APIClient: Sendable {
             do throws(APIError) {
                 let response = try await attempt(endpoint, request: request, priority: priority, policy: policy)
                 let elapsed = timeline.now - started
-                log.debug("\(public: endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
+                log.info("\(public: endpoint.method) succeeded after \(attempts) attempt(s) in \(elapsed)")
                 return response
             } catch {
                 failure = error
@@ -117,7 +120,7 @@ public final class APIClient: Sendable {
         do throws(APIError) {
             return try endpoint.request(relativeTo: baseURL)
         } catch {
-            log.notice("\(public: endpoint.method) wasn't sent: \(error)")
+            log.error("\(public: endpoint.method) wasn't sent: \(error)")
             throw error
         }
     }
@@ -136,7 +139,12 @@ public final class APIClient: Sendable {
         guard (200...299).contains(response.statusCode) else {
             let failure = APIError.unacceptableStatus(response, body: body)
             if response.statusCode == 429, let budget {
-                await budget.exhaust(for: min(failure.retryAfter ?? .zero, policy.maximumRetryAfter))
+                let hold = min(failure.retryAfter ?? .zero, policy.maximumRetryAfter)
+                log.warning("""
+                    \(public: endpoint.method) was refused as one write too many: emptying the write budget, and \
+                    holding writes for \(hold)
+                    """)
+                await budget.exhaust(for: hold)
             }
             throw failure
         }
@@ -161,11 +169,11 @@ public final class APIClient: Sendable {
             if case .cancelled = failure {
                 log.debug("\(public: method) cancelled after \(attempts) attempt(s)")
             } else {
-                log.notice("\(public: method) failed after \(attempts) attempt(s): \(failure)")
+                log.error("\(public: method) failed after \(attempts) attempt(s): \(failure)")
             }
             throw failure
         }
-        log.info("\(public: method) attempt \(attempts) failed (\(failure)); retrying in \(delay)")
+        log.warning("\(public: method) attempt \(attempts) failed (\(failure)); retrying in \(delay)")
         return delay
     }
 
@@ -183,6 +191,7 @@ public final class APIClient: Sendable {
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         guard !Task.isCancelled else { throw .cancelled }
         try await Self.takeWrite(from: budget, priority: priority)
+        let redirectGuard = redirectGuard
         let transfers = TransferCount()
         @Sendable func sendOnRoute() async throws(APIError) -> (Data, HTTPURLResponse) {
             let session = try await route.session(for: request)
@@ -191,7 +200,7 @@ public final class APIClient: Sendable {
                     try await Self.takeWrite(from: budget, priority: priority)
                 }
                 do throws(APIError) {
-                    return try await Self.transfer(request, on: session)
+                    return try await Self.transfer(request, on: session, guardedBy: redirectGuard)
                 } catch {
                     if error.requestWasNeverSent {
                         await budget?.refund()
@@ -236,14 +245,16 @@ public final class APIClient: Sendable {
         }
     }
 
-    /// Sends `request` on `session` and gives back its answer, whatever the status.
+    /// Sends `request` on `session` and gives back its answer, whatever the status, following redirects as
+    /// `redirectGuard` allows.
     private static func transfer(
         _ request: URLRequest,
-        on session: URLSession
+        on session: URLSession,
+        guardedBy redirectGuard: RedirectGuard
     ) async throws(APIError) -> (Data, HTTPURLResponse) {
         let answer: (Data, URLResponse)
         do {
-            answer = try await session.data(for: request, delegate: RedirectGuard())
+            answer = try await session.data(for: request, delegate: redirectGuard)
         } catch {
             throw APIError(transferError: error)
         }

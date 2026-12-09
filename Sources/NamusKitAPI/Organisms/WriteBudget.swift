@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// Paces writes to a server that limits how fast a client may write: a token bucket.
 ///
 /// The budget starts full, with ``burst`` writes that can go at once, and refills by ``refillPerSecond`` writes each
@@ -29,6 +31,15 @@ public actor WriteBudget {
 
         /// What someone is waiting for, such as a message they just sent.
         case high
+
+        /// The priority's name, for logs.
+        var name: String {
+            switch self {
+            case .low: "low"
+            case .normal: "normal"
+            case .high: "high"
+            }
+        }
     }
 
     /// How many writes can go at once when the budget is full.
@@ -55,6 +66,7 @@ public actor WriteBudget {
     private var waiterWatchers = CountWatchers()
     private var lastWaiterID: UInt64 = 0
     private var timer: Task<Void, Never>?
+    private let log: Log
 
     /// Creates a full budget.
     ///
@@ -65,11 +77,14 @@ public actor WriteBudget {
     ///     low-priority write goes only while more than 10 are left. A reserve for ``Priority/high`` is ignored, and
     ///     one as large as the burst counts as one less, so every priority can still go.
     ///   - clock: The clock that times the refills.
+    ///   - log: Where the budget logs, under "api.write-budget", the writes it lets go, holds, takes back and gives
+    ///     back, and how many are left.
     public init(
         burst: Int,
         refillPerSecond: Double,
         reserves: [Priority: Int] = [:],
-        clock: some Clock<Duration> = ContinuousClock()
+        clock: some Clock<Duration> = ContinuousClock(),
+        log: Log = .disabled
     ) {
         precondition(burst >= 1, "A write budget needs a burst of at least one write.")
         precondition(
@@ -83,6 +98,9 @@ public actor WriteBudget {
         self.timeline = timeline
         tokens = Double(burst)
         refilledAt = timeline.now
+        var log = log
+        log.category = "api.write-budget"
+        self.log = log
     }
 
     deinit {
@@ -109,6 +127,7 @@ public actor WriteBudget {
             Task { await self.withdraw(id) }
         }
         guard granted else {
+            log.debug("A \(public: priority.name) write was cancelled before it could go")
             throw CancellationError()
         }
     }
@@ -126,6 +145,7 @@ public actor WriteBudget {
         if duration > .zero {
             heldUntil = max(heldUntil ?? now, now + duration)
         }
+        log.debug("Emptied the budget, holding writes for \(duration)")
         release()
     }
 
@@ -135,8 +155,12 @@ public actor WriteBudget {
     /// which the write never reached, so nothing is given back.
     func refund() {
         refill(at: timeline.now)
-        guard heldUntil == nil else { return }
+        guard heldUntil == nil else {
+            log.debug("Kept a write that never left: writes are held")
+            return
+        }
         tokens = min(Double(burst), tokens + 1)
+        log.debug("Gave back a write that never left: \(availableCount) left")
         release()
     }
 
@@ -155,6 +179,7 @@ public actor WriteBudget {
     private func enqueue(_ waiter: Waiter) {
         let index = waiters.firstIndex { $0.priority < waiter.priority } ?? waiters.endIndex
         waiters.insert(waiter, at: index)
+        log.debug("A \(public: waiter.priority.name) write joined the queue: \(waiters.count) waiting")
         waiterWatchers.resume(reaching: waiters.count)
     }
 
@@ -173,6 +198,7 @@ public actor WriteBudget {
             while let first = waiters.first, tokens + Self.slack >= 1 + reserve(for: first.priority) {
                 tokens -= 1
                 waiters.removeFirst().continuation.resume(returning: true)
+                log.debug("Let a \(public: first.priority.name) write go: \(availableCount) left")
             }
         }
         guard let first = waiters.first else {
@@ -204,6 +230,11 @@ public actor WriteBudget {
             tokens = min(Double(burst), tokens + (now - start).inSeconds * refillPerSecond)
         }
         refilledAt = now
+    }
+
+    /// How many whole writes the budget holds now.
+    private var availableCount: Int {
+        Int(tokens + Self.slack)
     }
 
     private func reserve(for priority: Priority) -> Double {

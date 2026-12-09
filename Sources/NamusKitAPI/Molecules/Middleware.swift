@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 
 /// A step every attempt passes through on its way to the server and back, such as adding a credential or signing.
 ///
@@ -45,6 +46,7 @@ public protocol Middleware: Sendable {
 /// ```
 public struct AuthorizationMiddleware: Middleware {
     private let credential: @Sendable () async throws -> String?
+    private let log: Log
 
     /// The renewals this middleware and its copies share, or `nil` when it doesn't renew.
     let renewal: CredentialRenewal?
@@ -59,12 +61,18 @@ public struct AuthorizationMiddleware: Middleware {
     ///     answer; afterwards, `credential` should give the new value. The request is then sent once more with it.
     ///     It runs to its end even when every request waiting for it has been cancelled or has timed out. An error it
     ///     throws fails the requests waiting for it with ``APIError/credentialUnavailable(_:)``.
+    ///   - log: Where the middleware logs, under "api.authorization", refusals, renewals and the credentials it
+    ///     couldn't get: never a credential.
     public init(
         credential: @escaping @Sendable () async throws -> String?,
-        renew: (@Sendable () async throws -> String?)? = nil
+        renew: (@Sendable () async throws -> String?)? = nil,
+        log: Log = .disabled
     ) {
         self.credential = credential
-        renewal = renew.map { CredentialRenewal(current: credential, renew: $0) }
+        var log = log
+        log.category = "api.authorization"
+        self.log = log
+        renewal = renew.map { CredentialRenewal(current: credential, renew: $0, log: log) }
     }
 
     /// A middleware that sends a bearer token (RFC 6750): `Authorization: Bearer <token>`.
@@ -72,11 +80,17 @@ public struct AuthorizationMiddleware: Middleware {
     /// - Parameters:
     ///   - token: Gives the token in use now, or `nil` to send the request without one.
     ///   - renew: Replaces the token after the server answers 401 and gives the new one, or `nil` to keep that answer.
+    ///   - log: Where the middleware logs, under "api.authorization": never a token.
     public static func bearer(
         token: @escaping @Sendable () async throws -> String?,
-        renew: (@Sendable () async throws -> String?)? = nil
+        renew: (@Sendable () async throws -> String?)? = nil,
+        log: Log = .disabled
     ) -> AuthorizationMiddleware {
-        AuthorizationMiddleware(credential: bearerCredential(token), renew: renew.map { bearerCredential($0) })
+        AuthorizationMiddleware(
+            credential: bearerCredential(token),
+            renew: renew.map { bearerCredential($0) },
+            log: log
+        )
     }
 
     /// The `Authorization` value for each token `token` gives.
@@ -92,24 +106,39 @@ public struct AuthorizationMiddleware: Middleware {
     ///   - request: The request to authorize.
     ///   - next: Sends a request on through the rest of the chain.
     public func intercept(_ request: URLRequest, next: Next) async throws(APIError) -> (Data, HTTPURLResponse) {
-        let value = try await Self.value { try await credential() }
+        let value = try await obtain("the credential in use") { try await credential() }
+        if value == nil {
+            log.debug("No credential in use: sending the request without one")
+        }
         let answer = try await next(Self.authorizing(request, with: value))
-        guard answer.1.statusCode == 401, let renewal else {
+        guard answer.1.statusCode == 401 else {
             return answer
         }
-        guard let newer = try await Self.value({ try await renewal.credential(replacing: value) }) else {
+        guard let renewal else {
+            log.debug("The server refused the credential, and there's no way to renew it: keeping the 401")
+            return answer
+        }
+        log.warning("The server refused the credential: sending the request once more with a newer one")
+        let newer = try await obtain("a newer credential") { try await renewal.credential(replacing: value) }
+        guard let newer else {
+            log.notice("Renewing gave no credential: keeping the 401")
             return answer
         }
         return try await next(Self.authorizing(request, with: newer))
     }
 
     /// The value `source` gives; its error, other than a cancellation, as ``APIError/credentialUnavailable(_:)``.
-    private static func value(_ source: () async throws -> String?) async throws(APIError) -> String? {
+    private func obtain(
+        _ what: StaticString,
+        from source: () async throws -> String?
+    ) async throws(APIError) -> String? {
         do {
             return try await source()
         } catch is CancellationError {
+            log.debug("Stopped waiting for \(public: what.description): the request was cancelled")
             throw .cancelled
         } catch {
+            log.error("Couldn't get \(public: what.description): \(error)")
             throw .credentialUnavailable(error)
         }
     }
@@ -139,18 +168,22 @@ actor CredentialRenewal {
     private var waiterWatchers = CountWatchers()
     private var finishedCount: UInt64 = 0
     private var latest: String?
+    private let log: Log
 
     /// Creates the renewals of a credential.
     ///
     /// - Parameters:
     ///   - current: Gives the credential in use now.
     ///   - renew: Replaces the credential and gives the new one.
+    ///   - log: Where renewals are logged, under its own category: never a credential.
     init(
         current: @escaping @Sendable () async throws -> String?,
-        renew: @escaping @Sendable () async throws -> String?
+        renew: @escaping @Sendable () async throws -> String?,
+        log: Log = .disabled
     ) {
         self.current = current
         self.renew = renew
+        self.log = log
     }
 
     /// The credential to send again a request the server refused with `refused`, or `nil` to keep the refusal.
@@ -162,17 +195,21 @@ actor CredentialRenewal {
     /// - Throws: `CancellationError` as soon as the waiting task is cancelled, or what renewing threw.
     func credential(replacing refused: String?) async throws -> String? {
         if isRenewing {
+            log.debug("Waiting for the renewal running now")
             return try await waitForRenewal()
         }
         let finishedBefore = finishedCount
         let inUse = try await current()
         if let inUse, inUse != refused {
+            log.debug("The credential changed since the request was sent: using the one in use")
             return inUse
         }
         if isRenewing {
+            log.debug("Waiting for the renewal running now")
             return try await waitForRenewal()
         }
         if finishedCount != finishedBefore {
+            log.debug("A renewal finished meanwhile: using what it gave")
             return latest
         }
         startRenewal()
@@ -189,6 +226,7 @@ actor CredentialRenewal {
     /// Starts renewing the credential in a task of its own, which hands the outcome to the requests waiting for it.
     private func startRenewal() {
         isRenewing = true
+        log.info("Renewing the credential")
         Task { [renew, weak self] in
             let outcome: Result<String?, any Error>
             do {
@@ -202,12 +240,16 @@ actor CredentialRenewal {
 
     /// Ends the renewal running now: keeps the credential it gave, and hands its outcome to every request waiting.
     private func finishRenewal(with outcome: Result<String?, any Error>) {
-        if case .success(let renewed) = outcome {
-            latest = renewed
-            finishedCount += 1
-        }
         isRenewing = false
         let waiting = waiters.values
+        switch outcome {
+        case .success(let renewed):
+            latest = renewed
+            finishedCount += 1
+            log.info("Renewed the credential, for \(waiting.count) waiting request(s)")
+        case .failure(let error):
+            log.error("Couldn't renew the credential, for \(waiting.count) waiting request(s): \(error)")
+        }
         waiters = [:]
         for waiter in waiting {
             waiter.resume(with: outcome)
@@ -236,7 +278,9 @@ actor CredentialRenewal {
 
     /// Stops a cancelled request waiting, if it still is.
     private func withdraw(_ id: UInt64) {
-        waiters.removeValue(forKey: id)?.resume(throwing: CancellationError())
+        guard let waiter = waiters.removeValue(forKey: id) else { return }
+        log.debug("A cancelled request stopped waiting for the renewal; it goes on")
+        waiter.resume(throwing: CancellationError())
     }
 }
 
@@ -247,13 +291,20 @@ actor CredentialRenewal {
 /// attempt, so a timestamp it signs is always fresh.
 public struct SigningMiddleware: Middleware {
     private let sign: @Sendable (URLRequest) async throws -> [String: String]
+    private let log: Log
 
     /// Creates a middleware that adds the headers `sign` gives.
     ///
-    /// - Parameter sign: Gives the header fields to add for a request; its `httpBody` holds the body's bytes. An error
-    ///   it throws fails the request with ``APIError/signingFailed(_:)`` instead of sending it.
-    public init(sign: @escaping @Sendable (URLRequest) async throws -> [String: String]) {
+    /// - Parameters:
+    ///   - sign: Gives the header fields to add for a request; its `httpBody` holds the body's bytes. An error it
+    ///     throws fails the request with ``APIError/signingFailed(_:)`` instead of sending it.
+    ///   - log: Where the middleware logs, under "api.signing", what it signed and what it couldn't: never a field's
+    ///     name or value.
+    public init(sign: @escaping @Sendable (URLRequest) async throws -> [String: String], log: Log = .disabled) {
         self.sign = sign
+        var log = log
+        log.category = "api.signing"
+        self.log = log
     }
 
     /// Sends `request` with the headers that sign it.
@@ -266,10 +317,13 @@ public struct SigningMiddleware: Middleware {
         do {
             fields = try await sign(request)
         } catch is CancellationError {
+            log.debug("Stopped signing: the request was cancelled")
             throw .cancelled
         } catch {
+            log.error("Couldn't sign the request: \(error)")
             throw .signingFailed(error)
         }
+        log.debug("Signed the request with \(fields.count) header field(s)")
         var signed = request
         for (field, value) in fields {
             signed.setValue(value, forHTTPHeaderField: field)
