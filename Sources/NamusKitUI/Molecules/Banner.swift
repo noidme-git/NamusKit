@@ -162,7 +162,7 @@ public struct Banner<Actions: View>: View {
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
             .accessibilityElement(children: .contain)
-            .logsPresence(summary, as: BannerEvents.self)
+            .logsAppearance(summary, as: BannerEvents.self)
         }
     }
 }
@@ -179,8 +179,8 @@ struct BannerSummary: Equatable {
     let isClosable: Bool
 }
 
-/// What a banner writes to the log, under "ui.banner": its presence, and a person closing it.
-struct BannerEvents: PresenceEvents {
+/// What a banner writes to the log, under "ui.banner": its appearance, and a person closing it.
+struct BannerEvents: AppearanceEvents {
     private let log: Log
 
     /// Events written to `log`, under the banner's category.

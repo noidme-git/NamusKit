@@ -4,9 +4,9 @@ import SwiftUI
 /// What a view that shows something writes to the log as it appears, changes and goes: a summary of what it shows,
 /// never the words the app gave it.
 ///
-/// A view writes these through `logsPresence(_:as:)`, the one place they're written from, and adds events of its own,
+/// A view writes these through `logsAppearance(_:as:)`, the one place they're written from, and adds events of its own,
 /// such as a banner's `closed()`.
-protocol PresenceEvents {
+protocol AppearanceEvents {
     /// What the log may say about what the view shows, such as its tone and which parts it has.
     associatedtype Summary: Equatable
 
@@ -26,13 +26,13 @@ protocol PresenceEvents {
 extension View {
     /// Writes to the log, through `events`, when this view appears showing `summary`, when `summary` changes while it
     /// shows, and when it goes.
-    func logsPresence<Events: PresenceEvents>(_ summary: Events.Summary, as events: Events.Type) -> some View {
-        modifier(PresenceLog<Events>(summary: summary))
+    func logsAppearance<Events: AppearanceEvents>(_ summary: Events.Summary, as events: Events.Type) -> some View {
+        modifier(AppearanceLog<Events>(summary: summary))
     }
 }
 
 /// Writes a view's appearance, changes and disappearance to the log from the environment.
-private struct PresenceLog<Events: PresenceEvents>: ViewModifier {
+private struct AppearanceLog<Events: AppearanceEvents>: ViewModifier {
     let summary: Events.Summary
 
     @EnvironmentLog private var log
