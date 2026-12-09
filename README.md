@@ -164,6 +164,14 @@ Kits ready on `main`:
   removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
   which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
   the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitContactsUI** (Screens): the models behind the people screens, drawing nothing themselves: a contact list
+  in sections with the requests waiting either way, the blocked and search; a contact's profile with their safety
+  number, where the person answers a request, verifies, sets a nickname, mutes, blocks, removes or shares them; and
+  invites, the person's own as a link or a code on the screen and someone else's invite or contact card received.
+  Each person is a summary in NamusKitUI's values (name, avatar colour, verification marks, presence), followed as
+  the Contacts kit's store changes. Someone new whose name looks like a contact's, or a contact whose keys changed,
+  carries a safety notice until the person compares safety numbers again; requests and acceptances go out through a
+  delivery the app provides; and the log carries people and invites only redacted, never a name, a link or a search.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
