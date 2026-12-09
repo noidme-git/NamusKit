@@ -80,7 +80,7 @@ let package = Package(
         .testTarget(name: "NamusKitNotificationsTests", dependencies: ["NamusKitNotifications"]),
         .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
         .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch"]),
-        .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
+        .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire", "NamusKitTesting"]),
         .testTarget(name: "NamusKitNostrTests", dependencies: ["NamusKitNostr", "NamusKitRealtime", "NamusKitWire", "NamusKitCore"]),
     ],
     swiftLanguageModes: [.v6]

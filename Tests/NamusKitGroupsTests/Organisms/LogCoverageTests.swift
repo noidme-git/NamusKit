@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 @testable import NamusKitGroups
 import NamusKitIdentity
+import NamusKitTesting
 import Testing
 
 /// Every operation of the group store that changes a group, takes in a delivery, seals or opens a message, reads or
@@ -19,6 +20,15 @@ struct LogCoverageTests {
     /// The log every logged store is given: every level, and the test's redactor.
     var log: Log {
         Log(category: "app", sink: sink, minimumLevel: .debug, redactor: redactor, now: { .distantPast })
+    }
+
+    /// The test's log, also passing each entry to `continuation` as it's written, for a test to wait for one that a
+    /// task the store started writes later.
+    func log(alsoTo continuation: AsyncStream<LogEntry>.Continuation) -> Log {
+        let sinks: [any LogSink] = [sink, StreamingLogSink(continuation: continuation)]
+        return Log(category: "app", sink: FanOutLogSink(sinks), minimumLevel: .debug, redactor: redactor, now: {
+            .distantPast
+        })
     }
 
     /// A device whose store writes to the test's log.
@@ -72,6 +82,51 @@ struct LogCoverageTests {
         expectEntry(.debug, category, "Saved group \(token(group)), new: false")
         expectNothingPersonal()
         withExtendedLifetime(updates) {}
+    }
+
+    @Test func aStoreLogsTheStreamsOfUpdatesItEnds() async throws {
+        let (written, writing) = AsyncStream.makeStream(of: LogEntry.self)
+        let ada = Device(clock: clock, log: log(alsoTo: writing))
+        // Dropped at once: the stream ends, and the store hears of it on a task of its own.
+        _ = try await ada.store.updates()
+        for await entry in written where entry.message.hasPrefix("Ended a stream") {
+            break
+        }
+
+        #expect(sink.entries.map(Written.init) == [
+            Written(.debug, "groups", "Started a stream of updates: 1 open"),
+            Written(.debug, "groups", "Ended a stream of updates: 0 open")
+        ])
+        expectNothingPersonal()
+    }
+
+    @Test func aStoreLogsEveryCallItsStoresFail() async throws {
+        let files = FaultInjectingFileStore()
+        let secrets = FaultInjectingSecretStore()
+        let store = GroupStore(identity: Identity(), files: files, secrets: secrets, log: log, now: clock.reading)
+        let group = try await store.create(named: "Climbing", members: []).state.id
+        // As while the device is locked: the directory of groups can't be listed, nor a key removed.
+        files.fail([.contentsOfDirectory], with: CoreError.deviceLocked)
+        await #expect(throws: CoreError.deviceLocked) { try await store.groups() }
+        await #expect(throws: CoreError.deviceLocked) { try await store.unreadableGroups() }
+        await #expect(throws: CoreError.deviceLocked) { try await store.updates() }
+        await #expect(throws: CoreError.deviceLocked) { try await store.removeExpiredKeys() }
+        files.stopFailing()
+        secrets.fail([.remove], with: CoreError.deviceLocked)
+        await #expect(throws: CoreError.deviceLocked) { try await store.remove(group) }
+        await #expect(throws: CoreError.deviceLocked) { try await store.removeAll() }
+
+        let category = "groups"
+        let locked = "CoreError.deviceLocked"
+        #expect(sink.entries.map(Written.init).filter { $0.level > .info } == [
+            Written(.error, category, "Couldn't list the groups: \(locked)"),
+            Written(.error, category, "Couldn't list the unreadable groups: \(locked)"),
+            Written(.error, category, "Couldn't start a stream of updates: \(locked)"),
+            Written(.error, category, "Couldn't remove the expired keys: \(locked)"),
+            Written(.error, category, "Couldn't remove group \(token(group)): \(locked)"),
+            Written(.error, category, "Couldn't remove every group: \(locked)")
+        ])
+        expectNothingPersonal()
     }
 
     @Test func aStoreLogsTheDeliveriesItTakesInAndTurnsAway() async throws {
@@ -188,7 +243,9 @@ struct LogCoverageTests {
         try ada.files.save(Data([1, 2, 3]), to: path)
         let damaged = GroupStore(identity: ada.identity, files: ada.files, secrets: ada.secrets, log: log)
         #expect(try await damaged.groups().isEmpty)
+        await #expect(throws: GroupsError.malformedStoredData) { try await damaged.load(group) }
         await #expect(throws: GroupsError.malformedStoredData) { try await damaged.seal(Data("Lunch".utf8), in: group) }
+        try await damaged.removeExpiredKeys()
         let locked = SwitchableSecretStore()
         locked.isAvailable = false
         let failing = GroupStore(identity: ada.identity, files: InMemoryFileStore(), secrets: locked, log: log)
@@ -199,6 +256,12 @@ struct LogCoverageTests {
         let category = "groups"
         expectEntry(.warning, category, "Group \(token(group)) has keys that can't be read")
         expectEntry(.warning, category, "Skipped group \(token(group)): its stored data can't be read")
+        expectEntry(.error, category, "Couldn't load group \(token(group)): GroupsError.malformedStoredData")
+        expectEntry(
+            .warning,
+            category,
+            "Skipped group \(token(group)) for expired keys: its stored data can't be read"
+        )
         expectEntry(
             .error,
             category,
@@ -230,6 +293,15 @@ struct LogCoverageTests {
 // MARK: - Helpers
 
 extension LogCoverageTests {
+    /// A sink that passes each entry on to a stream as it's written.
+    struct StreamingLogSink: LogSink {
+        let continuation: AsyncStream<LogEntry>.Continuation
+
+        func record(_ entry: LogEntry) {
+            continuation.yield(entry)
+        }
+    }
+
     /// One entry as a test expects it.
     struct Written: Equatable, CustomStringConvertible {
         let level: LogLevel
