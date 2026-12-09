@@ -13,8 +13,8 @@ extension LogCoverageTests {
         let clock = ManualClock()
         let pool: RelayPool
 
-        init(log: Log) {
-            pool = RelayPool(relays: [first.relay, second.relay], clock: clock, log: log)
+        init(log: Log, configuration: RelayPool.Configuration = RelayPool.Configuration()) {
+            pool = RelayPool(relays: [first.relay, second.relay], configuration: configuration, clock: clock, log: log)
         }
 
         /// Starts the pool, and returns both relays' sockets once both are open.
@@ -107,5 +107,28 @@ extension LogCoverageTests {
         expectEntry(.debug, category, "\(merged) is closed already, or was replaced")
         expectEntry(.info, category, "Unsubscribing \(merged)")
         expectNothingPersonal(revealing: [event])
+    }
+
+    @Test func aMergedSubscriptionsReaderThatFallsBehindIsLoggedOnceUntilItCatchesUp() async throws {
+        let harness = LoggedPool(log: log, configuration: RelayPool.Configuration(updateQueueCapacity: 1))
+        let sockets = try await harness.open()
+        let subscription = try await harness.pool.subscribe(to: [Filter()], id: "alice-merged")
+        for socket in sockets {
+            _ = try await socket.nextClientMessage()
+        }
+        let events = try (1...4).map { try makeEvent("alice's words \($0)") }
+        for event in events.prefix(3) {
+            sockets[0].deliver(.event(subscriptionID: "alice-merged", event))
+        }
+        await waitUntil { sink.entries.contains { $0.message.contains("dropping its oldest updates") } }
+        var updates = subscription.makeAsyncIterator()
+        _ = await updates.next()
+        sockets[0].deliver(.event(subscriptionID: "alice-merged", events[3]))
+        await waitUntil { sink.entries.contains { $0.message.contains("fell behind and lost") } }
+
+        let category = "nostr.pool"
+        expectEntry(.warning, category, "A merged subscription's reader fell behind; dropping its oldest updates")
+        expectEntry(.warning, category, "A merged subscription's reader fell behind and lost")
+        expectNothingPersonal(revealing: events)
     }
 }

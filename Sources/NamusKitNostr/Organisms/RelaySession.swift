@@ -147,8 +147,32 @@ struct RelaySocketSetup: SocketAuthenticator {
     /// The relay's stopwatch: the waits go through it, and their deadlines are its readings.
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
-    /// The relay's log, under its category.
+    /// Where the setup logs, under the relay's category, "nostr.relay".
     let log: Log
+
+    /// Creates the setup a relay runs on each new socket.
+    ///
+    /// - Parameter log: Where the setup logs the challenge, the credentials and what it restores; it writes under
+    ///   the relay's category, "nostr.relay".
+    init(
+        session: RelaySession,
+        relayURL: URL,
+        challengeTimeout: Duration,
+        verdictTimeout: Duration,
+        stopwatch: Stopwatch,
+        now: @escaping @Sendable () -> Date,
+        log: Log = .disabled
+    ) {
+        self.session = session
+        self.relayURL = relayURL
+        self.challengeTimeout = challengeTimeout
+        self.verdictTimeout = verdictTimeout
+        self.stopwatch = stopwatch
+        self.now = now
+        var log = log
+        log.category = "nostr.relay"
+        self.log = log
+    }
 
     func authenticate(_ socket: PendingSocket) async throws {
         let restoration = session.beginSocket()

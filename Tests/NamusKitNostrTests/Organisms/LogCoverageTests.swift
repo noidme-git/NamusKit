@@ -11,7 +11,7 @@ import Testing
 /// text.
 ///
 /// The tests play the relays' servers, so they sit with the organisms. Contents, challenges and the relays' reasons
-/// name "alice"; no message may show them.
+/// name "alice"; no message may show them. What no test can bring about is listed in ``LogCoverage/undriven``.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -113,17 +113,19 @@ struct LogCoverageTests {
 
         let relay = token(relayURL)
         let inbox = token("alice-inbox")
+        let elsewhere = token("alice-elsewhere")
         expectEntry(.warning, "nostr.relay", "Refused a subscription whose ID is empty or too long")
         expectEntry(.info, "nostr.relay", "Subscribing \(inbox) on \(relay), with 1 filter(s)")
         expectEntry(.debug, "nostr.relay", "Replaced the subscription \(inbox)")
         expectEntry(.debug, "nostr.relay", "Delivered \(token(note)) on \(inbox)")
         expectEntry(.debug, "nostr.relay", "Dropped a copy of \(token(note)) on \(inbox)")
         expectEntry(.warning, "nostr.relay", "Dropped an event from \(relay) that its filters don't match")
-        expectEntry(.debug, "nostr.relay", "Dropped an event for \(token("alice-elsewhere")), which is closed")
+        expectEntry(.debug, "nostr.relay", "Dropped an event for \(elsewhere), which is closed")
         expectEntry(.debug, "nostr.relay", "\(inbox) reached the end of stored events")
         expectEntry(.debug, "nostr.relay", "\(relay) sent a notice")
         expectEntry(.debug, "nostr.relay", "Ignored a message from \(relay) of a kind this kit doesn't read")
-        expectEntry(.warning, "nostr.relay", "Dropped a message from \(relay):")
+        // The event its filters don't match was the socket's first message to fail its checks: the rest are counted.
+        expectEntry(.debug, "nostr.relay", "Dropped a message from \(relay):")
         expectEntry(.warning, "nostr.relay", "\(relay) closed \(token("alice-closing")): restricted")
         expectEntry(.info, "nostr.relay", "Closing \(inbox) on \(relay)")
         expectEntry(.debug, "nostr.relay", "\(inbox) is closed already, or was replaced")
@@ -253,6 +255,11 @@ extension LogCoverageTests {
             "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"",
             sourceLocation: sourceLocation
         )
+    }
+
+    /// The entries whose message holds `fragment`, in the order they were written.
+    func entries(saying fragment: String) -> [LogEntry] {
+        sink.entries.filter { $0.message.contains(fragment) }
     }
 
     /// Expects the test to have logged, every entry to be under this kit's categories or its connections', and no

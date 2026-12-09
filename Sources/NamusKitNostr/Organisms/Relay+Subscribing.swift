@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitRealtime
 
 extension Relay {
@@ -105,6 +106,9 @@ extension Relay {
     }
 
     func receive(_ message: SocketMessage) {
+        if rejectedMessages.count > 0, session.withState({ $0.socket }) != rejectedMessages.socket {
+            reportRejectedMessages()
+        }
         let parsed: RelayMessage
         do throws(NostrError) {
             parsed = try RelayMessage(parsing: message.text ?? "")
@@ -112,7 +116,7 @@ extension Relay {
             log.debug("Ignored a message from \(redacted: url.absoluteString) of a kind this kit doesn't read")
             return
         } catch {
-            log.warning("Dropped a message from \(redacted: url.absoluteString): \(error)")
+            reject("Dropped a message from \(redacted: url.absoluteString): \(error)")
             return
         }
         switch parsed {
@@ -121,7 +125,10 @@ extension Relay {
         case .eventResult(let eventID, let isAccepted, let reason):
             answer(eventID, isAccepted: isAccepted, reason: reason)
         case .endOfStoredEvents(let id):
-            guard channels[id]?.hasReachedEnd == false else { return }
+            guard channels[id]?.hasReachedEnd == false else {
+                log.debug("Ignored an end of stored events for \(redacted: id): it's closed, or had its end already")
+                return
+            }
             channels[id]?.hasReachedEnd = true
             log.debug("\(redacted: id) reached the end of stored events")
             yield(.endOfStoredEvents, to: id)
@@ -141,7 +148,7 @@ extension Relay {
             return
         }
         guard channel.filters.contains(where: { $0.matches(event) }) else {
-            log.warning("Dropped an event from \(redacted: url.absoluteString) that its filters don't match")
+            reject("Dropped an event from \(redacted: url.absoluteString) that its filters don't match")
             return
         }
         guard channel.seen.insert(event.id) else {
@@ -151,6 +158,31 @@ extension Relay {
         channels[id] = channel
         log.debug("Delivered \(redacted: event.id.hexEncodedString()) on \(redacted: id)")
         yield(.event(event, relay: url), to: id)
+    }
+
+    /// Logs a message from the relay that failed its checks, without letting the relay fill the log: the first on a
+    /// socket is a warning, and the rest are debug lines, counted for the report written once the next socket's
+    /// first message comes, or the relay stops.
+    func reject(_ message: @autoclosure () -> LogMessage) {
+        let socket = session.withState { $0.socket }
+        if rejectedMessages.socket != socket {
+            reportRejectedMessages()
+            rejectedMessages.socket = socket
+        }
+        rejectedMessages.count += 1
+        log.write(message(), at: rejectedMessages.count == 1 ? .warning : .debug)
+    }
+
+    /// Reports how many messages failed their checks on the last socket after the first, which was logged as a
+    /// warning, and starts counting again.
+    func reportRejectedMessages() {
+        if rejectedMessages.count > 1 {
+            log.warning("""
+                Dropped \(rejectedMessages.count - 1) more message(s) from \(redacted: url.absoluteString) that failed \
+                their checks
+                """)
+        }
+        rejectedMessages.count = 0
     }
 
     /// Hands `update` to the subscription's reader, and logs when its full queue drops older updates to make room.
@@ -175,7 +207,10 @@ extension Relay {
     }
 
     func close(_ id: String, reason: RelayReason) {
-        guard var channel = channels[id] else { return }
+        guard var channel = channels[id] else {
+            log.debug("Ignored the relay closing \(redacted: id), which is closed already")
+            return
+        }
         if reason.code == .credentialRequired, let held = holdCredentialRefusal(reason) {
             log.debug("Holding the refusal of \(redacted: id) until the credentials are settled")
             channel.heldRefusal = held

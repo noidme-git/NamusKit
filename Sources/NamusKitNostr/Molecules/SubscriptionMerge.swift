@@ -17,9 +17,22 @@ final class SubscriptionMerge: Sendable {
     private let log: Log
     private let state: Mutex<State>
 
-    init(relayCount: Int, capacity: Int, continuation: AsyncStream<SubscriptionUpdate>.Continuation, log: Log) {
+    /// Creates a merge of `relayCount` relays' updates into `continuation`.
+    ///
+    /// - Parameters:
+    ///   - capacity: How many event IDs it remembers, to deliver each event once.
+    ///   - log: Where the merge logs, under the pool's category, "nostr.pool", the copies it drops, a late end of
+    ///     stored events, and a reader that falls behind.
+    init(
+        relayCount: Int,
+        capacity: Int,
+        continuation: AsyncStream<SubscriptionUpdate>.Continuation,
+        log: Log = .disabled
+    ) {
         self.relayCount = relayCount
         self.continuation = continuation
+        var log = log
+        log.category = "nostr.pool"
         self.log = log
         state = Mutex(State(seen: RecentEventIDs(capacity: capacity)))
     }

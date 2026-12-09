@@ -61,6 +61,8 @@ public actor Relay {
     var lastToken: UInt64 = 0
     /// For each subscription ID, how many CLOSEs went into the control queue and aren't written yet.
     var queuedCloses: [String: Int] = [:]
+    /// The messages on the current socket that failed their checks, for the report once it's replaced.
+    var rejectedMessages = RejectedMessages()
     /// The timer that bounds the wait for the relay on the current socket's credentials: for a challenge after a
     /// refusal for want of them, or for its verdicts on the responses.
     var credentialDeadline: CredentialDeadline?
@@ -79,7 +81,9 @@ public actor Relay {
     ///   - now: The current date, for the challenge responses the relay signs.
     ///   - log: Where the relay logs what happens to it, under the category "nostr.relay": outcomes and codes, with
     ///     URLs, keys and IDs redacted, never content or the relay's text. Its connection logs under "realtime".
-    ///     Silent by default.
+    ///     Silent by default. The default connector and network monitor are made without it, so they log nothing: to
+    ///     log what they do too, pass a `URLSessionWebSocketConnector` and a `SystemNetworkMonitor` made with this
+    ///     log, as Getting Started shows.
     public init(
         url: URL,
         connector: some WebSocketConnector = URLSessionWebSocketConnector(),
@@ -190,6 +194,7 @@ public actor Relay {
     /// open, and are sent again when the relay starts again.
     public func stop() async {
         log.info("Stopping \(redacted: url.absoluteString)")
+        reportRejectedMessages()
         await connection.stop()
         for id in Array(publications.keys) {
             resolveAll(id, with: .failed(.stopped))

@@ -17,6 +17,15 @@ extension LogCoverageTests {
             #expect(category.wholeMatch(of: /nostr(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
         }
     }
+
+    @Test("Every branch no test drives still logs, as the sources say")
+    func everyUndrivenBranchIsStillInTheSources() throws {
+        let sources = try PublicTypes.sourceText(ofKit: "NamusKitNostr")
+        for (fragment, reason) in LogCoverage.undriven {
+            #expect(sources.contains(fragment), "No longer in the sources: \(fragment)")
+            #expect(reason.isEmpty == false, "\(fragment) has no reason")
+        }
+    }
 }
 
 /// What this kit's logging covers: the public types that log, by category, and those that don't, each with its reason.
@@ -50,19 +59,8 @@ enum LogCoverage {
         "GiftWrapping": "Pure cryptography: seals and opens gift wraps, throwing what went wrong for its caller to log."
     ]
 
-    /// Branches that log but that no test here brings about: signing a challenge's response fails only with a broken
-    /// key, and a held refusal is forgotten or sent again on its socket only as the credential tests drive it, which
-    /// run without a log; a merged subscription's and a relay's reader falling behind are driven by the queue tests.
-    static let undriven = [
-        "nostr.relay: Couldn't sign a response to <relay>'s challenge with any credential",
-        "nostr.relay: Forgot the refusal of <id> from an earlier socket",
-        "nostr.relay: Publishing <id> again, now a credential is accepted",
-        "nostr.relay: Ignored a verdict on <id>, which isn't being published",
-        "nostr.relay: Holding the refusal of <event> until the credentials are settled",
-        "nostr.relay: No CLOSE to send for <id>: the connection is closed",
-        "nostr.relay: <relay> gave no verdict on <count> credentials",
-        "nostr.relay: Event <id> failed (cancelled): its task was cancelled",
-        "nostr.relay: A subscription's reader fell behind; dropping its oldest updates",
-        "nostr.pool: A merged subscription's reader fell behind; dropping its oldest updates"
+    /// The logging lines that no test brings about, as they're written in the sources, each with the reason.
+    static let undriven: [String: String] = [
+        #"challenge with any credential"#: "Signing a challenge's response fails only with a broken key."
     ]
 }

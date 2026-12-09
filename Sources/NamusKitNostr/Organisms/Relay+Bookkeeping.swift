@@ -34,3 +34,11 @@ struct PublicationWaiter {
         continuation.resume(returning: outcome)
     }
 }
+
+/// The messages from a relay that failed their checks on one socket: the first was logged as a warning, and the rest
+/// are counted for a report.
+struct RejectedMessages {
+    /// The socket they came on.
+    var socket: UInt64 = 0
+    var count = 0
+}
