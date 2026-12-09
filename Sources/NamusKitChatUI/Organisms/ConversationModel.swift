@@ -122,10 +122,18 @@ public final class ConversationModel {
     @ObservationIgnored var messages: [Message] = []
     /// Messages replies quote that are older than those shown, by identifier.
     @ObservationIgnored var quotedMessages: [Message.ID: Message] = [:]
-    /// Quoted messages being looked up now.
+    /// Quoted messages being looked up now: their replies show no quote yet.
     @ObservationIgnored var pendingQuotes: Set<Message.ID> = []
-    /// Quoted messages looked up and not found, so they aren't looked up again.
+    /// Quoted messages looked up and not in the conversation, or removed since: no page reaches them, and they aren't
+    /// looked up again.
     @ObservationIgnored var missingQuotes: Set<Message.ID> = []
+    /// Quoted messages whose lookup failed: they aren't looked up again, but a page may still reach them.
+    @ObservationIgnored var failedQuoteLookups: Set<Message.ID> = []
+    /// Changes to messages beyond those shown that came while older history was being read, for what the read
+    /// brings.
+    @ObservationIgnored var heldChanges = HeldChanges()
+    /// How many quote lookups have started in the background, for each one's job.
+    @ObservationIgnored var quoteLookupCount = 0
     /// Where the unread line goes, as when the conversation opened.
     @ObservationIgnored var unreadDivider: UnreadDivider?
     /// The draft as it was before editing began, to give back when the edit ends.
@@ -147,6 +155,8 @@ public final class ConversationModel {
         case following
         /// Waiting for the next person composing to go quiet.
         case composingExpiry
+        /// Looking up the messages new replies quote, numbered so lookups don't replace each other.
+        case quoteLookup(Int)
     }
 
     /// The most unread messages read beyond the first page as the conversation opens, so it can open at the first
@@ -246,8 +256,7 @@ public final class ConversationModel {
         hasOlderMessages = opening.page.count >= opening.limit
         unreadDivider = UnreadDivider(in: messages, unreadCount: opening.unreadCount)
         // Looked up before the first timeline, so replies show their quotes from the start.
-        await lookUpQuotes(quotedIDs(in: messages), in: session)
-        guard session == self.session else { return }
+        guard await lookUpQuotes(quotedIDs(in: messages), in: session) else { return }
         phase = .ready
         rebuildTimeline()
         follow(changes, in: session)
@@ -270,8 +279,8 @@ public final class ConversationModel {
     }
 
     /// Ends the model's work and forgets what it showed, as it closes or its conversation goes: its tasks, the
-    /// conversation, the messages and their quotes, the unread line, paging and read marks under way, and who was
-    /// composing. The draft and the composer's mode stay; work begun before drops its result.
+    /// conversation, the messages and their quotes, the unread line, paging, quote lookups and read marks under way,
+    /// and who was composing. The draft and the composer's mode stay; work begun before drops its result.
     func forgetShownConversation() {
         session += 1
         tasks.cancelAll()
@@ -280,6 +289,8 @@ public final class ConversationModel {
         quotedMessages = [:]
         pendingQuotes = []
         missingQuotes = []
+        failedQuoteLookups = []
+        heldChanges = HeldChanges()
         unreadDivider = nil
         hasOlderMessages = false
         isLoadingOlderMessages = false

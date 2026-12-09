@@ -4,6 +4,7 @@ import NamusKitCore
 import NamusKitIdentity
 import NamusKitMessaging
 import NamusKitSync
+import NamusKitTesting
 import NamusKitUI
 import SwiftUI
 import Testing
@@ -29,6 +30,7 @@ struct MessengerConversationServiceTests {
             service: MessengerConversationService(messenger: messenger, store: store),
             people: TestPeople(),
             calendar: utc,
+            clock: ManualClock(),
             now: now
         )
     }

@@ -58,15 +58,24 @@ extension ConversationModel {
     }
 
     /// Shows messages saved in the conversation: new ones in their place, and changes to those shown or quoted.
+    ///
+    /// A message beyond those shown, or one a reply quotes that's being looked up, is held while older history is
+    /// read, so the older copy the read brings doesn't show.
     private func show(_ saved: [Message]) {
         var added: [Message] = []
         var changed = false
+        var held = 0
         for message in saved where message.conversationID == conversationID {
             if let quoted = quotedMessages[message.id], quoted.author == message.author, quoted != message {
                 quotedMessages[message.id] = message
                 changed = true
             }
-            switch place(message) {
+            let placement = place(message)
+            if isReadingHistory, placement == .beforeShown || pendingQuotes.contains(message.id) {
+                heldChanges.save(message)
+                held += 1
+            }
+            switch placement {
             case .added:
                 added.append(message)
                 changed = true
@@ -85,14 +94,15 @@ extension ConversationModel {
             endComposing(by: people.author(of: message).id, because: "a message from them arrived")
         }
         log.debug("Showed \(saved.count) saved messages: \(added.count) new, a change \(changed)")
-        guard changed else { return }
-        rebuildTimeline()
-        let wanted = quotedIDs(in: added)
-        guard !wanted.isEmpty else { return }
-        let session = session
-        Task { [weak self] in
-            await self?.lookUpQuotes(wanted, in: session)
+        if held > 0 {
+            log.debug("Held \(held) changes to messages beyond those shown until the read under way ends")
         }
+        guard changed else { return }
+        // Marked pending before the timeline shows the new replies, so none shows its quote unavailable meanwhile.
+        let wanted = quotedIDs(in: added)
+        beginQuoteLookup(wanted)
+        rebuildTimeline()
+        lookUpQuotesInBackground(wanted)
     }
 
     /// Where ``place(_:)`` put a message.
@@ -126,11 +136,19 @@ extension ConversationModel {
     }
 
     /// Takes removed messages out of the timeline, and ends a reply to or an edit of one of them.
+    ///
+    /// While older history is read, the removals are held too, so a page or a quote read before them doesn't bring
+    /// them back.
     private func hide(_ ids: [Message.ID]) {
         let removed = Set(ids)
+        if isReadingHistory {
+            heldChanges.remove(removed)
+            log.debug("Held \(removed.count) removals until the read under way ends")
+        }
         let shownCount = messages.count
         messages.removeAll { removed.contains($0.id) }
-        for id in removed where quotedMessages.removeValue(forKey: id) != nil {
+        // A removed original is gone for good: its replies' quotes show as unavailable, and no page reaches it.
+        for id in removed where quotedMessages.removeValue(forKey: id) != nil || failedQuoteLookups.remove(id) != nil {
             missingQuotes.insert(id)
         }
         if let firstUnread = unreadDivider?.firstUnread, removed.contains(firstUnread) {

@@ -21,13 +21,15 @@ struct OwnedTasksTests {
         let tasks = OwnedTasks<Job>()
         let replaced = waitingTask()
         let other = waitingTask()
+        let replacement = waitingTask()
         tasks.run(.first, replaced)
         tasks.run(.second, other)
-        tasks.run(.first, waitingTask())
+        tasks.run(.first, replacement)
         #expect(replaced.isCancelled)
         #expect(!other.isCancelled)
-        #expect(tasks.isRunning(.first))
+        #expect(!replacement.isCancelled)
         tasks.cancelAll()
+        #expect(replacement.isCancelled)
     }
 
     @Test("Cancelling a job cancels its task alone")
@@ -39,10 +41,21 @@ struct OwnedTasksTests {
         tasks.run(.second, second)
         tasks.cancel(.first)
         #expect(first.isCancelled)
-        #expect(!tasks.isRunning(.first))
         #expect(!second.isCancelled)
         tasks.cancelAll()
         #expect(second.isCancelled)
+    }
+
+    @Test("A finished job's task is forgotten, not cancelled, and nothing cancels it later")
+    func finishForgets() {
+        let tasks = OwnedTasks<Job>()
+        let done = waitingTask()
+        tasks.run(.first, done)
+        tasks.finish(.first)
+        #expect(!done.isCancelled)
+        tasks.cancelAll()
+        #expect(!done.isCancelled)
+        done.cancel()
     }
 
     @Test("Letting the tasks go cancels every one")

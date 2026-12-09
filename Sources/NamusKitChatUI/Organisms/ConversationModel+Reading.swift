@@ -18,11 +18,18 @@ extension ConversationModel {
     /// Reads older pages until the timeline shows the message with `id`, as for jumping to the message a reply
     /// quotes, for at most 20 pages.
     ///
+    /// A message whose quote shows as unavailable because it isn't in the conversation reads no page; one whose
+    /// lookup failed may still be reached.
+    ///
     /// - Returns: Whether the timeline shows the message.
     @discardableResult
     public func loadOlderMessages(through id: Message.ID) async -> Bool {
         var pages = 0
         while message(id) == nil {
+            if missingQuotes.contains(id) {
+                log.debug("Message \(redacted: id) isn't in the conversation: no page reaches it")
+                return false
+            }
             if let quoted = quotedMessages[id], let oldest = messages.first, quoted.sentDate > oldest.sentDate {
                 log.debug("Message \(redacted: id) is no longer among those shown: no page reaches it")
                 return false
@@ -63,66 +70,33 @@ extension ConversationModel {
         do {
             let page = try await service.loadMessages(in: conversationID, before: oldest.id, limit: pageSize)
             guard session == self.session else { return false }
-            let shown = Set(messages.map(\.id))
-            let older = deduplicated(page).filter { !shown.contains($0.id) }
-            await lookUpQuotes(quotedIDs(in: older), in: session)
-            guard session == self.session else { return false }
+            let read = deduplicated(page)
+            let hasMore = page.count >= pageSize
+            guard await lookUpQuotes(quotedIDs(in: read), in: session) else { return false }
+            // Changes that came while the page and its quotes were read are newer than the copies read.
+            let held = heldChanges.count
+            let older = heldChanges.applied(to: read, excluding: Set(messages.map(\.id)), reachesStart: !hasMore)
             messages.insert(contentsOf: older, at: messages.startIndex)
-            hasOlderMessages = page.count >= pageSize
+            hasOlderMessages = hasMore
             isLoadingOlderMessages = false
+            // Replies among messages that arrived during the read still need their quotes.
+            let wanted = quotedIDs(in: older)
+            beginQuoteLookup(wanted)
+            releaseHeldChangesOnceRead()
             rebuildTimeline()
+            lookUpQuotesInBackground(wanted)
+            if held > 0 {
+                log.debug("Laid \(held) changes that came while reading over the older messages read")
+            }
             log.info("Read \(older.count) older messages of \(redacted: conversationID), more \(hasOlderMessages)")
             return true
         } catch {
             guard session == self.session else { return false }
             isLoadingOlderMessages = false
+            releaseHeldChangesOnceRead()
             report(.loadOlderMessages, error)
             log.error("Couldn't read older messages of \(redacted: conversationID): \(error)")
             return false
-        }
-    }
-
-    // MARK: Quotes
-
-    /// The messages `messages` reply to that the model neither shows, holds, looks up now, nor found missing.
-    func quotedIDs(in messages: some Sequence<Message>) -> Set<Message.ID> {
-        var wanted: Set<Message.ID> = []
-        for message in messages where !message.isDeleted {
-            guard let id = message.inReplyTo,
-                  quotedMessages[id] == nil,
-                  !pendingQuotes.contains(id),
-                  !missingQuotes.contains(id),
-                  self.message(id) == nil
-            else { continue }
-            wanted.insert(id)
-        }
-        return wanted
-    }
-
-    /// Looks up the messages with `ids` that replies quote, keeping those in this conversation, and shows them in the
-    /// replies' quotes once `session` is still the model's.
-    func lookUpQuotes(_ ids: Set<Message.ID>, in session: Int) async {
-        guard !ids.isEmpty else { return }
-        pendingQuotes.formUnion(ids)
-        do {
-            let found = try await service.loadMessages(Array(ids))
-            guard session == self.session else { return }
-            for message in found where ids.contains(message.id) && message.conversationID == conversationID {
-                if quotedMessages[message.id] == nil {
-                    quotedMessages[message.id] = message
-                }
-            }
-            let missing = ids.filter { quotedMessages[$0] == nil && message($0) == nil }
-            missingQuotes.formUnion(missing)
-            log.debug("Looked up \(ids.count) quoted messages: \(ids.count - missing.count) found")
-        } catch {
-            guard session == self.session else { return }
-            missingQuotes.formUnion(ids)
-            log.warning("Couldn't look up \(ids.count) quoted messages: their quotes show as unavailable: \(error)")
-        }
-        pendingQuotes.subtract(ids)
-        if phase == .ready {
-            rebuildTimeline()
         }
     }
 

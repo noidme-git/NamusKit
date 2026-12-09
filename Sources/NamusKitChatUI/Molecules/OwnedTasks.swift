@@ -19,9 +19,9 @@ final class OwnedTasks<Job: Hashable & Sendable>: Sendable {
         tasks.withLock { $0.removeValue(forKey: job) }?.cancel()
     }
 
-    /// Whether `job` has a task that hasn't been cancelled.
-    func isRunning(_ job: Job) -> Bool {
-        tasks.withLock { $0[job].map { !$0.isCancelled } ?? false }
+    /// Forgets `job`'s task once it has done its work, without cancelling it: for a job that runs once.
+    func finish(_ job: Job) {
+        tasks.withLock { _ = $0.removeValue(forKey: job) }
     }
 
     /// Cancels every task.

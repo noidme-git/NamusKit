@@ -37,7 +37,8 @@ actor ScriptedConversationService: ConversationService {
     private var failures: [Operation: any Error] = [:]
     private var held: Set<Operation> = []
     private var waiting: [Operation: [CheckedContinuation<Void, Never>]] = [:]
-    private var subscribers: [AsyncStream<MessageStore.Change>.Continuation] = []
+    private var subscribers: [Int: AsyncStream<MessageStore.Change>.Continuation] = [:]
+    private var subscriberCount = 0
     private let now: @Sendable () -> Date
 
     init(
@@ -75,8 +76,8 @@ actor ScriptedConversationService: ConversationService {
         waiting[operation]?.count ?? 0
     }
 
-    /// How many streams of changes are open.
-    var subscriberCount: Int {
+    /// How many streams of changes are open: a stream closes once whoever follows it lets it go.
+    var openStreamCount: Int {
         subscribers.count
     }
 
@@ -99,9 +100,14 @@ actor ScriptedConversationService: ConversationService {
 
     /// Reports `change` as it is, without changing the history.
     func publish(_ change: MessageStore.Change) {
-        for subscriber in subscribers {
+        for subscriber in subscribers.values {
             subscriber.yield(change)
         }
+    }
+
+    /// Forgets a stream that closed.
+    private func close(_ subscriber: Int) {
+        subscribers[subscriber] = nil
     }
 
     // MARK: ConversationService
@@ -139,7 +145,12 @@ actor ScriptedConversationService: ConversationService {
 
     func updates(in conversationID: Conversation.ID) async -> AsyncStream<MessageStore.Change> {
         let (stream, continuation) = AsyncStream.makeStream(of: MessageStore.Change.self)
-        subscribers.append(continuation)
+        subscriberCount += 1
+        let subscriber = subscriberCount
+        subscribers[subscriber] = continuation
+        continuation.onTermination = { _ in
+            Task { await self.close(subscriber) }
+        }
         return stream
     }
 
