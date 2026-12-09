@@ -160,7 +160,7 @@ public struct Icon: View {
     /// The icon.
     public var body: some View {
         symbol
-            .foregroundStyle(coloring.color(in: theme.palette).map(AnyShapeStyle.init) ?? AnyShapeStyle(.foreground))
+            .foregroundStyle(orInherited: coloring.color(in: theme.palette))
             .viewAccessibility(accessibility)
     }
 
