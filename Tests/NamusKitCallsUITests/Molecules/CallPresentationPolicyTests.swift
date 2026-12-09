@@ -63,18 +63,18 @@ struct CallPresentationPolicyTests {
     @Test("A call ringing here takes the screen, unless it rings on the system's screen")
     func ringingHere() {
         let ringing = makeCall(.incomingRinging, direction: .incoming)
-        #expect(policy.presentation(of: ringing, isMinimized: false) == .screen)
-        #expect(policy.presentation(of: ringing, isMinimized: true) == .screen)
+        #expect(policy.presentation(of: ringing, isMinimized: false) == .fullScreen)
+        #expect(policy.presentation(of: ringing, isMinimized: true) == .fullScreen)
         let system = CallPresentationPolicy(ringsOnSystemScreen: true)
         #expect(system.presentation(of: ringing, isMinimized: false) == .hidden)
-        #expect(system.presentation(of: makeCall(.connecting, direction: .incoming), isMinimized: false) == .screen)
+        #expect(system.presentation(of: makeCall(.connecting, direction: .incoming), isMinimized: false) == .fullScreen)
     }
 
     @Test("A live call shows full screen, or as a bar once minimized")
     func liveCalls() {
         for state in [CallState.outgoingRinging, .connecting, .connected, .reconnecting, .held] {
             let call = makeCall(state, connectedAt: 1)
-            #expect(policy.presentation(of: call, isMinimized: false) == .screen, "\(state)")
+            #expect(policy.presentation(of: call, isMinimized: false) == .fullScreen, "\(state)")
             #expect(policy.presentation(of: call, isMinimized: true) == .bar, "\(state)")
         }
     }
@@ -91,7 +91,7 @@ struct CallPresentationPolicyTests {
     @Test("A call's end shows where the call did; no call, or one that hasn't started, shows nothing")
     func endedAndNone() {
         let ended = makeCall(.ended(.hungUp), connectedAt: 1, endedAt: 5)
-        #expect(policy.presentation(of: ended, isMinimized: false) == .screen)
+        #expect(policy.presentation(of: ended, isMinimized: false) == .fullScreen)
         #expect(policy.presentation(of: ended, isMinimized: true) == .bar)
         #expect(policy.presentation(of: nil, isMinimized: false) == .hidden)
         #expect(policy.presentation(of: makeCall(.idle), isMinimized: false) == .hidden)
@@ -110,12 +110,12 @@ struct CallPresentationPolicyTests {
         #expect(policy.displayDuration(of: noAnswer, isMinimized: true) == .seconds(3))
     }
 
-    @Test("The defaults ring in the app, name calls on the system's screen, tile video, and wait 8 seconds")
+    @Test("The defaults ring in the app, keep names off the system's screen, tile video, and wait 8 seconds")
     func defaults() {
         #expect(policy.ringsOnSystemScreen == false)
-        #expect(policy.showsNamesOnSystemScreen)
+        #expect(policy.showsNamesOnSystemScreen == false)
         #expect(policy.minimizesVideoToTile)
-        #expect(policy.stillConnectingAfter == .seconds(8))
+        #expect(policy.stillConnectingDelay == .seconds(8))
         #expect(policy.hangUpDisplayDuration == .seconds(1))
         #expect(policy.reasonDisplayDuration == .seconds(2))
     }

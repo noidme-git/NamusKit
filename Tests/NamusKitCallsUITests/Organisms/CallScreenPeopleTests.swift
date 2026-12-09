@@ -8,7 +8,7 @@ import Testing
 struct CallScreenPeopleActionTests {
     @Test("Adding someone shows them asked at once, joined once the app says so, up to the policy's limit")
     func addParticipant() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 2))
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 2))
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         #expect(app.model.controls.first { $0.control == .addParticipant }?.isEnabled == true)
@@ -26,7 +26,7 @@ struct CallScreenPeopleActionTests {
 
     @Test("Someone on the call already isn't added again; someone the app couldn't ask goes again")
     func addParticipantEdges() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 3))
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 3))
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         await app.model.addParticipant(sam)
@@ -40,7 +40,7 @@ struct CallScreenPeopleActionTests {
 
     @Test("Adding someone before the call is through is refused")
     func addBeforeConnected() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 3))
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 3))
         let call = try await app.dial()
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
         await app.model.addParticipant(ana)
@@ -50,7 +50,7 @@ struct CallScreenPeopleActionTests {
 
     @Test("People added to a call go with it: the next call has only its own person")
     func forgottenWithCall() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 3))
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 3))
         let first = try await app.connectedCall()
         #expect(await app.waitUntilShown(first.id, .connected))
         await app.model.addParticipant(ana)
@@ -65,14 +65,14 @@ struct CallScreenPeopleActionTests {
 
     @Test("Minimizing shows a bar, or a tile for a video call that's through; restoring brings the screen back")
     func minimize() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.model.minimize()
         #expect(app.model.presentation == .bar)
         #expect(app.model.isMinimized)
         app.model.restore()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
         #expect(app.model.isMinimized == false)
         try app.center.setVideo(true, for: call.id)
         #expect(await eventually { app.model.call?.hasVideo == true })
@@ -82,15 +82,15 @@ struct CallScreenPeopleActionTests {
 
     @Test("A call ringing here, or no call, can't be minimized")
     func cantMinimize() async throws {
-        let app = Harness()
+        let app = await Harness()
         app.model.minimize()
         #expect(app.model.isMinimized == false)
         let call = try await app.ring()
         #expect(await app.waitUntilShown(call.id, .incomingRinging))
         app.model.minimize()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
         #expect(app.model.isMinimized == false)
         app.model.restore()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
     }
 }

@@ -68,7 +68,7 @@ struct LogCoverageTests {
 
     @Test("The person's actions write at info, what the screen decided at debug, and how it shows at notice")
     func screenActions() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 3), log: log)
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 3), log: log)
         await app.model.startCall(to: sam, hasVideo: true)
         let call = try #require(app.center.calls.first)
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
@@ -95,7 +95,7 @@ struct LogCoverageTests {
         expectEntry(.info, screen, "Starting a video call to \(token(sam.value))")
         expectEntry(.info, screen, "Started call \(id)")
         expectEntry(.debug, screen, "The camera is on in call \(id)")
-        expectEntry(.notice, screen, "The call shows as screen")
+        expectEntry(.notice, screen, "The call shows as full screen")
         expectEntry(.debug, screen, "Shows call \(id)")
         expectEntry(.debug, screen, "Call \(id) rings at the other end")
         expectEntry(.debug, screen, "Call \(id) shows connected")
@@ -121,11 +121,12 @@ struct LogCoverageTests {
 
     @Test("What the app hears writes at debug; a weak connection at warning, and its recovery at notice")
     func screenReports() async throws {
-        let app = Harness(log: log)
+        let app = await Harness(log: log)
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.model.reportAudioRoute(.bluetooth, available: [.receiver, .speaker, .bluetooth])
-        app.model.reportCameraOn(true)
+        app.model.reportCameraOn(true, for: call.id)
+        app.model.reportCameraOn(true, for: UUID())
         app.model.reportConnectionQuality(.poor, for: call.id)
         for _ in 0..<3 {
             app.model.reportConnectionQuality(.good, for: call.id)
@@ -143,7 +144,8 @@ struct LogCoverageTests {
 
         let id = token(call.id)
         expectEntry(.debug, screen, "The sound goes to the bluetooth, of 3 routes")
-        expectEntry(.debug, screen, "The camera turned on")
+        expectEntry(.debug, screen, "The camera turned on in call \(id)")
+        expectEntry(.debug, screen, "isn't live: its camera turning on changes nothing")
         expectEntry(.warning, screen, "The connection of call \(id) is weak")
         expectEntry(.notice, screen, "The connection of call \(id) is back: good")
         expectEntry(.debug, screen, "The connection of call \(id) is fair")
@@ -159,7 +161,7 @@ struct LogCoverageTests {
 
     @Test("Refused and late actions write at warning; failures at error")
     func screenFailures() async throws {
-        let app = Harness(log: log)
+        let app = await Harness(log: log)
         await app.model.answer()
         app.model.decline()
         app.model.end()
@@ -189,8 +191,8 @@ struct LogCoverageTests {
         expectEntry(.warning, screen, "No call's end shows to call again from")
         expectEntry(.warning, screen, "Didn't mute or unmute: CallScreenError.notAllowed mute")
         expectEntry(.info, screen, "Declining call \(token(ringing.id))")
-        expectEntry(.error, screen, "Couldn't move the sound for call \(id): ScriptedMediaControls.Failure")
-        expectEntry(.warning, screen, "Didn't move the sound: CallScreenError.notAllowed speaker")
+        expectEntry(.error, screen, "Couldn't move the sound for call \(id): ScriptedMediaService.Failure")
+        expectEntry(.warning, screen, "Didn't move the sound: CallScreenError.routeUnavailable car")
         expectEntry(.warning, screen, "The sound has nowhere to go but the speaker")
         expectEntry(.warning, screen, "Couldn't end for call \(id), which is over: CallError.callNotFound")
         expectEntry(.error, screen, "Couldn't start a call: CallError.busy")
@@ -200,9 +202,9 @@ struct LogCoverageTests {
 
     @Test("Following, stopping and the screen's own timers write at debug")
     func screenFollowing() async throws {
-        let app = Harness(log: log, startsModel: false)
-        app.model.start()
-        app.model.start()
+        let app = await Harness(log: log, startsModel: false)
+        await app.model.start()
+        await app.model.start()
         let call = try await app.dial()
         app.center.reportAnswered(call.id)
         #expect(await app.waitUntilShown(call.id, .connecting))
@@ -226,7 +228,7 @@ struct LogCoverageTests {
 
     @Test("A call turned away before the screen had it, and an end that stays, write at debug")
     func screenEnds() async throws {
-        let app = Harness(log: log)
+        let app = await Harness(log: log)
         let active = try await app.dial()
         #expect(await app.waitUntilShown(active.id, .outgoingRinging))
         await #expect(throws: CallError.busy) { try await app.ring() }
@@ -237,6 +239,41 @@ struct LogCoverageTests {
         expectEntry(.debug, screen, "ended before the screen had it: ended(busy)")
         expectEntry(.debug, screen, "The end of call \(token(active.id)) stays until it's closed")
         expectEntry(.info, screen, "Closed the end of call \(token(active.id))")
+        expectNothingPersonal()
+    }
+
+    @Test("Actions that wait on the app's media write at debug what they ignore and drop")
+    func screenWaitingActions() async throws {
+        let service = SuspendingMediaService()
+        let app = await Harness(log: log, service: service)
+        let call = try await app.connectedCall(hasVideo: true)
+        #expect(await app.waitUntilShown(call.id, .connected))
+        app.model.reportCameraOn(true, for: call.id)
+        let flipping = Task { await app.model.flipCamera() }
+        await service.waitForRequests(1)
+        await app.model.flipCamera()
+        service.finishAll()
+        await flipping.value
+        await app.model.setSpeakerOn(false)
+        let turning = Task { await app.model.setCameraOn(false) }
+        await service.waitForRequests(2)
+        try app.center.end(call.id)
+        service.finishAll()
+        await turning.value
+        let ringing = try await app.ring(hasVideo: true)
+        #expect(await app.waitUntilShown(ringing.id, .incomingRinging))
+        await app.model.answer(withCamera: false)
+        app.model.stop()
+        try app.center.end(ringing.id)
+        await app.model.start()
+
+        let id = token(call.id)
+        expectEntry(.debug, screen, "The flipCamera control's last action is still under way: this one is ignored")
+        expectEntry(.debug, screen, "The sound isn't on the speaker: it stays on the receiver")
+        expectEntry(.debug, screen, "Call \(id) ended while turning the camera: what it did is dropped")
+        expectEntry(.debug, screen, "Call \(id) is over: the camera is off")
+        expectEntry(.debug, screen, "Answered video call \(token(ringing.id)) with the camera off")
+        expectEntry(.debug, screen, "Forgot 1 calls that ended while the screen was stopped")
         expectNothingPersonal()
     }
 }

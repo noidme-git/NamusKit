@@ -1,14 +1,14 @@
 import Foundation
 import NamusKitCalls
-import NamusKitCallsUI
 import Testing
+@testable import NamusKitCallsUI
 
 @MainActor
 @Suite("The call screen: what the app hears", .timeLimit(.minutes(1)))
 struct CallScreenReportTests {
     @Test("The sound's route the app reports shows, among the routes there, each once")
-    func audioRoute() {
-        let app = Harness()
+    func audioRoute() async {
+        let app = await Harness()
         #expect(app.model.audioRoute == .receiver)
         #expect(app.model.availableAudioRoutes == [.receiver, .speaker])
         app.model.reportAudioRoute(.bluetooth, available: [.receiver, .speaker, .receiver])
@@ -20,20 +20,22 @@ struct CallScreenReportTests {
 
     @Test("The camera the app turns on or off shows, and flipping follows it")
     func camera() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall(hasVideo: true)
         #expect(await app.waitUntilShown(call.id, .connected))
-        app.model.reportCameraOn(true)
+        app.model.reportCameraOn(true, for: call.id)
         #expect(app.model.isCameraOn)
         #expect(app.model.controls.first { $0.control == .flipCamera }?.isEnabled == true)
-        app.model.reportCameraOn(false)
+        app.model.reportCameraOn(false, for: call.id)
         #expect(app.model.isCameraOn == false)
         #expect(app.model.controls.first { $0.control == .flipCamera }?.isEnabled == false)
+        app.model.reportCameraOn(true, for: UUID())
+        #expect(app.model.cameraCallID == nil)
     }
 
     @Test("The connection's quality shows at once, then changes only once a change lasts")
     func quality() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         #expect(app.model.connectionQuality == nil)
@@ -51,7 +53,7 @@ struct CallScreenReportTests {
 
     @Test("With one reading to settle, the quality follows every reading")
     func qualityWithoutSettling() async throws {
-        let app = Harness(qualityPolicy: ConnectionQualityPolicy(readingsToSettle: 1))
+        let app = await Harness(qualityPolicy: ConnectionQualityPolicy(readingsToSettle: 1))
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.model.reportConnectionQuality(.good, for: call.id)
@@ -61,7 +63,7 @@ struct CallScreenReportTests {
 
     @Test("A reading about a call that isn't live changes nothing, and each call keeps its own quality")
     func qualityPerCall() async throws {
-        let app = Harness(callWaiting: .holdActiveCall)
+        let app = await Harness(callWaiting: .holdActiveCall)
         let first = try await app.connectedCall()
         #expect(await app.waitUntilShown(first.id, .connected))
         app.model.reportConnectionQuality(.poor, for: UUID())
@@ -80,7 +82,7 @@ struct CallScreenReportTests {
 
     @Test("What the person a call is with does with their media shows on them")
     func participantMedia() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.model.reportParticipant(.muted(true), for: sam, in: call.id)
@@ -95,7 +97,7 @@ struct CallScreenReportTests {
 
     @Test("Reports about someone not on the call, about a call that isn't live, or of the person leaving do nothing")
     func ignoredParticipantReports() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         let before = app.model.participants
@@ -108,7 +110,7 @@ struct CallScreenReportTests {
 
     @Test("Someone joining without being added here joins the list, and leaves it again")
     func joinAndLeave() async throws {
-        let app = Harness(controlPolicy: CallControlPolicy(maximumParticipants: 4))
+        let app = await Harness(controlPolicy: CallControlPolicy(maximumOtherParticipants: 4))
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.model.reportParticipant(.joined, for: lee, in: call.id)

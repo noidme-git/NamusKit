@@ -6,9 +6,9 @@ import Testing
 struct CallControlPolicyTests {
     typealias Context = CallControlPolicy.Context
 
-    let policy = CallControlPolicy()
-    let groupPolicy = CallControlPolicy(maximumParticipants: 3)
-    let voiceOnly = CallControlPolicy(allowsVideo: false)
+    let policy = CallControlPolicy(allowsVideo: true)
+    let groupPolicy = CallControlPolicy(allowsVideo: true, maximumOtherParticipants: 3)
+    let voiceOnly = CallControlPolicy()
 
     func controls(_ policy: CallControlPolicy, _ context: Context) -> [CallControl] {
         policy.controls(for: context).map(\.control)
@@ -19,6 +19,14 @@ struct CallControlPolicyTests {
     }
 
     // MARK: Which show
+
+    @Test("By default, calls are voice calls of two, as the media service's defaults are")
+    func defaults() {
+        let defaults = CallControlPolicy()
+        #expect(defaults.allowsVideo == false)
+        #expect(defaults.maximumOtherParticipants == 1)
+        #expect(controls(defaults, Context(state: .connected, hasVideo: true)) == [.speaker, .mute, .end])
+    }
 
     @Test("A call ringing here offers decline, then answer")
     func ringingHere() {

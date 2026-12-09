@@ -24,7 +24,7 @@ public enum CallStatus: Sendable, Hashable {
     case incoming(hasVideo: Bool)
     /// Answered, and setting up its media.
     case connecting
-    /// Answered, and still setting up its media after the ``CallPresentationPolicy/stillConnectingAfter`` wait.
+    /// Answered, and still setting up its media after the ``CallPresentationPolicy/stillConnectingDelay`` wait.
     case stillConnecting
     /// Through since the date: the screen shows the time running from it.
     case connected(since: Date)

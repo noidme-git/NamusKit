@@ -1,21 +1,21 @@
 import Foundation
 import NamusKitCalls
-import NamusKitCallsUI
 import Testing
+@testable import NamusKitCallsUI
 
 @MainActor
 @Suite("The call screen: a call's end", .timeLimit(.minutes(1)))
 struct CallScreenEndingTests {
     @Test("A hang-up shows its end with the call's length, then goes after the policy's second")
     func hangUp() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         app.clock.advance(by: .seconds(272))
         app.model.end()
         let ending = CallEnding(reason: .hungUp, direction: .outgoing, duration: .seconds(272))
         #expect(await eventually { app.model.status == .ended(ending) })
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
         #expect(app.model.controls.isEmpty)
         #expect(app.model.call?.id == call.id)
         app.clock.advance(by: .seconds(1))
@@ -27,7 +27,7 @@ struct CallScreenEndingTests {
 
     @Test("An end that says why stays until it's closed, offering to close or call again")
     func reasonStays() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
         app.center.reportEnded(call.id, reason: .remoteDeclined)
@@ -36,7 +36,7 @@ struct CallScreenEndingTests {
         #expect(app.model.controls.map(\.control) == [.close, .callAgain])
         app.clock.advance(by: .seconds(600))
         await settle()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
         app.model.close()
         #expect(app.model.presentation == .hidden)
         #expect(app.model.call == nil)
@@ -44,7 +44,7 @@ struct CallScreenEndingTests {
 
     @Test("Ending from an end that shows closes it")
     func endCloses() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         app.center.reportEnded(call.id, reason: .remoteBusy)
         #expect(await eventually { app.model.controls.map(\.control) == [.close, .callAgain] })
@@ -54,7 +54,7 @@ struct CallScreenEndingTests {
 
     @Test("Calling again from an end calls the same person, as the same kind of call")
     func callAgain() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial(hasVideo: true)
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
         app.center.reportEnded(call.id, reason: .remoteBusy)
@@ -70,14 +70,14 @@ struct CallScreenEndingTests {
 
     @Test("Calling again with no end showing does nothing")
     func callAgainWithoutEnd() async {
-        let app = Harness()
+        let app = await Harness()
         await app.model.callAgain()
         #expect(app.center.calls.isEmpty)
     }
 
     @Test("A minimized call's end that says why goes from its bar after the policy's time")
     func minimizedReason() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
         app.model.minimize()
@@ -95,22 +95,22 @@ struct CallScreenEndingTests {
 
     @Test("Restoring a minimized end that says why keeps it until it's closed")
     func restoredReasonStays() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         #expect(await app.waitUntilShown(call.id, .outgoingRinging))
         app.model.minimize()
         app.center.reportEnded(call.id, reason: .remoteDeclined)
         #expect(await eventually { app.model.controls.map(\.control) == [.close, .callAgain] })
         app.model.restore()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
         app.clock.advance(by: .seconds(10))
         await settle()
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
     }
 
     @Test("A call that rang only on the system's screen leaves no end on the app's")
     func systemRingingEnds() async throws {
-        let app = Harness(presentationPolicy: CallPresentationPolicy(ringsOnSystemScreen: true))
+        let app = await Harness(presentationPolicy: CallPresentationPolicy(ringsOnSystemScreen: true))
         let call = try await app.ring()
         #expect(await app.waitUntilShown(call.id, .incomingRinging))
         app.center.reportEnded(call.id, reason: .remoteHungUp)
@@ -120,7 +120,7 @@ struct CallScreenEndingTests {
 
     @Test("A call under way replaces an end that shows")
     func newCallReplacesEnd() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         app.center.reportEnded(call.id, reason: .remoteDeclined)
         #expect(await eventually { app.model.controls.map(\.control) == [.close, .callAgain] })
@@ -132,7 +132,7 @@ struct CallScreenEndingTests {
 
     @Test("When the call shown ends with another on hold, the held one shows, with no end between")
     func endWithHeld() async throws {
-        let app = Harness(callWaiting: .holdActiveCall)
+        let app = await Harness(callWaiting: .holdActiveCall)
         let first = try await app.connectedCall()
         let second = try await app.ring()
         #expect(await eventually { app.model.waitingCall?.id == second.id })
@@ -142,22 +142,40 @@ struct CallScreenEndingTests {
         #expect(await eventually { app.model.call?.id == first.id })
         #expect(app.model.status == .onHold)
         #expect(app.model.waitingCall == nil)
-        #expect(app.model.presentation == .screen)
+        #expect(app.model.presentation == .fullScreen)
     }
 
     @Test("The camera goes off when the last call ends")
     func cameraOff() async throws {
-        let app = Harness()
+        let app = await Harness()
         await app.model.startCall(to: sam, hasVideo: true)
         #expect(app.model.isCameraOn)
         let call = try #require(app.center.calls.first)
         app.center.reportEnded(call.id, reason: .remoteDeclined)
-        #expect(await eventually { app.model.isCameraOn == false })
+        #expect(await eventually { app.model.cameraCallID == nil })
+        #expect(app.model.isCameraOn == false)
+    }
+
+    @Test("A video call that ends while a voice call waits on hold leaves the camera off in the voice call")
+    func cameraBelongsToItsCall() async throws {
+        let app = await Harness(callWaiting: .holdActiveCall)
+        let voice = try await app.connectedCall(ana)
+        #expect(await app.waitUntilShown(voice.id, .connected))
+        await app.model.startCall(to: sam, hasVideo: true)
+        let video = try #require(app.center.calls.first { $0.handle == sam })
+        #expect(await app.waitUntilShown(video.id, .outgoingRinging))
+        #expect(app.model.isCameraOn)
+        app.center.reportEnded(video.id, reason: .remoteDeclined)
+        #expect(await eventually { app.model.cameraCallID == nil })
+        try app.center.setHeld(false, for: voice.id)
+        #expect(await app.waitUntilShown(voice.id, .connected))
+        #expect(app.model.isCameraOn == false)
+        #expect(app.model.controls.first { $0.control == .camera }?.isOn == false)
     }
 
     @Test("Stopping the model closes an end that shows")
     func stopCloses() async throws {
-        let app = Harness()
+        let app = await Harness()
         let call = try await app.dial()
         app.center.reportEnded(call.id, reason: .remoteDeclined)
         #expect(await eventually { app.model.controls.map(\.control) == [.close, .callAgain] })

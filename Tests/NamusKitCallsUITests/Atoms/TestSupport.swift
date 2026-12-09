@@ -70,13 +70,13 @@ func makeRecord(
     startAt: Double,
     connectedAt: Double? = nil,
     endedAt: Double? = nil,
-    displayName: String? = nil,
+    claimedName: String? = nil,
     id: UUID = UUID()
 ) -> CallRecord {
     CallRecord(
         id: id,
         handle: handle,
-        displayName: displayName,
+        claimedName: claimedName,
         direction: direction,
         hasVideo: hasVideo,
         startDate: at(startAt),

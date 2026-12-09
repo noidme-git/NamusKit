@@ -13,27 +13,55 @@ Video rendering stays in the app.
 
 ## Getting started
 
-Make a directory of the people calls are with, from the app's contacts, and the app's media controls for the sound's
-route, the camera and adding people. Then make the models and start them:
+Make a directory of the people calls are with, from the app's contacts, and the app's ``CallMediaService`` for the
+sound's route, the camera and adding people. Then make the models, add the history to the app's data wipe, and start
+them:
 
 ```swift
 let directory = ContactParticipantDirectory(contacts: snapshot.contacts) { contact in
     CallHandle(handles.handle(for: contact.id))
 }
-let screen = CallScreenModel(center: center, directory: directory, media: controls, log: log)
+let screen = CallScreenModel(center: center, directory: directory, service: mediaService, log: log)
 let history = CallHistoryModel(center: center, directory: directory, files: files, log: log)
+history.register(into: &registry)
 
-screen.start()
+await screen.start()
 await history.start()
 ```
+
+The defaults are private and opt-in. A ``CallControlPolicy`` offers voice calls of two until the app allows video or
+more people, as the ``CallMediaService``'s camera and adding methods refuse until the app implements them: turn on
+both together.
+
+```swift
+let screen = CallScreenModel(
+    center: center,
+    directory: directory,
+    service: mediaService, // implements setCameraOn(_:for:) and selectCamera(_:)
+    controlPolicy: CallControlPolicy(allowsVideo: true),
+    log: log
+)
+```
+
+A ``CallPresentationPolicy`` keeps names off the system's call screen and recent calls, which may sync to the
+person's other devices, until the app opts in with `showsNamesOnSystemScreen`.
 
 Show the call screen by ``CallScreenModel/presentation``, and build it from ``CallScreenModel/status``,
 ``CallScreenModel/participants`` and ``CallScreenModel/controls``. Send the controls to the model's actions, and what
 the app's signalling and media hear to its reports, such as ``CallScreenModel/reportRinging(_:)`` and
 ``CallScreenModel/reportConnection(roundTrip:packetLoss:for:)``.
 
+Only the directory names anyone. Someone it doesn't know shows by a phone number or email address handle, else as
+"Unknown", with ``ParticipantSummary/isKnown`` false; the name their call carried is their
+``ParticipantSummary/claimedName``. Mark them, such as with "Not in your contacts", and show a claimed name as theirs,
+never as the name, so a stranger can't pass for a contact by calling themselves the same.
+
 Give both models a new ``ContactParticipantDirectory`` whenever the contacts change, so names and pictures stay
 current.
+
+Keep the history's file in a store that can be read once the device has been unlocked since it started, such as a
+`DiskFileStore` with `.completeUntilFirstUserAuthentication`, as calls ring while it's locked; and call
+``CallHistoryModel/start()`` again when protected data becomes available.
 
 ## Logging
 
@@ -74,7 +102,7 @@ log.
 
 - ``ParticipantDirectory``
 - ``ContactParticipantDirectory``
-- ``CallMediaControls``
+- ``CallMediaService``
 
 ### History
 

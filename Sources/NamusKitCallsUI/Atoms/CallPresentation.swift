@@ -6,7 +6,7 @@
 ///
 /// ```swift
 /// switch model.presentation {
-/// case .screen: CallScreen(model: model)
+/// case .fullScreen: CallScreen(model: model)
 /// case .bar: ReturnToCallBar(model: model)
 /// case .tile: FloatingVideoTile(model: model)
 /// case .hidden: EmptyView()
@@ -16,7 +16,7 @@ public enum CallPresentation: Sendable, Hashable, CaseIterable {
     /// Nothing shows: there's no call, or the one ringing rings on the system's call screen.
     case hidden
     /// The full call screen.
-    case screen
+    case fullScreen
     /// A minimized call: a bar across the app that returns to the call when tapped.
     case bar
     /// A minimized video call that's through: a small tile of the video, floating over the app.
@@ -26,7 +26,7 @@ public enum CallPresentation: Sendable, Hashable, CaseIterable {
     var logName: String {
         switch self {
         case .hidden: "hidden"
-        case .screen: "screen"
+        case .fullScreen: "full screen"
         case .bar: "bar"
         case .tile: "tile"
         }

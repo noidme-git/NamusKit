@@ -8,7 +8,8 @@ import Foundation
 public struct WaitingCall: Sendable, Hashable, Identifiable {
     /// The call's identifier. The kit's logs write it only redacted.
     public let id: UUID
-    /// Who the call is with.
+    /// Who the call is with. Mark someone who isn't ``ParticipantSummary/isKnown``, and show their
+    /// ``ParticipantSummary/claimedName`` as their own.
     public var participant: ParticipantSummary
     /// Where it stands: ``CallStatus/incoming(hasVideo:)`` while it rings, ``CallStatus/onHold`` while it's held.
     public var status: CallStatus

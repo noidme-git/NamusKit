@@ -2,7 +2,7 @@
 ///
 /// The app knows which are there and which is in use, from its audio session, and tells a ``CallScreenModel`` through
 /// ``CallScreenModel/reportAudioRoute(_:available:)``; the person picks one through
-/// ``CallScreenModel/selectAudioRoute(_:)``, which the model passes to the app's ``CallMediaControls``.
+/// ``CallScreenModel/selectAudioRoute(_:)``, which the model passes to the app's ``CallMediaService``.
 public enum AudioRoute: Sendable, Hashable, CaseIterable {
     /// The earpiece, for a phone held to the ear.
     case receiver

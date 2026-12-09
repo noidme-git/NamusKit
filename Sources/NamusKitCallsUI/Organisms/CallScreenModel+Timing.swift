@@ -24,7 +24,7 @@ extension CallScreenModel {
     /// Whether the call has connected for longer than the policy's patience.
     func isStillConnecting(_ id: UUID) -> Bool {
         guard let since = connectingSince[id] else { return false }
-        return stopwatch.elapsed - since >= presentationPolicy.stillConnectingAfter
+        return stopwatch.elapsed - since >= presentationPolicy.stillConnectingDelay
     }
 
     /// Runs the timer that turns "Connecting…" into "Still connecting…" for the shown call, while it's needed.
@@ -39,7 +39,7 @@ extension CallScreenModel {
         }
         guard stillConnectingCallID != shown.id else { return }
         stillConnectingCallID = shown.id
-        let deadline = since + presentationPolicy.stillConnectingAfter
+        let deadline = since + presentationPolicy.stillConnectingDelay
         let id = shown.id
         tasks.run(.stillConnecting, Task { [weak self, stopwatch] in
             do {
@@ -54,7 +54,7 @@ extension CallScreenModel {
     private func stillConnectingDeadlinePassed(for id: UUID) {
         guard stillConnectingCallID == id else { return }
         stillConnectingCallID = nil
-        log.debug("Call \(redacted: id) is still connecting after \(presentationPolicy.stillConnectingAfter)")
+        log.debug("Call \(redacted: id) is still connecting after \(presentationPolicy.stillConnectingDelay)")
         refresh()
     }
 

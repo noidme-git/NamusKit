@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCalls
+import NamusKitContacts
 import NamusKitUI
 
 /// One call in the history: who it was with, which way it went, and how and when it ended.
@@ -11,9 +12,12 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     public let id: UUID
     /// Who the call was with. The kit's logs write it only redacted.
     public var handle: CallHandle
-    /// The name the call carried, shown when the ``ParticipantDirectory`` doesn't know the handle; nil for none. The
-    /// kit's logs never write it.
-    public var displayName: String?
+    /// The name the caller gave an incoming call, cleaned as a contact's name is when it's recorded; nil for an
+    /// outgoing call, or one without a name.
+    ///
+    /// Nobody checked it: show it marked as the caller's own, beside the name the ``ParticipantDirectory`` gives, never
+    /// as the name itself (see ``ParticipantSummary/claimedName``). The kit's logs never write it.
+    public var claimedName: String?
     /// Which way the call went.
     public var direction: Call.Direction
     /// Whether it was a video call.
@@ -32,7 +36,7 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     /// - Parameters:
     ///   - id: The call's identifier.
     ///   - handle: Who the call was with.
-    ///   - displayName: The name the call carried; none by default.
+    ///   - claimedName: The name the caller gave an incoming call; none by default.
     ///   - direction: Which way it went.
     ///   - hasVideo: Whether it was a video call; false by default.
     ///   - startDate: When it began.
@@ -42,7 +46,7 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     public init(
         id: UUID,
         handle: CallHandle,
-        displayName: String? = nil,
+        claimedName: String? = nil,
         direction: Call.Direction,
         hasVideo: Bool = false,
         startDate: Date,
@@ -52,7 +56,7 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     ) {
         self.id = id
         self.handle = handle
-        self.displayName = displayName
+        self.claimedName = claimedName
         self.direction = direction
         self.hasVideo = hasVideo
         self.startDate = startDate
@@ -62,6 +66,10 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
     }
 
     /// The record of a call that ended, or nil for one that hasn't.
+    ///
+    /// The name an incoming call carried is the caller's claim, cleaned as a profile's name is, so the history keeps
+    /// at most a contact name's length of it, without hidden or reordering characters. An outgoing call's name came
+    /// from the app, which names the person again as the record shows.
     ///
     /// - Parameters:
     ///   - call: The call.
@@ -74,7 +82,7 @@ public struct CallRecord: Sendable, Hashable, Identifiable {
         self.init(
             id: call.id,
             handle: call.handle,
-            displayName: call.displayName,
+            claimedName: call.direction == .incoming ? Profile(name: call.displayName).name : nil,
             direction: call.direction,
             hasVideo: call.hasVideo,
             startDate: min(startDate ?? call.connectedDate ?? endedDate, endedDate),

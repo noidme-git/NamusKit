@@ -5,7 +5,7 @@ import Foundation
 ///
 /// A ``CallScreenModel`` keeps its latest failure in ``CallScreenModel/failure`` until the screen dismisses it. The
 /// error says why: a ``CallScreenError`` when the model turned the action down itself; otherwise what the `CallCenter`
-/// or the app's ``CallMediaControls`` threw, such as NamusKitCalls' `CallError.busy`. Its description may hold details
+/// or the app's ``CallMediaService`` threw, such as NamusKitCalls' `CallError.busy`. Its description may hold details
 /// that aren't for the person to read; word the message from the operation and the error's case.
 ///
 /// A tap that comes too late, such as answering a call whose caller hung up a moment before, isn't a failure: the

@@ -12,27 +12,32 @@ import NamusKitCalls
 /// - **Ended:** close, then call again, when the end screen stays for the person to read why; nothing when it closes
 ///   by itself.
 ///
+/// The defaults are voice calls of two. Video and calls of more are opt-in, here and in the app's
+/// ``CallMediaService``, which implements the camera and adding people for them:
+///
 /// ```swift
-/// // Video, and group calls of up to four besides the person.
-/// let policy = CallControlPolicy(allowsVideo: true, maximumParticipants: 4)
+/// // Video, and group calls of five: the person and up to four others.
+/// let policy = CallControlPolicy(allowsVideo: true, maximumOtherParticipants: 4)
 /// ```
 public struct CallControlPolicy: Sendable, Hashable {
-    /// Whether calls may have video: the camera controls show, and a voice call can turn its camera on.
+    /// Whether calls may have video: the camera controls show, and a voice call can turn its camera on. The app's
+    /// ``CallMediaService`` implements the camera for it.
     public var allowsVideo: Bool
-    /// The most people a call may hold besides the person on this device. One, for calls of two, never offers adding
-    /// someone.
-    public var maximumParticipants: Int
+    /// The most people a call may hold besides the person on this device, those asked to join included. One, for
+    /// calls of two, never offers adding someone.
+    public var maximumOtherParticipants: Int
 
     /// Creates a policy.
     ///
     /// - Parameters:
-    ///   - allowsVideo: Whether calls may have video; true by default.
-    ///   - maximumParticipants: The most people a call may hold besides the person; one by default, for calls of two.
-    ///     At least one.
-    public init(allowsVideo: Bool = true, maximumParticipants: Int = 1) {
-        precondition(maximumParticipants >= 1, "A call holds at least one other person.")
+    ///   - allowsVideo: Whether calls may have video; false by default, as the ``CallMediaService``'s camera methods
+    ///     refuse until the app implements them.
+    ///   - maximumOtherParticipants: The most people a call may hold besides the person; one by default, for calls of
+    ///     two. At least one.
+    public init(allowsVideo: Bool = false, maximumOtherParticipants: Int = 1) {
+        precondition(maximumOtherParticipants >= 1, "A call holds at least one other person.")
         self.allowsVideo = allowsVideo
-        self.maximumParticipants = maximumParticipants
+        self.maximumOtherParticipants = maximumOtherParticipants
     }
 
     /// What the policy decides by: the call shown and what this device's media is doing.
@@ -89,7 +94,7 @@ public struct CallControlPolicy: Sendable, Hashable {
             }
         }
         controls.append(.mute)
-        if maximumParticipants > 1 {
+        if maximumOtherParticipants > 1 {
             controls.append(.addParticipant)
         }
         controls.append(.end)
@@ -114,7 +119,7 @@ public struct CallControlPolicy: Sendable, Hashable {
         case .flipCamera:
             return !isHeld && context.isCameraOn
         case .addParticipant:
-            return context.state == .connected && context.participantCount < maximumParticipants
+            return context.state == .connected && context.participantCount < maximumOtherParticipants
         case .speaker, .mute, .end:
             return true
         case .answer, .decline, .callAgain, .close:

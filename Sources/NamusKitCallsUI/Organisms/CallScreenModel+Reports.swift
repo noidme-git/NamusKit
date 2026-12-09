@@ -30,17 +30,25 @@ extension CallScreenModel {
             routes.append(candidate)
         }
         guard route != audioRoute || routes != availableAudioRoutes else { return }
-        audioRoute = route
+        moveAudio(to: route)
         availableAudioRoutes = routes
         log.debug("The sound goes to the \(public: route.logName), of \(routes.count) routes")
         refresh()
     }
 
-    /// The camera turned on or off other than by the person's choice here, such as when the system took it away.
-    public func reportCameraOn(_ isOn: Bool) {
-        guard isOn != isCameraOn else { return }
-        isCameraOn = isOn
-        log.debug("The camera turned \(public: isOn ? "on" : "off")")
+    /// The camera turned on or off in call `id` other than by the person's choice here, such as when the system took
+    /// it away, or the app turned it on as the call started.
+    ///
+    /// A report about a call that isn't live changes nothing.
+    public func reportCameraOn(_ isOn: Bool, for id: UUID) {
+        guard center.call(id) != nil else {
+            log.debug("Call \(redacted: id) isn't live: its camera turning \(public: isOn ? "on" : "off") changes nothing")
+            return
+        }
+        let newCameraCallID = isOn ? id : (cameraCallID == id ? nil : cameraCallID)
+        guard newCameraCallID != cameraCallID else { return }
+        cameraCallID = newCameraCallID
+        log.debug("The camera turned \(public: isOn ? "on" : "off") in call \(redacted: id)")
         refresh()
     }
 

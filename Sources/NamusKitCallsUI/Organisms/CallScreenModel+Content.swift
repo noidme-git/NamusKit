@@ -20,7 +20,7 @@ extension CallScreenModel {
         let firstMedia = media[call.handle] ?? ParticipantMedia()
         var participants = [participant(
             call.handle,
-            summary: directory.summary(of: call.handle, displayName: call.displayName),
+            summary: directory.summary(of: call.handle, claimedName: call.displayName),
             media: firstMedia,
             isJoined: firstMedia.isJoined || call.connectedDate != nil
         )]
@@ -28,7 +28,7 @@ extension CallScreenModel {
             let handleMedia = media[handle] ?? ParticipantMedia()
             participants.append(participant(
                 handle,
-                summary: directory.summary(of: handle, displayName: nil),
+                summary: directory.summary(of: handle, claimedName: nil),
                 media: handleMedia,
                 isJoined: handleMedia.isJoined
             ))
@@ -56,7 +56,7 @@ extension CallScreenModel {
     func waitingCall(for call: Call) -> WaitingCall {
         WaitingCall(
             id: call.id,
-            participant: directory.summary(of: call.handle, displayName: call.displayName),
+            participant: directory.summary(of: call.handle, claimedName: call.displayName),
             status: status(of: call)
         )
     }
@@ -68,7 +68,7 @@ extension CallScreenModel {
             hasVideo: call.hasVideo,
             isMuted: call.isMuted,
             audioRoute: audioRoute,
-            isCameraOn: isCameraOn,
+            isCameraOn: cameraCallID == call.id,
             participantCount: 1 + (addedParticipants[call.id]?.count ?? 0),
             ending: CallEnding(call)
         )

@@ -14,19 +14,21 @@ import Observation
 ///   time a call that's through counts from; ``participants`` who else is on it, named by the ``directory``;
 ///   ``controls`` its buttons, by the ``CallControlPolicy``; ``waitingCall`` a second call ringing or on hold beside
 ///   it; and ``connectionQuality`` how the connection holds, settled by the ``ConnectionQualityPolicy``.
-/// - **The person's actions.** ``startCall(to:hasVideo:)``, ``answer()``, ``decline()``, ``end()``,
+/// - **The person's actions.** ``startCall(to:hasVideo:)``, ``answer(withCamera:)``, ``decline()``, ``end()``,
 ///   ``setMuted(_:)``, ``setSpeakerOn(_:)``, ``selectAudioRoute(_:)``, ``setCameraOn(_:)``, ``flipCamera()``,
 ///   ``addParticipant(_:)``, ``swapCalls()``, ``minimize()``, ``restore()``, ``close()`` and ``callAgain()``. What
 ///   the center does goes to it; the sound's route, the camera and adding people go to the app's
-///   ``CallMediaControls``.
-/// - **What the app hears.** ``reportRinging(_:)``, ``reportAudioRoute(_:available:)``, ``reportCameraOn(_:)``,
+///   ``CallMediaService``.
+/// - **What the app hears.** ``reportRinging(_:)``, ``reportAudioRoute(_:available:)``, ``reportCameraOn(_:for:)``,
 ///   ``reportConnectionQuality(_:for:)`` and ``reportParticipant(_:for:in:)`` take what the app's signalling and
 ///   media say.
 ///
 /// What the screen shows of a call comes from the center's stream of updates, never from what an action returns, so
 /// it always matches the center, whichever screen or device made a change. An action that fails leaves a ``failure``
 /// for the screen to tell the person; one that comes too late for its call, such as answering a call whose caller
-/// just hung up, does nothing, as the screen already shows how the call ended.
+/// just hung up, does nothing, as the screen already shows how the call ended. An action that waits on the app's
+/// media keeps what it did only if its call is still live when the wait is over, and a second tap on a control whose
+/// first is still under way, such as flipping the camera twice while it turns, is ignored.
 ///
 /// When the call the screen shows ends, and no other is left, its end shows: a hang-up's briefly, and one that says
 /// why the call didn't happen, such as "No answer", until the person closes it or calls again.
@@ -35,14 +37,14 @@ import Observation
 /// @State private var model = CallScreenModel(
 ///     center: center,
 ///     directory: ContactParticipantDirectory(contacts: contacts) { CallHandle(handles.handle(for: $0.id)) },
-///     media: PeerConnectionControls(connections: connections),
+///     service: PeerConnectionService(connections: connections),
 ///     log: log
 /// )
 ///
 /// var body: some View {
 ///     content
-///         .overlay { if model.presentation == .screen { CallScreen(model: model) } }
-///         .task { model.start() }
+///         .overlay { if model.presentation == .fullScreen { CallScreen(model: model) } }
+///         .task { await model.start() }
 /// }
 /// ```
 ///
@@ -72,8 +74,12 @@ public final class CallScreenModel {
     public internal(set) var audioRoute: AudioRoute = .receiver
     /// The routes the call's sound can go to, as the app last reported: the earpiece and the speaker until it does.
     public internal(set) var availableAudioRoutes: [AudioRoute] = [.receiver, .speaker]
-    /// Whether this device's camera is on.
-    public internal(set) var isCameraOn = false
+    /// Whether this device's camera is on in ``call``. The camera belongs to the call it was turned on in: it's off
+    /// in any other, and goes off with its call's end.
+    public var isCameraOn: Bool {
+        guard let cameraCallID else { return false }
+        return cameraCallID == call?.id
+    }
     /// Which camera a video call uses.
     public internal(set) var cameraPosition: CameraPosition = .front
     /// Whether the person minimized the screen, so the call shows as a bar or a tile.
@@ -93,7 +99,7 @@ public final class CallScreenModel {
     // MARK: Settings
 
     @ObservationIgnored let center: CallCenter
-    @ObservationIgnored let media: any CallMediaControls
+    @ObservationIgnored let service: any CallMediaService
     @ObservationIgnored let controlPolicy: CallControlPolicy
     @ObservationIgnored let presentationPolicy: CallPresentationPolicy
     @ObservationIgnored let qualityPolicy: ConnectionQualityPolicy
@@ -103,6 +109,13 @@ public final class CallScreenModel {
     @ObservationIgnored let tasks = OwnedTasks<Job>()
 
     // MARK: State behind the screen
+
+    /// The live call this device's camera is on in; nil while it's off.
+    var cameraCallID: UUID?
+    /// Where the sound went before it moved to the speaker, for taking it off the speaker; nil when unknown.
+    @ObservationIgnored var routeBeforeSpeaker: AudioRoute?
+    /// The controls whose action waits on the app's media now: a second tap on one is ignored until the first is done.
+    @ObservationIgnored var controlsInFlight: Set<CallControl> = []
 
     /// The live calls, oldest first, as the center's updates have said so far.
     @ObservationIgnored var liveCalls: [Call] = []
@@ -169,9 +182,9 @@ public final class CallScreenModel {
     /// - Parameters:
     ///   - center: The app's calls.
     ///   - directory: How the app shows the people its calls are with.
-    ///   - media: What the app does for the screen's controls beyond the center: the sound's route, the camera, adding
-    ///     people.
-    ///   - controlPolicy: Which controls show when; one-to-one calls with video by default.
+    ///   - service: What the app does for the screen's controls beyond the center: the sound's route, the camera,
+    ///     adding people.
+    ///   - controlPolicy: Which controls show when; voice calls of two by default.
     ///   - presentationPolicy: How and when calls show; calls ringing in the app's own screen by default.
     ///   - qualityPolicy: How the connection's quality is read and settles; three readings to settle by default.
     ///   - clock: The clock "Still connecting…" and the end's display time are timed on. Tests pass one they move by
@@ -181,7 +194,7 @@ public final class CallScreenModel {
     public init(
         center: CallCenter,
         directory: some ParticipantDirectory,
-        media: some CallMediaControls,
+        service: some CallMediaService,
         controlPolicy: CallControlPolicy = CallControlPolicy(),
         presentationPolicy: CallPresentationPolicy = CallPresentationPolicy(),
         qualityPolicy: ConnectionQualityPolicy = ConnectionQualityPolicy(),
@@ -191,7 +204,7 @@ public final class CallScreenModel {
     ) {
         self.center = center
         self.directory = directory
-        self.media = media
+        self.service = service
         self.controlPolicy = controlPolicy
         self.presentationPolicy = presentationPolicy
         self.qualityPolicy = qualityPolicy
@@ -206,7 +219,10 @@ public final class CallScreenModel {
 
     /// Starts following the center's calls: the screen shows those under way at once, and every change from then on.
     /// Starting a model that follows them already does nothing.
-    public func start() {
+    ///
+    /// What the model kept about calls that ended while it was stopped goes. It's `async` as every screen model's
+    /// `start()` is, though it doesn't wait for anything.
+    public func start() async {
         guard !isFollowing else {
             log.debug("Follows the calls already")
             return
@@ -214,11 +230,7 @@ public final class CallScreenModel {
         isFollowing = true
         let updates = center.updates()
         liveCalls = center.calls
-        let liveIDs = Set(liveCalls.map(\.id))
-        for id in Set(connectingSince.keys).union(qualities.keys).union(addedParticipants.keys)
-        where !liveIDs.contains(id) {
-            forget(id)
-        }
+        forgetCalls(except: Set(liveCalls.map(\.id)))
         tasks.run(.following, Task { [weak self] in
             for await call in updates {
                 self?.apply(call)
@@ -259,10 +271,6 @@ public final class CallScreenModel {
             log.debug("Call \(redacted: update.id) ended before the screen had it: \(public: update.state.logName)")
             return
         }
-        if liveCalls.isEmpty, isCameraOn {
-            isCameraOn = false
-            log.debug("No call is left: the camera is off")
-        }
         if wasShown, CallPresentationPolicy.focus(liveCalls).shown == nil {
             ending = Ending(call: update, endedAt: stopwatch.elapsed)
             log.debug("Shows the end of call \(redacted: update.id): \(public: update.state.logName)")
@@ -273,6 +281,10 @@ public final class CallScreenModel {
 
     /// Forgets what the model kept about a call that's gone.
     func forget(_ id: UUID) {
+        if cameraCallID == id {
+            cameraCallID = nil
+            log.debug("Call \(redacted: id) is over: the camera is off")
+        }
         shownCallIDs.remove(id)
         ringingRemotely.remove(id)
         connectingSince[id] = nil
@@ -283,6 +295,25 @@ public final class CallScreenModel {
             stillConnectingCallID = nil
             tasks.cancel(.stillConnecting)
         }
+    }
+
+    /// Forgets what the model kept about every call but those in `liveIDs`, as when it starts following again after
+    /// calls ended while it was stopped.
+    private func forgetCalls(except liveIDs: Set<UUID>) {
+        var kept = shownCallIDs.union(ringingRemotely)
+        kept.formUnion(connectingSince.keys)
+        kept.formUnion(addedParticipants.keys)
+        kept.formUnion(participantMedia.keys)
+        kept.formUnion(qualities.keys)
+        if let cameraCallID {
+            kept.insert(cameraCallID)
+        }
+        let gone = kept.subtracting(liveIDs)
+        guard !gone.isEmpty else { return }
+        for id in gone {
+            forget(id)
+        }
+        log.debug("Forgot \(gone.count) calls that ended while the screen was stopped")
     }
 
     // MARK: What the screen shows

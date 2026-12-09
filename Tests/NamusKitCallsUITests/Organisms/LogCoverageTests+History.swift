@@ -20,7 +20,7 @@ extension LogCoverageTests {
         app.history.remove("nothing")
         let entry = try #require(app.history.entries.first)
         app.history.remove(entry.id)
-        app.history.removeAll()
+        try await app.history.removeAll()
         await app.waitForSaves()
         app.history.dismissFailure()
         app.history.stop()
@@ -34,8 +34,8 @@ extension LogCoverageTests {
         expectEntry(.debug, history, "The people's names and pictures changed")
         expectEntry(.warning, history, "No entry shows to remove")
         expectEntry(.info, history, "Removed 1 calls from the history")
-        expectEntry(.info, history, "Removed all 1 calls from the history")
-        expectEntry(.debug, history, "Saved the history: 0 calls")
+        expectEntry(.info, history, "Removing all 1 calls from the history")
+        expectEntry(.info, history, "Removed the history's file")
         expectEntry(.debug, history, "Stopped following the calls")
         expectNothingPersonal()
     }
@@ -47,6 +47,7 @@ extension LogCoverageTests {
         await app.history.start()
         try await app.miss()
         #expect(await eventually { app.history.entries.count == 1 })
+        #expect(await eventually { app.files.callCount(of: .load) == 2 && app.history.phase == .failed })
         app.files.stopFailing()
         app.files.fail([.save], with: CoreError.outOfSpace)
         await app.history.start()
@@ -54,6 +55,8 @@ extension LogCoverageTests {
 
         expectEntry(.error, history, "Couldn't read the history: CoreError.deviceLocked")
         expectEntry(.warning, history, "Kept the history in memory")
+        expectEntry(.notice, history, "Reading the history again: the last read failed while the device was locked")
+        expectEntry(.debug, history, "The history is read: the failure to read it goes")
         expectEntry(.info, history, "Read the history: 0 calls, and 1 since")
         expectEntry(.error, history, "Couldn't save the history: CoreError.outOfSpace")
         expectNothingPersonal()
@@ -64,16 +67,48 @@ extension LogCoverageTests {
         let app = HistoryHarness(limit: 1, log: log)
         try app.base.save(Data("damaged".utf8), to: HistoryHarness.path)
         await app.history.start()
-        app.history.removeAll()
+        try await app.history.removeAll()
         try await app.miss()
         app.clock.advance(by: .seconds(5))
         try await app.miss()
         #expect(await eventually { app.history.entries.first?.date == at(5) })
         await app.waitForSaves()
 
-        expectEntry(.error, history, "Couldn't read the history: CallHistoryError.malformedFile")
-        expectEntry(.info, history, "Removed all 0 calls from the history")
+        expectEntry(.error, history, "Couldn't read the history: CallHistoryError.malformedStoredData")
+        expectEntry(.info, history, "Removing all 0 calls from the history")
         expectEntry(.debug, history, "The history keeps 1 calls: the oldest 1 go")
+        expectNothingPersonal()
+    }
+}
+
+extension LogCoverageTests {
+    @Test("Calls left out of the file write at warning; a removal that fails at error; calls forgotten at debug")
+    func historyEdges() async throws {
+        let app = HistoryHarness(log: log)
+        let data = try CallHistoryArchive.encode([makeRecord(.hungUp, startAt: -300)])
+        let text = try #require(String(data: data.dropFirst(), encoding: .utf8))
+        let changed = Data([1]) + Data(text.replacingOccurrences(of: "\"hungUp\"", with: "\"vanished\"").utf8)
+        try app.base.save(changed, to: HistoryHarness.path)
+        await app.history.start()
+        let call = try await app.center.startCall(to: sam)
+        #expect(await eventually { app.history.startDates[call.id] != nil })
+        app.history.stop()
+        try app.center.end(call.id)
+        await app.history.start()
+        app.files.fail([.remove], with: CoreError.permissionDenied)
+        await #expect(throws: CoreError.permissionDenied) { try await app.history.removeAll() }
+        app.files.stopFailing()
+        app.files.fail([.save], with: CoreError.outOfSpace)
+        try await app.miss()
+        #expect(await eventually { app.history.entries.count == 1 })
+        let entry = try #require(app.history.entries.first)
+        app.history.remove(entry.id)
+        await app.waitForSaves()
+
+        expectEntry(.warning, history, "Left out 1 calls in words this version doesn't know")
+        expectEntry(.debug, history, "Forgot when 1 calls began: they ended while the history was stopped")
+        expectEntry(.error, history, "Couldn't remove the history's file: CoreError.permissionDenied")
+        expectEntry(.error, history, "Couldn't remove from the history: CoreError.outOfSpace")
         expectNothingPersonal()
     }
 }
@@ -102,7 +137,7 @@ extension LogCoverageTests {
 
     @Test("Reading what a model shows writes nothing")
     func readingIsSilent() async throws {
-        let app = Harness(log: log)
+        let app = await Harness(log: log)
         let call = try await app.connectedCall()
         #expect(await app.waitUntilShown(call.id, .connected))
         let written = sink.entries.count
@@ -146,7 +181,7 @@ enum LogCoverage {
         "CallPresentationPolicy": "Pure decisions: the model logs how the call shows and when its end goes.",
         "ConnectionQualityPolicy": "Pure maths: the model logs the quality it settles on.",
         "ParticipantDirectory": "A seam the app implements over its own data: a snapshot read for each person shown.",
-        "CallMediaControls": "A seam the app implements over its media: the model logs each request and its outcome.",
+        "CallMediaService": "A seam the app implements over its media: the model logs each request and its outcome.",
         "ContactParticipantDirectory": """
             A snapshot of the app's contacts, read for each person shown: a lookup that changes nothing, over names no \
             log may carry. NamusKitContacts' store logs the contacts' changes under "contacts".

@@ -7,6 +7,9 @@ import NamusKitUI
 /// A ``CallScreenModel`` lists the people on the shown call in ``CallScreenModel/participants``: first the person the
 /// call is with, then anyone added, in the order they were. Their names come from the ``ParticipantDirectory``; what
 /// their media does comes from the app, through ``CallScreenModel/reportParticipant(_:for:in:)``.
+///
+/// Mark someone who isn't ``isKnown``, and show their ``claimedName``, if any, as their own, never as their name: see
+/// ``ParticipantSummary``.
 public struct CallParticipant: Sendable, Hashable, Identifiable {
     /// What someone's video is doing.
     public enum Video: Sendable, Hashable, CaseIterable {
@@ -35,12 +38,17 @@ public struct CallParticipant: Sendable, Hashable, Identifiable {
 
     /// The handle their calls carry. The kit's logs write it only redacted.
     public let id: CallHandle
-    /// The name to show, as it is. The kit's logs never write it.
+    /// The name to show, as it is: never a name a caller gave. The kit's logs never write it.
     public var name: String
     /// Their picture; nil to show initials.
     public var image: ImageReference?
     /// What picks their avatar's colour. The kit's logs never write it.
     public var colorSeed: String
+    /// Whether the app's ``ParticipantDirectory`` knows them.
+    public var isKnown: Bool
+    /// The name someone the app doesn't know gave their call, for the screen to show marked as theirs; nil for
+    /// someone it knows, or a call without one. The kit's logs never write it.
+    public var claimedName: String?
     /// Whether they've joined: the person a call is with once it's through, and someone added once they've said so.
     public var isJoined: Bool
     /// Whether their microphone is muted.
@@ -71,6 +79,8 @@ public struct CallParticipant: Sendable, Hashable, Identifiable {
         name = summary.name
         image = summary.image
         colorSeed = summary.colorSeed
+        isKnown = summary.isKnown
+        claimedName = summary.claimedName
         self.isJoined = isJoined
         self.isMuted = isMuted
         self.video = video

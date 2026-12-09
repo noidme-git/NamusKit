@@ -16,12 +16,12 @@ final class SilentMediaEngine: CallMediaEngine {
 }
 
 /// Media controls that record what they're asked, and fail what a test says.
-final class ScriptedMediaControls: CallMediaControls {
+final class ScriptedMediaService: CallMediaService {
     /// Something the screen asked of the app's media.
     enum Request: Equatable {
         case route(AudioRoute)
         case camera(Bool, UUID)
-        case switchCamera(CameraPosition)
+        case selectCamera(CameraPosition)
         case addParticipant(CallHandle, UUID)
     }
 
@@ -44,11 +44,11 @@ final class ScriptedMediaControls: CallMediaControls {
     }
 
     /// Makes the named requests fail from now on.
-    func fail(route: Bool = false, camera: Bool = false, switchCamera: Bool = false, adding: Bool = false) {
+    func fail(route: Bool = false, camera: Bool = false, selectCamera: Bool = false, adding: Bool = false) {
         state.withLock { state in
             state.failsRoute = route
             state.failsCamera = camera
-            state.failsSwitch = switchCamera
+            state.failsSwitch = selectCamera
             state.failsAdding = adding
         }
     }
@@ -61,8 +61,8 @@ final class ScriptedMediaControls: CallMediaControls {
         try record(.camera(isOn, call.id)) { $0.failsCamera }
     }
 
-    func switchCamera(to position: CameraPosition) async throws {
-        try record(.switchCamera(position)) { $0.failsSwitch }
+    func selectCamera(_ position: CameraPosition) async throws {
+        try record(.selectCamera(position)) { $0.failsSwitch }
     }
 
     func addParticipant(_ handle: CallHandle, to call: Call) async throws {
@@ -80,28 +80,110 @@ final class ScriptedMediaControls: CallMediaControls {
     }
 }
 
-/// Media controls with only the one requirement, for an app without video or group calls.
-struct RouteOnlyControls: CallMediaControls {
+/// A media service with only the one requirement, for an app without video or group calls.
+struct RouteOnlyService: CallMediaService {
     func selectAudioRoute(_ route: AudioRoute) async throws {}
 }
 
+/// A media service whose every request waits until the test lets it finish, as a camera takes a while to start on a
+/// device: for tests of what happens while an action waits.
+final class SuspendingMediaService: CallMediaService {
+    /// Something the screen asked, waiting to finish.
+    typealias Request = ScriptedMediaService.Request
+
+    private struct State {
+        var requests: [Request] = []
+        var waiting: [CheckedContinuation<Void, Never>] = []
+        var arrivals: [CheckedContinuation<Void, Never>] = []
+    }
+
+    private let state = Mutex(State())
+
+    /// What the screen asked, in order, finished or not.
+    var requests: [Request] {
+        state.withLock { $0.requests }
+    }
+
+    /// Waits until `count` requests have come in.
+    func waitForRequests(_ count: Int) async {
+        while true {
+            let arrived: Bool = state.withLock { $0.requests.count >= count }
+            if arrived { return }
+            await withCheckedContinuation { continuation in
+                let isThere = state.withLock { state in
+                    guard state.requests.count < count else { return true }
+                    state.arrivals.append(continuation)
+                    return false
+                }
+                if isThere {
+                    continuation.resume()
+                }
+            }
+        }
+    }
+
+    /// Lets every request that waits finish, successfully.
+    func finishAll() {
+        let waiting = state.withLock { state in
+            defer { state.waiting = [] }
+            return state.waiting
+        }
+        for continuation in waiting {
+            continuation.resume()
+        }
+    }
+
+    func selectAudioRoute(_ route: AudioRoute) async throws {
+        await hold(.route(route))
+    }
+
+    func setCameraOn(_ isOn: Bool, for call: Call) async throws {
+        await hold(.camera(isOn, call.id))
+    }
+
+    func selectCamera(_ position: CameraPosition) async throws {
+        await hold(.selectCamera(position))
+    }
+
+    func addParticipant(_ handle: CallHandle, to call: Call) async throws {
+        await hold(.addParticipant(handle, call.id))
+    }
+
+    private func hold(_ request: Request) async {
+        await withCheckedContinuation { continuation in
+            let arrivals = state.withLock { state in
+                state.requests.append(request)
+                state.waiting.append(continuation)
+                defer { state.arrivals = [] }
+                return state.arrivals
+            }
+            for arrival in arrivals {
+                arrival.resume()
+            }
+        }
+    }
+}
+
 /// A call center with no system screen and no media, a model over it, and the clock both run on.
+///
+/// Its control policy allows video, unlike the default, as most tests use the camera.
 @MainActor
 struct Harness {
     let clock: ManualClock
     let center: CallCenter
-    let media = ScriptedMediaControls()
+    let media = ScriptedMediaService()
     let model: CallScreenModel
 
     init(
         callWaiting: CallCenter.CallWaiting = .off,
-        controlPolicy: CallControlPolicy = CallControlPolicy(),
+        controlPolicy: CallControlPolicy = CallControlPolicy(allowsVideo: true),
         presentationPolicy: CallPresentationPolicy = CallPresentationPolicy(),
         qualityPolicy: ConnectionQualityPolicy = ConnectionQualityPolicy(),
         directory: some ParticipantDirectory = TestDirectory(),
         log: Log = .disabled,
+        service: (any CallMediaService)? = nil,
         startsModel: Bool = true
-    ) {
+    ) async {
         let clock = ManualClock()
         self.clock = clock
         center = CallCenter(
@@ -111,10 +193,11 @@ struct Harness {
             clock: clock,
             now: { clock.date }
         )
+        let chosenService: any CallMediaService = service ?? media
         model = CallScreenModel(
             center: center,
             directory: directory,
-            media: media,
+            service: chosenService,
             controlPolicy: controlPolicy,
             presentationPolicy: presentationPolicy,
             qualityPolicy: qualityPolicy,
@@ -123,7 +206,7 @@ struct Harness {
             log: log
         )
         if startsModel {
-            model.start()
+            await model.start()
         }
     }
 

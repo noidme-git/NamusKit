@@ -20,23 +20,34 @@ import NamusKitContacts
 public protocol ParticipantDirectory: Sendable {
     /// How to show the person whose calls carry `handle`; nil for someone the app doesn't know.
     ///
-    /// The models show someone unknown by the name their call carries, if it has one, or a phone number or email
-    /// address handle as it is; otherwise as "Unknown". They never show a generic handle, which only the app can read.
+    /// The models show someone unknown by a phone number or email address handle as it is, otherwise as "Unknown",
+    /// with ``ParticipantSummary/isKnown`` false, and the name their call carries, if any, apart as its
+    /// ``ParticipantSummary/claimedName``. They never show a generic handle, which only the app can read.
     func participant(for handle: CallHandle) -> ParticipantSummary?
 }
 
 extension ParticipantDirectory {
-    /// How the kit shows the person whose calls carry `handle`: as the directory knows them, else by the name their
-    /// call carries, cleaned as a contact's name is, else by a phone number or email address handle as it is, else as
-    /// "Unknown". A generic handle is never shown: only the app can read it.
-    func summary(of handle: CallHandle, displayName: String?) -> ParticipantSummary {
-        if let known = participant(for: handle) {
+    /// How the kit shows the person whose calls carry `handle`: as the directory knows them; else, not known, by a
+    /// phone number or email address handle as it is, else as "Unknown", with the name their call carried as its
+    /// claimed name. A generic handle is never shown: only the app can read it.
+    ///
+    /// - Parameters:
+    ///   - handle: Who the call is with.
+    ///   - claimedName: The name the call carried, which nobody checked; nil for none.
+    func summary(of handle: CallHandle, claimedName: String?) -> ParticipantSummary {
+        if var known = participant(for: handle) {
+            known.isKnown = true
+            known.claimedName = nil
             return known
         }
-        // A call's name, and a handle, are what the caller or whoever rang the call said: clean them as a profile's
+        // A handle, and a call's name, are what the caller or whoever rang the call said: clean them as a profile's
         // name, so they can't hide or reorder the text around them.
-        let shownHandle = handle.kind == .generic ? nil : handle.value
-        let name = Profile(name: displayName).name ?? Profile(name: shownHandle).name
-        return ParticipantSummary(name: name ?? Words.unknownName, colorSeed: handle.value)
+        let shownHandle = handle.kind == .generic ? nil : Profile(name: handle.value).name
+        return ParticipantSummary(
+            name: shownHandle ?? Words.unknownName,
+            colorSeed: handle.value,
+            isKnown: false,
+            claimedName: Profile(name: claimedName).name
+        )
     }
 }

@@ -1,55 +1,89 @@
 import Foundation
 import NamusKitCalls
+import NamusKitContacts
+import NamusKitWire
 
-/// The form a history takes in its file: JSON with a version, and every call's record.
+/// How a ``CallHistoryModel`` keeps its history in its file: a format version as a LEB128 varint, by NamusKitWire's
+/// `EnvelopeFormat`, then a JSON document of every call's record.
 ///
 /// ```json
-/// {"version":1,"records":[{"id":"…","handle":"…","handleKind":"generic","direction":"incoming","hasVideo":false,
-///  "startDate":1767225600,"endedDate":1767225660,"endReason":"unanswered"}]}
+/// {"records":[{"direction":"incoming","endReason":"unanswered","endedDate":1767225660,"handle":"…",
+///  "handleKind":"generic","hasVideo":false,"id":"…","startDate":1767225600}]}
 /// ```
 ///
-/// Dates are seconds since 1970. A file of another version, or one that doesn't read as a history, is refused rather
-/// than read in part, so nothing in it is lost by writing over it.
+/// Dates are seconds since 1970. Readers ignore JSON keys they don't know, so a later version can add fields older
+/// ones skip; a change older readers must not miss takes a new version, which they refuse rather than overwrite. A
+/// record that doesn't parse, or holds a word this version doesn't know, such as an end reason a newer NamusKitCalls
+/// added, is left out and counted, so one record can't make the whole history unreadable; the next save writes the
+/// file without it.
 enum CallHistoryArchive {
-    /// The version this kit writes and reads.
-    static let version = 1
+    /// The versions of the stored format.
+    enum Version: UInt8, Sendable {
+        /// The first.
+        case first = 1
+    }
 
-    /// The file's contents for `records`.
+    /// The envelope that labels the JSON with its version.
+    static let envelope = EnvelopeFormat<Version>()
+
+    /// What a file holds, as this version reads it.
+    struct Contents: Sendable, Equatable {
+        /// The records it could read, in the file's order.
+        var records: [CallRecord]
+        /// How many records it left out, as they didn't parse or held words this version doesn't know.
+        var skippedCount = 0
+    }
+
+    /// The file's bytes for `records`.
     static func encode(_ records: [CallRecord]) throws -> Data {
-        let file = File(version: version, records: records.map(Entry.init))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
         encoder.outputFormatting = [.sortedKeys]
-        return try encoder.encode(file)
+        let json = try encoder.encode(Document(records: records.map(Entry.init)))
+        return try envelope.encode(json, version: .first)
     }
 
-    /// The records in a file's contents.
+    /// What a file's bytes hold.
     ///
-    /// - Throws: ``CallHistoryError/unsupportedVersion`` for a file of another version, and
-    ///   ``CallHistoryError/malformedFile`` for one that isn't a history.
-    static func decode(_ data: Data) throws(CallHistoryError) -> [CallRecord] {
+    /// - Throws: ``CallHistoryError/unsupportedVersion`` if a newer version of the kit wrote it, and
+    ///   ``CallHistoryError/malformedStoredData`` if it isn't a history at all.
+    static func decode(_ data: Data) throws(CallHistoryError) -> Contents {
+        let contents: VersionedEnvelope<Version>
+        do {
+            contents = try envelope.decode(data)
+        } catch {
+            throw .malformedStoredData
+        }
+        guard case .known(.first, let json) = contents else { throw .unsupportedVersion }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        guard let header = try? decoder.decode(Header.self, from: data) else { throw .malformedFile }
-        guard header.version == version else { throw .unsupportedVersion }
-        guard let file = try? decoder.decode(File.self, from: data) else { throw .malformedFile }
-        var records: [CallRecord] = []
-        records.reserveCapacity(file.records.count)
-        for entry in file.records {
-            guard let record = entry.record else { throw .malformedFile }
-            records.append(record)
+        let document: StoredDocument
+        do {
+            document = try decoder.decode(StoredDocument.self, from: json)
+        } catch {
+            throw .malformedStoredData
         }
-        return records
+        let records = document.records.compactMap { $0.entry?.record }
+        return Contents(records: records, skippedCount: document.records.count - records.count)
     }
 
-    /// The part of a file every version keeps.
-    private struct Header: Decodable {
-        var version: Int
-    }
-
-    private struct File: Codable {
-        var version: Int
+    /// The JSON document, as this version writes it.
+    private struct Document: Encodable {
         var records: [Entry]
+    }
+
+    /// The JSON document, as this version reads it: each record on its own, so one that doesn't parse is left out.
+    private struct StoredDocument: Decodable {
+        var records: [StoredEntry]
+    }
+
+    /// One record as read: the entry, or nil when it doesn't parse.
+    private struct StoredEntry: Decodable {
+        var entry: Entry?
+
+        init(from decoder: any Decoder) throws {
+            entry = try? Entry(from: decoder)
+        }
     }
 
     /// One record, in the file's words.
@@ -57,7 +91,7 @@ enum CallHistoryArchive {
         var id: UUID
         var handle: String
         var handleKind: String
-        var displayName: String?
+        var claimedName: String?
         var direction: String
         var hasVideo: Bool
         var startDate: Date
@@ -69,7 +103,7 @@ enum CallHistoryArchive {
             id = record.id
             handle = record.handle.value
             handleKind = Self.name(of: record.handle.kind)
-            displayName = record.displayName
+            claimedName = record.claimedName
             direction = record.direction == .incoming ? "incoming" : "outgoing"
             hasVideo = record.hasVideo
             startDate = record.startDate
@@ -78,7 +112,8 @@ enum CallHistoryArchive {
             endReason = record.endReason.archiveName
         }
 
-        /// The record, or nil when a word in the entry isn't one the kit writes.
+        /// The record, or nil when a word in the entry isn't one this version writes. A claimed name is cleaned again,
+        /// as the file may come from anywhere.
         var record: CallRecord? {
             guard let kind = Self.kind(named: handleKind),
                   let reason = CallEndReason.allCases.first(where: { $0.archiveName == endReason }) else {
@@ -93,7 +128,7 @@ enum CallHistoryArchive {
             return CallRecord(
                 id: id,
                 handle: CallHandle(handle, kind: kind),
-                displayName: displayName,
+                claimedName: Profile(name: claimedName).name,
                 direction: direction,
                 hasVideo: hasVideo,
                 startDate: startDate,
