@@ -83,7 +83,7 @@ struct DownloadPolicyTests {
     @Test("Each reason has a name of its own for logs")
     func reasonNames() {
         let reasons: [DownloadPolicy.Reason] = [
-            .onDevice, .concealed, .ruleIsNever, .constrainedNetwork, .meteredNetwork, .overSizeLimit, .unknownSize,
+            .onDevice, .concealed, .ruleIsNever, .constrainedNetwork, .meteredNetwork, .overSizeLimit, .unknownSize
         ]
         #expect(Set(reasons.map(\.logName)).count == reasons.count)
     }

@@ -7,7 +7,7 @@ struct NetworkCostTests {
         (false, false, NetworkCost.unmetered),
         (true, false, .metered),
         (false, true, .constrained),
-        (true, true, .constrained),
+        (true, true, .constrained)
     ])
     func cost(isExpensive: Bool, isConstrained: Bool, expected: NetworkCost) {
         #expect(NetworkCost(isExpensive: isExpensive, isConstrained: isConstrained) == expected)

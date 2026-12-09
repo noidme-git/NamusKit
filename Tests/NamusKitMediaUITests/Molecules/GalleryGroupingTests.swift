@@ -32,7 +32,7 @@ struct GalleryGroupingTests {
         #expect(sections.map(\.heading) == [
             .formatted(at(151 * day), style().month(.wide)),
             .formatted(at(120 * day), style().month(.wide)),
-            .formatted(testStartDate, style().month(.wide)),
+            .formatted(testStartDate, style().month(.wide))
         ])
     }
 
@@ -50,13 +50,14 @@ struct GalleryGroupingTests {
 
     @Test("Items from the same moment keep the order they came in, whichever way the sections go")
     func ties() {
-        let a = makeItem("a", date: at(100))
-        let b = makeItem("b", date: at(100))
-        let c = makeItem("c", date: at(100))
+        let first = makeItem("a", date: at(100))
+        let second = makeItem("b", date: at(100))
+        let third = makeItem("c", date: at(100))
 
         for order in [SortOrder.forward, .reverse] {
-            let sections = GalleryGrouping(by: .day, order: order, calendar: utc).sections(of: [b, c, a], now: now)
-            #expect(sections.map(\.items) == [[b, c, a]])
+            let grouping = GalleryGrouping(by: .day, order: order, calendar: utc)
+            let sections = grouping.sections(of: [second, third, first], now: now)
+            #expect(sections.map(\.items) == [[second, third, first]])
         }
     }
 
@@ -74,7 +75,7 @@ struct GalleryGroupingTests {
             .today,
             .yesterday,
             .formatted(at(100 * day), style().weekday(.wide).day().month(.wide)),
-            .formatted(at(-day), style().day().month(.wide).year()),
+            .formatted(at(-day), style().day().month(.wide).year())
         ])
     }
 
@@ -97,7 +98,7 @@ struct GalleryGroupingTests {
         #expect(sections.map(\.items) == [[thisYear], [lastYear]])
         #expect(sections.map(\.heading) == [
             .formatted(testStartDate, style().year()),
-            .formatted(at(-365 * day), style().year()),
+            .formatted(at(-365 * day), style().year())
         ])
     }
 
@@ -125,7 +126,7 @@ struct GalleryGroupingTests {
         #expect(sections.map(\.items) == [[tomorrow], [today]])
         #expect(sections.map(\.heading) == [
             .formatted(at(166 * day), style().weekday(.wide).day().month(.wide)),
-            .today,
+            .today
         ])
     }
 

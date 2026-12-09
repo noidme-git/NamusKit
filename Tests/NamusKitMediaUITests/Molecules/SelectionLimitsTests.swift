@@ -50,7 +50,7 @@ struct SelectionLimitsTests {
     func refusalNames() {
         let refusals: [SelectionRefusal] = [
             .limitReached(maximumCount: 1), .unsupportedKind, .tooLarge(maximumByteCount: 1),
-            .tooLong(maximumDuration: .seconds(1)), .concealed,
+            .tooLong(maximumDuration: .seconds(1)), .concealed
         ]
         #expect(Set(refusals.map(\.logName)).count == refusals.count)
     }

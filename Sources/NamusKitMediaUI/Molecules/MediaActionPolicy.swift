@@ -50,17 +50,29 @@ struct MediaActionPolicy: Sendable, Hashable {
         guard !running.contains(.delete) else { return .running }
         switch action {
         case .download:
-            if item.isConcealed { return .concealed }
-            if item.isOnDevice { return .onDevice }
-            if download?.isRunning == true { return .running }
+            return downloadRefusal(for: item, download: download)
         case .save, .share:
-            if item.isConcealed { return .concealed }
-            if item.isProtected { return .protected }
-            if !item.isOnDevice { return .notOnDevice }
-            if running.contains(action) { return .running }
+            return exportRefusal(of: action, for: item, running: running)
         case .delete:
-            break
+            return nil
         }
+    }
+
+    /// Why `item` can't download now: it's concealed, on the device already, or downloading.
+    private func downloadRefusal(for item: MediaItem, download: DownloadRecord?) -> Refusal? {
+        if item.isConcealed { return .concealed }
+        if item.isOnDevice { return .onDevice }
+        if download?.isRunning == true { return .running }
+        return nil
+    }
+
+    /// Why `item`'s file can't leave the app now, saved or shared: it's concealed or protected, isn't on the device,
+    /// or `action` is under way on it.
+    private func exportRefusal(of action: MediaAction, for item: MediaItem, running: Set<MediaAction>) -> Refusal? {
+        if item.isConcealed { return .concealed }
+        if item.isProtected { return .protected }
+        if !item.isOnDevice { return .notOnDevice }
+        if running.contains(action) { return .running }
         return nil
     }
 }

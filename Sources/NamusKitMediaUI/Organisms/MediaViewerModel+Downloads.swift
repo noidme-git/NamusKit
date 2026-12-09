@@ -58,7 +58,7 @@ extension MediaViewerModel {
         case .download:
             let kind = item.kind
             let cost = network.logName
-            log.debug("The policy downloads \(public: kind) item \(redacted: item.id) on a network that's \(public: cost)")
+            log.debug("The policy downloads \(public: kind) item \(redacted: item.id): the network is \(public: cost)")
             log.info("Downloading item \(redacted: item.id) by itself")
             startDownload(of: item, isAutomatic: true)
         case .wait(let reason):
@@ -112,10 +112,13 @@ extension MediaViewerModel {
     }
 
     /// Shows how far download `run` of `id` has got: kept inside 0 to 1, a number, and in steps of a percent or more.
+    /// The log hears when it starts arriving and as it passes each quarter, not of every step.
     func downloadProgressed(_ id: MediaItem.ID, run: Int, to fraction: Double) {
         guard var record = downloads[id], record.run == run, record.isRunning, fraction.isFinite else { return }
         let fraction = min(max(fraction, 0), 1)
-        if case .transferring(let shown) = record.phase {
+        var shown = 0.0
+        if case .transferring(let progress) = record.phase {
+            shown = progress
             let isStep = abs(fraction - shown) >= Self.progressStep || (fraction == 1 && shown != 1)
             guard isStep else { return }
         } else {
@@ -123,6 +126,15 @@ extension MediaViewerModel {
         }
         record.phase = .transferring(progress: fraction)
         downloads[id] = record
+        let quarter = Self.quarter(of: fraction)
+        if quarter > Self.quarter(of: shown) {
+            log.debug("Item \(redacted: id) is \(quarter * 25)% downloaded")
+        }
+    }
+
+    /// How many whole quarters of a download `fraction` is: 0 to 4.
+    private static func quarter(of fraction: Double) -> Int {
+        Int((fraction * 4).rounded(.down))
     }
 
     /// Ends download `run` of `id`: its file is on the device, it was cancelled, or it failed. The end of a download

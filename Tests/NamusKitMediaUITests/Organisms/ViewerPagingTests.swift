@@ -4,28 +4,28 @@ import Testing
 @MainActor
 @Suite("Paging through a viewer", .timeLimit(.minutes(1)))
 struct ViewerPagingTests {
-    let a = makeItem("a")
-    let b = makeItem("b")
-    let c = makeItem("c")
+    let first = makeItem("a")
+    let second = makeItem("b")
+    let third = makeItem("c")
 
     @Test("It opens on the item asked for")
     func opens() {
-        let viewer = ViewerHarness(items: [a, b, c], showing: b.id).model
-        #expect(viewer.currentID == b.id)
+        let viewer = ViewerHarness(items: [first, second, third], showing: second.id).model
+        #expect(viewer.currentID == second.id)
         #expect(viewer.currentIndex == 1)
-        #expect(viewer.currentItem == b)
-        #expect(viewer.items == [a, b, c])
+        #expect(viewer.currentItem == second)
+        #expect(viewer.items == [first, second, third])
     }
 
     @Test("An item that isn't among the pages, or none, opens the first page")
     func opensFirst() {
-        #expect(ViewerHarness(items: [a, b], showing: "zebra-gone").model.currentID == a.id)
-        #expect(ViewerHarness(items: [a, b], showing: nil).model.currentID == a.id)
+        #expect(ViewerHarness(items: [first, second], showing: "zebra-gone").model.currentID == first.id)
+        #expect(ViewerHarness(items: [first, second], showing: nil).model.currentID == first.id)
     }
 
     @Test("A viewer of no items shows no page and allows nothing")
     func empty() {
-        let viewer = ViewerHarness(items: [], showing: a.id).model
+        let viewer = ViewerHarness(items: [], showing: first.id).model
         #expect(viewer.currentID == nil)
         #expect(viewer.currentIndex == nil)
         #expect(viewer.currentItem == nil)
@@ -40,42 +40,42 @@ struct ViewerPagingTests {
 
     @Test("An item that repeats another's identifier is left out, the first kept")
     func duplicates() {
-        var copy = b
+        var copy = second
         copy.isOnDevice = true
-        let viewer = ViewerHarness(items: [a, b, copy, c, a], showing: c.id).model
-        #expect(viewer.items == [a, b, c])
+        let viewer = ViewerHarness(items: [first, second, copy, third, first], showing: third.id).model
+        #expect(viewer.items == [first, second, third])
         #expect(viewer.currentIndex == 2)
     }
 
     @Test("Setting the page to an item among them shows it; to anything else changes nothing")
     func setCurrent() {
-        let viewer = ViewerHarness(items: [a, b, c]).model
-        viewer.currentID = c.id
+        let viewer = ViewerHarness(items: [first, second, third]).model
+        viewer.currentID = third.id
         #expect(viewer.currentIndex == 2)
         viewer.currentID = "zebra-gone"
-        #expect(viewer.currentID == c.id)
+        #expect(viewer.currentID == third.id)
         viewer.currentID = nil
-        #expect(viewer.currentID == c.id)
+        #expect(viewer.currentID == third.id)
     }
 
     @Test("Next and previous step one page, and stop at the ends")
     func nextAndPrevious() {
-        let viewer = ViewerHarness(items: [a, b, c], showing: b.id).model
+        let viewer = ViewerHarness(items: [first, second, third], showing: second.id).model
         viewer.showNext()
-        #expect(viewer.currentID == c.id)
+        #expect(viewer.currentID == third.id)
         viewer.showNext()
-        #expect(viewer.currentID == c.id)
+        #expect(viewer.currentID == third.id)
         viewer.showPrevious()
         viewer.showPrevious()
-        #expect(viewer.currentID == a.id)
+        #expect(viewer.currentID == first.id)
         viewer.showPrevious()
-        #expect(viewer.currentID == a.id)
+        #expect(viewer.currentID == first.id)
     }
 
     @Test("The state of an item that isn't among the pages is not started, with no size")
     func unknownItemState() {
-        let viewer = ViewerHarness(items: [a]).model
+        let viewer = ViewerHarness(items: [first]).model
         #expect(viewer.transferState(of: "zebra-gone") == .notStarted(byteCount: nil))
-        #expect(viewer.transferState(of: a.id) == .notStarted(byteCount: 1_000))
+        #expect(viewer.transferState(of: first.id) == .notStarted(byteCount: 1_000))
     }
 }

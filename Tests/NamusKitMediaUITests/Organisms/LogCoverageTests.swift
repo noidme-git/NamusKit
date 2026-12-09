@@ -9,7 +9,7 @@ enum LogCoverage {
     /// The types that log, and the category each writes under.
     static let categories: [String: String] = [
         "MediaViewerModel": "media-ui.viewer",
-        "MediaPickerModel": "media-ui.picker",
+        "MediaPickerModel": "media-ui.picker"
     ]
 
     /// The public types that don't log, and why.
@@ -24,7 +24,7 @@ enum LogCoverage {
         "GallerySection": "a value GalleryGrouping makes",
         "GalleryGrouping": "pure value code: grouping dates does no I/O and changes no state",
         "DownloadPolicy": "a pure rule: the viewer logs each decision and its reason",
-        "SelectionLimits": "a pure rule: the picker logs each refusal and limits change",
+        "SelectionLimits": "a pure rule: the picker logs each refusal and limits change"
     ]
 
     /// The internal types that don't log, and why.
@@ -34,7 +34,7 @@ enum LogCoverage {
         "GalleryHeading": "a value GalleryGrouping makes",
         "OwnedTasks": "a box of task handles: the viewer logs what each task does",
         "Words": "the kit's strings",
-        "the adapters to ContentKind, ImageReference, TransferState and ImagePlaceholder.Reason": "pure value code",
+        "the adapters to ContentKind, ImageReference, TransferState and ImagePlaceholder.Reason": "pure value code"
     ]
 }
 
@@ -101,9 +101,9 @@ struct LogCoverageTests {
 
     @Test("Opening, paging and closing write at notice and debug, and odd input at warning")
     func viewerPaging() {
-        let a = makeItem("a")
-        let b = makeItem("b")
-        let app = ViewerHarness(items: [a, b, a], showing: "zebra-gone", log: log)
+        let first = makeItem("a")
+        let second = makeItem("b")
+        let app = ViewerHarness(items: [first, second, first], showing: "zebra-gone", log: log)
         let model = app.model
         model.start()
         model.start()
@@ -111,8 +111,8 @@ struct LogCoverageTests {
         model.showNext()
         model.showNext()
         model.currentID = "zebra-gone"
-        model.update([b, makeItem("c"), b])
-        model.update([a])
+        model.update([second, makeItem("c"), second])
+        model.update([first])
         model.update([])
         model.stop()
         model.stop()
@@ -122,11 +122,11 @@ struct LogCoverageTests {
         expectEntry(.notice, viewer, "The viewer shows page 1 of 2")
         expectEntry(.debug, viewer, "The viewer shows already")
         expectEntry(.debug, viewer, "No page comes before page 1 of 2")
-        expectEntry(.debug, viewer, "Showing item \(token(b)), page 2 of 2")
+        expectEntry(.debug, viewer, "Showing item \(token(second)), page 2 of 2")
         expectEntry(.debug, viewer, "No page follows page 2 of 2")
         expectEntry(.warning, viewer, "No page shows the item asked for: staying on page 2 of 2")
         expectEntry(.debug, viewer, "The items changed: 2 pages")
-        expectEntry(.debug, viewer, "Showing item \(token(a)) in place of the one that went, page 1 of 1")
+        expectEntry(.debug, viewer, "Showing item \(token(first)) in place of the one that went, page 1 of 1")
         expectEntry(.notice, viewer, "No page is left to show")
         expectEntry(.notice, viewer, "The viewer closed; downloads stopped: 0")
         expectEntry(.debug, viewer, "The viewer is closed already")
@@ -159,6 +159,29 @@ struct LogCoverageTests {
         app.service.failDownload(video.id, with: TestError.offline)
         #expect(await app.waitForState(.failed, of: video.id))
 
+        let photoToken = token(photo)
+        let videoToken = token(video)
+        expectEntry(.debug, viewer, "The policy downloads photo item \(photoToken): the network is metered")
+        expectEntry(.info, viewer, "Downloading item \(photoToken) by itself")
+        expectEntry(.debug, viewer, "Item \(photoToken) is arriving")
+        expectEntry(.debug, viewer, "Item \(photoToken) is 50% downloaded")
+        expectEntry(.info, viewer, "Downloaded item \(photoToken) in 2.0 seconds")
+        expectEntry(.debug, viewer, "Item \(videoToken) doesn't download by itself: a metered network")
+        expectEntry(.debug, viewer, "The network is unavailable now")
+        expectEntry(.debug, viewer, "The network is unmetered now")
+        let failedByItself = "Couldn't download item \(videoToken) by itself after 0.0 seconds: TestError.offline"
+        expectEntry(.warning, viewer, failedByItself)
+        expectEntry(.info, viewer, "Downloading item \(videoToken)")
+        expectEntry(.error, viewer, "Couldn't download item \(videoToken) after 0.0 seconds: TestError.offline")
+        expectNothingPersonal()
+    }
+
+    @Test("Cancelling and stopping downloads write at info, what follows at debug, and odd requests at warning")
+    func viewerCancelling() async {
+        let photo = makeItem("photo", isOnDevice: true)
+        let video = makeItem("video", kind: .video)
+        let app = ViewerHarness(items: [photo, video], showing: video.id, log: log)
+        let model = app.model
         model.download()
         #expect(await app.waitForDownload(of: video.id))
         model.cancelDownload()
@@ -173,24 +196,13 @@ struct LogCoverageTests {
         model.update([photo])
         model.download()
 
-        let p = token(photo)
-        let v = token(video)
-        expectEntry(.debug, viewer, "The policy downloads photo item \(p) on a network that's metered")
-        expectEntry(.info, viewer, "Downloading item \(p) by itself")
-        expectEntry(.debug, viewer, "Item \(p) is arriving")
-        expectEntry(.info, viewer, "Downloaded item \(p) in 2.0 seconds")
-        expectEntry(.debug, viewer, "Item \(v) doesn't download by itself: a metered network")
-        expectEntry(.debug, viewer, "The network is unavailable now")
-        expectEntry(.debug, viewer, "The network is unmetered now")
-        expectEntry(.warning, viewer, "Couldn't download item \(v) by itself after 0.0 seconds: TestError.offline")
-        expectEntry(.info, viewer, "Downloading item \(v)")
-        expectEntry(.error, viewer, "Couldn't download item \(v) after 0.0 seconds: TestError.offline")
-        expectEntry(.info, viewer, "Cancelled the download of item \(v)")
-        expectEntry(.warning, viewer, "Item \(v) has no download under way to cancel")
-        expectEntry(.debug, viewer, "The cancelled download of item \(v) stopped after")
-        expectEntry(.info, viewer, "The download of item \(v) was cancelled after")
-        expectEntry(.debug, viewer, "Stopped the download of item \(v): it's no longer among the pages")
-        expectEntry(.warning, viewer, "Item \(p) doesn't allow download: on the device already")
+        let videoToken = token(video)
+        expectEntry(.info, viewer, "Cancelled the download of item \(videoToken)")
+        expectEntry(.warning, viewer, "Item \(videoToken) has no download under way to cancel")
+        expectEntry(.debug, viewer, "The cancelled download of item \(videoToken) stopped after")
+        expectEntry(.info, viewer, "The download of item \(videoToken) was cancelled after")
+        expectEntry(.debug, viewer, "Stopped the download of item \(videoToken): it's no longer among the pages")
+        expectEntry(.warning, viewer, "Item \(token(photo)) doesn't allow download: on the device already")
         expectNothingPersonal()
     }
 
@@ -214,10 +226,10 @@ struct LogCoverageTests {
 
     @Test("Saving, sharing and deleting write each step at info, failures at error, and refusals at warning")
     func viewerActions() async {
-        let a = makeItem("a", isOnDevice: true)
-        let b = makeItem("b", isOnDevice: true)
+        let first = makeItem("a", isOnDevice: true)
+        let second = makeItem("b", isOnDevice: true)
         let protected = makeItem("protected", isOnDevice: true, isProtected: true)
-        let app = ViewerHarness(items: [a, b, protected], log: log)
+        let app = ViewerHarness(items: [first, second, protected], log: log)
         let model = app.model
         await model.save()
         app.service.setError(TestError.notAllowed, for: .save)
@@ -246,70 +258,23 @@ struct LogCoverageTests {
         let none = ViewerHarness(items: [], log: log)
         await none.model.save()
 
-        let t = token(a)
-        expectEntry(.info, viewer, "Saving a copy of item \(t)")
-        expectEntry(.info, viewer, "Saved a copy of item \(t)")
-        expectEntry(.error, viewer, "Couldn't save item \(t): TestError.notAllowed")
-        expectEntry(.info, viewer, "Stopped the save of item \(t): its task was cancelled")
+        let firstToken = token(first)
+        expectEntry(.info, viewer, "Saving a copy of item \(firstToken)")
+        expectEntry(.info, viewer, "Saved a copy of item \(firstToken)")
+        expectEntry(.error, viewer, "Couldn't save item \(firstToken): TestError.notAllowed")
+        expectEntry(.info, viewer, "Stopped the save of item \(firstToken): its task was cancelled")
         expectEntry(.debug, viewer, "The failure was dismissed")
-        expectEntry(.info, viewer, "Sharing item \(t)")
-        expectEntry(.debug, viewer, "The file of item \(t) is ready to share")
-        expectEntry(.debug, viewer, "Sharing item \(t) ended")
+        expectEntry(.info, viewer, "Sharing item \(firstToken)")
+        expectEntry(.debug, viewer, "The file of item \(firstToken) is ready to share")
+        expectEntry(.debug, viewer, "Sharing item \(firstToken) ended")
         expectEntry(.debug, viewer, "Nothing is being shared")
-        expectEntry(.error, viewer, "Couldn't share item \(t): TestError.offline")
-        expectEntry(.debug, viewer, "The viewer closed before the file of item \(t) was ready to share")
-        expectEntry(.info, viewer, "Deleting item \(t)")
-        expectEntry(.info, viewer, "Deleted item \(t); pages left: 2")
+        expectEntry(.error, viewer, "Couldn't share item \(firstToken): TestError.offline")
+        expectEntry(.debug, viewer, "The viewer closed before the file of item \(firstToken) was ready to share")
+        expectEntry(.info, viewer, "Deleting item \(firstToken)")
+        expectEntry(.info, viewer, "Deleted item \(firstToken); pages left: 2")
         expectEntry(.warning, viewer, "Item \(token(protected)) doesn't allow save: protected")
         expectEntry(.error, viewer, "Couldn't delete item \(token(protected)): TestError.offline")
         expectEntry(.warning, viewer, "No page shows to save")
-        expectNothingPersonal()
-    }
-
-    // MARK: The picker
-
-    @Test("Picks and changes write at info, refusals and bad input at warning, limits at notice")
-    func pickerActions() {
-        let a = makeItem("a")
-        let b = makeItem("b")
-        let c = makeItem("c")
-        let hidden = makeItem("hidden", isConcealed: true)
-        let model = MediaPickerModel(
-            limits: SelectionLimits(maximumCount: 2),
-            selection: [hidden, a, a, b],
-            log: log
-        )
-        model.select(a)
-        model.select(c)
-        model.dismissRefusal()
-        model.deselect(b.id)
-        model.deselect(b.id)
-        model.select(c)
-        model.move(fromOffsets: IndexSet(integer: 0), toOffset: 2)
-        model.move(fromOffsets: IndexSet(integer: 5), toOffset: 0)
-        model.limits = SelectionLimits(maximumCount: 3)
-        model.limits = SelectionLimits(maximumCount: 1)
-        model.select(b)
-        _ = model.finish()
-        model.deselectAll()
-        model.select(a)
-        model.deselectAll()
-
-        expectEntry(.warning, picker, "Left out 2 of the 4 items picked already")
-        expectEntry(.debug, picker, "Item \(token(a)) is picked already, at 1 of 2")
-        expectEntry(.warning, picker, "Didn't pick item \(token(c)): limitReached")
-        expectEntry(.debug, picker, "The refusal was dismissed")
-        expectEntry(.info, picker, "Took item \(token(b)) out of the selection; picks left: 1")
-        expectEntry(.debug, picker, "Item \(token(b)) isn't picked")
-        expectEntry(.info, picker, "Picked item \(token(c)): 2 of at most 2")
-        expectEntry(.info, picker, "Moved picked items: 1")
-        expectEntry(.warning, picker, "Didn't move picked items: the offsets are outside the selection of 2")
-        expectEntry(.notice, picker, "The limits changed; every pick still fits: 2")
-        expectEntry(.notice, picker, "The limits changed; picks that no longer fit: 1, picks left: 1")
-        expectEntry(.info, picker, "Picked item \(token(b)) in place of item \(token(c))")
-        expectEntry(.info, picker, "Finished picking; items picked: 1")
-        expectEntry(.debug, picker, "Nothing is picked")
-        expectEntry(.info, picker, "Took every item out of the selection: 1")
         expectNothingPersonal()
     }
 

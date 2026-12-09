@@ -86,7 +86,7 @@ struct MediaActionPolicyTests {
     @Test("Each refusal has a name of its own for logs")
     func names() {
         let refusals: [MediaActionPolicy.Refusal] = [
-            .turnedOff, .concealed, .protected, .notOnDevice, .onDevice, .running,
+            .turnedOff, .concealed, .protected, .notOnDevice, .onDevice, .running
         ]
         #expect(Set(refusals.map(\.logName)).count == refusals.count)
         #expect(Set(MediaAction.allCases.map(\.logName)).count == MediaAction.allCases.count)
