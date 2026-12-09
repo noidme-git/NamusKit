@@ -208,3 +208,14 @@ private extension Character {
             || (scalars.count > 1 && scalars.contains { $0.properties.isEmoji })
     }
 }
+
+#Preview("Avatar") {
+    ThemesPreview {
+        Avatar("Ada Lovelace", size: .small)
+        Avatar("Ada Lovelace")
+        Avatar("Grace Hopper", colorSeed: "person-2", size: .large)
+        Avatar("Design team", systemImage: "person.3.fill")
+        Avatar("", size: .small)
+        Avatar("Ada Lovelace", size: .custom(diameter: 64))
+    }
+}

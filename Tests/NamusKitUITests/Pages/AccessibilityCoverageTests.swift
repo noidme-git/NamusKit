@@ -149,14 +149,14 @@ struct AccessibilityCoverageTests {
             .element(Badge(discount: Decimal(string: "0.5")).accessibility)
         case .chip, .chipWithTone, .chipWithCount:
             .element(ChipLook(isSelected: false).titleAccessibility)
-        case .chipSelected:
+        case .chipSelected, .chipWithTokens:
             .element(ChipLook(isSelected: true).titleAccessibility)
         case .chipToggle:
             .control(name: ChipToggle.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
         case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
             .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
-             .iconButtonFloatingDisabled, .iconButtonOverMedia:
+             .iconButtonFloatingDisabled, .iconButtonOverMedia, .iconButtonWithTokens:
             .control(name: iconButton.accessibility, target: ButtonChromeLook.labelAccessibility)
         case .listRow, .listRowPlain:
             .element(ListRow<EmptyView, EmptyView>.accessibility)

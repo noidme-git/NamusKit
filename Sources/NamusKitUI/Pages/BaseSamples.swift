@@ -15,6 +15,7 @@ enum BaseSample: String, CaseIterable {
     case chipWithTone
     case chipWithCount
     case chipToggle
+    case chipWithTokens
     case primaryButton
     case destructivePrimaryButton
     case secondaryButton
@@ -26,6 +27,7 @@ enum BaseSample: String, CaseIterable {
     case iconButtonFloating
     case iconButtonFloatingDisabled
     case iconButtonOverMedia
+    case iconButtonWithTokens
     case listRow
     case listRowPlain
     case banner
@@ -99,6 +101,10 @@ struct BaseSampleView: View {
         case .chipToggle:
             Toggle(isOn: .constant(true)) { Text(verbatim: Self.unread) }
                 .toggleStyle(.chip)
+        case .chipWithTokens:
+            // One part of an app draws its chips its own way, over the theme's look.
+            Chip(Self.design, systemImage: "paintbrush", isSelected: true)
+                .componentTokens(\.chip, ChipTokens(shape: .roundedRectangle, selectedTone: .success))
         case .primaryButton:
             Button { } label: { Text(verbatim: "Continue") }
                 .buttonStyle(.primary)
@@ -131,6 +137,9 @@ struct BaseSampleView: View {
             MediaBackdrop {
                 IconButton(Self.delete, systemImage: "trash", style: .floating(over: .media), role: .destructive) { }
             }
+        case .iconButtonWithTokens:
+            IconButton(Self.add, systemImage: "plus", style: .secondary) { }
+                .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }, shape: .roundedRectangle))
         case .listRow:
             ListRow(Text(verbatim: Self.name), subtitle: Text(verbatim: "Online")) {
                 Avatar(Self.name)

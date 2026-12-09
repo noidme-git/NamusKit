@@ -261,3 +261,18 @@ private struct SurfaceModifier<Outline: InsettableShape>: ViewModifier {
             .background(Color.black.opacity(look.dimming), in: shape)
     }
 }
+
+#Preview("Surface") {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            ForEach(SurfaceRole.allCases, id: \.self) { role in
+                Text(verbatim: "\(role)")
+                    .padding()
+                    .surface(role)
+            }
+            Text(verbatim: "selected")
+                .padding()
+                .surface(.chip, isSelected: true)
+        }
+    }
+}

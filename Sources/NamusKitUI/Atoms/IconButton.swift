@@ -287,3 +287,26 @@ private struct IconButtonChrome: View {
         }
     }
 }
+
+#Preview("Icon button") {
+    ThemesPreview {
+        IconButton(String("Share"), systemImage: "square.and.arrow.up") {}
+        IconButton(String("Add"), systemImage: "plus", style: .primary) {}
+        IconButton(String("Delete"), systemImage: "trash", style: .secondary, role: .destructive) {}
+        IconButton(String("Favourite"), systemImage: "star.fill", style: .borderless(.warning)) {}
+        IconButton(String("Close"), systemImage: "xmark", style: .floating) {}
+        IconButton(String("Close"), systemImage: "xmark", style: .floating(tint: .accent)) {}
+            .disabled(true)
+    }
+}
+
+#Preview("Icon button sizes") {
+    ThemesPreview {
+        ForEach(ControlSize.allCases, id: \.self) { size in
+            IconButton(String("Add"), systemImage: "plus", style: .secondary) {}
+                .controlSize(size)
+        }
+        IconButton(String("Add"), systemImage: "plus", style: .secondary) {}
+            .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }, shape: .roundedRectangle))
+    }
+}

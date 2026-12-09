@@ -174,3 +174,28 @@ extension ButtonStyle where Self == FloatingButtonStyle {
         FloatingButtonStyle(over: backdrop, tint: tint)
     }
 }
+
+#Preview("Button styles") {
+    ThemesPreview {
+        VStack(alignment: .leading) {
+            Button(String("Continue")) {}
+                .buttonStyle(.primary)
+            Button(String("Delete"), role: .destructive) {}
+                .buttonStyle(.primary)
+            Button(String("Continue")) {}
+                .buttonStyle(.primary)
+                .disabled(true)
+        }
+        VStack(alignment: .leading) {
+            Button(String("Later")) {}
+                .buttonStyle(.secondary)
+            Button(String("Leave"), role: .destructive) {}
+                .buttonStyle(.secondary)
+            Button(String("Done")) {}
+                .buttonStyle(.floating(tint: .accent))
+            Button(String("Done")) {}
+                .buttonStyle(.floating)
+                .disabled(true)
+        }
+    }
+}

@@ -134,3 +134,19 @@ struct FieldEvents {
         }
     }
 }
+
+#Preview("Field surface") {
+    ThemesPreview {
+        VStack {
+            TextField(text: .constant("")) { Text(verbatim: "Email") }
+                .fieldSurface()
+            TextField(text: .constant("ada@example.com")) { Text(verbatim: "Email") }
+                .fieldSurface(isFocused: true)
+            TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
+                .fieldSurface(isInvalid: true)
+            TextField(text: .constant("ada@")) { Text(verbatim: "Email") }
+                .fieldSurface(isInvalid: true)
+                .forcingAccessibility(.differentiatesWithoutColor)
+        }
+    }
+}

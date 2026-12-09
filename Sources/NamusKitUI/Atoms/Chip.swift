@@ -346,3 +346,30 @@ private struct ChipChrome<Title: View, Accessory: View>: View {
         .surface(look.request, in: metrics.shape)
     }
 }
+
+#Preview("Chip") {
+    ThemesPreview {
+        Chip(String("Design"), systemImage: "paintbrush")
+        Chip(String("Design"), systemImage: "paintbrush", isSelected: true)
+        Chip(String("Hiking"), tone: .accent)
+        Chip(String("Hiking"), tone: .success)
+            .forcingAccessibility(.differentiatesWithoutColor)
+        Chip(String("👍"), tone: .accent) {
+            CountText(12)
+        }
+        Toggle(isOn: .constant(true)) { Text(verbatim: "Unread") }
+            .toggleStyle(.chip)
+        Toggle(isOn: .constant(false)) { Text(verbatim: "Unread") }
+            .toggleStyle(.chip)
+    }
+}
+
+#Preview("Chip with tokens") {
+    ThemesPreview {
+        Chip(String("Design"), systemImage: "paintbrush")
+        Chip(String("Design"), isSelected: true)
+            .componentTokens(\.chip, ChipTokens(shape: .roundedRectangle, selectedTone: .success))
+        Chip(String("Design"))
+            .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 2, horizontal: 8)))
+    }
+}
