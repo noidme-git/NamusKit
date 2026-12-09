@@ -28,7 +28,9 @@ struct ListRowAccessibilityTests {
     }
 
     /// The leading content was read first, so a row with a named state icon read "Muted, Family".
-    @Test("A row reads its title before what its leading content says: its name first, then a state")
+    /// It checks the sort priority the row applies; the combined label VoiceOver reads can't be read off screen on the
+    /// Mac, where SwiftUI builds no accessibility tree for a hosted view.
+    @Test("A row asks VoiceOver for its title before its leading content: a lower sort priority on the leading content")
     func titleFirst() {
         let leading = ListRow<EmptyView, EmptyView>.leadingAccessibility
         #expect(leading.sortPriority < ViewAccessibility().sortPriority)
