@@ -13,7 +13,9 @@ struct StringCatalogTests {
         "Less than a minute", "In stock", "Only %lld left", "Out of stock", "Not available here",
         // Marks and placeholders.
         "Identity verified", "Photo verified", "Phone verified", "Email verified", "Verified purchase",
-        "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden"
+        "Verified seller", "Shows what was checked", "Loading", "Couldn't load", "Hidden",
+        // Timestamps that name days.
+        "Today", "Yesterday", "last seen today at %@", "last seen yesterday at %@", "last seen %@ at %@", "last seen %@"
     ]
 
     let catalog: StringCatalog

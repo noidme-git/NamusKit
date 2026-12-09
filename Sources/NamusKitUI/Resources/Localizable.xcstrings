@@ -726,6 +726,35 @@
         }
       }
     },
+    "Today" : {
+      "comment" : "A day notice in a conversation, or a list row's date, for something from today.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आज"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இன்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈరోజు"
+          }
+        }
+      }
+    },
     "Verified purchase" : {
       "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
       "localizations" : {
@@ -780,6 +809,151 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధృవీకరించబడిన విక్రేత"
+          }
+        }
+      }
+    },
+    "Yesterday" : {
+      "comment" : "A day notice in a conversation, or a list row's date, for something from yesterday.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நேற்று"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "నిన్న"
+          }
+        }
+      }
+    },
+    "last seen %@" : {
+      "comment" : "A line under a person's name: when they were last around, more than a week ago. The date is already written as the language writes one, such as 4 Dec.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार %@ को देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది %@"
+          }
+        }
+      }
+    },
+    "last seen %@ at %@" : {
+      "comment" : "A line under a person's name: when they were last around, within the last week. The first value is the weekday, such as Monday; the second the time, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen %@ at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार %1$@ को %2$@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது %1$@ %2$@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది %1$@ %2$@కి"
+          }
+        }
+      }
+    },
+    "last seen today at %@" : {
+      "comment" : "A line under a person's name: when they were last around, today. The time is already written as the language writes one, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen today at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार आज %@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது இன்று %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది ఈరోజు %@కి"
+          }
+        }
+      }
+    },
+    "last seen yesterday at %@" : {
+      "comment" : "A line under a person's name: when they were last around, yesterday. The time is already written as the language writes one, such as 14:05.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last seen yesterday at %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आखिरी बार कल %@ पर देखा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடைசியாகப் பார்த்தது நேற்று %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చివరిగా చూసినది నిన్న %@కి"
           }
         }
       }
