@@ -7,8 +7,8 @@ import NamusKitCore
 ///
 /// Give it to the center as its media engine. The center starts a call's media as the other side starts ringing, or as
 /// a call that came in is answered, and the media makes the offer or the answer. The app's signalling carries what
-/// comes out of ``signals`` to the other side, and hands what comes from there to ``receive(_:for:)-(SessionDescription,_)``
-/// and ``receive(_:for:)-(ICECandidate,_)``. A ``CallConnectionReporter`` tells the center when each call's media
+/// comes out of ``signals`` to the other side, and hands what comes from there to the media's `receive(_:for:)`
+/// methods. A ``CallConnectionReporter`` tells the center when each call's media
 /// connects and drops.
 ///
 /// ```swift
@@ -25,19 +25,18 @@ import NamusKitCore
 /// "rtc.call-media", with call identifiers redacted.
 public actor PeerCallMedia: CallMediaEngine {
     /// Something for the app's signalling to carry to the other side of a call.
-    public struct Signal: Sendable, Hashable {
-        /// What a signal carries.
-        public enum Content: Sendable, Hashable {
-            /// An offer or answer.
-            case description(SessionDescription)
-            /// A candidate gathered after the description went.
-            case candidate(ICECandidate)
-        }
+    public enum Signal: Sendable, Hashable {
+        /// An offer or answer for the call.
+        case description(SessionDescription, callID: UUID)
+        /// A candidate for the call, gathered after its description went.
+        case candidate(ICECandidate, callID: UUID)
 
         /// The call it's for.
-        public let callID: UUID
-        /// What it carries.
-        public let content: Content
+        public var callID: UUID {
+            switch self {
+            case .description(_, let callID), .candidate(_, let callID): callID
+            }
+        }
     }
 
     /// A call's media connected, dropped or closed.
@@ -138,10 +137,12 @@ public actor PeerCallMedia: CallMediaEngine {
         let session = try live(callID)
         do {
             if let answer = try await session.receive(description) {
-                send(.description(answer), for: callID)
+                send(.description(answer, callID: callID))
             }
         } catch {
-            log.warning("Call \(redacted: callID) couldn't take the other side's \(public: description.kind.logName): \(error)")
+            log.warning("""
+                Call \(redacted: callID) couldn't take the other side's \(public: description.kind.logName): \(error)
+                """)
             throw error
         }
     }
@@ -159,7 +160,7 @@ public actor PeerCallMedia: CallMediaEngine {
     public func recover(_ callID: UUID) async throws(RTCError) {
         let session = try live(callID)
         if let offer = try await session.recover() {
-            send(.description(offer), for: callID)
+            send(.description(offer, callID: callID))
         }
     }
 
@@ -177,7 +178,7 @@ public actor PeerCallMedia: CallMediaEngine {
                 await session.setSending(.audio, isEnabled: false)
             }
             do {
-                send(.description(try await session.makeOffer()), for: call.id)
+                send(.description(try await session.makeOffer(), callID: call.id))
             } catch {
                 log.error("Call \(redacted: call.id) couldn't make its offer: \(error)")
                 throw error
@@ -195,7 +196,7 @@ public actor PeerCallMedia: CallMediaEngine {
             }
             do {
                 if let answer = try await session.accept() {
-                    send(.description(answer), for: call.id)
+                    send(.description(answer, callID: call.id))
                 }
             } catch {
                 log.error("Call \(redacted: call.id) couldn't answer: \(error)")
@@ -281,7 +282,7 @@ public actor PeerCallMedia: CallMediaEngine {
     private func forward(_ event: PeerSession.Event, for callID: UUID) {
         switch event {
         case .candidate(let candidate):
-            send(.candidate(candidate), for: callID)
+            send(.candidate(candidate, callID: callID))
         case .connectionStateChanged(let state):
             guard state != .closed || sessions[callID] != nil else { return }
             changeContinuation.yield(ConnectionChange(callID: callID, state: state))
@@ -290,12 +291,12 @@ public actor PeerCallMedia: CallMediaEngine {
         }
     }
 
-    private func send(_ content: Signal.Content, for callID: UUID) {
-        let kind = switch content {
-        case .description(let description): description.kind.logName
-        case .candidate: "candidate"
+    private func send(_ signal: Signal) {
+        let what = switch signal {
+        case .description(let description, _): "its " + description.kind.logName
+        case .candidate: "a candidate"
         }
-        log.debug("Call \(redacted: callID) has a \(public: kind) to send")
-        signalContinuation.yield(Signal(callID: callID, content: content))
+        log.debug("Call \(redacted: signal.callID) sends \(public: what)")
+        signalContinuation.yield(signal)
     }
 }

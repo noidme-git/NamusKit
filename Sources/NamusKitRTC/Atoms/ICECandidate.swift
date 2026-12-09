@@ -80,19 +80,9 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
         guard words.count >= 8, words[6] == "typ", UInt32(words[3]) != nil, UInt16(words[5]) != nil else {
             throw .invalidCandidate
         }
-        let kind: Kind? = switch words[7] {
-        case "host": .host
-        case "srflx": .serverReflexive
-        case "prflx": .peerReflexive
-        case "relay": .relay
-        default: nil
+        guard let kind = Kind(lineName: words[7]), let transport = Transport(lineName: words[2]) else {
+            throw .invalidCandidate
         }
-        let transport: Transport? = switch words[2].lowercased() {
-        case "udp": .udp
-        case "tcp": .tcp
-        default: nil
-        }
-        guard let kind, let transport else { throw .invalidCandidate }
         func value(after key: String) -> String? {
             guard let index = words.firstIndex(of: Substring(key)), index + 1 < words.count else { return nil }
             return String(words[index + 1])
@@ -133,6 +123,12 @@ public struct ICECandidate: Sendable, Hashable, CustomStringConvertible {
 }
 
 extension ICECandidate.Kind {
+    /// The kind a candidate line names: host, srflx, prflx or relay.
+    init?(lineName: Substring) {
+        guard let kind = Self.allCases.first(where: { $0.logName == lineName }) else { return nil }
+        self = kind
+    }
+
     /// The kind's name in logs and descriptions: host, srflx, prflx or relay, as in a candidate line.
     var logName: String {
         switch self {
@@ -140,6 +136,17 @@ extension ICECandidate.Kind {
         case .serverReflexive: "srflx"
         case .peerReflexive: "prflx"
         case .relay: "relay"
+        }
+    }
+}
+
+extension ICECandidate.Transport {
+    /// The transport a candidate line names, in any case: udp or tcp.
+    init?(lineName: Substring) {
+        switch lineName.lowercased() {
+        case "udp": self = .udp
+        case "tcp": self = .tcp
+        default: return nil
         }
     }
 }

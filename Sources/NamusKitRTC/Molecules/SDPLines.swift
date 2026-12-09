@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// A session description's text as lines, for the few changes the kit makes to it: format parameters, attributes,
 /// codec order and candidate lines. It keeps the line separator it found, CRLF as SDP has it or a bare LF.
 struct SDPLines {
@@ -93,8 +92,8 @@ struct SDPLines {
         return found
     }
 
-    /// Replaces each media section's candidate lines with what `rewrite` makes of them, in its order, where the first of
-    /// them stood.
+    /// Replaces each media section's candidate lines with what `rewrite` makes of them, in its order, where the first
+    /// of them stood.
     mutating func rewriteCandidates(_ rewrite: ([String]) -> [String]) {
         var result: [String] = []
         var pending: [String] = []

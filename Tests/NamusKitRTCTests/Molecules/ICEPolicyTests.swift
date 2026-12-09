@@ -1,0 +1,70 @@
+import Testing
+@testable import NamusKitRTC
+
+struct ICEPolicyTests {
+    let firstSTUN = ICEServer(urls: ["stun:stun.example.com:3478"])!
+    let fallbackSTUN = ICEServer(urls: ["stun:stun.example.net:3478"])!
+    let turn = ICEServer(urls: ["turn:turn.example.com:3478"], username: "user", credential: "secret")!
+
+    @Test("STUN servers are asked in the order listed, and TURN is off by default")
+    func stunInOrderTurnOff() {
+        let policy = ICEPolicy(servers: [turn, firstSTUN, fallbackSTUN])
+        #expect(!policy.usesTURN)
+        #expect(policy.iceServers == [firstSTUN, fallbackSTUN])
+    }
+
+    @Test("TURN, once on, comes after every STUN server")
+    func turnLast() {
+        let policy = ICEPolicy(servers: [turn, firstSTUN, fallbackSTUN], usesTURN: true)
+        #expect(policy.iceServers == [firstSTUN, fallbackSTUN, turn])
+    }
+
+    @Test("Without STUN, only TURN, if on, is asked; the direct policy asks no server")
+    func withoutSTUN() {
+        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false, usesTURN: true).iceServers == [turn])
+        #expect(ICEPolicy(servers: [firstSTUN, turn], usesSTUN: false).iceServers.isEmpty)
+        #expect(ICEPolicy.direct.iceServers.isEmpty)
+    }
+
+    @Test("Only a contact's call gathers while it rings, and none under the never policy")
+    func gatheringWhileRinging() {
+        let policy = ICEPolicy()
+        #expect(policy.mayGatherWhileRinging(for: .contact))
+        #expect(!policy.mayGatherWhileRinging(for: .stranger))
+        let never = ICEPolicy(gatheringWhileRinging: .never)
+        #expect(!never.mayGatherWhileRinging(for: .contact))
+        #expect(!never.mayGatherWhileRinging(for: .stranger))
+    }
+
+    @Test("A configuration carries the servers, and gathers ahead only when asked")
+    func configuration() {
+        let policy = ICEPolicy(servers: [firstSTUN], maximumIPv6Networks: 2)
+        let ringing = policy.configuration(gathersAhead: true)
+        #expect(ringing.candidatePoolSize == 1)
+        #expect(ringing.iceServers == [firstSTUN])
+        #expect(ringing.maximumIPv6Networks == 2)
+        #expect(ringing.transportPolicy == .all)
+        #expect(!ringing.gathersTCPCandidates)
+        #expect(ringing.excludesLinkLocalNetworks)
+        #expect(policy.configuration(gathersAhead: false).candidatePoolSize == 0)
+    }
+
+    @Test("Candidates go own addresses first, IPv6 before IPv4, then STUN's, then relays; UDP before TCP")
+    func ordersCandidates() {
+        let candidates = [
+            Lines.relay, Lines.serverReflexive, Lines.tcpHost, Lines.hostIPv4, Lines.hidden, Lines.peerReflexive,
+            Lines.hostIPv6
+        ].map(ICECandidate.line)
+        let ordered = ICEPolicy().ordered(candidates).map(\.line)
+        #expect(ordered == [
+            Lines.hostIPv6, Lines.tcpHost, Lines.hostIPv4, Lines.hidden, Lines.peerReflexive, Lines.serverReflexive,
+            Lines.relay
+        ])
+    }
+
+    @Test("Candidates alike keep their order")
+    func orderIsStable() {
+        let candidates = [Lines.hostIPv6(2, network: 1), Lines.hostIPv6(1, network: 1)].map(ICECandidate.line)
+        #expect(ICEPolicy().ordered(candidates) == candidates)
+    }
+}

@@ -10,7 +10,9 @@ import Foundation
 /// struct FrameworkEngine: PeerConnectionEngine {
 ///     let factory: RTCPeerConnectionFactory
 ///
-///     func makePeerConnection(_ configuration: PeerConnectionConfiguration) async throws(RTCError) -> any PeerConnection {
+///     func makePeerConnection(
+///         _ configuration: PeerConnectionConfiguration
+///     ) async throws(RTCError) -> any PeerConnection {
 ///         try FrameworkPeerConnection(factory: factory, configuration: configuration)
 ///     }
 ///     func setAudioEnabled(_ isEnabled: Bool) async {

@@ -3,8 +3,9 @@ import NamusKitCore
 /// A call's audio session: set up and turned on as call audio starts, the sound on the speaker or not, and back after
 /// an interruption, a lost device or a media services reset.
 ///
-/// With CallKit, the system turns the session on and off: make it with ``Activation/bySystem`` and call ``start(isVideo:)``
-/// once the system says the session is active. Without it, ``Activation/byApp`` turns the session on and off itself.
+/// With CallKit, the system turns the session on and off: make it with ``Activation/bySystem`` and call
+/// ``start(isVideo:)`` once the system says the session is active. Without it, ``Activation/byApp`` turns the session
+/// on and off itself.
 ///
 /// ```swift
 /// let audio = CallAudio(session: SystemCallAudioSession(), activation: .bySystem, log: log)

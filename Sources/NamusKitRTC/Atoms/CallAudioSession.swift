@@ -159,3 +159,15 @@ extension AudioSessionEvent.RouteChangeReason {
         }
     }
 }
+
+extension AudioSessionEvent {
+    /// The event's name, for logs: "interruption began", "route change for oldDeviceUnavailable to receiver".
+    var logName: String {
+        switch self {
+        case .interruptionBegan: "interruption began"
+        case .interruptionEnded(let shouldResume): "interruption ended, resume \(shouldResume)"
+        case .routeChanged(let reason, let route): "route change for \(reason.logName) to \(route.logName)"
+        case .mediaServicesReset: "media services reset"
+        }
+    }
+}

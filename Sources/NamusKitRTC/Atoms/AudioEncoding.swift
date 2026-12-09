@@ -1,7 +1,8 @@
 /// How a call's voice goes out in Opus: its bitrate, packet length and loss repair.
 ///
-/// A ``QualityTier`` gives the encoding for its bandwidth; ``CodecPreferences/audioEncoding(negotiatedFeatures:peerTakesRedundantAudio:)``
-/// adjusts it for what the other side's decoder can do. An engine applies it to its audio sender.
+/// A ``QualityTier`` gives the encoding for its bandwidth;
+/// ``CodecPreferences/audioEncoding(negotiatedFeatures:peerTakesRedundantAudio:)`` adjusts it for what the other
+/// side's decoder can do. An engine applies it to its audio sender.
 public struct AudioEncoding: Sendable, Hashable {
     /// The most Opus sends, in bits a second: 12 000 is clear speech, 32 000 WebRTC's default.
     public var bitrate: Int

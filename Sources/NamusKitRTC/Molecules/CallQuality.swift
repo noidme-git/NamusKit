@@ -69,7 +69,10 @@ public struct CallQuality: Sendable, Hashable {
         )
     }
 
-    private static func selectedPair(in entries: [StatisticsEntry], byID: [String: StatisticsEntry]) -> StatisticsEntry? {
+    private static func selectedPair(
+        in entries: [StatisticsEntry],
+        byID: [String: StatisticsEntry]
+    ) -> StatisticsEntry? {
         let selected = entries
             .filter { $0.type == "transport" }
             .compactMap { $0.strings["selectedCandidatePairId"].flatMap { byID[$0] } }

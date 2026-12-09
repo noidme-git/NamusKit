@@ -22,8 +22,8 @@ extension CallAudio {
             videoUsesSpeaker && !isSpeakerOn && route.isAtReceiver
         }
 
-        /// Whether the speaker comes on after the route changed for `reason` to `route`: the device a video call's sound
-        /// was on went away, and the system put it at the receiver.
+        /// Whether the speaker comes on after the route changed for `reason` to `route`: the device a video call's
+        /// sound was on went away, and the system put it at the receiver.
         public func turnsSpeakerOn(
             afterRouteChange reason: AudioSessionEvent.RouteChangeReason,
             to route: AudioRoute,

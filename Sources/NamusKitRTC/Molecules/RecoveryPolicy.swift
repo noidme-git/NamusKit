@@ -58,7 +58,7 @@ public struct RecoveryPolicy: Sendable, Hashable {
     public func retryDelay(afterAttempt attempt: Int) -> Duration {
         var delay = firstRetryDelay
         for _ in 1..<max(attempt, 1) {
-            delay = delay * 1.5
+            delay += delay / 2
             if delay >= longestRetryDelay { break }
         }
         return min(delay, max(longestRetryDelay, firstRetryDelay))

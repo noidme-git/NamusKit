@@ -1,6 +1,7 @@
 #if os(iOS)
 import AVFAudio
 import Foundation
+import NamusKitCore
 import Synchronization
 
 /// The system's audio session for calls, through AVAudioSession: play and record, in voice or video chat mode, with
@@ -9,10 +10,12 @@ import Synchronization
 /// A WebRTC build that wraps the audio session in its own type, to lock it while its audio unit runs, can stand in for
 /// this one by implementing ``CallAudioSession`` over that type.
 ///
-/// AVAudioSession is safe to use from any thread, which is what lets this type be shared between tasks.
+/// AVAudioSession is safe to use from any thread, which is what lets this type be shared between tasks. It logs under
+/// "rtc.audio-session", naming devices only by kind.
 public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable {
     private let session: AVAudioSession
     private let notificationCenter: NotificationCenter
+    private let log: Log
     /// The observers of each event stream handed out, by the stream's number.
     private let observers = Mutex<(next: Int, byStream: [Int: Observers])>((0, [:]))
 
@@ -21,9 +24,17 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
     /// - Parameters:
     ///   - session: The audio session; the app's shared one by default.
     ///   - notificationCenter: Where the session's notifications come; the default center by default.
-    public init(session: AVAudioSession = .sharedInstance(), notificationCenter: NotificationCenter = .default) {
+    ///   - log: Where it writes, under "rtc.audio-session".
+    public init(
+        session: AVAudioSession = .sharedInstance(),
+        notificationCenter: NotificationCenter = .default,
+        log: Log = .disabled
+    ) {
         self.session = session
         self.notificationCenter = notificationCenter
+        var log = log
+        log.category = "rtc.audio-session"
+        self.log = log
     }
 
     deinit {
@@ -45,24 +56,28 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         let mode: AVAudioSession.Mode = configuration.mode == .videoChat ? .videoChat : .voiceChat
         let seconds = Double(configuration.ioBufferDuration.components.seconds)
             + Double(configuration.ioBufferDuration.components.attoseconds) / 1e18
-        try perform {
+        try perform("set up the session") {
             try session.setCategory(.playAndRecord, mode: mode, options: options)
             try session.setPreferredIOBufferDuration(seconds)
         }
+        let modeName = configuration.mode == .videoChat ? "video" : "voice"
+        log.debug("Set the session to play and record in \(public: modeName) chat")
     }
 
     /// Turns the session on, or off telling other apps they may play again.
     public func setActive(_ isActive: Bool) async throws(RTCError) {
-        try perform {
+        try perform(isActive ? "turn the session on" : "turn the session off") {
             try session.setActive(isActive, options: isActive ? [] : .notifyOthersOnDeactivation)
         }
+        log.debug("Turned the session \(public: isActive ? "on" : "off")")
     }
 
     /// Overrides the output to the speaker, or takes the override away.
     public func setSpeaker(_ isOn: Bool) async throws(RTCError) {
-        try perform {
+        try perform(isOn ? "override the output to the speaker" : "take the output override away") {
             try session.overrideOutputAudioPort(isOn ? .speaker : .none)
         }
+        log.debug("The session's output is \(public: Self.route(of: session.currentRoute).logName)")
     }
 
     /// The current route, by the kinds of its devices.
@@ -74,45 +89,57 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
     public func events() async -> AsyncStream<AudioSessionEvent> {
         let (stream, continuation) = AsyncStream.makeStream(of: AudioSessionEvent.self)
         let session = UncheckedSession(session)
-        let interruption = notificationCenter.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: nil,
-            queue: nil
-        ) { note in
-            let info = note.userInfo ?? [:]
-            let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
-            let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
-            switch type {
-            case .began: continuation.yield(.interruptionBegan)
-            case .ended: continuation.yield(.interruptionEnded(shouldResume: options.contains(.shouldResume)))
-            default: break
+        let log = log
+        let names = [
+            AVAudioSession.interruptionNotification,
+            AVAudioSession.routeChangeNotification,
+            AVAudioSession.mediaServicesWereResetNotification
+        ]
+        let tokens = names.map { name in
+            notificationCenter.addObserver(forName: name, object: nil, queue: nil) { note in
+                guard let event = Self.event(from: note, session: session.value) else {
+                    log.debug("Ignored a session notification of an unknown kind")
+                    return
+                }
+                let level: LogLevel = event == .mediaServicesReset ? .warning : .debug
+                log.write("The session reports \(public: event.logName)", at: level)
+                continuation.yield(event)
             }
-        }
-        let routeChange = notificationCenter.addObserver(
-            forName: AVAudioSession.routeChangeNotification,
-            object: nil,
-            queue: nil
-        ) { note in
-            let value = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-            let reason = value.flatMap(AVAudioSession.RouteChangeReason.init)
-            continuation.yield(.routeChanged(Self.reason(reason), Self.route(of: session.value.currentRoute)))
-        }
-        let reset = notificationCenter.addObserver(
-            forName: AVAudioSession.mediaServicesWereResetNotification,
-            object: nil,
-            queue: nil
-        ) { _ in
-            continuation.yield(.mediaServicesReset)
         }
         let number = observers.withLock { observers in
             observers.next += 1
-            observers.byStream[observers.next] = Observers(tokens: [interruption, routeChange, reset])
+            observers.byStream[observers.next] = Observers(tokens: tokens)
             return observers.next
         }
         continuation.onTermination = { [weak self] _ in
             self?.removeObservers(ofStream: number)
         }
+        log.debug("Watching the session's events")
         return stream
+    }
+
+    /// The event a notification of the session's tells, or nil for one it doesn't know.
+    static func event(from note: Notification, session: AVAudioSession) -> AudioSessionEvent? {
+        let info = note.userInfo ?? [:]
+        switch note.name {
+        case AVAudioSession.interruptionNotification:
+            let type = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let optionBits = info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+            let options = AVAudioSession.InterruptionOptions(rawValue: optionBits)
+            switch type {
+            case .began: return .interruptionBegan
+            case .ended: return .interruptionEnded(shouldResume: options.contains(.shouldResume))
+            default: return nil
+            }
+        case AVAudioSession.routeChangeNotification:
+            let value = info[AVAudioSessionRouteChangeReasonKey] as? UInt
+            let cause = reason(value.flatMap(AVAudioSession.RouteChangeReason.init))
+            return .routeChanged(cause, route(of: session.currentRoute))
+        case AVAudioSession.mediaServicesWereResetNotification:
+            return .mediaServicesReset
+        default:
+            return nil
+        }
     }
 
     private func removeObservers(ofStream number: Int) {
@@ -122,32 +149,37 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         }
     }
 
-    private func perform(_ body: () throws -> Void) throws(RTCError) {
+    private func perform(_ action: String, _ body: () throws -> Void) throws(RTCError) {
         do {
             try body()
         } catch {
+            log.error("Couldn't \(public: action): \(error)")
             throw .audioSessionFailed(code: (error as NSError).code)
         }
     }
 
     static func route(of description: AVAudioSessionRouteDescription) -> AudioRoute {
-        AudioRoute(outputs: description.outputs.map { port($0.portType) }, inputs: description.inputs.map { port($0.portType) })
+        AudioRoute(
+            outputs: description.outputs.map { port($0.portType) },
+            inputs: description.inputs.map { port($0.portType) }
+        )
     }
 
     static func port(_ port: AVAudioSession.Port) -> AudioPort {
-        switch port {
-        case .builtInReceiver: .receiver
-        case .builtInSpeaker: .speaker
-        case .builtInMic: .builtInMicrophone
-        case .headphones, .headsetMic: .wiredHeadset
-        case .bluetoothHFP: .bluetoothHandsFree
-        case .bluetoothA2DP: .bluetoothHighQuality
-        case .bluetoothLE: .bluetoothLowEnergy
-        case .carAudio: .car
-        case .airPlay: .airPlay
-        case .usbAudio: .usb
-        default: .other
-        }
+        let ports: [AVAudioSession.Port: AudioPort] = [
+            .builtInReceiver: .receiver,
+            .builtInSpeaker: .speaker,
+            .builtInMic: .builtInMicrophone,
+            .headphones: .wiredHeadset,
+            .headsetMic: .wiredHeadset,
+            .bluetoothHFP: .bluetoothHandsFree,
+            .bluetoothA2DP: .bluetoothHighQuality,
+            .bluetoothLE: .bluetoothLowEnergy,
+            .carAudio: .car,
+            .airPlay: .airPlay,
+            .usbAudio: .usb
+        ]
+        return ports[port] ?? .other
     }
 
     static func reason(_ reason: AVAudioSession.RouteChangeReason?) -> AudioSessionEvent.RouteChangeReason {

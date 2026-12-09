@@ -1,0 +1,326 @@
+import Foundation
+import NamusKitCore
+
+// A session's connection: made once, its descriptions set and tuned, its candidates filtered, its events followed.
+extension PeerSession {
+    // MARK: The connection
+
+    /// The connection, made now if it isn't yet: once, however many callers wait for it.
+    func openConnection(gathersAhead: Bool) async throws(RTCError) -> any PeerConnection {
+        if let connection {
+            return connection
+        }
+        let task: Task<Result<any PeerConnection, RTCError>, Never>
+        if let opening {
+            task = opening
+        } else {
+            task = Task { await self.makeConnection(gathersAhead: gathersAhead) }
+            opening = task
+        }
+        let result = await task.value
+        opening = nil
+        return try result.get()
+    }
+
+    func makeConnection(gathersAhead: Bool) async -> Result<any PeerConnection, RTCError> {
+        let configuration = policy.configuration(gathersAhead: gathersAhead)
+        let connection: any PeerConnection
+        do {
+            connection = try await engine.makePeerConnection(configuration)
+        } catch {
+            log.error("Session \(redacted: id) couldn't make its connection: \(error)")
+            return .failure(error)
+        }
+        guard !isClosed else {
+            await connection.close()
+            return .failure(.connectionClosed)
+        }
+        if let existing = self.connection {
+            await connection.close()
+            return .success(existing)
+        }
+        self.connection = connection
+        gathering = GatheringWait(iceServers: configuration.iceServers, isPooled: gathersAhead)
+        gatheringStartedAt = gathersAhead ? stopwatch.elapsed : nil
+        eventTask = Task { [weak self] in
+            for await event in connection.events {
+                guard let session = self else { return }
+                await session.handle(event)
+            }
+        }
+        log.debug("""
+            Session \(redacted: id) made its connection with \(configuration.iceServers.count) servers, \
+            gathering ahead \(gathersAhead)
+            """)
+        do {
+            for kind in MediaKind.allCases where media.contains(kind) {
+                try await connection.addTrack(kind)
+            }
+            for channel in channels {
+                try await connection.openDataChannel(channel)
+            }
+        } catch {
+            log.error("Session \(redacted: id) couldn't set up its tracks and channels: \(error)")
+            return .failure(error)
+        }
+        await applySending()
+        return .success(connection)
+    }
+
+    /// Answers `offer` as `kind`.
+    func answering(
+        _ offer: SessionDescription,
+        as kind: SessionDescription.Kind
+    ) async throws(RTCError) -> SessionDescription {
+        let connection = try await openConnection(gathersAhead: false)
+        try await setRemote(offer, on: connection)
+        return try await makeAnswer(on: connection, as: kind)
+    }
+
+    func makeAnswer(
+        on connection: any PeerConnection,
+        as kind: SessionDescription.Kind
+    ) async throws(RTCError) -> SessionDescription {
+        let answer: SessionDescription
+        do {
+            answer = try await connection.makeAnswer()
+        } catch {
+            log.error("Session \(redacted: id) couldn't make an answer: \(error)")
+            throw error
+        }
+        let outgoing = try await setLocal(SessionDescription(kind: kind, sdp: answer.sdp), on: connection)
+        log.info("Session \(redacted: id) made a \(public: kind.logName)")
+        return outgoing
+    }
+
+    /// Sets this side's description, waits for the candidates it should carry, and gives it back as it goes out.
+    func setLocal(
+        _ description: SessionDescription,
+        on connection: any PeerConnection
+    ) async throws(RTCError) -> SessionDescription {
+        let tuned = tuner.tunedLocal(description)
+        sentCandidateKeys = nil
+        do {
+            try await connection.setLocalDescription(tuned)
+        } catch {
+            log.error("Session \(redacted: id) couldn't set its \(public: description.kind.logName): \(error)")
+            throw error
+        }
+        let setAt = stopwatch.elapsed
+        if gatheringStartedAt == nil {
+            gatheringStartedAt = setAt
+        }
+        if policy.bundlesCandidates {
+            await waitForCandidates(setAt: setAt)
+        }
+        let current = await connection.localDescription() ?? tuned
+        let outgoing = withOfferedCandidates(current)
+        release(sentIn: outgoing)
+        return outgoing
+    }
+
+    /// Waits until the description has what the call needs, or its time is up (``GatheringWait``).
+    func waitForCandidates(setAt: Duration) async {
+        while !isClosed, let gathering {
+            let now = stopwatch.elapsed
+            let start = gatheringStartedAt ?? setAt
+            let wait = gathering.wait(
+                elapsed: now - start,
+                quiet: now - (lastCandidateAt ?? start),
+                sinceDescription: now - setAt
+            )
+            guard wait > .zero else { break }
+            do {
+                try await stopwatch.sleep(for: min(wait, GatheringWait.settleTime))
+            } catch {
+                break
+            }
+        }
+        log.debug("Session \(redacted: id) waited \(stopwatch.elapsed - setAt) for its candidates")
+    }
+
+    /// `description` with only the candidates the connection offers, in the policy's order.
+    func withOfferedCandidates(_ description: SessionDescription) -> SessionDescription {
+        var document = SDPLines(description.sdp)
+        var left = 0
+        document.rewriteCandidates { lines in
+            let candidates = lines.compactMap { try? ICECandidate(line: $0) }
+            left += lines.count - candidates.count
+            let offered = candidates.filter { candidate in
+                let verdict = filter.verdict(for: candidate)
+                if verdict != .kept {
+                    left += 1
+                }
+                return verdict == .kept
+            }
+            return policy.ordered(offered).map(\.line)
+        }
+        if left > 0 {
+            log.debug("Session \(redacted: id) left \(left) candidates out of its description")
+        }
+        return SessionDescription(kind: description.kind, sdp: document.text)
+    }
+
+    /// The description went out as `description`: the candidates it carries are sent, and those gathered meanwhile
+    /// that it doesn't carry go on their own.
+    func release(sentIn description: SessionDescription) {
+        let carried = SDPLines(description.sdp).candidateLines.compactMap { try? ICECandidate(line: $0.line) }
+        var sent = Set(carried.map(\.key))
+        let held = policy.ordered(heldCandidates)
+        heldCandidates = []
+        for candidate in held where sent.insert(candidate.key).inserted {
+            continuation.yield(.candidate(candidate))
+        }
+        sentCandidateKeys = sent
+        log.debug("Session \(redacted: id) sends \(carried.count) candidates in its description")
+    }
+
+    func startGatheringAgain() {
+        filter.startDescription()
+        gathering = GatheringWait(iceServers: policy.iceServers, isPooled: false)
+        gatheringStartedAt = nil
+        lastCandidateAt = nil
+        heldCandidates = []
+        log.debug("Session \(redacted: id) gathers again for an ICE restart")
+    }
+
+    func setRemote(_ description: SessionDescription, on connection: any PeerConnection) async throws(RTCError) {
+        do {
+            try await connection.setRemoteDescription(tuner.tunedRemote(description))
+        } catch {
+            log.error("""
+                Session \(redacted: id) couldn't set the other side's \(public: description.kind.logName): \(error)
+                """)
+            throw error
+        }
+        remoteDescription = description
+        await applyEncodings()
+        let pending = pendingRemoteCandidates
+        pendingRemoteCandidates = []
+        if !pending.isEmpty {
+            log.debug("Session \(redacted: id) adds the \(pending.count) remote candidates it kept")
+        }
+        for candidate in pending {
+            await add(candidate, to: connection)
+        }
+    }
+
+    func add(_ candidate: ICECandidate, to connection: any PeerConnection) async {
+        do {
+            try await connection.addRemoteCandidate(candidate)
+            log.debug("""
+                Session \(redacted: id) added a remote \(public: candidate.kind.logName) \
+                \(public: candidate.addressFamily?.logName ?? "hidden") candidate
+                """)
+        } catch {
+            log.warning("Session \(redacted: id)'s connection refused a remote candidate: \(error)")
+        }
+    }
+
+    /// Sets the senders' encodings for the tier and the other side's decoder, once its description is in.
+    func applyEncodings() async {
+        guard let connection, let remoteDescription else { return }
+        let audio = tuner.audioEncoding(for: remoteDescription)
+        do {
+            try await connection.setAudioEncoding(audio)
+            log.debug("""
+                Session \(redacted: id) sends voice at \(audio.bitrate) bps in \(audio.packetTime) packets: \
+                redundant \(audio.sendsRedundantAudio), wideband \(audio.prefersWideband), \
+                deep redundancy \(audio.usesDeepRedundancy)
+                """)
+        } catch {
+            log.warning("Session \(redacted: id) couldn't set its audio encoding: \(error)")
+        }
+        guard media.contains(.video) else { return }
+        guard let video = tuner.preferences.tier.video else {
+            log.notice("Session \(redacted: id) pauses its video at the \(public: tuner.preferences.tier.logName) tier")
+            return
+        }
+        do {
+            try await connection.setVideoEncoding(video)
+            log.debug("Session \(redacted: id) sends video at \(video.bitrate) bps, \(video.width)x\(video.height)")
+        } catch {
+            log.warning("Session \(redacted: id) couldn't set its video encoding: \(error)")
+        }
+    }
+
+    /// Whether each track sends: none before a callee's call is accepted, the video not at a tier without it, and
+    /// nothing the app paused.
+    func applySending() async {
+        guard let connection else { return }
+        for kind in MediaKind.allCases where media.contains(kind) {
+            let tierAllows = kind == .audio || tuner.preferences.tier.video != nil
+            await connection.setSending(kind, isEnabled: isAccepted && tierAllows && !pausedMedia.contains(kind))
+        }
+    }
+
+    // MARK: Events
+
+    func handle(_ event: PeerConnectionEvent) {
+        guard !isClosed else { return }
+        switch event {
+        case .candidateGathered(let candidate):
+            gathered(candidate)
+        case .gatheringStateChanged(let state):
+            log.debug("Session \(redacted: id) gathering is \(public: state.logName)")
+        case .connectionStateChanged(let state):
+            changed(to: state)
+        case .pairSelected(let pair):
+            selected(pair)
+        case .dataChannelChanged(let label, let isOpen):
+            log.debug("Session \(redacted: id) has a data channel \(public: isOpen ? "open" : "closed")")
+            continuation.yield(.dataChannelChanged(label: label, isOpen: isOpen))
+        case .dataReceived(let data, let label):
+            log.debug("Session \(redacted: id) received \(data.count) bytes on a data channel")
+            continuation.yield(.dataReceived(data, label: label))
+        }
+    }
+
+    func changed(to state: ConnectionState) {
+        guard state != connectionState else { return }
+        connectionState = state
+        if state == .connected {
+            hasConnected = true
+        }
+        let level: LogLevel = switch state {
+        case .connected: .info
+        case .disconnected, .failed: .warning
+        case .new, .connecting, .closed: .debug
+        }
+        log.write("Session \(redacted: id) is \(public: state.logName)", at: level)
+        continuation.yield(.connectionStateChanged(state))
+    }
+
+    func selected(_ pair: CandidatePair) {
+        self.pair = pair
+        pairSelectedAt = stopwatch.elapsed
+        log.info("""
+            Session \(redacted: id) selected a \(public: pair.path.logName) \
+            \(public: pair.addressFamily?.logName ?? "hidden") pair
+            """)
+        continuation.yield(.pathChanged(pair))
+    }
+
+    func gathered(_ candidate: ICECandidate) {
+        let verdict = filter.verdict(for: candidate)
+        let family = candidate.addressFamily?.logName ?? "hidden"
+        guard verdict == .kept else {
+            log.debug("""
+                Session \(redacted: id) left out a \(public: candidate.kind.logName) \(public: family) candidate: \
+                \(public: verdict.logName)
+                """)
+            return
+        }
+        gathering?.add(candidate)
+        lastCandidateAt = stopwatch.elapsed
+        log.debug("Session \(redacted: id) gathered a \(public: candidate.kind.logName) \(public: family) candidate")
+        if var sent = sentCandidateKeys {
+            if sent.insert(candidate.key).inserted {
+                sentCandidateKeys = sent
+                continuation.yield(.candidate(candidate))
+            }
+        } else {
+            heldCandidates.append(candidate)
+        }
+    }
+}
