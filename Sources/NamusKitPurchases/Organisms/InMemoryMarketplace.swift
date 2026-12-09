@@ -17,7 +17,7 @@ import Foundation
 ///
 /// It behaves like the App Store where tests need it to. A completed purchase gets the next identifier, starting at
 /// 1, and stays unfinished until finished; one of a product that lasts becomes the product's current entitlement,
-/// and every purchase of a non-renewing subscription is one. A purchase fails with
+/// beside any shared by family, and every purchase of a non-renewing subscription is one. A purchase fails with
 /// ``PurchaseError/productUnavailable`` for a product it doesn't sell, and with ``PurchaseError/paymentsNotAllowed``
 /// while payments aren't allowed. An auto-renewable subscription whose period has ended by its clock leaves the
 /// current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
@@ -113,7 +113,8 @@ public actor InMemoryMarketplace: Marketplace {
     /// - Parameters:
     ///   - products: The products it sells.
     ///   - entitlements: The purchases the person already holds, reported as the current entitlements: the last one
-    ///     for each product, and every one of a non-renewing subscription.
+    ///     for each product they bought, the last one for each product shared with them by family, and every one of
+    ///     a non-renewing subscription.
     ///   - unfinished: Purchases left unfinished, as after a crash before they were delivered.
     ///   - now: The clock that dates new purchases and their subscription periods.
     public init(
@@ -205,8 +206,9 @@ public actor InMemoryMarketplace: Marketplace {
     /// Sends a purchase that arrives outside a purchase request, such as a renewal, a refund or an approved Ask to
     /// Buy request, to every listener.
     ///
-    /// The purchase is left unfinished. For a product that lasts, it becomes the product's current entitlement, or,
-    /// when refunded, revoked or upgraded, ends it.
+    /// The purchase is left unfinished. For a product that lasts, it becomes the product's current entitlement as
+    /// the person owns it, bought or shared by family, or, when refunded, revoked or upgraded, ends that one. Send a
+    /// purchase again without its revocation to reverse a refund.
     public func send(_ update: Verification<Purchase>) {
         unfinished.removeAll { $0.unsafeValue.id == update.unsafeValue.id }
         unfinished.append(update)
@@ -264,8 +266,8 @@ public actor InMemoryMarketplace: Marketplace {
         return stream
     }
 
-    /// The current entitlement of each product, in the order they were first held, without auto-renewable
-    /// subscriptions that have expired outside a grace period.
+    /// The current entitlements of each product, bought and shared by family, in the order they were first held,
+    /// without auto-renewable subscriptions that have expired outside a grace period.
     public func currentEntitlements() async -> [Verification<Purchase>] {
         let date = now()
         let answer = held.entitlements.filter { entitlement in
@@ -358,28 +360,30 @@ public actor InMemoryMarketplace: Marketplace {
     }
 }
 
-/// The current entitlements, in the order they were first held: one for each product, and every purchase of a
-/// non-renewing subscription.
+/// The current entitlements, in the order they were first held: one for each product the person bought, one for each
+/// product shared with them by family, and every purchase of a non-renewing subscription.
 private struct HeldEntitlements {
     private var byKey: [Key: Verification<Purchase>] = [:]
     private var order: [Key] = []
 
-    /// A product, or, for a non-renewing subscription, one purchase of it.
+    /// A product as the person owns it, bought or shared by family, or, for a non-renewing subscription, one purchase
+    /// of it.
     private enum Key: Hashable {
-        case product(String)
+        case product(String, Purchase.Ownership)
         case purchase(UInt64)
 
         init(_ purchase: Purchase) {
             self = purchase.productKind == .nonRenewingSubscription
                 ? .purchase(purchase.id)
-                : .product(purchase.productID)
+                : .product(purchase.productID, purchase.ownership)
         }
     }
 
     var entitlements: [Verification<Purchase>] { order.compactMap { byKey[$0] } }
 
-    /// Makes a purchase of a product that lasts a current entitlement, replacing the product's earlier one unless
-    /// it's a non-renewing subscription, or ends the entitlement when the purchase was refunded, revoked or upgraded.
+    /// Makes a purchase of a product that lasts a current entitlement, replacing the earlier one the person owns the
+    /// same way unless it's a non-renewing subscription, or ends that entitlement when the purchase was refunded,
+    /// revoked or upgraded: a purchase no longer shared by family ends the shared one, and leaves the person's own.
     mutating func hold(_ entitlement: Verification<Purchase>) {
         let purchase = entitlement.unsafeValue
         guard purchase.productKind != .consumable else { return }
