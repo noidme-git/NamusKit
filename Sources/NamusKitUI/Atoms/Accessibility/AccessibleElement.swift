@@ -49,22 +49,17 @@ extension View {
     /// and Voice Control names, and its named actions, each of which runs `perform` with the action's value.
     ///
     /// It doesn't group what's inside the view into one element; do that first where the view should be read as one.
-    /// Every part is applied whatever its value, so a change of state changes values, never the view's structure.
+    /// Each part takes effect only when the element gives it, so the view's own label, value and Voice Control names
+    /// are kept where the element has none, and a change of state changes values, never the view's structure.
     func accessibleElement<Action>(
         _ element: AccessibleElement<Action>,
         perform: @escaping (Action) -> Void
     ) -> some View {
-        accessibilityHidden(element.isHidden)
-            .accessibilityLabel { label in
-                if let name = element.label {
-                    name
-                } else {
-                    label
-                }
-            }
-            .accessibilityValue(element.value ?? Text(verbatim: ""))
+        accessibilityHidden(true, isEnabled: element.isHidden)
+            .accessibilityLabel(element.label ?? Text(verbatim: ""), isEnabled: element.label != nil)
+            .accessibilityValue(element.value ?? Text(verbatim: ""), isEnabled: element.value != nil)
             .accessibilityAddTraits(element.traits)
-            .accessibilityInputLabels(element.inputLabels)
+            .accessibilityInputLabels(element.inputLabels, isEnabled: !element.inputLabels.isEmpty)
             .accessibilityActions {
                 ForEach(element.actions, id: \.action) { named in
                     Button {
