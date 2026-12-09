@@ -17,7 +17,7 @@ Arrows point down only: a kit may import kits in its own layer or below, never a
 | Identity | Identity |
 | Base | Core, Wire |
 
-UI depends on nothing but Apple's frameworks, so any app can use the look on its own. Testing may import any kit
+UI depends only on Core, for its `Log`, so any app can use the look with Core alone. Testing may import any kit
 it provides doubles for, and nothing imports Testing except test targets.
 
 ## The kits
@@ -79,10 +79,21 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
   (`SchnorrSignature`), so an app that imports both kits never meets two types with one name.
 - **Errors are typed per kit** (`APIError`, `WireError`) with cases that say what went wrong, not where.
 - **SwiftUI names follow SwiftUI's own patterns:** views are nouns (`Avatar`, `EmptyState`), styles end in `Style`
-  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.glassSurface()`, `.theme(_:)`), environment values are
+  (`PrimaryButtonStyle`), modifiers read as verbs or roles (`.surface(_:)`, `.theme(_:)`), environment values are
   plain nouns (`\.theme`).
 - **Small and composable.** Prefer a few general types that combine over many special-purpose ones. Public only what
   an app needs.
+
+## Themes
+
+NamusKitUI's `Theme` decides every visual choice: the palette from a `Brand`, type, the material of each surface
+role, corners, borders, elevation, density, motion and haptics. Six families ship, each made from a brand: `.glass`
+(the default: Liquid Glass on the floating layer, solid content), `.solid`, `.elevated`, `.outlined`, `.immersive`
+and `.highContrast`; an app mixes the same parts into its own theme. Views ask for a `SurfaceRole`
+(`.surface(.card)`), never a material, and take corners, spacing, edges and motion from the theme, so no widget
+hard-codes a radius, a colour or a space, and none calls Liquid Glass directly. The theme applies Increase Contrast,
+Reduce Transparency, Reduce Motion, Differentiate Without Color and Dynamic Type once, for every view. Every
+component is checked in every family, light and dark.
 
 ## Rules every kit follows
 
