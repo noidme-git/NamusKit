@@ -10,7 +10,7 @@ import Testing
 /// The tests sell products whose identifiers start with "zebra" and purchases numbered from 7310001, and check that no
 /// message shows either. They drive ``PurchaseCenter`` over ``InMemoryMarketplace``, so they sit with the organisms.
 /// ``AppStoreMarketplace`` asks StoreKit, which has no stand-in here: its lines are checked in an app with a StoreKit
-/// configuration, and only its category is checked here.
+/// configuration, and here only the paths that fail before StoreKit is asked, a sheet the app didn't supply.
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
@@ -74,8 +74,9 @@ extension LogCoverageTests {
         await marketplace.release(.updates)
         await starting.value
 
-        expectEntry(.info, "purchases", "Stopped listening for purchases")
+        expectEntry(.info, "purchases", "Stopped before listening for purchases")
         expectEntry(.debug, "purchases", "Stopped while the start waited for the marketplace: not listening")
+        #expect(sink.entries.contains { $0.message == "Stopped listening for purchases" } == false)
         expectNothingPersonal()
     }
 }
@@ -300,6 +301,33 @@ extension LogCoverageTests {
         expectEntry(.info, category, "Asked to redeem an offer code")
         expectEntry(.debug, category, "The offer code sheet closed")
         expectEntry(.error, category, "Couldn't show the offer code sheet: PurchaseError.unsupported")
+        expectNothingPersonal()
+    }
+}
+
+// MARK: - The App Store
+
+extension LogCoverageTests {
+
+    @Test func aSheetTheAppDidNotSupplyIsDetailUnderTheAppStoreAndAFailureOfTheCenter() async {
+        let center = PurchaseCenter(marketplace: AppStoreMarketplace(log: log), log: log)
+        let refunded = purchase(0)
+
+        await #expect(throws: PurchaseError.unsupported) { try await center.requestRefund(for: refunded) }
+        await #expect(throws: PurchaseError.unsupported) { try await center.redeemOfferCode() }
+
+        let appStore = "purchases.app-store"
+        expectEntry(.debug, appStore, "Can't show the refund sheet: the app supplied none")
+        expectEntry(.debug, appStore, "Can't show the offer code sheet: the app supplied none")
+        expectEntry(
+            .error,
+            "purchases",
+            "Couldn't request a refund for purchase \(token(refunded.id)): PurchaseError.unsupported"
+        )
+        expectEntry(.error, "purchases", "Couldn't show the offer code sheet: PurchaseError.unsupported")
+        // Each failure is counted once, by the center that was asked.
+        #expect(sink.entries.filter { $0.level >= .warning }.count == 2)
+        #expect(sink.entries.filter { $0.category == appStore }.allSatisfy { $0.level == .debug })
         expectNothingPersonal()
     }
 }

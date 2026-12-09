@@ -1,8 +1,51 @@
 import NamusKitCore
 
-// The requests a purchase center passes on to the marketplace, adding little of its own: subscription states,
-// restoring, refunds and offer codes.
+// The requests a purchase center passes on to the marketplace, adding little of its own: products, whether payments
+// are allowed, subscription states, restoring, refunds and offer codes.
 extension PurchaseCenter {
+    // MARK: Products
+
+    /// Whether the person can make payments on this device. When they can't, such as under Screen Time, hide or
+    /// disable the buy buttons instead of letting a purchase fail.
+    public var canMakePayments: Bool {
+        get async {
+            let canMakePayments = await marketplace.canMakePayments
+            log.debug("Payments allowed on this device: \(canMakePayments)")
+            return canMakePayments
+        }
+    }
+
+    /// The products with the given identifiers, in the order asked for, once each, leaving out those not sold in the
+    /// person's storefront.
+    ///
+    /// - Parameter ids: The products' identifiers.
+    /// - Returns: The products found, with names and prices for the person's storefront.
+    public func products(for ids: [String]) async throws(PurchaseError) -> [MarketplaceProduct] {
+        var seen: Set<String> = []
+        let unique = ids.filter { seen.insert($0).inserted }
+        guard !unique.isEmpty else {
+            log.debug("Asked for no products: none loaded")
+            return []
+        }
+        let found: [MarketplaceProduct]
+        do {
+            found = try await marketplace.products(for: unique)
+        } catch {
+            log.write("Couldn't load \(unique.count) products: \(error)", at: error.logLevel)
+            throw error
+        }
+        let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let products = unique.compactMap { byID[$0] }
+        if products.count < unique.count {
+            log.notice("Found \(products.count) of \(unique.count) products: the rest aren't sold here")
+        } else {
+            log.info("Loaded \(products.count) products")
+        }
+        return products
+    }
+
+    // MARK: Subscriptions, restoring, refunds and offer codes
+
     /// The person's subscription in a subscription group, or nil when they've never had one there.
     ///
     /// When the person has more than one in the group, such as their own and one shared by family, it's the one

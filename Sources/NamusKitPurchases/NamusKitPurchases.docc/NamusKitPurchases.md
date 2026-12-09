@@ -14,9 +14,9 @@ Every failure is a ``PurchaseError`` whose cases say what went wrong, such as pa
 offer the person can't use. ``PurchaseError/isRetryable`` says whether trying again later might help.
 
 Give ``PurchaseCenter`` and ``AppStoreMarketplace`` the app's NamusKitCore `Log` to see what happens: the center
-writes under "purchases", and the marketplace what it asks StoreKit and how StoreKit answers under
-"purchases.app-store". Products, purchases and subscription groups appear only as redacted tokens, never with who
-bought them or what they paid.
+writes under "purchases", with each failure at its level, and the marketplace what it asks StoreKit and how StoreKit
+answers under "purchases.app-store", at debug. Products, purchases and subscription groups appear only as redacted
+tokens, never with who bought them or what they paid.
 
 ## Getting started
 

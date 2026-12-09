@@ -62,7 +62,8 @@ public actor AppStoreMarketplace: Marketplace {
     /// - Parameters:
     ///   - sheets: Shows the sheets that need a window: refund requests and offer codes.
     ///   - log: Where to write what StoreKit is asked and answers, and why a signature didn't verify, under the
-    ///     "purchases.app-store" category. Product, transaction and group identifiers are redacted.
+    ///     "purchases.app-store" category. These are details, written at debug: the ``PurchaseCenter`` that asked
+    ///     logs each failure at its level. Product, transaction and group identifiers are redacted.
     public init(sheets: Sheets = Sheets(), log: Log = .disabled) {
         var log = log
         log.category = "purchases.app-store"
@@ -141,7 +142,7 @@ public actor AppStoreMarketplace: Marketplace {
             log.debug("The person closed the App Store's payment sheet for \(redacted: productID)")
             return .cancelled
         @unknown default:
-            log.error("The App Store answered buying \(redacted: productID) in a way this kit doesn't know")
+            log.debug("The App Store answered buying \(redacted: productID) in a way this kit doesn't know")
             throw .unexpected(domain: "StoreKit.Product.PurchaseResult", code: 0)
         }
     }
@@ -232,7 +233,7 @@ public actor AppStoreMarketplace: Marketplace {
                 renewal = GroupSubscription.Renewal(info)
                 renewalVerified = true
             case .unverified(let info, let error):
-                log.warning("A subscription's renewal details failed verification: \(error)")
+                log.debug("A subscription's renewal details failed verification: \(error)")
                 renewal = GroupSubscription.Renewal(info)
                 renewalVerified = false
             }
@@ -251,7 +252,7 @@ public actor AppStoreMarketplace: Marketplace {
     /// Shows the refund request sheet through ``Sheets/requestRefund``.
     public func requestRefund(for purchase: Purchase) async throws(PurchaseError) -> RefundRequestOutcome {
         guard let requestRefund = sheets.requestRefund else {
-            log.error("Can't show the refund sheet: the app supplied none")
+            log.debug("Can't show the refund sheet: the app supplied none")
             throw .unsupported
         }
         let status: Transaction.RefundRequestStatus
@@ -278,7 +279,7 @@ public actor AppStoreMarketplace: Marketplace {
     /// Shows the offer code sheet through ``Sheets/redeemOfferCode``.
     public func redeemOfferCode() async throws(PurchaseError) {
         guard let redeemOfferCode = sheets.redeemOfferCode else {
-            log.error("Can't show the offer code sheet: the app supplied none")
+            log.debug("Can't show the offer code sheet: the app supplied none")
             throw .unsupported
         }
         do {
@@ -299,20 +300,20 @@ public actor AppStoreMarketplace: Marketplace {
         log.debug("Loading product \(redacted: productID) before buying it")
         _ = try await products(for: [productID])
         guard let product = loadedProducts[productID] else {
-            log.warning("The App Store doesn't sell \(redacted: productID) here")
+            log.debug("The App Store doesn't sell \(redacted: productID) here")
             throw .productUnavailable
         }
         return product
     }
 
-    /// The kit's error for StoreKit's `error`, logged by `describe` with StoreKit's own domain and code, which the
-    /// kit's error may not keep, at the kit's error's level.
+    /// The kit's error for StoreKit's `error`, noted by `describe` with StoreKit's own domain and code, which the
+    /// kit's error may not keep, at debug: whoever asked, such as ``PurchaseCenter``, logs the failure at its level.
     private func failure(
         _ error: any Error,
-        logging describe: (_ storeKitError: any Error, _ error: PurchaseError) -> LogMessage
+        noting describe: (_ storeKitError: any Error, _ error: PurchaseError) -> LogMessage
     ) -> PurchaseError {
         let mapped = PurchaseError(error)
-        log.write(describe(error, mapped), at: mapped.logLevel)
+        log.debug(describe(error, mapped))
         return mapped
     }
 
@@ -321,7 +322,7 @@ public actor AppStoreMarketplace: Marketplace {
         case .verified(let transaction):
             return .verified(Purchase(transaction))
         case .unverified(let transaction, let error):
-            log.warning("Transaction \(redacted: transaction.id) failed verification: \(error)")
+            log.debug("Transaction \(redacted: transaction.id) failed verification: \(error)")
             return .unverified(Purchase(transaction))
         }
     }
