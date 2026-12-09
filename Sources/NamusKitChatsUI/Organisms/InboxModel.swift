@@ -261,8 +261,8 @@ public final class InboxModel {
     public nonisolated func register(into registry: inout Registry) {
         let preferenceStore = preferenceStore
         registry.add(DataWipe.Step("chats-ui:\(path)") { [weak self] in
-            await self?.forgetPreferences()
-            try await preferenceStore.removeAll()
+            let revision = await self?.forgetPreferences() ?? 0
+            try await preferenceStore.removeAll(through: revision)
         })
     }
 

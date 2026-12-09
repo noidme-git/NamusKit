@@ -265,14 +265,18 @@ extension InboxModel {
     }
 
     /// Forgets every preference, here and in changes waiting for the file, as a data wipe does.
-    func forgetPreferences() {
+    ///
+    /// - Returns: The last revision made before: the file refuses saves of it or earlier ones still on their way.
+    func forgetPreferences() -> Int {
         content.preferences = InboxPreferences()
         unloadedChanges = []
+        muteEndListCounts = [:]
         needsSave = false
         muteTask?.cancel()
         muteTask = nil
         rebuild()
         log.info("Forgot the inbox's preferences")
+        return preferenceRevision
     }
 
     // MARK: Mutes that end

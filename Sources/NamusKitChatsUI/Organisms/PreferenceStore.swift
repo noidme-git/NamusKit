@@ -104,7 +104,10 @@ actor PreferenceStore {
     }
 
     /// Removes the file, as a data wipe does.
-    func removeAll() throws {
+    ///
+    /// - Parameter revision: The last revision made before the wipe: saves of it, or of earlier ones still on their
+    ///   way, are skipped, so they can't put back what the wipe removed.
+    func removeAll(through revision: Int = 0) throws {
         do {
             try files.remove(path)
         } catch {
@@ -112,6 +115,7 @@ actor PreferenceStore {
             throw error
         }
         isReadable = true
+        savedRevision = max(savedRevision, revision)
         log.info("Removed the inbox's preferences")
     }
 }

@@ -98,6 +98,19 @@ struct PreferencePersistenceTests {
         #expect(try saved(in: files) == second)
     }
 
+    @Test func aSaveMadeBeforeAWipeCantPutBackWhatItRemoved() async throws {
+        let files = InMemoryFileStore()
+        let store = PreferenceStore(files: files, path: "inbox", log: world.log)
+        _ = await store.load()
+        var pinned = InboxPreferences()
+        pinned.pin(.group("old"))
+        try await store.removeAll(through: 3)
+        #expect(await store.save(pinned, revision: 3))
+        #expect(try files.load("inbox") == nil)
+        #expect(await store.save(InboxPreferences(), revision: 4))
+        #expect(try saved(in: files) == InboxPreferences())
+    }
+
     @Test func nothingIsSavedBeforeTheFileIsRead() async throws {
         let files = InMemoryFileStore()
         let store = PreferenceStore(files: files, path: "inbox", log: world.log)
