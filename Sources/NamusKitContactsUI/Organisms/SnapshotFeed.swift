@@ -8,6 +8,9 @@ import NamusKitCore
 final class SnapshotFeed {
     private let log: Log
     private var task: Task<Void, Never>?
+    /// Counts starts and stops, so a start that another start or a stop overtook while it read the store follows
+    /// nothing.
+    private var generation = 0
 
     /// Creates a feed that writes to `log`, already under its model's category.
     init(log: Log) {
@@ -24,7 +27,8 @@ final class SnapshotFeed {
     }
 
     /// Reads `contacts` now and hands the snapshot to `apply` before it returns, then hands it each change in the
-    /// background until ``stop()``. Starting again stops what it followed before.
+    /// background until ``stop()``. Starting again stops what it followed before, and a start that a stop or another
+    /// start overtakes while it reads the store follows nothing.
     ///
     /// - Throws: The store's error when it can't be read, as while the device is locked; the feed follows nothing.
     func start(
@@ -32,6 +36,7 @@ final class SnapshotFeed {
         apply: @escaping @MainActor @Sendable (ContactStore.Snapshot) -> Void
     ) async throws {
         stop()
+        let current = generation
         let snapshot: ContactStore.Snapshot
         let updates: AsyncStream<ContactStore.Snapshot>
         do {
@@ -40,6 +45,14 @@ final class SnapshotFeed {
         } catch {
             log.error("Couldn't read the contacts: \(error)")
             throw error
+        }
+        guard current == generation else {
+            // Ending the stream's only reader ends the stream, so the store stops sending to it.
+            Task {
+                for await _ in updates {}
+            }.cancel()
+            log.debug("Didn't follow the contacts: a stop or another start came first")
+            return
         }
         apply(snapshot)
         task = Task {
@@ -54,6 +67,7 @@ final class SnapshotFeed {
 
     /// Stops following the store. Stopping a feed that follows nothing does nothing.
     func stop() {
+        generation += 1
         guard let task else { return }
         task.cancel()
         self.task = nil

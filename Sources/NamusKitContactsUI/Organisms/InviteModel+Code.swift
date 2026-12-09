@@ -16,7 +16,6 @@ extension InviteModel {
         }
         isShowingCode = true
         runID += 1
-        let run = runID
         log.notice("Started showing an invite code")
         do {
             try showNewCode()
@@ -31,9 +30,6 @@ extension InviteModel {
             }
         } catch {
             log.warning("Requests with the code will wait for an answer: the contacts couldn't be read")
-        }
-        if run != runID {
-            feed.stop()
         }
     }
 

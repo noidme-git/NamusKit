@@ -86,6 +86,12 @@ extension ContactProfileModel {
     /// - Throws: ``PeopleError/notFound`` if they aren't a contact; ``PeopleError/storageFailed`` if the store
     ///   couldn't save.
     public func remove() async throws(PeopleError) {
+        let isContact: Bool
+        do {
+            isContact = try await contacts.load(id) != nil
+        } catch {
+            throw log.failure(of: .remove, on: id, error)
+        }
         guard isContact else {
             log.warning("Couldn't \(public: PersonAction.remove.rawValue) \(redacted: id): not a contact")
             throw .notFound

@@ -179,10 +179,7 @@ public final class ContactListModel {
             loadError = PeopleError(error)
             return
         }
-        guard run == runID else {
-            feed.stop()
-            return
-        }
+        guard run == runID else { return }
         loadError = nil
         hasLoaded = true
     }

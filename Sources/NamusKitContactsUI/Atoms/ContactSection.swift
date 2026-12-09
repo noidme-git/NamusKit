@@ -6,7 +6,6 @@
 ///         Section(section.title) {
 ///             ForEach(section.people) { person in ListRow(person.name) }
 ///         }
-///         .sectionIndexLabel(section.title)
 ///     }
 /// }
 /// ```
