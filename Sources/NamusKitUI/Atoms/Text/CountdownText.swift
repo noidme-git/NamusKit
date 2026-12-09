@@ -241,8 +241,8 @@ struct CountdownFace: View {
     }
 }
 
-/// What a countdown writes to the log, under "ui.countdown": its phase as it appears and each change of phase, never
-/// its ticks or its end.
+/// What a countdown writes to the log, under "ui.countdown": its phase as it appears and each change of phase, and the
+/// announcements a ``Countdown`` makes of them; never its ticks or its end.
 struct CountdownEvents {
     private let log: Log
 
@@ -262,6 +262,11 @@ struct CountdownEvents {
     /// The countdown moved to `phase`.
     func changed(to phase: CountdownPhase) {
         log.debug("phaseChanged phase=\(name: phase)")
+    }
+
+    /// VoiceOver was told the countdown moved to `phase`, by a ``Countdown`` around the time.
+    func announced(_ phase: CountdownPhase) {
+        log.debug("announced phase=\(name: phase)")
     }
 }
 
