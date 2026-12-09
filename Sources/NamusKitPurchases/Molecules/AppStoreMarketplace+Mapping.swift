@@ -13,8 +13,10 @@ extension MarketplaceProduct {
             terms = SubscriptionTerms(
                 groupID: subscription.subscriptionGroupID,
                 period: BillingPeriod(subscription.subscriptionPeriod),
-                introductoryOffer: subscription.introductoryOffer.map(IntroductoryOffer.init),
-                isEligibleForIntroductoryOffer: isEligibleForIntroductoryOffer
+                introductoryOffer: subscription.introductoryOffer.flatMap(SubscriptionOffer.init),
+                isEligibleForIntroductoryOffer: isEligibleForIntroductoryOffer,
+                promotionalOffers: subscription.promotionalOffers.compactMap(SubscriptionOffer.init),
+                winBackOffers: subscription.winBackOffers.compactMap(SubscriptionOffer.init)
             )
         }
         self.init(
@@ -57,15 +59,24 @@ extension BillingPeriod {
     }
 }
 
-extension IntroductoryOffer {
-    /// An introductory offer.
-    init(_ offer: Product.SubscriptionOffer) {
+extension SubscriptionOffer {
+    /// A subscription offer; nil for a kind of offer the kit doesn't know, which it doesn't show.
+    init?(_ offer: Product.SubscriptionOffer) {
+        let kind: Purchase.OfferKind
+        switch offer.type {
+        case .introductory: kind = .introductory
+        case .promotional: kind = .promotional
+        case .winBack: kind = .winBack
+        default: return nil
+        }
         let mode: PaymentMode = switch offer.paymentMode {
         case .freeTrial: .freeTrial
         case .payUpFront: .payUpFront
         default: .payAsYouGo
         }
         self.init(
+            id: offer.id,
+            kind: kind,
             displayPrice: offer.displayPrice,
             price: offer.price,
             period: BillingPeriod(offer.period),
@@ -146,7 +157,8 @@ extension GroupSubscription.Renewal {
             renewalDate: info.renewalDate,
             expirationReason: info.expirationReason.map(GroupSubscription.ExpirationReason.init),
             isInBillingRetry: info.isInBillingRetry,
-            gracePeriodExpirationDate: info.gracePeriodExpirationDate
+            gracePeriodExpirationDate: info.gracePeriodExpirationDate,
+            eligibleWinBackOfferIDs: info.eligibleWinBackOfferIDs
         )
     }
 }

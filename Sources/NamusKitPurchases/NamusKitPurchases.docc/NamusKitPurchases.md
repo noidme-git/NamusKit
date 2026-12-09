@@ -119,7 +119,7 @@ refund and offer code sheets need a window, which the app's interface supplies t
 - ``GroupSubscription``
 - ``SubscriptionTerms``
 - ``BillingPeriod``
-- ``IntroductoryOffer``
+- ``SubscriptionOffer``
 - ``ProductKind``
 
 ### Marketplaces

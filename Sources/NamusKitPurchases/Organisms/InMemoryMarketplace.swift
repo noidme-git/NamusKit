@@ -18,8 +18,9 @@ import Foundation
 /// It behaves like the App Store where tests need it to. A completed purchase gets the next identifier, starting at
 /// 1, and stays unfinished until finished; one of a product that lasts becomes the product's current entitlement,
 /// beside any shared by family, and every purchase of a non-renewing subscription is one. A purchase fails with
-/// ``PurchaseError/productUnavailable`` for a product it doesn't sell, and with ``PurchaseError/paymentsNotAllowed``
-/// while payments aren't allowed. An auto-renewable subscription whose period has ended by its clock leaves the
+/// ``PurchaseError/productUnavailable`` for a product it doesn't sell, with ``PurchaseError/paymentsNotAllowed``
+/// while payments aren't allowed, and with ``PurchaseError/offerUnavailable`` for an offer the product it sells
+/// doesn't list; one with an offer carries it. An auto-renewable subscription whose period has ended by its clock leaves the
 /// current entitlements, unless ``setInGracePeriod(_:productID:)`` put it in a billing grace period.
 ///
 /// To test what happens while a call is slow, ``hold(_:)`` the next call of a request and ``release(_:)`` it later.
@@ -243,6 +244,7 @@ public actor InMemoryMarketplace: Marketplace {
         purchaseRequests.append(PurchaseRequest(productID: productID, options: options))
         guard let product = catalog[productID] else { throw .productUnavailable }
         guard paymentsAllowed else { throw .paymentsNotAllowed }
+        if let offer = options.offer, !product.lists(offer) { throw .offerUnavailable }
         switch purchaseBehavior {
         case .complete:
             return .completed(complete(.verified(newPurchase(of: product, options: options))))
@@ -346,6 +348,7 @@ public actor InMemoryMarketplace: Marketplace {
             purchaseDate: date,
             expirationDate: product.subscription.map { $0.period.end(from: date) },
             quantity: options.quantity,
+            offer: options.offer.map(Purchase.Offer.init),
             appAccountToken: options.appAccountToken,
             subscriptionGroupID: product.subscription?.groupID
         )

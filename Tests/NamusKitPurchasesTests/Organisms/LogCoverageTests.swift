@@ -376,10 +376,10 @@ enum LogCoverage {
         "BillingPeriod": "A value.",
         "Entitlements": "A value: what the person holds, which the center logs by its count.",
         "GroupSubscription": "A value: the center logs its state, never its purchase.",
-        "IntroductoryOffer": "A value.",
+        "SubscriptionOffer": "A value whose identifier and prices are the app's: the center logs none of them.",
         "MarketplaceProduct": "A value whose names and prices are the app's: the center logs its identifier, redacted.",
         "Purchase": "A value: the center logs its identifier and product, redacted.",
-        "PurchaseOptions": "A value whose account token and quantity stay out of logs.",
+        "PurchaseOptions": "A value whose account token, quantity and offer, with its signature, stay out of logs.",
         "SubscriptionTerms": "A value."
     ]
 }

@@ -125,6 +125,18 @@ public actor AppStoreMarketplace: Marketplace {
         if let token = options.appAccountToken {
             storeOptions.insert(.appAccountToken(token))
         }
+        switch options.offer {
+        case .promotional(let offerID, let signature):
+            storeOptions.formUnion(Product.PurchaseOption.promotionalOffer(offerID, compactJWS: signature))
+        case .winBack(let offerID):
+            guard let offer = product.subscription?.winBackOffers.first(where: { $0.id == offerID }) else {
+                log.debug("The App Store lists no such win-back offer for \(redacted: productID)")
+                throw .offerUnavailable
+            }
+            storeOptions.insert(.winBackOffer(offer))
+        case nil:
+            break
+        }
         let result: Product.PurchaseResult
         do {
             result = try await product.purchase(options: storeOptions)

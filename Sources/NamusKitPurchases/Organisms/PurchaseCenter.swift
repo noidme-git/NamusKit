@@ -175,7 +175,8 @@ public actor PurchaseCenter {
     ///
     /// - Parameters:
     ///   - product: The product, as ``products(for:)`` returned it.
-    ///   - options: How many to buy, and the app's account identifier to tie the purchase to.
+    ///   - options: How many to buy, the app's account identifier to tie the purchase to, and the offer to buy a
+    ///     subscription with, which must be one the product lists.
     /// - Returns: How the purchase ended.
     public func purchase(
         _ product: MarketplaceProduct,
@@ -184,6 +185,10 @@ public actor PurchaseCenter {
         guard options.quantity >= 1 else {
             log.warning("Turned down buying \(redacted: product.id): a quantity of less than one")
             return .failed(.invalidQuantity)
+        }
+        if let offer = options.offer, !product.lists(offer) {
+            log.warning("Turned down buying \(redacted: product.id): an offer it doesn't list")
+            return .failed(.offerUnavailable)
         }
         log.info("Asked to buy \(redacted: product.id)")
         let response: PurchaseResponse

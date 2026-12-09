@@ -59,6 +59,10 @@ public struct GroupSubscription: Sendable, Hashable {
         /// When the grace period ends, after which a failed renewal costs the subscriber access; nil outside a grace
         /// period.
         public var gracePeriodExpirationDate: Date?
+        /// The win-back offers the person can take, best first, by identifier, to show from
+        /// ``SubscriptionTerms/winBackOffers``. Empty while the subscription is active, in a grace period or in
+        /// billing retry, or when the marketplace offers none.
+        public var eligibleWinBackOfferIDs: [String]
 
         /// Creates renewal details.
         ///
@@ -69,13 +73,15 @@ public struct GroupSubscription: Sendable, Hashable {
         ///   - expirationReason: Why the subscription ended, or will end.
         ///   - isInBillingRetry: Whether the marketplace is still trying to charge.
         ///   - gracePeriodExpirationDate: When the grace period ends.
+        ///   - eligibleWinBackOfferIDs: The win-back offers the person can take, best first.
         public init(
             willAutoRenew: Bool,
             nextProductID: String? = nil,
             renewalDate: Date? = nil,
             expirationReason: ExpirationReason? = nil,
             isInBillingRetry: Bool = false,
-            gracePeriodExpirationDate: Date? = nil
+            gracePeriodExpirationDate: Date? = nil,
+            eligibleWinBackOfferIDs: [String] = []
         ) {
             self.willAutoRenew = willAutoRenew
             self.nextProductID = nextProductID
@@ -83,6 +89,7 @@ public struct GroupSubscription: Sendable, Hashable {
             self.expirationReason = expirationReason
             self.isInBillingRetry = isInBillingRetry
             self.gracePeriodExpirationDate = gracePeriodExpirationDate
+            self.eligibleWinBackOfferIDs = eligibleWinBackOfferIDs
         }
     }
 
