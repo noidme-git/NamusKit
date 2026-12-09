@@ -59,6 +59,93 @@
         }
       }
     },
+    "Couldn't load" : {
+      "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't load"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोड नहीं हो सका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்ற முடியவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లోడ్ చేయలేకపోయింది"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "comment" : "VoiceOver's reading of an image hidden until the person may see it, after its label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hidden"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "छिपा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மறைக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దాచబడింది"
+          }
+        }
+      }
+    },
+    "Loading" : {
+      "comment" : "VoiceOver's reading of content shown as placeholders while it loads.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लोड हो रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஏற்றுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లోడ్ అవుతోంది"
+          }
+        }
+      }
+    },
     "More than %lld" : {
       "comment" : "VoiceOver's reading of a badge's count above its maximum.",
       "localizations" : {
