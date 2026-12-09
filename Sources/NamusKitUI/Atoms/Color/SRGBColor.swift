@@ -99,8 +99,10 @@ extension SRGBColor {
     ///
     /// Use it to measure text on a translucent fill: composite the fill over what's behind it, then measure.
     ///
-    /// - Parameter opacity: From 0 (only the background shows) to 1 (only this colour shows). Values outside that
-    ///   range are clamped.
+    /// - Parameters:
+    ///   - background: The opaque colour behind this one.
+    ///   - opacity: From 0 (only the background shows) to 1 (only this colour shows). Values outside that range are
+    ///     clamped.
     public func composited(over background: SRGBColor, opacity: Double) -> SRGBColor {
         let opacity = min(max(opacity, 0), 1)
         func mix(_ top: UInt8, _ bottom: UInt8) -> UInt8 {
