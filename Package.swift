@@ -65,7 +65,7 @@ let package = Package(
         .target(name: "NamusKitCalls", dependencies: ["NamusKitCore", "NamusKitNotifications"]),
         .target(name: "NamusKitPurchases", dependencies: ["NamusKitCore"]),
         // Wave 5: screen wiring, connecting data kits to NamusKitUI's views
-        .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
+        .target(name: "NamusKitChatUI", dependencies: ["NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia"]),
         .target(name: "NamusKitChatsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch"]),
         .target(name: "NamusKitCallsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts"]),
         .target(name: "NamusKitContactsUI", dependencies: ["NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity"]),
@@ -92,7 +92,7 @@ let package = Package(
         .testTarget(name: "NamusKitContactsTests", dependencies: ["NamusKitContacts", "NamusKitCore", "NamusKitIdentity", "NamusKitWire"]),
         .testTarget(name: "NamusKitSearchTests", dependencies: ["NamusKitSearch"]),
         .testTarget(name: "NamusKitGroupsTests", dependencies: ["NamusKitGroups", "NamusKitCore", "NamusKitIdentity", "NamusKitWire", "NamusKitTesting"]),
-        .testTarget(name: "NamusKitChatUITests", dependencies: ["NamusKitChatUI", "NamusKitCore", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia", "NamusKitTesting"]),
+        .testTarget(name: "NamusKitChatUITests", dependencies: ["NamusKitChatUI", "NamusKitCore", "NamusKitIdentity", "NamusKitSync", "NamusKitUI", "NamusKitMessaging", "NamusKitMedia", "NamusKitTesting"]),
         .testTarget(name: "NamusKitChatsUITests", dependencies: ["NamusKitChatsUI", "NamusKitCore", "NamusKitUI", "NamusKitMessaging", "NamusKitContacts", "NamusKitGroups", "NamusKitSearch", "NamusKitTesting"]),
         .testTarget(name: "NamusKitCallsUITests", dependencies: ["NamusKitCallsUI", "NamusKitCore", "NamusKitUI", "NamusKitCalls", "NamusKitContacts", "NamusKitTesting"]),
         .testTarget(name: "NamusKitContactsUITests", dependencies: ["NamusKitContactsUI", "NamusKitCore", "NamusKitUI", "NamusKitContacts", "NamusKitIdentity", "NamusKitTesting"]),

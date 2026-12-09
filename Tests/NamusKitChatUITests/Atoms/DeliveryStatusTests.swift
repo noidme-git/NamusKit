@@ -28,6 +28,13 @@ struct DeliveryStatusTests {
         #expect(DeliveryStatus(incoming("Hi")) == nil)
     }
 
+    @Test("A message deleted for everyone shows no marks, whatever it reached", arguments: [
+        DeliveryState.queued, .accepted, .delivered, .read, .failed(.refused)
+    ])
+    func deletedHasNone(state: DeliveryState) {
+        #expect(DeliveryStatus(outgoing("", state: state, isDeleted: true)) == nil)
+    }
+
     @Test("A message sent to no participant shows no marks")
     func noParticipantHasNone() {
         let alone = Conversation(group: "alone", participants: [])

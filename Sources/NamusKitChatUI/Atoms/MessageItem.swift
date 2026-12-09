@@ -71,7 +71,7 @@ public struct MessageItem: Sendable, Equatable, Identifiable {
         inReplyTo = message.isDeleted ? nil : message.inReplyTo
         self.quote = message.isDeleted ? nil : quote
         date = message.sentDate
-        status = message.isDeleted ? nil : DeliveryStatus(message)
+        status = DeliveryStatus(message)
         isEdited = message.isEdited && !message.isDeleted
         isDeleted = message.isDeleted
         reactions = message.isDeleted ? [] : ReactionSummary.summaries(of: message.reactions, isYours: people.isYours)

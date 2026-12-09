@@ -1,4 +1,5 @@
 import NamusKitMessaging
+import NamusKitSync
 import NamusKitUI
 
 extension DeliveryStatus {
@@ -16,25 +17,29 @@ extension DeliveryStatus {
     /// once every member read it, and failed when it failed to reach anyone. Read follows the receipt policy the
     /// messenger applies: while read receipts aren't shared both ways, a read receipt counts as delivered.
     ///
-    /// Nil for a message that came from someone else, and for one sent to no participant.
+    /// Nil for a message that came from someone else, for one deleted for everyone, whose placeholder shows no
+    /// marks, and for one sent to no participant.
     ///
     /// ```swift
     /// let status = DeliveryStatus(message)   // .read
     /// ```
     public init?(_ message: Message) {
-        // The state's type is NamusKitSync's; its cases are matched here without naming it.
-        switch message.deliveryState {
-        case nil:
-            return nil
-        case .queued?, .sending?:
+        guard !message.isDeleted, let state = message.deliveryState else { return nil }
+        self.init(state)
+    }
+
+    /// The marks for one delivery state.
+    private init(_ state: DeliveryState) {
+        switch state {
+        case .queued, .sending:
             self = .pending
-        case .accepted?:
+        case .accepted:
             self = .sent
-        case .delivered?:
+        case .delivered:
             self = .delivered
-        case .read?:
+        case .read:
             self = .read
-        case .failed?:
+        case .failed:
             self = .failed
         }
     }
