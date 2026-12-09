@@ -5,7 +5,6 @@ import NamusKitIdentity
 extension GroupStore {
     // MARK: Groups
 
-    /// The identifiers of the groups the store keeps on file.
     /// The groups whose stored data can be read, oldest first: ``GroupStore/groups()`` without its log of failures,
     /// for the store's own use.
     func readableGroups() throws -> [GroupState] {
@@ -14,6 +13,7 @@ extension GroupStore {
             .sorted { ($0.creationDate, $0.id.hexEncodedString()) < ($1.creationDate, $1.id.hexEncodedString()) }
     }
 
+    /// The identifiers of the groups the store keeps on file.
     func groupIDs() throws -> [GroupID] {
         try files.contentsOfDirectory(at: namespace).compactMap { try? GroupID(hexEncoded: $0) }
     }

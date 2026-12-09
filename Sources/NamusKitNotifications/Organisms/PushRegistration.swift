@@ -185,8 +185,6 @@ public actor PushRegistration {
         log.info("Uploaded the device token \(redacted: token)")
     }
 
-    /// Whether the server has `token`. Only for the first token handed in is the saved hash asked, since a store that
-    /// doesn't keep what's saved would otherwise hide every upload.
     /// The token to upload now, or nil when there's none to upload, saying why.
     private func tokenToUpload() -> String? {
         guard !isRemoving else {
@@ -204,6 +202,8 @@ public actor PushRegistration {
         return token
     }
 
+    /// Whether the server has `token`. Only for the first token handed in is the saved hash asked, since a store that
+    /// doesn't keep what's saved would otherwise hide every upload.
     private func isUploaded(_ token: String) -> Bool {
         if uploaded == .unknown {
             let isSaved = store.load(key) == Self.digest(of: token)
