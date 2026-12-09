@@ -493,6 +493,35 @@
         }
       }
     },
+    "Copy" : {
+      "comment" : "The name of an accessibility action on a QR code, offered by VoiceOver and Voice Control: it copies what the code holds, such as a link, so it can be pasted instead of scanned.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कॉपी करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நகலெடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కాపీ చేయి"
+          }
+        }
+      }
+    },
     "Couldn't load" : {
       "comment" : "VoiceOver's reading of an image that failed to load, after the image's label.",
       "localizations" : {

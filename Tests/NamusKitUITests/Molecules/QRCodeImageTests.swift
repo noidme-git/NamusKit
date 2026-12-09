@@ -146,9 +146,33 @@ struct QRCodeImageTests {
     func reading() {
         let label = Text(verbatim: "Your code")
         let drawn = QRCodeImage.accessibility(label: label, outcome: nil)
-        #expect(drawn == .reading(.given(label), traits: .isImage))
+        #expect(drawn.label == .words(.given(label)))
+        #expect(drawn.element == .ignoringParts)
+        #expect(drawn.traits == .isImage)
+        #expect(drawn.value == nil)
         #expect(QRCodeImage.accessibility(label: label, outcome: .tooLong).englishValue == "Couldn't load")
         #expect(QRCodeImage.accessibility(label: label, outcome: .failed).englishValue == "Couldn't load")
+    }
+
+    /// The code was its one artefact, so a pairing or share flow built on it was closed to anyone who couldn't scan it.
+    @Test("Whether it's drawn or not, the code offers one action, Copy, which copies what it holds")
+    @MainActor
+    func copyAction() {
+        let label = Text(verbatim: "Your code")
+        for outcome in [nil, QRCodeOutcome.tooLong, .failed] {
+            let actions = QRCodeImage.accessibility(label: label, outcome: outcome).actions
+            #expect(actions == [.init(.kit(QRCodeImage.copy), runs: QRCodeAction.copy)])
+            #expect(actions.map(\.name.english) == ["Copy"])
+        }
+        #expect(StringCatalogTests.kitWords.contains("Copy"))
+    }
+
+    @Test("Copying writes that someone copied the code, at info, never what it holds")
+    func copyLogs() {
+        let sink = InMemoryLogSink()
+        QRCodeEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug)).copied()
+        #expect(sink.entries.map(\.level) == [.info])
+        #expect(sink.entries.map(\.message) == ["copied"])
     }
 }
 
