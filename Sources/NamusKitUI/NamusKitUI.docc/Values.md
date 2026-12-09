@@ -17,8 +17,8 @@ Words people read are `Text`, as the components' own further words are, so an ap
 formatted values (`Text(date, style: .relative)`) and its data shown as it is (`Text(verbatim: product.name)`) the
 same way. A field is a `String` only where the kit works with its characters: a profile's ``ProfileSummary/name``,
 which it makes initials from, a ``PostalAddress``, which a form edits, and a ``Promotion/code``, which people copy.
-An address carries its country as an ISO 3166-1 code, ``PostalAddress/countryCode``, so the views can follow that
-country's conventions.
+An address carries its country as an ISO 3166-1 code, ``PostalAddress/countryCode``, kept in upper case as a price's
+currency code is, so the views can follow that country's conventions.
 
 Values shown in lists or acted on are `Identifiable` by an identifier the app chooses, which the kit's logs write only
 redacted, so a list never keys its rows by position: a profile's ``ProfileSummary/Photo`` keeps its identifier whether

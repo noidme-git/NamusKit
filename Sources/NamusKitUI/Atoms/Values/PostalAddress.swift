@@ -42,9 +42,15 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
     /// The postal code: a PIN code, a ZIP code, a postcode.
     public var postalCode: String
     /// The country, as an upper-case ISO 3166-1 alpha-2 code such as "IN" or "US"; empty when the app doesn't say.
-    public var countryCode: String
+    /// A code given in lower case is kept in upper case, so "in" and "IN" are the same country.
+    public var countryCode: String {
+        get { upperCaseCountryCode }
+        set { upperCaseCountryCode = newValue.uppercased() }
+    }
     /// Whether the person chose it as the address to use unless they pick another.
     public var isDefault: Bool
+
+    private var upperCaseCountryCode: String
 
     /// Creates an address; every part is empty unless given.
     ///
@@ -59,7 +65,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
     ///   - city: The city, town or village.
     ///   - region: The state, province or region.
     ///   - postalCode: The postal code.
-    ///   - countryCode: The country, as an ISO 3166-1 alpha-2 code.
+    ///   - countryCode: The country, as an ISO 3166-1 alpha-2 code; kept in upper case.
     ///   - isDefault: Whether it's the address to use unless the person picks another; false by default.
     public init(
         id: String,
@@ -85,7 +91,7 @@ public struct PostalAddress: Sendable, Hashable, Identifiable {
         self.city = city
         self.region = region
         self.postalCode = postalCode
-        self.countryCode = countryCode
+        self.upperCaseCountryCode = countryCode.uppercased()
         self.isDefault = isDefault
     }
 }
