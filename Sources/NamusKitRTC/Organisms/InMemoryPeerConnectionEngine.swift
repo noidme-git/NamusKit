@@ -5,7 +5,9 @@ import Synchronization
 ///
 /// Connections made by one engine find each other: once two of them each have the other's description and one of their
 /// own, both connect, select ``selectedPair``, open the data channels either side opened, and deliver what's sent on
-/// them. Each connection gathers ``candidates`` as its local description is set, and puts them in it.
+/// them. Each connection gathers ``candidates`` as its local description is set, and puts them in it unless
+/// ``describesCandidates`` is off, as an engine whose description lags its gathering would. Each description names its
+/// ICE generation's username fragment, a new one with each ICE restart.
 ///
 /// A test can also drive a connection by hand: ``InMemoryPeerConnection/emit(_:)`` reports any event, and
 /// ``failNext(_:with:)`` makes an operation fail once. Neither the engine nor its connections log.
@@ -53,6 +55,8 @@ public final class InMemoryPeerConnectionEngine: PeerConnectionEngine {
     public let candidates: [ICECandidate]
     /// The pair connected connections select.
     public let selectedPair: CandidatePair
+    /// Whether a connection's local description carries the candidates it gathered.
+    public let describesCandidates: Bool
 
     private let state = Mutex(State())
 
@@ -62,12 +66,15 @@ public final class InMemoryPeerConnectionEngine: PeerConnectionEngine {
     ///   - candidates: What each connection gathers; one IPv6 and one IPv4 host candidate by default, on documentation
     ///     addresses.
     ///   - selectedPair: The pair connected connections select; a direct IPv6 one by default.
+    ///   - describesCandidates: Whether a local description carries the candidates gathered for it; on by default.
     public init(
         candidates: [ICECandidate]? = nil,
-        selectedPair: CandidatePair = CandidatePair(local: .host, remote: .host, addressFamily: .ipv6)
+        selectedPair: CandidatePair = CandidatePair(local: .host, remote: .host, addressFamily: .ipv6),
+        describesCandidates: Bool = true
     ) {
         self.candidates = candidates ?? Self.documentationCandidates
         self.selectedPair = selectedPair
+        self.describesCandidates = describesCandidates
     }
 
     /// The connections made, oldest first.

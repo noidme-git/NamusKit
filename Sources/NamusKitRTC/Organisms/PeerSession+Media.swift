@@ -16,28 +16,36 @@ extension PeerSession {
     }
 
     /// Starts or stops sending `kind`, keeping its track: mute, or pause the video. Before a callee's call is
-    /// accepted, nothing is sent either way.
-    public func setSending(_ kind: MediaKind, isEnabled: Bool) async {
+    /// accepted, and while the call is held, nothing is sent either way.
+    public func setSending(_ kind: TrackKind, isEnabled: Bool) async {
         if isEnabled {
-            pausedMedia.remove(kind)
+            pausedTracks.remove(kind)
         } else {
-            pausedMedia.insert(kind)
+            pausedTracks.insert(kind)
         }
         log.info("Session \(redacted: id) turned \(public: kind.logName) sending \(public: isEnabled ? "on" : "off")")
         await applySending()
     }
 
-    /// Adds a track that sends `kind`, as a voice call turns into a video call. Make an offer for the other side to
-    /// hear of it.
-    public func addTrack(_ kind: MediaKind) async throws(RTCError) {
-        guard !media.contains(kind) else { return }
-        media.insert(kind)
+    /// Holds the call, sending nothing whatever's paused, or resumes it: what's paused stays paused.
+    public func setHeld(_ isHeld: Bool) async {
+        guard isHeld != self.isHeld else { return }
+        self.isHeld = isHeld
+        log.info("Session \(redacted: id) is \(public: isHeld ? "held" : "resumed")")
+        await applySending()
+    }
+
+    /// Adds a track that sends `kind`, as a voice call turns into a video call. The caller then makes an offer for the
+    /// other side to hear of it.
+    public func addTrack(_ kind: TrackKind) async throws(RTCError) {
+        guard !tracks.contains(kind) else { return }
+        tracks.insert(kind)
         log.info("Session \(redacted: id) adds a \(public: kind.logName) track")
         guard let connection else { return }
         do {
             try await connection.addTrack(kind)
         } catch {
-            media.remove(kind)
+            tracks.remove(kind)
             log.error("Session \(redacted: id) couldn't add a \(public: kind.logName) track: \(error)")
             throw error
         }
@@ -45,9 +53,9 @@ extension PeerSession {
         await applySending()
     }
 
-    /// Removes the track that sends `kind`. Make an offer for the other side to hear of it.
-    public func removeTrack(_ kind: MediaKind) async {
-        guard media.remove(kind) != nil else { return }
+    /// Removes the track that sends `kind`. The caller then makes an offer for the other side to hear of it.
+    public func removeTrack(_ kind: TrackKind) async {
+        guard tracks.remove(kind) != nil else { return }
         log.info("Session \(redacted: id) removes its \(public: kind.logName) track")
         await connection?.removeTrack(kind)
     }
@@ -118,6 +126,7 @@ extension PeerSession {
             continuation.yield(.connectionStateChanged(.closed))
         }
         continuation.finish()
+        signalContinuation.finish()
         log.info("Session \(redacted: id) closed")
     }
 }

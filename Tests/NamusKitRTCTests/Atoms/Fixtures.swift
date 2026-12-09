@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 @testable import NamusKitRTC
 
 /// Candidate lines on documentation addresses, for every test.
@@ -69,6 +70,41 @@ enum SDP {
 
     static func line(startingWith prefix: String, in sdp: String) -> String? {
         lines(sdp).first { $0.hasPrefix(prefix) }
+    }
+}
+
+extension PeerSession {
+    /// The next offer or answer this session signals, skipping candidates; nil once its signals finish.
+    nonisolated func nextDescription() async -> SessionDescription? {
+        var signals = self.signals.makeAsyncIterator()
+        while let signal = await signals.next() {
+            if case .description(let description) = signal {
+                return description
+            }
+        }
+        return nil
+    }
+
+    /// Makes an offer and reads it from the signals.
+    nonisolated func offer(restartsICE: Bool = false) async throws -> SessionDescription {
+        try await makeOffer(restartsICE: restartsICE)
+        return try #require(await nextDescription())
+    }
+
+    /// Takes `offer` and reads the answer it signals.
+    nonisolated func answer(_ offer: SessionDescription) async throws -> SessionDescription {
+        try await receive(offer)
+        return try #require(await nextDescription())
+    }
+
+    /// Everything the session signals until it closes, as it closes now.
+    nonisolated func signalsUntilClosed() async -> [Signal] {
+        await close()
+        var all: [Signal] = []
+        for await signal in signals {
+            all.append(signal)
+        }
+        return all
     }
 }
 

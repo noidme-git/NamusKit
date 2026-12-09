@@ -10,19 +10,19 @@ extension PeerSessionTests {
     func recoveryKeepsCheckingPairs() async throws {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
-        _ = try await caller.makeOffer()
+        try await caller.makeOffer()
         let connection = try #require(engine.connections.first)
         var events = caller.events.makeAsyncIterator()
 
         connection.emit(.connectionStateChanged(.connecting))
         _ = await first(in: &events) { $0 == .connectionStateChanged(.connecting) }
-        _ = try await caller.recover()
+        #expect(try await caller.recover())
         #expect(connection.offers == [false, false])
 
         connection.emit(.connectionStateChanged(.connected))
         connection.emit(.connectionStateChanged(.disconnected))
         _ = await first(in: &events) { $0 == .connectionStateChanged(.disconnected) }
-        _ = try await caller.recover()
+        #expect(try await caller.recover())
         #expect(connection.offers == [false, false, true])
         #expect(await caller.recoveryAttempts == 2)
     }
@@ -31,12 +31,12 @@ extension PeerSessionTests {
     func failedRestarts() async throws {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
-        _ = try await caller.makeOffer()
+        try await caller.makeOffer()
         let connection = try #require(engine.connections.first)
         var events = caller.events.makeAsyncIterator()
         connection.emit(.connectionStateChanged(.failed))
         _ = await first(in: &events) { $0 == .connectionStateChanged(.failed) }
-        _ = try await caller.recover()
+        try await caller.recover()
         #expect(connection.offers == [false, true])
     }
 
@@ -45,7 +45,7 @@ extension PeerSessionTests {
         let clock = ManualClock()
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller, policy: ICEPolicy(bundlesCandidates: false), clock: clock)
-        _ = try await caller.makeOffer()
+        _ = try await caller.offer()
         let connection = try #require(engine.connections.first)
         var events = caller.events.makeAsyncIterator()
         connection.emit(.connectionStateChanged(.connected))
@@ -57,9 +57,30 @@ extension PeerSessionTests {
         await clock.waitForSleepers(count: 1)
         #expect(connection.offers == [false])
         clock.advance(by: .seconds(3))
-        let offer = try await recovery.value
-        #expect(offer?.kind == .offer)
+        #expect(try await recovery.value)
+        #expect(await caller.nextDescription()?.kind == .offer)
         #expect(connection.offers == [false, true])
+    }
+
+    @Test("A recovery asked for while one waits does nothing: one offer goes")
+    func recoversOnceAtATime() async throws {
+        let clock = ManualClock()
+        let engine = InMemoryPeerConnectionEngine()
+        let caller = session(engine, role: .caller, policy: ICEPolicy(bundlesCandidates: false), clock: clock)
+        try await caller.makeOffer()
+        let connection = try #require(engine.connections.first)
+        var events = caller.events.makeAsyncIterator()
+        connection.emit(.pairSelected(engine.selectedPair))
+        connection.emit(.connectionStateChanged(.disconnected))
+        _ = await first(in: &events) { $0 == .connectionStateChanged(.disconnected) }
+
+        let first = Task { try await caller.recover() }
+        await clock.waitForSleepers(count: 1)
+        #expect(try await caller.recover() == false)
+        clock.advance(by: .seconds(3))
+        #expect(try await first.value)
+        #expect(connection.offers == [false, true])
+        #expect(await caller.recoveryAttempts == 1)
     }
 
     @Test("A connection that comes back while its pair settles makes no offer")
@@ -67,7 +88,7 @@ extension PeerSessionTests {
         let clock = ManualClock()
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller, policy: ICEPolicy(bundlesCandidates: false), clock: clock)
-        _ = try await caller.makeOffer()
+        try await caller.makeOffer()
         let connection = try #require(engine.connections.first)
         var events = caller.events.makeAsyncIterator()
         connection.emit(.pairSelected(engine.selectedPair))
@@ -79,7 +100,7 @@ extension PeerSessionTests {
         connection.emit(.connectionStateChanged(.connected))
         _ = await first(in: &events) { $0 == .connectionStateChanged(.connected) }
         clock.advance(by: .seconds(3))
-        #expect(try await recovery.value == nil)
+        #expect(try await recovery.value == false)
         #expect(connection.offers == [false])
     }
 
@@ -87,13 +108,63 @@ extension PeerSessionTests {
     func nothingToRecover() async throws {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
-        #expect(try await caller.recover() == nil)
+        #expect(try await caller.recover() == false)
         let callee = session(engine, role: .callee(.contact))
-        #expect(try await callee.recover() == nil)
-        _ = try await caller.receive(#require(try await callee.receive(caller.makeOffer())))
+        #expect(try await callee.recover() == false)
+        try await caller.receive(callee.answer(caller.offer()))
         var events = caller.events.makeAsyncIterator()
         _ = await first(in: &events) { $0 == .connectionStateChanged(.connected) }
-        #expect(try await caller.recover() == nil)
+        #expect(try await caller.recover() == false)
+    }
+
+    // MARK: ICE generations
+
+    @Test("Remote candidates are taken afresh in each ICE generation, past the cap of one generation in all")
+    func eachGenerationTakesItsCandidates() async throws {
+        let engine = InMemoryPeerConnectionEngine()
+        let (caller, callee) = try await connectedCall(engine)
+        let connection = try #require(engine.connections.first)
+        let perGeneration = 20
+        let generations = 5
+        for generation in 1...generations {
+            let restart = try await caller.offer(restartsICE: true)
+            let answer = try await callee.answer(restart)
+            let fragment = try #require(SDPLines(answer.sdp).usernameFragment)
+            // One of the new generation's candidates comes before its answer: it waits for it.
+            let early = ICECandidate.sample(Lines.hostIPv6(generation * 100, network: 1) + " ufrag \(fragment)")
+            await caller.receive(early)
+            #expect(!connection.remoteCandidates.contains(early))
+            try await caller.receive(answer)
+            #expect(connection.remoteCandidates.contains(early))
+            for number in 1..<perGeneration {
+                let line = Lines.hostIPv6(generation * 100 + number, network: 1) + " ufrag \(fragment)"
+                await caller.receive(.sample(line))
+            }
+        }
+        #expect(connection.offers.filter(\.self).count == generations)
+        #expect(connection.remoteCandidates.count == perGeneration * generations)
+        #expect(perGeneration * generations > PeerSession.maximumRemoteCandidates)
+    }
+
+    @Test("A candidate seen in one generation is taken again in the next, and an older generation's isn't added")
+    func generationsKeepTheirOwnCandidates() async throws {
+        let engine = InMemoryPeerConnectionEngine()
+        let (caller, callee) = try await connectedCall(engine)
+        let connection = try #require(engine.connections.first)
+        func remoteFragment() -> String? {
+            connection.remoteDescription.flatMap { SDPLines($0.sdp).usernameFragment }
+        }
+        let firstFragment = try #require(remoteFragment())
+        await caller.receive(.sample(Lines.hostIPv6 + " ufrag \(firstFragment)"))
+        try await caller.receive(callee.answer(caller.offer(restartsICE: true)))
+        let secondFragment = try #require(remoteFragment())
+        #expect(secondFragment != firstFragment)
+        await caller.receive(.sample(Lines.hostIPv6 + " ufrag \(secondFragment)"))
+        await caller.receive(.sample(Lines.hostIPv4 + " ufrag \(firstFragment)"))
+        let key = ICECandidate.sample(Lines.hostIPv6).key
+        #expect(connection.remoteCandidates.map(\.key) == [key, key])
+        try await caller.receive(callee.answer(caller.offer(restartsICE: true)))
+        #expect(connection.remoteCandidates.count == 2)
     }
 
     // MARK: Media
@@ -101,9 +172,8 @@ extension PeerSessionTests {
     @Test("The senders get the tier's encodings once the other side's description is in")
     func encodingsFollowTheTier() async throws {
         let engine = InMemoryPeerConnectionEngine()
-        let caller = session(engine, role: .caller, preferences: CodecPreferences(tier: .low), media: [.audio, .video])
-        let answer = try #require(try await session(engine, role: .callee(.contact)).receive(caller.makeOffer()))
-        _ = try await caller.receive(answer)
+        let caller = session(engine, role: .caller, preferences: CodecPreferences(tier: .low), tracks: [.audio, .video])
+        try await caller.receive(session(engine, role: .callee(.contact)).answer(caller.offer()))
         let connection = try #require(engine.connections.first)
         #expect(connection.audioEncoding?.bitrate == 12_000)
         #expect(connection.videoEncoding == QualityTier.low.video)
@@ -122,22 +192,38 @@ extension PeerSessionTests {
     @Test("Muting holds through accepting, and unmuting sends again")
     func mutingHolds() async throws {
         let engine = InMemoryPeerConnectionEngine()
-        let offer = try await session(engine, role: .caller).makeOffer()
+        let offer = try await session(engine, role: .caller).offer()
         let callee = session(engine, role: .callee(.contact))
-        _ = try await callee.receive(offer)
+        try await callee.receive(offer)
         await callee.setSending(.audio, isEnabled: false)
-        _ = try await callee.accept()
+        try await callee.accept()
         let connection = try #require(engine.connections.last)
         #expect(connection.isSending(.audio) == false)
         await callee.setSending(.audio, isEnabled: true)
         #expect(connection.isSending(.audio) == true)
     }
 
+    @Test("Holding sends nothing; resuming leaves paused tracks paused")
+    func holdingKeepsWhatsPaused() async throws {
+        let engine = InMemoryPeerConnectionEngine()
+        let caller = session(engine, role: .caller, tracks: [.audio, .video])
+        try await caller.makeOffer()
+        let connection = try #require(engine.connections.first)
+        await caller.setSending(.video, isEnabled: false)
+        await caller.setHeld(true)
+        #expect(await caller.isHeld)
+        #expect(connection.isSending(.audio) == false)
+        #expect(connection.isSending(.video) == false)
+        await caller.setHeld(false)
+        #expect(connection.isSending(.audio) == true)
+        #expect(connection.isSending(.video) == false)
+    }
+
     @Test("A track added or removed during the call changes the connection")
     func addsAndRemovesTracks() async throws {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
-        _ = try await caller.makeOffer()
+        try await caller.makeOffer()
         try await caller.addTrack(.video)
         let connection = try #require(engine.connections.first)
         #expect(connection.tracks == [.audio, .video])
@@ -154,7 +240,7 @@ extension PeerSessionTests {
     func closes() async throws {
         let engine = InMemoryPeerConnectionEngine()
         let caller = session(engine, role: .caller)
-        _ = try await caller.makeOffer()
+        try await caller.makeOffer()
         await caller.close()
         await caller.close()
         #expect(engine.connections.first?.isClosed == true)

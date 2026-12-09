@@ -22,6 +22,8 @@ extension PeerSession {
         return try result.get()
     }
 
+    /// Makes the connection with its tracks and channels, and keeps it only once all of them are set up: a connection
+    /// that fails half-way is closed, so the next attempt makes a whole one.
     func makeConnection(gathersAhead: Bool) async -> Result<any PeerConnection, RTCError> {
         let configuration = policy.configuration(gathersAhead: gathersAhead)
         let connection: any PeerConnection
@@ -29,6 +31,18 @@ extension PeerSession {
             connection = try await engine.makePeerConnection(configuration)
         } catch {
             log.error("Session \(redacted: id) couldn't make its connection: \(error)")
+            return .failure(error)
+        }
+        do {
+            for kind in TrackKind.allCases where tracks.contains(kind) {
+                try await connection.addTrack(kind)
+            }
+            for channel in channels {
+                try await connection.openDataChannel(channel)
+            }
+        } catch {
+            log.error("Session \(redacted: id) couldn't set up its tracks and channels: \(error)")
+            await connection.close()
             return .failure(error)
         }
         guard !isClosed else {
@@ -52,35 +66,20 @@ extension PeerSession {
             Session \(redacted: id) made its connection with \(configuration.iceServers.count) servers, \
             gathering ahead \(gathersAhead)
             """)
-        do {
-            for kind in MediaKind.allCases where media.contains(kind) {
-                try await connection.addTrack(kind)
-            }
-            for channel in channels {
-                try await connection.openDataChannel(channel)
-            }
-        } catch {
-            log.error("Session \(redacted: id) couldn't set up its tracks and channels: \(error)")
-            return .failure(error)
-        }
         await applySending()
         return .success(connection)
     }
 
     /// Answers `offer` as `kind`.
-    func answering(
-        _ offer: SessionDescription,
-        as kind: SessionDescription.Kind
-    ) async throws(RTCError) -> SessionDescription {
+    func answer(_ offer: SessionDescription, as kind: SessionDescription.Kind) async throws(RTCError) {
         let connection = try await openConnection(gathersAhead: false)
         try await setRemote(offer, on: connection)
-        return try await makeAnswer(on: connection, as: kind)
+        try await makeAnswer(on: connection, as: kind)
     }
 
-    func makeAnswer(
-        on connection: any PeerConnection,
-        as kind: SessionDescription.Kind
-    ) async throws(RTCError) -> SessionDescription {
+    /// Makes an answer as `kind` and sends it; a provisional one is dropped if the call was accepted meanwhile, as
+    /// the final answer goes instead.
+    func makeAnswer(on connection: any PeerConnection, as kind: SessionDescription.Kind) async throws(RTCError) {
         let answer: SessionDescription
         do {
             answer = try await connection.makeAnswer()
@@ -89,11 +88,16 @@ extension PeerSession {
             throw error
         }
         let outgoing = try await setLocal(SessionDescription(kind: kind, sdp: answer.sdp), on: connection)
-        log.info("Session \(redacted: id) made a \(public: kind.logName)")
-        return outgoing
+        if kind == .provisionalAnswer, isAcceptPending {
+            log.debug("Session \(redacted: id) dropped its provisional answer: the final one goes instead")
+            return
+        }
+        log.info("Session \(redacted: id) made its \(public: kind.logName)")
+        send(outgoing)
     }
 
-    /// Sets this side's description, waits for the candidates it should carry, and gives it back as it goes out.
+    /// Sets this side's description, waits for the candidates it should carry, and gives it back as it would go out;
+    /// ``send(_:)`` sends it.
     func setLocal(
         _ description: SessionDescription,
         on connection: any PeerConnection
@@ -114,9 +118,7 @@ extension PeerSession {
             await waitForCandidates(setAt: setAt)
         }
         let current = await connection.localDescription() ?? tuned
-        let outgoing = withOfferedCandidates(current)
-        release(sentIn: outgoing)
-        return outgoing
+        return withOfferedCandidates(current)
     }
 
     /// Waits until the description has what the call needs, or its time is up (``GatheringWait``).
@@ -161,15 +163,17 @@ extension PeerSession {
         return SessionDescription(kind: description.kind, sdp: document.text)
     }
 
-    /// The description went out as `description`: the candidates it carries are sent, and those gathered meanwhile
-    /// that it doesn't carry go on their own.
-    func release(sentIn description: SessionDescription) {
+    /// Sends `description`, then the candidates gathered meanwhile that it doesn't carry, each on its own: no candidate
+    /// goes before the description it was gathered for.
+    func send(_ description: SessionDescription) {
+        guard !isClosed else { return }
+        signalContinuation.yield(.description(description))
         let carried = SDPLines(description.sdp).candidateLines.compactMap { try? ICECandidate(line: $0.line) }
         var sent = Set(carried.map(\.key))
         let held = policy.ordered(heldCandidates)
         heldCandidates = []
         for candidate in held where sent.insert(candidate.key).inserted {
-            continuation.yield(.candidate(candidate))
+            signalContinuation.yield(.candidate(candidate))
         }
         sentCandidateKeys = sent
         log.debug("Session \(redacted: id) sends \(carried.count) candidates in its description")
@@ -177,13 +181,15 @@ extension PeerSession {
 
     func startGatheringAgain() {
         filter.startDescription()
-        gathering = GatheringWait(iceServers: policy.iceServers, isPooled: false)
+        gathering = GatheringWait(iceServers: policy.serversInUse, isPooled: false)
         gatheringStartedAt = nil
         lastCandidateAt = nil
         heldCandidates = []
         log.debug("Session \(redacted: id) gathers again for an ICE restart")
     }
 
+    /// Sets the other side's description. One with a new ICE username fragment starts a new remote generation: the
+    /// candidates taken and their count start again, and those kept for it are added.
     func setRemote(_ description: SessionDescription, on connection: any PeerConnection) async throws(RTCError) {
         do {
             try await connection.setRemoteDescription(tuner.tunedRemote(description))
@@ -193,14 +199,22 @@ extension PeerSession {
                 """)
             throw error
         }
+        let fragment = SDPLines(description.sdp).usernameFragment
+        let previous = remoteUsernameFragment
+        if remoteDescription != nil, fragment != previous {
+            log.debug("Session \(redacted: id) takes the other side's new ICE generation")
+            remoteCandidateKeys = []
+            pendingRemoteCandidates.removeAll { previous != nil && $0.usernameFragment == previous }
+        }
+        remoteUsernameFragment = fragment
         remoteDescription = description
         await applyEncodings()
-        let pending = pendingRemoteCandidates
-        pendingRemoteCandidates = []
-        if !pending.isEmpty {
-            log.debug("Session \(redacted: id) adds the \(pending.count) remote candidates it kept")
+        let ready = pendingRemoteCandidates.filter { isOfPresentGeneration($0) }
+        pendingRemoteCandidates.removeAll { isOfPresentGeneration($0) }
+        if !ready.isEmpty {
+            log.debug("Session \(redacted: id) adds the \(ready.count) remote candidates it kept")
         }
-        for candidate in pending {
+        for candidate in ready where admit(candidate) {
             await add(candidate, to: connection)
         }
     }
@@ -231,7 +245,7 @@ extension PeerSession {
         } catch {
             log.warning("Session \(redacted: id) couldn't set its audio encoding: \(error)")
         }
-        guard media.contains(.video) else { return }
+        guard tracks.contains(.video) else { return }
         guard let video = tuner.preferences.tier.video else {
             log.notice("Session \(redacted: id) pauses its video at the \(public: tuner.preferences.tier.logName) tier")
             return
@@ -244,13 +258,14 @@ extension PeerSession {
         }
     }
 
-    /// Whether each track sends: none before a callee's call is accepted, the video not at a tier without it, and
-    /// nothing the app paused.
+    /// Whether each track sends: none before a callee's call is accepted or while it's held, the video not at a tier
+    /// without it, and nothing the app paused.
     func applySending() async {
         guard let connection else { return }
-        for kind in MediaKind.allCases where media.contains(kind) {
+        for kind in TrackKind.allCases where tracks.contains(kind) {
             let tierAllows = kind == .audio || tuner.preferences.tier.video != nil
-            await connection.setSending(kind, isEnabled: isAccepted && tierAllows && !pausedMedia.contains(kind))
+            let isEnabled = isAccepted && !isHeld && tierAllows && !pausedTracks.contains(kind)
+            await connection.setSending(kind, isEnabled: isEnabled)
         }
     }
 
@@ -284,7 +299,8 @@ extension PeerSession {
         }
         let level: LogLevel = switch state {
         case .connected: .info
-        case .disconnected, .failed: .warning
+        case .disconnected: .warning
+        case .failed: .error
         case .new, .connecting, .closed: .debug
         }
         log.write("Session \(redacted: id) is \(public: state.logName)", at: level)
@@ -298,7 +314,7 @@ extension PeerSession {
             Session \(redacted: id) selected a \(public: pair.path.logName) \
             \(public: pair.addressFamily?.logName ?? "hidden") pair
             """)
-        continuation.yield(.pathChanged(pair))
+        continuation.yield(.pairSelected(pair))
     }
 
     func gathered(_ candidate: ICECandidate) {
@@ -317,7 +333,7 @@ extension PeerSession {
         if var sent = sentCandidateKeys {
             if sent.insert(candidate.key).inserted {
                 sentCandidateKeys = sent
-                continuation.yield(.candidate(candidate))
+                signalContinuation.yield(.candidate(candidate))
             }
         } else {
             heldCandidates.append(candidate)

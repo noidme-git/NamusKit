@@ -17,7 +17,7 @@ extension PeerSession {
             return false
         }
         guard policy.mayGatherWhileRinging(for: trust) else {
-            log.notice("""
+            log.info("""
                 Session \(redacted: id) gathers nothing before it's accepted: the caller is a \(public: trust.logName)
                 """)
             return false
@@ -36,42 +36,173 @@ extension PeerSession {
         return true
     }
 
-    /// The person accepted the call: the session starts sending, and answers the other side's offer if it held it.
+    /// The person accepted the call: the session starts sending, and answers the other side's offer if it has one.
     ///
-    /// - Returns: The answer to send: the first for a stranger's call, whose offer was held; the final one for a
-    ///   contact's call answered provisionally while it rang; nil when no offer has come yet, or for a caller.
-    public func accept() async throws(RTCError) -> SessionDescription? {
+    /// The answer comes out of ``signals``: the first for a stranger's call, whose offer was held; the final one for a
+    /// contact's call answered provisionally while it rang. A provisional answer still being made as the call is
+    /// accepted is dropped, and only the final one goes. Nothing goes when no offer has come yet: it's answered as it
+    /// comes. A caller has nothing to accept.
+    public func accept() async throws(RTCError) {
         guard case .callee = role, !isClosed else {
             log.debug("Session \(redacted: id) has nothing to accept")
-            return nil
+            return
         }
-        guard !isAccepted else {
+        guard !isAccepted, !isAcceptPending else {
             log.debug("Session \(redacted: id) is accepted already")
-            return nil
+            return
         }
-        isAccepted = true
-        log.info("Session \(redacted: id) was accepted")
-        let answer: SessionDescription?
-        if let offer = heldOffer {
-            heldOffer = nil
-            answer = try await answering(offer, as: .answer)
-        } else if let connection, remoteDescription?.kind == .offer {
-            answer = try await makeAnswer(on: connection, as: .answer)
-        } else {
-            answer = nil
+        isAcceptPending = true
+        defer { isAcceptPending = false }
+        try await negotiating { () async throws(RTCError) in
+            isAccepted = true
+            log.info("Session \(redacted: id) was accepted")
+            var failure: RTCError?
+            do throws(RTCError) {
+                if let offer = heldOffer {
+                    heldOffer = nil
+                    try await answer(offer, as: .answer)
+                } else if let connection, remoteDescription?.kind == .offer {
+                    try await makeAnswer(on: connection, as: .answer)
+                }
+            } catch {
+                failure = error
+            }
+            await applySending()
+            if let failure {
+                throw failure
+            }
         }
-        await applySending()
-        return answer
     }
 
     // MARK: Descriptions
 
-    /// Makes an offer: the first of a call, a renegotiation, or an ICE restart.
+    /// Makes an offer, which comes out of ``signals``: the first of a call, a renegotiation, or an ICE restart.
     ///
     /// - Parameter restartsICE: Whether the offer restarts ICE, gathering new candidates on new sockets.
-    /// - Returns: The offer to send, with the candidates gathered for it so far.
-    public func makeOffer(restartsICE: Bool = false) async throws(RTCError) -> SessionDescription {
+    /// - Throws: ``RTCError/notAccepted`` for a callee whose call isn't accepted yet: it sends nothing about this
+    ///   device before. ``RTCError/connectionClosed`` once closed, and the engine's errors.
+    public func makeOffer(restartsICE: Bool = false) async throws(RTCError) {
         guard !isClosed else { throw .connectionClosed }
+        guard isAccepted else {
+            log.warning("Session \(redacted: id) refused to offer before its call is accepted")
+            throw .notAccepted
+        }
+        try await negotiating { () async throws(RTCError) in
+            try await offer(restartsICE: restartsICE)
+        }
+    }
+
+    /// Takes a description from the other side, after any offer or answer this session is dealing with.
+    ///
+    /// An offer is answered, and the answer comes out of ``signals``, unless it's a ringing call's that may not connect
+    /// before it's accepted: a stranger's offer is held until ``accept()``. A contact's ringing call answers
+    /// provisionally, so it connects while it rings. An answer, provisional or final, is set. An offer that crosses
+    /// the caller's own is turned away: the caller makes the offers.
+    ///
+    /// - Throws: ``RTCError/invalidDescription`` for a description that's empty, too large or not SDP, or an answer
+    ///   to no offer; ``RTCError/connectionClosed`` once closed; the engine's errors.
+    public func receive(_ description: SessionDescription) async throws(RTCError) {
+        guard !isClosed else { throw .connectionClosed }
+        guard description.isAcceptable else {
+            log.warning("Session \(redacted: id) turned away a description it can't take")
+            throw .invalidDescription
+        }
+        try await negotiating { () async throws(RTCError) in
+            try await take(description)
+        }
+    }
+
+    /// Takes a candidate from the other side. One that comes before the other side's description, or before the
+    /// description of its ICE generation, is kept until that's set; one taken in its generation already is ignored,
+    /// as are any past ``maximumRemoteCandidates`` in a generation.
+    public func receive(_ candidate: ICECandidate) async {
+        guard !isClosed else { return }
+        guard let connection, remoteDescription != nil, isOfPresentGeneration(candidate) else {
+            hold(candidate)
+            return
+        }
+        guard admit(candidate) else { return }
+        await add(candidate, to: connection)
+    }
+
+    // MARK: Recovery
+
+    /// Gets a lost connection going again, or one that didn't come up: the caller offers again, on the same ICE session
+    /// while the connection is still checking pairs, with an ICE restart once it had connected or ICE has failed. It
+    /// first waits for a pair selected lately to settle, and makes no offer if the connection came up meanwhile. The
+    /// offer comes out of ``signals``.
+    ///
+    /// Only the caller recovers; a callee asks the caller to, through the app's signalling. A recovery asked for while
+    /// one is under way does nothing. Call it again after ``RecoveryPolicy/retryDelay(afterAttempt:)`` if the
+    /// connection isn't back.
+    ///
+    /// - Returns: Whether it made an offer: false when there's nothing to recover, a recovery is under way, or this
+    ///   side doesn't recover.
+    @discardableResult
+    public func recover() async throws(RTCError) -> Bool {
+        guard role == .caller else {
+            log.debug("Session \(redacted: id) leaves recovery to the caller")
+            return false
+        }
+        guard !isRecovering else {
+            log.debug("Session \(redacted: id) is recovering already")
+            return false
+        }
+        guard connection != nil, !isClosed, connectionState != .connected else {
+            log.debug("Session \(redacted: id) has nothing to recover: it's \(public: connectionState.logName)")
+            return false
+        }
+        isRecovering = true
+        defer { isRecovering = false }
+        let due = stopwatch.elapsed
+        let earliest = recovery.earliestRecovery(due: due, pairSelected: pairSelectedAt)
+        if earliest > due {
+            log.debug("Session \(redacted: id) lets its new pair settle for \(earliest - due) before it recovers")
+            do {
+                try await stopwatch.sleep(until: earliest)
+            } catch {
+                return false
+            }
+            guard !isClosed, connectionState != .connected else {
+                log.debug("Session \(redacted: id) connected while its pair settled: nothing to recover")
+                return false
+            }
+        }
+        let way = recovery.recovery(hasConnected: hasConnected, hasICEFailed: connectionState == .failed)
+        recoveryAttempts += 1
+        log.warning("Session \(redacted: id) recovers, attempt \(recoveryAttempts): \(public: way.logName)")
+        try await negotiating { () async throws(RTCError) in
+            try await offer(restartsICE: way == .restartICE)
+        }
+        return true
+    }
+
+    // MARK: One negotiation at a time
+
+    /// Runs `body` once no other offer, answer or remote description is being dealt with, and lets the next waiting
+    /// one run after it: a connection's descriptions are set one at a time, in the order they were asked for.
+    func negotiating(_ body: () async throws(RTCError) -> Void) async throws(RTCError) {
+        if isNegotiating {
+            log.debug("Session \(redacted: id) waits for the negotiation under way")
+            await withCheckedContinuation { negotiationWaiters.append($0) }
+        } else {
+            isNegotiating = true
+        }
+        defer { finishNegotiation() }
+        guard !isClosed else { throw .connectionClosed }
+        try await body()
+    }
+
+    private func finishNegotiation() {
+        if negotiationWaiters.isEmpty {
+            isNegotiating = false
+        } else {
+            negotiationWaiters.removeFirst().resume()
+        }
+    }
+
+    /// Makes an offer and sends it, with no other negotiation under way.
+    private func offer(restartsICE: Bool) async throws(RTCError) {
         let connection = try await openConnection(gathersAhead: false)
         if restartsICE {
             startGatheringAgain()
@@ -84,103 +215,85 @@ extension PeerSession {
             throw error
         }
         let outgoing = try await setLocal(offer, on: connection)
+        isAwaitingAnswer = true
         log.info("Session \(redacted: id) made an offer\(public: restartsICE ? " that restarts ICE" : "")")
-        return outgoing
+        send(outgoing)
     }
 
-    /// Takes a description from the other side.
-    ///
-    /// An offer is answered, unless it's a ringing call's that may not connect before it's accepted: a stranger's
-    /// offer is held until ``accept()``. A contact's ringing call answers provisionally, so it connects while it rings.
-    /// An answer, provisional or final, is set.
-    ///
-    /// - Returns: The answer to send, or nil.
-    /// - Throws: ``RTCError/invalidDescription`` for a description that's empty, too large or not SDP, or an answer
-    ///   without an offer; the engine's errors.
-    public func receive(_ description: SessionDescription) async throws(RTCError) -> SessionDescription? {
-        guard !isClosed else { throw .connectionClosed }
-        guard description.isAcceptable else {
-            log.warning("Session \(redacted: id) turned away a description it can't take")
-            throw .invalidDescription
-        }
+    /// Takes a description from the other side, with no other negotiation under way.
+    private func take(_ description: SessionDescription) async throws(RTCError) {
         switch description.kind {
         case .offer:
+            if role == .caller, isAwaitingAnswer {
+                log.warning("Session \(redacted: id) turned away an offer that crossed its own")
+                throw .invalidDescription
+            }
             if case .callee(let trust) = role, !isAccepted, !policy.mayGatherWhileRinging(for: trust) {
                 heldOffer = description
                 log.info("Session \(redacted: id) holds the offer until the call is accepted")
-                return nil
+                return
             }
-            return try await answering(description, as: isAccepted ? .answer : .provisionalAnswer)
+            try await answer(description, as: isAccepted ? .answer : .provisionalAnswer)
         case .answer, .provisionalAnswer:
-            guard let connection else {
+            guard let connection, isAwaitingAnswer else {
                 log.warning("Session \(redacted: id) turned away an answer to no offer")
                 throw .invalidDescription
             }
             try await setRemote(description, on: connection)
+            if description.kind == .answer {
+                isAwaitingAnswer = false
+            }
             log.info("Session \(redacted: id) took the other side's \(public: description.kind.logName)")
-            return nil
         }
     }
 
-    /// Takes a candidate from the other side. One that comes before the other side's description is kept until it's
-    /// set; one that came before is ignored, as are any past ``maximumRemoteCandidates``.
-    public func receive(_ candidate: ICECandidate) async {
-        guard !isClosed else { return }
-        guard !remoteCandidateKeys.contains(candidate.key) else {
+    // MARK: Remote candidates
+
+    /// Whether `candidate` belongs to the other side's present ICE generation, as far as its line and the description
+    /// tell: a candidate or description that names no generation is taken as the present one's.
+    func isOfPresentGeneration(_ candidate: ICECandidate) -> Bool {
+        guard let fragment = candidate.usernameFragment, let present = remoteUsernameFragment else { return true }
+        return fragment == present
+    }
+
+    /// Keeps `candidate` until a description it can be added under is set: once each, and no more than
+    /// ``maximumRemoteCandidates``.
+    func hold(_ candidate: ICECandidate) {
+        let isKept = pendingRemoteCandidates.contains {
+            $0.key == candidate.key && $0.usernameFragment == candidate.usernameFragment
+        }
+        guard !isKept else {
             log.debug("Session \(redacted: id) has that remote candidate already")
             return
+        }
+        guard pendingRemoteCandidates.count < Self.maximumRemoteCandidates else {
+            log.warning("""
+                Session \(redacted: id) dropped a remote candidate: it keeps \(Self.maximumRemoteCandidates) already
+                """)
+            return
+        }
+        pendingRemoteCandidates.append(candidate)
+        if remoteDescription == nil {
+            log.debug("Session \(redacted: id) keeps a remote candidate until the other side's description")
+        } else {
+            log.debug("Session \(redacted: id) keeps a remote candidate until its ICE generation's description")
+        }
+    }
+
+    /// Whether `candidate` is new in the present generation, and within its ``maximumRemoteCandidates``; counts it if
+    /// so.
+    func admit(_ candidate: ICECandidate) -> Bool {
+        guard !remoteCandidateKeys.contains(candidate.key) else {
+            log.debug("Session \(redacted: id) has that remote candidate already")
+            return false
         }
         guard remoteCandidateKeys.count < Self.maximumRemoteCandidates else {
             log.warning("""
                 Session \(redacted: id) dropped a remote candidate: it has \(Self.maximumRemoteCandidates) already
                 """)
-            return
+            return false
         }
         remoteCandidateKeys.insert(candidate.key)
-        guard let connection, remoteDescription != nil else {
-            pendingRemoteCandidates.append(candidate)
-            log.debug("Session \(redacted: id) keeps a remote candidate until the other side's description")
-            return
-        }
-        await add(candidate, to: connection)
-    }
-
-    // MARK: Recovery
-
-    /// Gets a lost connection going again, or one that didn't come up: the caller offers again, on the same ICE session
-    /// while the connection is still checking pairs, with an ICE restart once it had connected or ICE has failed. It
-    /// first waits for a pair selected lately to settle, and makes no offer if the connection came up meanwhile.
-    ///
-    /// Only the caller recovers; a callee asks the caller to, through the app's signalling. Call it again after
-    /// ``RecoveryPolicy/retryDelay(afterAttempt:)`` if the connection isn't back.
-    ///
-    /// - Returns: The offer to send, or nil when there's nothing to recover or this side doesn't recover.
-    public func recover() async throws(RTCError) -> SessionDescription? {
-        guard role == .caller else {
-            log.debug("Session \(redacted: id) leaves recovery to the caller")
-            return nil
-        }
-        guard connection != nil, !isClosed, connectionState != .connected else {
-            log.debug("Session \(redacted: id) has nothing to recover: it's \(public: connectionState.logName)")
-            return nil
-        }
-        let due = stopwatch.elapsed
-        let earliest = recovery.earliestRecovery(due: due, pairSelected: pairSelectedAt)
-        if earliest > due {
-            log.debug("Session \(redacted: id) lets its new pair settle for \(earliest - due) before it recovers")
-            do {
-                try await stopwatch.sleep(until: earliest)
-            } catch {
-                return nil
-            }
-            guard !isClosed, connectionState != .connected else {
-                log.debug("Session \(redacted: id) connected while its pair settled: nothing to recover")
-                return nil
-            }
-        }
-        let way = recovery.recovery(hasConnected: hasConnected, iceFailed: connectionState == .failed)
-        recoveryAttempts += 1
-        log.warning("Session \(redacted: id) recovers, attempt \(recoveryAttempts): \(public: way.logName)")
-        return try await makeOffer(restartsICE: way == .restartICE)
+        return true
     }
 }

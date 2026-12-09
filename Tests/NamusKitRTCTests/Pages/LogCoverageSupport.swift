@@ -7,10 +7,8 @@ enum LogCoverage {
     /// Each logging type's source, relative to the kit's sources, and the category it writes under.
     static let categories: [String: String] = [
         "Organisms/PeerSession.swift": "rtc.session",
-        "Organisms/PeerCallMedia.swift": "rtc.call-media",
         "Organisms/CallAudio.swift": "rtc.audio",
         "Organisms/SystemCallAudioSession.swift": "rtc.audio-session",
-        "Templates/CallConnectionReporter.swift": "rtc.call-reporter",
         "Pages/LoopbackCall.swift": "rtc.example"
     ]
 
@@ -24,7 +22,6 @@ enum LogCoverage {
         "Atoms/DataChannelConfiguration.swift": "a value",
         "Atoms/ICECandidate.swift": "a value, checked as it's made; the session logs what it does with one",
         "Atoms/ICEServer.swift": "a value",
-        "Atoms/MediaKind.swift": "a value",
         "Atoms/PeerConnectionConfiguration.swift": "a value",
         "Atoms/PeerConnectionEngine.swift": "the seam; the session logs every call through it",
         "Atoms/PeerConnectionEvent.swift": "a value",
@@ -33,6 +30,7 @@ enum LogCoverage {
         "Atoms/RTCError.swift": "an error, which the code that meets it logs",
         "Atoms/SessionDescription.swift": "a value",
         "Atoms/StatisticsEntry.swift": "a value",
+        "Atoms/TrackKind.swift": "a value",
         "Molecules/CallAudioPolicy.swift": "a pure policy; CallAudio logs its decisions",
         "Molecules/CallQuality.swift": "pure parsing of a report; the session logs the reading",
         "Molecules/CandidateFilter.swift": "a pure filter; the session logs each verdict",

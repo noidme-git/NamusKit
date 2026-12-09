@@ -5,9 +5,10 @@ import Synchronization
 /// to the engine's other connection whose descriptions it has.
 public final class InMemoryPeerConnection: PeerConnection {
     private struct State {
-        var tracks: Set<MediaKind> = []
-        var sending: [MediaKind: Bool] = [:]
+        var tracks: Set<TrackKind> = []
+        var sending: [TrackKind: Bool] = [:]
         var version = 0
+        var iceGeneration = 0
         var localDescription: SessionDescription?
         var remoteDescription: SessionDescription?
         var remoteCandidates: [ICECandidate] = []
@@ -46,12 +47,12 @@ public final class InMemoryPeerConnection: PeerConnection {
     // MARK: What a test reads and does
 
     /// The tracks added, by kind.
-    public var tracks: Set<MediaKind> {
+    public var tracks: Set<TrackKind> {
         state.withLock { $0.tracks }
     }
 
     /// Whether the track of `kind` sends; nil when there's none.
-    public func isSending(_ kind: MediaKind) -> Bool? {
+    public func isSending(_ kind: TrackKind) -> Bool? {
         state.withLock { $0.tracks.contains(kind) ? $0.sending[kind, default: true] : nil }
     }
 
@@ -103,13 +104,13 @@ public final class InMemoryPeerConnection: PeerConnection {
     // MARK: PeerConnection
 
     /// Adds a track.
-    public func addTrack(_ kind: MediaKind) async throws(RTCError) {
+    public func addTrack(_ kind: TrackKind) async throws(RTCError) {
         try check(.addTrack)
         state.withLock { _ = $0.tracks.insert(kind) }
     }
 
     /// Removes a track.
-    public func removeTrack(_ kind: MediaKind) async {
+    public func removeTrack(_ kind: TrackKind) async {
         state.withLock { state in
             state.tracks.remove(kind)
             state.sending[kind] = nil
@@ -117,7 +118,7 @@ public final class InMemoryPeerConnection: PeerConnection {
     }
 
     /// Starts or stops sending a track.
-    public func setSending(_ kind: MediaKind, isEnabled: Bool) async {
+    public func setSending(_ kind: TrackKind, isEnabled: Bool) async {
         state.withLock { state in
             if state.tracks.contains(kind) {
                 state.sending[kind] = isEnabled
@@ -131,8 +132,10 @@ public final class InMemoryPeerConnection: PeerConnection {
         return state.withLock { state in
             state.offers.append(restartsICE)
             state.version += 1
-            let sdp = Self.sdp(number: number, version: state.version, video: state.tracks.contains(.video))
-            return SessionDescription(kind: .offer, sdp: sdp)
+            if restartsICE {
+                state.iceGeneration += 1
+            }
+            return SessionDescription(kind: .offer, sdp: sdp(of: state))
         }
     }
 
@@ -142,18 +145,19 @@ public final class InMemoryPeerConnection: PeerConnection {
         return try state.withLock { state throws(RTCError) in
             guard state.remoteDescription?.kind == .offer else { throw .invalidDescription }
             state.version += 1
-            let sdp = Self.sdp(number: number, version: state.version, video: state.tracks.contains(.video))
-            return SessionDescription(kind: .answer, sdp: sdp)
+            return SessionDescription(kind: .answer, sdp: sdp(of: state))
         }
     }
 
-    /// Sets the local description and gathers the engine's candidates for it.
+    /// Sets the local description and gathers the engine's candidates for it, putting them in it if the engine
+    /// describes its candidates.
     public func setLocalDescription(_ description: SessionDescription) async throws(RTCError) {
         try check(.setLocalDescription)
         guard description.sdp.hasPrefix("v=") else { throw .invalidDescription }
         let candidates = engine?.candidates ?? []
+        let describesCandidates = engine?.describesCandidates ?? true
         state.withLock { state in
-            let lines = candidates.map { "a=" + $0.line }
+            let lines = describesCandidates ? candidates.map { "a=" + $0.line } : []
             var sdp = SDPLines(description.sdp)
             if let audio = sdp.section("audio") {
                 sdp.lines.insert(contentsOf: lines, at: audio.upperBound)
@@ -168,11 +172,19 @@ public final class InMemoryPeerConnection: PeerConnection {
         engine?.connectIfReady(self)
     }
 
-    /// Sets the other side's description.
+    /// Sets the other side's description. An offer that restarts ICE, with a new username fragment, restarts it here
+    /// too, as WebRTC does.
     public func setRemoteDescription(_ description: SessionDescription) async throws(RTCError) {
         try check(.setRemoteDescription)
         guard description.sdp.hasPrefix("v=") else { throw .invalidDescription }
-        state.withLock { $0.remoteDescription = description }
+        state.withLock { state in
+            let previous = state.remoteDescription.flatMap { SDPLines($0.sdp).usernameFragment }
+            let fragment = SDPLines(description.sdp).usernameFragment
+            if description.kind == .offer, previous != nil, fragment != previous {
+                state.iceGeneration += 1
+            }
+            state.remoteDescription = description
+        }
         engine?.connectIfReady(self)
     }
 
@@ -280,6 +292,16 @@ public final class InMemoryPeerConnection: PeerConnection {
         if isNew {
             continuation.yield(.dataChannelChanged(label: label, isOpen: true))
         }
+    }
+
+    /// A description of the connection's media as it stands.
+    private func sdp(of state: State) -> String {
+        Self.sdp(
+            number: number,
+            version: state.version,
+            video: state.tracks.contains(.video),
+            usernameFragment: Self.usernameFragment(number: number, iceGeneration: state.iceGeneration)
+        )
     }
 
     private func check(_ operation: InMemoryPeerConnectionEngine.Operation) throws(RTCError) {

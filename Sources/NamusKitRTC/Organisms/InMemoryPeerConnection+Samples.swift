@@ -2,14 +2,16 @@ import Foundation
 
 // The descriptions and statistics an in-memory connection makes up.
 extension InMemoryPeerConnection {
-    /// A description of a call's media: Opus behind redundant audio, as WebRTC offers them, and VP8 for video.
-    static func sdp(number: Int, version: Int, video: Bool) -> String {
+    /// A description of a call's media: Opus behind redundant audio, as WebRTC offers them, and VP8 for video, in
+    /// the ICE generation `usernameFragment` names.
+    static func sdp(number: Int, version: Int, video: Bool, usernameFragment: String) -> String {
         var lines = [
             "v=0",
             "o=- \(number) \(version) IN IP4 127.0.0.1",
             "s=-",
             "t=0 0",
             "a=group:BUNDLE 0\(video ? " 1" : "")",
+            "a=ice-ufrag:\(usernameFragment)",
             "m=audio 9 UDP/TLS/RTP/SAVPF 63 111",
             "c=IN IP4 0.0.0.0",
             "a=mid:0",
@@ -27,6 +29,11 @@ extension InMemoryPeerConnection {
             ]
         }
         return lines.joined(separator: "\r\n") + "\r\n"
+    }
+
+    /// The username fragment of connection `number`'s ICE generation `iceGeneration`: a new one with each restart.
+    static func usernameFragment(number: Int, iceGeneration: Int) -> String {
+        "n\(number)g\(iceGeneration)"
     }
 
     /// The connection number in a description's origin line.
