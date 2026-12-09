@@ -2,7 +2,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The delivery mark: its glyph and colour for each status, what VoiceOver reads, and that it reads on both bubbles.
+/// The delivery mark: its glyph and colour for each status, the heavier read mark, what VoiceOver reads, that it keeps
+/// its size, and that it reads on both bubbles.
 @MainActor
 struct DeliveryMarkTests {
     @Test("Each status has its glyph: a clock, one check, two checks, two checks, a warning")
@@ -27,9 +28,11 @@ struct DeliveryMarkTests {
         }
     }
 
-    /// Read differed from delivered only by colour: with Differentiate Without Color on, or over media where every
-    /// mark is one colour, the two were the same mark.
-    @Test("Read never differs from delivered by colour alone", arguments: [false, true], [false, true])
+    /// Read differed from delivered only by colour, so with Differentiate Without Color on the two were the same
+    /// mark. Only that setting changes the read mark's shape (Decision D6): the mark looks as it did otherwise, over
+    /// media too.
+    @Test("With Differentiate Without Color, read is heavier than delivered; otherwise they differ only in colour",
+          arguments: [false, true], [false, true])
     func readByShape(onMedia: Bool, differentiatesWithoutColor: Bool) {
         let read = DeliveryMarkLook(.read, onMedia: onMedia, differentiatesWithoutColor: differentiatesWithoutColor)
         let delivered = DeliveryMarkLook(
@@ -37,12 +40,32 @@ struct DeliveryMarkTests {
             onMedia: onMedia,
             differentiatesWithoutColor: differentiatesWithoutColor
         )
-        if onMedia || differentiatesWithoutColor {
-            #expect(read.weight == DeliveryMarkMetrics.heavyWeight && delivered.weight == DeliveryMarkMetrics.weight)
+        #expect(delivered.weight == DeliveryMarkMetrics.weight)
+        if differentiatesWithoutColor {
+            #expect(read.weight == DeliveryMarkMetrics.heavyWeight)
         } else {
             #expect(read.weight == delivered.weight)
-            #expect(read.coloring != delivered.coloring)
+            #expect(read.coloring != delivered.coloring || onMedia)
         }
+    }
+
+    /// The weight was only compared as a value: nothing showed it survives the icon's own font and changes the drawing.
+    @Test("Drawn with Differentiate Without Color, read has more ink than delivered; drawn without it, the same",
+          arguments: [false, true])
+    @MainActor
+    func readDrawsHeavier(onMedia: Bool) throws {
+        func ink(_ status: DeliveryStatus, differentiatesWithoutColor: Bool) throws -> Int {
+            let mark = DeliveryMark(status, onMedia: onMedia)
+                .foregroundStyle(.black)
+                .theme(.solid)
+                .environment(\._accessibilityDifferentiateWithoutColor, differentiatesWithoutColor)
+            let image = try #require(OffscreenDrawing.image(of: mark))
+            return try #require(Pixels(image)).ink
+        }
+        let read = try ink(.read, differentiatesWithoutColor: true)
+        let delivered = try ink(.delivered, differentiatesWithoutColor: true)
+        #expect(Double(read) > Double(delivered) * 1.1, "read \(read), delivered \(delivered)")
+        #expect(try ink(.read, differentiatesWithoutColor: false) == ink(.delivered, differentiatesWithoutColor: false))
     }
 
     @Test("VoiceOver reads the status in words, and a long press shows the small mark large", arguments: [
@@ -60,6 +83,27 @@ struct DeliveryMarkTests {
     func fixedSize() {
         #expect(DeliveryMarkMetrics.textStyle == .caption2)
         #expect(DeliveryMarkMetrics.textSize == .large)
+    }
+
+    /// Only the constants were checked: the mark drawn at the largest text size must be the size it is by default.
+    @Test(
+        "Drawn at the largest text size, the mark is the size it is at the default one",
+        .enabled("Only where text grows with the text size, as on iOS") {
+            await OffscreenDrawing.textGrowsWithTextSize
+        },
+        arguments: [DeliveryStatus.pending, .read, .failed]
+    )
+    @MainActor
+    func keepsItsSizeWhenDrawn(status: DeliveryStatus) throws {
+        func drawn(_ textSize: DynamicTypeSize) throws -> Pixels {
+            let mark = DeliveryMark(status).theme(.solid).environment(\.dynamicTypeSize, textSize)
+            let image = try #require(OffscreenDrawing.image(of: mark))
+            return try #require(Pixels(image))
+        }
+        let standard = try drawn(.large)
+        let largest = try drawn(.accessibility5)
+        #expect(largest.width == standard.width && largest.height == standard.height)
+        #expect(largest.ink == standard.ink)
     }
 
     @Test("Every mark reads on both bubbles, in every family and appearance, for a sweep of brands",

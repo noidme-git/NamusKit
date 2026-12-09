@@ -5,8 +5,8 @@ import Testing
 /// The kit's own words: the String Catalog in Sources/NamusKitUI/Resources, read as source, and the strings a build
 /// compiled from it.
 struct StringCatalogTests {
-    /// The words the kit's views look up, with English as the key.
-    static let kitWords: Set<String> = [
+    /// The words the kit's views look up: English is the key, except for the words in ``keyedWords``.
+    static let kitWords: Set<String> = Set(keyedWords.keys).union([
         "Close", "More than %lld", "%lld+",
         // Text, prices and counts.
         "%@ off", "%lld percent off", "Free", "%@/%@", "%@ per %@", "Original price %@", "%@ %@", "(%@)", "Time left",
@@ -17,8 +17,15 @@ struct StringCatalogTests {
         // Timestamps that name days.
         "Today", "Yesterday", "last seen today at %@", "last seen yesterday at %@", "last seen %@ at %@",
         "last seen %@",
-        // Delivery marks and distances.
-        "Sending", "Sent", "Delivered", "Read", "Not sent", "%@ away", "Less than %@ away"
+        // Distances.
+        "%@ away", "Less than %@ away"
+    ])
+
+    /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
+    /// English.
+    static let keyedWords: [String: String] = [
+        "delivery-status.pending": "Sending", "delivery-status.sent": "Sent",
+        "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent"
     ]
 
     let catalog: StringCatalog
@@ -57,11 +64,13 @@ struct StringCatalogTests {
         }
     }
 
-    @Test("Each word's English is its key")
+    @Test("Each word's English is its key, or, for a word ambiguous on its own, the English its key names")
     func englishIsTheKey() {
         for (key, entry) in catalog.strings {
-            #expect(entry.localizations["en"]?.stringUnit.value == key)
+            #expect(entry.localizations["en"]?.stringUnit.value == Self.keyedWords[key] ?? key, "\(key)")
         }
+        // A keyed word's English is never a key of its own, which would give it two translations to drift apart.
+        #expect(Set(Self.keyedWords.values).isDisjoint(with: catalog.strings.keys))
     }
 
     @Test("Translations keep the number placeholders")

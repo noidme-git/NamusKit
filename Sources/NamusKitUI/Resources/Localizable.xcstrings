@@ -291,35 +291,6 @@
         }
       }
     },
-    "Delivered" : {
-      "comment" : "VoiceOver's reading of the mark beside a message that reached the recipient's device.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivered"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पहुँच गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "சென்றடைந்தது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "చేరింది"
-          }
-        }
-      }
-    },
     "Email verified" : {
       "comment" : "A verification badge's words: the person's email address was checked.",
       "localizations" : {
@@ -610,35 +581,6 @@
         }
       }
     },
-    "Not sent" : {
-      "comment" : "VoiceOver's reading of the mark beside a message that failed to send.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not sent"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "नहीं भेजा गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "அனுப்பப்படவில்லை"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పంపబడలేదు"
-          }
-        }
-      }
-    },
     "Only %lld left" : {
       "comment" : "A product's stock when the shop has only a few left, such as Only 3 left.",
       "localizations" : {
@@ -780,93 +722,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఫోటో ధృవీకరించబడింది"
-          }
-        }
-      }
-    },
-    "Read" : {
-      "comment" : "VoiceOver's reading of the mark beside a message the recipient has read.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पढ़ लिया गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "படிக்கப்பட்டது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "చదివారు"
-          }
-        }
-      }
-    },
-    "Sending" : {
-      "comment" : "VoiceOver's reading of the mark beside a message that is still being sent.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sending"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "भेजा जा रहा है"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "அனுப்பப்படுகிறது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పంపుతోంది"
-          }
-        }
-      }
-    },
-    "Sent" : {
-      "comment" : "VoiceOver's reading of the mark beside a message a server or a nearby device has taken.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "भेजा गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "அனுப்பப்பட்டது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పంపబడింది"
           }
         }
       }
@@ -1041,6 +896,151 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "నిన్న"
+          }
+        }
+      }
+    },
+    "delivery-status.delivered" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that reached the recipient's device.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पहुँच गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சென்றடைந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చేరింది"
+          }
+        }
+      }
+    },
+    "delivery-status.failed" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that failed to send.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "नहीं भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడలేదు"
+          }
+        }
+      }
+    },
+    "delivery-status.pending" : {
+      "comment" : "VoiceOver's reading of the mark beside a message that is still being sent.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा जा रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்படுகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపుతోంది"
+          }
+        }
+      }
+    },
+    "delivery-status.read" : {
+      "comment" : "VoiceOver's reading of the mark beside a message the recipient has read.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पढ़ लिया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చదివారు"
+          }
+        }
+      }
+    },
+    "delivery-status.sent" : {
+      "comment" : "VoiceOver's reading of the mark beside a message a server or a nearby device has taken.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனுப்பப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పంపబడింది"
           }
         }
       }

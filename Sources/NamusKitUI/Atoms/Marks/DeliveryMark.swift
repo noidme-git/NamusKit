@@ -14,7 +14,8 @@ import SwiftUI
 ///
 /// - States: the five of ``DeliveryStatus``. The marks are in the palette's colour for marks; read in the accent's
 ///   colour, failed in danger's. With Differentiate Without Color, read also draws heavier checks, so it never
-///   differs from delivered by colour alone; over media, where every mark takes the overlay's colour, it always does.
+///   differs from delivered by colour alone. Over media every mark takes the overlay's colour, so there read and
+///   delivered look alike unless Differentiate Without Color is on.
 /// - VoiceOver reads "Sending", "Sent", "Delivered", "Read" or "Not sent".
 ///
 /// Show ``DeliveryStatus/read`` only when the recipient shares read receipts. Don't use the mark for anything but
@@ -58,36 +59,42 @@ public struct DeliveryMark: View {
 }
 
 extension DeliveryStatus {
-    /// The word VoiceOver reads for the status.
+    /// The word VoiceOver reads for the status. Each has a key of its own, as "Read" and "Sent" are also verbs and
+    /// "Delivered" a parcel's state, which other words of the kit may need in other forms.
     var spokenName: LocalizedStringResource {
         switch self {
         case .pending:
             LocalizedStringResource(
-                "Sending",
+                "delivery-status.pending",
+                defaultValue: "Sending",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of the mark beside a message that is still being sent."
             )
         case .sent:
             LocalizedStringResource(
-                "Sent",
+                "delivery-status.sent",
+                defaultValue: "Sent",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of the mark beside a message a server or a nearby device has taken."
             )
         case .delivered:
             LocalizedStringResource(
-                "Delivered",
+                "delivery-status.delivered",
+                defaultValue: "Delivered",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of the mark beside a message that reached the recipient's device."
             )
         case .read:
             LocalizedStringResource(
-                "Read",
+                "delivery-status.read",
+                defaultValue: "Read",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of the mark beside a message the recipient has read."
             )
         case .failed:
             LocalizedStringResource(
-                "Not sent",
+                "delivery-status.failed",
+                defaultValue: "Not sent",
                 bundle: #bundle,
                 comment: "VoiceOver's reading of the mark beside a message that failed to send."
             )
@@ -102,7 +109,7 @@ struct DeliveryMarkLook: Hashable {
     /// The colour it's drawn in: the palette's colour for marks, the accent for read, danger for failed; over media,
     /// the colour of the surface it sits on.
     let coloring: Icon.Coloring
-    /// How heavy its strokes are: heavier for read where colour can't tell it from delivered.
+    /// How heavy its strokes are: heavier for read with Differentiate Without Color.
     let weight: Font.Weight
 
     /// The look of `status`, on a bubble or over media, with Differentiate Without Color on or off.
@@ -125,7 +132,7 @@ struct DeliveryMarkLook: Hashable {
             glyph = .symbol("exclamationmark.circle.fill")
             coloring = onMedia ? .inherited : .danger
         }
-        let showsReadByShape = status == .read && (onMedia || differentiatesWithoutColor)
+        let showsReadByShape = status == .read && differentiatesWithoutColor
         weight = showsReadByShape ? DeliveryMarkMetrics.heavyWeight : DeliveryMarkMetrics.weight
     }
 }
@@ -151,5 +158,21 @@ enum DeliveryMarkMetrics {
             DeliveryMark(status)
                 .environment(\._accessibilityDifferentiateWithoutColor, true)
         }
+        DeliveryMarksOverMediaPreview()
+    }
+}
+
+/// Every mark over media, on the surface over media, as they sit on a photo.
+private struct DeliveryMarksOverMediaPreview: View {
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        HStack(spacing: theme.spacing.small) {
+            ForEach(DeliveryStatus.allCases, id: \.self) { status in
+                DeliveryMark(status, onMedia: true)
+            }
+        }
+        .padding(theme.spacing.small)
+        .surface(.overlayOnMedia)
     }
 }
