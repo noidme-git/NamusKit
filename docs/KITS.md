@@ -94,7 +94,58 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **Small public surface.** Public only what an app needs; everything else is internal.
 - **Tested.** Swift Testing, with an injected clock and in-memory stores; no network, no sleeps, no real keychain in tests.
 - **Documented.** A doc comment on every public declaration, and a short "Getting started" in the kit's DocC catalog.
-- **Private by default.** Logs never carry secrets or personal data. Code that logs takes a `Log`
-  (`log: Log = .disabled`), never a `LogSink`, so every entry goes through Core's redaction and error summaries.
+- **Private by default.** Logs never carry secrets or personal data (see [Logging](#logging)).
 - **Accessible and localised (UI).** Dynamic Type, VoiceOver labels, and strings in the kit's own String Catalog.
 - **Platforms.** iOS 26 and macOS 26 or later, one code path, no `#available` checks for older systems.
+
+## Folder structure
+
+Every kit has the same five folders, in `Sources/<Kit>/` and again in its tests, `Tests/<Kit>Tests/`: `Atoms`,
+`Molecules`, `Organisms`, `Templates` and `Pages`. A folder with no code yet holds an empty `.gitkeep` (SwiftPM
+ignores hidden files). A kit's DocC catalogue and its `Resources` stay at the kit's root.
+
+| Level | In NamusKitUI | In every other kit |
+|---|---|---|
+| Atoms | the smallest views, modifiers and styles, and the values under them: theme, tokens, colour maths, surfaces | the smallest types: values, IDs, errors, protocols and seams |
+| Molecules | views made only of atoms | small compositions of atoms: codecs, policies, small helpers |
+| Organisms | views made of molecules and atoms | the services an app uses |
+| Templates | screen layouts | ready-made wirings of organisms |
+| Pages | templates wired to state and logs | runnable examples |
+
+- **New code goes in at its level.** One file sits at one level; a file that holds more than one level sits at the
+  highest it holds.
+- **Extensions sit with what they add.** A file that only adds a nested value, error or protocol to a type sits where
+  that nested type belongs; a file that adds behaviour to a service sits with the service.
+- **Stand-ins sit with what they stand in for.** A seam's implementation on the system (keychain, disk, network, a
+  system framework) is an organism, and so is its in-memory or scripted stand-in for tests and previews.
+- **Tests mirror sources.** A test file sits at the level of the code it tests, and a test of several levels at the
+  highest. Shared fixtures and support files sit in `Atoms`, unless only one level uses them.
+
+## Logging
+
+Code at every level, atoms to pages, logs what it does, and all of it through one type: NamusKitCore's `Log`.
+
+- **Injected.** A type that logs takes `log: Log = .disabled` in its initialiser and keeps a copy under its own
+  category. NamusKitUI's views read the log from the SwiftUI environment. Never a `LogSink`, a global or a logger of
+  the kit's own: the `Log` is what redacts identifiers, summarises errors, skips levels below its minimum and dates
+  entries by the app's clock.
+- **Categories.** `"<kit>"` or `"<kit>.<part>"`, in lower case: `"sync"`, `"notifications.mutes"`, `"ui.chip"`.
+- **Levels.**
+
+  | Level | For |
+  |---|---|
+  | `debug` | state and value changes, and the branches taken |
+  | `info` | actions a person or the app takes |
+  | `notice` | screens and sections appearing, navigation, settings changed, fallbacks used |
+  | `warning` | problems recovered from, such as a retry or a rejected input |
+  | `error` | failures |
+
+- **No personal data.** Identifiers go through `redacted:`; other text only through `public:`, once it's known to be
+  safe. Never names, message text, labels the app passed in, queries, addresses, amounts or codes. An error is
+  interpolated as it is: the log writes only its type and case, or its domain and code.
+- **Not in a SwiftUI body.** A view logs from its actions, tasks and change handlers, never while its body is built.
+- **Pure value code doesn't log.** Encoders, maths and value types stay silent; the code that calls them logs.
+  NamusKitTesting's fakes don't log either.
+- **Covered by tests.** Every kit has a `LogCoverageTests` suite: it drives the kit's types with a `Log` over an
+  in-memory sink and checks the entries they write, their categories and levels, and that no personal data gets
+  through.
