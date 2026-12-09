@@ -17,7 +17,10 @@ struct IncidentTests {
     }
 
     @Test func itReachedNobodyOnlyWhenEveryoneFailedBeforeTheirFirstAlert() {
-        let allFailed = incident([delivery(.sam, .sos, .failed(failures: 3)), delivery(.ana, .sos, .failed(failures: 3))])
+        let allFailed = incident([
+            delivery(.sam, .sos, .failed(failures: 3)),
+            delivery(.ana, .sos, .failed(failures: 3))
+        ])
         #expect(allFailed.hasReachedNobody)
 
         let oneRetrying = incident([

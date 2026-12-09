@@ -85,7 +85,7 @@ extension Incident {
         /// The latest alert for them: the one the status is about.
         public var alert: SafetyAlert.Kind
         /// How that alert is getting on.
-        public var status: Status
+        public var status: DeliveryStatus
         /// When the incident's first alert, the SOS or the missed check-in, reached them, or nil while it hasn't.
         public var reachedDate: Date?
 
@@ -96,30 +96,30 @@ extension Incident {
         ///   - alert: The latest alert for them.
         ///   - status: How that alert is getting on.
         ///   - reachedDate: When the incident's first alert reached them, or nil.
-        public init(recipient: Recipient, alert: SafetyAlert.Kind, status: Status, reachedDate: Date? = nil) {
+        public init(recipient: Recipient, alert: SafetyAlert.Kind, status: DeliveryStatus, reachedDate: Date? = nil) {
             self.recipient = recipient
             self.alert = alert
             self.status = status
             self.reachedDate = reachedDate
         }
+    }
 
-        /// How an alert is getting on with its recipient.
-        public enum Status: Sendable, Hashable, Codable {
-            /// Not tried yet: just raised, or behind an earlier alert to the same person.
-            case waiting
-            /// With the sender now.
-            case sending
-            /// The sender took it, at this date.
-            case delivered(Date)
-            /// It didn't go `failures` times, and goes again at `nextAttempt`.
-            case retrying(failures: Int, nextAttempt: Date)
-            /// It didn't go `failures` times, as many as the retry policy allows, and isn't tried again unless asked.
-            case failed(failures: Int)
-        }
+    /// How an alert is getting on with its recipient.
+    public enum DeliveryStatus: Sendable, Hashable, Codable {
+        /// Not tried yet: just raised, or behind an earlier alert to the same person.
+        case waiting
+        /// With the sender now.
+        case sending
+        /// The sender took it, at this date.
+        case delivered(Date)
+        /// It didn't go `failures` times, and goes again at `nextAttempt`.
+        case retrying(failures: Int, nextAttempt: Date)
+        /// It didn't go `failures` times, as many as the retry policy allows, and isn't tried again unless asked.
+        case failed(failures: Int)
     }
 }
 
-extension Incident.Delivery.Status {
+extension Incident.DeliveryStatus {
     /// The status's name, for logs.
     var logName: String {
         switch self {

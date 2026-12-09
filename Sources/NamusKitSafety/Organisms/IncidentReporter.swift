@@ -30,7 +30,7 @@ final class IncidentReporter {
     }
 
     /// An incident waiting for a location before it's raised.
-    private struct PendingIncident {
+    struct PendingIncident {
         let id: UUID
         let kind: Incident.Kind
         let recipients: [Recipient]
@@ -39,7 +39,7 @@ final class IncidentReporter {
 
     /// The incident raised last: ongoing, or ended with its all-clear on its way or delivered. Nil before one is
     /// raised, and from ``prepare()`` until the next one is.
-    private(set) var incident: Incident?
+    var incident: Incident?
     /// How the reporter uses locations. A change applies from the next incident.
     var locationSettings: LocationSettings
     /// When an alert that didn't go is tried again.
@@ -50,27 +50,27 @@ final class IncidentReporter {
     /// Hears every change to the incident or to the alerts on their way, so the owner can show and save them.
     var onChange: () -> Void = {}
 
-    private let courier: AlertCourier
-    private let locations: any LocationSource
-    private let stopwatch: Stopwatch
-    private let now: @Sendable () -> Date
-    private let log: Log
+    let courier: AlertCourier
+    let locations: any LocationSource
+    let stopwatch: Stopwatch
+    let now: @Sendable () -> Date
+    let log: Log
 
-    private var pending: PendingIncident?
+    var pending: PendingIncident?
     /// Follows the device's location while an incident is prepared, waiting or ongoing.
-    private var following: Task<Void, Never>?
+    var following: Task<Void, Never>?
     /// Sends a newer location every update interval while the incident is ongoing.
-    private var updates: Task<Void, Never>?
+    var updates: Task<Void, Never>?
     /// The latest location the source gave since the incident was prepared.
-    private var latestLocation: Location?
+    var latestLocation: Location?
     /// The latest location that went out with an alert about the incident.
-    private var sentLocation: Location?
+    var sentLocation: Location?
     /// Whether the incident's alerts haven't carried a location fresh enough yet: the next fresh one goes at once.
-    private var needsLocation = false
+    var needsLocation = false
     /// Whether the person lets the app have their location, as far as the source has said.
-    private var isLocationAllowed = true
+    var isLocationAllowed = true
     /// Whether the source stopped giving locations for good.
-    private var haveLocationsEnded = false
+    var haveLocationsEnded = false
 
     /// Creates a reporter, which does nothing until its owner calls ``resume()`` or ``prepare()``.
     ///
@@ -168,7 +168,7 @@ final class IncidentReporter {
             log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: it isn't allowed")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else if haveLocationsEnded {
-            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: the source has stopped")
+            log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: the source stopped")
             raiseNow(id: id, kind: kind, recipients: recipients)
         } else if stopwatch.elapsed >= deadline {
             log.notice("Raising \(public: kind.rawValue) \(redacted: id) without a fresh location: none came in time")
@@ -259,13 +259,12 @@ final class IncidentReporter {
 
     private func deadlinePassed(for id: UUID) {
         guard let pending, pending.id == id else { return }
-        log.notice(
-            "No fresh location came in time for \(public: pending.kind.rawValue) \(redacted: id): raising it without one"
-        )
+        let kind = pending.kind.rawValue
+        log.notice("No fresh location came in time for \(public: kind) \(redacted: id): raising it without one")
         raiseNow(id: id, kind: pending.kind, recipients: pending.recipients)
     }
 
-    private func raiseNow(id: UUID, kind: Incident.Kind, recipients: [Recipient]) {
+    func raiseNow(id: UUID, kind: Incident.Kind, recipients: [Recipient]) {
         pending?.deadline.cancel()
         pending = nil
         let date = now()
@@ -280,9 +279,11 @@ final class IncidentReporter {
         )
         sentLocation = location
         needsLocation = location.map { !isFresh($0) } ?? true
-        log.info(
-            "Raised \(public: kind.rawValue) \(redacted: id) for \(recipients.count) recipient(s), with a location: \(location != nil)"
-        )
+        let hasLocation = location != nil
+        log.info("""
+            Raised \(public: kind.rawValue) \(redacted: id) for \(recipients.count) recipient(s), \
+            with a location: \(hasLocation)
+            """)
         courier.send(SafetyAlert(incidentID: id, kind: alertKind, date: date, location: location), to: recipients)
         startUpdates()
         onChange()
@@ -300,108 +301,5 @@ final class IncidentReporter {
             incident.deliveries[index].reachedDate = date
         }
         self.incident = incident
-    }
-
-    // MARK: Locations
-
-    private func follow() {
-        following?.cancel()
-        following = Task { [weak self, locations] in
-            for await update in locations.locationUpdates() {
-                guard let self, !Task.isCancelled else { return }
-                self.take(update)
-            }
-            guard !Task.isCancelled else { return }
-            self?.locationsEnded()
-        }
-    }
-
-    private func stopFollowing() {
-        following?.cancel()
-        following = nil
-        updates?.cancel()
-        updates = nil
-    }
-
-    private func take(_ update: LocationUpdate) {
-        switch update {
-        case .location(let location):
-            latestLocation = location
-            isLocationAllowed = true
-            let isFresh = isFresh(location)
-            log.debug("Got a location, fresh: \(isFresh)")
-            guard isFresh else { return }
-            if let pending {
-                log.debug("Raising \(public: pending.kind.rawValue) \(redacted: pending.id): a fresh location came")
-                raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-            } else if needsLocation {
-                sendLocationUpdate()
-            }
-        case .permissionChanged(let permission):
-            isLocationAllowed = permission.allowsUpdates
-            guard !permission.allowsUpdates else {
-                log.debug("Location is allowed")
-                return
-            }
-            log.notice("Location isn't allowed: alerts go without it")
-            if let pending {
-                raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-            }
-        case .unavailable:
-            log.debug("The location is unavailable for now")
-        }
-    }
-
-    private func locationsEnded() {
-        following = nil
-        haveLocationsEnded = true
-        log.notice("The location source stopped giving locations")
-        if let pending {
-            raiseNow(id: pending.id, kind: pending.kind, recipients: pending.recipients)
-        }
-    }
-
-    private func isFresh(_ location: Location) -> Bool {
-        now().timeIntervalSince(location.date) <= locationSettings.maximumAge.seconds
-    }
-
-    private func startUpdates() {
-        updates?.cancel()
-        updates = nil
-        guard let interval = locationSettings.updateInterval, interval > .zero else { return }
-        updates = Task { [weak self, stopwatch] in
-            while !Task.isCancelled {
-                do {
-                    try await stopwatch.sleep(for: interval)
-                } catch {
-                    return
-                }
-                self?.sendLocationUpdate()
-            }
-        }
-    }
-
-    /// Sends the latest location to the recipients, if it's newer than the one that went last.
-    private func sendLocationUpdate() {
-        guard var incident, incident.isOngoing else { return }
-        guard let location = latestLocation, isFresh(location) else {
-            log.debug("No fresh location for an update of \(redacted: incident.id)")
-            return
-        }
-        if let sentLocation, sentLocation.date >= location.date {
-            log.debug("No newer location for an update of \(redacted: incident.id)")
-            return
-        }
-        let date = now()
-        sentLocation = location
-        needsLocation = false
-        incident.lastLocationDate = date
-        self.incident = incident
-        log.info("Sending a location update for \(redacted: incident.id)")
-        courier.send(
-            SafetyAlert(incidentID: incident.id, kind: .locationUpdate, date: date, location: location),
-            to: incident.recipients
-        )
-        onChange()
     }
 }

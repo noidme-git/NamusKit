@@ -15,7 +15,7 @@ final class AlertCourier {
         /// The alert.
         let alert: SafetyAlert
         /// Where it stands now.
-        let status: Incident.Delivery.Status
+        let status: Incident.DeliveryStatus
     }
 
     /// The alerts on their way, which the owner saves.
@@ -80,9 +80,7 @@ final class AlertCourier {
             let previousHead = queue.head(for: recipient)?.alert.id
             let removed = queue.add(alert, for: recipient, keepingHead: worker?.isSending == true)
             if !removed.isEmpty {
-                log.debug(
-                    "Dropped \(removed.count) alert(s) to \(redacted: recipient.id) that the \(public: alert.kind.rawValue) makes out of date"
-                )
+                log.debug("Dropped \(removed.count) alert(s) to \(redacted: recipient.id) that are out of date now")
             }
             let head = queue.head(for: recipient)
             if head?.alert.id == alert.id {
@@ -159,13 +157,14 @@ final class AlertCourier {
     /// Sends `recipient`'s alerts one after another, until the line is empty, the courier gives up on one, or the work
     /// is stopped or replaced.
     private func work(for recipient: Recipient, id: Int) async {
-        while !Task.isCancelled, isCurrent(id, for: recipient), let entry = queue.head(for: recipient), !entry.isGivenUp {
+        while !Task.isCancelled, isCurrent(id, for: recipient),
+              let entry = queue.head(for: recipient), !entry.isGivenUp {
             let alert = entry.alert
+            // What the log names: the alert's kind, and its identifier and recipient, redacted.
+            let (kind, alertID, who) = (alert.kind.rawValue, alert.id, recipient.id)
             workers[recipient]?.isSending = true
             onReport(Report(recipient: recipient, alert: alert, status: .sending))
-            log.debug(
-                "Sending \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id), try \(entry.failures + 1)"
-            )
+            log.debug("Sending \(public: kind) \(redacted: alertID) to \(redacted: who), try \(entry.failures + 1)")
             let failure: (any Error)?
             do {
                 try await sender.send(alert, to: recipient)
@@ -178,25 +177,29 @@ final class AlertCourier {
             workers[recipient]?.isSending = false
             guard let failure else {
                 queue.removeHead(for: recipient)
-                log.info("Delivered \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id)")
+                log.info("Delivered \(public: kind) \(redacted: alertID) to \(redacted: who)")
                 onReport(Report(recipient: recipient, alert: alert, status: .delivered(now())))
                 continue
             }
             let failures = queue.recordFailure(for: recipient)
             guard retry.allowsRetry(afterFailures: failures) else {
                 queue.giveUp(for: recipient)
-                log.error(
-                    "Gave up sending \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id) after \(failures) failure(s): \(failure)"
-                )
+                log.error("""
+                    Gave up sending \(public: kind) \(redacted: alertID) to \(redacted: who) \
+                    after \(failures) failure(s): \(failure)
+                    """)
                 onReport(Report(recipient: recipient, alert: alert, status: .failed(failures: failures)))
                 break
             }
             let delay = retry.delay(afterFailures: failures)
-            log.warning(
-                "Couldn't send \(public: alert.kind.rawValue) \(redacted: alert.id) to \(redacted: recipient.id), failure \(failures): \(failure); trying again in \(delay)"
-            )
+            log.warning("""
+                Couldn't send \(public: kind) \(redacted: alertID) to \(redacted: who), \
+                failure \(failures): \(failure)
+                """)
+            log.debug("Trying \(public: kind) \(redacted: alertID) to \(redacted: who) again in \(delay)")
             let nextAttempt = now().addingTimeInterval(delay.seconds)
-            onReport(Report(recipient: recipient, alert: alert, status: .retrying(failures: failures, nextAttempt: nextAttempt)))
+            let status = Incident.DeliveryStatus.retrying(failures: failures, nextAttempt: nextAttempt)
+            onReport(Report(recipient: recipient, alert: alert, status: status))
             do {
                 try await stopwatch.sleep(for: delay)
             } catch {

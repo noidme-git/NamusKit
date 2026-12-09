@@ -120,8 +120,9 @@ struct AlertQueueTests {
 
     @Test func itKeepsAsJSONAndReadsBackTheSame() throws {
         var queue = AlertQueue()
+        let location = sampleLocation(at: testStartDate)
         queue.add(
-            SafetyAlert(incidentID: incident, kind: .sos, date: testStartDate, location: sampleLocation(at: testStartDate)),
+            SafetyAlert(incidentID: incident, kind: .sos, date: testStartDate, location: location),
             for: .sam,
             keepingHead: false
         )

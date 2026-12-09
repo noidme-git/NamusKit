@@ -83,7 +83,7 @@ struct AlertCourierTests {
 
     @Test func givingUpStopsTheLineUntilItsTriedAgain() async {
         let courier = makeCourier(retry: SafetyAlert.RetryPolicy(maximumAttempts: 1))
-        var statuses: [Incident.Delivery.Status] = []
+        var statuses: [Incident.DeliveryStatus] = []
         courier.onReport = { statuses.append($0.status) }
         sender.failAlways(.sam)
         courier.send(alert(.sos), to: [.sam])

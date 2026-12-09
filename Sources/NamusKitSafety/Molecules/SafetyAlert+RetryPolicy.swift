@@ -3,10 +3,10 @@ import Foundation
 extension SafetyAlert {
     /// When an alert that didn't go is tried again, and when the kit gives up on it.
     ///
-    /// The waits grow from ``initialDelay`` by ``multiplier`` up to ``maximumDelay``. By default the kit never gives up:
-    /// an SOS goes on being tried until it's delivered or the person says they're safe, and every failure shows in the
-    /// ``Incident``. With a ``maximumAttempts``, an alert that fails that many times shows as failed, and goes again
-    /// only when the app asks, such as from a Try Again button.
+    /// The waits grow from ``initialDelay`` by ``multiplier`` up to ``maximumDelay``. By default the kit never gives
+    /// up: an SOS goes on being tried until it's delivered or the person says they're safe, and every failure shows in
+    /// the ``Incident``. With a ``maximumAttempts``, an alert that fails that many times shows as failed, and goes
+    /// again only when the app asks, such as from a Try Again button.
     ///
     /// ```swift
     /// // Try every 5 seconds at first, then at most once a minute, 30 times in all.

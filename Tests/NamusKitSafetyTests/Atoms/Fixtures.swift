@@ -23,7 +23,7 @@ func sampleLocation(at date: Date, latitude: Double = 48.858_370_1, longitude: D
 func delivery(
     _ recipient: Recipient,
     _ alert: SafetyAlert.Kind,
-    _ status: Incident.Delivery.Status,
+    _ status: Incident.DeliveryStatus,
     reached: Date? = nil
 ) -> Incident.Delivery {
     Incident.Delivery(recipient: recipient, alert: alert, status: status, reachedDate: reached)

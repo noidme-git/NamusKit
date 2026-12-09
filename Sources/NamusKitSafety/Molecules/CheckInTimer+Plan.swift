@@ -79,8 +79,8 @@ extension CheckInTimer.Plan {
         }
     }
 
-    /// When the check-in after the one due at `due` falls due, the person having checked in at `date`; nil when the plan
-    /// is over.
+    /// When the check-in after the one due at `due` falls due, the person having checked in at `date`; nil when the
+    /// plan is over.
     func nextDue(afterCheckInAt date: Date, answering due: Date, in calendar: Calendar) -> Date? {
         switch schedule {
         case .once:
@@ -115,7 +115,13 @@ extension Calendar {
     /// The first date after `date` that matches `components`, as an alarm clock finds it: on a day the time doesn't
     /// exist, such as when the clocks go forward, the next time that does.
     func nextDate(after date: Date, matching components: DateComponents) -> Date? {
-        nextDate(after: date, matching: components, matchingPolicy: .nextTime, repeatedTimePolicy: .first, direction: .forward)
+        nextDate(
+            after: date,
+            matching: components,
+            matchingPolicy: .nextTime,
+            repeatedTimePolicy: .first,
+            direction: .forward
+        )
     }
 }
 

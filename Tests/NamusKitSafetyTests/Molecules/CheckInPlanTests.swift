@@ -20,6 +20,12 @@ struct CheckInPlanTests {
         start.addingTimeInterval(hours * 3600)
     }
 
+    /// When `plan` says the next check-in falls due, after one checked in `checkedIn` hours from the start that
+    /// answered the one due `due` hours from it.
+    func next(_ plan: CheckInTimer.Plan, checkedInAt checkedIn: Double, answering due: Double) -> Date? {
+        plan.nextDue(afterCheckInAt: date(hours: checkedIn), answering: date(hours: due), in: calendar)
+    }
+
     // MARK: Validating
 
     @Test func aPlanWithTimesBelowZeroOrAnEmptyIntervalCantRun() {
@@ -43,7 +49,8 @@ struct CheckInPlanTests {
     }
 
     @Test func aCheckInDueAtOnceOrWithNoGraceIsAllowed() throws {
-        try CheckInTimer.Plan(schedule: .once(after: .zero), gracePeriod: .zero).validate(startingAt: start, in: calendar)
+        let plan = CheckInTimer.Plan(schedule: .once(after: .zero), gracePeriod: .zero)
+        try plan.validate(startingAt: start, in: calendar)
     }
 
     // MARK: Due dates
@@ -59,9 +66,9 @@ struct CheckInPlanTests {
         let plan = CheckInTimer.Plan(schedule: .every(.seconds(7200)))
         #expect(plan.firstDue(startingAt: start, in: calendar) == date(hours: 2))
         // Early: the next is two hours from the check-in, not from when this one was due.
-        #expect(plan.nextDue(afterCheckInAt: date(hours: 1), answering: date(hours: 2), in: calendar) == date(hours: 3))
+        #expect(next(plan, checkedInAt: 1, answering: 2) == date(hours: 3))
         // Late: the same.
-        #expect(plan.nextDue(afterCheckInAt: date(hours: 2.5), answering: date(hours: 2), in: calendar) == date(hours: 4.5))
+        #expect(next(plan, checkedInAt: 2.5, answering: 2) == date(hours: 4.5))
         #expect(plan.countsEarlyCheckIn(at: start, for: date(hours: 2)))
     }
 
@@ -69,10 +76,10 @@ struct CheckInPlanTests {
         let plan = CheckInTimer.Plan(schedule: .calendar(matching: DateComponents(hour: 9, minute: 30)))
         #expect(plan.firstDue(startingAt: start, in: calendar) == date(hours: 9.5))
         // Answered early or late, the next is the following day's.
-        #expect(plan.nextDue(afterCheckInAt: date(hours: 9), answering: date(hours: 9.5), in: calendar) == date(hours: 33.5))
-        #expect(plan.nextDue(afterCheckInAt: date(hours: 10), answering: date(hours: 9.5), in: calendar) == date(hours: 33.5))
+        #expect(next(plan, checkedInAt: 9, answering: 9.5) == date(hours: 33.5))
+        #expect(next(plan, checkedInAt: 10, answering: 9.5) == date(hours: 33.5))
         // Answered days late, the next is the one still to come.
-        #expect(plan.nextDue(afterCheckInAt: date(hours: 60), answering: date(hours: 9.5), in: calendar) == date(hours: 81.5))
+        #expect(next(plan, checkedInAt: 60, answering: 9.5) == date(hours: 81.5))
     }
 
     @Test func onACalendarScheduleOnlyACheckInWithinTheWindowCountsEarly() {
