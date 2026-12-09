@@ -1,0 +1,162 @@
+import Foundation
+import NamusKitCore
+import NamusKitMessaging
+import NamusKitSearch
+
+/// Keeps a search index in step with a message store, so an ``InboxModel`` finds messages by their words.
+///
+/// Each message is one document in the index (see ``rebuild()``): saved as it arrives or is edited, and taken out when
+/// it's deleted for everyone, removed from the device, or its conversation is. ``start()`` follows the store's changes
+/// from then on; ``rebuild()`` indexes everything the store holds, for the first run, or after the index was lost or
+/// missed changes.
+///
+/// ```swift
+/// let indexer = MessageIndexer(store: messageStore, index: searchIndex, log: log)
+/// await indexer.start()
+/// if isFirstRun {
+///     try await indexer.rebuild()
+/// }
+/// ```
+///
+/// Give the indexer an index of the app's own, or one whose other documents aren't of kind "message". It logs under
+/// "chats-ui.indexer", conversations only redacted, and never a message's words.
+public actor MessageIndexer {
+    /// How many messages a rebuild reads and saves at a time.
+    static let pageSize = 200
+
+    private let store: MessageStore
+    private let index: SearchIndex
+    private let log: Log
+    private var followTask: Task<Void, Never>?
+
+    /// Creates an indexer. It changes nothing until ``start()`` or ``rebuild()``.
+    ///
+    /// - Parameters:
+    ///   - store: The messages to index.
+    ///   - index: The index to keep them in.
+    ///   - log: Where the indexer writes what it indexes and what fails; nothing by default.
+    public init(store: MessageStore, index: SearchIndex, log: Log = .disabled) {
+        self.store = store
+        self.index = index
+        var log = log
+        log.category = "chats-ui.indexer"
+        self.log = log
+    }
+
+    deinit {
+        followTask?.cancel()
+    }
+
+    /// Follows the store's changes, and keeps the index in step with them, until ``stop()`` or until the indexer goes.
+    /// Every change made after it returns reaches the index. Calling it again while it follows does nothing.
+    public func start() async {
+        guard followTask == nil else {
+            log.debug("Following the store already: the start does nothing")
+            return
+        }
+        let changes = await store.updates()
+        followTask = Task { [weak self] in
+            for await change in changes {
+                guard let self else { return }
+                await self.apply(change)
+            }
+        }
+        log.info("Started indexing messages as they change")
+    }
+
+    /// Stops following the store. What's indexed stays.
+    public func stop() {
+        guard let followTask else {
+            log.debug("Not following the store: the stop does nothing")
+            return
+        }
+        followTask.cancel()
+        self.followTask = nil
+        log.info("Stopped indexing messages")
+    }
+
+    /// Indexes every message the store holds, in place of every message's document the index holds.
+    ///
+    /// Each message with words or named files is a document of kind "message", in the container of its
+    /// conversation's ID as text, with its words as the body and its files' names as keywords.
+    ///
+    /// - Throws: The store's error when it can't be read, the index's when it can't be written, and
+    ///   `CancellationError` when the task is cancelled; what's indexed by then stays.
+    public func rebuild() async throws {
+        var messageCount = 0
+        var conversationCount = 0
+        do {
+            try await index.removeAll(matching: MessageDocument.filter())
+            for summary in try await store.loadSummaries(includingArchived: true) {
+                messageCount += try await indexMessages(in: summary.id)
+                conversationCount += 1
+            }
+        } catch {
+            log.error("Couldn't rebuild the index after \(messageCount) messages: \(error)")
+            throw error
+        }
+        log.info("Rebuilt the index: \(messageCount) messages in \(conversationCount) conversations")
+    }
+
+    /// Indexes the messages of one conversation, a page at a time, newest first.
+    ///
+    /// - Returns: How many documents it saved.
+    private func indexMessages(in conversation: Conversation.ID) async throws -> Int {
+        var count = 0
+        var before: Message.ID?
+        while true {
+            try Task.checkCancellation()
+            let page = try await store.loadMessages(in: conversation, before: before, limit: Self.pageSize)
+            let documents = page.compactMap(MessageDocument.document(for:))
+            if !documents.isEmpty {
+                try await index.save(documents)
+                count += documents.count
+            }
+            guard page.count == Self.pageSize, let oldest = page.first else { break }
+            before = oldest.id
+        }
+        log.debug("Indexed \(count) messages of \(redacted: conversation)")
+        return count
+    }
+
+    /// Brings one change of the store to the index.
+    private func apply(_ change: MessageStore.Change) async {
+        do throws(SearchError) {
+            switch change {
+            case .conversationSaved:
+                return
+            case .messagesSaved(let messages, let conversation):
+                var documents: [SearchDocument] = []
+                var emptied: [String] = []
+                for message in messages {
+                    if let document = MessageDocument.document(for: message) {
+                        documents.append(document)
+                    } else {
+                        emptied.append(MessageDocument.id(of: message))
+                    }
+                }
+                if !documents.isEmpty {
+                    try await index.save(documents)
+                }
+                if !emptied.isEmpty {
+                    try await index.remove(emptied)
+                }
+                log.debug("""
+                    Indexed \(documents.count) messages of \(redacted: conversation), and took out \(emptied.count) \
+                    with nothing to find
+                    """)
+            case .messagesRemoved(let ids, let conversation):
+                try await index.remove(ids.map { MessageDocument.id($0, in: conversation) })
+                log.debug("Took \(ids.count) removed messages of \(redacted: conversation) out of the index")
+            case .conversationRemoved(let conversation):
+                try await index.removeAll(matching: MessageDocument.filter(in: [conversation]))
+                log.debug("Took the messages of removed conversation \(redacted: conversation) out of the index")
+            case .allRemoved:
+                try await index.removeAll(matching: MessageDocument.filter())
+                log.info("Took every message out of the index, as the store removed everything")
+            }
+        } catch {
+            log.error("Couldn't bring a change to the index, a rebuild brings it: \(error)")
+        }
+    }
+}
