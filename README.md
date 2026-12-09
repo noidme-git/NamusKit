@@ -125,6 +125,13 @@ Kits ready on `main`:
   motion and haptics from the theme, which applies the accessibility settings once for every view; and accessible
   components (avatar, badge, chip, buttons, banner, empty state, list row, field) that write what people do with
   them to Core's log, once the app turns it on, and never the app's text.
+- **NamusKitChatUI** (Screens): the model behind a conversation screen, drawing nothing itself: it turns a
+  conversation's messages into the values NamusKitUI's conversation views take (each message with its run position,
+  author, attachments, quote, delivery status, reactions and edits, each day's start and the unread line), pages older
+  messages, follows changes, keeps the composer's draft, reply and edit, sends, resends, reacts, deletes, marks read
+  and shows who's typing, timed out on an injected clock. Policies say when messages run together and which actions a
+  message allows; the app hands over names and media descriptions through directories, and the log carries only
+  redacted identifiers.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a
