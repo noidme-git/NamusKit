@@ -126,6 +126,16 @@ Kits ready on `main`:
   crossing told once after its debounce; geohash cells that encode, decode, find neighbours and cover a region; and
   distances rounded honestly for display. A scripted source stands in for the device in tests, and the log never
   carries a coordinate, a geohash or an accuracy.
+- **NamusKitSafety** (Domain): personal safety, with no contacts and no network of its own: an SOS that counts down
+  for a few seconds the person can cancel, then alerts the people the app chose with where they are (from the Places
+  kit's locator), follows with newer locations and ends with an all-clear; check-ins on a plan (once, every few hours
+  or at set times) whose missed ones, after a grace period, alert the same people, with snooze and an all-clear on the
+  next check-in, and a scheduler seam that hands each missed check-in to the app's server ahead of time; and safety
+  reminders through the Notifications kit's notifier, with "I'm safe" and "Snooze" actions on the prompts. Each alert
+  goes to each recipient in order through a sender the app provides, retried with a growing wait under a retry
+  policy; every step shows in an incident for a screen to show; an ongoing SOS, an open missed check-in and alerts on
+  their way carry on after a relaunch from a Core file store; and the log never carries a place, a name, a text or a
+  check-in's time.
 - **NamusKitUI** (Design): a SwiftUI design system: six switchable theme families (glass, solid, elevated, outlined,
   immersive, high contrast) worked out from a brand (or palettes drawn by hand) whose text reads at WCAG AA on every
   surface, in light and dark and with Increase Contrast; surfaces by role, corners, borders, elevation, density,
