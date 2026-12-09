@@ -171,6 +171,13 @@ Kits ready on `main`:
   removes. Search finds conversations by name at once and messages by their words through the Search kit's index,
   which an indexer keeps in step with the store. A stranger's row is titled by the start of their fingerprint, with
   the name they gave themselves kept apart, so nobody passes for a contact by taking a contact's name.
+- **NamusKitCallsUI** (Screens): the models behind a call screen and a calls list, drawing nothing themselves: it
+  follows the Calls kit's call center and turns each call into NamusKitUI's values (what the screen says under the
+  name, who's on the call from the contacts, which controls it offers, how the connection holds, and whether the full
+  screen, a bar or a floating tile shows), carries out what the person asks through the center and through a media
+  service the app provides for the sound's route, the camera and adding people, and keeps a history of ended calls in
+  a file the app's data wipe removes. Video calls and adding people stay off until the app allows them, timing runs on
+  an injected clock, video rendering stays in the app, and the log carries people and calls only redacted.
 - **NamusKitContactsUI** (Screens): the models behind the people screens, drawing nothing themselves: a contact list
   in sections with the requests waiting either way, the blocked and search; a contact's profile with their safety
   number, where the person answers a request, verifies, sets a nickname, mutes, blocks, removes or shares them; and
