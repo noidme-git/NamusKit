@@ -14,20 +14,29 @@ import Testing
 /// ``GlassSurfaceColors``' tests.
 @MainActor
 struct ComponentRenderingTests {
+    /// Right to left had no test at all, and the largest text size was tried on one component: each now renders every
+    /// component, in every theme, light and dark.
     @Test(
-        "Every component renders in every theme, light and dark",
-        arguments: ThemeFamily.allCases, [ColorScheme.light, .dark]
+        "Every component renders in every theme, light and dark, in both directions, at the default and largest text",
+        arguments: ThemeFamily.allCases, [LayoutDirection.leftToRight, .rightToLeft]
     )
-    func rendersEveryComponent(family: ThemeFamily, colorScheme: ColorScheme) throws {
+    func rendersEveryComponent(family: ThemeFamily, direction: LayoutDirection) throws {
         let theme = family.theme(brand: Brand(accent: 0x6B4FD8, tintsSurfaces: true))
-        for sample in ComponentSample.allCases {
-            let view = ComponentSampleView(sample: sample)
-                .theme(theme)
-                .environment(\.colorScheme, colorScheme)
-                .environment(\._accessibilityReduceTransparency, true)
-            let image = try #require(OffscreenDrawing.image(of: view), "\(sample) didn't render, or at zero size")
-            let pixels = try #require(Pixels(image))
-            #expect(pixels.hasVisiblePixels, "\(sample) rendered empty")
+        for colorScheme in [ColorScheme.light, .dark] {
+            for textSize in [DynamicTypeSize.large, .accessibility5] {
+                for sample in ComponentSample.allCases {
+                    let view = ComponentSampleView(sample: sample)
+                        .theme(theme)
+                        .environment(\.colorScheme, colorScheme)
+                        .environment(\.layoutDirection, direction)
+                        .environment(\.dynamicTypeSize, textSize)
+                        .environment(\._accessibilityReduceTransparency, true)
+                    let drawn = "\(sample), \(colorScheme), \(direction), \(textSize)"
+                    let image = try #require(OffscreenDrawing.image(of: view), "\(drawn) didn't render, or is empty")
+                    let pixels = try #require(Pixels(image))
+                    #expect(pixels.hasVisiblePixels, "\(drawn) rendered empty")
+                }
+            }
         }
     }
 

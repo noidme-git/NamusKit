@@ -93,6 +93,7 @@ struct LogCoverageTests {
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
         case .swatch: driveSwatch(log)
+        case .qrCode: driveQRCode(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -262,6 +263,8 @@ extension LogCoverageTests {
         case capacityGauge
         case ringGauge
         case digitBox
+        case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
+        case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
 
         /// Why it writes nothing.
         var reason: String {
@@ -339,6 +342,9 @@ extension LogCoverageTests {
                 "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
             case .digitBox:
                 "DigitBox only draws one character of a code; the code field writes its state once, never the code."
+            case .bubbleShape, .deliveryMark, .durationText, .waveformBars, .typingDots, .captionLabelStyle,
+                 .distanceText, .codeGroupsText, .watermark, .personColor:
+                conversationReason
             }
         }
     }
@@ -351,6 +357,7 @@ extension LogCoverageTests {
         case .text(let sample): textDuty(of: sample)
         case .mark(let sample): markDuty(of: sample)
         case .control(let sample): controlDuty(of: sample)
+        case .conversation(let sample): conversationDuty(of: sample)
         }
     }
 
