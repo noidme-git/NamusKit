@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// A gauge drawn as a bar filled from its start to its value: a rating's histogram, how much of a deal is claimed, how
+/// complete a profile is.
+///
+/// The label and the current value's label sit in a line above the bar, in the theme's footnote type, the label in
+/// the primary text colour and the value in the secondary one. The bar is a ``SliderTrack`` filled to the value in the
+/// style's tone, so it reads as the kit's sliders do. Its value is kept within the gauge's range.
+///
+/// ```swift
+/// Gauge(value: claimed) {
+///     Text("Claimed")
+/// } currentValueLabel: {
+///     Text(claimed, format: .percent)
+/// }
+/// .gaugeStyle(.capacity(tone: .warning))
+/// ```
+///
+/// VoiceOver reads the gauge as one element: its label, and its value as a whole percentage, rounded down so it says
+/// "100 percent" only when it's full. It writes nothing to the log; the view that sets its value writes the change.
+public struct CapacityGaugeStyle: GaugeStyle {
+    private let tone: Tone
+
+    /// Creates the style.
+    ///
+    /// - Parameter tone: The colour of the filled part: the accent by default.
+    public init(tone: Tone = .accent) {
+        self.tone = tone
+    }
+
+    /// Draws the gauge.
+    public func makeBody(configuration: Configuration) -> some View {
+        CapacityGauge(configuration: configuration, tone: tone)
+    }
+}
+
+extension GaugeStyle where Self == CapacityGaugeStyle {
+    /// A bar filled to the gauge's value, in the accent.
+    public static var capacity: CapacityGaugeStyle {
+        CapacityGaugeStyle()
+    }
+
+    /// A bar filled to the gauge's value, in `tone`.
+    public static func capacity(tone: Tone) -> CapacityGaugeStyle {
+        CapacityGaugeStyle(tone: tone)
+    }
+}
+
+/// A capacity gauge's labels and bar.
+private struct CapacityGauge: View {
+    let configuration: GaugeStyleConfiguration
+    let tone: Tone
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
+            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
+                configuration.label
+                    .textAppearance(.footnote, color: theme.palette.primaryText)
+                Spacer(minLength: 0)
+                if let currentValueLabel = configuration.currentValueLabel {
+                    currentValueLabel
+                        .textAppearance(.footnote, color: theme.palette.secondaryText)
+                        .monospacedDigit()
+                }
+            }
+            SliderTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)
+        }
+        .gaugeAccessibility(configuration)
+    }
+}
+
+#Preview("Capacity gauge") {
+    ThemesPreview {
+        VStack(spacing: 12) {
+            Gauge(value: 0.67) {
+                Text(verbatim: "5 stars")
+            } currentValueLabel: {
+                Text(verbatim: "812")
+            }
+            Gauge(value: 0.85) {
+                Text(verbatim: "Claimed")
+            } currentValueLabel: {
+                Text(verbatim: "85%")
+            }
+            .gaugeStyle(.capacity(tone: .warning))
+        }
+        .gaugeStyle(.capacity)
+        .frame(width: 160)
+    }
+}
