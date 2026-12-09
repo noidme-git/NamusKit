@@ -4,7 +4,8 @@ import NamusKitIdentity
 ///
 /// It keeps a key for a lifetime, long enough that a copy coming later is dropped anyway as stale. Only packets that
 /// passed their checks go in, so packets nobody can check can't push real ones out. It holds at most `capacity` keys,
-/// and no more than twice that many notes of when they expire, so a flood can't grow it.
+/// no more than twice that many notes of when they expire, and queues whose storage shrinks as they empty, so a flood
+/// can't grow it.
 ///
 /// When it's full, the room is shared by the link each key came over, which a device can't make more of as it can
 /// identities: the key that goes is from the link holding the most, and within that link it's the oldest key of the
@@ -212,48 +213,5 @@ private struct Tally<Member: Hashable & Sendable>: Sendable {
             places[previous]?.next = next
             places[next]?.previous = previous
         }
-    }
-}
-
-/// A first-in, first-out queue that takes from the front without moving what's left each time.
-private struct FIFO<Element: Sendable>: Sendable {
-    private var elements: [Element] = []
-    private var head = 0
-
-    var count: Int {
-        elements.count - head
-    }
-
-    var isEmpty: Bool {
-        count == 0
-    }
-
-    var first: Element? {
-        head < elements.count ? elements[head] : nil
-    }
-
-    mutating func append(_ element: Element) {
-        elements.append(element)
-    }
-
-    @discardableResult
-    mutating func removeFirst() -> Element? {
-        guard head < elements.count else { return nil }
-        let element = elements[head]
-        head += 1
-        if head == elements.count {
-            elements.removeAll(keepingCapacity: true)
-            head = 0
-        } else if head > 1024, head * 2 > elements.count {
-            elements.removeFirst(head)
-            head = 0
-        }
-        return element
-    }
-
-    /// Removes the elements `shouldBeRemoved` picks, keeping the order of the rest.
-    mutating func removeAll(where shouldBeRemoved: (Element) -> Bool) {
-        elements = elements[head...].filter { !shouldBeRemoved($0) }
-        head = 0
     }
 }
