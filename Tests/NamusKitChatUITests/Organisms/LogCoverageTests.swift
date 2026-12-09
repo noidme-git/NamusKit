@@ -8,7 +8,7 @@ import NamusKitUI
 import Testing
 
 /// Every operation of the conversation model that reads, changes what the screen shows, decides or fails writes to the
-/// log it's given: under "chatui.conversation", at the level docs/KITS.md sets, and never with a message's words, a
+/// log it's given: under "chat-ui.conversation", at the level docs/KITS.md sets, and never with a message's words, a
 /// reaction, a name, a file or an identifier in the clear.
 ///
 /// The tests write "zebra" into every text, name, file and message identifier, and 🦓 into every reaction, and check
@@ -19,7 +19,7 @@ import Testing
 struct LogCoverageTests {
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data(0..<32))
-    let category = "chatui.conversation"
+    let category = "chat-ui.conversation"
 
     /// The log every logged part is given: every level, and the test's redactor.
     var log: Log {

@@ -19,7 +19,7 @@ extension LogCoverageTests {
             #expect(reason.isEmpty == false, "\(type) has no reason")
         }
         for category in LogCoverage.categories.values {
-            #expect(category.wholeMatch(of: /chatui(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
+            #expect(category.wholeMatch(of: /chat-ui(\.[a-z]+(-[a-z]+)*)?/) != nil, "\(category)")
         }
     }
 }
@@ -28,7 +28,7 @@ extension LogCoverageTests {
 enum LogCoverage {
     /// The public types that log, and the category each writes under.
     static let categories: [String: String] = [
-        "ConversationModel": "chatui.conversation"
+        "ConversationModel": "chat-ui.conversation"
     ]
 
     /// The public types that don't log, and why.

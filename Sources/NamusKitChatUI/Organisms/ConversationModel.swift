@@ -43,7 +43,7 @@ import Observation
 /// ```
 ///
 /// Give it the app's NamusKitCore `Log` to see what happens: it writes each action and what it decided under
-/// "chatui.conversation", with conversations, messages and people only as redacted identifiers, and never a message's
+/// "chat-ui.conversation", with conversations, messages and people only as redacted identifiers, and never a message's
 /// words, a reaction, a name or a file.
 @MainActor
 @Observable
@@ -169,7 +169,7 @@ public final class ConversationModel {
     ///   - calendar: The calendar whose days the timeline starts and runs break at; the person's by default.
     ///   - clock: The clock composing times out on. Tests pass one they move by hand.
     ///   - now: The clock the edit and deletion windows are measured by.
-    ///   - log: Where the model writes what it does, under "chatui.conversation".
+    ///   - log: Where the model writes what it does, under "chat-ui.conversation".
     public init(
         conversationID: Conversation.ID,
         service: some ConversationService,
@@ -197,7 +197,7 @@ public final class ConversationModel {
         stopwatch = Stopwatch(clock)
         self.now = now
         var log = log
-        log.category = "chatui.conversation"
+        log.category = "chat-ui.conversation"
         self.log = log
     }
 

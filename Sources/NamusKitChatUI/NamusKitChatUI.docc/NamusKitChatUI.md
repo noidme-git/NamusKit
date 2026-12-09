@@ -26,7 +26,7 @@ descriptions. It hands them over through a ``PeopleDirectory`` and, when it keep
 ``MediaDirectory``.
 
 Give the model the app's NamusKitCore `Log` to see what happens: it writes every action, what it decided and what
-failed under "chatui.conversation". Conversations, messages and people appear only as redacted identifiers, never with
+failed under "chat-ui.conversation". Conversations, messages and people appear only as redacted identifiers, never with
 a message's words, a reaction, a name, a file or its reference. Values, adapters and policies write nothing; the
 model writes what they decide.
 
