@@ -101,7 +101,7 @@ public actor Outbox {
     ///   - clock: The clock that times backoffs, send time limits and deadlines.
     ///   - now: The date saved with each item, which its lifetime and its redelivery run from, so they outlast a
     ///     relaunch.
-    ///   - log: Where the outbox writes what happens to items, under its own category, with their IDs and
+    ///   - log: Where the outbox writes what happens to items, under the category "sync", with their IDs and
     ///     destinations redacted.
     public init(
         transports: [any Transport],
@@ -147,7 +147,7 @@ public actor Outbox {
         self.now = now
         self.randomUnit = randomUnit
         var log = log
-        log.category = "outbox"
+        log.category = "sync"
         self.log = log
     }
 
@@ -170,15 +170,24 @@ public actor Outbox {
     /// from where the last run left it, and cancellations, receipts and requests to send again apply to the saved
     /// items too. Calling it while the outbox runs does nothing.
     ///
-    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.deviceLocked` while the device is
-    ///   locked. The outbox doesn't start; call this again later.
+    /// - Throws: The store's error when the saved items can't be read, such as `CoreError.deviceLocked` while the
+    ///   device is locked. The outbox doesn't start; call this again later.
     public func start() throws {
-        guard !isRunning else { return }
+        guard !isRunning else {
+            log.debug("Asked to start while running: nothing to do")
+            return
+        }
         if !isLoaded {
-            try loadSavedEntries()
+            do {
+                try loadSavedEntries()
+            } catch {
+                log.error("Couldn't start: the saved items can't be read: \(error)")
+                throw error
+            }
             isLoaded = true
         }
         isRunning = true
+        log.info("Started, holding \(entries.count) items")
         step()
     }
 
@@ -188,6 +197,7 @@ public actor Outbox {
     public func stop() {
         isRunning = false
         schedule(at: nil)
+        log.info("Stopped, holding \(entries.count) items")
     }
 
     // MARK: Items
@@ -203,14 +213,25 @@ public actor Outbox {
     /// and this one, the oldest first, is pushed out and fails as evicted.
     public func add(_ item: Item) {
         let key = Key(item)
-        guard entries[key] == nil else { return }
+        guard entries[key] == nil else {
+            log.debug("Already holds \(redacted: item.id) for \(redacted: item.destination): left as it is")
+            return
+        }
         if let state = recentStates[key], state >= .delivered {
+            log.debug("""
+                \(redacted: item.id) for \(redacted: item.destination) is \(public: state.logName) already: not \
+                sending it
+                """)
             publish(Update(id: item.id, destination: item.destination, state: state))
             return
         }
         if !isLoaded, let saved = savedEntryBeforeLoading(key) {
             // Saved by an earlier run: it goes on from there.
             entries[key] = saved
+            log.debug("""
+                \(redacted: item.id) for \(redacted: item.destination) goes on from where an earlier run left it, \
+                \(public: saved.state.logName)
+                """)
             publish(update(key, saved.state))
             return
         }
@@ -223,7 +244,9 @@ public actor Outbox {
         if isLoaded || !requestsBeforeLoading.unreadKeys.contains(key) {
             save(entry)
         }
-        log.debug("Added \(redacted: item.id) for \(redacted: item.destination)")
+        log.info("""
+            Added \(redacted: item.id) for \(redacted: item.destination), \(public: item.priority.logName) priority
+            """)
         publish(update(key, .queued))
         makeRoom(for: item.destination)
         step()
@@ -246,10 +269,11 @@ public actor Outbox {
             if !isLoaded {
                 removeFile(key)
             }
+            log.debug("Doesn't hold \(redacted: id) for \(redacted: destination): nothing to cancel")
             return
         }
         forget(key)
-        log.debug("Cancelled \(redacted: id) for \(redacted: destination)")
+        log.info("Cancelled \(redacted: id) for \(redacted: destination)")
         step()
     }
 
@@ -263,7 +287,7 @@ public actor Outbox {
         if !isLoaded {
             requestsBeforeLoading.cancelledDestinations.insert(destination)
         }
-        log.debug("Cancelled \(keys.count) items for \(redacted: destination)")
+        log.info("Cancelled \(keys.count) items for \(redacted: destination)")
         step()
     }
 
@@ -288,6 +312,10 @@ public actor Outbox {
             forget(key)
         } else {
             if let previous = recentStates[key], previous >= state {
+                log.debug("""
+                    A \(public: state.logName) receipt for \(redacted: id) from \(redacted: destination) changes \
+                    nothing: it's \(public: previous.logName) already
+                    """)
                 return
             }
             if !isLoaded {
@@ -295,7 +323,7 @@ public actor Outbox {
             }
         }
         remember(state, for: key)
-        log.debug("\(redacted: id) for \(redacted: destination) is \(public: state.logName)")
+        log.info("\(redacted: id) for \(redacted: destination) is \(public: state.logName)")
         publish(update(key, state))
         step()
     }
@@ -308,10 +336,17 @@ public actor Outbox {
     ///
     /// - Parameter destination: The destination whose items to try, or nil, the default, for every destination.
     public func retry(for destination: String? = nil) {
+        var count = 0
         for (key, entry) in entries where destination.map({ $0 == key.destination }) ?? true {
             guard !entry.isBackingOffAfterRefusal, entry.retryMark != nil || entry.missedTries > 0 else { continue }
             entries[key]?.retryMark = nil
             entries[key]?.missedTries = 0
+            count += 1
+        }
+        if let destination {
+            log.info("Trying \(count) waiting items for \(redacted: destination) at once")
+        } else {
+            log.info("Trying \(count) waiting items at once")
         }
         step()
     }
@@ -334,7 +369,7 @@ public actor Outbox {
                 save(entry)
             }
         }
-        log.debug("Sending again what's undelivered for \(redacted: destination)")
+        log.info("Sending again what's undelivered for \(redacted: destination)")
         step()
     }
 
@@ -346,49 +381,5 @@ public actor Outbox {
     public func state(of id: String, to destination: String) -> DeliveryState? {
         let key = Key(destination: destination, id: id)
         return entries[key]?.state ?? recentStates[key]
-    }
-
-    /// A stream of every change in an item's state from now on, in the order they happen.
-    ///
-    /// Each update carries the item's state now, so show the latest: an item added again after it failed starts
-    /// over. Each call makes a stream of its own, so several screens can follow the outbox at once. A stream ends
-    /// when the task iterating it is cancelled, or when the outbox is released.
-    public func updates() -> AsyncStream<Update> {
-        let (stream, continuation) = AsyncStream.makeStream(of: Update.self)
-        lastSubscriberID &+= 1
-        let id = lastSubscriberID
-        subscribers[id] = continuation
-        continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
-        }
-        return stream
-    }
-
-    /// Erases every item, saved or not, and the outcomes the outbox remembers, as for a data wipe. Sends under way
-    /// are cancelled, and no update reports the items.
-    ///
-    /// - Throws: The store's error when the saved items can't be removed. The items are gone from memory either way,
-    ///   and the saved ones aren't loaded in this run; call this again to remove them.
-    public func removeAll() throws {
-        for task in sendTasks.values {
-            task.cancel()
-        }
-        entries = [:]
-        recentKeys.removeAll()
-        recentStates = [:]
-        requestsBeforeLoading = RequestsBeforeLoading()
-        isLoaded = true
-        defer { step() }
-        try files.removeAll()
-        log.notice("Removed every item")
-    }
-
-    /// Adds the outbox's step to a data wipe: in the wipe's ``DataWipe/Phase/stop`` phase, since it stops sends as it
-    /// erases the items.
-    ///
-    /// - Parameter registry: The registry the app builds its data wipe from.
-    public nonisolated func register(into registry: inout Registry) {
-        registry.add(DataWipe.Step("outbox:\(directory)", phase: .stop) { try await self.removeAll() })
     }
 }

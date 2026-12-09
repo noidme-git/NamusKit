@@ -3,7 +3,7 @@ import NamusKitCore
 import Testing
 @testable import NamusKitAPI
 
-/// Sending requests, reading answers, routes, middleware and logs.
+/// Sending requests, reading answers, routes and middleware. What the client logs is in `LogCoverageTests`.
 @Suite(.tags(.networking), .timeLimit(.minutes(1)))
 struct APIClientTests {
     @Test func aGetIsSentAndItsAnswerDecoded() async throws {
@@ -113,34 +113,6 @@ struct APIClientTests {
         try await makeClient(server, middleware: [tokens.middleware()]).send(Endpoint<Void>(path: "ping"))
         #expect(server.requests.map { $0.header("Authorization") } == ["Bearer old", "Bearer token-1"])
         #expect(tokens.renewals.all == ["token-1"])
-    }
-
-    @Test func logsNeverCarryThePathQueryOrCredentials() async throws {
-        let server = StubServer([.status(503)], otherwise: .status(200))
-        let sink = InMemoryLogSink()
-        let authorization = AuthorizationMiddleware.bearer { "s3cr3t-token" }
-        let log = Log(category: "app", sink: sink, minimumLevel: .debug)
-        let client = makeClient(server, middleware: [authorization], log: log)
-        let query = [URLQueryItem(name: "email", value: "someone@example.com")]
-        try await client.send(Endpoint<Void>(path: "people/someone", query: query))
-        let messages = sink.entries.map(\.message)
-        #expect(messages.count == 2)
-        for secret in ["people", "someone", "example.com", "s3cr3t", server.host] {
-            #expect(messages.allSatisfy { $0.contains(secret) == false }, "A log carried \(secret)")
-        }
-    }
-
-    @Test func theClientLogsThroughTheAppsLogUnderItsOwnCategory() async throws {
-        let server = StubServer([.status(503)], otherwise: .status(200))
-        let sink = InMemoryLogSink()
-        let date = Date(timeIntervalSince1970: 1_000_000)
-        let log = Log(category: "app", sink: sink, minimumLevel: .info, now: { date })
-        try await makeClient(server, log: log).send(Endpoint<Void>(path: "ping"))
-        // The retry is written at info; the success after it, at debug, is below the log's minimum level.
-        let entries = sink.entries
-        #expect(entries.map(\.level) == [.info])
-        #expect(entries.allSatisfy { $0.category == "api" && $0.date == date })
-        #expect(entries.first?.message.hasPrefix("GET attempt 1 failed (APIError.unacceptableStatus 503)") == true)
     }
 }
 

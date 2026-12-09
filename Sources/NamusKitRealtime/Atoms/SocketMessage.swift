@@ -9,4 +9,12 @@ public enum SocketMessage: Sendable, Hashable {
 
     /// A binary message.
     case binary(Data)
+
+    /// The message's kind, "text" or "binary", for logs: never its content.
+    var kind: String {
+        switch self {
+        case .text: "text"
+        case .binary: "binary"
+        }
+    }
 }

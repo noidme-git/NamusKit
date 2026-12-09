@@ -7,10 +7,16 @@ extension Node {
     /// Relays a packet that came over `link` after a random delay, unless the hop limit or the relay chance says not
     /// to.
     mutating func scheduleRelay(of packet: Packet, from link: Mesh.LinkID, at now: Moment) {
-        guard packet.hopLimit > 1 else { return }
+        guard packet.hopLimit > 1 else {
+            log.debug("Didn't relay a packet: its hop limit ran out")
+            return
+        }
         if packet.recipient == nil {
             let probability = policy.relayProbability(neighborCount: neighborCount)
-            guard probability >= 1 || random.nextUnit() < probability else { return }
+            guard probability >= 1 || random.nextUnit() < probability else {
+                log.debug("Left a relay to the other \(neighborCount) neighbours, by chance")
+                return
+            }
         }
         var relayed = packet
         relayed.hopLimit -= 1
@@ -26,10 +32,11 @@ extension Node {
             return
         }
         guard relays.count < Self.maximumScheduledRelays else {
-            log.debug("Dropped a relay: too many waiting")
+            log.warning("Dropped a relay: \(relays.count) wait already")
             return
         }
         relays[packet.key] = relay
+        log.debug("Relaying a packet in \(relay.due - now.elapsed)")
     }
 
     mutating func sendRelay(_ relay: ScheduledRelay, at now: Duration) {
@@ -39,9 +46,15 @@ extension Node {
             peers: relay.skippedPeers,
             at: now
         )
-        guard !destinations.isEmpty else { return }
-        if transmit(relay.packet, on: destinations, urgency: .relayed) < destinations.count {
-            log.debug("Dropped a relay on a full link")
+        guard !destinations.isEmpty else {
+            log.debug("Didn't relay a packet: no neighbour is left to send it to")
+            return
+        }
+        let queued = transmit(relay.packet, on: destinations, urgency: .relayed)
+        if queued < destinations.count {
+            log.warning("Dropped a relay on \(destinations.count - queued) full link(s)")
+        } else {
+            log.debug("Relayed a packet on \(queued) link(s)")
         }
     }
 
@@ -104,8 +117,22 @@ extension Node {
     mutating func enqueue(_ frame: Data, on link: Mesh.LinkID, urgency: LinkQueue.Urgency) -> Bool {
         guard let length = links[link]?.maximumDatagramLength,
               let datagrams = Datagram.split(frame, maximumLength: length, setID: random.next()),
-              links[link]?.queue.enqueue(datagrams, urgency: urgency) == true
+              let outcome = links[link]?.queue.enqueue(datagrams, urgency: urgency)
         else { return false }
+        switch outcome {
+        case .refused:
+            if urgency < .relayed {
+                log.warning("The queue on \(redacted: link) has no room: turned away a frame of this device's own")
+            }
+            return false
+        case .queued(let droppedRelays):
+            if droppedRelays > 0 {
+                log.warning("""
+                    Dropped \(droppedRelays) relay(s) waiting on \(redacted: link), to make room for a more urgent \
+                    frame
+                    """)
+            }
+        }
         if !outputs.readyLinks.contains(link) {
             outputs.readyLinks.append(link)
         }

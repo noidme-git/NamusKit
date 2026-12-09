@@ -43,7 +43,7 @@ extension BluetoothRadio {
             didFailToConnect peripheral: CBPeripheral,
             error: (any Error)?
         ) {
-            onRadio { $0.disconnected(peripheral) }
+            onRadio { $0.failedToConnect(peripheral, error: error) }
         }
 
         func centralManager(

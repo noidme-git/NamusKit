@@ -139,32 +139,4 @@ struct ConnectionLifecycleTests {
         var iterator = messages.makeAsyncIterator()
         #expect(await iterator.next() == nil)
     }
-
-    @Test func theLogSaysWhatHappenedWithoutTheURL() async throws {
-        let harness = Harness()
-        _ = try await harness.open()
-        await harness.connection.stop()
-
-        let lines = harness.logs.entries.map(\.message)
-        #expect(lines.contains { $0.contains("Open, after 0 failed attempt(s) in a row") })
-        #expect(lines.allSatisfy { $0.contains("example.com") == false })
-        #expect(harness.logs.entries.allSatisfy { $0.category == "realtime" })
-    }
-
-    @Test func theLogGivesAFailuresCodesButNotTheServersReason() async throws {
-        let harness = Harness()
-        await harness.connection.start()
-        let refused = try await harness.server.nextSocket()
-        await harness.fail(refused, with: .handshakeRejected(statusCode: 503, retryAfter: nil))
-        harness.clock.advance(by: .seconds(1))
-        let opened = try await harness.server.nextSocket()
-        opened.accept()
-        await harness.connection.waitUntil(.open)
-        await harness.fail(opened, with: .closedByServer(code: 4000, reason: "account 1234 suspended"))
-
-        let lines = harness.logs.entries.map(\.message)
-        #expect(lines.contains { $0.contains("handshake rejected (status 503)") })
-        #expect(lines.contains { $0.contains("closed by server (code 4000)") })
-        #expect(lines.allSatisfy { $0.contains("1234") == false })
-    }
 }
