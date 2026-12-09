@@ -9,7 +9,8 @@
 /// ```
 ///
 /// A bubble's colours and edge are its surface role's (``SurfaceRole/outgoingBubble`` and
-/// ``SurfaceRole/incomingBubble``), which the theme's surfaces decide and its checks cover (``Theme/verify()``).
+/// ``SurfaceRole/incomingBubble``), which the theme's surfaces decide and its checks cover
+/// (``Theme/verify(overrides:)``).
 public struct BubbleTokens: Sendable, Hashable {
     /// Whether the first bubble of a run points at its author's side with a tail. Without tails, bubbles are rounded
     /// rectangles that keep no room for one. Nil: tails, as every built-in family draws them.

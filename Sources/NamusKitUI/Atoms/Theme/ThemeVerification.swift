@@ -1,5 +1,5 @@
 extension Theme {
-    /// A way a theme breaks what the kit's views rely on, as ``verify()`` finds it.
+    /// A way a theme breaks what the kit's views rely on, as ``verify(overrides:)`` finds it.
     public enum Problem: Sendable, Hashable, CustomStringConvertible {
         /// A colour reads with less contrast than it needs: a pair of the palette's, or what a surface carries on what
         /// the surface draws. A surface's failure names its role and state, such as `chip.selected.content` on
@@ -22,15 +22,21 @@ extension Theme {
         }
     }
 
-    /// Checks the theme against what the kit's views rely on, and returns what it breaks: nothing for every built-in
-    /// family, in any brand's colours.
+    /// Checks the theme against what the kit's views rely on, as it's drawn with `overrides` over its own
+    /// ``Components``, and returns what it breaks: nothing for every built-in family, in any brand's colours.
     ///
     /// Run it in an app's tests on every theme the app makes, above all one with palettes made by hand or with
-    /// component overrides:
+    /// component overrides, and once more with the overrides each part of the app passes to `componentTokens(_:_:)`,
+    /// which aren't part of the theme:
     ///
     /// ```swift
     /// @Test func themeReads() {
     ///     #expect(AppTheme.make().verify().isEmpty)
+    /// }
+    ///
+    /// @Test func filterBarReads() {
+    ///     let filterBar = Theme.Components(chip: FilterBar.chipTokens)
+    ///     #expect(AppTheme.make().verify(overrides: filterBar).isEmpty)
     /// }
     /// ```
     ///
@@ -40,7 +46,8 @@ extension Theme {
     /// - every ``SurfaceRole``, at rest, selected, focused, in each tone, and carrying a destructive or a disabled
     ///   control's label: what it carries reads on what it draws, at the theme's text contrast (a disabled label at
     ///   3:1);
-    /// - the components' overrides (``Components``) the same way, such as a chip's own material and selected tone;
+    /// - the components' tokens (``Components``), the theme's with `overrides` over them, the same way, such as a
+    ///   chip's own material and selected tone;
     /// - that no role on the content layer, and no component on it, is drawn on Liquid Glass, and that clear glass is
     ///   only over media.
     ///
@@ -52,7 +59,17 @@ extension Theme {
     ///
     /// A theme's parts left out of its initialiser are the glass family's, so a theme that changes only its palette
     /// or its corners still draws every role as glass does.
-    public func verify() -> [Problem] {
+    ///
+    /// - Parameter overrides: The component tokens of a part of the app, over the theme's own, as
+    ///   `componentTokens(_:_:)` sets them there; none by default, which checks the theme alone.
+    public func verify(overrides: Components = Components()) -> [Problem] {
+        var theme = self
+        theme.components = components.overridden(by: overrides)
+        return theme.problems()
+    }
+
+    /// What this theme breaks, with its own components.
+    private func problems() -> [Problem] {
         var problems = contrastFailures().map(Problem.contrast)
         problems += SurfaceRole.allCases.flatMap { materialProblems(surfaces[$0], role: $0) }
         if let chip = components.chip.material {
@@ -79,7 +96,8 @@ extension Theme {
         return problems
     }
 
-    /// The surfaces whose content ``verify()`` measures: each role in each state, then each overridden component's.
+    /// The surfaces whose content ``verify(overrides:)`` measures: each role in each state, then each overridden
+    /// component's.
     private func surfaceChecks() -> [SurfaceCheck] {
         let roles = SurfaceRole.allCases.flatMap { role in
             [
@@ -108,7 +126,7 @@ extension Theme {
     }
 }
 
-/// One surface ``Theme/verify()`` measures: what it asks for, and the name its failures carry.
+/// One surface ``Theme/verify(overrides:)`` measures: what it asks for, and the name its failures carry.
 private struct SurfaceCheck {
     let name: String
     let request: SurfaceRequest

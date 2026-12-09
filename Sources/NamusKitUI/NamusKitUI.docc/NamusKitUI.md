@@ -10,7 +10,7 @@ text colour reads on every surface at WCAG AA (AAA with Increase Contrast). A co
 exactly; any other keeps its hue and moves only its lightness. An app with a designer's own colours makes its theme
 from palettes drawn by hand instead, with
 ``Theme/init(typography:surfaces:corners:borders:elevation:density:sizes:opacities:motion:haptics:components:palette:)``,
-and checks the theme with ``Theme/verify()``.
+and checks the theme with ``Theme/verify(overrides:)``.
 
 A theme decides every other visual choice too: what each kind of surface is drawn with (Liquid Glass, an opaque
 surface at a height, a system material, or only an edge), corners, borders, elevation, density, the sizes and

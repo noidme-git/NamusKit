@@ -54,6 +54,40 @@ struct ThemeVerifyTests {
         #expect(tinted.verify().isEmpty)
     }
 
+    @Test("A part of the app's overrides are checked over the theme's own, as componentTokens(_:_:) draws them")
+    func partOfTheAppOverrides() {
+        let glassChips = Theme.Components(chip: ChipTokens(material: .glass(.regular)))
+        #expect(Theme.glass.verify().isEmpty)
+        #expect(Theme.glass.verify(overrides: glassChips) == [.glassOnContent(.chip)])
+        // The theme's own components are still checked under a part of the app's that changes something else.
+        let themed = Theme(components: glassChips)
+        #expect(themed.verify(overrides: Theme.Components(chip: ChipTokens(spacing: 4))) == [.glassOnContent(.chip)])
+        // The nearest layer wins: a part of the app that puts its chips back on a solid surface passes.
+        let solidChips = Theme.Components(chip: ChipTokens(material: .solid(elevation: 0)))
+        #expect(themed.verify(overrides: solidChips).isEmpty)
+    }
+
+    @Test("A part of the app's selected tone is measured as selected, in every appearance")
+    func partOfTheAppSelectedTone() {
+        // Nothing drawn in warning reads: only a chip selected in warning fails as a selected chip.
+        let theme = Theme { appearance in
+            var palette = Theme.glass.palette(for: appearance)
+            palette.warning.text = palette.warning.surface
+            palette.warning.onFill = palette.warning.fill
+            return palette
+        }
+        func selectedChipFailures(_ problems: [Theme.Problem]) -> [String] {
+            problems.compactMap { problem in
+                guard case .contrast(let failure) = problem,
+                      failure.foregroundRole == "chipTokens.selected.content" else { return nil }
+                return failure.foregroundRole
+            }
+        }
+        #expect(selectedChipFailures(theme.verify()).isEmpty)
+        let warningChips = Theme.Components(chip: ChipTokens(selectedTone: .warning))
+        #expect(!selectedChipFailures(theme.verify(overrides: warningChips)).isEmpty)
+    }
+
     @Test("A surface whose content doesn't read on it fails under its role and state")
     func surfaceContrast() {
         // A tone whose text colour is its own quiet surface: nothing in that tone reads on it.

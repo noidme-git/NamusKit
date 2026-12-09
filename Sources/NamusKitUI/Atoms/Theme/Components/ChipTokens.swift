@@ -14,9 +14,10 @@ import SwiftUI
 ///     .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10)))
 /// ```
 ///
-/// Colours are tones, never colours, so the theme's checks cover them (``Theme/verify()``). Whatever the values, a
-/// chip keeps the theme's edge for things people act on, at least thin with Increase Contrast, its material turns
-/// solid with Reduce Transparency, and a chip toggle takes taps over at least ``HitArea/minimumSize``.
+/// Colours are tones, never colours, so the theme's checks cover them (``Theme/verify(overrides:)``, with these
+/// tokens as its overrides for a part of the app). Whatever the values, a chip keeps the theme's edge for things
+/// people act on, at least thin with Increase Contrast, its material turns solid with Reduce Transparency, and a chip
+/// toggle takes taps over at least ``HitArea/minimumSize``.
 public struct ChipTokens: Sendable, Hashable {
     /// The space inside the chip, around its title. Nil: the theme's padding for small controls
     /// (``Theme/Sizes/controlPadding(_:)`` at the small control size).

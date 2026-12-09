@@ -107,12 +107,11 @@ struct ComponentTokensTests {
     @Test("An icon button's tokens change its widths, symbol and shape; the density and Dynamic Type still apply")
     func iconButtonOverrides() throws {
         let tokens = IconButtonTokens(
-            diameter: { $0 == .small ? 32 : 40 },
+            diameters: [.small: 32, .regular: 40],
             symbolScale: 0.5,
             textRole: .tag,
             shape: .roundedRectangle
         )
-        #expect(tokens.diameter(for: .small) == 32 && tokens.diameter(for: .large) == 40)
         let theme = Theme(components: Theme.Components(iconButton: tokens))
         let regular = Self.resolved(theme)
         let metrics = IconButtonMetrics(regular.components.iconButton, size: .regular, in: regular, textScale: 1)
@@ -138,27 +137,65 @@ struct ComponentTokensTests {
             let symbol = TextLook(.label, pointSize: (metrics.diameter * 0.45).rounded(), coloring: .inherited)
             #expect(metrics.symbol == symbol, "\(family)")
         }
-        #expect(IconButtonTokens().diameter(for: .regular) == nil)
+        #expect(IconButtonTokens().diameters.isEmpty)
     }
 
-    @Test("An icon button's symbol share is kept within 0 and 1, and its width never below zero")
-    func iconButtonFloors() throws {
-        let tokens = IconButtonTokens(diameter: { _ in -10 }, symbolScale: 3)
+    @Test("An icon button's tokens may set one control size: the others keep the theme's widths")
+    func iconButtonOneSize() {
+        let tokens = IconButtonTokens(diameters: [.small: 26])
         let resolved = Self.resolved(Theme(components: Theme.Components(iconButton: tokens)))
-        let metrics = IconButtonMetrics(resolved.components.iconButton, size: .regular, in: resolved, textScale: 1)
-        #expect(metrics.diameter >= 0)
-        #expect(try #require(metrics.symbol.pointSize) == metrics.diameter)
+        func diameter(_ size: ControlSize) -> CGFloat {
+            IconButtonMetrics(resolved.components.iconButton, size: size, in: resolved, textScale: 1).diameter
+        }
+        #expect(diameter(.small) == 26)
+        #expect(diameter(.regular) == 36)
+        #expect(diameter(.mini) == 24 && diameter(.large) == 44 && diameter(.extraLarge) == 52)
+    }
+
+    @Test("An icon button's symbol share is kept within 0 and 1, and its width at 2 points, on the 2-point grid")
+    func iconButtonFloors() throws {
+        let tokens = IconButtonTokens(diameters: [.regular: -10, .small: 0, .large: .nan, .mini: 5], symbolScale: 3)
+        let resolved = Self.resolved(Theme(components: Theme.Components(iconButton: tokens)))
+        func metrics(_ size: ControlSize) -> IconButtonMetrics {
+            IconButtonMetrics(resolved.components.iconButton, size: size, in: resolved, textScale: 1)
+        }
+        #expect(metrics(.regular).diameter == 2)
+        #expect(metrics(.small).diameter == 2)
+        #expect(metrics(.large).diameter == 2)
+        #expect(metrics(.mini).diameter == 6)
+        #expect(try #require(metrics(.regular).symbol.pointSize) == 2)
     }
 
     @Test("Overrides merge per component and per value, and an override that changes nothing is equal to none")
     func merging() {
-        let base = IconButtonTokens(diameter: { _ in 40 }, shape: .capsule)
-        let merged = base.overridden(by: IconButtonTokens(symbolScale: 0.4))
-        #expect(merged.diameter(for: .mini) == 40 && merged.shape == .capsule && merged.symbolScale == 0.4)
+        let base = IconButtonTokens(diameters: [.small: 28, .regular: 40], shape: .capsule)
+        let merged = base.overridden(by: IconButtonTokens(diameters: [.small: 32, .large: 48], symbolScale: 0.4))
+        // Widths merge size by size: the nearer layer's sizes win, the others are kept, and unset sizes stay unset.
+        #expect(merged.diameters == [.small: 32, .regular: 40, .large: 48])
+        #expect(merged.shape == .capsule && merged.symbolScale == 0.4)
         #expect(base.overridden(by: IconButtonTokens()) == base)
         #expect(Theme.Components().overriddenNames.isEmpty)
         let both = Theme.Components(chip: ChipTokens(spacing: 2), bubble: BubbleTokens(drawsTail: false))
         #expect(both.overriddenNames == ["chip", "bubble"])
+        // A change names each component whose tokens differ, one put back to none included.
+        #expect(Theme.Components().names(differingFrom: both) == ["chip", "bubble"])
+        #expect(both.names(differingFrom: Theme.Components(chip: ChipTokens(spacing: 2))) == ["bubble"])
+    }
+
+    // MARK: - From the environment
+
+    @Test("The environment's resolved theme carries the theme's components with each part of the app's over them")
+    func environmentResolution() {
+        var environment = EnvironmentValues()
+        environment.theme = Theme(components: Theme.Components(chip: ChipTokens(shape: .roundedRectangle)))
+        environment.componentOverrides = Theme.Components(chip: ChipTokens(spacing: 12))
+        #expect(environment.resolvedTheme.components.chip == ChipTokens(spacing: 12, shape: .roundedRectangle))
+        // A nested part of the app goes over the one around it, as componentTokens(_:_:) layers them.
+        environment.componentOverrides = environment.componentOverrides.overridden(
+            by: Theme.Components(chip: ChipTokens(spacing: 6, selectedTone: .success))
+        )
+        let chip = environment.resolvedTheme.components.chip
+        #expect(chip == ChipTokens(spacing: 6, shape: .roundedRectangle, selectedTone: .success))
     }
 
     @Test("A theme's components are part of it: two themes that differ only there are different")

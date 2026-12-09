@@ -39,7 +39,7 @@ FilterBar()
     .componentTokens(\.chip, ChipTokens(padding: Theme.ControlPadding(vertical: 4, horizontal: 10)))
 
 EditorToolbar()
-    .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }))
+    .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40]))
 ```
 
 ### How the layers combine
@@ -62,7 +62,8 @@ The kit applies its accessibility rules after the last layer, in one place, so a
 - Anything people act on keeps the theme's edge for it, at least thin with Increase Contrast.
 - Any material turns solid with Reduce Transparency.
 - Motion goes through the theme's ``Theme/MotionStyle``, so Reduce Motion still wins.
-- Lengths never go below zero, and shares stay between 0 and 1.
+- Lengths never go below zero, and shares stay between 0 and 1. Sizes the density puts on the 2-point grid, such as
+  an icon button's width, are at least 2 points.
 
 Colours are never given as colours: a component's tokens pick a ``Tone``, and its surface a material, so the palette's
 contrast rules still hold. Check a theme with overrides in your tests, as you would any theme of your own:
@@ -71,10 +72,18 @@ contrast rules still hold. Check a theme with overrides in your tests, as you wo
 @Test func themeReads() {
     #expect(theme.verify().isEmpty)
 }
+
+@Test func filterBarReads() {
+    // The same tokens FilterBar passes to componentTokens(\.chip, _:).
+    let filterBar = Theme.Components(chip: FilterBar.chipTokens)
+    #expect(theme.verify(overrides: filterBar).isEmpty)
+}
 ```
 
-``Theme/verify()`` measures every surface role and every overridden component in every appearance, and says which
-part of the theme fails and how.
+``Theme/verify(overrides:)`` measures every surface role and the theme's own ``Theme/Components`` in every
+appearance, and says which part of the theme fails and how. The overrides a part of the app passes to
+`componentTokens(_:_:)` aren't part of the theme, so check them the same way: pass them as `overrides`, which checks
+the theme as it's drawn in that part of the app, with those tokens over its own, nearest last as there.
 
 ### Logging
 

@@ -30,10 +30,11 @@ extension Theme {
     /// edge is the ``Palette/separator``. A focused surface's edge is in the ``focusTone``, the accent unless the
     /// theme picks another, and an invalid one's in danger, always, so focus and errors show in every theme; a
     /// selected one's is in its tone, the accent unless it's tinted, where ``outlinesSelection`` says so. Each is the
-    /// tone's text colour, which ``Theme/verify()`` checks reads on every surface. Increase Contrast gives everything
-    /// people act on and every separator at least a thin edge, and outlines selection. Differentiate Without Color
-    /// outlines selection, and a surface whose tint marks a state, such as a chip in a tone, in that tone. Liquid Glass
-    /// draws its own edge, so it takes only the focused, invalid and selected ones, and those that mark a state.
+    /// tone's text colour, which ``Theme/verify(overrides:)`` checks reads on every surface. Increase Contrast gives
+    /// everything people act on and every separator at least a thin edge, and outlines selection. Differentiate
+    /// Without Color outlines selection, and a surface whose tint marks a state, such as a chip in a tone, in that
+    /// tone. Liquid Glass draws its own edge, so it takes only the focused, invalid and selected ones, and those that
+    /// mark a state.
     public struct Borders: Sendable, Hashable {
         private var widths: RoleValues<BorderWidth>
         /// The least edge of anything people act on: buttons, fields, chips, floating controls, and surfaces marked

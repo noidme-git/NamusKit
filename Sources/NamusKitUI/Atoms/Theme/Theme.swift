@@ -15,7 +15,7 @@ import Synchronization
 /// ```
 ///
 /// A part you leave out is the glass family's: `own` above has glass's corners, borders, motion and the rest. Check a
-/// theme of your own with ``verify()`` in your tests; every built-in family passes it.
+/// theme of your own with ``verify(overrides:)`` in your tests; every built-in family passes it.
 ///
 /// Make a theme once, keep it, and install it at the root of each scene with `.theme(_:)`. Views
 /// below draw with it as ``ResolvedTheme``, with the accessibility settings where they're drawn applied:
@@ -341,7 +341,7 @@ public struct Theme: Sendable, Equatable {
     }
 
     /// The pairs of the palettes that read with less contrast than they need, in every appearance: the first of the
-    /// checks ``verify()`` makes, which is the one to call.
+    /// checks ``verify(overrides:)`` makes, which is the one to call.
     func contrastFailures() -> [ContrastFailure] {
         Appearance.allCases.flatMap { appearance in
             palette(for: appearance).contrastFailures(in: appearance)

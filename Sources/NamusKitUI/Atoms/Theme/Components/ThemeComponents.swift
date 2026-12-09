@@ -24,7 +24,8 @@ extension Theme {
     /// over at least ``HitArea/minimumSize``, people act on nothing without the theme's edge for it (at least thin with
     /// Increase Contrast), Reduce Transparency turns any material solid, and motion goes through the theme's
     /// ``MotionStyle``. Overrides are values, not code: a theme's are compared with it, can be exported as design
-    /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify()`` checks that they read.
+    /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
+    /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
     /// The tokens of more components follow the same pattern as they're added.
     public struct Components: Sendable, Hashable {
@@ -63,10 +64,15 @@ extension Theme {
         /// The names of the components these overrides change, as the log writes them: "chip", "iconButton",
         /// "bubble".
         var overriddenNames: [String] {
+            names(differingFrom: Components())
+        }
+
+        /// The names of the components whose tokens differ between these and `other`, as the log writes them.
+        func names(differingFrom other: Components) -> [String] {
             [
-                ("chip", chip != ChipTokens()),
-                ("iconButton", iconButton != IconButtonTokens()),
-                ("bubble", bubble != BubbleTokens())
+                ("chip", chip != other.chip),
+                ("iconButton", iconButton != other.iconButton),
+                ("bubble", bubble != other.bubble)
             ]
             .filter { $0.1 }
             .map { $0.0 }
@@ -88,13 +94,13 @@ extension View {
     /// FilterBar()
     ///     .componentTokens(\.chip, ChipTokens(shape: .roundedRectangle))
     /// Toolbar()
-    ///     .componentTokens(\.iconButton, IconButtonTokens(diameter: { _ in 40 }))
+    ///     .componentTokens(\.iconButton, IconButtonTokens(diameters: [.regular: 40]))
     /// ```
     ///
     /// Only the values you give change; nil keeps what's under them. The kit's accessibility rules still apply
     /// afterwards, as ``Theme/Components`` says. It changes nothing VoiceOver reads. It writes to the log under
-    /// "ui.theme", at notice, which component it changes where its views appear, and when that changes: never the
-    /// values.
+    /// "ui.theme", at notice, which component it changes where its views appear, and each component whose values
+    /// change, back to none included: never the values.
     ///
     /// Don't use it for a change every screen needs: put that in the theme's ``Theme/Components``, so the whole app
     /// takes it from one place.
@@ -128,8 +134,8 @@ private struct ComponentTokensModifier: ViewModifier {
             .onAppear {
                 ComponentTokensEvents(log: log).overridden(overrides)
             }
-            .onChange(of: overrides) { _, overrides in
-                ComponentTokensEvents(log: log).changed(overrides)
+            .onChange(of: overrides) { previous, overrides in
+                ComponentTokensEvents(log: log).changed(from: previous, to: overrides)
             }
     }
 }
@@ -152,9 +158,10 @@ struct ComponentTokensEvents {
         }
     }
 
-    /// The overrides here changed to `overrides`.
-    func changed(_ overrides: Theme.Components) {
-        for name in overrides.overriddenNames {
+    /// The overrides here changed from `previous` to `overrides`: each component whose tokens differ, whether it's
+    /// overridden now, overridden another way, or no longer overridden.
+    func changed(from previous: Theme.Components, to overrides: Theme.Components) {
+        for name in overrides.names(differingFrom: previous) {
             log.notice("overrideChanged component=\(public: name)")
         }
     }

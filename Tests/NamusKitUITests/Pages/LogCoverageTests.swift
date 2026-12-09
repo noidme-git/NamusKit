@@ -113,10 +113,13 @@ struct LogCoverageTests {
         }
         let overrides = Stage(overridden(IconButtonTokens()))
         overrides.show(overridden(IconButtonTokens(symbolScale: 0.5)))
+        // The icon buttons' override removed again: a change too.
+        overrides.show(overridden(IconButtonTokens()))
         return [
             Written(.notice, "installed density=regular motion=standard haptics=standard"),
             Written(.notice, "changed density=comfortable motion=calm haptics=standard"),
             Written(.notice, "overridden component=chip"),
+            Written(.notice, "overrideChanged component=iconButton"),
             Written(.notice, "overrideChanged component=iconButton")
         ]
     }
