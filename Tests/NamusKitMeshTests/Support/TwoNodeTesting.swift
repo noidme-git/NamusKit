@@ -94,7 +94,6 @@ extension TwoNodeTesting {
         )
         packet.hopCount = hopCount
         let content = AnnounceContent(identity: identity.publicIdentity, nonce: nonce, announcement: Data())
-        try packet.sign(content.encoded(), with: identity.signingKey)
-        return Datagram.packet(packet.encoded()).encoded()
+        return try signedDatagram(packet, content: content.encoded(), by: identity)
     }
 }

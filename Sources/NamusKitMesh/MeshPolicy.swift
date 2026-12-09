@@ -83,9 +83,13 @@ extension Mesh {
         /// The most peers the mesh keeps track of at once. At least 1.
         ///
         /// Identities cost nothing to make, so this bounds what one device announcing many of them can make the mesh
-        /// hold. When it's full, a new peer takes the place of the farthest peer not linked directly, the one heard
-        /// longest ago among equals, or is left out when it's farther than all of them. Peers linked directly always
-        /// stay.
+        /// hold, and the room is shared fairly among the links announces come over, so a device in range filling its
+        /// link's share can't crowd out the peers reached through others. When it's full, a new peer is left out when
+        /// its link already holds its share, this number divided by the open links; otherwise it takes the place of
+        /// the peer heard longest ago on the link holding the most. Peers linked directly always stay.
+        ///
+        /// A peer left out is as good as unknown: the mesh can't check the signatures on its messages, so it neither
+        /// delivers nor relays them, and it can't send to it.
         public var maximumPeers: Int
 
         /// Creates a policy; each value defaults to the standard one.

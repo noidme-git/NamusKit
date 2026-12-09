@@ -8,8 +8,11 @@ import NamusKitIdentity
 /// device holds, and an old announce arriving late can't move a peer back to an ID it left. An ID a peer leaves stays
 /// its own for a while, so packets it sent just before it changed are still known as its.
 ///
-/// The table holds at most `capacity` peers. A new one takes the place of the farthest peer that isn't protected, the
-/// one heard longest ago among equals, or is refused when it's farther than all of them.
+/// The table holds at most `capacity` peers, and shares that room fairly among the links announces come over: hop
+/// counts are the announcer's word, and identities cost nothing to make, so one device in range could otherwise fill
+/// the table with peers that look closer than every real one. When it's full, a new peer is refused when its own link
+/// already holds its share, the capacity divided by the open links, of the peers that aren't protected. Otherwise it
+/// takes the place of a peer from the link that holds the most: the one heard longest ago, the farthest among equals.
 struct PeerTable: Sendable {
     struct Record: Sendable, Hashable {
         var identity: PublicIdentity
@@ -23,6 +26,22 @@ struct PeerTable: Sendable {
         var lastHeard: Duration
         /// The latest announce's timestamp, in milliseconds since 1970.
         var announcedAt: UInt64
+        /// The link the announce that set ``hopCount`` came over, which the peer counts against when room is shared.
+        var ingress: Mesh.LinkID
+    }
+
+    /// How an announce came: over which link, and how many hops it took.
+    struct Route: Sendable, Hashable {
+        var link: Mesh.LinkID
+        var hopCount: Int
+    }
+
+    /// The device's links as they stand when an announce is taken.
+    struct Neighborhood: Sendable {
+        /// How many links are open; each has an equal share of the room.
+        var openLinkCount: Int
+        /// The peers linked directly, which are never removed to make room and don't count against any link.
+        var protected: Set<Fingerprint>
     }
 
     enum Outcome: Sendable, Hashable {
@@ -72,20 +91,20 @@ struct PeerTable: Sendable {
         return retiredID.fingerprint
     }
 
-    /// Takes a checked announce that came `hopCount` hops. `protected` peers, those linked directly, are never removed
-    /// to make room.
+    /// Takes a checked announce that came by `route`.
     mutating func accept(
         _ content: AnnounceContent,
-        hopCount: Int,
         timestamp: UInt64,
-        protecting protected: Set<Fingerprint>,
+        route: Route,
+        neighborhood: Neighborhood,
         at now: Duration
     ) -> Outcome {
         removeExpiredRetiredIDs(at: now)
         let (identity, announcement, peerID) = (content.identity, content.announcement, content.peerID)
+        let (link, hopCount) = (route.link, route.hopCount)
         let announcer = identity.fingerprint
         guard var record = records[announcer] else {
-            guard makeRoom(forPeerAt: hopCount, protecting: protected, at: now) else { return .refused }
+            guard makeRoom(forPeerOver: link, in: neighborhood, at: now) else { return .refused }
             records[announcer] = Record(
                 identity: identity,
                 announcement: announcement,
@@ -93,7 +112,8 @@ struct PeerTable: Sendable {
                 hopCount: hopCount,
                 hopCountExpiry: now + hopCountLifetime,
                 lastHeard: now,
-                announcedAt: timestamp
+                announcedAt: timestamp,
+                ingress: link
             )
             holders[peerID] = announcer
             retired[peerID] = nil
@@ -116,6 +136,7 @@ struct PeerTable: Sendable {
         if hopCount <= record.hopCount || now >= record.hopCountExpiry {
             record.hopCount = hopCount
             record.hopCountExpiry = now + hopCountLifetime
+            record.ingress = link
         }
         record.announcement = announcement
         record.peerID = peerID
@@ -144,20 +165,40 @@ struct PeerTable: Sendable {
         retired.removeAll()
     }
 
-    /// Makes room for a new peer `hopCount` hops away, if the table is full; returns whether there's room.
+    /// Makes room for a new peer whose announce came over `link`, if the table is full; returns whether there's room.
     private mutating func makeRoom(
-        forPeerAt hopCount: Int,
-        protecting protected: Set<Fingerprint>,
+        forPeerOver link: Mesh.LinkID,
+        in neighborhood: Neighborhood,
         at now: Duration
     ) -> Bool {
         guard records.count >= capacity else { return true }
-        let candidates = records.values.filter { !protected.contains($0.identity.fingerprint) }
-        let farthest = candidates.max { lhs, rhs in
-            lhs.hopCount != rhs.hopCount ? lhs.hopCount < rhs.hopCount : lhs.lastHeard > rhs.lastHeard
-        }
-        guard let farthest, farthest.hopCount >= hopCount else { return false }
-        remove(farthest.identity.fingerprint, at: now)
+        let byLink = Dictionary(
+            grouping: records.values.filter { !neighborhood.protected.contains($0.identity.fingerprint) },
+            by: \.ingress
+        )
+        let share = max(1, capacity / max(1, neighborhood.openLinkCount))
+        guard byLink[link, default: []].count < share else { return false }
+        let evicted = byLink.values
+            .compactMap { peers in peers.max(by: Self.staysLonger).map { (count: peers.count, peer: $0) } }
+            .max { lhs, rhs in
+                lhs.count != rhs.count ? lhs.count < rhs.count : Self.staysLonger(lhs.peer, rhs.peer)
+            }
+        guard let evicted else { return false }
+        remove(evicted.peer.identity.fingerprint, at: now)
         return true
+    }
+
+    /// Whether `lhs` keeps its place over `rhs` when room is made: it was heard more lately, or as lately and is
+    /// nearer. Neither is linked directly, so each is at least two hops away whatever its announces said.
+    private static func staysLonger(_ lhs: Record, _ rhs: Record) -> Bool {
+        if lhs.lastHeard != rhs.lastHeard {
+            return lhs.lastHeard > rhs.lastHeard
+        }
+        let (lhsHops, rhsHops) = (max(2, lhs.hopCount), max(2, rhs.hopCount))
+        if lhsHops != rhsHops {
+            return lhsHops < rhsHops
+        }
+        return lhs.identity.fingerprint < rhs.identity.fingerprint
     }
 
     private mutating func removeExpiredRetiredIDs(at now: Duration) {

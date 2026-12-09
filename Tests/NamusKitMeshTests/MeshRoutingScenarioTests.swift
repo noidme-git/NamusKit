@@ -43,6 +43,35 @@ import Testing
         #expect(mesh.payloads(of: devices[1]) == [Data("everyone".utf8)])
     }
 
+    @Test func aDeviceAnnouncingManyIdentitiesCannotCutOffPeersReachedThroughOtherNeighbours() throws {
+        var small = Mesh.Policy.standard
+        small.maximumPeers = 8
+        var mesh = Simulation()
+        let alice = mesh.addDevice(policy: small)
+        let (mallory, carol, bob) = (mesh.addDevice(), mesh.addDevice(), mesh.addDevice())
+        let malloryLink = mesh.connect(alice, mallory)
+        mesh.connect(alice, carol)
+        // Mallory announces as many identities as Alice keeps peers. Only its own is tied to the link, so the rest
+        // look one hop away from Alice, nearer than anyone beyond Carol.
+        for index in 0 ..< small.maximumPeers {
+            var sybil = ScriptedSender(nonceByte: UInt8(index))
+            let announce = try sybil.announce(timestamp: mesh.moment(for: alice).timestamp)
+            mesh.inject(announce, into: alice, over: malloryLink)
+        }
+        mesh.connect(carol, bob)
+        mesh.advance(by: interval * 1.2)
+        #expect(mesh.peer(of: alice, for: bob)?.hopCount == 2, "Carol's link still has room")
+        #expect(mesh.peers(of: alice).count == small.maximumPeers)
+
+        try mesh.broadcast(Data("from two hops".utf8), from: bob)
+        mesh.advance(by: .seconds(2))
+        #expect(mesh.payloads(of: alice) == [Data("from two hops".utf8)])
+        #expect(mesh.payloads(of: mallory) == [Data("from two hops".utf8)], "Alice relays it on")
+        try mesh.send(Data("back".utf8), from: alice, to: bob)
+        mesh.advance(by: .seconds(2))
+        #expect(mesh.payloads(of: bob) == [Data("back".utf8)])
+    }
+
     @Test func aRingKeepsItsPeersSteadyWhileAnnouncesRaceAlongBothWays() {
         // Around a ring of five, each device two hops away is also three hops away the other way round.
         var mesh = Simulation()

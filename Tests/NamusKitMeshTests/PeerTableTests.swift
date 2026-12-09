@@ -8,6 +8,8 @@ import Testing
     let mallory = Identity().publicIdentity
     let first = Data(repeating: 1, count: PeerID.nonceLength)
     let second = Data(repeating: 2, count: PeerID.nonceLength)
+    let link = Mesh.LinkID.random()
+    let otherLink = Mesh.LinkID.random()
 
     func makeTable(capacity: Int = 256) -> PeerTable {
         PeerTable(capacity: capacity, retiredIDLifetime: .seconds(60), hopCountLifetime: .seconds(60))
@@ -20,14 +22,16 @@ import Testing
         announcement: String = "",
         hopCount: Int = 1,
         timestamp: UInt64,
+        over ingress: Mesh.LinkID? = nil,
+        openLinkCount: Int = 1,
         protecting protected: Set<Fingerprint> = [],
         at now: Duration = .zero
     ) -> PeerTable.Outcome {
         table.accept(
             AnnounceContent(identity: identity, nonce: nonce, announcement: Data(announcement.utf8)),
-            hopCount: hopCount,
             timestamp: timestamp,
-            protecting: protected,
+            route: PeerTable.Route(link: ingress ?? link, hopCount: hopCount),
+            neighborhood: PeerTable.Neighborhood(openLinkCount: openLinkCount, protected: protected),
             at: now
         )
     }
@@ -106,46 +110,78 @@ import Testing
         #expect(outcome == .added)
     }
 
-    @Test func aFullTableMakesRoomByDroppingTheFarthestPeerButNeverAProtectedOne() {
-        var table = makeTable(capacity: 3)
-        let near = Identity().publicIdentity
-        let far = Identity().publicIdentity
+    @Test func aFullTableMakesRoomOnTheLinkHoldingTheMostButNeverTakesAProtectedPeer() {
+        var table = makeTable(capacity: 4)
         let neighbour = Identity().publicIdentity
-        _ = accept(neighbour, into: &table, nonce: first, hopCount: 5, timestamp: 100)
-        _ = accept(near, into: &table, nonce: first, hopCount: 2, timestamp: 100)
-        _ = accept(far, into: &table, nonce: first, hopCount: 4, timestamp: 100)
+        let older = Identity().publicIdentity
+        let newer = Identity().publicIdentity
+        let beyondOther = Identity().publicIdentity
+        _ = accept(neighbour, into: &table, nonce: first, hopCount: 1, timestamp: 100, at: .seconds(0))
+        _ = accept(older, into: &table, nonce: first, hopCount: 1, timestamp: 100, at: .seconds(1))
+        _ = accept(newer, into: &table, nonce: first, hopCount: 1, timestamp: 100, at: .seconds(2))
+        _ = accept(beyondOther, into: &table, nonce: first, hopCount: 2, timestamp: 1, over: otherLink, at: .seconds(3))
         let outcome = accept(
             alice,
             into: &table,
             nonce: first,
-            hopCount: 3,
+            hopCount: 5,
             timestamp: 100,
-            protecting: [neighbour.fingerprint]
+            over: otherLink,
+            openLinkCount: 2,
+            protecting: [neighbour.fingerprint],
+            at: .seconds(4)
         )
-        #expect(outcome == .added)
-        #expect(table.records.count == 3)
-        #expect(table.record(for: far.fingerprint) == nil, "the farthest that isn't protected")
-        #expect(table.record(for: neighbour.fingerprint) != nil)
-        #expect(table.record(for: near.fingerprint) != nil)
+        #expect(outcome == .added, "the other link holds one peer, below its share of two")
+        #expect(table.records.count == 4)
+        #expect(table.record(for: neighbour.fingerprint) != nil, "linked directly, though heard longest ago")
+        #expect(table.record(for: older.fingerprint) == nil, "heard longest ago on the link holding the most")
+        #expect(table.record(for: newer.fingerprint) != nil)
+        #expect(table.record(for: beyondOther.fingerprint) != nil)
     }
 
-    @Test func aFullTableRefusesAPeerFartherThanEveryOther() {
-        var table = makeTable(capacity: 2)
-        _ = accept(alice, into: &table, nonce: first, hopCount: 2, timestamp: 100)
-        _ = accept(mallory, into: &table, nonce: first, hopCount: 3, timestamp: 100)
-        let outcome = accept(Identity().publicIdentity, into: &table, nonce: first, hopCount: 4, timestamp: 100)
-        #expect(outcome == .refused)
-        #expect(table.records.count == 2)
-    }
-
-    @Test func amongEqualsTheOneHeardLongestAgoMakesRoom() {
-        var table = makeTable(capacity: 2)
-        _ = accept(alice, into: &table, nonce: first, hopCount: 2, timestamp: 100, at: .seconds(1))
-        _ = accept(mallory, into: &table, nonce: first, hopCount: 2, timestamp: 100, at: .seconds(2))
-        let newcomer = Identity().publicIdentity
-        let outcome = accept(newcomer, into: &table, nonce: first, hopCount: 2, timestamp: 100, at: .seconds(3))
-        #expect(outcome == .added)
-        #expect(table.record(for: alice.fingerprint) == nil)
+    @Test func aFullTableRefusesAPeerWhoseLinkHoldsItsShare() {
+        var table = makeTable(capacity: 4)
+        for index in 0 ..< 3 {
+            let peer = Identity().publicIdentity
+            _ = accept(peer, into: &table, nonce: first, timestamp: 100, at: .seconds(Int64(index)))
+        }
+        _ = accept(mallory, into: &table, nonce: first, hopCount: 3, timestamp: 1, over: otherLink, at: .seconds(3))
+        let crowded = accept(alice, into: &table, nonce: first, timestamp: 100, openLinkCount: 2, at: .seconds(4))
+        #expect(crowded == .refused, "its link holds three, above its share of two")
+        let elsewhere = accept(
+            alice,
+            into: &table,
+            nonce: first,
+            hopCount: 4,
+            timestamp: 100,
+            over: otherLink,
+            openLinkCount: 2,
+            at: .seconds(4)
+        )
+        #expect(elsewhere == .added, "the same peer by a route with room, however far")
         #expect(table.record(for: mallory.fingerprint) != nil)
+    }
+
+    @Test func amongPeersHeardAsLatelyTheFarthestMakesRoom() {
+        var table = makeTable(capacity: 3)
+        let oneHop = Identity().publicIdentity
+        let threeHops = Identity().publicIdentity
+        _ = accept(oneHop, into: &table, nonce: first, hopCount: 1, timestamp: 100)
+        _ = accept(threeHops, into: &table, nonce: first, hopCount: 3, timestamp: 100)
+        _ = accept(mallory, into: &table, nonce: first, hopCount: 2, timestamp: 100)
+        let outcome = accept(alice, into: &table, nonce: first, timestamp: 100, over: otherLink, openLinkCount: 2)
+        #expect(outcome == .added)
+        #expect(table.record(for: threeHops.fingerprint) == nil)
+        #expect(table.record(for: oneHop.fingerprint) != nil)
+        #expect(table.record(for: mallory.fingerprint) != nil)
+    }
+
+    @Test func aPeerCountsAgainstTheLinkItsShortestRouteCameOver() {
+        var table = makeTable(capacity: 256)
+        _ = accept(alice, into: &table, nonce: first, hopCount: 3, timestamp: 100)
+        _ = accept(alice, into: &table, nonce: first, hopCount: 2, timestamp: 200, over: otherLink)
+        #expect(table.record(for: alice.fingerprint)?.ingress == otherLink)
+        _ = accept(alice, into: &table, nonce: first, hopCount: 3, timestamp: 300)
+        #expect(table.record(for: alice.fingerprint)?.ingress == otherLink, "a longer route doesn't move it")
     }
 }

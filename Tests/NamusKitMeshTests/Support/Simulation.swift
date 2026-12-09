@@ -122,6 +122,16 @@ struct Simulation {
         settle()
     }
 
+    /// Hands a datagram to a device as if the other end of a connection wrote it, as one that forges packets would,
+    /// and lets what it sends in answer arrive.
+    mutating func inject(_ datagram: Data, into index: Int, over connection: Int) {
+        let link = connections[connection]
+        let receiverLink = link.first == index ? link.firstLink : link.secondLink
+        devices[index].node.receive(datagram, over: receiverLink, at: moment(for: index))
+        collectOutputs(of: index)
+        settle()
+    }
+
     /// Writes every queued datagram to the other end of its link until no link has anything left.
     mutating func settle() {
         var moved = true

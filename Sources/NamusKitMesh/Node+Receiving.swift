@@ -113,25 +113,26 @@ extension Node {
         }
         let peer = content.identity.fingerprint
         guard peer != fingerprint else { return }
-        seen.insert(packet.key, at: now.elapsed)
         let outcome = peerTable.accept(
             content,
-            hopCount: Int(packet.hopCount) + 1,
             timestamp: packet.timestamp,
-            protecting: boundPeers,
+            route: PeerTable.Route(link: link, hopCount: Int(packet.hopCount) + 1),
+            neighborhood: PeerTable.Neighborhood(openLinkCount: links.count, protected: boundPeers),
             at: now.elapsed
         )
         switch outcome {
         case .stale:
             return
         case .refused:
-            log.notice("Left out a peer: too many peers known")
+            log.notice("Left out a peer: its link holds its share of the peers known")
             return
         case .added, .changed:
             outputs.peersChanged = true
         case .unchanged:
             break
         }
+        // Only an announce taken goes in: one refused or stale is no more than junk, and mustn't push others out.
+        seen.insert(packet.key, signedBy: peer, at: now.elapsed)
         releaseHeldMessages(from: packet.sender, at: now)
         scheduleRelay(of: packet, from: link, at: now)
     }
@@ -166,7 +167,7 @@ extension Node {
         over link: Mesh.LinkID,
         at now: Moment
     ) {
-        seen.insert(packet.key, at: now.elapsed)
+        seen.insert(packet.key, signedBy: sender.fingerprint, at: now.elapsed)
         let isForThisDevice = packet.recipient.map { isOwn($0, at: now) } ?? true
         if isForThisDevice {
             outputs.messages.append(Mesh.Message(

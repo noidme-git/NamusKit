@@ -105,32 +105,35 @@ import Testing
 }
 
 @Suite struct SeenPacketsTests {
+    let signer = Identity().fingerprint
+    let other = Identity().fingerprint
+
     func key(_ id: UInt64, sender: UInt64 = 1) -> Packet.Key {
         Packet.Key(sender: PeerID(rawValue: sender), id: id)
     }
 
     @Test func aPacketIsNewOnlyOnceWithinItsLifetime() {
         var seen = SeenPackets(capacity: 10, lifetime: .seconds(240))
-        let isNew1 = seen.insert(key(1), at: .zero)
+        let isNew1 = seen.insert(key(1), signedBy: signer, at: .zero)
         #expect(isNew1)
-        let isNew2 = seen.insert(key(1), at: .seconds(239))
+        let isNew2 = seen.insert(key(1), signedBy: signer, at: .seconds(239))
         #expect(!isNew2)
         #expect(seen.contains(key(1), at: .seconds(239)))
         #expect(!seen.contains(key(1), at: .seconds(240)))
-        let isNew3 = seen.insert(key(1), at: .seconds(240))
+        let isNew3 = seen.insert(key(1), signedBy: signer, at: .seconds(240))
         #expect(isNew3, "remembered for its lifetime only")
     }
 
     @Test func anotherSendersPacketWithTheSameIDIsNew() {
         var seen = SeenPackets(capacity: 10, lifetime: .seconds(240))
-        seen.insert(key(1, sender: 1), at: .zero)
+        seen.insert(key(1, sender: 1), signedBy: signer, at: .zero)
         #expect(!seen.contains(key(1, sender: 2), at: .zero))
     }
 
     @Test func aFloodPushesOutTheOldestKeys() {
         var seen = SeenPackets(capacity: 3, lifetime: .seconds(240))
         for id in UInt64(1) ... 5 {
-            let isNew = seen.insert(key(id), at: .zero)
+            let isNew = seen.insert(key(id), signedBy: signer, at: .zero)
             #expect(isNew)
         }
         #expect(seen.count == 3)
@@ -139,10 +142,46 @@ import Testing
         #expect(seen.contains(key(5), at: .zero))
     }
 
+    @Test func aFullSetPushesOutTheOldestKeyOfTheSignerHoldingTheMost() {
+        var seen = SeenPackets(capacity: 4, lifetime: .seconds(240))
+        seen.insert(key(1, sender: 2), signedBy: other, at: .zero)
+        for id in UInt64(1) ... 10 {
+            seen.insert(key(id), signedBy: signer, at: .seconds(Int64(id)))
+        }
+        #expect(seen.count == 4)
+        #expect(seen.contains(key(1, sender: 2), at: .seconds(10)), "the flooder pushed out only its own")
+        #expect(!seen.contains(key(7), at: .seconds(10)))
+        #expect(seen.contains(key(8), at: .seconds(10)))
+        #expect(seen.contains(key(10), at: .seconds(10)))
+    }
+
+    @Test func aSignerWithNewPeerIDsStillCountsAsOne() {
+        var seen = SeenPackets(capacity: 3, lifetime: .seconds(240))
+        seen.insert(key(1, sender: 1), signedBy: other, at: .zero)
+        for sender in UInt64(2) ... 6 {
+            seen.insert(key(1, sender: sender), signedBy: signer, at: .seconds(Int64(sender)))
+        }
+        #expect(seen.contains(key(1, sender: 1), at: .seconds(6)))
+        #expect(seen.contains(key(1, sender: 6), at: .seconds(6)))
+        #expect(!seen.contains(key(1, sender: 4), at: .seconds(6)))
+    }
+
+    @Test func expiredKeysLeaveBeforeAnyIsPushedOut() {
+        var seen = SeenPackets(capacity: 2, lifetime: .seconds(10))
+        seen.insert(key(1), signedBy: signer, at: .zero)
+        seen.insert(key(2), signedBy: signer, at: .seconds(1))
+        seen.insert(key(3), signedBy: other, at: .seconds(10))
+        #expect(seen.count == 2)
+        #expect(seen.contains(key(2), at: .seconds(10)))
+        #expect(seen.contains(key(3), at: .seconds(10)))
+        let isNew = seen.insert(key(1), signedBy: signer, at: .seconds(10))
+        #expect(isNew, "it expired")
+    }
+
     @Test func manyInsertionsKeepItBounded() {
         var seen = SeenPackets(capacity: 100, lifetime: .seconds(1))
         for id in UInt64(0) ..< 10_000 {
-            seen.insert(key(id), at: .milliseconds(Int64(id)))
+            seen.insert(key(id), signedBy: signer, at: .milliseconds(Int64(id)))
         }
         #expect(seen.count <= 100)
         #expect(seen.contains(key(9_999), at: .milliseconds(9_999)))

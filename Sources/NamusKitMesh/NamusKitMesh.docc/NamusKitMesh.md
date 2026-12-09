@@ -24,7 +24,9 @@ devices in one process for tests.
   neighbour.
 - **Bounds.** The mesh holds at most ``Mesh/Policy/maximumPeers`` peers, a bounded number of packets it has seen,
   relays waiting and messages waiting for their sender's announce, so a device announcing many identities or sending
-  junk can't make it grow without limit.
+  junk can't make it grow without limit. Peers share that room fairly by the link their announces came over, and the
+  packets seen by the identity that signed them, so a device flooding crowds out only the peers that share its link
+  and the packets it signed itself.
 - **Fragments.** A packet longer than a link's datagrams is split for that link and joined at its other end, so
   links of any length mix. Fragments that stop coming are dropped after ``Mesh/Policy/fragmentTimeout``.
 - **Write queues.** Each link has its own queue, written as fast as the radio takes datagrams. Announces go first,
