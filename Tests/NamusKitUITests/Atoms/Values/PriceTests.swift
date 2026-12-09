@@ -65,6 +65,16 @@ struct PriceTests {
         #expect(Price.shownDiscount(exact) == shown)
     }
 
+    @Test("A currency code is kept in upper case, so its case never hides a discount")
+    func currencyCodeCase() {
+        var price = Price(amount: 499, currencyCode: "inr")
+        #expect(price.currencyCode == "INR")
+        #expect(price.discountFraction(from: Price(amount: 999, currencyCode: "INR")) == Decimal(string: "0.5"))
+        #expect(price == Price(amount: 499, currencyCode: "INR"))
+        price.currencyCode = "usd"
+        #expect(price.currencyCode == "USD")
+    }
+
     @Test("Two prices are equal when both their amounts and currencies are")
     func equality() {
         #expect(Price(amount: 499, currencyCode: "INR") == Price(amount: 499, currencyCode: "INR"))

@@ -1,8 +1,8 @@
 /// What people rated something, in sum: the average, how many rated it, and how many gave each rating.
 ///
-/// The app passes in the numbers it has; the kit only shows them. An average that isn't a number, or falls outside
-/// the scale, is pulled onto it, a negative count counts as none, and the distribution keeps only ratings on the scale
-/// with at least one vote, so the views never draw a star more than full or a bar longer than its track.
+/// The app passes in the numbers it has; the kit only shows them. An average that isn't finite counts as 0 and one
+/// outside the scale is pulled onto it, a negative count counts as none, and the distribution keeps only ratings on
+/// the scale with at least one vote, so the views never draw a star more than full or a bar longer than its track.
 ///
 /// ```swift
 /// let summary = RatingSummary(average: 4.3, count: 1204, distribution: [5: 800, 4: 250, 3: 90, 2: 30, 1: 34])
@@ -21,7 +21,8 @@ public struct RatingSummary: Sendable, Hashable {
     /// Creates a summary of ratings.
     ///
     /// - Parameters:
-    ///   - average: The average rating; pulled onto the scale from 0 to `maximum`, and 0 when it isn't a number.
+    ///   - average: The average rating; pulled onto the scale from 0 to `maximum`, and 0 when it isn't finite (not a
+    ///     number, or infinite either way), since no count of ratings averages to that.
     ///   - count: How many people rated it; 0 when negative.
     ///   - distribution: How many people gave each rating, keyed by the rating. Ratings off the scale and counts below
     ///     1 are left out. Empty by default, for a summary without a histogram.

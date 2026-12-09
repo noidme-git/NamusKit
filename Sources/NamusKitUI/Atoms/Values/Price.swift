@@ -18,17 +18,23 @@ import Foundation
 public struct Price: Sendable, Hashable {
     /// The amount, in the currency's main unit: 499.5 is ₹499.50.
     public var amount: Decimal
-    /// The currency, as an upper-case ISO 4217 code such as "INR" or "USD".
-    public var currencyCode: String
+    /// The currency, as an upper-case ISO 4217 code such as "INR" or "USD". A code given in lower case is kept in upper
+    /// case, so "inr" and "INR" are the same currency.
+    public var currencyCode: String {
+        get { upperCaseCurrencyCode }
+        set { upperCaseCurrencyCode = newValue.uppercased() }
+    }
+
+    private var upperCaseCurrencyCode: String
 
     /// Creates an amount of money.
     ///
     /// - Parameters:
     ///   - amount: The amount, in the currency's main unit.
-    ///   - currencyCode: The currency, as an upper-case ISO 4217 code.
+    ///   - currencyCode: The currency, as an ISO 4217 code; kept in upper case.
     public init(amount: Decimal, currencyCode: String) {
         self.amount = amount
-        self.currencyCode = currencyCode
+        self.upperCaseCurrencyCode = currencyCode.uppercased()
     }
 
     /// How much less this price is than `original`, as the fraction a discount badge shows: 0.5 is "50% off".

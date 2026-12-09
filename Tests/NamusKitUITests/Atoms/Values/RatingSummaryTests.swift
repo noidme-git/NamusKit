@@ -7,13 +7,15 @@ struct RatingSummaryTests {
         (0, 0),
         (5, 5),
         (7.5, 5),
-        (-1, 0),
-        (Double.nan, 0),
-        (Double.infinity, 0),
-        (-Double.infinity, 0)
+        (-1, 0)
     ] as [(Double, Double)])
     func average(given: Double, kept: Double) {
         #expect(RatingSummary(average: given, count: 10).average == kept)
+    }
+
+    @Test("An average that isn't finite counts as 0", arguments: [Double.nan, .infinity, -.infinity])
+    func averageNotFinite(given: Double) {
+        #expect(RatingSummary(average: given, count: 10).average == 0)
     }
 
     @Test("The average follows the summary's own scale")
