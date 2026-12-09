@@ -12,7 +12,7 @@ struct StringCatalogTests {
 
     init() throws {
         let packageRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent() // Resources
+            .deletingLastPathComponent() // Atoms
             .deletingLastPathComponent() // NamusKitUITests
             .deletingLastPathComponent() // Tests
             .deletingLastPathComponent()

@@ -49,8 +49,8 @@ let package = Package(
         .target(name: "NamusKitContacts", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
         .target(name: "NamusKitSearch", dependencies: ["NamusKitCore"]),
         .target(name: "NamusKitGroups", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity"]),
-        // Design layer: depends on nothing but Apple's frameworks
-        .target(name: "NamusKitUI", resources: [.process("Resources")]),
+        // Design layer: depends only on Core, for its Log
+        .target(name: "NamusKitUI", dependencies: ["NamusKitCore"], resources: [.process("Resources")]),
 
         // Wave 3
         .target(name: "NamusKitTesting", dependencies: ["NamusKitCore", "NamusKitWire", "NamusKitIdentity", "NamusKitAPI", "NamusKitAI"]),
