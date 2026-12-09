@@ -51,7 +51,7 @@ struct SkeletonAccessibilityTests {
         #expect(accessibility.content.isHidden)
         let loading = try #require(accessibility.loading)
         #expect(loading.element == .ignoringParts)
-        #expect(loading.spokenLabel == "Loading")
+        #expect(loading.label == .text(.kit("Loading")))
         #expect(!loading.isHidden)
     }
 

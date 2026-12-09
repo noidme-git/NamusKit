@@ -272,14 +272,21 @@ struct IconButtonTitleTests {
 struct ButtonAccessibilityTests {
     @Test("VoiceOver and Voice Control know an icon button by its name, from each way of giving one")
     func iconButtonName() {
+        // Each way of naming it, with the name VoiceOver reads.
         let buttons = [
-            IconButton("Share", systemImage: "square.and.arrow.up") {},
-            IconButton(LocalizedStringResource("Share"), systemImage: "square.and.arrow.up") {},
-            IconButton(String("Share"), systemImage: "square.and.arrow.up") {},
-            IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up", style: .floating) {}
+            (IconButton("Share", systemImage: "square.and.arrow.up") {}, Text("Share")),
+            (
+                IconButton(LocalizedStringResource("Share"), systemImage: "square.and.arrow.up") {},
+                Text(LocalizedStringResource("Share"))
+            ),
+            (IconButton(String("Share"), systemImage: "square.and.arrow.up") {}, Text(String("Share"))),
+            (
+                IconButton(Text(verbatim: "Share"), systemImage: "square.and.arrow.up", style: .floating) {},
+                Text(verbatim: "Share")
+            )
         ]
-        for button in buttons {
-            #expect(button.accessibility.spokenLabel == "Share")
+        for (button, name) in buttons {
+            #expect(button.accessibility.label == .text(name))
             #expect(!button.accessibility.isHidden)
         }
     }

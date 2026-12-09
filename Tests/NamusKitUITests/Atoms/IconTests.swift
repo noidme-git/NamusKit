@@ -42,14 +42,21 @@ struct IconTests {
     @Test("An icon without a name is hidden from VoiceOver; a named one is read by its name, as an image")
     func accessibility() {
         #expect(Icon(systemImage: "chevron.right").accessibility == .hidden)
+        // Each way of naming it, with the name VoiceOver reads.
         let named = [
-            Icon("Verified", systemImage: "checkmark.seal.fill"),
-            Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent),
-            Icon(String("Verified"), systemImage: "checkmark.seal.fill"),
-            Icon(LocalizedStringResource("Verified"), systemImage: "checkmark.seal.fill")
+            (Icon("Verified", systemImage: "checkmark.seal.fill"), Text("Verified")),
+            (
+                Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent),
+                Text(verbatim: "Verified")
+            ),
+            (Icon(String("Verified"), systemImage: "checkmark.seal.fill"), Text(String("Verified"))),
+            (
+                Icon(LocalizedStringResource("Verified"), systemImage: "checkmark.seal.fill"),
+                Text(LocalizedStringResource("Verified"))
+            )
         ]
-        for icon in named {
-            #expect(icon.accessibility.spokenLabel == "Verified")
+        for (icon, name) in named {
+            #expect(icon.accessibility.label == .text(name))
             #expect(icon.accessibility.traits == .isImage)
             #expect(!icon.accessibility.isHidden)
             #expect(!icon.accessibility.isControl)

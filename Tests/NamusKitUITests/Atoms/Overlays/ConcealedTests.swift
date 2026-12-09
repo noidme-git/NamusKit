@@ -58,7 +58,7 @@ struct ConcealedAccessibilityTests {
         #expect(ConcealedLook.contentAccessibility(isConcealed: true).isHidden)
         let cover = ConcealedLook.coverAccessibility(label: Text(verbatim: "Visible once you accept"))
         #expect(cover.element == .ignoringParts)
-        #expect(cover.spokenLabel == "Visible once you accept")
+        #expect(cover.label == .text(Text(verbatim: "Visible once you accept")))
         #expect(!cover.isHidden)
     }
 

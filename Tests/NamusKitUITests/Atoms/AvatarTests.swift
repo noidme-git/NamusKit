@@ -33,7 +33,7 @@ struct AvatarTests {
     @MainActor
     func accessibility() {
         let named = AvatarLook.accessibility(name: "Ada Lovelace")
-        #expect(named.spokenLabel == "Ada Lovelace")
+        #expect(named.label == .text(Text(verbatim: "Ada Lovelace")))
         #expect(named.element == .ignoringParts)
         #expect(named.traits == .isImage)
         #expect(!named.isHidden)

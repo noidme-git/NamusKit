@@ -58,13 +58,13 @@ struct ImagePlaceholderAccessibilityTests {
     func labelled() {
         let label = Text(verbatim: "Blue cotton shirt")
         let failed = ImagePlaceholder.Reason.failed.accessibility(label: label)
-        #expect(failed.spokenLabel == "Blue cotton shirt")
-        #expect(failed.spokenValue == "Couldn't load")
+        #expect(failed.label == .text(label))
+        #expect(failed.value == Text.kit("Couldn't load"))
         #expect(failed.traits == .isImage)
         #expect(failed.element == .ignoringParts)
-        #expect(ImagePlaceholder.Reason.concealed.accessibility(label: label).spokenValue == "Hidden")
+        #expect(ImagePlaceholder.Reason.concealed.accessibility(label: label).value == Text.kit("Hidden"))
         let empty = ImagePlaceholder.Reason.empty.accessibility(label: label)
-        #expect(empty.spokenLabel == "Blue cotton shirt")
+        #expect(empty.label == .text(label))
         #expect(empty.value == nil)
         #expect(!empty.isHidden)
     }
@@ -75,6 +75,6 @@ struct ImagePlaceholderAccessibilityTests {
         let failed = ImagePlaceholder.Reason.failed.accessibility(label: nil)
         #expect(!failed.isHidden)
         #expect(failed.label == .own)
-        #expect(failed.spokenValue == "Couldn't load")
+        #expect(failed.value == Text.kit("Couldn't load"))
     }
 }
