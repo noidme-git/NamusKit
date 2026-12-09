@@ -90,9 +90,18 @@ struct PriceTextTests {
 
     @Test("Only an amount of zero is free")
     func free() throws {
-        #expect(PriceFormat.isFree(Price(amount: 0, currencyCode: "INR")))
-        #expect(!PriceFormat.isFree(Price(amount: try #require(Decimal(string: "0.01")), currencyCode: "INR")))
-        #expect(!PriceFormat.isFree(Price(amount: -1, currencyCode: "INR")))
+        #expect(PriceFormat.showsFree(Price(amount: 0, currencyCode: "INR"), zero: .free))
+        let cent = Price(amount: try #require(Decimal(string: "0.01")), currencyCode: "INR")
+        #expect(!PriceFormat.showsFree(cent, zero: .free))
+        #expect(!PriceFormat.showsFree(Price(amount: -1, currencyCode: "INR"), zero: .free))
+    }
+
+    /// A balance or a fee line of zero read "Free", which is wrong there.
+    @Test("An app can show a zero as the amount, not as free")
+    func zeroAsAmount() {
+        let zero = Price(amount: 0, currencyCode: "INR")
+        #expect(!PriceFormat.showsFree(zero, zero: .amount))
+        #expect(Self.shown(zero, in: Locale(identifier: "en_IN")) == "₹0")
     }
 
     @Test("An amount needs the digits after the point it has, without trailing zeros", arguments: [
@@ -119,6 +128,13 @@ struct PriceTextTests {
     ])
     func minorUnits(currency: String, digits: Int) {
         #expect(PriceFormat.minorUnits(of: currency) == digits)
+        #expect(PriceFormat.minorUnits(of: currency.lowercased()) == digits)
+    }
+
+    @Test("A code the system doesn't list is written with 2 minor units")
+    func unlistedCurrency() {
+        #expect(PriceFormat.minorUnits(of: "QQQ") == PriceFormat.defaultMinorUnits)
+        #expect(PriceFormat.defaultMinorUnits == 2)
     }
 
     @Test("A regular price is drawn as a price, a prominent one as a title")

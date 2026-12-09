@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// Show it beside the ``PriceText`` people pay. The strike says "was" to the eye; VoiceOver can't see it, so it
 /// reads "Original price" and the amount with its currency's name, after the caption. The amount is formatted as
-/// ``PriceText`` formats one. The view only draws, and writes nothing to the log.
+/// ``PriceText`` formats one. At the accessibility text sizes the caption sits above the amount. The view only draws,
+/// and writes nothing to the log.
 ///
 /// ```swift
 /// HStack(alignment: .firstTextBaseline) {
@@ -13,6 +14,11 @@ import SwiftUI
 ///     OriginalPriceText(product.mrp, caption: Text("MRP"))
 /// }
 /// ```
+///
+/// Don't use it for a price people pay: that's ``PriceText``. Strike only a price the product really sold at.
+///
+/// - Made of: the caption and the struck amount, in the secondary text role, formatted as ``PriceText`` formats one.
+/// - Used by: an app's product prices.
 public struct OriginalPriceText: View {
     private let price: Price
     private let caption: Text?
@@ -31,7 +37,10 @@ public struct OriginalPriceText: View {
 
     /// The original price.
     public var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
+        let layout = theme.stacksContent
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xxSmall))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall))
+        layout {
             if let caption {
                 caption
             }
