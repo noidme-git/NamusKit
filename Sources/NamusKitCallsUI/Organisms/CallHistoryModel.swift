@@ -170,7 +170,8 @@ public final class CallHistoryModel {
         }
     }
 
-    /// Stops recording calls. The entries stay as they are until ``start()``.
+    /// Stops recording calls: none that ends from now on is recorded, even one whose end is already on its way. The
+    /// entries stay as they are until ``start()``.
     public func stop() {
         guard isFollowing else { return }
         isFollowing = false
@@ -189,11 +190,9 @@ public final class CallHistoryModel {
             }
             log.debug("Forgot when \(ended.count) calls began: they ended while the history was stopped")
         }
-        tasks.run(.following, Task { [weak self] in
-            for await call in updates {
-                self?.apply(call)
-            }
-        })
+        tasks.follow(.following, updates, log: log) { [weak self] call in
+            self?.apply(call)
+        }
         log.debug("Following the calls")
     }
 

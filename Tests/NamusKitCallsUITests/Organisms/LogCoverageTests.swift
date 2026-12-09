@@ -278,3 +278,22 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 }
+
+// MARK: - Following stopped
+
+extension LogCoverageTests {
+    @Test("A change on its way as the screen stops following is dropped, at debug")
+    func screenDropsAfterStop() async throws {
+        let app = await Harness(log: log)
+        let call = try await app.dial()
+        #expect(await app.waitUntilShown(call.id, .outgoingRinging))
+        app.model.stop()
+        await app.model.start()
+        app.center.reportAnswered(call.id)
+        app.model.stop()
+        await settle()
+
+        expectEntry(.debug, screen, "An update came after following stopped: it's dropped")
+        expectNothingPersonal()
+    }
+}

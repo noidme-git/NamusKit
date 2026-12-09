@@ -269,4 +269,19 @@ struct CallHistoryModelTests {
         await settle()
         #expect(app.history.entries.isEmpty)
     }
+
+    @Test("A call whose end is already on its way as the history stops isn't recorded")
+    func endOnItsWayAsItStops() async throws {
+        let app = HistoryHarness()
+        await app.history.start()
+        let call = try await app.center.reportIncomingCall(IncomingCall(id: UUID(), handle: ana))
+        app.history.stop()
+        // The file is read already, so starting again doesn't wait: the new follow gets no turn until the test
+        // awaits, and the call's end waits in its stream as the history stops.
+        await app.history.start()
+        app.center.reportEnded(call.id, reason: .remoteHungUp)
+        app.history.stop()
+        await settle()
+        #expect(app.history.entries.isEmpty)
+    }
 }

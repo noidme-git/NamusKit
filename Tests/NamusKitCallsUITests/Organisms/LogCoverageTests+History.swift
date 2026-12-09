@@ -113,6 +113,23 @@ extension LogCoverageTests {
     }
 }
 
+extension LogCoverageTests {
+    @Test("A call's end on its way as the history stops following is dropped, at debug")
+    func historyDropsAfterStop() async throws {
+        let app = HistoryHarness(log: log)
+        await app.history.start()
+        let call = try await app.center.reportIncomingCall(IncomingCall(id: UUID(), handle: ana))
+        app.history.stop()
+        await app.history.start()
+        app.center.reportEnded(call.id, reason: .remoteHungUp)
+        app.history.stop()
+        await settle()
+
+        expectEntry(.debug, history, "An update came after following stopped: it's dropped")
+        expectNothingPersonal()
+    }
+}
+
 // MARK: - What doesn't log
 
 extension LogCoverageTests {

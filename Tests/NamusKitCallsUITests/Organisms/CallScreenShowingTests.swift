@@ -181,6 +181,22 @@ struct CallScreenShowingTests {
         #expect(app.model.call?.state == .connecting)
         #expect(app.model.status == .connecting)
     }
+
+    @Test("A change already on its way as the model stops doesn't show")
+    func changeOnItsWayAsItStops() async throws {
+        let app = await Harness()
+        let call = try await app.dial()
+        #expect(await app.waitUntilShown(call.id, .outgoingRinging))
+        app.model.stop()
+        // Starting again makes a new follow, which gets no turn until the test awaits: the answer waits in its
+        // stream as the model stops, and only then would the follow see it.
+        await app.model.start()
+        app.center.reportAnswered(call.id)
+        app.model.stop()
+        await settle()
+        #expect(app.model.call?.state == .outgoingRinging)
+        #expect(app.model.status == .calling)
+    }
 }
 
 @MainActor

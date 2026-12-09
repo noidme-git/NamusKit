@@ -231,17 +231,15 @@ public final class CallScreenModel {
         let updates = center.updates()
         liveCalls = center.calls
         forgetCalls(except: Set(liveCalls.map(\.id)))
-        tasks.run(.following, Task { [weak self] in
-            for await call in updates {
-                self?.apply(call)
-            }
-        })
+        tasks.follow(.following, updates, log: log) { [weak self] call in
+            self?.apply(call)
+        }
         log.debug("Following the calls: \(liveCalls.count) under way")
         refresh()
     }
 
     /// Stops following the center's calls, and closes any call's end that shows. What shows of a live call stays as it
-    /// was until ``start()``.
+    /// was until ``start()``: no change the center makes from now on reaches the screen, even one already on its way.
     public func stop() {
         guard isFollowing else { return }
         isFollowing = false
