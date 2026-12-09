@@ -11,8 +11,8 @@ Everything starts from a ``LocationSource``: ``SystemLocationSource`` is the dev
 where the test says what the person allows and where the device is. Three services sit on a source:
 
 - **Where the person is.** A ``Locator`` asks for permission the first time, follows the location until a recent one
-  accurate enough comes, and gives it back coarsened to the ``LocationPrecision`` asked for: ``LocationPrecision/city``
-  by default, ``LocationPrecision/approximate`` to about a kilometre, or ``LocationPrecision/exact``.
+  accurate enough comes, and gives it back coarsened to the ``LocationPrecision`` asked for: ``LocationPrecision/district``
+  (about 5 km) by default, ``LocationPrecision/neighborhood`` (about a kilometre), or ``LocationPrecision/exact``.
 - **Sharing it live.** A ``LocationShare`` runs for a set time and hands each ``LocationShare/Update`` to a
   ``LocationSender`` the app provides: the kit never sends over a network itself. Its ``LocationShare/Policy`` paces
   the updates by distance and time, with a heartbeat while the person stays still. It ends on time, when the app stops
@@ -41,15 +41,15 @@ import NamusKitPlaces
 let source = SystemLocationSource(log: log)
 let locator = Locator(source: source, log: log)
 
-let permission = await locator.requestPermission(.whileInUse)
-if case .granted = permission.access { … }
+let authorization = await locator.requestAuthorization(.whileInUse)
+if case .granted = authorization.access { … }
 ```
 
 ### Find where the person is, no more precisely than needed
 
 ```swift
-let here = try await locator.currentLocation(precision: .approximate)
-let shown = here.coordinate.distance(to: theirs.coordinate).rounded(for: .approximate)
+let here = try await locator.currentLocation(precision: .neighborhood)
+let shown = here.coordinate.distance(to: theirs.coordinate).rounded(for: .neighborhood)
 ```
 
 A coarse location is the centre of its geohash cell, so many of them never reveal where in the cell the person is,
@@ -105,7 +105,7 @@ Do this early at launch: the system watches the regions while the app isn't runn
 
 ```swift
 let clock = ManualClock()
-let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
 let share = LocationShare(duration: .seconds(600), source: source, sender: sender, clock: clock, now: { clock.date })
 source.report(Location(coordinate: station, accuracy: .meters(10), date: clock.date))
 try await share.start()
@@ -145,7 +145,7 @@ a geohash or an accuracy.
 - ``RegionState``
 - ``Geofence``
 - ``LocationPrecision``
-- ``LocationPermission``
+- ``LocationAuthorization``
 - ``LocationUpdate``
 - ``RegionUpdate``
 - ``PlacesError``

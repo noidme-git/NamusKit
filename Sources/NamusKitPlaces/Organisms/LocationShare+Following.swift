@@ -5,11 +5,11 @@ import NamusKitCore
 // held move, a heartbeat and the end.
 extension LocationShare {
     /// What the person allows, asking for while-in-use access when the app hasn't asked yet.
-    func permissionToStart() async -> LocationPermission {
-        let permission = await source.permission
-        guard permission.access == .notDetermined else { return permission }
+    func authorizationToStart() async -> LocationAuthorization {
+        let authorization = await source.authorization
+        guard authorization.access == .notDetermined else { return authorization }
         log.info("Asking for location permission whileInUse")
-        let answer = await source.requestPermission(.whileInUse)
+        let answer = await source.requestAuthorization(.whileInUse)
         log.notice("Location permission after asking: \(public: answer.logName)")
         return answer
     }
@@ -37,8 +37,8 @@ extension LocationShare {
 
     func receive(_ update: LocationUpdate) async {
         switch update {
-        case .permissionChanged(let permission):
-            await permissionChanged(to: permission)
+        case .authorizationChanged(let authorization):
+            await authorizationChanged(to: authorization)
         case .unavailable:
             log.debug("The location is unavailable for now")
         case .location(let location):
@@ -55,12 +55,12 @@ extension LocationShare {
     }
 
     /// Ends the share, or its start, when the person stops letting the app have their location.
-    func permissionChanged(to permission: LocationPermission) async {
-        log.notice("Location permission changed to \(public: permission.logName)")
-        guard !permission.allowsUpdates else { return }
+    func authorizationChanged(to authorization: LocationAuthorization) async {
+        log.notice("Location permission changed to \(public: authorization.logName)")
+        guard !authorization.allowsUpdates else { return }
         switch state {
-        case .starting: failStart(.notPermitted(permission.access), endingAs: .permissionRevoked)
-        case .sharing: await end(.permissionRevoked)
+        case .starting: failStart(.notAuthorized(authorization.access), endingAs: .authorizationRevoked)
+        case .sharing: await end(.authorizationRevoked)
         case .ready, .ended: break
         }
     }

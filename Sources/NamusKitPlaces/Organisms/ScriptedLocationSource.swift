@@ -5,7 +5,7 @@ import Synchronization
 /// is and which side of each watched region it's on, and the source reports it.
 ///
 /// ```swift
-/// let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+/// let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
 /// let locator = Locator(source: source, clock: clock, now: { clock.date })
 /// source.report(Location(coordinate: station, accuracy: .meters(10), date: clock.date))
 /// let here = try await locator.currentLocation(precision: .exact)
@@ -18,13 +18,13 @@ import Synchronization
 /// updates, and only regions being watched report.
 public final class ScriptedLocationSource: LocationSource {
     private struct State {
-        var permission: LocationPermission
-        var answer: LocationPermission
+        var authorization: LocationAuthorization
+        var answer: LocationAuthorization
         var hasAskedForAlways = false
-        var permissionRequests: [LocationPermission.Scope] = []
+        var authorizationRequests: [LocationAuthorization.Scope] = []
         var location: Location?
         var monitored: [String: Region]
-        var permissionWatchers: [UInt64: AsyncStream<LocationPermission>.Continuation] = [:]
+        var authorizationWatchers: [UInt64: AsyncStream<LocationAuthorization>.Continuation] = [:]
         var locationWatchers: [UInt64: Feed<LocationUpdate>] = [:]
         var regionWatchers: [UInt64: Feed<RegionUpdate>] = [:]
         var countWaiters: [UInt64: CountWaiter] = [:]
@@ -68,32 +68,32 @@ public final class ScriptedLocationSource: LocationSource {
     /// Creates a source.
     ///
     /// - Parameters:
-    ///   - permission: What the person allows at the start; not asked yet by default.
+    ///   - authorization: What the person allows at the start; not asked yet by default.
     ///   - answer: What the person answers when asked; while in use, with full accuracy, by default.
     ///   - location: Where the device was last, given first to each new location stream; none by default.
     ///   - monitored: Regions already watched, as the system keeps them from an earlier launch, by identifier.
     public init(
-        permission: LocationPermission = .notDetermined,
-        answer: LocationPermission = LocationPermission(access: .granted(.whileInUse)),
+        authorization: LocationAuthorization = .notDetermined,
+        answer: LocationAuthorization = LocationAuthorization(access: .granted(.whileInUse)),
         location: Location? = nil,
         monitored: [String: Region] = [:]
     ) {
-        state = Mutex(State(permission: permission, answer: answer, location: location, monitored: monitored))
+        state = Mutex(State(authorization: authorization, answer: answer, location: location, monitored: monitored))
     }
 
     // MARK: Setting it up
 
     /// What the person answers when the app asks for permission.
-    public var answer: LocationPermission {
+    public var answer: LocationAuthorization {
         get { state.withLock { $0.answer } }
         set { state.withLock { $0.answer = newValue } }
     }
 
     /// Changes the permission, as the person does in Settings, and reports the change to every permission and location
     /// stream. Setting the permission it already has reports nothing.
-    public func setPermission(_ permission: LocationPermission) {
+    public func setAuthorization(_ authorization: LocationAuthorization) {
         state.withLock { state in
-            Self.apply(permission, to: &state)
+            Self.apply(authorization, to: &state)
         }
     }
 
@@ -102,7 +102,7 @@ public final class ScriptedLocationSource: LocationSource {
     public func report(_ location: Location) {
         state.withLock { state in
             state.location = location
-            guard state.permission.allowsUpdates else { return }
+            guard state.authorization.allowsUpdates else { return }
             for watcher in state.locationWatchers.values {
                 watcher.push(.location(location))
             }
@@ -145,8 +145,8 @@ public final class ScriptedLocationSource: LocationSource {
     // MARK: What the app did
 
     /// The scope of every permission request, in order.
-    public var permissionRequests: [LocationPermission.Scope] {
-        state.withLock { $0.permissionRequests }
+    public var authorizationRequests: [LocationAuthorization.Scope] {
+        state.withLock { $0.authorizationRequests }
     }
 
     /// The regions being watched, by identifier.
@@ -199,37 +199,37 @@ public final class ScriptedLocationSource: LocationSource {
     // MARK: LocationSource
 
     /// What the person allows now.
-    public var permission: LocationPermission {
+    public var authorization: LocationAuthorization {
         get async {
-            state.withLock { $0.permission }
+            state.withLock { $0.authorization }
         }
     }
 
     /// Records the request and, if the system could show its prompt now, takes ``answer`` as the person's answer.
-    public func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission {
+    public func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
         state.withLock { state in
-            state.permissionRequests.append(scope)
-            let before = state.permission
+            state.authorizationRequests.append(scope)
+            let before = state.authorization
             guard before.canAsk(for: scope, hasAskedForAlways: state.hasAskedForAlways) else { return before }
             if scope == .always {
                 state.hasAskedForAlways = true
             }
             Self.apply(state.answer, to: &state)
             // Going from while in use to always, the system reports the answer only through the streams.
-            return before.access == .granted(.whileInUse) ? before : state.permission
+            return before.access == .granted(.whileInUse) ? before : state.authorization
         }
     }
 
-    /// The present permission, and then each one ``setPermission(_:)`` or an answer sets.
-    public func permissionUpdates() -> AsyncStream<LocationPermission> {
-        let (stream, continuation) = AsyncStream.makeStream(of: LocationPermission.self)
+    /// The present permission, and then each one ``setAuthorization(_:)`` or an answer sets.
+    public func authorizationUpdates() -> AsyncStream<LocationAuthorization> {
+        let (stream, continuation) = AsyncStream.makeStream(of: LocationAuthorization.self)
         let id = state.withLock { $0.makeID() }
         continuation.onTermination = { [weak self] _ in
-            self?.state.withLock { _ = $0.permissionWatchers.removeValue(forKey: id) }
+            self?.state.withLock { _ = $0.authorizationWatchers.removeValue(forKey: id) }
         }
         state.withLock { state in
-            state.permissionWatchers[id] = continuation
-            continuation.yield(state.permission)
+            state.authorizationWatchers[id] = continuation
+            continuation.yield(state.authorization)
         }
         return stream
     }
@@ -242,7 +242,7 @@ public final class ScriptedLocationSource: LocationSource {
         }
         let ready = state.withLock { state in
             state.locationWatchers[id] = feed
-            if let location = state.location, state.permission.allowsUpdates {
+            if let location = state.location, state.authorization.allowsUpdates {
                 feed.push(.location(location))
             }
             return state.takeReadyWaiters()
@@ -285,14 +285,14 @@ public final class ScriptedLocationSource: LocationSource {
     // MARK: Inside
 
     /// Sets the permission to `permission`, and reports it if it changed.
-    private static func apply(_ permission: LocationPermission, to state: inout State) {
-        guard permission != state.permission else { return }
-        state.permission = permission
-        for watcher in state.permissionWatchers.values {
-            watcher.yield(permission)
+    private static func apply(_ authorization: LocationAuthorization, to state: inout State) {
+        guard authorization != state.authorization else { return }
+        state.authorization = authorization
+        for watcher in state.authorizationWatchers.values {
+            watcher.yield(authorization)
         }
         for watcher in state.locationWatchers.values {
-            watcher.push(.permissionChanged(permission))
+            watcher.push(.authorizationChanged(authorization))
         }
     }
 

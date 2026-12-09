@@ -18,7 +18,7 @@ import NamusKitCore
 ///
 /// A share follows the device's location from ``start()`` and hands its sender an ``Update`` for the first location,
 /// then one each time the person moves, as its ``Policy`` paces them, and one when it ends. It never sends over a
-/// network itself. Every location is coarsened to the share's ``precision`` first, a city's by default, and a
+/// network itself. Every location is coarsened to the share's ``precision`` first, a district's by default, and a
 /// coarse share stays in its cell while the person is near its edge, so the cell edges they walk along aren't given
 /// away.
 ///
@@ -75,7 +75,7 @@ public actor LocationShare {
     ///
     /// - Parameters:
     ///   - duration: How long the share runs once started.
-    ///   - precision: How precise the shared locations are; a city's by default, the coarsest.
+    ///   - precision: How precise the shared locations are; a district's by default, the coarsest.
     ///   - policy: When updates go; ``Policy/standard`` by default.
     ///   - source: Where locations come from: ``SystemLocationSource`` in the app.
     ///   - sender: The app's way of sending each update.
@@ -86,7 +86,7 @@ public actor LocationShare {
     /// - Precondition: `duration` is longer than zero.
     public init(
         duration: Duration,
-        precision: LocationPrecision = .city,
+        precision: LocationPrecision = .district,
         policy: Policy = .standard,
         source: any LocationSource,
         sender: any LocationSender,
@@ -114,7 +114,7 @@ public actor LocationShare {
     /// - Parameters:
     ///   - endDate: When the share ends by itself.
     ///   - sequence: The sequence number of its first update: one more than the last one sent before.
-    ///   - precision: How precise the shared locations are; a city's by default, the coarsest.
+    ///   - precision: How precise the shared locations are; a district's by default, the coarsest.
     ///   - policy: When updates go; ``Policy/standard`` by default.
     ///   - source: Where locations come from.
     ///   - sender: The app's way of sending each update.
@@ -124,7 +124,7 @@ public actor LocationShare {
     public init(
         until endDate: Date,
         startingAt sequence: Int = 0,
-        precision: LocationPrecision = .city,
+        precision: LocationPrecision = .district,
         policy: Policy = .standard,
         source: any LocationSource,
         sender: any LocationSender,
@@ -180,7 +180,7 @@ public actor LocationShare {
     /// the person taking permission away, ends it with an end update after the first, and cancelling the task lets the
     /// first update finish.
     ///
-    /// - Throws: ``PlacesError/alreadyStarted`` when the share has started before; ``PlacesError/notPermitted(_:)``
+    /// - Throws: ``PlacesError/alreadyStarted`` when the share has started before; ``PlacesError/notAuthorized(_:)``
     ///   when the person doesn't let the app have their location; ``PlacesError/locationUnavailable`` when no recent
     ///   location came in time; ``PlacesError/sendFailed`` when the sender threw for the first update; and
     ///   ``PlacesError/cancelled`` when the share was stopped or the task cancelled first.
@@ -200,12 +200,12 @@ public actor LocationShare {
             await finish(.expired)
             return
         }
-        let permission = await permissionToStart()
+        let authorization = await authorizationToStart()
         guard state == .starting else { throw .cancelled }
-        guard permission.allowsUpdates else {
-            log.warning("Couldn't start the share: permission is \(public: permission.logName)")
+        guard authorization.allowsUpdates else {
+            log.warning("Couldn't start the share: permission is \(public: authorization.logName)")
             setState(.ready)
-            throw .notPermitted(permission.access)
+            throw .notAuthorized(authorization.access)
         }
         log.info("Starting a share for \(remaining(until: endDate)) at \(public: precision.rawValue) precision")
         startFollowing()

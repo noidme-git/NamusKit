@@ -4,7 +4,7 @@ import Foundation
 /// it was worked out from know.
 ///
 /// ```swift
-/// let shown = mine.coordinate.distance(to: theirs.coordinate).rounded(for: .approximate)
+/// let shown = mine.coordinate.distance(to: theirs.coordinate).rounded(for: .neighborhood)
 /// switch shown {
 /// case .lessThan(let bound): "Less than \(bound.measurement.formatted())"
 /// case .about(let distance): "About \(distance.measurement.formatted())"
@@ -25,11 +25,11 @@ public enum RoundedDistance: Sendable, Hashable {
 }
 
 extension Distance {
-    /// The distance rounded for showing at `precision`: never finer than the precision, so an approximate location
-    /// is never shown as an exact distance.
+    /// The distance rounded for showing at `precision`: never finer than the precision, so a coarse location is
+    /// never shown as an exact distance.
     ///
-    /// A distance shorter than the precision's smallest step, 10 m when exact, 1 km when approximate and 5 km for a
-    /// city, is shown as less than that step. A longer one is rounded to the nearest step, which grows with the
+    /// A distance shorter than the precision's smallest step, 10 m when exact, 1 km for a neighbourhood and 5 km for
+    /// a district, is shown as less than that step. A longer one is rounded to the nearest step, which grows with the
     /// distance: 10 m below 1 km, 100 m below 10 km, 1 km below 100 km and 10 km beyond, and is never smaller than
     /// the precision's own.
     ///
@@ -47,8 +47,8 @@ extension Distance {
     static func smallestStep(for precision: LocationPrecision) -> Distance {
         switch precision {
         case .exact: .meters(10)
-        case .approximate: .kilometers(1)
-        case .city: .kilometers(5)
+        case .neighborhood: .kilometers(1)
+        case .district: .kilometers(5)
         }
     }
 

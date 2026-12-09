@@ -44,10 +44,10 @@ public final class SystemLocationSource: LocationSource {
     }
 
     private struct State {
-        var observer: PermissionObserver?
-        var latestPermission: LocationPermission?
+        var observer: AuthorizationObserver?
+        var latestAuthorization: LocationAuthorization?
         var hasAskedForAlways = false
-        var permissionWatchers: [UInt64: AsyncStream<LocationPermission>.Continuation] = [:]
+        var authorizationWatchers: [UInt64: AsyncStream<LocationAuthorization>.Continuation] = [:]
         var regionWatchers: [UInt64: AsyncStream<RegionUpdate>.Continuation] = [:]
         var lastID: UInt64 = 0
 
@@ -64,7 +64,7 @@ public final class SystemLocationSource: LocationSource {
     private let monitors: MonitorHolder
     /// Works out each permission change in order, off the main thread, where asking whether Location Services are on
     /// can stall the interface.
-    private let permissionQueue = DispatchQueue(label: "location-permission", qos: .utility)
+    private let authorizationQueue = DispatchQueue(label: "location-authorization", qos: .utility)
 
     /// Creates a source.
     ///
@@ -96,18 +96,18 @@ public final class SystemLocationSource: LocationSource {
     // MARK: Permission
 
     /// What the person lets the app know now.
-    public var permission: LocationPermission {
+    public var authorization: LocationAuthorization {
         get async {
             let observer = await observer()
             let authorization = await observer.authorization
-            return LocationPermission(authorization, servicesEnabled: CLLocationManager.locationServicesEnabled())
+            return LocationAuthorization(authorization, servicesEnabled: CLLocationManager.locationServicesEnabled())
         }
     }
 
     /// Asks the person for `scope` through Core Location's prompt, if it can still show, and returns what they allow
-    /// once they answer. See ``LocationSource/requestPermission(_:)``.
-    public func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission {
-        let before = await permission
+    /// once they answer. See ``LocationSource/requestAuthorization(_:)``.
+    public func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization {
+        let before = await authorization
         let canAsk = state.withLock { state in
             guard before.canAsk(for: scope, hasAskedForAlways: state.hasAskedForAlways) else { return false }
             if scope == .always {
@@ -126,27 +126,27 @@ public final class SystemLocationSource: LocationSource {
             await observer.request(scope)
             return before
         }
-        let updates = permissionUpdates()
+        let updates = authorizationUpdates()
         await observer.request(scope)
-        for await permission in updates where permission.access != .notDetermined {
-            return permission
+        for await authorization in updates where authorization.access != .notDetermined {
+            return authorization
         }
-        return await self.permission
+        return await self.authorization
     }
 
     /// The present permission, and then each change, as Core Location reports it.
-    public func permissionUpdates() -> AsyncStream<LocationPermission> {
-        let (stream, continuation) = AsyncStream.makeStream(of: LocationPermission.self)
+    public func authorizationUpdates() -> AsyncStream<LocationAuthorization> {
+        let (stream, continuation) = AsyncStream.makeStream(of: LocationAuthorization.self)
         let id = state.withLock { $0.makeID() }
         continuation.onTermination = { [weak self] _ in
-            self?.state.withLock { _ = $0.permissionWatchers.removeValue(forKey: id) }
+            self?.state.withLock { _ = $0.authorizationWatchers.removeValue(forKey: id) }
         }
         let isKnown = state.withLock { state in
-            state.permissionWatchers[id] = continuation
-            if let latest = state.latestPermission {
+            state.authorizationWatchers[id] = continuation
+            if let latest = state.latestAuthorization {
                 continuation.yield(latest)
             }
-            return state.latestPermission != nil
+            return state.latestAuthorization != nil
         }
         if !isKnown {
             // Core Location reports the permission as soon as its manager is made.
@@ -161,7 +161,7 @@ public final class SystemLocationSource: LocationSource {
     /// each change of permission with it.
     public func locationUpdates() -> AsyncStream<LocationUpdate> {
         let (stream, continuation) = AsyncStream.makeStream(of: LocationUpdate.self)
-        let permissions = permissionUpdates()
+        let authorizations = authorizationUpdates()
         let activity = activity
         let updatesInBackground = updatesInBackground
         let log = log
@@ -169,10 +169,10 @@ public final class SystemLocationSource: LocationSource {
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
                     var isPresent = true
-                    for await permission in permissions {
+                    for await authorization in authorizations {
                         // The first is the permission as it is, not a change.
                         if !isPresent {
-                            continuation.yield(.permissionChanged(permission))
+                            continuation.yield(.authorizationChanged(authorization))
                         }
                         isPresent = false
                     }
@@ -276,7 +276,7 @@ public final class SystemLocationSource: LocationSource {
     // MARK: Inside
 
     /// The observer of the permission, made on the main actor the first time it's needed.
-    private func observer() async -> PermissionObserver {
+    private func observer() async -> AuthorizationObserver {
         if let observer = state.withLock({ $0.observer }) {
             return observer
         }
@@ -284,7 +284,7 @@ public final class SystemLocationSource: LocationSource {
             if let observer = state.withLock({ $0.observer }) {
                 return observer
             }
-            let observer = PermissionObserver { [weak self] authorization in
+            let observer = AuthorizationObserver { [weak self] authorization in
                 self?.authorizationChanged(authorization)
             }
             state.withLock { $0.observer = observer }
@@ -294,25 +294,25 @@ public final class SystemLocationSource: LocationSource {
 
     /// Takes a permission Core Location reported, and tells every watcher if it changed.
     private func authorizationChanged(_ authorization: SystemAuthorization) {
-        permissionQueue.async { [weak self] in
+        authorizationQueue.async { [weak self] in
             guard let self else { return }
-            let permission = LocationPermission(
+            let authorization = LocationAuthorization(
                 authorization,
                 servicesEnabled: CLLocationManager.locationServicesEnabled()
             )
             let (watchers, isChange) = state.withLock { state in
-                guard state.latestPermission != permission else {
-                    return ([AsyncStream<LocationPermission>.Continuation](), false)
+                guard state.latestAuthorization != authorization else {
+                    return ([AsyncStream<LocationAuthorization>.Continuation](), false)
                 }
-                let isChange = state.latestPermission != nil
-                state.latestPermission = permission
-                return (Array(state.permissionWatchers.values), isChange)
+                let isChange = state.latestAuthorization != nil
+                state.latestAuthorization = authorization
+                return (Array(state.authorizationWatchers.values), isChange)
             }
             if isChange {
-                log.notice("Location permission changed to \(public: permission.logName)")
+                log.notice("Location permission changed to \(public: authorization.logName)")
             }
             for watcher in watchers {
-                watcher.yield(permission)
+                watcher.yield(authorization)
             }
         }
     }

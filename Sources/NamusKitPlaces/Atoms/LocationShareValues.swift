@@ -46,7 +46,7 @@ extension LocationShare {
         /// The app stopped it, as when the person tapped Stop Sharing.
         case stopped
         /// The person stopped letting the app have their location.
-        case permissionRevoked
+        case authorizationRevoked
         /// The system stopped giving locations for good.
         case locationUnavailable
     }
@@ -62,25 +62,4 @@ extension LocationShare {
         /// Over, and why. A share that ended doesn't start again: make a new one.
         case ended(EndReason)
     }
-}
-
-/// Sends a share's updates to the people it's for: the app's own way of reaching them, such as its messaging.
-///
-/// A ``LocationShare`` never sends over a network itself; it hands each update to its sender, one at a time and in
-/// order, and waits for it to return before handing over the next.
-///
-/// ```swift
-/// struct ChatLocationSender: LocationSender {
-///     let chat: Chat
-///     func send(_ update: LocationShare.Update) async throws {
-///         try await chat.sendControl(try JSONEncoder().encode(update))
-///     }
-/// }
-/// ```
-public protocol LocationSender: Sendable {
-    /// Sends `update`.
-    ///
-    /// - Throws: When the update couldn't go. A share that hasn't started yet doesn't start; one that's on logs it and
-    ///   goes on, as its next update replaces this one.
-    func send(_ update: LocationShare.Update) async throws
 }

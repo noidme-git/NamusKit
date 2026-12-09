@@ -5,7 +5,7 @@ import Synchronization
 
 /// Keeps a Core Location manager on the main actor, where it reports the permission.
 @MainActor
-final class PermissionObserver: NSObject, CLLocationManagerDelegate {
+final class AuthorizationObserver: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private let onChange: @Sendable (SystemAuthorization) -> Void
 
@@ -19,7 +19,7 @@ final class PermissionObserver: NSObject, CLLocationManagerDelegate {
         SystemAuthorization(status: manager.authorizationStatus, accuracy: manager.accuracyAuthorization)
     }
 
-    func request(_ scope: LocationPermission.Scope) {
+    func request(_ scope: LocationAuthorization.Scope) {
         switch scope {
         case .whileInUse: manager.requestWhenInUseAuthorization()
         case .always: manager.requestAlwaysAuthorization()

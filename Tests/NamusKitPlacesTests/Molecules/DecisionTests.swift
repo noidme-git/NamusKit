@@ -132,19 +132,19 @@ struct DecisionTests {
         let now = testStartDate
         let fix = location(Places.station, accuracy: 900, at: now)
         var exact = LocationSearch(precision: .exact, maximumAge: .seconds(60))
-        var approximate = LocationSearch(precision: .approximate, maximumAge: .seconds(60))
-        var city = LocationSearch(precision: .city, maximumAge: .seconds(60))
+        var neighborhood = LocationSearch(precision: .neighborhood, maximumAge: .seconds(60))
+        var district = LocationSearch(precision: .district, maximumAge: .seconds(60))
         #expect(exact.receive(.location(fix), now: now) == .rough(isBest: true))
-        #expect(approximate.receive(.location(fix), now: now) == .found(fix))
+        #expect(neighborhood.receive(.location(fix), now: now) == .found(fix))
         let townWide = location(Places.station, accuracy: 4_000, at: now)
-        #expect(city.receive(.location(townWide), now: now) == .found(townWide))
+        #expect(district.receive(.location(townWide), now: now) == .found(townWide))
     }
 
     @Test("The search passes on permission changes and unavailability")
     func searchPassesOnTheRest() {
-        var search = LocationSearch(precision: .city, maximumAge: .seconds(60))
-        let denied = LocationPermission(access: .denied)
-        #expect(search.receive(.permissionChanged(denied), now: testStartDate) == .permissionChanged(denied))
+        var search = LocationSearch(precision: .district, maximumAge: .seconds(60))
+        let denied = LocationAuthorization(access: .denied)
+        #expect(search.receive(.authorizationChanged(denied), now: testStartDate) == .authorizationChanged(denied))
         #expect(search.receive(.unavailable, now: testStartDate) == .unavailable)
     }
 }

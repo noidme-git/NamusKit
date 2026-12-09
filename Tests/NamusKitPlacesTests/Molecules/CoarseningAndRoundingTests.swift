@@ -15,7 +15,7 @@ struct CoarseningAndRoundingTests {
     }
 
     @Test("A coarse location is its cell's centre, with an accuracy that covers the cell", arguments: [
-        LocationPrecision.approximate, .city
+        LocationPrecision.neighborhood, .district
     ])
     func coarseSnapsToTheCell(precision: LocationPrecision) throws {
         let length = try #require(precision.geohashLength)
@@ -43,7 +43,7 @@ struct CoarseningAndRoundingTests {
                 .random(in: bounds.south..<bounds.north, using: &random),
                 .random(in: bounds.west..<bounds.east, using: &random)
             )
-            return location(point, at: testStartDate).coarsened(to: .approximate).coordinate
+            return location(point, at: testStartDate).coarsened(to: .neighborhood).coordinate
         })
         #expect(coordinates == [cell.center])
     }
@@ -51,12 +51,12 @@ struct CoarseningAndRoundingTests {
     @Test("A rough location keeps its own accuracy when it's wider than the cell")
     func roughKeepsItsAccuracy() {
         let rough = location(Places.square, accuracy: 9_000, at: testStartDate)
-        #expect(rough.coarsened(to: .approximate).accuracy == .meters(9_000))
+        #expect(rough.coarsened(to: .neighborhood).accuracy == .meters(9_000))
     }
 
     @Test("Near the edge of the cell shared last, a share stays in that cell; well past it, it moves on")
     func shareStaysInItsCellNearTheEdge() throws {
-        let precision = LocationPrecision.approximate
+        let precision = LocationPrecision.neighborhood
         let cell = Geohash(Places.square, length: 6)
         let bounds = cell.bounds
         let first = precision.coarsen(location(cell.center, at: testStartDate), after: nil)
@@ -77,7 +77,7 @@ struct CoarseningAndRoundingTests {
 
     @Test("A share's coarse locations all have the same accuracy, inside the cell or just past its edge")
     func shareAccuracyDoesNotTellTheEdge() {
-        let precision = LocationPrecision.city
+        let precision = LocationPrecision.district
         let cell = Geohash(Places.square, length: 5)
         let bounds = cell.bounds
         let first = precision.coarsen(location(cell.center, accuracy: 5, at: testStartDate), after: nil)
@@ -95,8 +95,8 @@ struct CoarseningAndRoundingTests {
     @Test("Each precision snaps to its own cell length")
     func precisionLengths() {
         #expect(LocationPrecision.exact.geohashLength == nil)
-        #expect(LocationPrecision.approximate.geohashLength == 6)
-        #expect(LocationPrecision.city.geohashLength == 5)
+        #expect(LocationPrecision.neighborhood.geohashLength == 6)
+        #expect(LocationPrecision.district.geohashLength == 5)
     }
 
     // MARK: Rounding
@@ -104,10 +104,10 @@ struct CoarseningAndRoundingTests {
     @Test("A distance below the precision's smallest step is shown as less than it", arguments: [
         (0.0, LocationPrecision.exact, 10.0),
         (9.9, .exact, 10),
-        (0, .approximate, 1_000),
-        (999, .approximate, 1_000),
-        (4_999, .city, 5_000),
-        (-20, .city, 5_000),
+        (0, .neighborhood, 1_000),
+        (999, .neighborhood, 1_000),
+        (4_999, .district, 5_000),
+        (-20, .district, 5_000),
         (.nan, .exact, 10)
     ])
     func lessThan(meters: Double, precision: LocationPrecision, bound: Double) {
@@ -121,15 +121,15 @@ struct CoarseningAndRoundingTests {
         (1_234, .exact, 1_200),
         (12_345, .exact, 12_000),
         (123_456, .exact, 120_000),
-        (1_000, .approximate, 1_000),
-        (1_499, .approximate, 1_000),
-        (1_500, .approximate, 2_000),
-        (12_345, .approximate, 12_000),
-        (5_000, .city, 5_000),
-        (7_400, .city, 5_000),
-        (7_600, .city, 10_000),
-        (23_000, .city, 25_000),
-        (123_456, .city, 120_000)
+        (1_000, .neighborhood, 1_000),
+        (1_499, .neighborhood, 1_000),
+        (1_500, .neighborhood, 2_000),
+        (12_345, .neighborhood, 12_000),
+        (5_000, .district, 5_000),
+        (7_400, .district, 5_000),
+        (7_600, .district, 10_000),
+        (23_000, .district, 25_000),
+        (123_456, .district, 120_000)
     ])
     func about(meters: Double, precision: LocationPrecision, shown: Double) {
         #expect(Distance.meters(meters).rounded(for: precision) == .about(.meters(shown)))

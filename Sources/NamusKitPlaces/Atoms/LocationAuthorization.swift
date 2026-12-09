@@ -2,19 +2,19 @@
 /// precisely.
 ///
 /// ```swift
-/// switch await source.permission.access {
+/// switch await source.authorization.access {
 /// case .notDetermined: showAskButton()
 /// case .granted: startSharing()
 /// case .denied, .restricted, .servicesOff: showHowToTurnItOn()
 /// }
 /// ```
-public struct LocationPermission: Sendable, Hashable, Codable {
+public struct LocationAuthorization: Sendable, Hashable, Codable {
     /// Whether the app may have the person's location, and when.
     public var access: Access
     /// How precise the locations the app gets are.
     public var accuracy: Accuracy
 
-    /// Creates a permission.
+    /// Creates an authorization.
     ///
     /// - Parameters:
     ///   - access: Whether the app may have the person's location, and when.
@@ -24,8 +24,8 @@ public struct LocationPermission: Sendable, Hashable, Codable {
         self.accuracy = accuracy
     }
 
-    /// The permission of an app that hasn't asked yet.
-    public static let notDetermined = LocationPermission(access: .notDetermined)
+    /// The authorization of an app that hasn't asked yet.
+    public static let notDetermined = LocationAuthorization(access: .notDetermined)
 
     /// Whether the app gets locations now: when the person granted it access, while in use or always.
     public var allowsUpdates: Bool {

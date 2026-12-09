@@ -10,19 +10,19 @@
 /// following the device's location, runs while the stream is iterated and stops when the iterating task ends.
 public protocol LocationSource: Sendable {
     /// What the person lets the app know now.
-    var permission: LocationPermission { get async }
+    var authorization: LocationAuthorization { get async }
 
     /// Asks the person to let the app have their location for `scope`, if the system can still ask, and returns
     /// what they allow then.
     ///
     /// The system asks only once for each scope. When it can't ask, because the person has answered already, this
-    /// returns the present permission at once. Asking for ``LocationPermission/Scope/always`` while the app has
+    /// returns the present permission at once. Asking for ``LocationAuthorization/Scope/always`` while the app has
     /// while-in-use access shows the prompt, but the system reports the answer only if it changes the permission: so
-    /// this returns the present permission at once, and a change arrives through ``permissionUpdates()``.
-    func requestPermission(_ scope: LocationPermission.Scope) async -> LocationPermission
+    /// this returns the present permission at once, and a change arrives through ``authorizationUpdates()``.
+    func requestAuthorization(_ scope: LocationAuthorization.Scope) async -> LocationAuthorization
 
     /// The present permission, and then each change the person makes, until the iterating task ends.
-    func permissionUpdates() -> AsyncStream<LocationPermission>
+    func authorizationUpdates() -> AsyncStream<LocationAuthorization>
 
     /// The device's location as it changes, with each change of permission and each time the location becomes
     /// unavailable, while the stream is iterated.

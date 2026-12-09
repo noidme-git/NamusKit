@@ -34,11 +34,11 @@ extension LogCoverageTests {
     @Test func aShareLogsWhyItDidntStart() async throws {
         let category = "places.sharing"
 
-        let denied = ShareHarness(permission: LocationPermission(access: .denied), log: log)
-        await #expect(throws: PlacesError.notPermitted(.denied)) { try await denied.share.start() }
+        let denied = ShareHarness(authorization: LocationAuthorization(access: .denied), log: log)
+        await #expect(throws: PlacesError.notAuthorized(.denied)) { try await denied.share.start() }
         expectEntry(.warning, category, "Couldn't start the share: permission is denied")
 
-        let asking = ShareHarness(permission: .notDetermined, log: log)
+        let asking = ShareHarness(authorization: .notDetermined, log: log)
         try await asking.start()
         expectEntry(.info, category, "Asking for location permission whileInUse")
         expectEntry(.notice, category, "Location permission after asking: whileInUse")
@@ -95,10 +95,10 @@ extension LogCoverageTests {
 
         let revoking = ShareHarness(log: log)
         try await revoking.start()
-        revoking.source.setPermission(LocationPermission(access: .restricted))
+        revoking.source.setAuthorization(LocationAuthorization(access: .restricted))
         await revoking.sender.waitForUpdates(count: 2)
         expectEntry(.notice, category, "Location permission changed to restricted")
-        expectEntry(.info, category, "Ended the share: permissionRevoked; the end is update 1")
+        expectEntry(.info, category, "Ended the share: authorizationRevoked; the end is update 1")
 
         expectNothingPersonal()
     }
@@ -128,7 +128,7 @@ extension LogCoverageTests {
         harness.clock.advance(by: .seconds(300))
         await harness.sender.waitForUpdates(count: 4)
 
-        harness.source.setPermission(LocationPermission(access: .granted(.whileInUse), accuracy: .reduced))
+        harness.source.setAuthorization(LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced))
         harness.source.reportUnavailable()
         await harness.source.waitUntilHandled()
         harness.sender.isFailing = true

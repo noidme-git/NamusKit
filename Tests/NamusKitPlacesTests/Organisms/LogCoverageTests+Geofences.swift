@@ -43,7 +43,7 @@ extension LogCoverageTests {
     /// them and for a region it doesn't watch, lets a crossing last, and removes and replaces them all.
     func driveAMonitor() async throws {
         let clock = ManualClock(startDate: testStartDate)
-        let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.always)))
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.always)))
         let monitor = GeofenceMonitor(source: source, limit: 2, clock: clock, log: log)
         let home = Geofence(id: "home", region: Region(center: Places.square, radius: .meters(150)))
         let tiny = Geofence(id: "tiny", region: Region(center: Places.station, radius: .meters(40)))

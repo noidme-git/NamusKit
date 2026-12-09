@@ -25,49 +25,49 @@ struct LocationShareStartTests {
 
     @Test("A coarse share sends its cell's centre, never the location itself")
     func coarseShare() async throws {
-        let harness = ShareHarness(precision: .city)
+        let harness = ShareHarness(precision: .district)
         try await harness.start()
         let sent = try #require(harness.sender.locations.first)
         #expect(sent.coordinate == Geohash(Places.station, length: 5).center)
         #expect(sent.coordinate != Places.station)
     }
 
-    @Test("A share made without a precision is a city's, the coarsest")
+    @Test("A share made without a precision is a district's, the coarsest")
     func coarsestByDefault() {
         let share = LocationShare(
             duration: .seconds(60),
             source: ScriptedLocationSource(),
             sender: RecordingSender()
         )
-        #expect(share.precision == .city)
+        #expect(share.precision == .district)
         #expect(share.policy == .standard)
     }
 
     @Test("When the app hasn't asked, starting asks for while-in-use access first")
     func startAsks() async throws {
-        let harness = ShareHarness(permission: .notDetermined)
+        let harness = ShareHarness(authorization: .notDetermined)
         try await harness.start()
-        #expect(harness.source.permissionRequests == [.whileInUse])
+        #expect(harness.source.authorizationRequests == [.whileInUse])
         #expect(harness.sender.updates.count == 1)
     }
 
     @Test("When the person says no, the share doesn't start and sends nothing")
     func personSaysNo() async throws {
-        let harness = ShareHarness(permission: .notDetermined)
-        harness.source.answer = LocationPermission(access: .denied)
-        await #expect(throws: PlacesError.notPermitted(.denied)) { try await harness.share.start() }
+        let harness = ShareHarness(authorization: .notDetermined)
+        harness.source.answer = LocationAuthorization(access: .denied)
+        await #expect(throws: PlacesError.notAuthorized(.denied)) { try await harness.share.start() }
         #expect(await harness.share.state == .ready)
         #expect(harness.sender.updates.isEmpty)
         #expect(harness.source.locationWatcherCount == 0)
     }
 
     @Test("Without permission, starting throws the access without asking", arguments: [
-        LocationPermission.Access.denied, .restricted, .servicesOff
+        LocationAuthorization.Access.denied, .restricted, .servicesOff
     ])
-    func withoutPermission(access: LocationPermission.Access) async {
-        let harness = ShareHarness(permission: LocationPermission(access: access))
-        await #expect(throws: PlacesError.notPermitted(access)) { try await harness.share.start() }
-        #expect(harness.source.permissionRequests.isEmpty)
+    func withoutPermission(access: LocationAuthorization.Access) async {
+        let harness = ShareHarness(authorization: LocationAuthorization(access: access))
+        await #expect(throws: PlacesError.notAuthorized(access)) { try await harness.share.start() }
+        #expect(harness.source.authorizationRequests.isEmpty)
         #expect(harness.sender.updates.isEmpty)
     }
 
@@ -192,7 +192,7 @@ struct LocationShareStartTests {
 
     /// A share whose sender holds each update until the test lets it go.
     struct GatedShare {
-        let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
         let sender = GatedSender()
         let share: LocationShare
 
@@ -222,7 +222,7 @@ struct LocationShareStartTests {
     @Test("A share carried on numbers its updates on and keeps its end date")
     func carriedOn() async throws {
         let clock = ManualClock(startDate: testStartDate)
-        let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.always)))
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.always)))
         let sender = RecordingSender()
         let end = testStartDate.addingTimeInterval(1_200)
         let share = LocationShare(
@@ -255,7 +255,7 @@ struct LocationShareStartTests {
         let share = LocationShare(
             until: end,
             startingAt: 7,
-            source: ScriptedLocationSource(permission: LocationPermission(access: .granted(.always))),
+            source: ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.always))),
             sender: sender,
             clock: clock,
             now: { clock.date }
@@ -275,7 +275,7 @@ struct LocationShareStartTests {
         decoder.dateDecodingStrategy = .secondsSince1970
         for content in [
             LocationShare.Content.location(location(Places.square, at: testStartDate)),
-            .ended(.permissionRevoked)
+            .ended(.authorizationRevoked)
         ] {
             let update = LocationShare.Update(
                 sequence: 3,

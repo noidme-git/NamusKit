@@ -134,10 +134,10 @@ struct ShareHarness {
     init(
         duration: Duration = .seconds(3_600),
         precision: LocationPrecision = .exact,
-        permission: LocationPermission = LocationPermission(access: .granted(.whileInUse)),
+        authorization: LocationAuthorization = LocationAuthorization(access: .granted(.whileInUse)),
         log: Log = .disabled
     ) {
-        source = ScriptedLocationSource(permission: permission)
+        source = ScriptedLocationSource(authorization: authorization)
         let clock = clock
         share = LocationShare(
             duration: duration,

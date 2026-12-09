@@ -6,7 +6,7 @@ import Testing
 @Suite("Geofences", .timeLimit(.minutes(1)))
 struct GeofenceMonitorTests {
     let clock = ManualClock(startDate: testStartDate)
-    let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.always)))
+    let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.always)))
     let home = Geofence(id: "home", region: Region(center: Places.square, radius: .meters(150)))
     let school = Geofence(id: "school", region: Region(center: Places.square.moved(north: 2_000), radius: .meters(200)))
 

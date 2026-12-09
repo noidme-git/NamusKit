@@ -89,7 +89,7 @@ struct LocationShareTests {
 
     @Test("A coarse share sends nothing new while the person moves within their cell")
     func coarseShareStaysPut() async throws {
-        let harness = ShareHarness(precision: .city)
+        let harness = ShareHarness(precision: .district)
         try await harness.start()
         await harness.advance(by: .seconds(31))
         harness.source.report(harness.here(north: 300))
@@ -101,7 +101,7 @@ struct LocationShareTests {
     @Test("Updates go one at a time, in order: the end waits for the update before it")
     func oneAtATime() async throws {
         let clock = ManualClock(startDate: testStartDate)
-        let source = ScriptedLocationSource(permission: LocationPermission(access: .granted(.whileInUse)))
+        let source = ScriptedLocationSource(authorization: LocationAuthorization(access: .granted(.whileInUse)))
         let sender = GatedSender()
         let share = LocationShare(
             duration: .seconds(3_600),
@@ -191,20 +191,20 @@ struct LocationShareTests {
     }
 
     @Test("When the person stops letting the app have their location, the share ends and says why")
-    func permissionRevoked() async throws {
+    func authorizationRevoked() async throws {
         let harness = ShareHarness()
         try await harness.start()
-        harness.source.setPermission(LocationPermission(access: .denied))
+        harness.source.setAuthorization(LocationAuthorization(access: .denied))
         await harness.sender.waitForUpdates(count: 2)
-        #expect(harness.sender.updates.last?.content == .ended(.permissionRevoked))
-        #expect(await harness.share.state == .ended(.permissionRevoked))
+        #expect(harness.sender.updates.last?.content == .ended(.authorizationRevoked))
+        #expect(await harness.share.state == .ended(.authorizationRevoked))
     }
 
     @Test("When the person turns Precise Location off, the share goes on")
     func reducedAccuracy() async throws {
         let harness = ShareHarness()
         try await harness.start()
-        harness.source.setPermission(LocationPermission(access: .granted(.whileInUse), accuracy: .reduced))
+        harness.source.setAuthorization(LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced))
         await harness.source.waitUntilHandled()
         #expect(await harness.share.state == .sharing)
         #expect(harness.sender.updates.count == 1)

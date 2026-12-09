@@ -3,7 +3,7 @@ import NamusKitCore
 /// What went wrong finding, sharing or watching a location.
 public enum PlacesError: Error, Hashable, Sendable {
     /// The person hasn't let the app have their location: the access says how, so the app can say what to change.
-    case notPermitted(LocationPermission.Access)
+    case notAuthorized(LocationAuthorization.Access)
     /// No location good enough came in time, or the system stopped giving locations.
     case locationUnavailable
     /// The app's sender couldn't send a share's first update, so the share didn't start.
@@ -17,11 +17,11 @@ public enum PlacesError: Error, Hashable, Sendable {
 }
 
 extension PlacesError: LoggableError {
-    /// The case, the access for ``notPermitted(_:)`` and the limit for ``tooManyGeofences(limit:)``.
+    /// The case, the access for ``notAuthorized(_:)`` and the limit for ``tooManyGeofences(limit:)``.
     public var logDescription: String {
         switch self {
-        case .notPermitted(let access):
-            "PlacesError.notPermitted \(LocationPermission(access: access).logName)"
+        case .notAuthorized(let access):
+            "PlacesError.notAuthorized \(LocationAuthorization(access: access).logName)"
         case .locationUnavailable: "PlacesError.locationUnavailable"
         case .sendFailed: "PlacesError.sendFailed"
         case .alreadyStarted: "PlacesError.alreadyStarted"

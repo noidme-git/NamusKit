@@ -11,10 +11,10 @@ struct SystemAuthorization: Sendable, Equatable {
     var accuracy: CLAccuracyAuthorization
 }
 
-extension LocationPermission {
+extension LocationAuthorization {
     /// The permission Core Location's `authorization` stands for.
     init(_ authorization: SystemAuthorization, servicesEnabled: Bool) {
-        let access: LocationPermission.Access = switch authorization.status {
+        let access: LocationAuthorization.Access = switch authorization.status {
         case .notDetermined: .notDetermined
         case .restricted: .restricted
         case .denied: servicesEnabled ? .denied : .servicesOff
@@ -22,7 +22,7 @@ extension LocationPermission {
         case .authorizedAlways: .granted(.always)
         @unknown default: .denied
         }
-        let accuracy: LocationPermission.Accuracy = authorization.accuracy == .reducedAccuracy ? .reduced : .full
+        let accuracy: LocationAuthorization.Accuracy = authorization.accuracy == .reducedAccuracy ? .reduced : .full
         self.init(access: access, accuracy: accuracy)
     }
 }
