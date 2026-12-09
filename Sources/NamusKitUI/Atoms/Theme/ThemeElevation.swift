@@ -71,8 +71,10 @@ extension Theme {
 /// A raised surface's shadow, which shows in a light appearance only: black at an opacity, blurred and dropped below
 /// the surface.
 public struct SurfaceShadow: Sendable, Hashable {
-    /// How far the shadow spreads, in points.
-    public var radius: CGFloat
+    /// How far the shadow spreads, in points; a negative value, or one that isn't a number, is kept at 0.
+    public var radius: CGFloat {
+        didSet { radius = TokenSafety.length(radius) }
+    }
     /// How far below the surface it falls, in points.
     public var yOffset: CGFloat
     /// How dark it is, from 0 to 1; a value outside that range is kept within it.
@@ -87,7 +89,7 @@ public struct SurfaceShadow: Sendable, Hashable {
     ///   - yOffset: How far below the surface it falls, in points.
     ///   - opacity: How dark it is, from 0 to 1.
     public init(radius: CGFloat, yOffset: CGFloat, opacity: Double) {
-        self.radius = max(radius, 0)
+        self.radius = TokenSafety.length(radius)
         self.yOffset = yOffset
         self.opacity = Self.fraction(opacity)
     }

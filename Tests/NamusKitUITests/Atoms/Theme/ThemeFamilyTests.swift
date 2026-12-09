@@ -230,6 +230,11 @@ struct ThemeFamilyTests {
         var shadow = SurfaceShadow(radius: 2, yOffset: 1, opacity: 0.1)
         shadow.opacity = -1
         #expect(shadow.opacity == 0)
+        shadow.radius = -4
+        #expect(shadow.radius == 0)
+        shadow.radius = .nan
+        #expect(shadow.radius == 0)
+        #expect(SurfaceShadow(radius: .nan, yOffset: 0, opacity: 0.1).radius == 0)
     }
 
     @Test("Rows and fields are never shorter than the tap minimum, and grow at a comfortable density")
