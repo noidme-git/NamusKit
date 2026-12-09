@@ -13,7 +13,8 @@ import Synchronization
 public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable {
     private let session: AVAudioSession
     private let notificationCenter: NotificationCenter
-    private let observers = Mutex<[any NSObjectProtocol]>([])
+    /// The observers of each event stream handed out, by the stream's number.
+    private let observers = Mutex<(next: Int, byStream: [Int: Observers])>((0, [:]))
 
     /// Creates the session.
     ///
@@ -26,7 +27,8 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
     }
 
     deinit {
-        for observer in observers.withLock({ $0 }) {
+        let all = observers.withLock { Observers(tokens: $0.byStream.values.flatMap(\.tokens)) }
+        for observer in all.tokens {
             notificationCenter.removeObserver(observer)
         }
     }
@@ -102,15 +104,22 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         ) { _ in
             continuation.yield(.mediaServicesReset)
         }
-        let added: [any NSObjectProtocol] = [interruption, routeChange, reset]
-        observers.withLock { $0 += added }
-        let center = notificationCenter
-        continuation.onTermination = { _ in
-            for observer in added {
-                center.removeObserver(observer)
-            }
+        let number = observers.withLock { observers in
+            observers.next += 1
+            observers.byStream[observers.next] = Observers(tokens: [interruption, routeChange, reset])
+            return observers.next
+        }
+        continuation.onTermination = { [weak self] _ in
+            self?.removeObservers(ofStream: number)
         }
         return stream
+    }
+
+    private func removeObservers(ofStream number: Int) {
+        let removed = observers.withLock { $0.byStream.removeValue(forKey: number) }
+        for observer in removed?.tokens ?? [] {
+            notificationCenter.removeObserver(observer)
+        }
     }
 
     private func perform(_ body: () throws -> Void) throws(RTCError) {
@@ -150,6 +159,11 @@ public final class SystemCallAudioSession: CallAudioSession, @unchecked Sendable
         default: .other
         }
     }
+}
+
+/// A stream's notification observers. The center's tokens may be removed from any thread.
+private struct Observers: @unchecked Sendable {
+    let tokens: [any NSObjectProtocol]
 }
 
 /// The audio session, carried into a notification's handler: AVAudioSession is safe to read from any thread.
