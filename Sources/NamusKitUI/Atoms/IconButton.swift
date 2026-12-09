@@ -175,7 +175,6 @@ private struct IconButtonChrome: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.displayScale) private var displayScale
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 100
 
     var body: some View {
@@ -208,13 +207,10 @@ private struct IconButtonChrome: View {
                 in: theme.palette
             )
             let isSettling = configuration.isPressed && emphasis != .borderless
-            let edge = emphasis == .borderless ? Theme.BorderWidth.none : theme.borders.interactive
             symbol
                 .foregroundStyle(colors.label)
                 .background(colors.fill ?? .clear, in: Circle())
-                .overlay(
-                    Circle().strokeBorder(theme.palette.outline, lineWidth: edge.points(displayScale: displayScale))
-                )
+                .controlEdge(in: Circle(), isShown: emphasis != .borderless)
                 .minimumHitArea()
                 .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
                 .scaleEffect(ButtonPress.scale(isPressed: isSettling, motion: theme.motion))

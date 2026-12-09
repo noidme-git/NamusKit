@@ -83,7 +83,6 @@ struct SolidButtonChrome: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let metrics = ButtonMetrics(controlSize, density: theme.density)
@@ -97,12 +96,7 @@ struct SolidButtonChrome: View {
             .padding(.vertical, metrics.padding.vertical)
             .padding(.horizontal, metrics.horizontalPadding(in: shape))
             .background(colors.fill ?? .clear, in: shape)
-            .overlay(
-                shape.strokeBorder(
-                    theme.palette.outline,
-                    lineWidth: theme.borders.interactive.points(displayScale: displayScale)
-                )
-            )
+            .controlEdge(in: shape)
             .minimumHitArea()
             .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
             .scaleEffect(ButtonPress.scale(isPressed: configuration.isPressed, motion: theme.motion))
@@ -142,5 +136,32 @@ struct FloatingButtonChrome: View {
             )
             .minimumHitArea()
             .opacity(configuration.isPressed ? ButtonPress.opacity : 1)
+    }
+}
+
+extension View {
+    /// The theme's edge for a control drawn in solid colours, in `shape`: the palette's control outline at the
+    /// theme's width for anything people act on, or none; none at all when `isShown` is `false`, as for a borderless
+    /// control, which has no shape to outline.
+    func controlEdge(in shape: some InsettableShape, isShown: Bool = true) -> some View {
+        modifier(ControlEdgeModifier(shape: shape, isShown: isShown))
+    }
+}
+
+private struct ControlEdgeModifier<Outline: InsettableShape>: ViewModifier {
+    let shape: Outline
+    let isShown: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        let width = isShown ? theme.borders.interactive : .none
+        content.overlay(
+            shape.strokeBorder(
+                width == .none ? .clear : theme.palette.outline,
+                lineWidth: width.points(displayScale: displayScale)
+            )
+        )
     }
 }
