@@ -79,6 +79,30 @@ Kits ready on `main`:
   rotates whenever membership changes and is sealed to each member, messages sealed and signed with the epoch's key,
   deliveries the app sends over any transport, invitations held until accepted, and history and keys kept in the
   app's own file and secret stores.
+- **NamusKitPurchases** (Domain): in-app purchases through StoreKit 2 with no server: products, purchases and
+  offers, subscriptions with their renewal state and grace periods, and the person's entitlements taken from the
+  device's signed record. Only purchases whose signature verified grant anything; each reaches the app as an event
+  (purchased or revoked) before it's finished; and a marketplace seam puts the App Store in the app and an in-memory
+  marketplace in tests and previews.
+- **NamusKitMedia** (Domain): photos, videos and voice notes, with no interface: photos decoded within limits,
+  turned upright, stripped of metadata and written as JPEG or HEIC within a byte limit, with a thumbnail and a small
+  placeholder; videos transcoded to MP4 in standard-range colour with poster frames; mono AAC settings and waveforms
+  for voice notes; a compact binary descriptor of each item for the receiver; and large files moved in chunks whose
+  SHA-256 is checked, in any order, resuming after a restart. Long work reports progress and can be cancelled
+  without leaving a partial file.
+- **NamusKitCalls** (Domain): calls without their media or signalling, which stay the app's: a call center that moves
+  each call through its states (ringing, connecting, connected, reconnecting, on hold, ended with a reason), ends rings
+  and connections that run out of time on an injected clock, and holds, ends or turns away a second call by the app's
+  call waiting rule; the system's call screen through CallKit, or the app's own screens where there's none; a media
+  engine seam the app implements, started and stopped in order with the system's audio session; and VoIP pushes
+  through PushKit, each reported as a call at once, with the push token handed to the Notifications kit's push
+  registration.
+- **NamusKitMessaging** (Domain): conversations and their messages: one conversation per person (keyed by their
+  fingerprint) or per group, whatever transport carried them; an SQLite history on the device with pages by date,
+  unread counts, retention and streams of changes; edits, deletions and reactions; a messenger that seals each
+  message to every participant through the Sync outbox, opens and checks what arrives, asks the app's sender policy
+  whether to accept, hold or refuse it, drops copies, and merges delivery and read receipts so a message's state
+  never goes back.
 - **NamusKitUI** (Design): a SwiftUI design system: themes worked out from a brand (or palettes drawn by hand)
   whose text reads at WCAG AA on every surface, in light and dark and with Increase Contrast; tokens for spacing,
   corner radii and motion that respects Reduce Motion; Liquid Glass surfaces that turn solid with Reduce

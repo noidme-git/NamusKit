@@ -1,0 +1,234 @@
+import Foundation
+import NamusKitRealtime
+import Synchronization
+
+/// What a relay keeps per socket, and what a ``Relay`` restores on each new one: its subscriptions, the events it
+/// hasn't answered yet, and how far the socket's credentials have got.
+///
+/// The relay's actor and its ``RelaySocketSetup`` both read and change it, so it lives behind a lock rather than on
+/// the actor, and holds no reference back to the relay.
+final class RelaySession: Sendable {
+    /// How far the current socket has got with the relay's challenge (NIP-42).
+    enum CredentialPhase: Equatable {
+        /// The relay hasn't sent a challenge on this socket.
+        case notAsked
+        /// Responses to the challenge are out, waiting for the relay's verdicts: the keys not answered yet, by the
+        /// ID of their response, and those accepted so far.
+        case answering(pending: [Event.ID: PublicKey], accepted: Set<PublicKey>)
+        /// The relay has given its verdict on every response: the keys it accepted, perhaps none.
+        case settled(accepted: Set<PublicKey>)
+
+        /// The keys the relay has accepted so far.
+        var acceptedKeys: Set<PublicKey> {
+            switch self {
+            case .notAsked: []
+            case .answering(_, let accepted), .settled(let accepted): accepted
+            }
+        }
+    }
+
+    struct State {
+        /// The open subscriptions, restored on every new socket.
+        var requests: [String: [Filter]] = [:]
+        /// The order subscriptions were opened in, so they're restored in that order.
+        var requestOrder: [String] = []
+        /// Events written and not answered yet, sent again on a new socket.
+        var unanswered: [Event.ID: Event] = [:]
+        /// The keys to present when the relay asks.
+        var credentials: [PrivateKey] = []
+        /// Counts the sockets, so what belongs to an old one is told apart.
+        var socket: UInt64 = 0
+        /// How far the current socket has got with the relay's challenge.
+        var credentialPhase = CredentialPhase.notAsked
+
+        /// The keys the relay accepted on the current socket.
+        var acceptedKeys: Set<PublicKey> {
+            credentialPhase.acceptedKeys
+        }
+
+        /// Starts answering a challenge with responses for `pending`, forgetting any earlier verdicts.
+        mutating func beginAnswering(_ pending: [Event.ID: PublicKey]) {
+            credentialPhase = pending.isEmpty ? .settled(accepted: []) : .answering(pending: pending, accepted: [])
+        }
+
+        /// Takes the relay's verdict on the response with `id`, and returns the key it was for, or `nil` when it
+        /// answered no response waiting on this socket.
+        mutating func takeVerdict(on id: Event.ID, isAccepted: Bool) -> PublicKey? {
+            guard case .answering(var pending, var accepted) = credentialPhase,
+                  let key = pending.removeValue(forKey: id) else {
+                return nil
+            }
+            if isAccepted {
+                accepted.insert(key)
+            }
+            credentialPhase = pending.isEmpty
+                ? .settled(accepted: accepted)
+                : .answering(pending: pending, accepted: accepted)
+            return key
+        }
+    }
+
+    private let state = Mutex(State())
+
+    /// Reads or changes the state under the lock.
+    func withState<Result>(_ body: (inout State) -> Result) -> Result {
+        state.withLock { body(&$0) }
+    }
+
+    /// What a new socket must be told.
+    struct Restoration {
+        /// The socket's number.
+        let socket: UInt64
+        /// The subscriptions, in the order they were opened.
+        let requests: [ClientMessage]
+        /// The events still unanswered.
+        let unanswered: [Event]
+        /// The keys to present.
+        let credentials: [PrivateKey]
+    }
+
+    /// Forgets what belonged to the last socket, and returns what the new one must be told.
+    func beginSocket() -> Restoration {
+        state.withLock { state in
+            state.socket += 1
+            state.credentialPhase = .notAsked
+            let requests = state.requestOrder.compactMap { id in
+                state.requests[id].map { ClientMessage.request(subscriptionID: id, filters: $0) }
+            }
+            return Restoration(
+                socket: state.socket,
+                requests: requests,
+                unanswered: Array(state.unanswered.values),
+                credentials: state.credentials
+            )
+        }
+    }
+
+    /// Adds a subscription to restore.
+    func addRequest(_ id: String, filters: [Filter]) {
+        state.withLock { state in
+            if state.requests.updateValue(filters, forKey: id) == nil {
+                state.requestOrder.append(id)
+            }
+        }
+    }
+
+    /// Removes a subscription, so it isn't restored.
+    func removeRequest(_ id: String) {
+        state.withLock { state in
+            if state.requests.removeValue(forKey: id) != nil {
+                state.requestOrder.removeAll { $0 == id }
+            }
+        }
+    }
+}
+
+/// Runs on every new socket of a relay's connection: answers the relay's challenge if it comes at once (NIP-42),
+/// then restores the relay's subscriptions and sends again the events it hasn't answered.
+///
+/// A challenge that comes later, once the socket is open, is answered by the ``Relay`` itself.
+struct RelaySocketSetup: SocketAuthenticator {
+    let session: RelaySession
+    let relayURL: URL
+    /// How long to wait for a challenge before going on without one; zero to not wait.
+    let challengeTimeout: Duration
+    /// How long to wait for the relay's verdict on the credentials.
+    let verdictTimeout: Duration
+    let sleep: @Sendable (Duration) async throws -> Void
+    let now: @Sendable () -> Date
+
+    func authenticate(_ socket: PendingSocket) async throws {
+        let restoration = session.beginSocket()
+        if !restoration.credentials.isEmpty, challengeTimeout > .zero,
+           let first = try await receive(on: socket, within: challengeTimeout) {
+            if case .challenge(let challenge)? = try? RelayMessage(parsing: first.text ?? "") {
+                try await respond(to: challenge, with: restoration.credentials, on: socket)
+            } else {
+                socket.forward(first)
+            }
+        }
+        for request in restoration.requests {
+            try await socket.send(.text(request.encoded()))
+        }
+        for event in restoration.unanswered {
+            try await socket.send(.text(ClientMessage.event(event).encoded()))
+        }
+    }
+
+    /// Sends one response for each key, and waits for the relay's verdicts, passing on whatever else it sends
+    /// meanwhile. Keys it gives no verdict on in time count as refused, so the phase is always settled after.
+    private func respond(to challenge: String, with credentials: [PrivateKey], on socket: PendingSocket) async throws {
+        var pending: [Event.ID: PublicKey] = [:]
+        var responses: [Event] = []
+        for key in credentials {
+            let response = try Relay.challengeResponse(to: challenge, relayURL: relayURL, key: key, at: now())
+            pending[response.id] = key.publicKey
+            responses.append(response)
+        }
+        session.withState { $0.beginAnswering(pending) }
+        for response in responses {
+            try await socket.send(.text(ClientMessage.challengeResponse(response).encoded()))
+        }
+        while !pending.isEmpty, let message = try await receive(on: socket, within: verdictTimeout) {
+            if case .eventResult(let id, let isAccepted, _)? = try? RelayMessage(parsing: message.text ?? ""),
+               pending.removeValue(forKey: id) != nil {
+                _ = session.withState { $0.takeVerdict(on: id, isAccepted: isAccepted) }
+            } else {
+                socket.forward(message)
+            }
+        }
+        session.withState { state in
+            state.credentialPhase = .settled(accepted: state.acceptedKeys)
+        }
+    }
+
+    /// The next message on `socket`, or `nil` when none comes within `limit`. A message that comes just as the time
+    /// runs out is still returned, never lost.
+    private func receive(
+        on socket: PendingSocket,
+        within limit: Duration
+    ) async throws(RealtimeError) -> SocketMessage? {
+        enum Outcome: Sendable {
+            case message(SocketMessage)
+            case failure(RealtimeError)
+            case timeUp
+        }
+        let outcome = await withTaskGroup(of: Outcome.self) { group in
+            group.addTask {
+                do throws(RealtimeError) {
+                    return .message(try await socket.receive())
+                } catch {
+                    return .failure(error)
+                }
+            }
+            group.addTask { [sleep] in
+                try? await sleep(limit)
+                return .timeUp
+            }
+            var outcome = await group.next() ?? .timeUp
+            group.cancelAll()
+            // The other task, cancelled: a receive that had already got a message returns it anyway.
+            while let other = await group.next() {
+                if case .message = other {
+                    outcome = other
+                }
+            }
+            return outcome
+        }
+        switch outcome {
+        case .message(let message): return message
+        case .failure(let error): throw error
+        case .timeUp: return nil
+        }
+    }
+}
+
+extension SocketMessage {
+    /// The message as text: a text message's text, or a binary message's bytes when they're UTF-8.
+    var text: String? {
+        switch self {
+        case .text(let text): text
+        case .binary(let data): String(validating: data, as: UTF8.self)
+        }
+    }
+}

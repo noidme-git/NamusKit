@@ -1,0 +1,68 @@
+/// What went wrong with a key, an event, a message or an encrypted payload.
+///
+/// Every error this kit throws is a `NostrError`, so a `catch` can match its cases directly. The cases carry no keys,
+/// content or relay text, so logging one shows only what went wrong.
+///
+/// A relay's answers aren't errors: a refused event or a closed subscription comes back as a ``PublishOutcome`` or a
+/// ``SubscriptionUpdate`` with the relay's ``RelayReason``.
+public enum NostrError: Error, Sendable, Hashable {
+    /// Key bytes aren't a valid secp256k1 key: not 32 bytes, a private key that's zero or not below the curve order,
+    /// or a public key whose x coordinate has no point on the curve.
+    case invalidKey
+
+    /// Signature bytes aren't 64 bytes long, or the signature doesn't verify under the event's author.
+    case invalidSignature
+
+    /// An event ID isn't 32 bytes, or isn't the SHA-256 of the event's serialization, so the event was changed after
+    /// it was signed.
+    case invalidEventID
+
+    /// An event was signed with a key other than its author's.
+    case authorMismatch
+
+    /// JSON that should be an event isn't one: a field is missing, of the wrong type or out of range, or a tag is
+    /// empty or holds something other than strings.
+    case malformedEvent
+
+    /// JSON that should be a filter isn't one.
+    case malformedFilter
+
+    /// Text that should be a protocol message isn't one: not a JSON array that starts with a known type and holds
+    /// the fields that type needs.
+    case malformedMessage
+
+    /// A message whose type this kit doesn't read, such as `COUNT`. The type is a protocol word, never content.
+    case unsupportedMessage(type: String)
+
+    /// A subscription ID is empty or longer than 64 characters.
+    case invalidSubscriptionID
+
+    /// Text isn't valid bech32: a character outside its alphabet, mixed case, a bad checksum, or data of the wrong
+    /// length.
+    case invalidBech32
+
+    /// The bech32 text is valid but of another kind than asked for, such as an `nsec` where an `npub` belongs.
+    case bech32PrefixMismatch(expected: String, found: String)
+
+    /// An encrypted payload is of a version this kit doesn't read: not NIP-44 version 2.
+    case unsupportedVersion
+
+    /// An encrypted payload has the wrong size or isn't base64.
+    case malformedPayload
+
+    /// An encrypted payload didn't open: it was changed, or sealed for another conversation.
+    case authenticationFailed
+
+    /// An opened payload's padding is wrong, so it wasn't sealed by a NIP-44 implementation.
+    case invalidPadding
+
+    /// Text to seal is empty or longer than 65,535 bytes of UTF-8.
+    case invalidPlaintextLength
+
+    /// An event isn't of the kind its place calls for, such as a gift wrap that isn't kind 1059 or a seal that isn't
+    /// kind 13.
+    case unexpectedKind(Event.Kind)
+
+    /// A gift-wrapped event names an author other than the key that sealed it, so its author can't be trusted.
+    case senderMismatch
+}

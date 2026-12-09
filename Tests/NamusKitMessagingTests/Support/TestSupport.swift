@@ -1,0 +1,205 @@
+import Foundation
+import NamusKitCore
+import NamusKitIdentity
+import NamusKitSync
+import Synchronization
+import Testing
+@testable import NamusKitMessaging
+
+/// The date tests start at: a whole number of milliseconds, so dates survive the store exactly.
+let startDate = Date(timeIntervalSince1970: 1_800_000_000)
+
+/// A date `seconds` after ``startDate``.
+func at(_ seconds: TimeInterval) -> Date {
+    startDate.addingTimeInterval(seconds)
+}
+
+/// A clock a test sets by hand, for the dates a messenger gives messages and receipts.
+final class TestNow: Sendable {
+    private let date: Mutex<Date>
+
+    init(_ date: Date = startDate) {
+        self.date = Mutex(date)
+    }
+
+    /// The date now.
+    var now: Date {
+        date.withLock { $0 }
+    }
+
+    /// Moves the clock on by `seconds`.
+    func advance(by seconds: TimeInterval) {
+        date.withLock { $0.addTimeInterval(seconds) }
+    }
+
+    /// The closure a messenger takes.
+    var closure: @Sendable () -> Date {
+        { self.now }
+    }
+}
+
+/// A transport that accepts every item and hands each to the test through ``items``.
+final class RecordingTransport: Outbox.Transport {
+    let items: AsyncStream<Outbox.Item>
+    private let continuation: AsyncStream<Outbox.Item>.Continuation
+
+    init() {
+        (items, continuation) = AsyncStream.makeStream(of: Outbox.Item.self)
+    }
+
+    func canCarry(_ item: Outbox.Item) async -> Bool {
+        true
+    }
+
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        continuation.yield(item)
+        return .accepted
+    }
+}
+
+/// A transport that can never carry anything, so an outbox holds its items as queued.
+struct UnreachableTransport: Outbox.Transport {
+    func canCarry(_ item: Outbox.Item) async -> Bool {
+        false
+    }
+
+    func send(_ item: Outbox.Item) async -> Outbox.SendOutcome {
+        .unavailable
+    }
+}
+
+/// One person in a test: their identity, store, outbox and messenger.
+struct Person {
+    let identity: Identity
+    let store: MessageStore
+    let outbox: Outbox
+    let messenger: Messenger
+    /// What the outbox sends, when it was made with ``isSending``; otherwise nothing ever comes.
+    let sent: AsyncStream<Outbox.Item>
+
+    var publicIdentity: PublicIdentity {
+        identity.publicIdentity
+    }
+
+    var fingerprint: Fingerprint {
+        identity.fingerprint
+    }
+
+    /// A person with an in-memory store.
+    ///
+    /// - Parameters:
+    ///   - isSending: Whether the outbox starts and sends every item through a transport that hands it to ``sent``.
+    ///     Otherwise the outbox never starts, so its items stay queued and can be checked by ``Outbox/state(of:to:)``.
+    ///   - followsOutbox: Whether the messenger starts following the outbox. A test that hands the messenger outbox
+    ///     updates itself doesn't, so the outbox's own updates can't race them.
+    ///   - receiptPolicy: The messenger's receipt policy.
+    ///   - now: The messenger's and the store's clock.
+    ///   - senderPolicy: The messenger's sender policy; everyone is accepted by default.
+    static func make(
+        isSending: Bool = false,
+        followsOutbox: Bool = true,
+        receiptPolicy: ReceiptPolicy = ReceiptPolicy(),
+        now: TestNow = TestNow(),
+        senderPolicy: @escaping @Sendable (PublicIdentity) async -> SenderDecision = { _ in .accept }
+    ) async throws -> Person {
+        let identity = Identity()
+        let store = try MessageStore(location: .inMemory, now: now.closure)
+        let transport = RecordingTransport()
+        let outbox = Outbox(
+            transports: isSending ? [transport] : [UnreachableTransport()],
+            store: InMemoryFileStore(),
+            now: now.closure
+        )
+        let messenger = Messenger(
+            identity: identity,
+            store: store,
+            outbox: outbox,
+            receiptPolicy: receiptPolicy,
+            now: now.closure,
+            senderPolicy: senderPolicy
+        )
+        if followsOutbox {
+            await messenger.start()
+        }
+        if isSending {
+            try await outbox.start()
+        }
+        return Person(identity: identity, store: store, outbox: outbox, messenger: messenger, sent: transport.items)
+    }
+
+    /// Data `self` sealed to `recipient` that holds `event`, as a transport would deliver it.
+    func seal(_ event: Event, to recipient: Person) throws -> Data {
+        try identity.seal(event.encoded(), to: recipient.publicIdentity)
+    }
+}
+
+extension Messenger {
+    /// Hands the messenger an outbox update that moves message `id` to `state` for `destination`.
+    func apply(_ state: DeliveryState, to id: Message.ID, for destination: String) async {
+        await apply(Outbox.Update(id: id.rawValue, destination: destination, state: state))
+    }
+}
+
+extension Message.ID {
+    /// An identifier a test writes out, which must be a valid one.
+    init(_ text: String) {
+        self.init(rawValue: text)!
+    }
+}
+
+extension AsyncStream.Iterator {
+    /// The next element, which a test expects to come.
+    mutating func expectNext(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Element {
+        try #require(await next(), "The stream ended", sourceLocation: sourceLocation)
+    }
+}
+
+extension Event {
+    /// A message event from a test.
+    static func message(
+        _ text: String,
+        id: String = Message.ID().rawValue,
+        group: String? = nil,
+        date: Date = startDate,
+        inReplyTo: Message.ID? = nil
+    ) -> Event {
+        Event(id: id, group: group, date: date, content: .message(Message.Body(text: text), inReplyTo: inReplyTo))
+    }
+
+    /// A change from a test: an edit, a deletion or a reaction.
+    static func change(_ content: Content, group: String? = nil, date: Date = startDate) -> Event {
+        Event(id: Message.ID().rawValue, group: group, date: date, content: content)
+    }
+
+    /// A receipt from a test.
+    static func receipt(_ receipt: Outbox.Receipt, for ids: [Message.ID], date: Date = startDate) -> Event {
+        Event(id: Message.ID().rawValue, group: nil, date: date, content: .receipt(receipt, ids: ids.map(\.rawValue)))
+    }
+}
+
+/// Opens an outbox item `recipient` was sent, and decodes the event it holds.
+func open(_ item: Outbox.Item, by recipient: Person) throws -> (event: Event, sender: PublicIdentity) {
+    let (bytes, sender) = try recipient.identity.open(item.payload)
+    return (try Event(decoding: bytes), sender)
+}
+
+/// A message for the store tests.
+func storedMessage(
+    _ text: String,
+    id: String = Message.ID().rawValue,
+    in conversationID: Conversation.ID,
+    author: Fingerprint,
+    direction: Message.Direction = .incoming,
+    sentAt seconds: TimeInterval = 0,
+    isRead: Bool? = nil
+) -> Message {
+    Message(
+        id: Message.ID(id),
+        conversationID: conversationID,
+        author: author,
+        direction: direction,
+        sentDate: at(seconds),
+        body: Message.Body(text: text),
+        isRead: isRead
+    )
+}
