@@ -19,6 +19,10 @@ let identity = try await identities.loadOrCreate(named: "main")
 If the secret store can't be read yet, for example a keychain before the device's first unlock, the call throws the
 secret store's error and makes nothing, so the app can try again once it's readable.
 
+Give the store the app's log, `IdentityStore(secrets: keychain, log: log)`, and it writes what it loads, makes, saves,
+rotates and removes, and what fails, under "identity.store". Names and fingerprints are written redacted, and keys
+never. Keys, signing and sealing are values, and don't log: the code that calls them logs what it does.
+
 ## Share the public half
 
 A ``PublicIdentity`` is safe to share. Put it in JSON with `Codable`, or in a link or QR code as text:
