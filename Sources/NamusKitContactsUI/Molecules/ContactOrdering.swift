@@ -52,18 +52,17 @@ struct ContactOrdering: Sendable {
 
     // MARK: Sections
 
-    /// `contacts` in the policy's order and sections, each made into the summary a row shows. A list with nobody in
-    /// it has no sections.
-    func sections(of contacts: [Contact], summary: (Contact) -> PersonSummary) -> [ContactSection] {
-        let ordered = sorted(contacts)
-        guard !ordered.isEmpty else { return [] }
+    /// `people`, given in the policy's order (see ``sorted(_:)``), each with the summary their row shows, in the
+    /// policy's sections. A list with nobody in it has no sections.
+    func sections(of people: [(contact: Contact, person: PersonSummary)]) -> [ContactSection] {
+        guard !people.isEmpty else { return [] }
         switch policy.grouping {
         case .ungrouped:
-            return [ContactSection(title: "", people: ordered.map(summary))]
+            return [ContactSection(title: "", people: people.map(\.person))]
         case .initial:
             var groups: [String: [PersonSummary]] = [:]
-            for contact in ordered {
-                groups[initial(of: Self.chosenName(of: contact)), default: []].append(summary(contact))
+            for (contact, person) in people {
+                groups[initial(of: Self.chosenName(of: contact)), default: []].append(person)
             }
             return groups.keys.sorted(by: titlePrecedes).map { title in
                 ContactSection(title: title, people: groups[title] ?? [])
@@ -71,20 +70,36 @@ struct ContactOrdering: Sendable {
         }
     }
 
-    /// The section a name goes under: its first letter without its accent, in capitals, or ``otherSectionTitle`` for
-    /// a name that doesn't start with a letter, and for none.
+    /// The section a name goes under: its first letter in capitals, or ``otherSectionTitle`` for a name that doesn't
+    /// start with a letter, and for none.
     ///
-    /// Only the letter's first scalar counts, so a letter with a vowel sign, as in Indic scripts, goes under its
-    /// consonant.
+    /// A letter loses its accent only where the policy's locale counts the two as one letter: "Émile" goes under "E"
+    /// in English, but "Åsa" under "Å" in Swedish and "Ñuño" under "Ñ" in Spanish, which their alphabets order as
+    /// letters of their own. Only the letter's first scalar counts, so a letter with a vowel sign, as in Indic scripts,
+    /// goes under its consonant.
     func initial(of name: String?) -> String {
         guard let first = name?.first, first.isLetter else { return Self.otherSectionTitle }
-        let folded = String(first)
-            .folding(options: [.diacriticInsensitive, .widthInsensitive], locale: policy.locale)
-            .uppercased(with: policy.locale)
-        guard let scalar = folded.unicodeScalars.first, scalar.properties.isAlphabetic else {
+        let letter = String(first).precomposedStringWithCanonicalMapping
+        let folded = letter.folding(options: [.diacriticInsensitive, .widthInsensitive], locale: policy.locale)
+        let base = folded == letter || isForm(letter, of: folded) ? folded : letter
+        let shown = base.uppercased(with: policy.locale)
+        guard let scalar = shown.unicodeScalars.first, scalar.properties.isAlphabetic else {
             return Self.otherSectionTitle
         }
         return String(scalar)
+    }
+
+    /// Whether the policy's alphabet counts `letter` as a form of `base`, such as "É" of "E" in English, rather than a
+    /// letter of its own, such as "Å" in Swedish.
+    ///
+    /// Compared alone with accents set aside, the two always compare the same, even where the alphabet orders them
+    /// apart. Each followed by letters that differ, they let those letters decide only when the alphabet has them as
+    /// one: "Åa" comes before "Ab" in English, after it in Swedish.
+    private func isForm(_ letter: String, of base: String) -> Bool {
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
+        let lower = (letter + "a").compare(base + "b", options: options, range: nil, locale: policy.locale)
+        let higher = (letter + "b").compare(base + "a", options: options, range: nil, locale: policy.locale)
+        return lower == .orderedAscending && higher == .orderedDescending
     }
 
     /// Whether the section titled `lhs` comes before the one titled `rhs`: in the locale's alphabet, with

@@ -75,8 +75,8 @@ final class RecordingDelivery: ContactMessageDelivery {
     }
 }
 
-/// Mutes kept in memory, which can fail on command.
-final class InMemoryMutes: MuteSettings {
+/// Mutes kept in memory, as they were set, which can fail on command.
+final class RecordingMutes: MuteStore {
     private struct State {
         var ends: [Fingerprint: Date] = [:]
         var error: TestFailure?
@@ -113,6 +113,20 @@ final class InMemoryMutes: MuteSettings {
             if let error = current.error { throw error }
             current.ends[person] = nil
         }
+    }
+}
+
+/// A value a test changes while a model reads it, from a closure it was given.
+final class Shared<Value: Sendable>: Sendable {
+    private let mutex: Mutex<Value>
+
+    init(_ value: Value) {
+        mutex = Mutex(value)
+    }
+
+    var value: Value {
+        get { mutex.withLock { $0 } }
+        set { mutex.withLock { $0 = newValue } }
     }
 }
 

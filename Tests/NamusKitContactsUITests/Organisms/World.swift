@@ -4,6 +4,7 @@ import NamusKitCore
 import NamusKitIdentity
 import NamusKitTesting
 import NamusKitUI
+import Synchronization
 @testable import NamusKitContactsUI
 
 /// Everything a model test needs: the person's contact store on a file store that fails on command, a clock moved by
@@ -14,24 +15,31 @@ final class World {
     let clock: ManualClock
     let sink = InMemoryLogSink()
     let redactor = Redactor(salt: Data("a salt of the test world".utf8))
-    let files = FaultInjectingFileStore()
+    let files: FaultInjectingFileStore
     let delivery = RecordingDelivery()
-    let mutes = InMemoryMutes()
+    let mutes = RecordingMutes()
     let format = InviteLinkFormat(scheme: "https", host: "example.com", path: "/invite")
     let store: ContactStore
     /// The other people's stores, by their fingerprints.
     private var others: [Fingerprint: ContactStore] = [:]
 
-    /// Creates a world whose store keeps `limits`, and names the person "Me".
-    init(limits: ContactStore.Limits = ContactStore.Limits()) {
+    /// Creates a world whose store keeps `limits` in `base`, dates by a clock `storeLag` behind the models', and names
+    /// the person "Me".
+    init(
+        limits: ContactStore.Limits = ContactStore.Limits(),
+        storeLag: Duration = .zero,
+        base: any FileStore = InMemoryFileStore()
+    ) {
         let clock = ManualClock(startDate: testStartDate)
         self.clock = clock
+        files = FaultInjectingFileStore(base)
+        let lag = storeLag.timeInterval
         store = ContactStore(
             identity: Cast.person,
             profile: Profile(name: "Me"),
             files: files,
             limits: limits,
-            now: { clock.date }
+            now: { clock.date - lag }
         )
     }
 
@@ -82,6 +90,13 @@ final class World {
         return contact
     }
 
+    /// Saves `contact` in the person's file through a store of its own, so the world's store finds it there when it
+    /// first reads the file.
+    func addContactToFile(_ contact: Contact) async throws {
+        let writer = ContactStore(identity: Cast.person, files: files, now: now)
+        try await writer.save(contact)
+    }
+
     /// Has `identity`'s person, calling themselves `name`, ask the person to become a contact, with `invite` if
     /// given, and delivers the request.
     @discardableResult
@@ -117,8 +132,11 @@ final class World {
 
     // MARK: Models
 
-    /// A contact list over the world's store.
-    func list(policy: ContactListPolicy = ContactListPolicy(locale: Locale(identifier: "en_US"))) -> ContactListModel {
+    /// A contact list over the world's store, told that the contacts in `newKeys` have new keys.
+    func list(
+        policy: ContactListPolicy = ContactListPolicy(locale: Locale(identifier: "en_US")),
+        newKeys: Set<Fingerprint> = []
+    ) -> ContactListModel {
         ContactListModel(
             contacts: store,
             delivery: delivery,
@@ -126,25 +144,29 @@ final class World {
             clock: clock,
             now: now,
             image: { ImageReference(id: "avatar-\($0.hexEncodedString())") },
+            hasNewKeys: { newKeys.contains($0) },
             log: log
         )
     }
 
-    /// The profile of `identity`'s person.
+    /// The profile of `identity`'s person, told whether they have new keys, with the world's mutes unless it
+    /// `keepsMutes` is false.
     func profile(
         of identity: Identity,
-        sharesUnverifiedContacts: Bool = false,
-        hasNewKeys: Bool = false
+        policy: ContactProfilePolicy = ContactProfilePolicy(),
+        hasNewKeys: Bool = false,
+        keepsMutes: Bool = true
     ) -> ContactProfileModel {
         ContactProfileModel(
             id: identity.id,
             ownIdentity: Cast.person.publicIdentity,
             contacts: store,
-            mutes: mutes,
-            sharesUnverifiedContacts: sharesUnverifiedContacts,
-            hasNewKeys: hasNewKeys,
+            delivery: delivery,
+            mutes: keepsMutes ? mutes : nil,
+            policy: policy,
             clock: clock,
             now: now,
+            hasNewKeys: { _ in hasNewKeys },
             log: log
         )
     }
@@ -168,5 +190,66 @@ final class World {
     func link(from identity: Identity, name: String?, lifetime: TimeInterval = 3_600) throws -> URL {
         let invite = try Invite(signedBy: identity, profile: Profile(name: name), expirationDate: clock.date + lifetime)
         return format.encode(invite)
+    }
+}
+
+/// A file store whose next load waits until the test lets it go, so a test can act while a model reads its store.
+///
+/// The held load blocks the thread the store's actor runs on, never the main actor the models and tests run on.
+final class GatedFileStore: FileStore {
+    private let base = InMemoryFileStore()
+    private let isHolding = Mutex(false)
+    private let gate = DispatchSemaphore(value: 0)
+    private let enteredContinuation: AsyncStream<Void>.Continuation
+    /// Yields once each time a held load has begun.
+    let entered: AsyncStream<Void>
+
+    init() {
+        (entered, enteredContinuation) = AsyncStream.makeStream(of: Void.self)
+    }
+
+    /// Makes the next load wait until ``release()``.
+    func holdNextLoad() {
+        isHolding.withLock { $0 = true }
+    }
+
+    /// Lets the held load go on.
+    func release() {
+        gate.signal()
+    }
+
+    /// Waits until a held load has begun.
+    func waitForHeldLoad() async {
+        for await _ in entered {
+            return
+        }
+    }
+
+    func load(_ path: String) throws -> Data? {
+        let holds = isHolding.withLock { isHolding in
+            defer { isHolding = false }
+            return isHolding
+        }
+        if holds {
+            enteredContinuation.yield()
+            gate.wait()
+        }
+        return try base.load(path)
+    }
+
+    func save(_ data: Data, to path: String) throws {
+        try base.save(data, to: path)
+    }
+
+    func remove(_ path: String) throws {
+        try base.remove(path)
+    }
+
+    func contentsOfDirectory(at path: String) throws -> [String] {
+        try base.contentsOfDirectory(at: path)
+    }
+
+    func removeAll() throws {
+        try base.removeAll()
     }
 }

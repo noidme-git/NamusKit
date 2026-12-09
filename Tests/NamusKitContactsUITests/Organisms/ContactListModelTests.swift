@@ -33,7 +33,6 @@ struct ContactListModelTests {
 
         #expect(list.hasLoaded)
         #expect(list.sections.map(\.title) == ["A", "B"])
-        #expect(list.sectionIndex == ["A", "B"])
         #expect(list.sections.flatMap(\.people).map(\.name) == ["Ada", "Bob"])
         #expect(list.contactCount == 2)
         #expect(list.receivedRequests.map(\.id) == [Cast.cleo.id])
@@ -85,7 +84,7 @@ struct ContactListModelTests {
         #expect(list.receivedRequests.count == 1)
 
         await world.clock.waitForSleepers(count: 1)
-        world.clock.advance(by: .seconds(3_600) + ContactListModel.expiryMargin)
+        world.clock.advance(by: .seconds(3_600) + RequestExpiryWait.margin)
         await waitUntil { list.receivedRequests.isEmpty }
     }
 
@@ -129,7 +128,7 @@ struct ContactListModelTests {
 
         list.searchText = "love"
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
-        #expect(list.sectionIndex == ["A"])
+        #expect(list.sections.map(\.title) == ["A"])
         #expect(list.contactCount == 2)
 
         list.searchText = "   "
@@ -147,7 +146,6 @@ struct ContactListModelTests {
         list.policy = ContactListPolicy(sorting: .recentlyAdded, grouping: .ungrouped)
         #expect(list.sections.map(\.title) == [""])
         #expect(list.sections[0].people.map(\.name) == ["Ada", "Bob"])
-        #expect(list.sectionIndex.isEmpty)
     }
 
     @Test("Presence shows on the person's row until it's hidden")
@@ -174,5 +172,62 @@ struct ContactListModelTests {
         list.policy.showsBlockedContacts = true
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
         #expect(list.sections.first?.people.first?.isBlocked == true)
+    }
+
+    @Test("A contact whose keys the app says changed carries the notice in their row, until they're verified")
+    func newKeys() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let list = world.list(newKeys: [Cast.ada.id])
+        await list.start()
+        #expect(list.sections.first?.people.first?.notice?.reason == .keysChanged)
+
+        try await world.store.update(Cast.ada.id) { $0.isVerified = true }
+        await waitUntil { list.sections.first?.people.first?.notice == nil }
+    }
+
+    @Test("Reloading the people asks the app again about each of them")
+    func reloadPeople() async throws {
+        try await world.addContact(Cast.ada, name: "Ada")
+        let newKeys = Shared<Set<Fingerprint>>([])
+        let list = ContactListModel(
+            contacts: world.store,
+            delivery: world.delivery,
+            clock: world.clock,
+            now: world.now,
+            hasNewKeys: { newKeys.value.contains($0) }
+        )
+        await list.start()
+        #expect(list.sections.first?.people.first?.notice == nil)
+
+        newKeys.value = [Cast.ada.id]
+        list.reloadPeople()
+        #expect(list.sections.first?.people.first?.notice?.reason == .keysChanged)
+    }
+
+    @Test("A start that a stop overtakes while it reads the store follows nothing, and shows nothing")
+    func stopWhileReading() async throws {
+        let gate = GatedFileStore()
+        let world = World(base: gate)
+        try await world.addContactToFile(makeContact(Cast.ada, name: "Ada"))
+        gate.holdNextLoad()
+        let list = world.list()
+
+        let starting = Task { await list.start() }
+        await gate.waitForHeldLoad()
+        list.stop()
+        gate.release()
+        await starting.value
+
+        #expect(list.feed.isFollowing == false)
+        #expect(list.hasLoaded == false)
+        #expect(list.sections.isEmpty)
+        let entries = world.sink.entries.filter { $0.category == "contacts-ui.list" }
+        #expect(entries.contains { $0.level == .debug && $0.message.hasPrefix("Didn't follow the contacts") })
+
+        let following = world.list()
+        await following.start()
+        try await world.addContact(Cast.bob, name: "Bob")
+        await waitUntil { following.contactCount == 2 }
+        #expect(list.contactCount == 0)
     }
 }

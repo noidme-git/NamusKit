@@ -37,7 +37,7 @@ public enum InviteLinkState: Sendable, Hashable {
     }
 
     /// The state at `date`: a ready invite whose expiration date has come is expired.
-    public func updated(at date: Date) -> InviteLinkState {
+    func updated(at date: Date) -> InviteLinkState {
         guard case .ready(let link) = self, link.invite.isExpired(at: date) else { return self }
         return .expired(link)
     }

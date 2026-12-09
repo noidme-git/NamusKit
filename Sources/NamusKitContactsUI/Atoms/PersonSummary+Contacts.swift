@@ -29,7 +29,7 @@ extension PersonSummary {
             relationship: .contact,
             isBlocked: isBlocked,
             image: image,
-            verification: contact.isVerified ? .safetyNumber : nil,
+            verifications: contact.isVerified ? [.safetyNumber] : [],
             presence: presence,
             notice: notice
         )

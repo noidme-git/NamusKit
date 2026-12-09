@@ -19,8 +19,10 @@ public struct ContactListPolicy: Sendable, Hashable {
 
     /// How a list is split into sections.
     public enum Grouping: Sendable, Hashable, CaseIterable {
-        /// Under the first letter of each name, without its accent and in capitals, such as "A", in the alphabet of
-        /// the policy's locale; names that don't start with a letter, and people with no name, under "#", last.
+        /// Under the first letter of each name, in capitals, in the alphabet of the policy's locale: without its
+        /// accent where that alphabet counts it as the same letter ("Émile" under "E" in English), with it where it's a
+        /// letter of its own ("Åsa" under "Å", after "Z", in Swedish). Names that don't start with a letter, and people
+        /// with no name, go under "#", last.
         case initial
         /// In one section, titled with an empty string, and no section index.
         case ungrouped
@@ -34,7 +36,7 @@ public struct ContactListPolicy: Sendable, Hashable {
     /// they show only among the blocked.
     public var showsBlockedContacts: Bool
     /// The language whose alphabet orders names and initials, and whose rules match a search; the device's by
-    /// default.
+    /// default, following it when the person changes it.
     public var locale: Locale
 
     /// Creates a policy.
@@ -43,12 +45,12 @@ public struct ContactListPolicy: Sendable, Hashable {
     ///   - sorting: The order of the people; by name by default.
     ///   - grouping: How the list is split into sections; by initial by default.
     ///   - showsBlockedContacts: Whether blocked contacts stay in the sections; false by default.
-    ///   - locale: The language whose alphabet orders names; the device's by default.
+    ///   - locale: The language whose alphabet orders names; the device's by default, as it changes.
     public init(
         sorting: Sorting = .name,
         grouping: Grouping = .initial,
         showsBlockedContacts: Bool = false,
-        locale: Locale = .current
+        locale: Locale = .autoupdatingCurrent
     ) {
         self.sorting = sorting
         self.grouping = grouping

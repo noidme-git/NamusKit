@@ -5,46 +5,46 @@ import Testing
 @testable import NamusKitContactsUI
 
 @Suite("What the person is told")
-struct PeopleErrorTests {
+struct ContactsUIErrorTests {
     @Test("Each of NamusKitContacts' errors says what it means for the person", arguments: [
-        (ContactsError.notFound, PeopleError.notFound),
+        (ContactsError.notFound, ContactsUIError.notFound),
         (.ownIdentity, .ownIdentity),
         (.blocked, .blocked),
         (.blockListFull, .blockListFull),
         (.notAnInviteLink, .notAnInvite),
         (.expired, .inviteExpired),
-        (.malformedInvite, .damagedInvite),
-        (.authenticationFailed, .damagedInvite),
+        (.malformedInvite, .malformedInvite),
+        (.authenticationFailed, .malformedInvite),
         (.unsupportedVersion, .unsupportedVersion),
         (.signingFailed, .inviteNotMade),
         (.appDataTooLong, .inviteNotMade),
         (.tooLongForQRCode, .inviteNotMade),
         (.drawingFailed, .inviteNotMade),
-        (.malformedStoredData, .storageFailed),
+        (.malformedStoredData, .storageDamaged),
         (.malformedMessage, .storageFailed)
     ])
-    func contactsErrors(_ error: ContactsError, _ expected: PeopleError) {
-        #expect(PeopleError(error) == expected)
-        #expect(PeopleError(error as any Error) == expected)
+    func contactsErrors(_ error: ContactsError, _ expected: ContactsUIError) {
+        #expect(ContactsUIError(error) == expected)
+        #expect(ContactsUIError(error as any Error) == expected)
     }
 
-    @Test("A people error stays as it is")
-    func peopleErrorsStay() {
-        for error in PeopleError.allCases {
-            #expect(PeopleError(error as any Error) == error)
+    @Test("The kit's own error stays as it is")
+    func ownErrorsStay() {
+        for error in ContactsUIError.allCases {
+            #expect(ContactsUIError(error as any Error) == error)
         }
     }
 
     @Test("Any other error, such as a file store's, is a storage failure")
     func otherErrors() {
-        #expect(PeopleError(TestFailure()) == .storageFailed)
-        #expect(PeopleError(CocoaError(.fileWriteOutOfSpace)) == .storageFailed)
+        #expect(ContactsUIError(TestFailure()) == .storageFailed)
+        #expect(ContactsUIError(CocoaError(.fileWriteOutOfSpace)) == .storageFailed)
     }
 
     @Test("Refusals are what the person can put right; failures are what went wrong")
     func refusals() {
-        let failures: Set<PeopleError> = [.inviteNotMade, .deliveryFailed, .storageFailed]
-        for error in PeopleError.allCases {
+        let failures: Set<ContactsUIError> = [.inviteNotMade, .deliveryFailed, .storageFailed, .storageDamaged]
+        for error in ContactsUIError.allCases {
             #expect(error.isRefusal == !failures.contains(error), "\(error)")
         }
     }

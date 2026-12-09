@@ -5,8 +5,9 @@ import NamusKitIdentity
 /// ``SafetyNotice/Reason/looksLikeContact`` notice requests and invites show.
 ///
 /// Each contact is compared by both their names: the nickname the person gave them and the name they gave themselves.
-/// Of several contacts alike, the closest is named (see ``LookalikeName/Closeness``), then the first in name order,
-/// then by fingerprint, so the same contact is named every time. Someone with a contact's own keys is that contact,
+/// Of several contacts alike, the closest is named (see ``LookalikeName/Closeness``), then the first by their names'
+/// characters, ignoring case, then by fingerprint, so the same contact is named every time, on every device, whatever
+/// its language. Someone with a contact's own keys is that contact,
 /// never a look-alike of them.
 ///
 /// Making a check prepares every contact's names, the slow part, so a screen makes one for each snapshot of its
@@ -24,7 +25,7 @@ struct LookalikeCheck: Sendable {
     init(contacts: [Contact]) {
         candidates = contacts
             .sorted { lhs, rhs in
-                let order = lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName)
+                let order = lhs.displayName.compare(rhs.displayName, options: .caseInsensitive, range: nil, locale: nil)
                 return order == .orderedSame ? lhs.id < rhs.id : order == .orderedAscending
             }
             .map { contact in

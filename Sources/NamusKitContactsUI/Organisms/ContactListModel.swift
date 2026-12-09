@@ -5,17 +5,17 @@ import NamusKitIdentity
 import NamusKitUI
 import Observation
 
-/// The model behind a contact list: the person's contacts in sections with an index, the requests waiting either
-/// way, and the people they blocked, kept up to date from their `ContactStore`, with search and the actions each row
-/// offers.
+/// The model behind a contact list: the person's contacts in sections, the requests waiting either way, and the
+/// people they blocked, kept up to date from their `ContactStore`, with search and the actions each row offers.
 ///
 /// - **Live.** ``start()`` reads the store and follows it from then on: a request that arrives, a contact renamed or
 ///   verified elsewhere, a request that expires, each shows at once. Every person is a ``PersonSummary`` ready for
 ///   NamusKitUI's views.
-/// - **Sections.** ``sections`` and ``sectionIndex`` follow the ``policy``: by name or newest first, grouped under
-///   initials or not.
+/// - **Sections.** ``sections`` follow the ``policy``: by name or newest first, grouped under initials or not. Their
+///   titles make the section index of a grouped list.
 /// - **Safety.** A request from someone whose name is like a contact's carries a ``SafetyNotice``: they may be that
-///   contact on a new device, or someone passing for them.
+///   contact on a new device, or someone passing for them. So does a contact whose keys the app says changed, until
+///   the person verifies them.
 /// - **Search.** Set ``searchText`` and every list keeps only the people whose names hold it.
 /// - **Actions.** Accept, decline or block a request; take back or resend one the person sent; block, unblock or
 ///   remove a contact. Each acceptance or request goes to the app's ``ContactMessageDelivery`` as soon as the store
@@ -44,7 +44,8 @@ import Observation
 /// }
 /// ```
 ///
-/// Tell the model what only the app knows, who is around, with ``setPresence(_:for:)``.
+/// Tell the model what only the app knows, who is around, with ``setPresence(_:for:)``, and call ``reloadPeople()``
+/// when a picture or a contact's keys change.
 ///
 /// The model logs under "contacts-ui.list": people only redacted, and never a name, a nickname or what was searched
 /// for.
@@ -54,11 +55,8 @@ public final class ContactListModel {
     // MARK: What the screen shows
 
     /// The contacts that ``searchText`` matches, in the ``policy``'s order and sections. Empty until ``start()``
-    /// reads them, and when there are none.
+    /// reads them, and when there are none. In a grouped list, their titles are the section index.
     public internal(set) var sections: [ContactSection] = []
-
-    /// The titles of ``sections``, for a section index; empty when the list isn't grouped.
-    public internal(set) var sectionIndex: [String] = []
 
     /// The requests from people who asked to become contacts that ``searchText`` matches, newest first.
     public internal(set) var receivedRequests: [PersonSummary] = []
@@ -78,14 +76,14 @@ public final class ContactListModel {
 
     /// Why the store couldn't be read at the last ``start()``, such as while the device is locked; nil when it was.
     /// Starting again tries again.
-    public internal(set) var loadError: PeopleError?
+    public internal(set) var loadError: ContactsUIError?
 
     /// What the person typed in the search field; empty while they aren't searching.
     public var searchText = "" {
         didSet { searchTextChanged(from: oldValue) }
     }
 
-    /// The order, grouping and alphabet of the list.
+    /// The order, grouping and alphabet of the list. A new one shows at once.
     public var policy: ContactListPolicy {
         didSet { policyChanged(from: oldValue) }
     }
@@ -93,10 +91,9 @@ public final class ContactListModel {
     // MARK: Dependencies
 
     let contacts: ContactStore
-    let handoff: MessageHandoff
-    let stopwatch: Stopwatch
-    let now: @Sendable () -> Date
+    let actions: PersonActions
     let image: @Sendable (Fingerprint) -> ImageReference?
+    let hasNewKeys: @Sendable (Fingerprint) -> Bool
     let log: Log
 
     // MARK: Inputs and work under way
@@ -104,17 +101,10 @@ public final class ContactListModel {
     /// What the lists are made from.
     @ObservationIgnored var content = ContactListContent()
     @ObservationIgnored let feed: SnapshotFeed
+    @ObservationIgnored let expiry: RequestExpiryWait
     @ObservationIgnored var isStarted = false
-    /// Counts starts and stops, so work a start began stops once the model stops, or starts again.
+    /// Counts starts and stops, so a start that a stop or another start overtakes leaves the list as it is.
     @ObservationIgnored var runID = 0
-    /// The wait for the first pending request to expire.
-    @ObservationIgnored var expiryTask: Task<Void, Never>?
-    /// The expiration date ``expiryTask`` waits for.
-    @ObservationIgnored var awaitedExpiration: Date?
-
-    /// How long after a request's expiration date the model reads the store again, so a store whose clock runs a
-    /// little behind has ended it by then.
-    static let expiryMargin = Duration.seconds(1)
 
     /// Creates a model. It reads nothing until ``start()``.
     ///
@@ -127,6 +117,9 @@ public final class ContactListModel {
     ///   - now: The date by the app's clock, the one the store dates requests by. Tests pass their clock's date.
     ///   - image: Each person's picture, for the app's image loader; none by default, when rows show initials. Called
     ///     for every person whenever the lists are made, so keep it quick.
+    ///   - hasNewKeys: Whether the app learned that a contact's keys replaced ones it knew, such as from a signed
+    ///     announcement of new keys; never by default. Called for every contact whenever the lists are made, so keep
+    ///     it quick.
     ///   - log: Where the model writes what it does, under "contacts-ui.list"; nothing by default.
     public init(
         contacts: ContactStore,
@@ -135,22 +128,19 @@ public final class ContactListModel {
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         image: @escaping @Sendable (Fingerprint) -> ImageReference? = { _ in nil },
+        hasNewKeys: @escaping @Sendable (Fingerprint) -> Bool = { _ in false },
         log: Log = .disabled
     ) {
         var log = log
         log.category = "contacts-ui.list"
         self.contacts = contacts
         self.policy = policy
-        stopwatch = Stopwatch(clock)
-        self.now = now
         self.image = image
+        self.hasNewKeys = hasNewKeys
         self.log = log
-        handoff = MessageHandoff(delivery: delivery, log: log)
+        actions = PersonActions(contacts: contacts, delivery: delivery, log: log)
         feed = SnapshotFeed(log: log)
-    }
-
-    isolated deinit {
-        expiryTask?.cancel()
+        expiry = RequestExpiryWait(stopwatch: Stopwatch(clock), now: now, log: log)
     }
 
     // MARK: Running
@@ -176,7 +166,7 @@ public final class ContactListModel {
         } catch {
             guard run == runID else { return }
             isStarted = false
-            loadError = PeopleError(error)
+            loadError = ContactsUIError(error)
             return
         }
         guard run == runID else { return }
@@ -190,9 +180,7 @@ public final class ContactListModel {
         isStarted = false
         runID += 1
         feed.stop()
-        expiryTask?.cancel()
-        expiryTask = nil
-        awaitedExpiration = nil
+        expiry.cancel()
         log.notice("The contact list went away")
     }
 
@@ -206,6 +194,13 @@ public final class ContactListModel {
         rebuild()
     }
 
+    /// Makes every row again, asking the app's `image` and `hasNewKeys` again: call it when the app learns a new
+    /// picture, or that a contact's keys changed.
+    public func reloadPeople() {
+        log.debug("Asking the app again about everyone shown")
+        rebuild()
+    }
+
     // MARK: Making the lists
 
     /// Takes the store's contents and shows them, and waits for the first pending request to expire.
@@ -213,24 +208,39 @@ public final class ContactListModel {
         if content.setSnapshot(snapshot) {
             rebuild()
         }
-        waitForExpiry(of: snapshot.nextExpirationDate)
+        guard isStarted else { return }
+        expiry.wait(until: snapshot.nextExpirationDate) { [weak self] in
+            await self?.readAfterExpiry()
+        }
     }
 
     /// Reads the store and shows what it holds, after an action changed it, so the lists are current as the action
     /// returns.
-    func refresh() async {
+    ///
+    /// - Returns: Whether the store could be read.
+    @discardableResult
+    func refresh() async -> Bool {
         do {
             apply(try await contacts.snapshot())
+            return true
         } catch {
             log.error("Couldn't read the contacts again: \(error)")
+            return false
         }
+    }
+
+    /// Reads the store once a request's time is up.
+    ///
+    /// - Returns: The next expiration date the store holds; nil for none, or when it couldn't be read.
+    private func readAfterExpiry() async -> Date? {
+        guard await refresh() else { return nil }
+        return content.snapshot.nextExpirationDate
     }
 
     /// Makes the lists again from what the model knows.
     func rebuild() {
-        let shown = content.shown(policy: policy, searchText: searchText, image: image)
+        let shown = content.shown(policy: policy, searchText: searchText, image: image, hasNewKeys: hasNewKeys)
         if sections != shown.sections { sections = shown.sections }
-        if sectionIndex != shown.sectionIndex { sectionIndex = shown.sectionIndex }
         if receivedRequests != shown.receivedRequests { receivedRequests = shown.receivedRequests }
         if sentRequests != shown.sentRequests { sentRequests = shown.sentRequests }
         if blockedPeople != shown.blockedPeople { blockedPeople = shown.blockedPeople }
@@ -258,38 +268,5 @@ public final class ContactListModel {
             \(public: String(describing: policy.grouping)), showing blocked contacts: \(policy.showsBlockedContacts)
             """)
         rebuild()
-    }
-
-    // MARK: Expiry
-
-    /// Waits until `date`, the first pending request's expiration date, then reads the store, which ends the request
-    /// and shows it gone. A new date replaces the wait; the same one keeps it.
-    private func waitForExpiry(of date: Date?) {
-        guard isStarted, date != awaitedExpiration else { return }
-        expiryTask?.cancel()
-        expiryTask = nil
-        awaitedExpiration = date
-        guard let date else { return }
-        let delay = max(Duration.time(until: date, from: now()) + Self.expiryMargin, .zero)
-        log.debug("Waiting \(delay) for a request to expire")
-        let run = runID
-        expiryTask = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(for: delay)
-            } catch {
-                return
-            }
-            await self?.requestExpired(at: date, run: run)
-        }
-    }
-
-    /// Reads the store once a request's time is up.
-    private func requestExpired(at date: Date, run: Int) async {
-        guard run == runID else { return }
-        log.debug("A request's time is up: reading the contacts again")
-        await refresh()
-        if content.snapshot.nextExpirationDate == date {
-            log.warning("A request outlived its expiration date: the store's clock may run behind the app's")
-        }
     }
 }

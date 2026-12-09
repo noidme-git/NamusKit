@@ -6,19 +6,22 @@ import NamusKitUI
 import Observation
 
 /// The model behind one person's profile: who they are, the safety number to compare with them, and what the person
-/// viewing can do: verify them, give them a nickname, mute, block or remove them, and share them.
+/// viewing can do: answer or take back a request, verify them, give them a nickname, mute, block or remove them, and
+/// share them.
 ///
-/// - **Live.** ``start()`` reads the store and follows it: a nickname, a verification or a block made elsewhere shows
-///   at once. The profile works for anyone the store knows: a contact, someone in a request either way, or a blocked
-///   stranger.
+/// - **Live.** ``start()`` reads the store and follows it: a nickname, a verification or a block made elsewhere, or a
+///   request that expires, shows at once. The profile works for anyone the store knows: a contact, someone in a
+///   request either way, or a blocked stranger.
+/// - **Requests.** Accept or decline theirs, or take back or resend the person's, with the same rules as the contact
+///   list: each acceptance or request goes to the app's ``ContactMessageDelivery``.
 /// - **Safety number.** ``safetyNumber`` is worked out off the main actor once the person's keys are known: compare it
 ///   with theirs, then ``markVerified()``.
-/// - **Keys changed.** Set ``hasNewKeys`` when the app learns this contact's keys replaced ones it knew; until the
-///   person verifies the new ones, the ``person``'s ``PersonSummary/notice`` says so.
-/// - **Mute.** Through the app's ``MuteSettings``, for a while or until unmuted; a mute that ends while the profile
-///   shows, shows ended on time.
+/// - **Keys changed.** While the app's `hasNewKeys` says this contact's keys replaced ones it knew, and the person
+///   hasn't verified them, the ``person``'s ``PersonSummary/notice`` says so.
+/// - **Mute.** Through the app's ``MuteStore``, for a while or until unmuted; a mute that ends while the profile shows,
+///   shows ended on time. An app with no mutes leaves ``canMute`` false.
 /// - **Share.** ``share()`` gives the ``ContactCard`` to pass on: by default only for a contact whose keys the person
-///   checked, so a passed-on card can be trusted as far as the person's own check goes.
+///   checked (see ``ContactProfilePolicy``).
 ///
 /// ```swift
 /// struct ProfileScreen: View {
@@ -74,17 +77,12 @@ public final class ContactProfileModel {
     public internal(set) var hasLoaded = false
 
     /// Why the store couldn't be read at the last ``start()``; nil when it was. Starting again tries again.
-    public internal(set) var loadError: PeopleError?
+    public internal(set) var loadError: ContactsUIError?
 
-    /// Whether the app learned that this contact's keys replaced ones it knew, such as from a signed announcement of
-    /// new keys. While it's true and the contact isn't verified, ``person`` carries a
-    /// ``SafetyNotice/Reason/keysChanged`` notice; ``markVerified()`` sets it back to false.
-    public var hasNewKeys: Bool {
-        didSet { hasNewKeysChanged(from: oldValue) }
+    /// What the app chose about sharing. A new one applies at once.
+    public var policy: ContactProfilePolicy {
+        didSet { policyChanged(from: oldValue) }
     }
-
-    /// Whether ``share()`` passes on contacts whose keys the person hasn't checked.
-    public let sharesUnverifiedContacts: Bool
 
     /// Whether they're one of the person's contacts.
     public var isContact: Bool {
@@ -101,19 +99,26 @@ public final class ContactProfileModel {
         muteEnd != nil
     }
 
-    /// Whether ``share()`` gives a card now: for a contact, verified unless the app shares unverified contacts.
+    /// Whether the app keeps mutes, so ``mute(for:)`` and ``unmute()`` work.
+    public var canMute: Bool {
+        mutes != nil
+    }
+
+    /// Whether ``share()`` gives a card now: for a contact, verified unless the ``policy`` shares unverified contacts.
     public var canShare: Bool {
-        isContact && (isVerified || sharesUnverifiedContacts)
+        isContact && (isVerified || policy.sharesUnverifiedContacts)
     }
 
     // MARK: Dependencies
 
     let ownIdentity: PublicIdentity
     let contacts: ContactStore
-    let mutes: any MuteSettings
+    let actions: PersonActions
+    let mutes: (any MuteStore)?
     let stopwatch: Stopwatch
     let now: @Sendable () -> Date
     let image: @Sendable (Fingerprint) -> ImageReference?
+    let hasNewKeys: @Sendable (Fingerprint) -> Bool
     let log: Log
 
     // MARK: Inputs and work under way
@@ -128,7 +133,9 @@ public final class ContactProfileModel {
     @ObservationIgnored var snapshot: ContactStore.Snapshot?
     @ObservationIgnored var presence: Presence = .hidden
     @ObservationIgnored let feed: SnapshotFeed
+    @ObservationIgnored let expiry: RequestExpiryWait
     @ObservationIgnored var isStarted = false
+    /// Counts starts and stops, so a start that a stop or another start overtakes leaves the profile as it is.
     @ObservationIgnored var runID = 0
     /// The work that's finding the safety number.
     @ObservationIgnored var safetyNumberTask: Task<Void, Never>?
@@ -141,24 +148,28 @@ public final class ContactProfileModel {
     ///   - id: The fingerprint of the person the profile is about.
     ///   - ownIdentity: The person's own public identity, for the safety number.
     ///   - contacts: The person's contacts, requests and blocks.
-    ///   - mutes: Where the app keeps whom the person muted.
-    ///   - sharesUnverifiedContacts: Whether ``share()`` passes on contacts whose keys the person hasn't checked; false
-    ///     by default.
-    ///   - hasNewKeys: Whether the app knows this contact's keys replaced ones it knew; false by default.
-    ///   - clock: The clock that waits for a mute to end. Tests pass one they move by hand.
-    ///   - now: The date by the app's clock, which mutes end by. Tests pass their clock's date.
+    ///   - delivery: Where the acceptances and requests the actions make go, for the app to deliver.
+    ///   - mutes: Where the app keeps whom the person muted; none by default, when nobody can be muted.
+    ///   - policy: Whether sharing passes on unverified contacts; not by default.
+    ///   - clock: The clock that waits for a mute to end, and for a request to expire. Tests pass one they move by
+    ///     hand.
+    ///   - now: The date by the app's clock, which mutes end and the store dates requests by. Tests pass their
+    ///     clock's date.
     ///   - image: The person's picture, for the app's image loader; none by default.
+    ///   - hasNewKeys: Whether the app learned that a contact's keys replaced ones it knew, such as from a signed
+    ///     announcement of new keys; never by default.
     ///   - log: Where the model writes what it does, under "contacts-ui.profile"; nothing by default.
     public init(
         id: Fingerprint,
         ownIdentity: PublicIdentity,
         contacts: ContactStore,
-        mutes: any MuteSettings,
-        sharesUnverifiedContacts: Bool = false,
-        hasNewKeys: Bool = false,
+        delivery: any ContactMessageDelivery,
+        mutes: (any MuteStore)? = nil,
+        policy: ContactProfilePolicy = ContactProfilePolicy(),
         clock: some Clock<Duration> = ContinuousClock(),
         now: @escaping @Sendable () -> Date = { Date() },
         image: @escaping @Sendable (Fingerprint) -> ImageReference? = { _ in nil },
+        hasNewKeys: @escaping @Sendable (Fingerprint) -> Bool = { _ in false },
         log: Log = .disabled
     ) {
         var log = log
@@ -167,13 +178,15 @@ public final class ContactProfileModel {
         self.ownIdentity = ownIdentity
         self.contacts = contacts
         self.mutes = mutes
-        self.sharesUnverifiedContacts = sharesUnverifiedContacts
-        self.hasNewKeys = hasNewKeys
+        self.policy = policy
         stopwatch = Stopwatch(clock)
         self.now = now
         self.image = image
+        self.hasNewKeys = hasNewKeys
         self.log = log
+        actions = PersonActions(contacts: contacts, delivery: delivery, log: log)
         feed = SnapshotFeed(log: log)
+        expiry = RequestExpiryWait(stopwatch: stopwatch, now: now, log: log)
     }
 
     isolated deinit {
@@ -185,7 +198,7 @@ public final class ContactProfileModel {
 
     /// Reads the store and the mute, works out the safety number, then follows the store until ``stop()``, or until
     /// the model goes. Returns once the profile is in (see ``hasLoaded``), or the read failed (see ``loadError``).
-    /// Calling it again while it runs does nothing.
+    /// Calling it again while it runs does nothing, and a start that a stop overtakes follows nothing.
     ///
     /// Call it as the screen appears, from SwiftUI's `task`.
     public func start() async {
@@ -204,7 +217,7 @@ public final class ContactProfileModel {
         } catch {
             guard run == runID else { return }
             isStarted = false
-            loadError = PeopleError(error)
+            loadError = ContactsUIError(error)
             return
         }
         guard run == runID else { return }
@@ -222,6 +235,7 @@ public final class ContactProfileModel {
         isStarted = false
         runID += 1
         feed.stop()
+        expiry.cancel()
         muteTask?.cancel()
         muteTask = nil
         log.notice("The profile of \(redacted: id) went away")
@@ -235,11 +249,29 @@ public final class ContactProfileModel {
         rebuild()
     }
 
+    /// Makes ``person`` again, asking the app's `image` and `hasNewKeys` again: call it when the app learns a new
+    /// picture, or that the contact's keys changed.
+    public func reloadPerson() {
+        log.debug("Asking the app again about \(redacted: id)")
+        rebuild()
+    }
+
     // MARK: Making the profile
 
-    /// Takes the store's contents and shows what they hold about the person.
+    /// Takes the store's contents and shows what they hold about the person, and waits for the first pending request
+    /// to expire.
     func apply(_ snapshot: ContactStore.Snapshot) {
-        guard snapshot != self.snapshot else { return }
+        if snapshot != self.snapshot {
+            show(snapshot)
+        }
+        guard isStarted else { return }
+        expiry.wait(until: snapshot.nextExpirationDate) { [weak self] in
+            await self?.readAfterExpiry()
+        }
+    }
+
+    /// Shows what `snapshot` holds about the person.
+    private func show(_ snapshot: ContactStore.Snapshot) {
         self.snapshot = snapshot
         let found = snapshot.contacts.first { $0.id == id }
         if contact != found { contact = found }
@@ -258,12 +290,25 @@ public final class ContactProfileModel {
     }
 
     /// Reads the store and shows what it holds, after an action changed it.
-    func refresh() async {
+    ///
+    /// - Returns: Whether the store could be read.
+    @discardableResult
+    func refresh() async -> Bool {
         do {
             apply(try await contacts.snapshot())
+            return true
         } catch {
             log.error("Couldn't read the contacts again: \(error)")
+            return false
         }
+    }
+
+    /// Reads the store once a request's time is up.
+    ///
+    /// - Returns: The next expiration date the store holds; nil for none, or when it couldn't be read.
+    private func readAfterExpiry() async -> Date? {
+        guard await refresh() else { return nil }
+        return snapshot?.nextExpirationDate
     }
 
     /// Makes ``person`` again from what the model knows.
@@ -275,7 +320,7 @@ public final class ContactProfileModel {
                 isBlocked: isBlocked,
                 image: picture,
                 presence: presence,
-                notice: keysNotice(contact)
+                notice: SafetyNotice(keysOf: contact, changed: hasNewKeys(id))
             )
         } else if let request {
             PersonSummary(request, isBlocked: isBlocked, image: picture, presence: presence, notice: requestNotice)
@@ -292,16 +337,9 @@ public final class ContactProfileModel {
             """)
     }
 
-    /// The warning that `contact`'s keys changed, while the app says they did and the person hasn't verified them.
-    private func keysNotice(_ contact: Contact) -> SafetyNotice? {
-        guard hasNewKeys, !contact.isVerified else { return nil }
-        return SafetyNotice(reason: .keysChanged, contactID: contact.id, contactName: contact.displayName)
-    }
-
-    private func hasNewKeysChanged(from oldValue: Bool) {
-        guard hasNewKeys != oldValue else { return }
-        log.notice("\(redacted: id) has new keys: \(hasNewKeys)")
-        rebuild()
+    private func policyChanged(from oldValue: ContactProfilePolicy) {
+        guard policy != oldValue else { return }
+        log.notice("Sharing unverified contacts: \(policy.sharesUnverifiedContacts)")
     }
 
     // MARK: Safety number
@@ -326,43 +364,5 @@ public final class ContactProfileModel {
         and second: PublicIdentity
     ) async -> SafetyNumber {
         SafetyNumber(between: first, and: second)
-    }
-
-    // MARK: Mute
-
-    /// Reads the mute on the person.
-    private func loadMute() async {
-        do {
-            let end = try await mutes.muteEnd(for: id)
-            setMuteEnd(end)
-            log.debug("Read the mute on \(redacted: id): muted: \(end != nil)")
-        } catch {
-            log.error("Couldn't read the mute on \(redacted: id): \(error)")
-        }
-    }
-
-    /// Shows the mute ending at `end`, and waits for it to end while the profile shows.
-    func setMuteEnd(_ end: Date?) {
-        muteEnd = end
-        muteTask?.cancel()
-        muteTask = nil
-        guard let end, end != .distantFuture, isStarted else { return }
-        let delay = max(Duration.time(until: end, from: now()), .zero)
-        let run = runID
-        muteTask = Task { [weak self, stopwatch] in
-            do {
-                try await stopwatch.sleep(for: delay)
-            } catch {
-                return
-            }
-            self?.muteEnded(at: end, run: run)
-        }
-    }
-
-    /// Shows the mute ended, if it's still the one that ended at `end`.
-    private func muteEnded(at end: Date, run: Int) {
-        guard run == runID, muteEnd == end else { return }
-        muteEnd = nil
-        log.debug("The mute on \(redacted: id) ended")
     }
 }

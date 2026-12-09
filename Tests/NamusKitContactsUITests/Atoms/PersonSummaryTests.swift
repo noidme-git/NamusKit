@@ -15,7 +15,7 @@ struct PersonSummaryTests {
         #expect(person.profileName == nil)
         #expect(person.relationship == .contact)
         #expect(person.colorSeed == Cast.ada.id.hexEncodedString())
-        #expect(person.verification == nil)
+        #expect(person.verifications.isEmpty)
         #expect(person.presence == .hidden)
         #expect(person.notice == nil)
         #expect(person.isBlocked == false)
@@ -44,8 +44,8 @@ struct PersonSummaryTests {
 
     @Test("A verified contact carries the safety number mark; an unverified one carries none")
     func verification() {
-        #expect(PersonSummary(makeContact(Cast.ada, isVerified: true)).verification == .safetyNumber)
-        #expect(PersonSummary(makeContact(Cast.ada, isVerified: false)).verification == nil)
+        #expect(PersonSummary(makeContact(Cast.ada, isVerified: true)).verifications.map(\.id) == ["safety-number"])
+        #expect(PersonSummary(makeContact(Cast.ada, isVerified: false)).verifications.isEmpty)
     }
 
     @Test("The colour seed stays when the name changes")
@@ -86,7 +86,7 @@ struct PersonSummaryTests {
         let cleo = PersonSummary(sent)
         #expect(bob.name == "Bob")
         #expect(bob.relationship == .requestReceived)
-        #expect(bob.verification == nil)
+        #expect(bob.verifications.isEmpty)
         #expect(cleo.relationship == .requestSent)
         #expect(cleo.name == Cast.cleo.id.formatted(.short))
     }

@@ -9,13 +9,15 @@ The kit has no views of its own. Each screen is a SwiftUI view of the app's, mad
 of three `@Observable` models that read the person's `ContactStore`, follow its changes, and do what the screen's
 buttons ask:
 
-- ``ContactListModel``: contacts in sections with an index, the requests waiting either way, the blocked, and search.
-- ``ContactProfileModel``: one person, their safety number, and verify, nickname, mute, block, remove and share.
-- ``InviteModel``: the person's own invite as a link or a code on the screen, and someone else's invite opened.
+- ``ContactListModel``: contacts in sections, the requests waiting either way, the blocked, and search.
+- ``ContactProfileModel``: one person, their safety number, and answer, verify, nickname, mute, block, remove and
+  share.
+- ``InviteModel``: the person's own invite as a link or a code on the screen, and someone else's invite or contact
+  card received.
 
 Every person a screen shows is a ``PersonSummary`` made of NamusKitUI's values: a name and a colour seed for an
-`Avatar`, an `ImageReference`, a `VerificationKind` for a `VerificationBadge`, a `Presence`, and a ``SafetyNotice`` for
-a `Banner` when someone may not be who they seem.
+`Avatar`, an `ImageReference`, the `VerificationKind`s for `VerificationBadge`s, a `Presence`, and a ``SafetyNotice``
+for a `Banner` when someone may not be who they seem.
 
 ### Getting started
 
@@ -54,7 +56,7 @@ List {
                 ListRow(person.name) {
                     Avatar(person.name, colorSeed: person.colorSeed)
                 } trailing: {
-                    if let verification = person.verification {
+                    ForEach(person.verifications) { verification in
                         VerificationBadge(verification)
                     }
                 }
@@ -65,17 +67,21 @@ List {
 .searchable(text: $list.searchText)
 ```
 
-A profile also needs the person's own public identity, for the safety number, and the app's ``MuteSettings``:
+A profile also needs the person's own public identity, for the safety number, and the app's ``MuteStore`` if it
+keeps mutes:
 
 ```swift
 let profile = ContactProfileModel(
     id: contact.id,
     ownIdentity: identity.publicIdentity,
     contacts: store,
+    delivery: outbox,
     mutes: mutes,
     log: log
 )
 ```
+
+Previews can use ``InMemoryContactMessageDelivery`` and ``InMemoryMuteStore``.
 
 Invites need the person's identity, which signs them, and the app's invite links:
 
@@ -94,10 +100,12 @@ let link = try invites.makeLink()
 ### Safety
 
 Keys can't change in place: someone on a new device is a new identity, as someone passing for them would be. So a
-request or an invite from someone new whose name is like a contact's carries a
-``SafetyNotice/Reason/looksLikeContact`` notice, and a profile whose app says its keys changed carries a
-``SafetyNotice/Reason/keysChanged`` one until the person compares safety numbers again. Sharing passes on only
-contacts whose keys the person checked, unless the app chooses otherwise.
+request, an invite or a card from someone new whose name is like a contact's carries a
+``SafetyNotice/Reason/looksLikeContact`` notice, and a contact whose keys the app says changed carries a
+``SafetyNotice/Reason/keysChanged`` one, in the list and on their profile, until the person compares safety numbers
+again. A request with the code on the screen is accepted without asking only if the app turns that on (see
+``InvitePolicy``), and never when its name is like a contact's. Sharing passes on only contacts whose keys the person
+checked, unless the app chooses otherwise.
 
 ### Logging
 
@@ -124,18 +132,21 @@ nicknames, links, safety numbers and searches never.
 
 - ``InviteLink``
 - ``InviteLinkState``
-- ``OpenedInvite``
+- ``ReceivedInvite``
 
 ### Choices
 
 - ``ContactListPolicy``
+- ``ContactProfilePolicy``
 - ``InvitePolicy``
 
 ### Seams
 
 - ``ContactMessageDelivery``
-- ``MuteSettings``
+- ``MuteStore``
+- ``InMemoryContactMessageDelivery``
+- ``InMemoryMuteStore``
 
 ### Errors
 
-- ``PeopleError``
+- ``ContactsUIError``

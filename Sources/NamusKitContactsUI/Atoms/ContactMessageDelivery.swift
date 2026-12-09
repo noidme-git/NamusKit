@@ -17,7 +17,7 @@ import NamusKitContacts
 /// }
 /// ```
 ///
-/// When delivery throws, the change stays made and the model throws ``PeopleError/deliveryFailed``. Asking again
+/// When delivery throws, the change stays made and the model throws ``ContactsUIError/deliveryFailed``. Asking again
 /// sends the same request again, and a contact who asks again gets the acceptance from the store.
 public protocol ContactMessageDelivery: Sendable {
     /// Delivers `message` to its ``NamusKitContacts/ContactMessage/recipient``, or hands it to whatever will.

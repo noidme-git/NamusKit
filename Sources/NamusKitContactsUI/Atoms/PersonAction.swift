@@ -1,7 +1,7 @@
 /// Something a person asked a people screen to do, in the words its log uses: "Couldn't block <id:3fa9c1>".
 enum PersonAction: String, Sendable, CaseIterable {
-    case accept = "accept the request from"
-    case decline = "decline the request from"
+    case acceptRequest = "accept the request from"
+    case declineRequest = "decline the request from"
     case cancelRequest = "take back the request to"
     case resendRequest = "ask again"
     case sendRequest = "ask"

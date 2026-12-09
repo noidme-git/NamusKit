@@ -9,8 +9,8 @@ struct MessageHandoff: Sendable {
 
     /// Hands `message`, made by `action`, over for delivery.
     ///
-    /// - Throws: ``PeopleError/deliveryFailed`` when the delivery throws; the change the store made stays.
-    func deliver(_ message: ContactMessage, after action: PersonAction) async throws(PeopleError) {
+    /// - Throws: ``ContactsUIError/deliveryFailed`` when the delivery throws; the change the store made stays.
+    func deliver(_ message: ContactMessage, after action: PersonAction) async throws(ContactsUIError) {
         let recipient = message.recipient.fingerprint
         do {
             try await delivery.deliver(message)

@@ -4,11 +4,14 @@ import NamusKitIdentity
 /// What sharing a contact passes on: their public identity and what they share about themselves, and nothing the
 /// person sharing knows of them alone.
 ///
-/// A nickname and whether the person checked their keys stay on the device. Whoever receives a card can ask the
-/// contact to become theirs with NamusKitContacts:
+/// A nickname and whether the person checked their keys stay on the device. The app sends a card's
+/// ``rawRepresentation`` however it likes, and whoever receives it reads it back with ``init(rawRepresentation:)`` and
+/// hands it to their ``InviteModel``, which shows who it's from, warns when their name is like a contact's, and asks
+/// them:
 ///
 /// ```swift
-/// let request = try await contacts.makeRequest(to: card.publicIdentity, knownProfile: card.profile)
+/// try await invites.receive(ContactCard(rawRepresentation: data))
+/// try await invites.sendRequest()
 /// ```
 ///
 /// A card is the word of whoever passes it on, so the receiving app shows the person as a stranger until they
@@ -25,7 +28,7 @@ public struct ContactCard: Sendable, Hashable, Identifiable {
         publicIdentity.fingerprint
     }
 
-    /// Creates a card, such as one an app decoded from a message.
+    /// Creates a card.
     ///
     /// - Parameters:
     ///   - publicIdentity: The contact's public identity.

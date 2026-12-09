@@ -2,36 +2,56 @@ import NamusKitContacts
 import NamusKitIdentity
 import NamusKitUI
 
-/// What a contact list shows, made from a contact store's snapshot and what only the app knows: who is around and
-/// their pictures.
+/// What a contact list shows, made from a contact store's snapshot and what only the app knows: who is around, their
+/// pictures, and whose keys changed.
 ///
 /// It's value code: the model keeps one, gives it each snapshot and presence, and asks it for what to show whenever
-/// any of them, the search or the policy change.
+/// any of them, the search or the policy change. What costs most is worked out once and kept: the warning each
+/// request carries, once a snapshot, and the contacts' order, once their order or the contacts change, so a search
+/// only filters.
 struct ContactListContent: Sendable {
     /// What the list shows.
     struct Shown: Sendable, Equatable {
         var sections: [ContactSection] = []
-        var sectionIndex: [String] = []
         var receivedRequests: [PersonSummary] = []
         var sentRequests: [PersonSummary] = []
         var blockedPeople: [PersonSummary] = []
         var contactCount = 0
     }
 
+    /// The contacts in one order, and the order they're in.
+    private struct Order: Sendable {
+        var sorting: ContactListPolicy.Sorting
+        /// The identifier of the locale they were sorted in, which follows the device's language when the policy's
+        /// locale does.
+        var localeIdentifier: String
+        var contacts: [Contact]
+    }
+
     /// The store's contents, as last given.
     private(set) var snapshot = ContactStore.Snapshot()
     /// Who is around, by the app's word; anyone missing is ``NamusKitUI/Presence/hidden``.
     private(set) var presence: [Fingerprint: Presence] = [:]
-    /// The contacts' names, ready to compare with requests'.
-    private var lookalikes = LookalikeCheck(contacts: [])
+    /// The warning each received request carries, by its sender's fingerprint; nobody's missing has none.
+    private var requestNotices: [Fingerprint: SafetyNotice] = [:]
+    /// The contacts in the order they were last sorted in; nil until they're sorted, and once they change.
+    private var order: Order?
 
-    /// Takes the store's contents now.
+    /// Takes the store's contents now, and works out the warning each received request carries.
     ///
     /// - Returns: Whether they differ from those it had.
     mutating func setSnapshot(_ snapshot: ContactStore.Snapshot) -> Bool {
         guard snapshot != self.snapshot else { return false }
-        if snapshot.contacts != self.snapshot.contacts {
-            lookalikes = LookalikeCheck(contacts: snapshot.contacts)
+        let contactsChanged = snapshot.contacts != self.snapshot.contacts
+        if contactsChanged {
+            order = nil
+        }
+        if contactsChanged || snapshot.requests != self.snapshot.requests {
+            let lookalikes = LookalikeCheck(contacts: snapshot.contacts)
+            requestNotices = [:]
+            for request in snapshot.requests where request.direction == .incoming {
+                requestNotices[request.id] = lookalikes.notice(for: request.profile.name, from: request.id)
+            }
         }
         self.snapshot = snapshot
         return true
@@ -47,72 +67,72 @@ struct ContactListContent: Sendable {
         return true
     }
 
-    /// The pending request with `id`'s person going `direction`, if there's one.
-    func request(with id: Fingerprint, direction: ContactRequest.Direction) -> ContactRequest? {
-        snapshot.requests.first { $0.id == id && $0.direction == direction }
-    }
-
-    /// What the list shows under `policy`, filtered by `searchText`, with each person's picture from `image`.
-    func shown(
+    /// What the list shows under `policy`, filtered by `searchText`, with each person's picture from `image` and a
+    /// warning on each unverified contact whose keys `hasNewKeys` says changed.
+    mutating func shown(
         policy: ContactListPolicy,
         searchText: String,
-        image: (Fingerprint) -> ImageReference?
+        image: (Fingerprint) -> ImageReference?,
+        hasNewKeys: (Fingerprint) -> Bool
     ) -> Shown {
         let ordering = ContactOrdering(policy: policy)
+        let sorted = ordered(by: ordering)
+        let presence = self.presence
         let query = ContactOrdering.query(from: searchText)
         let isShown = { (person: PersonSummary) in query.map { ordering.matches(person, query: $0) } ?? true }
         let blocked = Set(snapshot.blockedIDs)
-
-        let listed = snapshot.contacts.filter { policy.showsBlockedContacts || !blocked.contains($0.id) }
-        let summaries = Dictionary(
-            listed.map { contact in
-                (contact.id, summary(of: contact, isBlocked: blocked.contains(contact.id), image: image))
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let matching = listed.filter { summaries[$0.id].map(isShown) ?? false }
-        let sections = ordering.sections(of: matching) { summaries[$0.id] ?? PersonSummary($0) }
+        func summary(of contact: Contact) -> PersonSummary {
+            PersonSummary(
+                contact,
+                isBlocked: blocked.contains(contact.id),
+                image: image(contact.id),
+                presence: presence[contact.id] ?? .hidden,
+                notice: SafetyNotice(keysOf: contact, changed: hasNewKeys(contact.id))
+            )
+        }
 
         var shown = Shown()
-        shown.sections = sections
-        shown.sectionIndex = policy.grouping == .initial ? sections.map(\.title) : []
-        shown.contactCount = listed.count
+        var matching: [(contact: Contact, person: PersonSummary)] = []
+        for contact in sorted where policy.showsBlockedContacts || !blocked.contains(contact.id) {
+            shown.contactCount += 1
+            let person = summary(of: contact)
+            if isShown(person) {
+                matching.append((contact, person))
+            }
+        }
+        shown.sections = ordering.sections(of: matching)
         for request in snapshot.requests {
-            let isIncoming = request.direction == .incoming
             let person = PersonSummary(
                 request,
                 isBlocked: blocked.contains(request.id),
                 image: image(request.id),
                 presence: presence[request.id] ?? .hidden,
-                notice: isIncoming ? lookalikes.notice(for: request.profile.name, from: request.id) : nil
+                notice: request.direction == .incoming ? requestNotices[request.id] : nil
             )
             guard isShown(person) else { continue }
-            if isIncoming {
-                shown.receivedRequests.append(person)
-            } else {
-                shown.sentRequests.append(person)
+            switch request.direction {
+            case .incoming: shown.receivedRequests.append(person)
+            case .outgoing: shown.sentRequests.append(person)
             }
         }
         let contacts = Dictionary(snapshot.contacts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         shown.blockedPeople = snapshot.blockedIDs.compactMap { id in
-            let person = contacts[id].map { summary(of: $0, isBlocked: true, image: image) }
+            let person = contacts[id].map { summary(of: $0) }
                 ?? PersonSummary(stranger: id, isBlocked: true, image: image(id), presence: presence[id] ?? .hidden)
             return isShown(person) ? person : nil
         }
         return shown
     }
 
-    /// How a row shows `contact`.
-    private func summary(
-        of contact: Contact,
-        isBlocked: Bool,
-        image: (Fingerprint) -> ImageReference?
-    ) -> PersonSummary {
-        PersonSummary(
-            contact,
-            isBlocked: isBlocked,
-            image: image(contact.id),
-            presence: presence[contact.id] ?? .hidden
-        )
+    /// The contacts in `ordering`'s order: as last sorted, unless the contacts or the order changed since.
+    private mutating func ordered(by ordering: ContactOrdering) -> [Contact] {
+        let sorting = ordering.policy.sorting
+        let localeIdentifier = ordering.policy.locale.identifier
+        if let order, order.sorting == sorting, order.localeIdentifier == localeIdentifier {
+            return order.contacts
+        }
+        let contacts = ordering.sorted(snapshot.contacts)
+        order = Order(sorting: sorting, localeIdentifier: localeIdentifier, contacts: contacts)
+        return contacts
     }
 }

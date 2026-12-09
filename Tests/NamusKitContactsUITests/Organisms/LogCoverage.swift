@@ -74,25 +74,43 @@ enum LogCoverage {
     static let ownersCategory: [String: String] = [
         "Organisms/SnapshotFeed.swift": "Each model's own feed, made with the model's log.",
         "Organisms/MessageHandoff.swift": "Each model's own hand-off to delivery, made with the model's log.",
+        "Organisms/PersonActions.swift": "The list's and the profile's shared actions, made with the model's log.",
+        "Organisms/RequestExpiryWait.swift": "The list's and the profile's wait for expiry, made with the model's log.",
         "Organisms/Log+Refusals.swift": "Writes a model's refusals and failures through the model's own log."
     ]
 
     /// The organisms, by their files, that don't log, and why.
-    static let silentOrganisms: [String: String] = [:]
+    static let silentOrganisms: [String: String] = [
+        "Organisms/ContactListModel+Actions.swift":
+            "Each action is the shared PersonActions', which logs it under the list's category.",
+        "Organisms/InMemoryMuteStore.swift": "A stand-in for previews and tests, silent like NamusKitTesting's fakes.",
+        "Organisms/InMemoryContactMessageDelivery.swift":
+            "A stand-in for previews and tests, silent like NamusKitTesting's fakes; the models log handing over."
+    ]
+
+    /// The entries no test drives, and why.
+    static let undrivenEntries: [String: String] = [
+        "Couldn't make an invite": """
+            Signing an invite with a valid Ed25519 key doesn't fail, and an Identity can't be made with an invalid one.
+            """
+    ]
 
     /// The public types that don't log, and why.
     static let silentTypes: [String: String] = [
         "PersonSummary": "A value the models make; they log a person by their fingerprint, redacted.",
         "ContactSection": "A value whose title is a name's initial: the list logs only how many sections it shows.",
         "SafetyNotice": "A value naming a contact: the models log only whether a person has one.",
-        "ContactCard": "A value of a contact's identity and profile: the profile logs sharing it, redacted.",
+        "ContactCard": "A value and its codec: the models log sharing and taking a card, by its fingerprint, redacted.",
         "InviteLink": "A value holding a link anyone can use: the invite model logs its ID, redacted.",
         "InviteLinkState": "A value: the invite model logs making a link and its expiry.",
-        "OpenedInvite": "A value: the invite model logs opening it, by its ID and maker, redacted.",
-        "PeopleError": "A value: the error the models throw, after logging the refusal or the failure.",
+        "ReceivedInvite": "A value: the invite model logs receiving it, by who it's from, redacted.",
+        "ContactsUIError": "A value: the error the models throw, after logging the refusal or the failure.",
         "ContactListPolicy": "A value of the app's choices: the list logs its sorting and grouping when it changes.",
-        "InvitePolicy": "A value of the app's choices: the invite model logs the lifetimes it gives.",
+        "ContactProfilePolicy": "A value of the app's choices: the profile logs it when it changes.",
+        "InvitePolicy": "A value of the app's choices: the invite model logs it when it changes.",
         "ContactMessageDelivery": "The app's seam: the models log handing over to it, and its failures.",
-        "MuteSettings": "The app's seam: the profile logs reading, setting and failing mutes through it."
+        "MuteStore": "The app's seam: the profile logs reading, setting and failing mutes through it.",
+        "InMemoryMuteStore": "A stand-in for previews and tests: the profile logs what it reads and sets.",
+        "InMemoryContactMessageDelivery": "A stand-in for previews and tests: the models log what they hand over."
     ]
 }

@@ -52,12 +52,12 @@ struct InviteLinkStateTests {
 
 @Suite("The apps' choices")
 struct PolicyTests {
-    @Test("Invites last seven days as links and five minutes as codes, and a shown code's requests are accepted")
+    @Test("Invites last seven days as links and five minutes as codes, and a shown code's requests wait")
     func inviteDefaults() {
         let policy = InvitePolicy()
         #expect(policy.linkLifetime == .seconds(7 * 24 * 60 * 60))
         #expect(policy.codeLifetime == .seconds(5 * 60))
-        #expect(policy.acceptsRequestsFromShownCode)
+        #expect(policy.acceptsRequestsFromShownCode == false)
     }
 
     @Test("A lifetime shorter than a second counts as a second, given or set", arguments: [
@@ -80,6 +80,12 @@ struct PolicyTests {
         #expect(policy.sorting == .name)
         #expect(policy.grouping == .initial)
         #expect(policy.showsBlockedContacts == false)
-        #expect(policy.locale == .current)
+        #expect(policy.locale == .autoupdatingCurrent)
+    }
+
+    @Test("A profile shares only verified contacts by default")
+    func profileDefaults() {
+        #expect(ContactProfilePolicy().sharesUnverifiedContacts == false)
+        #expect(ContactProfilePolicy(sharesUnverifiedContacts: true).sharesUnverifiedContacts)
     }
 }

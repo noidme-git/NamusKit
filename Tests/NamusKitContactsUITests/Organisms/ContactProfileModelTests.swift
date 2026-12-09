@@ -16,15 +16,11 @@ struct ContactProfileModelTests {
     func adasProfile(
         nickname: String? = nil,
         isVerified: Bool = false,
-        sharesUnverifiedContacts: Bool = false,
+        policy: ContactProfilePolicy = ContactProfilePolicy(),
         hasNewKeys: Bool = false
     ) async throws -> ContactProfileModel {
         try await world.addContact(Cast.ada, name: "Ada", nickname: nickname, isVerified: isVerified)
-        let profile = world.profile(
-            of: Cast.ada,
-            sharesUnverifiedContacts: sharesUnverifiedContacts,
-            hasNewKeys: hasNewKeys
-        )
+        let profile = world.profile(of: Cast.ada, policy: policy, hasNewKeys: hasNewKeys)
         await profile.start()
         return profile
     }
@@ -88,7 +84,7 @@ struct ContactProfileModelTests {
         let profile = try await adasProfile()
         try await world.store.update(Cast.ada.id) { $0.isVerified = true }
         await waitUntil { profile.isVerified }
-        #expect(profile.person?.verification == .safetyNumber)
+        #expect(profile.person?.verifications.map(\.id) == ["safety-number"])
     }
 
     @Test("Presence shows on the person")
@@ -114,17 +110,17 @@ struct ContactProfileModelTests {
         let profile = try await adasProfile()
         try await profile.markVerified()
         #expect(profile.isVerified)
-        #expect(profile.person?.verification == .safetyNumber)
+        #expect(profile.person?.verifications.map(\.id) == ["safety-number"])
         try await profile.markUnverified()
         #expect(profile.isVerified == false)
-        #expect(profile.person?.verification == nil)
+        #expect(profile.person?.verifications.isEmpty == true)
     }
 
     @Test("Only a contact can be verified")
     func verifyNonContact() async {
         let profile = world.profile(of: Cast.eve)
         await profile.start()
-        await #expect(throws: PeopleError.notFound) { try await profile.markVerified() }
+        await #expect(throws: ContactsUIError.notFound) { try await profile.markVerified() }
     }
 
     @Test("New keys warn until the person verifies them")
@@ -136,17 +132,29 @@ struct ContactProfileModelTests {
         #expect(notice.contactName == "Ada")
 
         try await profile.markVerified()
-        #expect(profile.hasNewKeys == false)
         #expect(profile.person?.notice == nil)
+        try await profile.markUnverified()
+        #expect(profile.person?.notice?.reason == .keysChanged)
     }
 
-    @Test("New keys set while the profile shows warn at once; a verified contact isn't warned about")
+    @Test("New keys the app learns while the profile shows warn once it reloads; a verified contact isn't warned about")
     func newKeysLater() async throws {
-        let profile = try await adasProfile()
-        profile.hasNewKeys = true
-        #expect(profile.person?.notice?.reason == .keysChanged)
-        profile.hasNewKeys = false
+        try await world.addContact(Cast.ada, name: "Ada")
+        let newKeys = Shared(false)
+        let profile = ContactProfileModel(
+            id: Cast.ada.id,
+            ownIdentity: Cast.person.publicIdentity,
+            contacts: world.store,
+            delivery: world.delivery,
+            clock: world.clock,
+            now: world.now,
+            hasNewKeys: { _ in newKeys.value }
+        )
+        await profile.start()
         #expect(profile.person?.notice == nil)
+        newKeys.value = true
+        profile.reloadPerson()
+        #expect(profile.person?.notice?.reason == .keysChanged)
 
         let verified = try await adasProfile(isVerified: true, hasNewKeys: true)
         #expect(verified.person?.notice == nil)
@@ -190,7 +198,7 @@ struct ContactProfileModelTests {
         try await profile.remove()
         #expect(profile.isContact == false)
         #expect(profile.person == nil)
-        await #expect(throws: PeopleError.notFound) { try await profile.remove() }
+        await #expect(throws: ContactsUIError.notFound) { try await profile.remove() }
     }
 
     @Test("Removing works before the profile reads anything, and refuses someone who isn't a contact")
@@ -198,14 +206,14 @@ struct ContactProfileModelTests {
         try await world.addContact(Cast.ada, name: "Ada")
         try await world.profile(of: Cast.ada).remove()
         #expect(try await world.store.load(Cast.ada.id) == nil)
-        await #expect(throws: PeopleError.notFound) { try await world.profile(of: Cast.eve).remove() }
+        await #expect(throws: ContactsUIError.notFound) { try await world.profile(of: Cast.eve).remove() }
     }
 
     @Test("A store that can't save keeps the contact as it was")
     func unsaved() async throws {
         let profile = try await adasProfile()
         world.files.fail([.save], with: TestFailure())
-        await #expect(throws: PeopleError.storageFailed) { try await profile.markVerified() }
+        await #expect(throws: ContactsUIError.storageFailed) { try await profile.markVerified() }
         #expect(profile.isVerified == false)
     }
 
@@ -228,7 +236,7 @@ struct ContactProfileModelTests {
     @Test("A mute without an end lasts until unmuted")
     func muteForever() async throws {
         let profile = try await adasProfile()
-        try await profile.mute(for: nil)
+        try await profile.mute()
         #expect(profile.muteEnd == .distantFuture)
         #expect(world.clock.sleeperCount == 0)
         try await profile.unmute()
@@ -248,9 +256,9 @@ struct ContactProfileModelTests {
     func muteFailure() async throws {
         let profile = try await adasProfile()
         world.mutes.fail()
-        await #expect(throws: PeopleError.storageFailed) { try await profile.mute(for: nil) }
+        await #expect(throws: ContactsUIError.storageFailed) { try await profile.mute() }
         #expect(profile.isMuted == false)
-        await #expect(throws: PeopleError.storageFailed) { try await profile.unmute() }
+        await #expect(throws: ContactsUIError.storageFailed) { try await profile.unmute() }
     }
 
     @Test("Mutes that can't be read leave the profile unmuted, and loaded")
@@ -276,21 +284,18 @@ struct ContactProfileModelTests {
     func shareUnverified() async throws {
         let profile = try await adasProfile()
         #expect(profile.canShare == false)
-        #expect(throws: PeopleError.notShareable) { try profile.share() }
+        #expect(throws: ContactsUIError.notShareable) { try profile.share() }
 
-        let sharing = World()
-        try await sharing.addContact(Cast.ada, name: "Ada")
-        let open = sharing.profile(of: Cast.ada, sharesUnverifiedContacts: true)
-        await open.start()
-        #expect(open.canShare)
-        #expect(try open.share().id == Cast.ada.id)
+        profile.policy.sharesUnverifiedContacts = true
+        #expect(profile.canShare)
+        #expect(try profile.share().id == Cast.ada.id)
     }
 
     @Test("Someone who isn't a contact can't be shared")
     func shareNonContact() async {
-        let profile = world.profile(of: Cast.eve, sharesUnverifiedContacts: true)
+        let profile = world.profile(of: Cast.eve, policy: ContactProfilePolicy(sharesUnverifiedContacts: true))
         await profile.start()
         #expect(profile.canShare == false)
-        #expect(throws: PeopleError.notFound) { try profile.share() }
+        #expect(throws: ContactsUIError.notFound) { try profile.share() }
     }
 }

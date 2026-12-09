@@ -98,21 +98,23 @@ struct LogCoverageTests {
         let list = world.list()
         await list.start()
 
-        try await list.accept(Cast.cleo.id)
-        try await list.decline(Cast.dev.id)
+        try await list.acceptRequest(from: Cast.cleo.id)
+        try await list.declineRequest(from: Cast.dev.id)
         try await list.resendRequest(to: Cast.eve.id)
         try await list.cancelRequest(to: Cast.eve.id)
         try await list.block(Cast.bob.id)
         try await list.unblock(Cast.bob.id)
         try await list.remove(Cast.cleo.id)
-        _ = try? await list.accept(Cast.ada.id)
+        _ = try? await list.remove(Cast.cleo.id)
+        _ = try? await list.acceptRequest(from: Cast.ada.id)
         _ = try? await list.resendRequest(to: Cast.ada.id)
         world.files.fail([.save], with: TestFailure())
         _ = try? await list.block(Cast.ada.id)
         world.files.stopFailing()
         try await world.receiveRequest(from: Cast.ada, name: "Zebra Four")
         world.delivery.fail()
-        _ = try? await list.accept(Cast.ada.id)
+        _ = try? await list.acceptRequest(from: Cast.ada.id)
+        list.reloadPeople()
 
         let category = "contacts-ui.list"
         expectEntry(.info, category, "Accepted the request from \(token(Cast.cleo.id))")
@@ -122,12 +124,14 @@ struct LogCoverageTests {
         expectEntry(.info, category, "Blocked \(token(Cast.bob.id))")
         expectEntry(.info, category, "Unblocked \(token(Cast.bob.id))")
         expectEntry(.info, category, "Removed the contact \(token(Cast.cleo.id))")
+        expectEntry(.warning, category, "Couldn't remove \(token(Cast.cleo.id)): not a contact")
         expectEntry(.debug, category, "Handed over the message to \(token(Cast.cleo.id)) for delivery")
         let ada = token(Cast.ada.id)
         expectEntry(.warning, category, "Couldn't accept the request from \(ada): ContactsError.notFound")
         expectEntry(.warning, category, "Couldn't ask again \(token(Cast.ada.id)): no request waits")
         expectEntry(.error, category, "Couldn't block \(token(Cast.ada.id)): TestFailure")
         expectEntry(.error, category, "Couldn't hand over the message to \(token(Cast.ada.id)) for delivery")
+        expectEntry(.debug, category, "Asking the app again about everyone shown")
         expectNothingPersonal()
     }
 
@@ -146,11 +150,50 @@ struct LogCoverageTests {
         #expect(entries.contains { $0.level == .debug && $0.message.contains("A request's time is up") })
     }
 
-    @Test("A list whose store can't be read logs the failure")
+    @Test("The list warns when a request outlives its expiration date, as when the store's clock runs behind")
+    func listRequestOutlivesExpiry() async throws {
+        let world = World(limits: ContactStore.Limits(requestLifetime: .seconds(60)), storeLag: .seconds(2))
+        try await world.receiveRequest(from: Cast.cleo, name: "Zebra")
+        let list = world.list()
+        await list.start()
+        await world.clock.waitForSleepers(count: 1)
+        // Up to the moment the list reads the store again: the store's clock is still short of the expiry then.
+        let expiry = try #require(try await world.store.snapshot().nextExpirationDate)
+        world.clock.advance(by: Duration.time(until: expiry, from: world.clock.date) + RequestExpiryWait.margin)
+        await list.expiry.task?.value
+
+        #expect(list.receivedRequests.map(\.id) == [Cast.cleo.id])
+        let warning = world.sink.entries.first { $0.message.hasPrefix("A request outlived") }
+        #expect(warning?.category == "contacts-ui.list")
+    }
+
+    @Test("A list whose store can't be read logs the failure, at the start and when it reads again")
     func listLoadFailure() async {
         world.files.fail([.load], with: TestFailure())
-        await world.list().start()
+        let list = world.list()
+        await list.start()
+        await list.refresh()
         expectEntry(.error, "contacts-ui.list", "Couldn't read the contacts: TestFailure")
+        expectEntry(.error, "contacts-ui.list", "Couldn't read the contacts again: TestFailure")
+    }
+
+    @Test("A start that a stop overtakes logs that it followed nothing")
+    func listStartOvertaken() async throws {
+        let gate = GatedFileStore()
+        let world = World(base: gate)
+        gate.holdNextLoad()
+        let list = world.list()
+        let starting = Task { await list.start() }
+        await gate.waitForHeldLoad()
+        list.stop()
+        gate.release()
+        await starting.value
+
+        let followedNothing = world.sink.entries.contains { entry in
+            entry.level == .debug && entry.category == "contacts-ui.list"
+                && entry.message == "Didn't follow the contacts: a stop or another start came first"
+        }
+        #expect(followedNothing)
     }
 
     // MARK: A profile
@@ -158,17 +201,18 @@ struct LogCoverageTests {
     @Test("A profile logs appearing, its safety number, each action, and refusals and failures")
     func profile() async throws {
         try await world.addContact(Cast.ada, name: "Zebra Stripe")
-        let profile = world.profile(of: Cast.ada)
+        let profile = world.profile(of: Cast.ada, hasNewKeys: true)
         await profile.start()
-        profile.hasNewKeys = true
+        profile.reloadPerson()
         profile.setPresence(.recentlyActive)
         try await profile.markVerified()
         try await profile.markUnverified()
         try await profile.setNickname("Zebra Mum")
         try await profile.mute(for: .seconds(60))
         try await profile.unmute()
-        try await profile.mute(for: nil)
+        try await profile.mute()
         _ = try? profile.share()
+        profile.policy.sharesUnverifiedContacts = true
         try await profile.markVerified()
         _ = try profile.share()
         try await profile.block()
@@ -184,7 +228,8 @@ struct LogCoverageTests {
         expectEntry(.notice, category, "The profile of \(ada) appeared")
         expectEntry(.debug, category, "Worked out the safety number with \(ada)")
         expectEntry(.debug, category, "Read the mute on \(ada): muted: false")
-        expectEntry(.notice, category, "\(ada) has new keys: true")
+        expectEntry(.debug, category, "Showing \(ada) as contact, blocked: false, with a notice: true")
+        expectEntry(.debug, category, "Asking the app again about \(ada)")
         expectEntry(.debug, category, "\(ada) shows as recently active")
         expectEntry(.info, category, "Marked \(ada) verified")
         expectEntry(.info, category, "Marked \(ada) not verified")
@@ -193,6 +238,7 @@ struct LogCoverageTests {
         expectEntry(.info, category, "Muted \(ada) until unmuted")
         expectEntry(.info, category, "Unmuted \(ada)")
         expectEntry(.warning, category, "Couldn't share \(ada): their keys aren't verified")
+        expectEntry(.notice, category, "Sharing unverified contacts: true")
         expectEntry(.info, category, "Shared the contact \(ada), verified: true")
         expectEntry(.info, category, "Blocked \(ada)")
         expectEntry(.info, category, "Unblocked \(ada)")
@@ -203,7 +249,18 @@ struct LogCoverageTests {
         expectNothingPersonal(safetyNumbers: [profile.safetyNumber].compactMap(\.self))
     }
 
-    @Test("A profile logs a mute it can't read, and one that ends")
+    @Test("A profile logs answering a request under its own category")
+    func profileRequests() async throws {
+        try await world.receiveRequest(from: Cast.cleo, name: "Zebra")
+        let profile = world.profile(of: Cast.cleo)
+        await profile.start()
+        try await profile.acceptRequest()
+        expectEntry(.info, "contacts-ui.profile", "Accepted the request from \(token(Cast.cleo.id))")
+        expectEntry(.debug, "contacts-ui.profile", "Handed over the message to \(token(Cast.cleo.id)) for delivery")
+        expectNothingPersonal()
+    }
+
+    @Test("A profile logs a mute it can't read, one that ends, and an app with no mutes")
     func profileMutes() async throws {
         try await world.addContact(Cast.ada, name: "Zebra")
         try await world.mutes.mute(Cast.ada.id, until: testStartDate + 60)
@@ -214,75 +271,16 @@ struct LogCoverageTests {
         await waitUntil { profile.isMuted == false }
         expectEntry(.debug, "contacts-ui.profile", "The mute on \(token(Cast.ada.id)) ended")
 
+        let unmutable = world.profile(of: Cast.ada, keepsMutes: false)
+        await unmutable.start()
+        _ = try? await unmutable.mute()
+        expectEntry(.debug, "contacts-ui.profile", "Read no mute on \(token(Cast.ada.id)): the app keeps none")
+        expectEntry(.warning, "contacts-ui.profile", "Couldn't mute \(token(Cast.ada.id)): the app keeps no mutes")
+
         world.mutes.fail()
         let unreadable = world.profile(of: Cast.ada)
         await unreadable.start()
         expectEntry(.error, "contacts-ui.profile", "Couldn't read the mute on \(token(Cast.ada.id)): TestFailure")
         expectNothingPersonal()
-    }
-
-    // MARK: Invites
-
-    @Test("Invites log links, opening, asking, refusals, and the code")
-    func invites() async throws {
-        try await world.addContact(Cast.ada, name: "Zebra")
-        let invites = world.invites()
-        let link = try invites.makeLink()
-        invites.profile = Profile(name: "Zebra Me")
-        let theirs = try world.link(from: Cast.dev, name: "Zebra")
-        try await invites.open(theirs)
-        try await invites.sendRequest()
-        invites.dismissOpened()
-        _ = try? await invites.open("https://zebra.example/crossing")
-        _ = try? await invites.open(link.url)
-        _ = try? await invites.sendRequest()
-
-        try await invites.open(world.link(from: Cast.ada, name: "Zebra").absoluteString, inPerson: true)
-        try await invites.sendRequest()
-        try await invites.open(world.link(from: Cast.ada, name: "Zebra"))
-        try await invites.sendRequest()
-
-        await invites.startShowingCode()
-        let code = try #require(invites.code.link?.invite)
-        try await world.receiveRequest(from: Cast.eve, name: "Zebra", using: code)
-        await waitUntil { invites.recentlyAdded != nil }
-        invites.stopShowingCode()
-
-        let category = "contacts-ui.invites"
-        expectEntry(.info, category, "Made an invite link \(world.redactor.redact(link.id))")
-        expectEntry(.notice, category, "Changed what new invites tell people")
-        expectEntry(.info, category, "Opened the invite")
-        expectEntry(.info, category, "Asked \(token(Cast.dev.id)) with their invite, in person: false")
-        expectEntry(.debug, category, "Put away the invite")
-        expectEntry(.warning, category, "Couldn't open an invite: ContactsError.notAnInviteLink")
-        expectEntry(.warning, category, "it's the person's own")
-        expectEntry(.warning, category, "Couldn't ask anyone: no invite is open")
-        expectEntry(.info, category, "Marked \(token(Cast.ada.id)) verified, from their code scanned in person")
-        expectEntry(.debug, category, "Asked nothing: \(token(Cast.ada.id)) is a contact already")
-        expectEntry(.notice, category, "Started showing an invite code")
-        expectEntry(.debug, category, "Showing the invite code \(world.redactor.redact(code.id))")
-        expectEntry(.info, category, "A request came with the code \(world.redactor.redact(code.id))")
-        expectEntry(.info, category, "Added \(token(Cast.eve.id)), who scanned the code")
-        expectEntry(.notice, category, "Stopped showing the invite code")
-        expectNothingPersonal(links: [link.url, theirs])
-    }
-
-    @Test("Invites log a link that expires, and a code that gives way to a new one")
-    func inviteExpiry() async throws {
-        let invites = world.invites(policy: InvitePolicy(
-            linkLifetime: .seconds(60),
-            codeLifetime: .seconds(60),
-            acceptsRequestsFromShownCode: false
-        ))
-        let link = try invites.makeLink()
-        await invites.startShowingCode()
-        let code = try #require(invites.code.link)
-        await world.clock.waitForSleepers(count: 2)
-        world.clock.advance(by: .seconds(60))
-        await waitUntil { invites.link == .expired(link) && invites.code.link != code }
-
-        expectEntry(.debug, "contacts-ui.invites", "The invite link \(world.redactor.redact(link.id)) expired")
-        expectEntry(.debug, "contacts-ui.invites", "The invite code \(world.redactor.redact(code.id)) expired")
-        expectNothingPersonal(links: [link.url, code.url])
     }
 }

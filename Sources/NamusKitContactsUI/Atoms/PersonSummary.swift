@@ -2,17 +2,17 @@ import NamusKitIdentity
 import NamusKitUI
 
 /// How a people screen shows one person: a row of a contact list, a request waiting for an answer, the top of a
-/// profile, or whoever made an invite that was opened.
+/// profile, or whoever an invite or a card the person received is from.
 ///
 /// Every part is ready for NamusKitUI's views: ``name`` and ``colorSeed`` for an `Avatar`, ``image`` for the app's
-/// `ImageLoader`, ``verification`` for a `VerificationBadge`, ``presence`` in the words every screen uses, and
+/// `ImageLoader`, ``verifications`` for `VerificationBadge`s, ``presence`` in the words every screen uses, and
 /// ``notice`` for a `Banner` that warns about someone who may not be who they seem.
 ///
 /// ```swift
 /// ListRow(person.name) {
 ///     Avatar(person.name, colorSeed: person.colorSeed)
 /// } trailing: {
-///     if let verification = person.verification {
+///     ForEach(person.verifications) { verification in
 ///         VerificationBadge(verification)
 ///     }
 /// }
@@ -49,9 +49,10 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
     /// What picks their avatar's colour: their fingerprint's hexadecimal digits, so the colour stays when a name
     /// changes. NamusKitUI's logs never write it.
     public var colorSeed: String
-    /// What was checked about them: ``NamusKitUI/VerificationKind/safetyNumber`` for a contact whose keys the person
-    /// viewing checked; nil while nothing is.
-    public var verification: VerificationKind?
+    /// What was checked about them, in the order the badges show, as NamusKitUI's `ProfileSummary` has it:
+    /// ``NamusKitUI/VerificationKind/safetyNumber`` for a contact whose keys the person viewing checked; empty while
+    /// nothing is.
+    public var verifications: [VerificationKind]
     /// Whether they're around, as far as the app shows it; nothing by default.
     public var presence: Presence
     /// A warning to show with them, such as a name like one of the person's contacts' with other keys; nil for none.
@@ -68,7 +69,7 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
     ///   - isBlocked: Whether the person viewing blocked them; false by default.
     ///   - image: Their picture; none by default.
     ///   - colorSeed: What picks their avatar's colour; their fingerprint's digits by default.
-    ///   - verification: What was checked about them; nothing by default.
+    ///   - verifications: What was checked about them, in order; nothing by default.
     ///   - presence: Whether they're around; nothing by default.
     ///   - notice: A warning to show with them; none by default.
     public init(
@@ -79,7 +80,7 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
         isBlocked: Bool = false,
         image: ImageReference? = nil,
         colorSeed: String? = nil,
-        verification: VerificationKind? = nil,
+        verifications: [VerificationKind] = [],
         presence: Presence = .hidden,
         notice: SafetyNotice? = nil
     ) {
@@ -90,7 +91,7 @@ public struct PersonSummary: Sendable, Hashable, Identifiable {
         self.isBlocked = isBlocked
         self.image = image
         self.colorSeed = colorSeed ?? id.hexEncodedString()
-        self.verification = verification
+        self.verifications = verifications
         self.presence = presence
         self.notice = notice
     }

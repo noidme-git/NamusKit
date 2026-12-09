@@ -1,3 +1,4 @@
+import NamusKitContacts
 import NamusKitIdentity
 import NamusKitUI
 import SwiftUI
@@ -10,8 +11,8 @@ import SwiftUI
 /// - ``Reason/looksLikeContact``: someone new gave a name like one of the person's contacts'. The screens make this
 ///   notice themselves, for requests and invites.
 /// - ``Reason/keysChanged``: the app learned that a contact's keys replaced ones it knew, such as from a signed
-///   announcement; it tells the profile with ``ContactProfileModel/hasNewKeys``. Comparing safety numbers again
-///   clears it.
+///   announcement; it tells the list and the profile alike through their `hasNewKeys`. Verifying the contact, by
+///   comparing safety numbers again, clears it.
 ///
 /// ```swift
 /// if let notice = person.notice {
@@ -49,6 +50,13 @@ public struct SafetyNotice: Sendable, Hashable {
         self.reason = reason
         self.contactID = contactID
         self.contactName = contactName
+    }
+
+    /// The warning that `contact`'s keys changed, while the app says they `changed` and the person hasn't verified
+    /// the new ones; nil otherwise.
+    init?(keysOf contact: Contact, changed: Bool) {
+        guard changed, !contact.isVerified else { return nil }
+        self.init(reason: .keysChanged, contactID: contact.id, contactName: contact.displayName)
     }
 
     /// What happened, in a few words: "Not the Ada in your contacts", or "Ada's keys changed".

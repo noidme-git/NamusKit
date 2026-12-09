@@ -25,7 +25,7 @@ struct ContactListModelActionTests {
     func accept() async throws {
         let list = try await listWithRequest()
 
-        try await list.accept(Cast.cleo.id)
+        try await list.acceptRequest(from: Cast.cleo.id)
 
         #expect(list.receivedRequests.isEmpty)
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.cleo.id])
@@ -42,7 +42,7 @@ struct ContactListModelActionTests {
     @Test("Accepting a request that's gone is refused, and nothing is handed over")
     func acceptGone() async throws {
         let list = try await listWithRequest()
-        await #expect(throws: PeopleError.notFound) { try await list.accept(Cast.dev.id) }
+        await #expect(throws: ContactsUIError.notFound) { try await list.acceptRequest(from: Cast.dev.id) }
         #expect(world.delivery.messages.isEmpty)
     }
 
@@ -51,7 +51,7 @@ struct ContactListModelActionTests {
         let list = try await listWithRequest()
         world.delivery.fail()
 
-        await #expect(throws: PeopleError.deliveryFailed) { try await list.accept(Cast.cleo.id) }
+        await #expect(throws: ContactsUIError.deliveryFailed) { try await list.acceptRequest(from: Cast.cleo.id) }
 
         #expect(list.receivedRequests.isEmpty)
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.cleo.id])
@@ -62,7 +62,7 @@ struct ContactListModelActionTests {
         let list = try await listWithRequest()
         world.files.fail([.save], with: TestFailure())
 
-        await #expect(throws: PeopleError.storageFailed) { try await list.accept(Cast.cleo.id) }
+        await #expect(throws: ContactsUIError.storageFailed) { try await list.acceptRequest(from: Cast.cleo.id) }
 
         #expect(list.receivedRequests.map(\.id) == [Cast.cleo.id])
         #expect(world.delivery.messages.isEmpty)
@@ -71,11 +71,11 @@ struct ContactListModelActionTests {
     @Test("Declining takes the request away and tells nobody")
     func decline() async throws {
         let list = try await listWithRequest()
-        try await list.decline(Cast.cleo.id)
+        try await list.declineRequest(from: Cast.cleo.id)
         #expect(list.receivedRequests.isEmpty)
         #expect(list.sections.isEmpty)
         #expect(world.delivery.messages.isEmpty)
-        await #expect(throws: PeopleError.notFound) { try await list.decline(Cast.cleo.id) }
+        await #expect(throws: ContactsUIError.notFound) { try await list.declineRequest(from: Cast.cleo.id) }
     }
 
     @Test("Taking back a request sent removes it")
@@ -87,7 +87,7 @@ struct ContactListModelActionTests {
         try await list.cancelRequest(to: Cast.dev.id)
 
         #expect(list.sentRequests.isEmpty)
-        await #expect(throws: PeopleError.notFound) { try await list.cancelRequest(to: Cast.dev.id) }
+        await #expect(throws: ContactsUIError.notFound) { try await list.cancelRequest(to: Cast.dev.id) }
     }
 
     @Test("Resending hands the same request over again, which reaches them as a request")
@@ -113,7 +113,7 @@ struct ContactListModelActionTests {
     func resendUnknown() async throws {
         let list = world.list()
         await list.start()
-        await #expect(throws: PeopleError.notFound) { try await list.resendRequest(to: Cast.dev.id) }
+        await #expect(throws: ContactsUIError.notFound) { try await list.resendRequest(to: Cast.dev.id) }
         #expect(world.delivery.messages.isEmpty)
     }
 
@@ -146,7 +146,7 @@ struct ContactListModelActionTests {
     func blockSelf() async throws {
         let list = world.list()
         await list.start()
-        await #expect(throws: PeopleError.ownIdentity) { try await list.block(Cast.person.id) }
+        await #expect(throws: ContactsUIError.ownIdentity) { try await list.block(Cast.person.id) }
     }
 
     @Test("A full block list refuses another")
@@ -155,11 +155,11 @@ struct ContactListModelActionTests {
         let list = world.list()
         await list.start()
         try await list.block(Cast.ada.id)
-        await #expect(throws: PeopleError.blockListFull) { try await list.block(Cast.bob.id) }
+        await #expect(throws: ContactsUIError.blockListFull) { try await list.block(Cast.bob.id) }
         #expect(list.blockedPeople.map(\.id) == [Cast.ada.id])
     }
 
-    @Test("Removing a contact takes them off the list")
+    @Test("Removing a contact takes them off the list; removing someone who isn't one is refused")
     func remove() async throws {
         try await world.addContact(Cast.ada, name: "Ada")
         try await world.addContact(Cast.bob, name: "Bob")
@@ -170,13 +170,40 @@ struct ContactListModelActionTests {
 
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.bob.id])
         #expect(list.contactCount == 1)
+        await #expect(throws: ContactsUIError.notFound) { try await list.remove(Cast.ada.id) }
     }
 
     @Test("Actions work before the list starts, and show their change")
     func actionsBeforeStart() async throws {
         try await world.receiveRequest(from: Cast.cleo, name: "Cleo")
         let list = world.list()
-        try await list.accept(Cast.cleo.id)
+        try await list.acceptRequest(from: Cast.cleo.id)
         #expect(list.sections.flatMap(\.people).map(\.id) == [Cast.cleo.id])
+    }
+
+    @Test("Resending works before the list starts: it reads the request from the store")
+    func resendBeforeStart() async throws {
+        _ = world.otherStore(of: Cast.dev, name: "Dev")
+        try await world.sendRequest(to: Cast.dev, name: "Dev")
+        let list = world.list()
+
+        try await list.resendRequest(to: Cast.dev.id)
+
+        #expect(list.sentRequests.map(\.id) == [Cast.dev.id])
+        #expect(world.delivery.messages.map(\.recipient) == [Cast.dev.publicIdentity])
+    }
+
+    @Test("Resending a request taken back elsewhere is refused, and makes no new one")
+    func resendAfterCancelElsewhere() async throws {
+        try await world.sendRequest(to: Cast.dev, name: "Dev")
+        let list = world.list()
+        await list.start()
+        list.stop()
+        try await world.store.cancelRequest(to: Cast.dev.id)
+
+        await #expect(throws: ContactsUIError.notFound) { try await list.resendRequest(to: Cast.dev.id) }
+
+        #expect(try await world.store.snapshot().requests.isEmpty)
+        #expect(world.delivery.messages.isEmpty)
     }
 }

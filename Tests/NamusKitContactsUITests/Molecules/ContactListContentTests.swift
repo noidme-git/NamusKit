@@ -34,26 +34,31 @@ struct ContactListContentTests {
         _ content: ContactListContent,
         policy: ContactListPolicy? = nil,
         search: String = "",
-        image: (Fingerprint) -> ImageReference? = { _ in nil }
+        image: (Fingerprint) -> ImageReference? = { _ in nil },
+        newKeys: Set<Fingerprint> = []
     ) -> ContactListContent.Shown {
-        content.shown(policy: policy ?? self.policy, searchText: search, image: image)
+        var content = content
+        return content.shown(
+            policy: policy ?? self.policy,
+            searchText: search,
+            image: image,
+            hasNewKeys: { newKeys.contains($0) }
+        )
     }
 
-    @Test("The contacts show in sections, with an index of their titles")
+    @Test("The contacts show in sections, whose titles make the index")
     func sections() {
         let shown = display(made(ContactStore.Snapshot(contacts: [bob, ada])))
         #expect(shown.sections.map(\.title) == ["A", "B"])
-        #expect(shown.sectionIndex == ["A", "B"])
         #expect(shown.contactCount == 2)
     }
 
-    @Test("An ungrouped list has no index")
-    func noIndex() {
+    @Test("An ungrouped list has one section with an empty title")
+    func ungrouped() {
         var ungrouped = policy
         ungrouped.grouping = .ungrouped
         let shown = display(made(ContactStore.Snapshot(contacts: [bob, ada])), policy: ungrouped)
         #expect(shown.sections.map(\.title) == [""])
-        #expect(shown.sectionIndex.isEmpty)
     }
 
     @Test("A request received from someone with a contact's name carries a notice; one sent never does")
@@ -116,8 +121,8 @@ struct ContactListContentTests {
         )
         // Letters no fingerprint has, so a blocked stranger's digits can't match.
         let shown = display(made(snapshot), search: " lovelace ")
+        #expect(shown.sections.map(\.title) == ["A"])
         #expect(shown.sections.flatMap(\.people).map(\.id) == [Cast.ada.id])
-        #expect(shown.sectionIndex == ["A"])
         #expect(shown.receivedRequests.isEmpty)
         #expect(shown.sentRequests.map(\.id) == [Cast.dev.id])
         #expect(shown.blockedPeople.isEmpty)
@@ -128,7 +133,6 @@ struct ContactListContentTests {
     func searchForNobody() {
         let shown = display(made(ContactStore.Snapshot(contacts: [ada, bob])), search: "zebra")
         #expect(shown.sections.isEmpty)
-        #expect(shown.sectionIndex.isEmpty)
     }
 
     @Test("Presence shows where it's set, and hidden takes it away")
@@ -169,7 +173,6 @@ struct ContactListContentTests {
         #expect(empty == false)
         #expect(first)
         #expect(same == false)
-        #expect(content.request(with: Cast.ada.id, direction: .incoming) == nil)
     }
 
     @Test("A renamed contact is compared by their new name")
@@ -184,5 +187,36 @@ struct ContactListContentTests {
             ContactStore.Snapshot(contacts: [renamed], requests: [request(.incoming, from: Cast.eve, name: "Mum")])
         )
         #expect(display(content).receivedRequests[0].notice?.contactName == "Mum")
+    }
+
+    @Test("An unverified contact whose keys the app says changed carries a notice in their row; a verified one doesn't")
+    func newKeys() {
+        var verified = bob
+        verified.isVerified = true
+        let shown = display(made(ContactStore.Snapshot(contacts: [ada, verified])), newKeys: [Cast.ada.id, Cast.bob.id])
+        let people = shown.sections.flatMap(\.people)
+        let notice = people.first { $0.id == Cast.ada.id }?.notice
+        #expect(notice == SafetyNotice(reason: .keysChanged, contactID: Cast.ada.id, contactName: "Ada Lovelace"))
+        #expect(people.first { $0.id == Cast.bob.id }?.notice == nil)
+    }
+
+    @Test("A new order sorts the contacts again, as new contacts do; a search keeps the order there is")
+    func orderFollowsPolicyAndContacts() {
+        let zed = makeContact(Cast.cleo, name: "Zed", dateAdded: testStartDate + 60)
+        var content = made(ContactStore.Snapshot(contacts: [ada, zed, bob]))
+        func names(_ policy: ContactListPolicy, search: String = "") -> [String] {
+            content.shown(policy: policy, searchText: search, image: { _ in nil }, hasNewKeys: { _ in false })
+                .sections.flatMap(\.people).map(\.name)
+        }
+        var newest = policy
+        newest.sorting = .recentlyAdded
+        newest.grouping = .ungrouped
+        #expect(names(policy) == ["Ada Lovelace", "Bob", "Zed"])
+        #expect(names(newest).first == "Zed")
+        #expect(names(policy, search: "e") == ["Ada Lovelace", "Zed"])
+
+        let anna = makeContact(Cast.dev, name: "Anna")
+        _ = content.setSnapshot(ContactStore.Snapshot(contacts: [ada, zed, bob, anna]))
+        #expect(names(policy) == ["Ada Lovelace", "Anna", "Bob", "Zed"])
     }
 }
