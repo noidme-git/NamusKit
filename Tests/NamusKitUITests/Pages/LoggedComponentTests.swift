@@ -35,6 +35,20 @@ enum LoggedComponent: String, CaseIterable {
     case qrCode
     /// ``SelectionMarkToggleStyle``: a checkbox turned on or off.
     case selectionMarkToggle
+    /// ``QuantityStepper``: steps, removes, a refused step, and each change of the quantity.
+    case quantityStepper
+    /// ``RangeSlider``: a thumb moved, and where its values settled.
+    case rangeSlider
+    /// ``ChipGroup``: an option turned on or off, how many are chosen, a refusal at the limit.
+    case chipGroup
+    /// ``FilterToken``: a filter removed.
+    case filterToken
+    /// ``SortMenu``: opened, an order chosen, and each change of the order.
+    case sortMenu
+    /// ``LoadedImage``: loads, failures, a retry, and the fallback without a loader.
+    case loadedImage
+    /// ``ActionBar``: its actions tapped, and its loading.
+    case actionBar
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -52,6 +66,13 @@ enum LoggedComponent: String, CaseIterable {
         case .symbolToggle: SymbolToggle.category
         case .qrCode: QRCodeEvents.category
         case .selectionMarkToggle: SelectionMarkToggle.category
+        case .quantityStepper: QuantityStepperEvents.category
+        case .rangeSlider: RangeSliderEvents.category
+        case .chipGroup: ChipGroupEvents.category
+        case .filterToken: FilterTokenEvents.category
+        case .sortMenu: SortMenuEvents.category
+        case .loadedImage: LoadedImageEvents.category
+        case .actionBar: ActionBarEvents.category
         }
     }
 

@@ -94,8 +94,7 @@ public struct LoadedImage: View {
                 .transition(.opacity)
         case .failed:
             Button {
-                attempt += 1
-                LoadedImageEvents(log: log).retryTapped()
+                LoadedImageLook.retry(attempt: $attempt, events: LoadedImageEvents(log: log))
             } label: {
                 ImagePlaceholder(.failed, accessibilityLabel: reference?.accessibilityLabel)
             }
@@ -136,22 +135,13 @@ public struct LoadedImage: View {
 
     /// Loads the preview, if there is one, then the image, if it may be seen, sized for `pixelSize`.
     private func load(pixelSize: CGSize) async {
-        let events = LoadedImageEvents(log: log)
-        guard let loader else {
-            if reference != nil {
-                events.fellBack()
-            }
-            return
-        }
         phase = .loading
-        if let preview, previewImage == nil {
+        let events = LoadedImageEvents(log: log)
+        // The preview first, so it shows while the image loads.
+        if previewImage == nil, let preview, let loader {
             previewImage = await LoadedImageLook.preview(preview, loader: loader, pixelSize: pixelSize, events: events)
         }
-        guard let reference else {
-            phase = .concealed
-            return
-        }
-        let loaded = await LoadedImageLook.load(
+        let loaded = await LoadedImageLook.run(
             reference,
             loader: loader,
             pixelSize: pixelSize,
@@ -210,6 +200,23 @@ struct LoadedImageRequest: Hashable {
 
 /// How a loaded image loads, and what VoiceOver hears of it.
 enum LoadedImageLook {
+    /// Loads `reference`, if it may be seen, through `loader`, sized for `pixelSize`, writing to `events` what
+    /// happened: without a reference, it stays hidden; without a loader, it falls back to a placeholder.
+    static func run(
+        _ reference: ImageReference?,
+        loader: (any ImageLoader)?,
+        pixelSize: CGSize,
+        stopwatch: Stopwatch,
+        events: LoadedImageEvents
+    ) async -> LoadedImagePhase {
+        guard let reference else { return .concealed }
+        guard let loader else {
+            events.fellBack()
+            return .empty
+        }
+        return await load(reference, loader: loader, pixelSize: pixelSize, stopwatch: stopwatch, events: events)
+    }
+
     /// Loads `reference` through `loader`, sized for `pixelSize`, writing to `events` the load it starts and how long
     /// it took on `stopwatch`, or its failure; cancelled, it's still loading.
     static func load(
@@ -247,6 +254,13 @@ enum LoadedImageLook {
             events.previewFailed()
             return nil
         }
+    }
+
+    /// What a tap on the failed placeholder does: writes it to `events`, then counts another `attempt`, which loads the
+    /// image again.
+    static func retry(attempt: Binding<Int>, events: LoadedImageEvents) {
+        events.retryTapped()
+        attempt.wrappedValue += 1
     }
 
     /// What VoiceOver hears of a loaded image: one element, an image, read by `label`; nothing without one.
