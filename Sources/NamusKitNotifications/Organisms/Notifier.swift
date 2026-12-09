@@ -12,7 +12,7 @@ import NamusKitCore
 ///
 /// ```swift
 /// let mutes = MuteList(store: files)
-/// let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
+/// let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), mutes: mutes, log: log)
 /// await notifier.setCategories(registry.entries(of: NotificationCategory.self))
 /// notifier.setHandlers(registry.entries(of: NotificationHandler.self))
 ///
@@ -48,7 +48,8 @@ public actor Notifier {
     /// What the person does with the app's notifications, for one place in the app to handle.
     public nonisolated let events: NotificationEvents
 
-    private let scheduler: any NotificationScheduler
+    /// Shows the notifications, for the notifier and its extensions.
+    let scheduler: any NotificationScheduler
     private let mutes: MuteList?
     private let responder: Responder
     private let now: @Sendable () -> Date

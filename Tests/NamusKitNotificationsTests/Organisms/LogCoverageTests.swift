@@ -186,6 +186,31 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aDataWipeNotesABadgeItCantRemoveWithoutAnError() async throws {
+        let scheduler = makeScheduler()
+        let notifier = Notifier(scheduler: scheduler, now: date.clock, log: log)
+        var registry = Registry()
+        notifier.register(into: &registry)
+        // As in an app the person hasn't let show badges.
+        scheduler.failure = .notAllowed
+
+        let report = await DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: InMemoryKeyValueStore())
+            .run()
+        #expect(report.isComplete)
+
+        let category = "notifications"
+        let leftAlone = "Left the badge as it was for the data wipe: NotificationError.notAllowed"
+        #expect(sink.entries.map(Written.init) == [
+            Written(.info, category, "Removed every notification"),
+            Written(.notice, category, leftAlone),
+            Written(.info, category, "Holding back new notifications until the data wipe finishes"),
+            Written(.info, category, "Removed every notification"),
+            Written(.notice, category, leftAlone),
+            Written(.info, category, "Showing new notifications again: the data wipe finished")
+        ])
+        expectNothingPersonal()
+    }
+
     // MARK: Events and the foreground
 
     @Test func aNotifierLogsHowItShowsWhatArrivesInTheForeground() async throws {
@@ -262,7 +287,7 @@ struct LogCoverageTests {
         await responder.handle(.dismissed(DeliveredNotification(id: "message-1", content: .message(), date: date.now)))
 
         #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "notifications", "Dropped an event: dismissed, as the notifier is gone")
+            Written(.error, "notifications", "Dropped an event: dismissed, as the notifier is gone")
         ])
         expectNothingPersonal()
     }

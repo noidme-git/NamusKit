@@ -10,7 +10,7 @@ import UserNotifications
 /// the system's delegate then, which it must be by the end of launch for a tap that launched the app to reach it.
 ///
 /// ```swift
-/// let notifier = Notifier(scheduler: SystemNotificationScheduler(), mutes: mutes, log: log)
+/// let notifier = Notifier(scheduler: SystemNotificationScheduler(log: log), mutes: mutes, log: log)
 /// ```
 public final class SystemNotificationScheduler: NotificationScheduler {
     // Apple documents the notification center as safe to use from any thread; it just isn't marked `Sendable`.

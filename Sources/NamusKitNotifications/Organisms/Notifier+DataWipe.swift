@@ -22,8 +22,13 @@ extension Notifier {
         isWiping = !isFinished
         removeAll()
         // A badge holds no more than a number: a refusal, such as when badges aren't allowed, mustn't keep the wipe
-        // pending.
-        try? await setBadgeCount(0)
+        // pending, and isn't the failure it is when the app sets the badge itself.
+        do {
+            try await scheduler.setBadgeCount(0)
+            log.debug("Set the badge to 0")
+        } catch {
+            log.notice("Left the badge as it was for the data wipe: \(error)")
+        }
         if isFinished {
             log.info("Showing new notifications again: the data wipe finished")
         } else {

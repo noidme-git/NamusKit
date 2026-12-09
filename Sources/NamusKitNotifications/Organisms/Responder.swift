@@ -71,7 +71,9 @@ final class Responder: NotificationSchedulerDelegate {
         } else if channel.send(EventDelivery(event: event, handling: handling)) {
             log.info("Received an event: \(public: event.kind)")
         } else {
-            log.debug("Dropped an event: \(public: event.kind), as the notifier is gone")
+            // What the person did is lost, a failure as in the system scheduler when nothing handles it: an app keeps
+            // its notifier for as long as it runs.
+            log.error("Dropped an event: \(public: event.kind), as the notifier is gone")
             return
         }
         let timer = Task { [stopwatch, timeLimit, log] in
@@ -80,14 +82,13 @@ final class Responder: NotificationSchedulerDelegate {
             } catch {
                 return
             }
-            if handling.finish() {
+            // Noted as the timer takes the finish, so it's in the log before the wait below returns.
+            handling.finish {
                 log.warning("Told the system an event was handled: the time limit ran out before the app was done")
             }
         }
         await handling.wait()
-        // Once the timer has stopped, so whatever it noted is in the log before the system hears.
         timer.cancel()
-        await timer.value
     }
 
     /// The handler for the category of the notification `event` is about, if it has one.
