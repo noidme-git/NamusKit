@@ -172,8 +172,8 @@ struct ThemeFamilyTests {
         #expect(Theme.BorderWidth.thick.points(displayScale: 2) == 2)
     }
 
-    @Test("Haptics follow the theme's strength", arguments: Theme.Haptics.Event.allCases)
-    func haptics(event: Theme.Haptics.Event) {
+    @Test("Haptics follow the theme's strength", arguments: Theme.HapticEvent.allCases)
+    func haptics(event: Theme.HapticEvent) {
         #expect(Theme.Haptics.off.feedback(for: event) == nil)
         #expect(Theme.Haptics.subtle.feedback(for: event) != nil)
         let standard: SensoryFeedback = switch event {
@@ -195,7 +195,7 @@ struct ThemeFamilyTests {
         let shadows = (1...4).compactMap { Theme.Elevation.raised.shadow(level: $0) }
         #expect(shadows.count == 4)
         for (lower, higher) in zip(shadows, shadows.dropFirst()) {
-            #expect(lower.radius < higher.radius && lower.y < higher.y && lower.opacity < higher.opacity)
+            #expect(lower.radius < higher.radius && lower.yOffset < higher.yOffset && lower.opacity < higher.opacity)
         }
         #expect(Theme.Elevation.raised.shadow(level: 9) == Theme.Elevation.raised.shadow(level: 4))
         #expect(Theme.Elevation.raised.lift(level: 4) == 1 && Theme.Elevation.flat.lift(level: 4) == 0)

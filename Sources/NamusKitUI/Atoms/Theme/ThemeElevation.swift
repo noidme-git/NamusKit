@@ -23,10 +23,10 @@ extension Theme {
         func shadow(level: Int) -> SurfaceShadow? {
             guard self == .raised else { return nil }
             return switch Self.clamped(level) {
-            case 1: SurfaceShadow(radius: 2, y: 1, opacity: 0.08)
-            case 2: SurfaceShadow(radius: 6, y: 2, opacity: 0.10)
-            case 3: SurfaceShadow(radius: 12, y: 4, opacity: 0.12)
-            case 4: SurfaceShadow(radius: 20, y: 8, opacity: 0.14)
+            case 1: SurfaceShadow(radius: 2, yOffset: 1, opacity: 0.08)
+            case 2: SurfaceShadow(radius: 6, yOffset: 2, opacity: 0.10)
+            case 3: SurfaceShadow(radius: 12, yOffset: 4, opacity: 0.12)
+            case 4: SurfaceShadow(radius: 20, yOffset: 8, opacity: 0.14)
             default: nil
             }
         }
@@ -44,7 +44,7 @@ struct SurfaceShadow: Hashable {
     /// How far the shadow spreads.
     var radius: CGFloat
     /// How far below the surface it falls.
-    var y: CGFloat
+    var yOffset: CGFloat
     /// How dark it is, from 0 to 1.
     var opacity: Double
 

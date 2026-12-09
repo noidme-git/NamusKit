@@ -9,15 +9,6 @@ extension Theme {
     /// continuous, as Apple draws them. For a shape inset inside another, such as a card's image, use SwiftUI's
     /// `ConcentricRectangle`, which takes its corners from the shape it sits in.
     public struct Corners: Sendable, Hashable {
-        /// The shape of chips, badges, buttons and floating controls.
-        public enum ControlShape: Sendable, Hashable, CaseIterable {
-            /// Fully rounded ends.
-            case capsule
-            /// A rounded rectangle: the small radius for chips and badges, the medium one for buttons and floating
-            /// controls.
-            case roundedRectangle
-        }
-
         /// Tags, badges, small tiles and thumbnails.
         public var small: CGFloat
         /// Fields, banners, tiles; buttons that aren't capsules.
@@ -79,6 +70,17 @@ extension Theme {
         var button: ButtonBorderShape {
             controls == .capsule ? .capsule : .roundedRectangle(radius: medium)
         }
+    }
+}
+
+extension Theme {
+    /// The shape of chips, badges, buttons and floating controls.
+    public enum ControlShape: Sendable, Hashable, CaseIterable {
+        /// Fully rounded ends.
+        case capsule
+        /// A rounded rectangle: the small radius for chips and badges, the medium one for buttons and floating
+        /// controls.
+        case roundedRectangle
     }
 }
 

@@ -68,7 +68,8 @@ extension Theme {
             density: .comfortable,
             motion: .reduced
         ) { appearance in
-            PaletteGenerator.palette(for: brand, in: Appearance(colorScheme: appearance.colorScheme, contrast: .increased))
+            let increased = Appearance(colorScheme: appearance.colorScheme, contrast: .increased)
+            return PaletteGenerator.palette(for: brand, in: increased)
         }
     }
 }

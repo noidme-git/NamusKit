@@ -9,13 +9,13 @@ extension View {
     ///     .toggleStyle(.chip)
     ///     .haptic(.selection, trigger: showsUnreadOnly)
     /// ```
-    public func haptic(_ event: Theme.Haptics.Event, trigger: some Equatable) -> some View {
+    public func haptic(_ event: Theme.HapticEvent, trigger: some Equatable) -> some View {
         modifier(HapticModifier(event: event, trigger: trigger))
     }
 }
 
 private struct HapticModifier<Trigger: Equatable>: ViewModifier {
-    let event: Theme.Haptics.Event
+    let event: Theme.HapticEvent
     let trigger: Trigger
 
     @Environment(\.resolvedTheme) private var theme

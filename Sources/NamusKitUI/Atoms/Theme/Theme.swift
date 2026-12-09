@@ -66,7 +66,9 @@ public struct Theme: Sendable, Equatable {
                 Color(AdaptiveColor(values: AppearanceValues { clearGlassTints[$0][tone] }))
             }
             let raisedSurfaces = AppearanceValues { appearance in
-                Elevation.levels.map { Storage.raisedSurface(level: $0, in: palettes[appearance], appearance: appearance) }
+                Elevation.levels.map { level in
+                    Storage.raisedSurface(level: level, in: palettes[appearance], appearance: appearance)
+                }
             }
             self.raisedSurfaces = raisedSurfaces
             raisedSurface = Elevation.levels.map { level in

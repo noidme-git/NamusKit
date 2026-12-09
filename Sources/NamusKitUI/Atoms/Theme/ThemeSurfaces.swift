@@ -13,32 +13,32 @@ extension Theme {
         case solid(elevation: Int)
         /// One of the system's standard materials: a blur that gives content depth, where Apple keeps Liquid Glass
         /// out. It turns solid with Reduce Transparency.
-        case systemMaterial(Thickness)
+        case systemMaterial(MaterialThickness)
         /// No fill: what's behind shows through, and the role's border, if the theme draws one, marks the edge.
         case clear
+    }
 
-        /// How thick a system material is: thicker reads better, thinner shows more of what's behind.
-        public enum Thickness: Sendable, Hashable, CaseIterable {
-            /// The most translucent.
-            case ultraThin
-            /// More translucent than regular.
-            case thin
-            /// The system's default.
-            case regular
-            /// More opaque than regular.
-            case thick
-            /// The most opaque.
-            case ultraThick
+    /// How thick a system material is: thicker reads better, thinner shows more of what's behind.
+    public enum MaterialThickness: Sendable, Hashable, CaseIterable {
+        /// The most translucent.
+        case ultraThin
+        /// More translucent than regular.
+        case thin
+        /// The system's default.
+        case regular
+        /// More opaque than regular.
+        case thick
+        /// The most opaque.
+        case ultraThick
 
-            /// The system's material of this thickness.
-            var material: Material {
-                switch self {
-                case .ultraThin: .ultraThinMaterial
-                case .thin: .thinMaterial
-                case .regular: .regularMaterial
-                case .thick: .thickMaterial
-                case .ultraThick: .ultraThickMaterial
-                }
+        /// The system's material of this thickness.
+        var material: Material {
+            switch self {
+            case .ultraThin: .ultraThinMaterial
+            case .thin: .thinMaterial
+            case .regular: .regularMaterial
+            case .thick: .thickMaterial
+            case .ultraThick: .ultraThickMaterial
             }
         }
     }
