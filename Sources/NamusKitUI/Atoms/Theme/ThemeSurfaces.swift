@@ -100,16 +100,6 @@ extension Theme {
             }
         }
 
-        /// Media first: clear glass on controls over photos and video, regular glass on bars and menus, and opaque
-        /// content.
-        public static let immersive = Surfaces { role in
-            switch role {
-            case .floatingControl, .overlayOnMedia: .glass(.clear)
-            case .bar, .menu: .glass(.regular)
-            case .background, .card, .field, .chip, .sheet: .solid(elevation: 0)
-            }
-        }
-
         /// Opaque surfaces everywhere, as Reduce Transparency draws them.
         public static let highContrast = Surfaces { _ in .solid(elevation: 0) }
     }

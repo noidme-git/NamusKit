@@ -37,7 +37,7 @@ ContentView()
 | ``Theme/solid`` | Opaque surfaces everywhere, no blur, no shadows, small radii | Dense catalogues and lists, older devices |
 | ``Theme/elevated`` | Solid cards on soft shadows, bars, sheets and menus higher; lighter tones in the dark | Product grids, feeds, summaries |
 | ``Theme/outlined`` | No fills on cards, fields and chips, thin edges, more space, calm motion | Editorial pages and long profiles |
-| ``Theme/immersive`` | Clear glass over photos and video, large radii, lively motion | Media-first screens such as galleries and card stacks |
+| ``Theme/immersive`` | The glass family's surfaces, with clear glass only over photos and video; large radii, lively motion | Media-first screens such as galleries and card stacks |
 | ``Theme/highContrast`` | No blur or transparency, text at 7:1 in every appearance, thick edges on everything people act on, more space, no decorative motion | Accessibility first, and readers who want the strongest contrast |
 
 Install one theme at the root of each scene, and another only where part of the app wears a different look, such as

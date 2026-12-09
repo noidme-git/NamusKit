@@ -42,13 +42,17 @@ extension Theme {
         )
     }
 
-    /// Media first: clear glass on controls over photos and video, large radii and lively motion. It suits dark,
-    /// full-bleed screens such as card stacks and galleries. In the system's colours.
+    /// Media first: the glass family's surfaces, with clear glass only on controls over photos and video, and large
+    /// radii and lively motion. It suits full-bleed screens such as card stacks and galleries. In the system's
+    /// colours.
+    ///
+    /// Controls over the app's own content stay on regular glass, whose label follows what's behind it: clear glass
+    /// keeps its label white, which reads only over media dark enough for its dimming.
     public static let immersive = Theme.immersive(brand: .standard)
 
     /// The immersive family in `brand`'s colours and type.
     public static func immersive(brand: Brand) -> Theme {
-        Theme(brand: brand, surfaces: .immersive, corners: .round, motion: .expressive)
+        Theme(brand: brand, surfaces: .glass, corners: .round, motion: .expressive)
     }
 
     /// No blur or transparency, text at the enhanced 7:1 contrast in every appearance, thick edges on everything

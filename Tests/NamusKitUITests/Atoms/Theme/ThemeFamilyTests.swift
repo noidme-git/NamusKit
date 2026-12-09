@@ -23,7 +23,7 @@ struct ThemeFamilyTests {
         ],
         .immersive: [
             .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0), .solid(elevation: 0),
-            .glass(.regular), .glass(.clear), .solid(elevation: 0), .glass(.regular), .glass(.clear)
+            .glass(.regular), .glass(.regular), .solid(elevation: 0), .glass(.regular), .glass(.clear)
         ],
         .highContrast: Array(repeating: .solid(elevation: 0), count: 9)
     ]
@@ -44,11 +44,12 @@ struct ThemeFamilyTests {
         }
     }
 
-    @Test("Clear glass appears only where the family expects media behind it", arguments: ThemeFamily.allCases)
+    /// Clear glass keeps its label white over a 35% dim: over the app's own light content that reads at about 2.4:1.
+    @Test("Clear glass appears only over media, in every family", arguments: ThemeFamily.allCases)
     func clearGlassOverMedia(family: ThemeFamily) {
         for role in SurfaceRole.allCases {
             if case .glass(let glass) = family.theme.surfaces[role], glass.isClear {
-                #expect(role == .overlayOnMedia || family == .immersive, "\(family): \(role)")
+                #expect(role == .overlayOnMedia, "\(family): \(role)")
             }
         }
     }
