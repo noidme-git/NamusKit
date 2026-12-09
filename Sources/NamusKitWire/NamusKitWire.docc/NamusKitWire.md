@@ -8,6 +8,9 @@ Every decoder here reports bad input by throwing and never traps, so bytes from 
 in. The kit's own decoders throw a ``WireError``; decoding a ``JSONValue`` through a `Decoder` can also throw that
 decoder's errors.
 
+The kit is pure value code, so it doesn't log: the code that calls it logs what it does with the bytes, and a
+``WireError`` it catches, which a log writes as its type and case alone, never the bytes.
+
 Binary fields, varints, frames, TLV records, versioned payloads and base64url give each value one spelling, and
 decoding refuses any other, such as a varint with redundant bytes or base64url with stray bits. Their bytes can be
 compared, hashed and signed as they are. Hex decodes either letter case, so compare the bytes it decodes to rather

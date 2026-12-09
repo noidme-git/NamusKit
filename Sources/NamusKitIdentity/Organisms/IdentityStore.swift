@@ -25,6 +25,7 @@ import NamusKitCore
 public actor IdentityStore {
     private let secrets: any SecretStore
     private let namespace: String
+    private let log: Log
 
     /// Creates a store that keeps identities in `secrets`.
     ///
@@ -32,13 +33,18 @@ public actor IdentityStore {
     ///   - secrets: Where the keys are kept, such as the keychain.
     ///   - namespace: The secret key of the store's list of names and the start of every identity's key. It must not
     ///     be empty or contain a slash. `"identities"` by default.
-    public init(secrets: any SecretStore, namespace: String = "identities") {
+    ///   - log: Where the store writes what it loads, makes, saves, rotates and removes, and what fails, under
+    ///     "identity.store". Names and fingerprints are written redacted, and keys never.
+    public init(secrets: any SecretStore, namespace: String = "identities", log: Log = .disabled) {
         precondition(
             !namespace.isEmpty && !namespace.contains("/"),
             "An identity store's namespace must not be empty or contain a slash."
         )
         self.secrets = secrets
         self.namespace = namespace
+        var log = log
+        log.category = "identity.store"
+        self.log = log
     }
 
     /// The identity stored under `name`, or nil if there's none.
@@ -46,8 +52,9 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/malformedStoredData`` or ``IdentityError/unsupportedVersion`` if the stored identity
     ///   can't be read, or the secret store's error.
     public func load(named name: String) throws -> Identity? {
-        guard let record = try secrets.load(recordKey(for: name)) else { return nil }
-        return try IdentityRecord.decode(record)
+        try reportingFailure(of: .load, named: name) {
+            try storedIdentity(named: name)
+        }
     }
 
     /// The identity stored under `name`, made and stored first if there's none.
@@ -58,8 +65,10 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/malformedStoredData`` or ``IdentityError/unsupportedVersion`` if stored data can't be
     ///   read, or the secret store's error.
     public func loadOrCreate(named name: String) throws -> Identity {
-        if let identity = try load(named: name) { return identity }
-        return try storeNewIdentity(named: name)
+        try reportingFailure(of: .loadOrCreate, named: name) {
+            if let identity = try storedIdentity(named: name) { return identity }
+            return try storeNewIdentity(named: name)
+        }
     }
 
     /// Makes a new identity and stores it under `name`.
@@ -68,8 +77,10 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/alreadyExists`` if an identity is stored under `name`,
     ///   ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's error.
     public func create(named name: String) throws -> Identity {
-        guard try secrets.load(recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
-        return try storeNewIdentity(named: name)
+        try reportingFailure(of: .create, named: name) {
+            guard try secrets.load(recordKey(for: name)) == nil else { throw IdentityError.alreadyExists }
+            return try storeNewIdentity(named: name)
+        }
     }
 
     /// Stores `identity` under `name`, replacing any identity stored there.
@@ -81,7 +92,10 @@ public actor IdentityStore {
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's error.
     public func save(_ identity: Identity, named name: String) throws {
-        try store(identity, named: name)
+        try reportingFailure(of: .save, named: name) {
+            try store(identity, named: name)
+        }
+        log.info("Saved identity \(redacted: identity.fingerprint.rawRepresentation) under \(redacted: name)")
     }
 
     /// Replaces the identity stored under `name` with a new one, and keeps the previous identity under `previousName`.
@@ -110,38 +124,65 @@ public actor IdentityStore {
         keepingPreviousAs previousName: String
     ) throws -> (previous: Identity, current: Identity) {
         precondition(name != previousName, "Rotating keeps the previous identity under another name.")
-        guard let previous = try load(named: name) else { throw IdentityError.notFound }
-        if let kept = try load(named: previousName) {
-            // A rotation that stopped after keeping the previous identity left it under both names. Any other
-            // identity under `previousName` is one this call mustn't replace.
-            guard kept.publicIdentity == previous.publicIdentity else { throw IdentityError.alreadyExists }
-        } else {
-            try store(previous, named: previousName)
+        let rotation = try reportingFailure(of: .rotate, named: name) {
+            guard let previous = try storedIdentity(named: name) else { throw IdentityError.notFound }
+            if let kept = try storedIdentity(named: previousName) {
+                // A rotation that stopped after keeping the previous identity left it under both names. Any other
+                // identity under `previousName` is one this call mustn't replace.
+                guard kept.publicIdentity == previous.publicIdentity else { throw IdentityError.alreadyExists }
+                log.warning("""
+                    Found the previous identity already kept under \(redacted: previousName): finishing a rotation \
+                    that stopped part way
+                    """)
+            } else {
+                try store(previous, named: previousName)
+            }
+            let current = Identity()
+            try store(current, named: name)
+            return (previous: previous, current: current)
         }
-        let current = Identity()
-        try store(current, named: name)
-        return (previous, current)
+        let previous = rotation.previous.fingerprint.rawRepresentation
+        let current = rotation.current.fingerprint.rawRepresentation
+        log.info("""
+            Rotated the identity under \(redacted: name) from \(redacted: previous) to \(redacted: current), \
+            keeping the previous under \(redacted: previousName)
+            """)
+        return rotation
     }
 
     /// Removes the identity stored under `name`. Removing a name that holds none does nothing.
     ///
     /// - Throws: The secret store's error.
     public func remove(named name: String) throws {
-        // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
-        // `removeAll()` clears. A list of names that can't be read stays as it is, for `removeAll()` to clear.
-        try secrets.remove(recordKey(for: name))
-        guard var names = try readableStoredNames() else { return }
-        if let index = names.firstIndex(where: { Self.isSameKey($0, name) }) {
-            names.remove(at: index)
-            try saveNames(names)
+        try reportingFailure(of: .remove, named: name) {
+            // The identity goes first: a failure after it leaves a name without an identity, which `names()` skips and
+            // `removeAll()` clears. A list of names that can't be read stays as it is, for `removeAll()` to clear.
+            try secrets.remove(recordKey(for: name))
+            guard var names = try readableStoredNames() else {
+                log.warning("Left the unreadable list of names as it is, for removing every identity to clear")
+                return
+            }
+            if let index = names.firstIndex(where: { Self.isSameKey($0, name) }) {
+                names.remove(at: index)
+                try saveNames(names)
+            }
         }
+        log.info("Removed the identity under \(redacted: name), if it held one")
     }
 
     /// The names that hold an identity, in ascending order.
     ///
     /// - Throws: ``IdentityError/malformedStoredData`` if the list of names can't be read, or the secret store's error.
     public func names() throws -> [String] {
-        try storedNames().filter { try secrets.load(recordKey(for: $0)) != nil }
+        try reportingFailure(of: .listNames, named: nil) {
+            let listed = try storedNames()
+            let names = try listed.filter { try secrets.load(recordKey(for: $0)) != nil }
+            if names.count < listed.count {
+                log.debug("Skipped \(listed.count - names.count) listed names that hold no identity")
+            }
+            log.debug("Listed \(names.count) names")
+            return names
+        }
     }
 
     /// Removes every identity in this store's namespace and the list of their names.
@@ -155,12 +196,16 @@ public actor IdentityStore {
     /// - Throws: ``IdentityError/malformedStoredData`` after removing a list of names it couldn't read, or the secret
     ///   store's error.
     public func removeAll() throws {
-        let names = try readableStoredNames()
-        for name in names ?? [] {
-            try secrets.remove(recordKey(for: name))
+        let removedCount = try reportingFailure(of: .removeAll, named: nil) {
+            let names = try readableStoredNames()
+            for name in names ?? [] {
+                try secrets.remove(recordKey(for: name))
+            }
+            try secrets.remove(namesKey)
+            guard let names else { throw IdentityError.malformedStoredData }
+            return names.count
         }
-        try secrets.remove(namesKey)
-        guard names != nil else { throw IdentityError.malformedStoredData }
+        log.info("Removed every identity: \(removedCount)")
     }
 
     /// Adds a step to `registry` that runs ``removeAll()`` when the app wipes its data.
@@ -170,6 +215,47 @@ public actor IdentityStore {
     /// request asking a server to delete its copies.
     public nonisolated func register(into registry: inout Registry) {
         registry.add(DataWipe.Step("identities:\(namespace)", phase: .finish) { try await self.removeAll() })
+        log.debug("Added the step that removes every identity to the registry")
+    }
+
+    // MARK: - Logging
+
+    /// What the store was asked to do, as the log says it when it fails.
+    private enum Operation: String {
+        case load
+        case loadOrCreate = "load or create"
+        case create
+        case save
+        case rotate
+        case remove
+        case listNames = "list the names"
+        case removeAll = "remove every identity"
+    }
+
+    /// Runs `body` and returns what it returns; logs what it throws before throwing it on. A request the store turns
+    /// down, for a name that holds an identity already or holds none, is a warning; any other failure is an error.
+    private func reportingFailure<Value>(
+        of operation: Operation,
+        named name: String?,
+        _ body: () throws -> Value
+    ) throws -> Value {
+        do {
+            return try body()
+        } catch {
+            let level: LogLevel = switch error as? IdentityError {
+            case .alreadyExists?, .notFound?: .warning
+            default: .error
+            }
+            if let name {
+                log.write(
+                    "Couldn't \(public: operation.rawValue) the identity under \(redacted: name): \(error)",
+                    at: level
+                )
+            } else {
+                log.write("Couldn't \(public: operation.rawValue): \(error)", at: level)
+            }
+            throw error
+        }
     }
 
     // MARK: - Layout
@@ -199,12 +285,31 @@ public actor IdentityStore {
         try secrets.save(IdentityRecord.encode(identity), to: recordKey(for: name))
     }
 
+    /// The identity stored under `name`, or nil if there's none.
+    private func storedIdentity(named name: String) throws -> Identity? {
+        guard let record = try secrets.load(recordKey(for: name)) else {
+            log.debug("No identity under \(redacted: name)")
+            return nil
+        }
+        let identity = try IdentityRecord.decode(record)
+        log.debug("Loaded identity \(redacted: identity.fingerprint.rawRepresentation) under \(redacted: name)")
+        return identity
+    }
+
     /// Stores a new identity under `name` and returns the one the secret store then holds. They differ only when
     /// another process sharing the secret store stored its own identity under the name at the same moment.
     private func storeNewIdentity(named name: String) throws -> Identity {
         let identity = Identity()
         try store(identity, named: name)
-        return try load(named: name) ?? identity
+        log.info("Made identity \(redacted: identity.fingerprint.rawRepresentation) under \(redacted: name)")
+        guard let held = try storedIdentity(named: name) else {
+            log.warning("The secret store didn't keep the new identity under \(redacted: name): returning it as made")
+            return identity
+        }
+        if held.publicIdentity != identity.publicIdentity {
+            log.warning("Another process stored an identity under \(redacted: name) at the same moment: using its one")
+        }
+        return held
     }
 
     private func storedNames() throws -> [String] {
