@@ -62,7 +62,9 @@ extension OnboardingModel {
                 progress.record(.skipped, for: candidate)
                 skipped += 1
             }
-            next = policy.move(after: candidate, progress: progress, statuses: statuses, revisited: revisited).step
+            let move = policy.move(after: candidate, progress: progress, statuses: statuses, revisited: revisited)
+            notePassedOver(move.passedOver)
+            next = move.step
         }
         save()
         log.info("Skipped \(skipped) steps ahead from step \(step: step)")

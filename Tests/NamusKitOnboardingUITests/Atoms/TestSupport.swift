@@ -34,7 +34,7 @@ struct World {
     /// Every step there is, in the order most apps show them.
     static let fullFlow = OnboardingPolicy(
         steps: [
-            .welcome, .profile, .permission(.notifications), .permission(.contacts), .permission(.location), .finish,
+            .welcome, .profile, .permission(.notifications), .permission(.contacts), .permission(.location), .finish
         ],
         optionalSteps: [.profile]
     )
@@ -107,6 +107,11 @@ final class GatedPermissionSource: PermissionSource {
                 continuation.resume()
             }
         }
+    }
+
+    /// Changes the status, as the person does in Settings, without answering the prompt.
+    func setStatus(_ status: PermissionStatus) {
+        state.withLock { $0.status = status }
     }
 
     /// Answers the prompt showing with `status`.

@@ -12,7 +12,7 @@ struct OnboardingStepTests {
             (.permission(.contacts), "permission.contacts"),
             (.permission(.location), "permission.location"),
             (.custom("theme"), "custom.theme"),
-            (.finish, "finish"),
+            (.finish, "finish")
         ]
     )
     func identifiers(step: OnboardingStep, id: String) {
@@ -22,7 +22,7 @@ struct OnboardingStepTests {
     @Test("No two steps share an identifier, even a custom one named like a built-in step")
     func identifiersAreUnique() {
         let steps: [OnboardingStep] = [
-            .welcome, .profile, .finish, .custom("welcome"), .custom("finish"), .custom("permission.location"),
+            .welcome, .profile, .finish, .custom("welcome"), .custom("finish"), .custom("permission.location")
         ] + Permission.allCases.map(OnboardingStep.permission)
         #expect(Set(steps.map(\.id)).count == steps.count)
     }

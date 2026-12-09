@@ -13,7 +13,7 @@ struct PermissionStatusMappingTests {
             (NotificationAuthorization.notDetermined, PermissionStatus.notDetermined),
             (.denied, .denied),
             (.authorized, .authorized),
-            (.provisional, .limited),
+            (.provisional, .limited)
         ]
     )
     func notifications(authorization: NotificationAuthorization, expected: PermissionStatus) {
@@ -38,7 +38,7 @@ struct PermissionStatusMappingTests {
             (LocationAuthorization(access: .granted(.whileInUse)), .authorized),
             (LocationAuthorization(access: .granted(.always)), .authorized),
             (LocationAuthorization(access: .granted(.whileInUse), accuracy: .reduced), .limited),
-            (LocationAuthorization(access: .granted(.always), accuracy: .reduced), .limited),
+            (LocationAuthorization(access: .granted(.always), accuracy: .reduced), .limited)
         ]
     )
     func location(authorization: LocationAuthorization, expected: PermissionStatus) {
@@ -48,7 +48,7 @@ struct PermissionStatusMappingTests {
     @Test("Every location authorization allows use exactly when it allows updates")
     func locationAllowsUseWhenItUpdates() {
         let accesses: [LocationAuthorization.Access] = [
-            .notDetermined, .denied, .restricted, .servicesOff, .granted(.whileInUse), .granted(.always),
+            .notDetermined, .denied, .restricted, .servicesOff, .granted(.whileInUse), .granted(.always)
         ]
         for access in accesses {
             for accuracy in LocationAuthorization.Accuracy.allCases {
@@ -59,16 +59,21 @@ struct PermissionStatusMappingTests {
         }
     }
 
-    @Test(
-        "Contacts: access to chosen people is limited; the rest keep their names",
-        arguments: [
-            (CNAuthorizationStatus.notDetermined, PermissionStatus.notDetermined),
+    /// The address book's statuses and what they map to. Access to chosen people exists only on iOS.
+    static var contactStatuses: [(CNAuthorizationStatus, PermissionStatus)] {
+        var statuses: [(CNAuthorizationStatus, PermissionStatus)] = [
+            (.notDetermined, .notDetermined),
             (.restricted, .restricted),
             (.denied, .denied),
-            (.authorized, .authorized),
-            (.limited, .limited),
+            (.authorized, .authorized)
         ]
-    )
+        #if os(iOS)
+        statuses.append((.limited, .limited))
+        #endif
+        return statuses
+    }
+
+    @Test("Contacts: access to chosen people is limited; the rest keep their names", arguments: contactStatuses)
     func contacts(status: CNAuthorizationStatus, expected: PermissionStatus) {
         #expect(PermissionStatus(status) == expected)
     }

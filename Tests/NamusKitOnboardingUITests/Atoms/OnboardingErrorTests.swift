@@ -5,6 +5,7 @@ import Testing
 struct OnboardingErrorTests {
     @Test("A failed request names its permission in logs", arguments: Permission.allCases)
     func logDescription(permission: Permission) {
-        #expect(OnboardingError.requestFailed(permission).logDescription == "OnboardingError.requestFailed \(permission)")
+        let error = OnboardingError.requestFailed(permission)
+        #expect(error.logDescription == "OnboardingError.requestFailed \(permission)")
     }
 }

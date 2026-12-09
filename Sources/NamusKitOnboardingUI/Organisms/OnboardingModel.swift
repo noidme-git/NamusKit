@@ -231,7 +231,8 @@ public final class OnboardingModel {
         save()
     }
 
-    private func notePassedOver(_ steps: [OnboardingStep]) {
+    /// Notes each permission step the flow passed over, with its permission's status.
+    func notePassedOver(_ steps: [OnboardingStep]) {
         for step in steps {
             let status = step.permission.flatMap { statuses[$0] } ?? .notDetermined
             log.debug("Passing over step \(step: step): its permission is \(status: status)")
