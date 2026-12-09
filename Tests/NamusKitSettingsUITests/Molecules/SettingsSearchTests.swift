@@ -5,16 +5,22 @@ import Testing
 struct SettingsSearchTests {
     let world = World()
 
+    /// The sections `query` matches in an index of the registry's sections.
+    func matches(_ query: String, in registry: SettingsRegistry) -> [SettingsSection] {
+        SearchIndex(sections: registry.sections, locale: world.locale)
+            .sections(matching: SearchText.words(of: query, locale: world.locale))
+    }
+
     /// What `query` finds, as each section's ID and its settings' keys.
     func found(_ query: String, in sections: [SettingsSection] = Sample.sections()) -> [String: [SettingKey]] {
-        let matches = world.registry(sections).sections(matching: query, locale: world.locale)
+        let matches = matches(query, in: world.registry(sections))
         return Dictionary(uniqueKeysWithValues: matches.map { ($0.id, $0.settings.map(\.key)) })
     }
 
     @Test("An empty query, or one of spaces, finds everything", arguments: ["", "   ", "\n\t"])
     func emptyQuery(query: String) {
         let registry = world.registry()
-        let matches = registry.sections(matching: query, locale: world.locale)
+        let matches = matches(query, in: registry)
         #expect(matches.map(\.id) == registry.sections.map(\.id))
         #expect(matches.map(\.settings.count) == registry.sections.map(\.settings.count))
     }
@@ -65,7 +71,7 @@ struct SettingsSearchTests {
     @Test("Settings of every kind are found, across sections, in order")
     func acrossSections() {
         let registry = world.registry()
-        let matches = registry.sections(matching: "e", locale: world.locale)
+        let matches = matches("e", in: registry)
         #expect(matches.map(\.id) == registry.sections.map(\.id).filter { matches.map(\.id).contains($0) })
         #expect(found("version") == ["about": [Keys.version]])
         #expect(found("clear cache") == ["about": [Keys.clearCache]])

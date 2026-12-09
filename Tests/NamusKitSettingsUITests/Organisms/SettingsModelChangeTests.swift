@@ -12,7 +12,7 @@ struct SettingsModelChangeTests {
     @Test("Every change reaches the stream, in order, with what caused it")
     func stream() async throws {
         let model = world.model()
-        let changes = model.changes()
+        let changes = model.updates()
         try model.set(false, for: Keys.readReceipts)
         try model.set("dark", for: Keys.theme)
         try model.reset(Keys.theme)
@@ -25,7 +25,7 @@ struct SettingsModelChangeTests {
     @Test("A refused value, an unchanged one, and a reset of defaults make no change")
     func noChanges() async throws {
         let model = world.model()
-        let changes = model.changes()
+        let changes = model.updates()
         _ = try? model.set("sepia", for: Keys.theme)
         try model.set("system", for: Keys.theme)
         model.reset()
@@ -39,7 +39,7 @@ struct SettingsModelChangeTests {
         let model = world.model()
         try model.set("dark", for: Keys.theme)
         try model.set("Zebra Mum", for: Keys.safetyContact)
-        let changes = model.changes()
+        let changes = model.updates()
         model.reset()
         try model.set(true, for: Keys.typing)
         var iterator = changes.makeAsyncIterator()
@@ -51,9 +51,9 @@ struct SettingsModelChangeTests {
     @Test("Each stream gets every change, and a stream started later only the later ones")
     func severalStreams() async throws {
         let model = world.model()
-        let early = model.changes()
+        let early = model.updates()
         try model.set(true, for: Keys.typing)
-        let late = model.changes()
+        let late = model.updates()
         try model.set("dark", for: Keys.theme)
         var earlyIterator = early.makeAsyncIterator()
         var lateIterator = late.makeAsyncIterator()
@@ -65,7 +65,7 @@ struct SettingsModelChangeTests {
     @Test("A stream can be followed off the main actor")
     func offMainActor() async throws {
         let model = world.model()
-        let changes = model.changes()
+        let changes = model.updates()
         let follower = Task.detached {
             var iterator = changes.makeAsyncIterator()
             return await iterator.next()
@@ -74,10 +74,25 @@ struct SettingsModelChangeTests {
         #expect(await follower.value == SettingChange(key: Keys.typing, value: true, cause: .set))
     }
 
+    @Test("A follower that stops leaves the others following")
+    func followerStops() async throws {
+        let model = world.model()
+        let stopping = model.updates()
+        let staying = model.updates()
+        let follower = Task.detached {
+            for await _ in stopping {}
+        }
+        follower.cancel()
+        await follower.value
+        try model.set(true, for: Keys.typing)
+        var iterator = staying.makeAsyncIterator()
+        #expect(await iterator.next() == SettingChange(key: Keys.typing, value: true, cause: .set))
+    }
+
     @Test("Streams end when the model goes away")
     func endsWithModel() async {
         var model: SettingsModel? = world.model()
-        let changes = model?.changes()
+        let changes = model?.updates()
         model = nil
         var iterator = changes?.makeAsyncIterator()
         #expect(await iterator?.next() == nil)

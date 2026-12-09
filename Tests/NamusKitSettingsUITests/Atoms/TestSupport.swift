@@ -109,6 +109,15 @@ struct World {
         store.save(try JSONEncoder().encode(value), to: "settings." + key.rawValue)
     }
 
+    /// Waits until the sink holds an entry whose message holds `fragment`, giving other tasks on the main actor their
+    /// turn; the suite's time limit ends a wait for an entry that never comes.
+    @MainActor
+    func waitForEntry(containing fragment: String) async {
+        while !sink.entries.contains(where: { $0.message.contains(fragment) }) {
+            await Task.yield()
+        }
+    }
+
     /// The value stored under `key`, read as the model reads it.
     func storedValue(for key: SettingKey) -> SettingValue? {
         store.load("settings." + key.rawValue).flatMap { try? JSONDecoder().decode(SettingValue.self, from: $0) }
@@ -123,6 +132,7 @@ final class ActionProbe: Sendable {
     private let release: AsyncStream<Void>
     private let releaseContinuation: AsyncStream<Void>.Continuation
     private let runCount = Mutex(0)
+    private let finishCount = Mutex(0)
     private let failure: (any Error & Sendable)?
 
     /// Creates a probe whose runs throw `failure` once released, or finish.
@@ -135,18 +145,23 @@ final class ActionProbe: Sendable {
     /// How many runs started.
     var runs: Int { runCount.withLock { $0 } }
 
+    /// How many runs were let go and came to their end, failing or not.
+    var finishes: Int { finishCount.withLock { $0 } }
+
     /// Lets one run finish; a run that starts later finishes at once.
     func finishOne() {
         releaseContinuation.yield()
     }
 
-    /// The action: counts, says it started, and waits to be let go.
+    /// The action: counts, says it started, and waits to be let go; throws `CancellationError` when cancelled first.
     func run() async throws {
         runCount.withLock { $0 += 1 }
         startedContinuation.yield()
         for await _ in release {
             break
         }
+        try Task.checkCancellation()
+        finishCount.withLock { $0 += 1 }
         if let failure { throw failure }
     }
 }
