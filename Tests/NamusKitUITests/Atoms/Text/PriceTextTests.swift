@@ -29,7 +29,7 @@ struct PriceTextTests {
     ])
     func shown(testCase: ShownCase) throws {
         let price = Price(amount: try #require(Decimal(string: testCase.amount)), currencyCode: testCase.currency)
-        #expect(price.amount.formatted(PriceFormat.shownStyle(for: price).locale(testCase.locale)) == testCase.shown)
+        #expect(Self.shown(price, in: testCase.locale) == testCase.shown)
     }
 
     /// The currency's style rounds to its minor units: ₹0.995 showed as "₹1.00", a unit price higher than the real
@@ -45,6 +45,32 @@ struct PriceTextTests {
         try shown(testCase: testCase)
     }
 
+    /// An amount written as a floating-point literal, so it passes through a `Double`, its currency, a locale, and
+    /// what shows.
+    struct DoubleCase: CustomTestStringConvertible {
+        var amount: Double
+        var currency: String
+        var locale: Locale
+        var shown: String
+
+        var testDescription: String {
+            "\(amount) \(currency) through a Double in \(locale.identifier) shows \(shown)"
+        }
+    }
+
+    /// `Decimal(19.99)` is 19.98999999999999488: shown with every digit it has, it read "$19.98999999999999488".
+    @Test("An amount that came through a Double shows the digits it was written with", arguments: [
+        DoubleCase(amount: 19.99, currency: "USD", locale: unitedStates, shown: "$19.99"),
+        DoubleCase(amount: 0.57, currency: "INR", locale: india, shown: "₹0.57"),
+        DoubleCase(amount: 1234.56, currency: "USD", locale: unitedStates, shown: "$1,234.56"),
+        DoubleCase(amount: 123456789.57, currency: "USD", locale: unitedStates, shown: "$123,456,789.57"),
+        DoubleCase(amount: 864.73561236, currency: "INR", locale: india, shown: "₹864.73561236")
+    ])
+    func shownFromDouble(testCase: DoubleCase) {
+        let price = Price(amount: Decimal(testCase.amount), currencyCode: testCase.currency)
+        #expect(Self.shown(price, in: testCase.locale) == testCase.shown)
+    }
+
     @Test("VoiceOver reads the currency's full name, singular for one", arguments: [
         ShownCase(amount: "5", currency: "USD", locale: unitedStates, shown: "5 US dollars"),
         ShownCase(amount: "1", currency: "USD", locale: unitedStates, shown: "1 US dollar"),
@@ -53,7 +79,13 @@ struct PriceTextTests {
     ])
     func spoken(testCase: ShownCase) throws {
         let price = Price(amount: try #require(Decimal(string: testCase.amount)), currencyCode: testCase.currency)
-        #expect(price.amount.formatted(PriceFormat.spokenStyle(for: price).locale(testCase.locale)) == testCase.shown)
+        #expect(Self.spoken(price, in: testCase.locale) == testCase.shown)
+    }
+
+    @Test("VoiceOver reads an amount that came through a Double as it was written")
+    func spokenFromDouble() {
+        let price = Price(amount: Decimal(19.99), currencyCode: "USD")
+        #expect(Self.spoken(price, in: Self.unitedStates) == "19.99 US dollars")
     }
 
     @Test("Only an amount of zero is free")
@@ -93,5 +125,15 @@ struct PriceTextTests {
     func emphasis() {
         #expect(PriceText.Emphasis.regular.role == .price)
         #expect(PriceText.Emphasis.prominent.role == .title)
+    }
+
+    /// `price` as the views show it in `locale`: the amount they format, in the style they format it in.
+    static func shown(_ price: Price, in locale: Locale) -> String {
+        PriceFormat.shownAmount(of: price).formatted(PriceFormat.shownStyle(for: price).locale(locale))
+    }
+
+    /// `price` as VoiceOver reads it in `locale`.
+    static func spoken(_ price: Price, in locale: Locale) -> String {
+        PriceFormat.shownAmount(of: price).formatted(PriceFormat.spokenStyle(for: price).locale(locale))
     }
 }

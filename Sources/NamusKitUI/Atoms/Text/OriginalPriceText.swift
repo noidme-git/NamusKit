@@ -35,7 +35,7 @@ public struct OriginalPriceText: View {
             if let caption {
                 caption
             }
-            Text(price.amount, format: PriceFormat.shownStyle(for: price))
+            Text(PriceFormat.shownAmount(of: price), format: PriceFormat.shownStyle(for: price))
                 .strikethrough()
                 .monospacedDigit()
                 .accessibilityLabel(Self.spoken(price))
@@ -47,7 +47,7 @@ public struct OriginalPriceText: View {
     /// "Original price 999 Indian rupees": the struck price as VoiceOver reads it.
     static func spoken(_ price: Price) -> Text {
         Text(
-            "Original price \(price.amount, format: PriceFormat.spokenStyle(for: price))",
+            "Original price \(PriceFormat.shownAmount(of: price), format: PriceFormat.spokenStyle(for: price))",
             bundle: #bundle,
             comment: "VoiceOver's reading of a struck-through price before a discount: Original price 999 rupees."
         )

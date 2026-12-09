@@ -79,19 +79,63 @@ struct PriceTests {
         #expect(Price.shownDiscount(Decimal(fraction)) == shown)
     }
 
-    @Test(
-        "Settling a fraction never lifts a real saving into the next percent, for originals under 2×10^10 paise",
-        arguments: [
-            // 56.99999999% off: as close under 57% as two prices in paise of up to ₹10 crore can come.
-            ("43000000.01", "100000000", "0.56"),
-            // 98.99999999995% off, 5.0000000000025×10^-13 under 99%: the closest any original under 2×10^10
-            // paise allows, 1/(100·n) for an original of n paise.
-            ("2000000", "199999999.99", "0.98")
-        ]
-    )
-    func settlingKeepsRealSavings(price: String, original: String, shown: String) throws {
+    @Test("A discount between prices written exactly is never lifted into the next percent, however large", arguments: [
+        // 56.99999999% off: as close under 57% as two prices in paise of up to ₹10 crore can come.
+        ("43000000.01", "100000000", "0.56"),
+        // 98.99999999995% off, 5.0000000000025×10^-13 under 99%.
+        ("2000000", "199999999.99", "0.98"),
+        // 98.99999999999999% off, 10^-16 under 99%: closer than settling the fraction itself could tell from 99%.
+        ("10000000000", "999999999999.99", "0.98")
+    ])
+    func exactSavingsKept(price: String, original: String, shown: String) throws {
         let saving = try Self.rupees(price).discountFraction(from: Self.rupees(original))
         #expect(saving == Decimal(string: shown))
+    }
+
+    /// `Decimal(2469.12)` and `Decimal(1234.56)` both carry a `Double`'s error; their exact fraction is a little under
+    /// 50%.
+    @Test("A discount between prices that came through a Double is the one they were written with", arguments: [
+        (0.57, 1.0, "0.43"),
+        (0.93, 1.0, "0.07"),
+        (19.99, 39.98, "0.5"),
+        (1234.56, 2469.12, "0.5")
+    ])
+    func discountFromDoubles(price: Double, original: Double, shown: String) {
+        let price = Price(amount: Decimal(price), currencyCode: "USD")
+        let original = Price(amount: Decimal(original), currencyCode: "USD")
+        #expect(price.discountFraction(from: original) == Decimal(string: shown))
+    }
+
+    /// `Decimal(19.99)` is 19.98999999999999488. Rounded to 15 digits, `Decimal(864.73561236)` and
+    /// `Decimal(0.000099574)` came out one unit off in their 15th digit.
+    @Test("An amount that came through a Double settles to the digits it was written with", arguments: [
+        (19.99, "19.99"),
+        (0.57, "0.57"),
+        (1234.56, "1234.56"),
+        (123456789.57, "123456789.57"),
+        (-19.99, "-19.99"),
+        (864.73561236, "864.73561236"),
+        (0.000099574, "0.000099574"),
+        (0.1 + 0.2, "0.3")
+    ])
+    func settledFromDouble(amount: Double, settled: String) {
+        #expect(Price.settled(Decimal(amount)) == Decimal(string: settled))
+    }
+
+    @Test("An amount written with up to 15 significant digits settles to itself", arguments: [
+        "0", "0.995", "12.345", "-19.99", "0.0000001", "100", "1234567890123.45", "99999999999999.9", "999999999999999"
+    ])
+    func settledExact(amount: String) throws {
+        let amount = try #require(Decimal(string: amount))
+        #expect(Price.settled(amount) == amount)
+    }
+
+    @Test("An amount with more significant digits than a Double holds settles to 15", arguments: [
+        ("1.23456789012345678", "1.23456789012346"),
+        ("0.33333333333333333333", "0.333333333333333")
+    ])
+    func settledBeyondDouble(amount: String, settled: String) throws {
+        #expect(Price.settled(try #require(Decimal(string: amount))) == Decimal(string: settled))
     }
 
     @Test("A currency code is kept in upper case, so its case never hides a discount")

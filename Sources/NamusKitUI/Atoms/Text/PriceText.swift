@@ -6,8 +6,9 @@ import SwiftUI
 /// The amount is formatted, never worked out: the view shows the ``Price`` it's given, grouped and with the currency
 /// symbol of the environment's locale, so ₹100000 reads "₹1,00,000" in India. A whole amount shows no minor units
 /// (₹499, $5); any other shows the currency's minor units (₹499.50) and every further digit it has (₹0.995, as a
-/// unit price can be), so a price is never rounded. VoiceOver reads the currency's full name, such as
-/// "499 Indian rupees". The view only draws, and writes nothing to the log.
+/// unit price can be), so a price written exactly is never rounded. An amount that came through a `Double` shows the
+/// digits it was written with: `Decimal(19.99)` is 19.98999999999999488, and shows as $19.99. VoiceOver reads the
+/// currency's full name, such as "499 Indian rupees". The view only draws, and writes nothing to the log.
 ///
 /// ```swift
 /// PriceText(product.price)
@@ -91,27 +92,35 @@ public struct PriceText: View {
                 .foregroundStyle(theme.palette.success.text)
                 .textRole(emphasis.role)
         } else {
-            Text(price.amount, format: PriceFormat.shownStyle(for: price))
+            let shown = PriceFormat.shownAmount(of: price)
+            Text(shown, format: PriceFormat.shownStyle(for: price))
                 .monospacedDigit()
                 .textRole(emphasis.role)
-                .accessibilityLabel(Text(price.amount, format: PriceFormat.spokenStyle(for: price)))
+                .accessibilityLabel(Text(shown, format: PriceFormat.spokenStyle(for: price)))
         }
     }
 }
 
-/// How the kit writes an amount of money: the one owner of the rule, for every view that shows a ``Price``.
+/// How the kit writes an amount of money: the one owner of the rule, for every view that shows a ``Price``. A view
+/// formats ``shownAmount(of:)`` in ``shownStyle(for:)``, and the same amount in ``spokenStyle(for:)`` for VoiceOver.
 enum PriceFormat {
-    /// The style an amount is shown in: the currency's symbol, grouped as the locale groups numbers, with no minor
-    /// units for a whole amount, and otherwise the currency's minor units and as many more digits as the amount has,
-    /// so it's never rounded. SwiftUI gives it the environment's locale.
+    /// The amount a view shows for `price`: its amount with only the digits it really has (``Price/settled(_:)``), so
+    /// one that came through a `Double` shows as it was written.
+    static func shownAmount(of price: Price) -> Decimal {
+        Price.settled(price.amount)
+    }
+
+    /// The style the shown amount is written in: the currency's symbol, grouped as the locale groups numbers, with no
+    /// minor units for a whole amount, and otherwise the currency's minor units and as many more digits as the amount
+    /// has, so it's never rounded. SwiftUI gives it the environment's locale.
     static func shownStyle(for price: Price) -> Decimal.FormatStyle.Currency {
         let style = Decimal.FormatStyle.Currency(code: price.currencyCode)
-        let digits = fractionDigits(of: price.amount)
+        let digits = fractionDigits(of: shownAmount(of: price))
         guard digits > 0 else { return style.precision(.fractionLength(0)) }
         return digits > minorUnits(of: price.currencyCode) ? style.precision(.fractionLength(digits)) : style
     }
 
-    /// The style VoiceOver reads an amount in: the same digits, with the currency's full name, such as
+    /// The style VoiceOver reads the shown amount in: the same digits, with the currency's full name, such as
     /// "499 Indian rupees".
     static func spokenStyle(for price: Price) -> Decimal.FormatStyle.Currency {
         shownStyle(for: price).presentation(.fullName)
@@ -152,7 +161,7 @@ enum PriceFormat {
     /// "₹99/100 g": a unit price as it's shown.
     static func unitPriceText(_ unitPrice: PriceText.UnitPrice) -> Text {
         Text(
-            "\(unitPrice.price.amount, format: shownStyle(for: unitPrice.price))/\(unitPrice.unit)",
+            "\(shownAmount(of: unitPrice.price), format: shownStyle(for: unitPrice.price))/\(unitPrice.unit)",
             bundle: #bundle,
             comment: "A unit price shown after a price: one unit's price, a slash, then the unit: ₹99/100 g."
         )
@@ -161,7 +170,7 @@ enum PriceFormat {
     /// "99 Indian rupees per 100 g": a unit price as VoiceOver reads it.
     static func spokenUnitPrice(_ unitPrice: PriceText.UnitPrice) -> Text {
         Text(
-            "\(unitPrice.price.amount, format: spokenStyle(for: unitPrice.price)) per \(unitPrice.unit)",
+            "\(shownAmount(of: unitPrice.price), format: spokenStyle(for: unitPrice.price)) per \(unitPrice.unit)",
             bundle: #bundle,
             comment: "VoiceOver's reading of a unit price: one unit's price, then the unit: 99 rupees per 100 g."
         )
