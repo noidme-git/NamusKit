@@ -104,10 +104,15 @@ struct SurfaceLook<Value> {
             let base = switch request.role {
             case .background: palette.background
             case .field, .chip: palette.fill
-            case .card, .bar, .floatingControl, .sheet, .menu, .overlayOnMedia: raised(height)
+            case .card, .bar, .floatingControl, .sheet, .menu, .overlayOnMedia, .outgoingBubble, .incomingBubble:
+                raised(height)
             }
             self.init(opaqueOn: base, for: request, in: palette)
             self.elevation = height
+        case .tinted(let tone):
+            var tinted = request
+            tinted.tint = request.tint ?? tone
+            self.init(opaqueOn: palette.surface, for: tinted, in: palette)
         case .systemMaterial(let thickness) where request.tone == nil:
             self.init(foreground: request.content == .destructive
                 ? .palette(palette.danger.text)

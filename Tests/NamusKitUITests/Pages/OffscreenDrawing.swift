@@ -32,6 +32,15 @@ enum OffscreenDrawing {
         return renderer.cgImage
         #endif
     }
+
+    /// Whether text drawn here grows with the text size. iOS draws Dynamic Type; the Mac draws every text size the
+    /// same, so there a test that a view keeps or changes its size with the text proves nothing.
+    static var textGrowsWithTextSize: Bool {
+        func width(_ textSize: DynamicTypeSize) -> Int? {
+            image(of: Text(verbatim: "Aa").font(.body).environment(\.dynamicTypeSize, textSize))?.width
+        }
+        return (width(.accessibility5) ?? 0) > (width(.large) ?? 0)
+    }
 }
 
 /// The pixels of an image in sRGB, eight bits a channel, premultiplied, the top row first.
@@ -86,6 +95,26 @@ struct Pixels {
     func isVisible(inside frame: PixelFrame) -> Bool {
         frame.rows.contains { row in
             frame.columns.contains { column in colour(column: column, row: row).alpha > 0 }
+        }
+    }
+
+    /// How much is drawn inside `frame`: the sum of its pixels' opacity, so a heavier or larger mark has more.
+    func ink(inside frame: PixelFrame) -> Int {
+        frame.rows.reduce(0) { sum, row in
+            frame.columns.reduce(sum) { sum, column in sum + Int(colour(column: column, row: row).alpha) }
+        }
+    }
+
+    /// How much is drawn in the whole image: the sum of its pixels' opacity.
+    var ink: Int {
+        ink(inside: PixelFrame(left: 0, top: 0, width: width, height: height))
+    }
+
+    /// The columns, left first, with a pixel in `row` that is drawn in a colour close to `colour`.
+    func columns(in row: Int, drawnIn colour: SRGBColor, tolerance: Int = 8) -> [Int] {
+        (0..<width).filter { column in
+            let pixel = self.colour(column: column, row: row)
+            return pixel.alpha == 255 && pixel.colour.isClose(to: colour, tolerance: tolerance)
         }
     }
 

@@ -78,24 +78,24 @@ extension Theme {
         /// A thin edge on fields, which people find by it, and none elsewhere; hairline separators.
         public static let standard = Borders { $0 == .field ? .thin : .none }
 
-        /// Thin edges on cards, fields, chips, floating controls, menus and buttons, and on selected surfaces; hairline
-        /// separators.
+        /// Thin edges on cards, fields, chips, bubbles, floating controls, menus and buttons, and on selected
+        /// surfaces; hairline separators.
         public static let outlined = Borders(interactive: .thin, outlinesSelection: true) { role in
             switch role {
-            case .card, .field, .chip, .floatingControl, .menu: .thin
+            case .card, .field, .chip, .floatingControl, .menu, .outgoingBubble, .incomingBubble: .thin
             case .background, .bar, .sheet, .overlayOnMedia: .none
             }
         }
 
-        /// Thick edges on everything people act on, thin ones on cards and menus, edges on selected surfaces, and
-        /// separators a point thick.
+        /// Thick edges on everything people act on and on bubbles, thin ones on cards and menus, edges on selected
+        /// surfaces, and separators a point thick.
         public static let highContrast = Borders(
             interactive: .thick,
             outlinesSelection: true,
             separator: .thin
         ) { role in
             switch role {
-            case .field, .chip, .floatingControl: .thick
+            case .field, .chip, .floatingControl, .outgoingBubble, .incomingBubble: .thick
             case .card, .menu, .sheet, .overlayOnMedia: .thin
             case .background, .bar: .none
             }
