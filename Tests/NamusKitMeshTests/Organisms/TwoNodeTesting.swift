@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitCore
 import NamusKitIdentity
 @testable import NamusKitMesh
 import NamusKitTesting
@@ -20,14 +21,15 @@ extension TwoNodeTesting {
         _ identity: Identity,
         announcement: Data = Data(),
         policy: Mesh.Policy = .immediateRelays,
-        seed: UInt64
+        seed: UInt64,
+        log: Log = .disabled
     ) -> Node {
         var node = Node(
             identity: identity,
             announcement: announcement,
             policy: policy,
             random: SeededRandomNumberGenerator(seed: seed),
-            log: .disabled
+            log: log
         )
         node.start(at: moment())
         return node
@@ -49,9 +51,9 @@ extension TwoNodeTesting {
     }
 
     /// Alice and Bob, linked, each knowing the other and proved to be at the other end of the link.
-    func linkedPair(policy: Mesh.Policy = .immediateRelays) -> (Node, Node) {
-        var aliceNode = makeNode(alice, announcement: Data("Alice".utf8), policy: policy, seed: 1)
-        var bobNode = makeNode(bob, policy: policy, seed: 2)
+    func linkedPair(policy: Mesh.Policy = .immediateRelays, log: Log = .disabled) -> (Node, Node) {
+        var aliceNode = makeNode(alice, announcement: Data("Alice".utf8), policy: policy, seed: 1, log: log)
+        var bobNode = makeNode(bob, policy: policy, seed: 2, log: log)
         aliceNode.openLink(aliceLink, maximumDatagramLength: 512, at: moment())
         bobNode.openLink(bobLink, maximumDatagramLength: 512, at: moment())
         exchange(&aliceNode, aliceLink, &bobNode, bobLink, at: moment())
