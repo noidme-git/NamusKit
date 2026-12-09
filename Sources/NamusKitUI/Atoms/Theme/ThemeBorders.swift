@@ -1,0 +1,111 @@
+import CoreGraphics
+
+extension Theme {
+    /// How wide an edge is.
+    public enum BorderWidth: Sendable, Hashable, Comparable, CaseIterable {
+        /// No edge.
+        case none
+        /// One pixel of the screen it's drawn on.
+        case hairline
+        /// One point.
+        case thin
+        /// Two points.
+        case thick
+
+        /// The width in points on a screen of `displayScale` pixels per point.
+        func points(displayScale: CGFloat) -> CGFloat {
+            switch self {
+            case .none: 0
+            case .hairline: 1 / max(displayScale, 1)
+            case .thin: 1
+            case .thick: 2
+            }
+        }
+    }
+
+    /// The edges a theme draws: around each surface role at rest, around anything people act on, and around a
+    /// focused, invalid or selected surface.
+    ///
+    /// The edge of something people act on is the palette's ``Palette/outline``, which stands out at 3:1; any other
+    /// edge is the ``Palette/separator``. A focused surface's edge is the accent and an invalid one's danger, always,
+    /// so focus and errors show in every theme; a selected one's is the accent where ``outlinesSelection`` says so.
+    /// Increase Contrast gives everything people act on at least a thin edge and outlines selection; Differentiate
+    /// Without Color outlines selection. Liquid Glass draws its own edge, so it takes only the focused, invalid and
+    /// selected ones.
+    public struct Borders: Sendable, Hashable {
+        private var widths: RoleValues<BorderWidth>
+        /// The least edge of anything people act on: buttons, fields, chips, floating controls, and surfaces marked
+        /// interactive.
+        public var interactive: BorderWidth
+        /// The edge of a focused, invalid or outlined selected surface; never less than ``BorderWidth/thin``.
+        public var emphasized: BorderWidth {
+            didSet { emphasized = max(emphasized, .thin) }
+        }
+        /// Whether a selected surface draws an accent edge as well as its accent colour, so selection shows by more
+        /// than colour.
+        public var outlinesSelection: Bool
+
+        /// Creates the edges of a theme.
+        ///
+        /// - Parameters:
+        ///   - interactive: The least edge of anything people act on. None by default.
+        ///   - emphasized: The edge of a focused, invalid or outlined selected surface; at least thin.
+        ///   - outlinesSelection: Whether a selected surface draws an accent edge.
+        ///   - width: The edge of each role at rest.
+        public init(
+            interactive: BorderWidth = .none,
+            emphasized: BorderWidth = .thick,
+            outlinesSelection: Bool = false,
+            width: (SurfaceRole) -> BorderWidth
+        ) {
+            widths = RoleValues(width)
+            self.interactive = interactive
+            self.emphasized = max(emphasized, .thin)
+            self.outlinesSelection = outlinesSelection
+        }
+
+        /// The edge of `role` at rest.
+        public subscript(role: SurfaceRole) -> BorderWidth {
+            get { widths[role] }
+            set { widths[role] = newValue }
+        }
+
+        /// A thin edge on fields, which people find by it, and none elsewhere.
+        public static let standard = Borders { $0 == .field ? .thin : .none }
+
+        /// Thin edges on cards, fields, chips, floating controls, menus and buttons, and on selected surfaces.
+        public static let outlined = Borders(interactive: .thin, outlinesSelection: true) { role in
+            switch role {
+            case .card, .field, .chip, .floatingControl, .menu: .thin
+            case .background, .bar, .sheet, .overlayOnMedia: .none
+            }
+        }
+
+        /// Thick edges on everything people act on, thin ones on cards and menus, and edges on selected surfaces.
+        public static let highContrast = Borders(interactive: .thick, outlinesSelection: true) { role in
+            switch role {
+            case .field, .chip, .floatingControl: .thick
+            case .card, .menu, .sheet, .overlayOnMedia: .thin
+            case .background, .bar: .none
+            }
+        }
+
+        /// The edge of `role` at rest, at least ``interactive`` when people act on it.
+        func width(for role: SurfaceRole, isInteractive: Bool) -> BorderWidth {
+            isInteractive || role.isInteractive ? max(widths[role], interactive) : widths[role]
+        }
+
+        /// These edges as they are drawn with `settings`.
+        func resolved(for settings: AccessibilityPreferences) -> Borders {
+            var borders = self
+            if settings.increasesContrast {
+                borders.interactive = max(interactive, .thin)
+                borders.outlinesSelection = true
+            }
+            if settings.differentiatesWithoutColor {
+                borders.outlinesSelection = true
+            }
+            return borders
+        }
+    }
+}

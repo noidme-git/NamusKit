@@ -1,0 +1,159 @@
+import SwiftUI
+
+/// The accessibility settings a theme adapts to, read from the environment in one place. (Named apart from the
+/// Accessibility framework's `AccessibilitySettings`.)
+struct AccessibilityPreferences: Hashable, Sendable {
+    /// Standard, or increased with Increase Contrast.
+    var contrast: ColorSchemeContrast = .standard
+    /// Whether Reduce Transparency is on.
+    var reducesTransparency = false
+    /// Whether Reduce Motion is on.
+    var reducesMotion = false
+    /// Whether Differentiate Without Color is on.
+    var differentiatesWithoutColor = false
+    /// The text size people chose.
+    var dynamicTypeSize: DynamicTypeSize = .large
+
+    /// Every setting at its default.
+    static let standard = AccessibilityPreferences()
+
+    /// Whether Increase Contrast is on.
+    var increasesContrast: Bool {
+        contrast == .increased
+    }
+
+    /// Whether text is at one of the accessibility sizes.
+    var usesAccessibilityTextSize: Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
+extension AccessibilityPreferences {
+    /// The settings of the place a view is drawn.
+    init(_ environment: EnvironmentValues) {
+        self.init(
+            contrast: environment.colorSchemeContrast,
+            reducesTransparency: environment.accessibilityReduceTransparency,
+            reducesMotion: environment.accessibilityReduceMotion,
+            differentiatesWithoutColor: environment.accessibilityDifferentiateWithoutColor,
+            dynamicTypeSize: environment.dynamicTypeSize
+        )
+    }
+}
+
+/// A theme as it applies where a view is drawn: the theme's choices with the accessibility settings there applied.
+/// Read it to draw, so your views answer each setting as the kit's own do:
+///
+/// ```swift
+/// struct Details: View {
+///     @Environment(\.resolvedTheme) private var theme
+///     @State private var isExpanded = false
+///
+///     var body: some View {
+///         VStack(alignment: .leading, spacing: theme.spacing.small) { ... }
+///             .padding(theme.spacing.large)
+///             .onTapGesture {
+///                 withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
+///             }
+///     }
+/// }
+/// ```
+///
+/// - Increase Contrast: the palette's increased-contrast colours (``palette`` follows it as it's drawn), at least a
+///   thin edge on everything people act on, selection outlined, and clear glass turned regular.
+/// - Reduce Transparency: glass and system materials turn solid.
+/// - Reduce Motion: the ``Theme/MotionStyle/reduced`` motion, and views that come and go fade.
+/// - Differentiate Without Color: selection outlined as well as coloured.
+/// - Dynamic Type: a compact density turns regular at accessibility sizes, and layouts stack.
+///
+/// The theme as the app made it, before any setting, is ``theme``, and `\.theme` in the environment.
+public struct ResolvedTheme: Equatable, Sendable {
+    /// The theme as the app made it, before any accessibility setting is applied.
+    public let theme: Theme
+    /// The settings it's resolved for.
+    let settings: AccessibilityPreferences
+
+    /// A theme resolved for `settings`.
+    init(theme: Theme, settings: AccessibilityPreferences) {
+        self.theme = theme
+        self.settings = settings
+    }
+
+    /// The colours to draw with. Each follows the appearance it's drawn in, Increase Contrast included.
+    public var palette: Palette<Color> {
+        theme.palette
+    }
+
+    /// The theme's type.
+    public var typography: Typography {
+        theme.typography
+    }
+
+    /// The theme's corners.
+    public var corners: Theme.Corners {
+        theme.corners
+    }
+
+    /// The theme's elevation.
+    public var elevation: Theme.Elevation {
+        theme.elevation
+    }
+
+    /// The theme's haptics. The system's own setting is applied by the system.
+    public var haptics: Theme.Haptics {
+        theme.haptics
+    }
+
+    /// The theme's density, with a compact one loosened to regular at accessibility text sizes.
+    public var density: Theme.Density {
+        theme.density.resolved(for: settings)
+    }
+
+    /// The space between things at the resolved ``density``.
+    public var spacing: Spacing {
+        density.spacing
+    }
+
+    /// The theme's motion, ``Theme/MotionStyle/reduced`` while Reduce Motion is on.
+    public var motion: Theme.MotionStyle {
+        theme.motion.resolved(for: settings)
+    }
+
+    /// The theme's edges, with Increase Contrast and Differentiate Without Color applied: at least a thin edge on
+    /// everything people act on, and selection outlined.
+    public var borders: Theme.Borders {
+        theme.borders.resolved(for: settings)
+    }
+
+    /// Whether layouts that sit side by side should stack, because text is at an accessibility size.
+    public var stacksContent: Bool {
+        settings.usesAccessibilityTextSize
+    }
+
+    /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to
+    /// solid, which keeps its tint (``GlassSurface``).
+    func material(for role: SurfaceRole) -> Theme.SurfaceMaterial {
+        let material = theme.surfaces[role]
+        if settings.reducesTransparency, case .systemMaterial = material {
+            return .solid(elevation: 0)
+        }
+        return material
+    }
+
+    /// Whether a surface in `role` is drawn as Liquid Glass here, rather than turned solid by Reduce Transparency.
+    func drawsGlass(for role: SurfaceRole) -> Bool {
+        guard case .glass(let glass) = material(for: role) else { return false }
+        return glass.rendering(reduceTransparency: settings.reducesTransparency, contrast: settings.contrast) != .solid
+    }
+}
+
+extension EnvironmentValues {
+    /// The theme installed above this view, resolved for the accessibility settings here: what to draw with.
+    ///
+    /// The kit's views read the theme through it, so each setting is applied the same way everywhere; read it in your
+    /// own views for the same reason. It's equal from one update to the next while neither the theme nor a setting
+    /// changes, so reading it doesn't make a view draw again.
+    public var resolvedTheme: ResolvedTheme {
+        ResolvedTheme(theme: theme, settings: AccessibilityPreferences(self))
+    }
+}

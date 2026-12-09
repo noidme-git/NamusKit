@@ -1,3 +1,4 @@
+import NamusKitCore
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -14,7 +15,7 @@ struct ButtonColorsTests {
     /// role is there for menus, alerts and swipe actions to read.
     @Test("A destructive role draws a primary button exactly as the danger tone does", arguments: Appearance.allCases)
     func destructiveRoleIsTheDangerTone(appearance: Appearance) {
-        let palette = Theme.standard.palette(for: appearance)
+        let palette = Theme.glass.palette(for: appearance)
         let byRole = ButtonColors.colors(
             .prominent, tone: ButtonColors.tone(.accent, role: .destructive), isEnabled: true, in: palette
         )
@@ -25,7 +26,7 @@ struct ButtonColorsTests {
 
     @Test("A prominent button is the tone's fill and content, a tinted one its surface and text, a borderless one text")
     func emphasis() {
-        let palette = Theme.standard.palette(for: .light)
+        let palette = Theme.glass.palette(for: .light)
         let prominent = ButtonColors.colors(.prominent, tone: .success, isEnabled: true, in: palette)
         #expect(prominent.fill == palette.success.fill)
         #expect(prominent.label == palette.success.onFill)
@@ -39,7 +40,7 @@ struct ButtonColorsTests {
 
     @Test("A disabled button is neutral, whatever its tone", arguments: Tone.allCases)
     func disabled(tone: Tone) {
-        let palette = Theme.standard.palette(for: .dark)
+        let palette = Theme.glass.palette(for: .dark)
         for emphasis in ButtonEmphasis.allCases {
             let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: false, in: palette)
             #expect(colors.fill == (emphasis == .borderless ? nil : palette.fill))
@@ -75,69 +76,178 @@ struct ButtonColorsTests {
 struct ButtonMetricsTests {
     static let sizes: [ControlSize] = [.mini, .small, .regular, .large, .extraLarge]
 
-    @Test("Padding grows with the control size")
-    func paddingGrows() {
-        let metrics = Self.sizes.map(ButtonMetrics.init)
+    @Test("Padding grows with the control size, at every density", arguments: Theme.Density.allCases)
+    func paddingGrows(density: Theme.Density) {
+        let metrics = Self.sizes.map { ButtonMetrics($0, density: density) }
         for (smaller, larger) in zip(metrics, metrics.dropFirst()) {
-            #expect(smaller.vertical < larger.vertical)
-            #expect(smaller.horizontal <= larger.horizontal)
+            #expect(smaller.padding.vertical < larger.padding.vertical)
+            #expect(smaller.padding.horizontal <= larger.padding.horizontal)
         }
+    }
+
+    @Test("At the regular density, buttons keep their padding", arguments: zip(ButtonMetricsTests.sizes, [
+        ControlPadding(vertical: 4, horizontal: 8),
+        ControlPadding(vertical: 6, horizontal: 12),
+        ControlPadding(vertical: 10, horizontal: 16),
+        ControlPadding(vertical: 14, horizontal: 20),
+        ControlPadding(vertical: 18, horizontal: 24)
+    ]))
+    func regularPadding(size: ControlSize, padding: ControlPadding) {
+        #expect(ButtonMetrics(size, density: .regular).padding == padding)
+    }
+
+    @Test("A round button pads its sides as its top, so it stays round")
+    func roundButtons() {
+        let metrics = ButtonMetrics(.regular, density: .regular)
+        #expect(metrics.horizontalPadding(in: .circle) == metrics.padding.vertical)
+        #expect(metrics.horizontalPadding(in: .capsule) == metrics.padding.horizontal)
     }
 
     @Test("Labels use text styles, so they follow Dynamic Type", arguments: zip(ButtonMetricsTests.sizes, [
         .caption, .subheadline, .body, .body, .title3
     ] as [Font.TextStyle]))
     func textStyles(size: ControlSize, style: Font.TextStyle) {
-        #expect(ButtonMetrics(size).textStyle == style)
+        #expect(ButtonMetrics(size, density: .compact).textStyle == style)
     }
 
-    @Test("A pressed button settles a little, but not with Reduce Motion")
+    @Test("A pressed button settles a little, but not while motion is reduced")
     func pressScale() {
-        #expect(ButtonPress.scale(isPressed: true, reduceMotion: false) == ButtonPress.scale)
-        #expect(ButtonPress.scale(isPressed: true, reduceMotion: true) == 1)
-        #expect(ButtonPress.scale(isPressed: false, reduceMotion: false) == 1)
+        #expect(ButtonPress.scale(isPressed: true, motion: .standard) == ButtonPress.scale)
+        #expect(ButtonPress.scale(isPressed: true, motion: .reduced) == 1)
+        #expect(ButtonPress.scale(isPressed: false, motion: .expressive) == 1)
         #expect(ButtonPress.scale < 1)
+    }
+
+    /// Liquid Glass answers a press itself; any other floating surface settles as a solid button does.
+    @Test("A floating button settles unless its surface is drawn as Liquid Glass", arguments: ThemeFamily.allCases)
+    func floatingSettles(family: ThemeFamily) {
+        let standard = ResolvedTheme(theme: family.theme, settings: .standard)
+        let reduced = ResolvedTheme(theme: family.theme, settings: AccessibilityPreferences(reducesTransparency: true))
+        for backdrop in FloatingButtonStyle.Backdrop.allCases {
+            let isGlass = if case .glass = family.theme.surfaces[backdrop.role] { true } else { false }
+            #expect(standard.drawsGlass(for: backdrop.role) == isGlass, "\(family): \(backdrop)")
+            #expect(reduced.drawsGlass(for: backdrop.role) == false, "\(family): \(backdrop)")
+        }
+    }
+
+    @Test("Without a shape of their own, buttons take the theme's: capsules or rounded rectangles")
+    func themeShape() {
+        #expect(Theme.Corners.rounded.button == .capsule)
+        #expect(Theme.Corners.sharp.button == .roundedRectangle(radius: Theme.Corners.sharp.medium))
     }
 }
 
 struct IconButtonTests {
-    @Test("The circle grows with the control size")
+    @Test("An icon button is a circle where the theme's controls are capsules, else the medium corners, as buttons are")
+    func shape() {
+        #expect(Theme.Corners.rounded.iconButton == .circle)
+        #expect(Theme.Corners.round.iconButton == .circle)
+        let sharp = Theme.Corners.sharp
+        #expect(sharp.iconButton == .roundedRectangle(radius: sharp.medium))
+        #expect(sharp.button == .roundedRectangle(radius: sharp.medium))
+        #expect(Theme.solid.corners.iconButton != .circle && Theme.outlined.corners.iconButton != .circle)
+    }
+
+    @Test("At the regular density, the button grows with the control size")
     func diameters() {
-        let diameters = ButtonMetricsTests.sizes.map(IconButtonMetrics.diameter)
+        let diameters = ButtonMetricsTests.sizes.map(Theme.Density.regular.iconButtonDiameter)
         #expect(diameters == [24, 30, 36, 44, 52])
     }
 
-    @Test("The symbol fills a little under half the circle", arguments: [24, 36, 44, 88] as [CGFloat])
+    @Test("Denser themes draw smaller buttons, and each still grows with the control size")
+    func diametersByDensity() {
+        for size in ButtonMetricsTests.sizes {
+            let compact = Theme.Density.compact.iconButtonDiameter(size)
+            let regular = Theme.Density.regular.iconButtonDiameter(size)
+            let comfortable = Theme.Density.comfortable.iconButtonDiameter(size)
+            #expect(compact < regular && regular < comfortable, "\(size)")
+        }
+        for density in Theme.Density.allCases {
+            let diameters = ButtonMetricsTests.sizes.map(density.iconButtonDiameter)
+            #expect(diameters == diameters.sorted() && Set(diameters).count == diameters.count, "\(density)")
+        }
+    }
+
+    @Test("The symbol fills a little under half the button", arguments: [24, 36, 44, 88] as [CGFloat])
     func symbolSize(diameter: CGFloat) {
         let size = IconButtonMetrics.symbolSize(forDiameter: diameter)
         #expect(size > diameter * 0.4)
         #expect(size < diameter * 0.5)
     }
 
-    @Test("With Dynamic Type the circle grows with the text, to at most twice its size, and never shrinks", arguments: [
+    @Test("With Dynamic Type the button grows with the text, to at most twice its size, and never shrinks", arguments: [
         (0.8, 36), (1, 36), (1.25, 45), (1.5, 54), (2, 72), (3.5, 72)
     ] as [(CGFloat, CGFloat)])
     func growsWithText(textScale: CGFloat, diameter: CGFloat) {
-        #expect(IconButtonMetrics.diameter(.regular, textScale: textScale) == diameter)
+        #expect(IconButtonMetrics.diameter(36, textScale: textScale) == diameter)
     }
 
-    @Test("Styles take the button styles' words: in the accent, or on regular glass, unless told otherwise")
+    @Test("Styles take the button styles' words: in the accent, or on the floating surface, unless told otherwise")
     func styles() {
         #expect(IconButton.Style.borderless == .borderless(.accent))
         #expect(IconButton.Style.primary == .primary(.accent))
         #expect(IconButton.Style.secondary == .secondary(.accent))
-        #expect(IconButton.Style.glassSurface == .glassSurface(.regular))
-        #expect(IconButton.Style.glassSurface != .glassSurface(.clear))
+        #expect(IconButton.Style.floating == .floating())
+        #expect(IconButton.Style.floating == .floating(over: .content, tint: nil))
+        #expect(IconButton.Style.floating != .floating(over: .media))
+        #expect(IconButton.Style.floating != .floating(tint: .accent))
         #expect(IconButton.Style.primary != .primary(.danger))
         #expect(IconButton.Style.borderless != .primary)
         #expect(IconButton.Style.primary != .secondary)
     }
 
-    @Test("Each style carries the tone it's drawn in, so no tone is set and then ignored")
+    @Test("Each style carries the tone and backdrop it's drawn with, so nothing is set and then ignored")
     func stylesCarryTheirTone() {
         #expect(IconButton.Style.borderless(.warning).kind == .solid(.borderless, .warning))
         #expect(IconButton.Style.primary(.success).kind == .solid(.prominent, .success))
         #expect(IconButton.Style.secondary(.danger).kind == .solid(.tinted, .danger))
-        #expect(IconButton.Style.glassSurface(.clear.tinted(.danger)).kind == .glassSurface(.clear.tinted(.danger)))
+        #expect(IconButton.Style.floating(over: .media, tint: .danger).kind == .floating(.media, tint: .danger))
     }
+
+    @Test("A floating button sits on the floating-control surface, or over media on the media one")
+    func backdrops() {
+        #expect(FloatingButtonStyle.Backdrop.content.role == .floatingControl)
+        #expect(FloatingButtonStyle.Backdrop.media.role == .overlayOnMedia)
+    }
+
+    @Test("A tap is written at info with the button's style and role, never its name or symbol, and then acts")
+    @MainActor
+    func tapLogs() {
+        let taps = [
+            Tap(style: .borderless, role: nil, message: "tapped style=borderless role=none"),
+            Tap(style: .primary(.danger), role: .destructive, message: "tapped style=primary role=destructive"),
+            Tap(style: .secondary, role: .cancel, message: "tapped style=secondary role=cancel"),
+            Tap(style: .floating, role: .confirm, message: "tapped style=floating role=confirm"),
+            Tap(
+                style: .floating(over: .media, tint: .accent),
+                role: .close,
+                message: "tapped style=floatingOverMedia role=close"
+            )
+        ]
+        for tap in taps {
+            let sink = InMemoryLogSink()
+            let counter = TapCounter()
+            let button = IconButton(LogCoverageTests.appText, systemImage: "trash", style: tap.style, role: tap.role) {
+                counter.taps += 1
+            }
+            button.tap(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+            #expect(sink.entries.map(\.message) == [tap.message])
+            #expect(sink.entries.map(\.level) == [.info])
+            #expect(sink.entries.map(\.category) == ["ui.icon-button"])
+            #expect(counter.taps == 1)
+        }
+    }
+}
+
+/// An icon button's style and role, and the entry a tap on it must write.
+private struct Tap {
+    let style: IconButton.Style
+    let role: ButtonRole?
+    let message: String
+}
+
+/// Counts the taps a button's action receives.
+@MainActor
+private final class TapCounter {
+    var taps = 0
 }

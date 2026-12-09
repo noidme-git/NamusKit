@@ -1,7 +1,8 @@
+import NamusKitCore
 import SwiftUI
 
-/// A message about the state of things, on a tone's quiet surface: a title, an optional message under it, and
-/// actions.
+/// A message about the state of things, on the theme's card surface in a tone's quiet colours: a title, an optional
+/// message under it, and actions.
 ///
 /// Its words follow TipKit's tips: the title says what happened or what to do, in a few words, and the message says
 /// more.
@@ -26,6 +27,9 @@ import SwiftUI
 ///
 /// The symbol is in the tone's text colour and the words in the theme's text colour, all of which read on the tone's
 /// surface. VoiceOver reads the banner's words, then its actions and the close button.
+///
+/// The banner writes to the log under "ui.banner": at notice when it appears, when its tone or parts change and when
+/// it goes, and at info when people close it. It writes its tone and which parts it has, never its words or symbol.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?
@@ -118,19 +122,29 @@ public struct Banner<Actions: View>: View {
         self.actions = actions()
     }
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
+
+    /// What the log may say about the banner: its tone and which parts it has.
+    var summary: BannerSummary {
+        BannerSummary(
+            tone: tone,
+            hasMessage: message != nil,
+            hasActions: Actions.self != EmptyView.self,
+            isClosable: isPresented != nil
+        )
+    }
 
     /// The banner, or nothing while it isn't presented.
     public var body: some View {
         if isPresented?.wrappedValue ?? true {
             let colors = theme.palette[tone]
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.small) {
+            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
                 if let systemImage {
                     Image(systemName: systemImage)
                         .foregroundStyle(colors.text)
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: Spacing.small) {
+                VStack(alignment: .leading, spacing: theme.spacing.small) {
                     BannerWords(title: title, message: message)
                     actions
                         .buttonStyle(.borderless)
@@ -142,10 +156,62 @@ public struct Banner<Actions: View>: View {
                     BannerCloseButton(isPresented: isPresented, color: theme.palette.secondaryText)
                 }
             }
-            .padding(Spacing.medium)
-            .background(colors.surface, in: RoundedRectangle(cornerRadius: CornerRadius.medium, style: .continuous))
+            .padding(theme.spacing.medium)
+            .surface(
+                SurfaceRequest(role: .card, tint: tone),
+                in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
+            )
             .accessibilityElement(children: .contain)
+            .logsPresence(summary, as: BannerEvents.self)
         }
+    }
+}
+
+/// What the log may say about a banner: its tone and which parts it has, never its words.
+struct BannerSummary: Equatable {
+    /// The banner's tone.
+    let tone: Tone
+    /// Whether it has a message under its title.
+    let hasMessage: Bool
+    /// Whether it has actions.
+    let hasActions: Bool
+    /// Whether people can close it.
+    let isClosable: Bool
+}
+
+/// What a banner writes to the log, under "ui.banner": its presence, and a person closing it.
+struct BannerEvents: PresenceEvents {
+    private let log: Log
+
+    /// Events written to `log`, under the banner's category.
+    init(log: Log) {
+        self.log = log.component(.banner)
+    }
+
+    /// The banner appeared.
+    func appeared(_ summary: BannerSummary) {
+        log.notice("""
+            appeared tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
+            closable=\(summary.isClosable)
+            """)
+    }
+
+    /// The banner's tone or parts changed while it showed.
+    func changed(_ summary: BannerSummary) {
+        log.notice("""
+            changed tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
+            closable=\(summary.isClosable)
+            """)
+    }
+
+    /// A person closed the banner with its close button.
+    func closed() {
+        log.info("closed")
+    }
+
+    /// The banner went: closed, hidden by the app, or gone with its screen.
+    func disappeared() {
+        log.notice("disappeared")
     }
 }
 
@@ -154,10 +220,10 @@ private struct BannerWords: View {
     let title: Text
     let message: Text?
 
-    @Environment(\.theme) private var theme
+    @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+        VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             title
                 .textAppearance(.subheadline, weight: .semibold, color: theme.palette.primaryText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -170,18 +236,18 @@ private struct BannerWords: View {
     }
 }
 
-/// The X that closes a banner. The banner fades out, in the standard motion, or in ``Motion/reduced`` with Reduce
-/// Motion.
+/// The X that closes a banner. The banner goes in the theme's standard motion, or fades with reduced motion.
 struct BannerCloseButton: View {
     let isPresented: Binding<Bool>
     let color: Color
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
     @ScaledMetric(relativeTo: .subheadline) private var symbolSize: CGFloat = 13
 
     var body: some View {
         Button {
-            Self.close(isPresented, reduceMotion: reduceMotion)
+            Self.close(isPresented, motion: theme.motion, events: BannerEvents(log: log))
         } label: {
             Image(systemName: "xmark")
                 .font(.system(size: symbolSize, weight: .semibold))
@@ -194,9 +260,11 @@ struct BannerCloseButton: View {
         )
     }
 
-    /// What the button does: sets `isPresented` to `false`, animating the change in the standard motion.
-    static func close(_ isPresented: Binding<Bool>, reduceMotion: Bool) {
-        withAnimation(Motion.standard.animation(reduceMotion: reduceMotion)) {
+    /// What the button does: writes that a person closed the banner to `events`, and sets `isPresented` to `false`,
+    /// animating the change in the standard motion of `motion`.
+    static func close(_ isPresented: Binding<Bool>, motion: Theme.MotionStyle, events: BannerEvents) {
+        events.closed()
+        withAnimation(motion.animation(.standard)) {
             isPresented.wrappedValue = false
         }
     }

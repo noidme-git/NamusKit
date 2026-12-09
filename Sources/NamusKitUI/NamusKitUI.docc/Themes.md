@@ -1,0 +1,129 @@
+# Themes
+
+Choose one of the built-in theme families, or make your own, and every view in the kit follows it.
+
+## Overview
+
+A ``Theme`` holds every visual choice the kit's views make. Its palette comes from a ``Brand``; the rest are small
+values you can mix:
+
+| Part | What it decides |
+|---|---|
+| ``Theme/Surfaces`` | What each ``SurfaceRole`` is drawn with: Liquid Glass, an opaque surface at a height, a system material, or nothing but an edge |
+| ``Theme/Corners`` | Four corner radii, and whether controls are capsules |
+| ``Theme/Borders`` | The edge of each role at rest, of anything people act on, and of focused, invalid and selected surfaces |
+| ``Theme/Elevation`` | Whether raised surfaces show their height: shadows in light, lighter tones in dark |
+| ``Theme/Density`` | How much space there is between things and inside controls, and how tall rows are |
+| ``Theme/MotionStyle`` | How changes move: reduced, calm, standard or expressive |
+| ``Theme/Haptics`` | How strongly events are answered with haptics |
+
+Views never pick a material themselves. They ask for a role with `surface(_:isSelected:isFocused:isInvalid:isInteractive:)`,
+and the theme decides what that role looks like, so one view looks right in every theme.
+
+### Choose a built-in theme
+
+Each family is made from your brand, so it keeps your colours and type:
+
+```swift
+let brand = Brand(accent: 0x6B4FD8, typography: Typography(design: .rounded))
+
+ContentView()
+    .theme(.glass(brand: brand))
+```
+
+| Family | What it looks like | Suits |
+|---|---|---|
+| ``Theme/glass`` | Liquid Glass on bars, floating controls, menus and controls over media; solid content; Apple's usual corners. The default. | Apps that feel native to iOS 26 and macOS 26 |
+| ``Theme/solid`` | Opaque surfaces everywhere, no blur, no shadows, small radii | Dense catalogues and lists, older devices |
+| ``Theme/elevated`` | Solid cards on soft shadows, bars, sheets and menus higher; lighter tones in the dark | Product grids, feeds, summaries |
+| ``Theme/outlined`` | No fills on cards, fields and chips, thin edges, more space, calm motion | Editorial pages and long profiles |
+| ``Theme/immersive`` | The glass family's surfaces, with clear glass only over photos and video; large radii, lively motion | Media-first screens such as galleries and card stacks |
+| ``Theme/highContrast`` | No blur or transparency, text at 7:1 in every appearance, thick edges on everything people act on, more space, no decorative motion | Accessibility first, and readers who want the strongest contrast |
+
+Install one theme at the root of each scene, and another only where part of the app wears a different look, such as
+a photo viewer:
+
+```swift
+PhotoViewer()
+    .theme(.immersive(brand: brand))
+```
+
+### Make your own
+
+Start from either initialiser and pass only the parts you want to change; the rest are the glass family's:
+
+```swift
+let theme = Theme(brand: brand, surfaces: .outlined, corners: .round, density: .compact)
+```
+
+Or start from a family and change it, since every part is a variable:
+
+```swift
+var theme = Theme.elevated(brand: brand)
+theme.surfaces[.bar] = .glass(.regular)
+theme.motion = .calm
+```
+
+Define a part from scratch when no preset fits:
+
+```swift
+let surfaces = Theme.Surfaces { role in
+    switch role {
+    case .bar, .floatingControl, .menu: .glass(.regular)
+    case .overlayOnMedia: .glass(.clear.dimmed(0.55))
+    case .card: .solid(elevation: 1)
+    case .sheet: .systemMaterial(.thick)
+    case .background, .field, .chip: .solid(elevation: 0)
+    }
+}
+let borders = Theme.Borders(interactive: .thin) { $0 == .field ? .thin : .none }
+let theme = Theme(brand: brand, surfaces: surfaces, borders: borders, elevation: .raised)
+```
+
+A designer's own palettes go through ``Theme/init(typography:surfaces:corners:borders:elevation:density:motion:haptics:palette:)``.
+Check them in your tests with ``Theme/contrastFailures()``.
+
+### What each surface role means
+
+The roles follow Apple's two layers. Content sits on the first four; the others float above it, the only layer Liquid
+Glass belongs on.
+
+| Role | What it's for | Shape |
+|---|---|---|
+| ``SurfaceRole/background`` | Behind a whole screen | A rectangle |
+| ``SurfaceRole/card`` | A panel of content: a card, a grouped section, a banner | The large radius |
+| ``SurfaceRole/field`` | A text field or another input people type into | The medium radius |
+| ``SurfaceRole/chip`` | A small control or tag: a chip, a filter, a segment | A capsule, or the small radius |
+| ``SurfaceRole/bar`` | A bar of controls along an edge: a toolbar, a tab bar, a composer | A capsule, or the medium radius |
+| ``SurfaceRole/floatingControl`` | A control that floats over content: a floating button, a toast | A capsule, or the medium radius |
+| ``SurfaceRole/sheet`` | A sheet or a panel presented over the screen | The extra-large radius |
+| ``SurfaceRole/menu`` | A menu or a popover | The large radius |
+| ``SurfaceRole/overlayOnMedia`` | A control or label over photos and video | A capsule, or the medium radius |
+
+A surface coloured in a tone takes the tone's fill where it floats, as a prominent action does, and the tone's quiet
+surface where it's content. A selected surface takes the accent's colours, and an accent edge where the theme outlines
+selection. Fields, chips and floating controls always draw a control's edge when the theme gives one; pass
+`isInteractive: true` for anything else people act on.
+
+### Accessibility
+
+The kit's views apply the system's settings to the theme in one place, so every family answers them the same way:
+
+- **Increase Contrast**: the palette's increased-contrast colours, at least a thin edge on everything people act on,
+  selection outlined, and clear glass turned regular.
+- **Reduce Transparency**: glass and system materials turn solid; tinted glass keeps its tint as a fill.
+- **Reduce Motion**: every motion style becomes ``Theme/MotionStyle/reduced``, and views that come and go fade.
+- **Differentiate Without Color**: selection is outlined as well as coloured.
+- **Dynamic Type**: every font follows the text size; at accessibility sizes a compact density loosens and layouts
+  that sit side by side stack.
+
+The system's own haptics setting always wins over ``Theme/Haptics``.
+
+Draw your own views with the same values: read ``ResolvedTheme`` from the environment, whose motion, spacing, density
+and edges already follow these settings, rather than the theme as made.
+
+```swift
+@Environment(\.resolvedTheme) private var theme
+
+withAnimation(theme.motion.animation(.standard)) { isExpanded.toggle() }
+```

@@ -23,14 +23,15 @@ import SwiftUI
 ///     .buttonStyle(PrimaryButtonStyle(tone: .danger))
 /// ```
 ///
-/// Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral. It takes taps
-/// over at least ``HitArea/minimumSize`` in each direction.
+/// Its shape, padding, edge and motion come from the theme: a capsule or a rounded rectangle, padded for the theme's
+/// density. Pressed, it dims and settles a little (only dims with Reduce Motion); disabled, it turns neutral. It takes
+/// taps over at least ``HitArea/minimumSize`` in each direction.
 public struct PrimaryButtonStyle: ButtonStyle {
     private let tone: Tone
-    private let shape: ButtonBorderShape
+    private let shape: ButtonBorderShape?
 
-    /// Creates the style in `tone`, in `shape`.
-    public init(tone: Tone = .accent, shape: ButtonBorderShape = .capsule) {
+    /// Creates the style in `tone`, in `shape`, or in the theme's button shape when `shape` is `nil`.
+    public init(tone: Tone = .accent, shape: ButtonBorderShape? = nil) {
         self.tone = tone
         self.shape = shape
     }
@@ -47,10 +48,10 @@ public struct PrimaryButtonStyle: ButtonStyle {
 /// does, including the danger tone for a destructive role.
 public struct SecondaryButtonStyle: ButtonStyle {
     private let tone: Tone
-    private let shape: ButtonBorderShape
+    private let shape: ButtonBorderShape?
 
-    /// Creates the style in `tone`, in `shape`.
-    public init(tone: Tone = .accent, shape: ButtonBorderShape = .capsule) {
+    /// Creates the style in `tone`, in `shape`, or in the theme's button shape when `shape` is `nil`.
+    public init(tone: Tone = .accent, shape: ButtonBorderShape? = nil) {
         self.tone = tone
         self.shape = shape
     }
@@ -61,33 +62,59 @@ public struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// A button on a glass surface: a control that floats over content.
+/// A button that floats over content, on the surface the theme gives floating controls, or controls over media.
 ///
-/// Like SwiftUI's `.glass` button style, with the kit's sizes and minimum tap area, clear glass on every iOS 26
-/// release, and the glass surface's accessibility paths (a solid surface with Reduce Transparency, regular glass
-/// for clear with Increase Contrast). The label takes the colour that reads on what the surface draws.
+/// The theme decides what that surface is: Liquid Glass in the glass family, an opaque raised surface in the elevated
+/// one, and so on, each following the accessibility settings. The label takes the colour that reads on what the
+/// surface draws. Where the surface is glass, the glass answers a press; elsewhere the button dims and settles a
+/// little, as ``PrimaryButtonStyle`` does. Given a tint, the surface takes the tone's fill, as a prominent action
+/// does.
 ///
-/// A destructive role turns tinted glass and clear glass to danger, keeping the label white on clear glass (on a red
-/// that white reads on), and draws the label in danger's colour on untinted regular glass. A disabled button's glass
-/// is neutral and its label faded.
+/// A destructive role draws the button in danger: on a tinted or clear surface the surface turns danger, keeping a
+/// white label over media; otherwise the label does. A disabled button is neutral and its label faded.
 ///
 /// ```swift
 /// Button("Done") { finish() }
-///     .buttonStyle(.glassSurface(.regular.tinted()))
+///     .buttonStyle(.floating(tint: .accent))
+/// Button("Retake") { retake() }
+///     .buttonStyle(.floating(over: .media))
 /// ```
-public struct GlassSurfaceButtonStyle: ButtonStyle {
-    private let glass: GlassSurface
-    private let shape: ButtonBorderShape
+public struct FloatingButtonStyle: ButtonStyle {
+    /// What a floating button sits over.
+    public enum Backdrop: Sendable, Hashable, CaseIterable {
+        /// The app's own content: the surface of ``SurfaceRole/floatingControl``.
+        case content
+        /// Photos and video: the surface of ``SurfaceRole/overlayOnMedia``.
+        case media
 
-    /// Creates the style on `glass`, in `shape`. The glass reacts to touch while the button is enabled.
-    public init(_ glass: GlassSurface = .regular, shape: ButtonBorderShape = .capsule) {
-        self.glass = glass
+        /// The surface role of a button over this backdrop.
+        var role: SurfaceRole {
+            switch self {
+            case .content: .floatingControl
+            case .media: .overlayOnMedia
+            }
+        }
+    }
+
+    private let backdrop: Backdrop
+    private let tint: Tone?
+    private let shape: ButtonBorderShape?
+
+    /// Creates the style.
+    ///
+    /// - Parameters:
+    ///   - backdrop: What the button floats over: content by default.
+    ///   - tint: A tone whose fill the surface takes, or `nil` for the surface's own look.
+    ///   - shape: The button's shape, or `nil` for the theme's button shape.
+    public init(over backdrop: Backdrop = .content, tint: Tone? = nil, shape: ButtonBorderShape? = nil) {
+        self.backdrop = backdrop
+        self.tint = tint
         self.shape = shape
     }
 
     /// Draws the button.
     public func makeBody(configuration: Configuration) -> some View {
-        GlassButtonChrome(configuration: configuration, glass: glass, shape: shape)
+        FloatingButtonChrome(configuration: configuration, backdrop: backdrop, tint: tint, shape: shape)
     }
 }
 
@@ -105,14 +132,17 @@ extension ButtonStyle where Self == SecondaryButtonStyle {
     }
 }
 
-extension ButtonStyle where Self == GlassSurfaceButtonStyle {
-    /// A button on regular glass: a control that floats over content.
-    public static var glassSurface: GlassSurfaceButtonStyle {
-        GlassSurfaceButtonStyle()
+extension ButtonStyle where Self == FloatingButtonStyle {
+    /// A button that floats over content, on the theme's floating surface.
+    public static var floating: FloatingButtonStyle {
+        FloatingButtonStyle()
     }
 
-    /// A button on `glass`, such as `.clear` over a photo.
-    public static func glassSurface(_ glass: GlassSurface) -> GlassSurfaceButtonStyle {
-        GlassSurfaceButtonStyle(glass)
+    /// A button that floats over `backdrop`, its surface tinted with `tint` if one is given.
+    public static func floating(
+        over backdrop: FloatingButtonStyle.Backdrop = .content,
+        tint: Tone? = nil
+    ) -> FloatingButtonStyle {
+        FloatingButtonStyle(over: backdrop, tint: tint)
     }
 }
