@@ -12,7 +12,7 @@ import Testing
 /// it (stacking, line limits); on iOS it checks text that has grown, too.
 @MainActor
 struct ScriptRenderingTests {
-    static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
+    nonisolated static let textSizes: [DynamicTypeSize] = [.large, .accessibility5]
 
     @Test("An avatar's initials stay inside its circle", arguments: ScriptSample.all, textSizes)
     func avatarInitials(sample: ScriptSample, textSize: DynamicTypeSize) throws {

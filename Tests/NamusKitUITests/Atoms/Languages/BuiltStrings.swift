@@ -1,4 +1,5 @@
 import Foundation
+@testable import NamusKitUI
 
 /// Whether the tests that read the kit's compiled strings run, and the languages they read.
 ///

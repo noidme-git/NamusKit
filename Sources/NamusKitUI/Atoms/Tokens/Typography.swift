@@ -10,7 +10,10 @@ import SwiftUI
 /// ```
 ///
 /// A custom family is sized at each text style's default size and scales with it. The family should include the
-/// weights the app uses; SwiftUI picks them by weight within the family.
+/// weights the app uses; SwiftUI picks them by weight within the family. It needn't cover every script: where it has
+/// no glyph for a character, such as one in Devanagari, Tamil or Telugu, the system draws that character in its own
+/// font for the script, at the same size, so a Latin brand family still shows every language the kit ships. The
+/// tests prove that fallback for a Latin-only family in each of those scripts.
 ///
 /// Weights are the theme's one place for how heavy text is: the kit's views take every weight from here, by role,
 /// so changing a role's weight changes every view that draws text in that role.
