@@ -33,6 +33,18 @@ final class TemporaryDirectory {
     }
 }
 
+/// Returns once `condition` holds, letting other tasks run in between, or records an issue and returns when the test
+/// is cancelled first, as at its time limit, so a condition that never holds fails the test instead of spinning on.
+func waitUntil(_ condition: () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async {
+    while await condition() == false {
+        if Task.isCancelled {
+            Issue.record("Gave up waiting: the test was cancelled", sourceLocation: sourceLocation)
+            return
+        }
+        await Task.yield()
+    }
+}
+
 /// Generated media: images, audio and video made in the test, so nothing is read from the network or the bundle.
 enum Fixtures {
     // MARK: Images

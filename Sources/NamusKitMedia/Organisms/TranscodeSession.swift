@@ -9,7 +9,9 @@ import Synchronization
 /// waiting on. Each track's output and input are touched only on that track's queue, and the reader and writer are
 /// started before the pumping and finished or cancelled only once every track has finished on its own queue. A
 /// cancellation or a failure doesn't touch them: it asks each track to finish, which is what makes the type safe to
-/// share.
+/// share. The order is AVFoundation's contract, not caution: `AVAssetReader.cancelReading()` must not be called
+/// concurrently with `AVAssetReaderOutput.copyNextSampleBuffer()`, and `AVAssetWriterInput.markAsFinished()`, called
+/// on the queue the input's request block runs on, stops every further call of that block.
 final class TranscodeSession: @unchecked Sendable {
     private let reader: AVAssetReader
     private let writer: AVAssetWriter
@@ -150,6 +152,7 @@ final class TranscodeSession: @unchecked Sendable {
         } onCancel: {
             stop(tracks)
         }
+        precondition(tracks.allFinished, "the reader and writer are touched only once every track has finished")
         // Every track has finished on its own queue, so nothing else touches the reader or the writer from here.
         guard !Task.isCancelled, reader.status == .completed, writer.status == .writing else {
             let failure: MediaError = Task.isCancelled ? .cancelled : Self.failure(of: writer)
@@ -305,6 +308,16 @@ final class PumpCompletion: Sendable {
         state.withLock { $0.finished[track] }
     }
 
+    /// Whether every track has finished.
+    var allFinished: Bool {
+        state.withLock { $0.allFinished }
+    }
+
+    /// Whether a wait is under way: it has started and not yet ended.
+    var isWaiting: Bool {
+        state.withLock { $0.waiter != nil }
+    }
+
     /// Marks track `track` finished, ending the wait after the last; a track already finished stays as it was.
     func finish(_ track: Int) {
         let waiter = state.withLock { state -> CheckedContinuation<Void, Never>? in
@@ -321,11 +334,13 @@ final class PumpCompletion: Sendable {
         state.withLock { $0.isStopping = true }
     }
 
-    /// Returns once every track has finished; at once when they all have. Called from one place.
+    /// Returns once every track has finished; at once when they all have. One wait at a time: a second while the
+    /// first is under way traps, rather than leaving the first waiting for ever.
     func wait() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let isDone = state.withLock { state in
                 guard !state.allFinished else { return true }
+                precondition(state.waiter == nil, "one wait at a time")
                 state.waiter = continuation
                 return false
             }
