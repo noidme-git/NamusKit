@@ -28,10 +28,17 @@ import SwiftUI
 /// ``HitArea/minimumSize``. That's the banner's one close button, not a smaller glyph in the secondary text colour.
 ///
 /// The symbol and the close button are in the tone's text colour and the words in the theme's text colour, all of
-/// which read on the tone's surface. VoiceOver reads the banner's words, then its actions and the close button.
+/// which read on the tone's surface. At accessibility text sizes the symbol, the words and the close button stack, so
+/// the words keep the banner's width. VoiceOver reads the banner's title and message as one element, then its actions
+/// and the close button.
 ///
-/// The banner writes to the log under "ui.banner": at notice when it appears, when its tone or parts change and when
-/// it goes, and at info when people close it. It writes its tone and which parts it has, never its words or symbol.
+/// A banner announces itself: as it appears, VoiceOver moves to its title and message and reads them, so someone who
+/// can't see it hears that the connection dropped. Where a screen already says the same, or a banner shows from the
+/// start of a screen VoiceOver reads anyway, turn that off for the views below with `.bannerAnnounces(false)`.
+///
+/// The banner writes to the log under "ui.banner": at notice when it appears, when its tone, parts or announcing
+/// change and when it goes, and at info when people close it. It writes its tone, which parts it has and whether it
+/// announces itself, never its words or symbol.
 ///
 /// Don't use it for a message people must answer before going on: that's an alert.
 ///
@@ -131,14 +138,18 @@ public struct Banner<Actions: View>: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.bannerAnnounces) private var announces
+    @AccessibilityFocusState private var isReadingWords: Bool
 
-    /// What the log may say about the banner: its tone and which parts it has.
-    var summary: BannerSummary {
+    /// What the log may say about the banner, `announces` or not: its tone, which parts it has, and whether it
+    /// announces itself.
+    func summary(announces: Bool) -> BannerSummary {
         BannerSummary(
             tone: tone,
             hasMessage: message != nil,
             hasActions: Actions.self != EmptyView.self,
-            isClosable: isPresented != nil
+            isClosable: isPresented != nil,
+            announces: announces
         )
     }
 
@@ -146,12 +157,17 @@ public struct Banner<Actions: View>: View {
     public var body: some View {
         if isPresented?.wrappedValue ?? true {
             let colors = theme.palette[tone]
-            HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
+            theme.sideBySideLayout(
+                alignment: .firstTextBaseline,
+                spacing: theme.spacing.small,
+                stackedSpacing: theme.spacing.small
+            ) {
                 if let systemImage {
                     Icon(systemImage: systemImage, coloring: .tone(tone))
                 }
                 VStack(alignment: .leading, spacing: theme.spacing.small) {
                     BannerWords(title: title, message: message)
+                        .accessibilityFocused($isReadingWords)
                     actions
                         .buttonStyle(.borderless)
                         .textLook(.controlLabel(.subheadline))
@@ -168,16 +184,49 @@ public struct Banner<Actions: View>: View {
                 in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
             )
             .viewAccessibility(Self.accessibility)
-            .logsShowing(summary, as: BannerEvents.self)
+            .onAppear { isReadingWords = announces }
+            .logsShowing(summary(announces: announces), as: BannerEvents.self)
         }
     }
 
-    /// What VoiceOver hears of a banner: a group whose parts keep their own elements, so its title and message are
-    /// read in turn and its actions and close button stay buttons. The group has no label of its own, which VoiceOver
-    /// would read before the title and so say the title twice. Its symbol is decoration, since the words say what it
-    /// means.
+    /// What VoiceOver hears of a banner: a group whose parts keep their own elements, so its words are read and its
+    /// actions and close button stay buttons. The group has no label of its own, which VoiceOver would read before the
+    /// title and so say the title twice. Its symbol is decoration, since the words say what it means.
     static var accessibility: ViewAccessibility {
         ViewAccessibility(element: .container)
+    }
+
+    /// What VoiceOver hears of a banner's words: its title and message as one element, which it moves to and reads
+    /// whole as the banner announces itself.
+    static var wordsAccessibility: ViewAccessibility {
+        ViewAccessibility(element: .combined)
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether banners announce themselves to VoiceOver as they appear; on unless `.bannerAnnounces(false)` turns
+    /// it off.
+    @Entry var bannerAnnounces = true
+}
+
+extension View {
+    /// Sets whether the banners in this view announce themselves to VoiceOver as they appear, moving to their words
+    /// and reading them; they do unless you turn it off.
+    ///
+    /// ```swift
+    /// ChatScreen()
+    ///     .bannerAnnounces(false) // the screen's own status line already says it
+    /// ```
+    ///
+    /// Turn it off only where something else already says what the banner does, such as a status line VoiceOver
+    /// reads, or for a banner that shows from the start of a screen VoiceOver reads from the top.
+    ///
+    /// - Made of: an environment value the banners below read.
+    /// - Used by: an app's screens whose banner says what something else on them already says.
+    ///
+    /// - Parameter announces: Whether banners announce themselves as they appear.
+    public func bannerAnnounces(_ announces: Bool) -> some View {
+        environment(\.bannerAnnounces, announces)
     }
 }
 
@@ -191,6 +240,8 @@ struct BannerSummary: Equatable {
     let hasActions: Bool
     /// Whether people can close it.
     let isClosable: Bool
+    /// Whether it announces itself to VoiceOver as it appears.
+    let announces: Bool
 }
 
 /// What a banner writes to the log, under "ui.banner": when it shows, changes and goes, and a person closing it.
@@ -209,15 +260,15 @@ struct BannerEvents: ShowingEvents {
     func appeared(_ summary: BannerSummary) {
         log.notice("""
             appeared tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
-            closable=\(summary.isClosable)
+            closable=\(summary.isClosable) announces=\(summary.announces)
             """)
     }
 
-    /// The banner's tone or parts changed while it showed.
+    /// The banner's tone, parts or announcing changed while it showed.
     func changed(_ summary: BannerSummary) {
         log.notice("""
             changed tone=\(name: summary.tone) message=\(summary.hasMessage) actions=\(summary.hasActions) \
-            closable=\(summary.isClosable)
+            closable=\(summary.isClosable) announces=\(summary.announces)
             """)
     }
 
@@ -232,7 +283,8 @@ struct BannerEvents: ShowingEvents {
     }
 }
 
-/// A banner's title and message, in their own view, so they're drawn again only when they change.
+/// A banner's title and message, in their own view, so they're drawn again only when they change: one element for
+/// VoiceOver, which the banner moves to as it announces itself.
 private struct BannerWords: View {
     let title: Text
     let message: Text?
@@ -250,6 +302,7 @@ private struct BannerWords: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .viewAccessibility(Banner<EmptyView>.wordsAccessibility)
     }
 }
 
