@@ -55,12 +55,19 @@ import json, sys
 print("\n".join(p["name"] for p in json.load(sys.stdin)["products"] if "library" in p["type"]))')
 
 echo "==> Building the documentation of $(echo "$products" | wc -l | tr -d ' ') kits"
-# Built for iOS, where every kit builds; the generic destination needs no simulator.
+# Built for iOS, where every kit builds; the generic destination needs no simulator. Only the kits' own symbols:
+# without DOCC_SKIP_SYNTHESIZED_MEMBERS, each SwiftUI view also lists every modifier it inherits from View as a page
+# of its own, tens of thousands in all. Each kit's identifier is set, as it would otherwise take the checkout folder's
+# name. The archives are left as DocC makes them, for the transform below.
+# shellcheck disable=SC2016 # $(PRODUCT_NAME) is Xcode's to expand, for each kit, not the shell's.
 xcodebuild docbuild \
   -scheme NamusKit-Package \
   -destination 'generic/platform=iOS' \
   -derivedDataPath "$derived" \
-  -quiet
+  -quiet \
+  DOCC_SKIP_SYNTHESIZED_MEMBERS=YES \
+  'DOCC_CATALOG_IDENTIFIER=NamusKit.$(PRODUCT_NAME)' \
+  DOCC_TRANSFORM_FOR_STATIC_HOSTING=NO
 
 for product in $products; do
   archive=$(find "$derived/Build/Products" -maxdepth 2 -type d -name "$product.doccarchive" | head -n 1)
@@ -88,9 +95,10 @@ fi
 echo "==> Writing the landing page"
 python3 -I "$root/Tools/docs/pages.py" --root "$root" --site "$output" --repo "$repo"
 
-# The site is public: it must say nothing about the machine that built it, neither a home folder's path nor the
-# machine's names.
+# The site is public: it must say nothing about the machine that built it, neither a home folder's path, nor the
+# machine's names, nor the checkout folder's name where it isn't the package's.
 private=(-e "/Users/" -e "$HOME" -e "$root" -e "$(hostname -s)")
+[ "$(basename "$root")" != NamusKit ] && private+=(-e "$(basename "$root")")
 computer=$(scutil --get ComputerName 2> /dev/null || true)
 [ -n "$computer" ] && private+=(-e "$computer")
 if grep -rIlF "${private[@]}" "$output" > /dev/null; then
