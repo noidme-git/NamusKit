@@ -25,10 +25,10 @@ struct RunPolicyTests {
         let late = incoming("Late", at: 23 * 3_600 + 59 * 60)
         let early = incoming("Early", at: 24 * 3_600 + 60)
         #expect(!policy.continues(late, with: early, in: utc))
-        var india = utc
-        india.timeZone = TimeZone(secondsFromGMT: 5 * 3_600 + 30 * 60)!
-        // 23:59 and 00:01 UTC are 05:29 and 05:31 in India: one day there.
-        #expect(policy.continues(late, with: early, in: india))
+        var ahead = utc
+        ahead.timeZone = TimeZone(secondsFromGMT: 5 * 3_600 + 30 * 60)!
+        // 23:59 and 00:01 UTC are 05:29 and 05:31 five and a half hours ahead: one day there.
+        #expect(policy.continues(late, with: early, in: ahead))
     }
 
     @Test("A pause longer than the maximum gap starts a new run; one as long continues it")
