@@ -21,20 +21,23 @@ extension View {
     ///     .overlay {
     ///         ProgressView(value: held).progressViewStyle(.ring(tone: .danger))
     ///     }
-    ///     .holdAction(duration: .seconds(2), progress: $held) { source in
+    ///     .holdAction(duration: .seconds(2), progress: $held, label: "Send alert") { source in
     ///         log.info("alert sent source=\(public: source)")
     ///         sendAlert()
     ///     }
     /// ```
     ///
-    /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, "Confirm" unless you give `label`,
-    /// among the view's actions: choosing it there is the deliberate step that holding is for touch, so a plain
-    /// double tap doesn't act. Choosing it runs the action at once, as completing the hold does; it shows no
-    /// confirmation of its own. Where an action must be confirmed in words first, that's the job of the control built
-    /// on this modifier, such as a hold-to-confirm button, which asks before it acts. Name what it does, never the
-    /// gesture: not "Hold to send". Apply it to a view VoiceOver reads as one element, and say in its label what
-    /// holding does. It writes nothing to the log; `action` is told whether the hold or the named action asked for it,
-    /// so log the action and where it came from there.
+    /// VoiceOver, Voice Control and Full Keyboard Access offer the action by name, `label`, among the view's actions:
+    /// choosing it there is the deliberate step that holding is for touch, so a plain double tap doesn't act. VoiceOver
+    /// already says a view has actions; its hint, "Choose it from the actions; a double tap does nothing", says the
+    /// rest. With Voice Control, people say "Show actions" and then the action's name, as for any view with actions;
+    /// saying "Tap" and the view's label does nothing, so name the view for what it does.
+    /// Choosing it runs the action at once, as completing the hold does; it shows no confirmation of its own. Where an
+    /// action must be confirmed in words first, that's the job of the control built on this modifier, such as a
+    /// hold-to-confirm button, which asks before it acts. Name what it does, never the gesture: not "Hold to send", and
+    /// never a word that could name any action, such as "Confirm". Apply it to a view VoiceOver reads as one element,
+    /// and say in its label what holding does. It writes nothing to the log; `action` is told whether the hold or the
+    /// named action asked for it, so log the action and where it came from there.
     ///
     /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake.
     ///
@@ -45,12 +48,12 @@ extension View {
     /// - Parameters:
     ///   - duration: How long people hold before it acts.
     ///   - progress: How far the hold has gone, from 0 to 1, for a view that shows it; nil when nothing does.
-    ///   - label: The action's name for assistive technologies; "Confirm", in the kit's languages, when nil.
+    ///   - label: The action's name for assistive technologies: what holding does, such as "Send alert".
     ///   - action: What a completed hold, or the named action, does, told which of them it was.
     public func holdAction(
         duration: Duration,
         progress: Binding<Double>? = nil,
-        label: Text? = nil,
+        label: Text,
         perform action: @escaping (ActionSource) -> Void
     ) -> some View {
         modifier(HoldActionModifier(duration: duration, progress: progress, label: label, action: action))
@@ -113,7 +116,7 @@ extension View {
 private struct HoldActionModifier: ViewModifier {
     let duration: Duration
     let progress: Binding<Double>?
-    let label: Text?
+    let label: Text
     let action: (ActionSource) -> Void
 
     @Environment(\.resolvedTheme) private var theme
@@ -254,26 +257,28 @@ enum HoldLook {
         return max(Double(seconds) + Double(attoseconds) / 1e18, 0)
     }
 
-    /// The action offered by name in place of the hold, while the view is enabled, which tells the action it came
-    /// from there; the view keeps its own label, and takes taps over the minimum area. Activating the view, as a
-    /// double tap does, isn't the action: choosing it by name is the deliberate step, and it runs at once, with no
-    /// confirmation of its own.
-    static func accessibility(label: Text?, isEnabled: Bool) -> ViewAccessibility {
-        let name = label.map(ViewAccessibility.Words.given) ?? .kit(confirm)
-        return ViewAccessibility(
-            actions: isEnabled ? [.init(name, runs: ActionSource.accessibilityAction)] : [],
+    /// The action offered by name, `label`, in place of the hold, while the view is enabled, which tells the action
+    /// it came from there, with a hint that says to choose it there; the view keeps its own label, and takes taps
+    /// over the minimum area. Activating the view, as a double tap does, isn't the action: choosing it by name is the
+    /// deliberate step, and it runs at once, with no confirmation of its own.
+    static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
+        ViewAccessibility(
+            hint: isEnabled ? .kit(chooseFromActions) : nil,
+            actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [],
             minimumHitSide: HitArea.minimumSize
         )
     }
 
-    /// The action's name when the app gives none.
-    static var confirm: LocalizedStringResource {
+    /// The hint that tells VoiceOver users to choose the action from the view's actions, since a double tap doesn't
+    /// act. VoiceOver says the view has actions itself, so the hint doesn't repeat it.
+    static var chooseFromActions: LocalizedStringResource {
         LocalizedStringResource(
-            "Confirm",
+            "Choose it from the actions; a double tap does nothing",
             bundle: #bundle,
             comment: """
-                The name of an accessibility action, offered by VoiceOver and Voice Control, that does what pressing \
-                and holding the control does.
+                VoiceOver's hint on a control people press and hold, read after VoiceOver says it has actions: what \
+                holding does is offered among its actions, which VoiceOver lists when you swipe up or down, and a \
+                double tap on the control deliberately does nothing. "It" is that action.
                 """
         )
     }
@@ -297,6 +302,6 @@ private struct HoldActionPreview: View {
                 ProgressView(value: held)
                     .progressViewStyle(.ring(tone: .danger))
             }
-            .holdAction(duration: .seconds(2), progress: $held) { _ in }
+            .holdAction(duration: .seconds(2), progress: $held, label: "Send alert") { _ in }
     }
 }

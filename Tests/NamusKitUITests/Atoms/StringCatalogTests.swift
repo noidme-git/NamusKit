@@ -20,7 +20,8 @@ struct StringCatalogTests {
         // Distances.
         "%@ away", "Less than %@ away",
         // Rings and gestures.
-        "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right", "Confirm"
+        "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
+        "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -67,22 +68,38 @@ struct StringCatalogTests {
     }
 
     @Test("Each word's English is its key, or, for a word ambiguous on its own, the English its key names")
-    func englishIsTheKey() {
+    func englishIsTheKey() throws {
         for (key, entry) in catalog.strings {
-            #expect(entry.localizations["en"]?.stringUnit.value == Self.keyedWords[key] ?? key, "\(key)")
+            let english = try #require(entry.localizations["en"], "\(key)")
+            #expect(english.sourceForm?.value == Self.keyedWords[key] ?? key, "\(key)")
         }
         // A keyed word's English is never a key of its own, which would give it two translations to drift apart.
         #expect(Set(Self.keyedWords.values).isDisjoint(with: catalog.strings.keys))
     }
 
-    @Test("Translations keep the number placeholders")
+    @Test("Translations keep the number placeholders, in every form")
     func placeholders() {
         for (key, entry) in catalog.strings {
             for (language, localization) in entry.localizations {
-                let value = localization.stringUnit.value
-                #expect(value.isEmpty == false, "\(key) in \(language)")
-                let placeholders = value.components(separatedBy: "%lld").count - 1
-                #expect(placeholders == key.components(separatedBy: "%lld").count - 1, "\(key) in \(language)")
+                for (form, unit) in localization.forms {
+                    #expect(unit.value.isEmpty == false, "\(key) in \(language), \(form)")
+                    let placeholders = unit.value.components(separatedBy: "%lld").count - 1
+                    #expect(
+                        placeholders == key.components(separatedBy: "%lld").count - 1,
+                        "\(key) in \(language), \(form)"
+                    )
+                }
+            }
+        }
+    }
+
+    /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many.
+    @Test("Every word that holds a count has a form for one and a form for others, in every language")
+    func countsArePlural() {
+        for (key, entry) in catalog.strings where key.contains("%lld") {
+            for (language, localization) in entry.localizations {
+                #expect(localization.stringUnit == nil, "\(key) in \(language) has a form for every count")
+                #expect(Set(localization.plural?.keys ?? [:].keys) == ["one", "other"], "\(key) in \(language)")
             }
         }
     }
@@ -90,21 +107,19 @@ struct StringCatalogTests {
     @Test(
         "A built kit carries its translations",
         .enabled(
-            if: Self.bundleHasCompiledStrings,
+            if: BuiltStrings.areChecked,
             "Only builds that compile String Catalogs (Xcode, SwiftPM's default build system) ship translations"
         )
     )
     func builtTranslations() throws {
-        let path = try #require(Bundle.module.path(forResource: "hi", ofType: "lproj"))
+        let path = try #require(
+            Bundle.module.path(forResource: "hi", ofType: "lproj"),
+            "The release gate builds with a build system that compiles String Catalogs; this one didn't"
+        )
         let hindi = try #require(Bundle(path: path))
         #expect(hindi.localizedString(forKey: "Close", value: nil, table: nil) == "बंद करें")
-        // Words still awaiting a native speaker's review ship too.
-        #expect(hindi.localizedString(forKey: "More than %lld", value: nil, table: nil) == "%lld से अधिक")
-    }
-
-    /// Whether the kit's bundle holds compiled strings rather than the raw catalog.
-    static var bundleHasCompiledStrings: Bool {
-        Bundle.module.path(forResource: "en", ofType: "lproj") != nil
+        // Words still awaiting a native speaker's review ship too; the release gate stops a tag until they're reviewed.
+        #expect(hindi.localizedString(forKey: "In progress", value: nil, table: nil) == "जारी है")
     }
 }
 
@@ -115,11 +130,40 @@ struct StringCatalog: Decodable {
         var localizations: [String: Localization]
     }
 
+    /// One language's words: one string, or a form for each plural category.
     struct Localization: Decodable {
+        var stringUnit: StringUnit?
+        var variations: Variations?
+
+        /// The forms for each plural category, such as "one" and "other"; nil for one string.
+        var plural: [String: Variation]? {
+            variations?.plural
+        }
+
+        /// Every form, by its plural category, or "" for one string.
+        var forms: [String: StringUnit] {
+            if let plural {
+                plural.mapValues(\.stringUnit)
+            } else {
+                stringUnit.map { ["": $0] } ?? [:]
+            }
+        }
+
+        /// The form whose English is the key: the one string, or the form for other counts.
+        var sourceForm: StringUnit? {
+            stringUnit ?? plural?["other"]?.stringUnit
+        }
+    }
+
+    struct Variations: Decodable {
+        var plural: [String: Variation]?
+    }
+
+    struct Variation: Decodable {
         var stringUnit: StringUnit
     }
 
-    struct StringUnit: Decodable {
+    struct StringUnit: Decodable, Equatable {
         var state: String
         var value: String
     }

@@ -214,7 +214,16 @@ public struct Badge: View {
 
     /// "99+": the largest count the badge shows, with a plus sign.
     private static func overflow(_ maximum: Int) -> Text {
-        Text("\(maximum)+", bundle: #bundle, comment: "A badge's count above its maximum, such as 99+.")
+        Text(overflowWords(maximum))
+    }
+
+    /// The words of ``overflow(_:)``, for the tests that read them in each language.
+    static func overflowWords(_ maximum: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(maximum)+",
+            bundle: #bundle,
+            comment: "A badge's count above its maximum, such as 99+."
+        )
     }
 
     /// "More than 99": the same for VoiceOver.
@@ -235,6 +244,10 @@ public struct Badge: View {
             .lineLimit(theme.labelLineLimit)
             .foregroundStyle(isMuted ? palette.secondaryText : palette[tone].onFill)
             .padding(.horizontal, theme.spacing.xSmall + theme.spacing.xxSmall)
+            .padding(
+                .vertical,
+                BadgeMetrics.verticalPadding(stacksContent: theme.stacksContent, spacing: theme.spacing)
+            )
             .frame(minWidth: minimumSide, minHeight: minimumSide)
             .background(isMuted ? palette.fill : palette[tone].fill, in: theme.corners.smallControl)
             .viewAccessibility(accessibility)
@@ -254,6 +267,13 @@ enum BadgeMetrics {
     /// scaled by the density onto the 2-point grid, then grown with the text, in whole points.
     static func minimumSide(density: Theme.Density, textScale: CGFloat) -> CGFloat {
         growth.scaled(Spacing.onGrid(minimumSide * density.scale), textScale: textScale)
+    }
+
+    /// The space above and below a badge's words: none on one line, where the badge's least side leaves room, and the
+    /// smallest spacing where they wrap, at accessibility text sizes, so the marks Devanagari, Tamil and Telugu draw
+    /// above and below the line stay on the badge's fill.
+    static func verticalPadding(stacksContent: Bool, spacing: Spacing) -> CGFloat {
+        stacksContent ? spacing.xxSmall : 0
     }
 }
 

@@ -9,9 +9,11 @@ struct RingProgressTests {
     @Test("A determinate ring fills to its value, kept within 0 and 1, and always shows a short arc", arguments: [
         (0.0, RingProgressLook.minimumVisibleShare), (0.4, 0.4), (1.0, 1.0), (1.7, 1.0), (-0.5, 0.02), (.nan, 0.02)
     ])
-    func determinate(fraction: Double, end: Double) {
+    func determinate(fraction: Double, end: Double) throws {
         for motion in Theme.MotionStyle.allCases {
-            let span = RingProgressLook.span(fraction: fraction, at: Self.date, motion: motion)
+            let spans = RingProgressLook.spans(fraction: fraction, at: Self.date, motion: motion)
+            #expect(spans.count == 1)
+            let span = try #require(spans.first)
             #expect(span.lowerBound == 0)
             #expect(abs(span.upperBound - end) < 1e-12)
             #expect(!RingProgressLook.isTurning(fraction: fraction, motion: motion))
@@ -19,8 +21,10 @@ struct RingProgressTests {
     }
 
     @Test("An indeterminate ring is a quarter arc that turns once a second")
-    func indeterminate() {
-        let span = RingProgressLook.span(fraction: nil, at: Self.date, motion: .standard)
+    func indeterminate() throws {
+        let spans = RingProgressLook.spans(fraction: nil, at: Self.date, motion: .standard)
+        #expect(spans.count == 1)
+        let span = try #require(spans.first)
         #expect(abs(span.lowerBound - 0.25) < 1e-9)
         #expect(abs(span.upperBound - span.lowerBound - RingProgressLook.indeterminateShare) < 1e-12)
         let later = Self.date.addingTimeInterval(RingProgressLook.turnDuration / 2)
@@ -30,13 +34,17 @@ struct RingProgressTests {
         #expect(RingProgressLook.turn(at: Date(timeIntervalSinceReferenceDate: -0.25)) >= 0)
     }
 
-    @Test("Where motion is reduced, an indeterminate arc stays still at the top", arguments: [
+    @Test("Where motion is reduced, an indeterminate ring stands still", arguments: [
         Theme.MotionStyle.calm, .standard, .expressive
     ])
     func reducedMotion(motion: Theme.MotionStyle) {
         #expect(RingProgressLook.isTurning(fraction: nil, motion: motion))
         #expect(!RingProgressLook.isTurning(fraction: nil, motion: .reduced))
-        #expect(RingProgressLook.span(fraction: nil, at: Self.date, motion: .reduced) == 0...0.25)
+        let later = Self.date.addingTimeInterval(RingProgressLook.turnDuration / 3)
+        #expect(
+            RingProgressLook.spans(fraction: nil, at: Self.date, motion: .reduced)
+                == RingProgressLook.spans(fraction: nil, at: later, motion: .reduced)
+        )
         // Reduce Motion reaches the ring through the resolved theme.
         var theme = Theme.glass
         theme.motion = motion
@@ -116,6 +124,23 @@ struct RingProgressTests {
                     }
                 }
             }
+        }
+    }
+
+    /// A still quarter arc at the top was what a determinate 25% draws, so with Reduce Motion a task of unknown length
+    /// read as a quarter done.
+    @Test("A still indeterminate ring is evenly spaced dashes, a picture no value draws", arguments: [
+        0.0, 0.02, 0.125, 0.25, 0.5, 0.0625, 1.0
+    ])
+    func stillRingIsNoValue(fraction: Double) {
+        let still = RingProgressLook.spans(fraction: nil, at: Self.date, motion: .reduced)
+        #expect(still != RingProgressLook.spans(fraction: fraction, at: Self.date, motion: .reduced))
+        #expect(still.count == RingProgressLook.stillDashCount)
+        #expect(still.count > 1, "a value is always one arc")
+        let share = 1 / Double(RingProgressLook.stillDashCount)
+        for (index, dash) in still.enumerated() {
+            #expect(abs(dash.lowerBound - Double(index) * share) < 1e-12)
+            #expect(abs(dash.upperBound - dash.lowerBound - share / 2) < 1e-12, "dashes and gaps are equal")
         }
     }
 }

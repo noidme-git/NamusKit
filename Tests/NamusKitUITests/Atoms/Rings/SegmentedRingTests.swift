@@ -54,8 +54,9 @@ struct SegmentedRingTests {
         }
     }
 
+    /// The ring picked thick and hairline itself, past the theme's edges.
     @Test(
-        "Arcs are as thick as the theme's emphasized edge; seen ones a step thinner with Differentiate Without Color",
+        "Arcs are the theme's emphasized edge; with Differentiate Without Color, the theme's widths for a marked state",
         arguments: Theme.Family.allCases
     )
     func thickness(family: Theme.Family) {
@@ -66,18 +67,34 @@ struct SegmentedRingTests {
         #expect(SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: false)
             == emphasized)
         #expect(SegmentedRingLook.thickness(isSeen: false, borders: borders, differentiatesWithoutColor: true)
-            == emphasized)
-        let seen = SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: true)
-        #expect(seen < emphasized)
-        #expect(seen >= .hairline)
+            == borders.stateWidth(isMarked: true))
+        #expect(SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: true)
+            == borders.stateWidth(isMarked: false))
     }
 
-    @Test("A thin emphasized edge makes seen arcs a hairline, never none")
-    func thinnest() {
+    @Test(
+        "A theme marks a state by width with its emphasized edge, at least thick, against a hairline",
+        arguments: [Theme.BorderWidth.thin, .thick]
+    )
+    func stateWidths(emphasized: Theme.BorderWidth) {
         var borders = Theme.Borders.standard
-        borders.emphasized = .thin
-        #expect(SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: true)
-            == .hairline)
+        borders.emphasized = emphasized
+        #expect(borders.stateWidth(isMarked: true) == max(emphasized, .thick))
+        #expect(borders.stateWidth(isMarked: false) == .hairline)
+    }
+
+    /// A step thinner was half a point to a point at 3x, too slight a cue to tell seen from new without colour.
+    @Test(
+        "With Differentiate Without Color, seen and new arcs differ by at least a point, at every scale and edge",
+        arguments: [1.0, 2.0, 3.0], [Theme.BorderWidth.thin, .thick]
+    )
+    func differByAPoint(displayScale: CGFloat, emphasized: Theme.BorderWidth) {
+        var borders = Theme.Borders.standard
+        borders.emphasized = emphasized
+        let new = SegmentedRingLook.thickness(isSeen: false, borders: borders, differentiatesWithoutColor: true)
+        let seen = SegmentedRingLook.thickness(isSeen: true, borders: borders, differentiatesWithoutColor: true)
+        let difference = new.points(displayScale: displayScale) - seen.points(displayScale: displayScale)
+        #expect(difference >= 1)
     }
 
     @Test("Differentiate Without Color reaches the ring through the resolved theme")
@@ -86,11 +103,18 @@ struct SegmentedRingTests {
         #expect(ResolvedTheme(theme: .glass, settings: settings).settings.differentiatesWithoutColor)
     }
 
-    @Test("VoiceOver skips the ring, and it takes no taps: the element it sits in says what it shows")
+    /// The ring was hidden and took no words, so every app had to say what it showed, or it was said by colour alone.
+    @Test("VoiceOver reads how many items are new, or that all are seen, as the ring's value; it takes no taps")
     func accessibility() {
-        let accessibility = SegmentedRingLook.accessibility
-        #expect(accessibility == .hidden)
-        #expect(accessibility.actions.isEmpty)
-        #expect(!accessibility.isControl)
+        let new = SegmentedRingLook.accessibility(seen: [true, false, false])
+        #expect(new.englishValue == "2 new")
+        #expect(new.element == .ignoringParts)
+        #expect(new.label == .own)
+        #expect(new.actions.isEmpty)
+        #expect(!new.isControl)
+        #expect(SegmentedRingLook.accessibility(seen: [false]).englishValue == "1 new")
+        #expect(SegmentedRingLook.accessibility(seen: [true, true]).englishValue == "All seen")
+        #expect(SegmentedRingLook.accessibility(seen: []) == .hidden)
+        #expect(StringCatalogTests.kitWords.isSuperset(of: ["%lld new", "All seen"]))
     }
 }

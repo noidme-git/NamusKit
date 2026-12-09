@@ -111,15 +111,16 @@ struct VerificationBadgeEvents {
 }
 
 extension VerificationKind {
-    /// The SF Symbol a badge shows: one for each of the kit's kinds, so a row of badges tells them apart, and the
-    /// app's own for a custom kind.
+    /// The SF Symbol a badge shows: one for each of the kit's kinds, so a row of badges tells them apart without
+    /// their words (a purchase is a sealed receipt, a seller a seal), and the app's own for a custom kind.
     var badgeSymbol: String {
         switch self {
         case .identity: "person.badge.shield.checkmark.fill"
         case .photo: "photo.badge.checkmark.fill"
         case .phone: "phone.fill.badge.checkmark"
         case .email: "envelope.badge.shield.half.filled"
-        case .purchase, .seller: "checkmark.seal.fill"
+        case .purchase: "checkmark.seal.text.page.fill"
+        case .seller: "checkmark.seal.fill"
         case .custom(_, _, let systemImage): systemImage
         }
     }

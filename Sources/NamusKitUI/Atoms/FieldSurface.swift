@@ -55,8 +55,8 @@ private struct FieldLayout: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, theme.spacing.medium)
-            .padding(.vertical, theme.spacing.small)
+            .padding(.horizontal, FieldLook.horizontalPadding(theme.spacing))
+            .padding(.vertical, FieldLook.verticalPadding(theme.spacing))
             .frame(minHeight: theme.density.minimumRowHeight)
             .surface(.field, isFocused: isFocused, isInvalid: isInvalid, isInteractive: true)
             .animation(
@@ -96,8 +96,18 @@ private struct FieldSurfaceModifier: ViewModifier {
     }
 }
 
-/// What marks a field's state besides its edge.
+/// A field's padding, and what marks its state besides its edge.
 enum FieldLook {
+    /// The space between a field's input and its leading and trailing edges, at the spacing `spacing`.
+    static func horizontalPadding(_ spacing: Spacing) -> CGFloat {
+        spacing.medium
+    }
+
+    /// The space between a field's input and its top and bottom edges, at the spacing `spacing`.
+    static func verticalPadding(_ spacing: Spacing) -> CGFloat {
+        spacing.small
+    }
+
     /// The symbol after an input while it's invalid and states must show by more than colour
     /// (`differentiatesWithoutColor`): an exclamation mark, as the edge of an invalid field differs from a focused
     /// one's only in colour; nil otherwise. VoiceOver skips it: the app's words near the field say why it's invalid.

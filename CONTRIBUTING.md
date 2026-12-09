@@ -14,6 +14,31 @@ Tests use Swift Testing, with injected clocks and in-memory stores: no network, 
 sits at the same level as the code it drives, under `Tests/<Kit>Tests/`. Add a test that fails before your change and
 passes after it.
 
+## Before a release: the release gate
+
+Before a release is tagged, run the release gate. It isn't part of the everyday `swift test`:
+
+```sh
+Tools/release-gate/run.sh                       # takes swift test's options, such as --scratch-path
+SWIFT="xcrun swift" Tools/release-gate/run.sh   # with Xcode's toolchain
+```
+
+It runs its own tests, then fails while any word in any kit's String Catalog (`Sources/<Kit>/Resources/*.xcstrings`)
+is in a state other than "translated", such as "needs_review", or is missing from a language the catalogue ships.
+The everyday tests accept words awaiting review, so a kit can grow before a speaker has read its words; a release
+can't, since those words are what VoiceOver says. A native speaker reviews each language and marks each word
+"translated" in Xcode's String Catalog editor.
+
+Last, it runs the tests that read the compiled translations with `NAMUSKIT_RELEASE_GATE=1`: each language resolves
+from the built bundle, and each word that holds a count resolves to its form for one and for several in English,
+Hindi, Tamil and Telugu. The everyday suite skips those tests where the build compiled no String Catalogs; under the
+gate they fail there instead. The gate builds with SwiftPM's default build system, which compiles String Catalogs, so
+don't pass it `--build-system native`.
+
+The full accessibility audit (`performAccessibilityAudit` over the component gallery) needs an app host and a UI test
+bundle, which a Swift package can't declare, so it isn't part of the gate; the package's tests prove the same
+properties offscreen instead, as [docs/KITS.md](docs/KITS.md) says under "Accessibility, proven".
+
 ## Build the documentation website
 
 The website, [noidme-git.github.io/NamusKit](https://noidme-git.github.io/NamusKit/), has the DocC documentation of
