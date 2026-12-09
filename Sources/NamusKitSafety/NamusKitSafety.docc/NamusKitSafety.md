@@ -49,8 +49,19 @@ again. The prompts still show, as the system shows them on its own. Plan for it:
 - **Follow the location in the background for an SOS.** Give the SOS's locator a `SystemLocationSource` made with
   `updatesInBackground: true`, and turn on the location background mode, so newer locations follow while the phone is
   locked in a pocket. Without them, they follow only while the app is in front.
+- **Let a change reach the server before the app is suspended.** ``CheckInTimer/checkIn()``,
+  ``CheckInTimer/snooze(for:)`` and the timer's other changes return at once and reach the prompts and the escalation
+  scheduler in the background. ``CheckInActions`` waits for them before its buttons return. An app that checks in
+  from elsewhere in the background, such as an App Intent, awaits ``CheckInTimer/waitForHandOff(timeLimit:)`` before
+  it says it's done; in the foreground, it asks the system for a little time in the background around the same wait.
 - **Keep the store private.** What the SOS and the timer keep holds the people they alert and the person's location:
   give them a `DiskFileStore` with data protection, left out of backups.
+- **Make the services after the first unlock, or call reload.** A protected store can't be read before the device's
+  first unlock after a restart, and the app may be woken then, by a push or a location event. The SOS and the timer
+  then leave what they kept, the prompts and the escalation scheduler as they are, until they can read it: call
+  ``SOS/reload()`` and ``CheckInTimer/reload()`` when protected data becomes available. Until then, the timer turns
+  down a new plan or a snooze with ``SafetyError/storeUnavailable``, and a data wipe's step fails so the wipe runs it
+  again.
 
 ## Getting started
 
