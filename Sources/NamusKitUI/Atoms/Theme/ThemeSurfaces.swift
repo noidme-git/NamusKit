@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Theme {
-    /// What a theme draws for a surface role: Liquid Glass, an opaque surface of the palette, one of the system's
-    /// materials, or nothing at all.
+    /// What a theme draws for a surface role: Liquid Glass, an opaque surface of the palette or in one of its tones,
+    /// one of the system's materials, or nothing at all.
     public enum SurfaceMaterial: Sendable, Hashable {
         /// Liquid Glass. Apple keeps it to the layer that floats over content: bars, floating controls, menus and
         /// controls over media. It turns solid with Reduce Transparency, and clear glass turns regular with Increase
@@ -11,6 +11,11 @@ extension Theme {
         /// An opaque surface of the palette, raised to `elevation`, from 0 (flat) to 4, as the theme's
         /// ``Theme/Elevation`` draws heights.
         case solid(elevation: Int)
+        /// An opaque surface in `tone`, as a surface tinted in a tone draws it: the tone's quiet surface on the content
+        /// layer, its fill on the floating layer, with the tone's own colour for what's on it. It has no height. The
+        /// built-in families draw the outgoing bubble in the accent this way, so the person's own messages read apart
+        /// from the other side's.
+        case tinted(Tone)
         /// One of the system's standard materials: a blur that gives content depth, where Apple keeps Liquid Glass
         /// out. It turns solid with Reduce Transparency.
         case systemMaterial(MaterialThickness)
@@ -67,40 +72,48 @@ extension Theme {
         }
 
         /// Liquid Glass on the floating layer, and solid content, as Apple's guidelines ask: regular glass on bars,
-        /// floating controls and menus, clear glass over media, and opaque cards, fields, chips and sheets.
+        /// floating controls and menus, clear glass over media, and opaque cards, fields, chips, sheets and bubbles,
+        /// the outgoing bubble in the accent.
         public static let glass = Surfaces { role in
             switch role {
             case .bar, .floatingControl, .menu: .glass(.regular)
             case .overlayOnMedia: .glass(.clear)
-            case .background, .card, .field, .chip, .sheet: .solid(elevation: 0)
+            case .outgoingBubble: .tinted(.accent)
+            case .background, .card, .field, .chip, .sheet, .incomingBubble: .solid(elevation: 0)
             }
         }
 
-        /// Opaque surfaces everywhere, with no blur and no height.
-        public static let solid = Surfaces { _ in .solid(elevation: 0) }
+        /// Opaque surfaces everywhere, with no blur and no height, and the outgoing bubble in the accent.
+        public static let solid = Surfaces { role in
+            role == .outgoingBubble ? .tinted(.accent) : .solid(elevation: 0)
+        }
 
-        /// Opaque surfaces raised to a height by role: cards 1, bars 2, floating controls, sheets and controls over
-        /// media 3, menus 4. Pair them with ``Theme/Elevation/raised`` to show the heights.
+        /// Opaque surfaces raised to a height by role: cards and incoming bubbles 1, bars 2, floating controls,
+        /// sheets and controls over media 3, menus 4; the outgoing bubble in the accent. Pair them with
+        /// ``Theme/Elevation/raised`` to show the heights.
         public static let elevated = Surfaces { role in
             switch role {
             case .background, .field, .chip: .solid(elevation: 0)
-            case .card: .solid(elevation: 1)
+            case .card, .incomingBubble: .solid(elevation: 1)
             case .bar: .solid(elevation: 2)
             case .floatingControl, .sheet, .overlayOnMedia: .solid(elevation: 3)
             case .menu: .solid(elevation: 4)
+            case .outgoingBubble: .tinted(.accent)
             }
         }
 
-        /// No fill on cards, fields and chips, whose borders mark their edges; opaque bars, floating controls,
-        /// sheets and menus.
+        /// No fill on cards, fields, chips and bubbles, whose borders mark their edges; opaque bars, floating
+        /// controls, sheets and menus.
         public static let outlined = Surfaces { role in
             switch role {
-            case .card, .field, .chip: .clear
+            case .card, .field, .chip, .outgoingBubble, .incomingBubble: .clear
             case .background, .bar, .floatingControl, .sheet, .menu, .overlayOnMedia: .solid(elevation: 0)
             }
         }
 
-        /// Opaque surfaces everywhere, as Reduce Transparency draws them.
-        public static let highContrast = Surfaces { _ in .solid(elevation: 0) }
+        /// Opaque surfaces everywhere, as Reduce Transparency draws them, and the outgoing bubble in the accent.
+        public static let highContrast = Surfaces { role in
+            role == .outgoingBubble ? .tinted(.accent) : .solid(elevation: 0)
+        }
     }
 }

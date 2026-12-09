@@ -1,9 +1,9 @@
 /// What a surface is for. Views ask the theme for a role's surface, never for a material, so one theme can draw a card
 /// as a solid panel and another as an outline, and every view follows.
 ///
-/// The roles fall into Apple's two layers. Content sits on ``background``, ``card``, ``field`` and ``chip``. The
-/// others float above it, the only layer Liquid Glass belongs on: ``bar``, ``floatingControl``, ``sheet``, ``menu``
-/// and ``overlayOnMedia``.
+/// The roles fall into Apple's two layers. Content sits on ``background``, ``card``, ``field``, ``chip``,
+/// ``outgoingBubble`` and ``incomingBubble``. The others float above it, the only layer Liquid Glass belongs on:
+/// ``bar``, ``floatingControl``, ``sheet``, ``menu`` and ``overlayOnMedia``.
 ///
 /// ```swift
 /// VStack { ... }
@@ -29,13 +29,18 @@ public enum SurfaceRole: Sendable, Hashable, CaseIterable {
     case menu
     /// A control or a label over photos and video.
     case overlayOnMedia
+    /// A bubble holding something the person using the app sent, such as a message: opaque in every built-in family,
+    /// in the accent's quiet colour where the family fills it, so a run of them reads apart from the other side's.
+    case outgoingBubble
+    /// A bubble holding something another person sent: opaque in every built-in family, as a card is.
+    case incomingBubble
 
     /// Whether the role floats over content, in Apple's functional layer, rather than being part of it. A floating
     /// surface coloured in a tone takes the tone's fill, as a prominent action does; a content surface takes the
     /// tone's quiet surface.
     var isFloating: Bool {
         switch self {
-        case .background, .card, .field, .chip: false
+        case .background, .card, .field, .chip, .outgoingBubble, .incomingBubble: false
         case .bar, .floatingControl, .sheet, .menu, .overlayOnMedia: true
         }
     }
@@ -44,7 +49,7 @@ public enum SurfaceRole: Sendable, Hashable, CaseIterable {
     var isInteractive: Bool {
         switch self {
         case .field, .chip, .floatingControl: true
-        case .background, .card, .bar, .sheet, .menu, .overlayOnMedia: false
+        case .background, .card, .bar, .sheet, .menu, .overlayOnMedia, .outgoingBubble, .incomingBubble: false
         }
     }
 }
@@ -60,6 +65,8 @@ struct RoleValues<Value> {
     private var sheet: Value
     private var menu: Value
     private var overlayOnMedia: Value
+    private var outgoingBubble: Value
+    private var incomingBubble: Value
 
     /// Makes the value for each role.
     init(_ make: (SurfaceRole) -> Value) {
@@ -72,6 +79,8 @@ struct RoleValues<Value> {
         sheet = make(.sheet)
         menu = make(.menu)
         overlayOnMedia = make(.overlayOnMedia)
+        outgoingBubble = make(.outgoingBubble)
+        incomingBubble = make(.incomingBubble)
     }
 
     /// The value for `role`.
@@ -87,6 +96,8 @@ struct RoleValues<Value> {
             case .sheet: sheet
             case .menu: menu
             case .overlayOnMedia: overlayOnMedia
+            case .outgoingBubble: outgoingBubble
+            case .incomingBubble: incomingBubble
             }
         }
         set {
@@ -100,6 +111,8 @@ struct RoleValues<Value> {
             case .sheet: sheet = newValue
             case .menu: menu = newValue
             case .overlayOnMedia: overlayOnMedia = newValue
+            case .outgoingBubble: outgoingBubble = newValue
+            case .incomingBubble: incomingBubble = newValue
             }
         }
     }

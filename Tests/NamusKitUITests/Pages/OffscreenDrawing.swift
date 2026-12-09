@@ -14,6 +14,10 @@ import AppKit
 /// `ImageRenderer` came back transparent every time, the hosting view right every time. Neither draws real glass: the
 /// display cache comes out empty wherever there is some, so draw views with Reduce Transparency on, or leave out what
 /// glass alone draws.
+///
+/// The bitmap AppKit makes for a display cache is in Generic RGB, which can't hold sRGB's most saturated colours: pure
+/// red came back as (255, 37, 0) and the solid family's danger red, #CF001D, as #CF1D1D. So the cache is tagged sRGB
+/// before the view is drawn into it, and every colour comes back as the kit drew it.
 @MainActor
 enum OffscreenDrawing {
     /// `view` drawn at its ideal size, or nil when it has no size or can't be drawn.
@@ -22,7 +26,9 @@ enum OffscreenDrawing {
         let host = NSHostingView(rootView: view)
         host.frame = CGRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
-        guard !host.bounds.isEmpty, let cache = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+        guard !host.bounds.isEmpty,
+            let cache = host.bitmapImageRepForCachingDisplay(in: host.bounds)?.retagging(with: .sRGB)
+        else {
             return nil
         }
         host.cacheDisplay(in: host.bounds, to: cache)
@@ -32,9 +38,18 @@ enum OffscreenDrawing {
         return renderer.cgImage
         #endif
     }
+
+    /// Whether text drawn here grows with the text size. iOS draws Dynamic Type; the Mac draws every text size the
+    /// same, so there a test that a view keeps or changes its size with the text proves nothing.
+    static var textGrowsWithTextSize: Bool {
+        func width(_ textSize: DynamicTypeSize) -> Int? {
+            image(of: Text(verbatim: "Aa").font(.body).environment(\.dynamicTypeSize, textSize))?.width
+        }
+        return (width(.accessibility5) ?? 0) > (width(.large) ?? 0)
+    }
 }
 
-/// The pixels of an image in sRGB, eight bits a channel, premultiplied, the top row first.
+/// The pixels of an image in sRGB, eight bits a channel, the top row first.
 struct Pixels {
     let width: Int
     let height: Int
@@ -69,10 +84,46 @@ struct Pixels {
         stride(from: 3, to: bytes.count, by: 4).contains { bytes[$0] > 0 }
     }
 
-    /// The colour and opacity of the pixel in `column` and `row`.
+    /// The colour and opacity of the pixel in `column` and `row`: the colour as drawn, before its opacity is applied
+    /// (exact where it's opaque, and within a step or two of rounding where it's at least half covered).
     func colour(column: Int, row: Int) -> (colour: SRGBColor, alpha: UInt8) {
         let index = (row * width + column) * 4
-        return (SRGBColor(red: bytes[index], green: bytes[index + 1], blue: bytes[index + 2]), bytes[index + 3])
+        let alpha = bytes[index + 3]
+        func unpremultiplied(_ channel: UInt8) -> UInt8 {
+            guard alpha > 0 else { return 0 }
+            return UInt8(min((Int(channel) * 255 + Int(alpha) / 2) / Int(alpha), 255))
+        }
+        let colour = SRGBColor(
+            red: unpremultiplied(bytes[index]),
+            green: unpremultiplied(bytes[index + 1]),
+            blue: unpremultiplied(bytes[index + 2])
+        )
+        return (colour, alpha)
+    }
+
+    /// Whether the pixel in `column` and `row` shows `colour`: it's at least half covered, and in that colour within
+    /// colour management's rounding. Type and thin symbols count by the pixels inside their strokes, which AppKit draws
+    /// at a fraction of a pixel, so few or none of them are wholly covered; the pixels at an edge, where a colour is
+    /// drawn over another, are a mix of the two and show neither.
+    func shows(_ colour: SRGBColor, column: Int, row: Int) -> Bool {
+        let pixel = self.colour(column: column, row: row)
+        return pixel.alpha >= 128 && pixel.colour.isClose(to: colour)
+    }
+
+    /// How many pixels in `columns` show `colour`.
+    func count(of colour: SRGBColor, inColumns columns: Range<Int>) -> Int {
+        (0..<height).reduce(0) { total, row in
+            total + columns.filter { column in shows(colour, column: column, row: row) }.count
+        }
+    }
+
+    /// The middle of the columns with pixels that show `colour`; nil where none does.
+    func centreColumn(of colour: SRGBColor) -> Double? {
+        let columns = (0..<width).filter { column in
+            (0..<height).contains { row in shows(colour, column: column, row: row) }
+        }
+        guard let first = columns.first, let last = columns.last else { return nil }
+        return Double(first + last) / 2
     }
 
     /// The rows, top first, with a pixel that is not fully transparent.
@@ -86,6 +137,26 @@ struct Pixels {
     func isVisible(inside frame: PixelFrame) -> Bool {
         frame.rows.contains { row in
             frame.columns.contains { column in colour(column: column, row: row).alpha > 0 }
+        }
+    }
+
+    /// How much is drawn inside `frame`: the sum of its pixels' opacity, so a heavier or larger mark has more.
+    func ink(inside frame: PixelFrame) -> Int {
+        frame.rows.reduce(0) { sum, row in
+            frame.columns.reduce(sum) { sum, column in sum + Int(colour(column: column, row: row).alpha) }
+        }
+    }
+
+    /// How much is drawn in the whole image: the sum of its pixels' opacity.
+    var ink: Int {
+        ink(inside: PixelFrame(left: 0, top: 0, width: width, height: height))
+    }
+
+    /// The columns, left first, with a pixel in `row` that is drawn in a colour close to `colour`.
+    func columns(in row: Int, drawnIn colour: SRGBColor, tolerance: Int = 8) -> [Int] {
+        (0..<width).filter { column in
+            let pixel = self.colour(column: column, row: row)
+            return pixel.alpha == 255 && pixel.colour.isClose(to: colour, tolerance: tolerance)
         }
     }
 

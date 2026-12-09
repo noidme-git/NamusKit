@@ -55,6 +55,6 @@ struct SelectionMarkToggleTests {
 
     @Test("It writes under its own category, as the kit's other toggles do through their shared events")
     func category() {
-        #expect(LoggingComponent.selectionMarkToggle.category == "ui.selection-mark-toggle")
+        #expect(SelectionMarkToggle.category == "ui.selection-mark-toggle")
     }
 }

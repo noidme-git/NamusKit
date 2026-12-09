@@ -8,7 +8,9 @@ extension View {
     /// accent, and while invalid, danger.
     ///
     /// It replaces the field's own border, so the field takes `.textFieldStyle(.plain)`. Pass the focus from the
-    /// field's `@FocusState`, and say why a field is invalid in words near it: colour alone doesn't tell everyone.
+    /// field's `@FocusState`, and say why a field is invalid in words near it: colour alone doesn't tell everyone, and
+    /// VoiceOver reads the field as the system does. With Differentiate Without Color on, an invalid field also shows
+    /// an exclamation mark at its trailing edge, since its edge differs from a focused one's only in colour.
     ///
     /// ```swift
     /// TextField("Email", text: $email)
@@ -20,24 +22,39 @@ extension View {
     /// under "ui.field", a field that turns invalid, or shows up invalid, at warning, and focus changes and a field
     /// that turns valid again at debug. Never what's typed in it.
     ///
-    /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log. Use it for a
-    /// part of an input, such as one box of a code, whose owner writes the input's state once, not once per part.
+    /// `.surface(.field, isFocused:isInvalid:)` only draws a field's surface, with no padding and no log.
+    ///
+    /// Don't put the field's label or its help inside the surface: lay them out beside or around it, where VoiceOver
+    /// reads them with the field.
+    ///
+    /// - Made of: the kit's field layout: padding, a row's height and the field surface, with its edge's motion; an
+    ///   ``Icon`` after the input while it's invalid, with Differentiate Without Color.
+    /// - Used by: an app's text fields, secure fields and editors.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
         modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
     }
+
+    /// Lays this view out as a field, and draws it as one, writing nothing: padded for the theme's density, at least as
+    /// tall as a row, on the ``SurfaceRole/field`` surface, its edge moving in the theme's quick motion as its focus
+    /// and validity change.
+    ///
+    /// The one owner of a field's layout: `fieldSurface(isFocused:isInvalid:)` uses it for a whole input, and a part of
+    /// an input, such as one box of a code, uses it alone, since its owner writes the input's state once, not once
+    /// per part.
+    func fieldLayout(isFocused: Bool, isInvalid: Bool) -> some View {
+        modifier(FieldLayout(isFocused: isFocused, isInvalid: isInvalid))
+    }
 }
 
-/// A text field's layout around the field surface.
-private struct FieldSurfaceModifier: ViewModifier {
+/// A field's padding, height, surface and edge motion.
+private struct FieldLayout: ViewModifier {
     let isFocused: Bool
     let isInvalid: Bool
 
     @Environment(\.resolvedTheme) private var theme
-    @EnvironmentLog private var log
 
     func body(content: Content) -> some View {
         content
-            .textFieldStyle(.plain)
             .padding(.horizontal, theme.spacing.medium)
             .padding(.vertical, theme.spacing.small)
             .frame(minHeight: theme.density.minimumRowHeight)
@@ -46,6 +63,30 @@ private struct FieldSurfaceModifier: ViewModifier {
                 theme.motion.animation(.quick),
                 value: SurfaceEdge(isSelected: false, isFocused: isFocused, isInvalid: isInvalid)
             )
+    }
+}
+
+/// A text field laid out as a field, and what its focus and validity write.
+private struct FieldSurfaceModifier: ViewModifier {
+    let isFocused: Bool
+    let isInvalid: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    func body(content: Content) -> some View {
+        let symbol = FieldLook.symbol(
+            isInvalid: isInvalid,
+            differentiatesWithoutColor: theme.differentiatesWithoutColor
+        )
+        HStack(spacing: theme.spacing.small) {
+            content
+                .textFieldStyle(.plain)
+            if let symbol {
+                Icon(systemImage: symbol, coloring: .danger)
+            }
+        }
+        .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
             .onChange(of: isFocused) { _, isFocused in
                 FieldEvents(log: log).focusChanged(isFocused: isFocused)
             }
@@ -55,14 +96,27 @@ private struct FieldSurfaceModifier: ViewModifier {
     }
 }
 
+/// What marks a field's state besides its edge.
+enum FieldLook {
+    /// The symbol after an input while it's invalid and states must show by more than colour
+    /// (`differentiatesWithoutColor`): an exclamation mark, as the edge of an invalid field differs from a focused
+    /// one's only in colour; nil otherwise. VoiceOver skips it: the app's words near the field say why it's invalid.
+    static func symbol(isInvalid: Bool, differentiatesWithoutColor: Bool) -> String? {
+        isInvalid && differentiatesWithoutColor ? "exclamationmark.circle.fill" : nil
+    }
+}
+
 /// What a field writes to the log, under "ui.field": its focus and validity, as `fieldSurface(isFocused:isInvalid:)`
 /// sees them change.
 struct FieldEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.field"
+
     /// Events written to `log`, under the field's category.
     init(log: Log) {
-        self.log = log.component(.field)
+        self.log = log.component(Self.category)
     }
 
     /// The field gained or lost focus.

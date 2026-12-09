@@ -11,3 +11,16 @@ struct GaugeTests {
         #expect(GaugeLook.fraction(value) == expected)
     }
 }
+
+@MainActor
+struct GaugeAccessibilityTests {
+    @Test("VoiceOver reads a gauge as one element: its label, then its value as a whole percentage")
+    func reading() {
+        let accessibility = GaugeLook.accessibility(value: 0.674)
+        #expect(accessibility.element == .ignoringParts)
+        #expect(accessibility.label == .configuration)
+        #expect(accessibility.englishValue == "67%")
+        #expect(GaugeLook.accessibility(value: 0.996).englishValue == "99%")
+        #expect(!accessibility.isControl)
+    }
+}

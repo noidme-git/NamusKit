@@ -12,15 +12,19 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case text(TextSample)
     /// A sample of a mark, a placeholder or the card surface button.
     case mark(MarkSample)
-    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts,
-    /// swatches, the symbol toggle, the gauges, the code box, the rings and the checkbox toggle.
+    /// A sample of a control, a layout or an overlay: the scrim, concealed content, the flow, the slider's parts
+    /// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings and the checkbox
+    /// toggle.
     case control(ControlSample)
+    /// A sample of the shapes, marks and text a conversation shows.
+    case conversation(ConversationSample)
     /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
     case gesture(GestureSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
-            + ControlSample.allCases.map(Self.control) + GestureSample.allCases.map(Self.gesture)
+            + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
+            + GestureSample.allCases.map(Self.gesture)
     }
 
     var id: Self {
@@ -34,6 +38,7 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .text(let sample): sample.rawValue
         case .mark(let sample): sample.rawValue
         case .control(let sample): sample.rawValue
+        case .conversation(let sample): sample.rawValue
         case .gesture(let sample): sample.rawValue
         }
     }
@@ -51,6 +56,8 @@ enum BaseSample: String, CaseIterable {
     case badgeDiscount
     case chip
     case chipSelected
+    case chipWithTone
+    case chipWithCount
     case chipToggle
     case primaryButton
     case destructivePrimaryButton
@@ -96,6 +103,7 @@ struct ComponentSampleView: View {
         case .text(let sample): TextSampleView(sample: sample)
         case .mark(let sample): MarkSampleView(sample: sample)
         case .control(let sample): ControlSampleView(sample: sample)
+        case .conversation(let sample): ConversationSampleView(sample: sample)
         case .gesture(let sample): GestureSampleView(sample: sample)
         }
     }
@@ -111,6 +119,8 @@ struct BaseSampleView: View {
     private static let name = "Ada Lovelace"
     private static let team = "Design team"
     private static let design = "Design"
+    private static let hiking = "Hiking"
+    private static let reaction = "👍"
     private static let unread = "Unread"
     private static let new = "New"
     private static let share = "Share"
@@ -140,6 +150,12 @@ struct BaseSampleView: View {
             Chip(Self.design, systemImage: "paintbrush")
         case .chipSelected:
             Chip(Self.design, isSelected: true)
+        case .chipWithTone:
+            Chip(Self.hiking, systemImage: "person.2", tone: .accent)
+        case .chipWithCount:
+            Chip(Text(verbatim: Self.reaction), tone: .accent) {
+                CountText(12)
+            }
         case .chipToggle:
             Toggle(isOn: .constant(true)) { Text(verbatim: Self.unread) }
                 .toggleStyle(.chip)
@@ -238,7 +254,13 @@ struct BaseSampleView: View {
                 .padding(theme.spacing.medium)
                 .surface(.floatingControl, in: Circle(), isSelected: true, isInteractive: true)
         case .textStyle:
-            Text(verbatim: "Title").textStyle(.title)
+            // Font only: the surface over the picture colours the words.
+            MediaBackdrop {
+                Text(verbatim: "Title")
+                    .textStyle(.title)
+                    .padding(theme.spacing.small)
+                    .surface(.overlayOnMedia)
+            }
         case .motion:
             Text(verbatim: "Moves")
                 .motion(.emphasized, value: 1)
@@ -289,8 +311,7 @@ struct ComponentGallery: View {
                 ForEach(ComponentSample.allCases) { sample in
                     VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
                         Text(verbatim: sample.name)
-                            .textStyle(.caption)
-                            .foregroundStyle(theme.palette.secondaryText)
+                            .textRole(.caption)
                         ComponentSampleView(sample: sample)
                     }
                 }
@@ -312,9 +333,12 @@ struct GallerySummary: Equatable {
 struct GalleryEvents: ShowingEvents {
     private let log: Log
 
+    /// The category its entries carry.
+    static let category = "ui.gallery"
+
     /// Events written to `log`, under the gallery's category.
     init(log: Log) {
-        self.log = log.component(.gallery)
+        self.log = log.component(Self.category)
     }
 
     /// The gallery appeared, showing `summary`'s samples.

@@ -10,7 +10,7 @@ import SwiftUI
 /// So each status shows by its shape or its mark as well as its colour. Without a number, an upcoming marker is an
 /// empty ring and a current one has a dot in it, as a timeline's nodes do. Its shape is a circle where the theme's
 /// controls are capsules, and a square with the theme's small corners where they aren't; its ring is the theme's
-/// emphasized edge, as wide as ``StepConnector``'s line. It grows with Dynamic Type.
+/// emphasized edge, as wide as ``StepConnector``'s line. It grows with Dynamic Type, up to twice its size.
 ///
 /// ```swift
 /// HStack {
@@ -22,6 +22,12 @@ import SwiftUI
 ///
 /// VoiceOver skips it: the view that lays the steps out reads each, such as "Step 2 of 4, Address, current". It
 /// writes nothing to the log; that view writes the change of step.
+///
+/// Don't use it for a count: that's a ``Badge``.
+///
+/// - Made of: a shape in the theme's small-control corners, filled or ringed in the palette's colours, with a number or
+///   an ``Icon`` in the colour that reads on it.
+/// - Used by: an app's step bars and timelines, with ``StepConnector``.
 public struct StepMarker: View {
     private let status: ProgressStep.Status
     private let number: Int?
@@ -39,16 +45,17 @@ public struct StepMarker: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo: .caption) private var diameter: CGFloat = 24
+    @ScaledMetric(relativeTo: .caption) private var textScale: CGFloat = 100
 
     /// The marker.
     public var body: some View {
+        let diameter = StepMarkerMetrics.diameter(textScale: textScale / 100)
         let look = StepMarkerLook(status: status, number: number, in: theme.palette)
         let shape = theme.corners.smallControl
         StepMarkerContent(mark: look.mark)
             .font(theme.typography.font(.caption).weight(.semibold).monospacedDigit())
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(StepMarkerMetrics.minimumNumberScale)
             .foregroundStyle(look.content)
             .frame(width: diameter, height: diameter)
             .background(look.fill ?? .clear, in: shape)
@@ -58,12 +65,40 @@ public struct StepMarker: View {
                     lineWidth: theme.borders.emphasized.points(displayScale: displayScale)
                 )
             )
-            .accessibilityHidden(true)
+            .viewAccessibility(Self.accessibility)
+    }
+
+    /// What VoiceOver hears of it: nothing, since the view that lays the steps out reads each.
+    nonisolated static let accessibility = ViewAccessibility.hidden
+}
+
+/// A step marker's size.
+enum StepMarkerMetrics {
+    /// The diameter at the default text size: room for a two-digit number in the caption style.
+    static let diameter: CGFloat = 24
+    /// How far a marker grows with Dynamic Type: with the text, up to twice its size, as indicator dots do.
+    static let growth = DynamicTypeGrowth.twice
+    /// How far a number shrinks to fit the marker before it's cut: to half its size, room for three digits.
+    static let minimumNumberScale: CGFloat = 0.5
+
+    /// The diameter while text is drawn at `textScale` times its default size, in whole points.
+    static func diameter(textScale: CGFloat) -> CGFloat {
+        growth.scaled(diameter, textScale: textScale)
     }
 }
 
 /// What a step marker shows inside its shape.
 enum StepMarkerMark: Hashable {
+    /// The SF Symbol of a mark that's a symbol: a dot, a checkmark or an exclamation mark; nil for a number or nothing.
+    var systemImage: String? {
+        switch self {
+        case .dot: "circle.fill"
+        case .checkmark: "checkmark"
+        case .exclamationMark: "exclamationmark"
+        case .number, .none: nil
+        }
+    }
+
     /// The step's number: an upcoming or current step with one.
     case number(Int)
     /// A dot: the current step without a number.
@@ -121,18 +156,11 @@ private struct StepMarkerContent: View {
     let mark: StepMarkerMark
 
     var body: some View {
-        switch mark {
-        case .number(let number):
+        if case .number(let number) = mark {
             Text(number, format: .number)
-        case .dot:
-            Image(systemName: "circle.fill")
-                .imageScale(.small)
-        case .checkmark:
-            Image(systemName: "checkmark")
-        case .exclamationMark:
-            Image(systemName: "exclamationmark")
-        case .none:
-            EmptyView()
+        } else if let symbol = mark.systemImage {
+            Icon(systemImage: symbol, coloring: .inherited)
+                .imageScale(mark == .dot ? .small : .medium)
         }
     }
 }

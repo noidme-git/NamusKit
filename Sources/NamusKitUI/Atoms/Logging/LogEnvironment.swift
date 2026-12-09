@@ -15,9 +15,15 @@ extension View {
     /// }
     /// ```
     ///
-    /// Each view writes on a copy of `log` under a category of its own, such as "ui.banner", at the levels `Log`
+    /// Each view writes on a copy of `log` under a category of its own, such as "ui.chip", at the levels `Log`
     /// describes, and never writes the words, symbols or other text the app gave it. Apply the modifier again where a
     /// part of the app writes to another log, such as one with a lower minimum level. See <doc:Logging>.
+    ///
+    /// It draws nothing, so VoiceOver reads nothing of it. Don't give the kit's views a `LogSink` of the app's own or
+    /// log from a view's `body`: the `Log` given here is what redacts identifiers and skips levels below its minimum.
+    ///
+    /// - Made of: an environment value holding the log behind one reference.
+    /// - Used by: every kit view that writes to the log.
     public func log(_ log: Log) -> some View {
         modifier(LogModifier(log: log))
     }
@@ -72,7 +78,7 @@ extension EnvironmentValues {
 /// ```swift
 /// @EnvironmentLog private var log
 ///
-/// Button { BannerEvents(log: log).closed() } label: { … }
+/// Button { IconButtonEvents(log: log).tapped(style: style, role: role) } label: { … }
 /// ```
 @propertyWrapper
 struct EnvironmentLog: DynamicProperty {
@@ -92,50 +98,16 @@ struct EnvironmentLog: DynamicProperty {
     }
 }
 
-/// The kit's views and modifiers that write to the log, each under a category of its own.
-///
-/// Every case has its events next to the code that writes them, such as ``BannerEvents``, and the log-coverage tests
-/// draw each one under a log and change it, so a view that stops writing an event fails them. Views that only draw
-/// what they're given write nothing; the tests list them with the reason.
-enum LoggingComponent: String, CaseIterable, Sendable {
-    /// `.theme(_:)`: a theme installed or changed.
-    case theme
-    /// ``ChipToggleStyle``: a chip turned on or off.
-    case chip
-    /// ``IconButton``: a tap.
-    case iconButton = "icon-button"
-    /// `.fieldSurface(isFocused:isInvalid:)`: focus and validity.
-    case field
-    /// ``Banner``: shown, changed, closed.
-    case banner
-    /// ``EmptyState``: shown and changed.
-    case emptyState = "empty-state"
-    /// The component gallery page: shown.
-    case gallery
-    /// ``CountdownText``: its phase as it appears, and each change of phase.
-    case countdown
-    /// ``VerificationBadge``: a tap to explain what was checked.
-    case verificationBadge = "verification-badge"
-    /// `concealed(_:label:)`: content hidden and shown.
-    case concealed
-    /// ``SymbolToggleStyle``: a symbol turned on or off.
-    case symbolToggle = "symbol-toggle"
-    /// ``Swatch``: a pattern's image loaded, failed, or with no loader to load it.
-    case swatch
-    /// ``SelectionMarkToggleStyle``: a checkbox turned on or off.
-    case selectionMarkToggle = "selection-mark-toggle"
-
-    /// The category its entries carry: "ui." and its name, such as "ui.icon-button".
-    var category: String {
-        "ui.\(rawValue)"
-    }
-}
-
 extension Log {
-    /// A copy that writes under `component`'s category.
-    func component(_ component: LoggingComponent) -> Log {
+    /// A copy that writes under `category`: a component's own, "ui." and its name in lower case, its words joined by
+    /// hyphens, such as "ui.icon-button".
+    ///
+    /// Each component's events declare their category beside the component, as `static let category`, so this file
+    /// names no component, and a new one adds no line here. The log-coverage tests collect the categories, draw each
+    /// component under a log, and fail a component that stops writing an event.
+    func component(_ category: String) -> Log {
         var log = self
-        log.category = component.category
+        log.category = category
         return log
     }
 }

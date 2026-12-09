@@ -79,7 +79,7 @@ private struct RingProgress: View {
         let side = RingMetrics.side(controlSize, density: theme.density, textScale: textScale / 100)
         let fraction = configuration.fractionCompleted
         let motion = theme.motion
-        let color = SliderTrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)
+        let color = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)
         let schedule = AnimationTimelineSchedule(
             minimumInterval: Theme.MotionStyle.frameInterval,
             paused: !RingProgressLook.isTurning(fraction: fraction, motion: motion)
@@ -138,7 +138,7 @@ enum RingProgressLook {
     /// ``turnDuration``, still at the top where motion is reduced.
     static func span(fraction: Double?, at date: Date, motion: Theme.MotionStyle) -> ClosedRange<Double> {
         if let fraction {
-            return 0...max(SliderTrackLook.share(fraction), minimumVisibleShare)
+            return 0...max(TrackLook.share(fraction), minimumVisibleShare)
         }
         let start = isTurning(fraction: nil, motion: motion) ? turn(at: date) : 0
         return start...(start + indeterminateShare)

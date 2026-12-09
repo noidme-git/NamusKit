@@ -22,9 +22,9 @@ struct LogCoverageTests {
 
     @Test(
         "Each event is written at its level, under its component's category, with no text the app gave",
-        arguments: LoggingComponent.allCases
+        arguments: LoggedComponent.allCases
     )
-    func eachEvent(component: LoggingComponent) {
+    func eachEvent(component: LoggedComponent) {
         let sink = InMemoryLogSink()
         let expected = Self.drive(component, into: Log(category: "app", sink: sink, minimumLevel: .debug))
         // The gallery draws every other component too, so only its own entries are compared.
@@ -38,7 +38,7 @@ struct LogCoverageTests {
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
     func everySampleIsAccountedFor() {
         let duties = ComponentSample.allCases.map(Self.duty)
-        var writers = Set<LoggingComponent>()
+        var writers = Set<LoggedComponent>()
         var silent = Set<SilentComponent>()
         for duty in duties {
             switch duty {
@@ -48,7 +48,7 @@ struct LogCoverageTests {
         }
         // The theme wraps every sample and the gallery is the page itself: neither is a sample of its own.
         writers.formUnion([.theme, .gallery])
-        #expect(writers == Set(LoggingComponent.allCases))
+        #expect(writers == Set(LoggedComponent.allCases))
         #expect(silent == Set(SilentComponent.allCases))
         for component in SilentComponent.allCases {
             #expect(!component.reason.isEmpty, "\(component)")
@@ -79,7 +79,7 @@ struct LogCoverageTests {
     // swiftlint:disable cyclomatic_complexity
     /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
     /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    static func drive(_ component: LoggingComponent, into log: Log) -> [Written] {
+    static func drive(_ component: LoggedComponent, into log: Log) -> [Written] {
         switch component {
         case .theme: driveTheme(log)
         case .chip: driveChip(log)
@@ -92,7 +92,7 @@ struct LogCoverageTests {
         case .verificationBadge: driveVerificationBadge(log)
         case .concealed: driveConcealed(log)
         case .symbolToggle: driveSymbolToggle(log)
-        case .swatch: driveSwatch(log)
+        case .qrCode: driveQRCode(log)
         case .selectionMarkToggle: driveSelectionMarkToggle(log)
         }
     }
@@ -119,7 +119,7 @@ struct LogCoverageTests {
         let stage = Stage(chip(isOn: false))
         stage.show(chip(isOn: true))
         stage.show(chip(isOn: false))
-        ToggleEvents(log: log, component: .chip).toggle(.constant(false))
+        ToggleEvents(log: log, category: ChipToggle.category).toggle(.constant(false))
         return [
             Written(.debug, "changed isOn=true"),
             Written(.debug, "changed isOn=false"),
@@ -213,186 +213,5 @@ struct LogCoverageTests {
             Written(.notice, "appeared samples=\(ComponentSample.allCases.count)"),
             Written(.notice, "disappeared")
         ]
-    }
-}
-
-extension LogCoverageTests {
-    // MARK: - What each sample writes
-
-    /// Whether a sample's component writes to the log.
-    enum Duty {
-        /// It writes as this component.
-        case writes(LoggingComponent)
-        /// It writes nothing, for the component's reason.
-        case silent(SilentComponent)
-    }
-
-    /// The components that write nothing, and why.
-    enum SilentComponent: String, CaseIterable {
-        case avatar
-        case badge
-        case chip
-        case buttonStyles
-        case listRow
-        case surface
-        case textStyle
-        case motion
-        case haptic
-        case textRole
-        case icon
-        case separator
-        case priceText
-        case originalPriceText
-        case countText
-        case timestampText
-        case stockStatusText
-        case matchHighlightText
-        case ratingSymbol
-        case indicatorDot
-        case selectionMark
-        case stepMarker
-        case stepConnector
-        case swipeStamp
-        case imagePlaceholder
-        case skeleton
-        case cardSurfaceButtonStyle
-        case legibilityScrim
-        case flowStack
-        case sliderThumb
-        case sliderTrack
-        case capacityGauge
-        case ringGauge
-        case digitBox
-        case segmentedRing, ringProgress, gestureModifiers
-
-        /// Why it writes nothing.
-        var reason: String {
-            switch self {
-            case .avatar:
-                "Avatar only draws the picture and name it's given; nothing in it can be tapped or changes by itself."
-            case .badge:
-                "Badge only draws the count or label it's given; the app writes the change that sets it."
-            case .chip:
-                "Chip only draws its title; a chip people toggle is ChipToggleStyle, which writes under ui.chip."
-            case .buttonStyles:
-                "PrimaryButtonStyle, SecondaryButtonStyle and FloatingButtonStyle only draw a button; the action the "
-                    + "app or the owning component gives the button writes the tap."
-            case .listRow:
-                "ListRow is one element with no control of its own; the control around it writes."
-            case .surface:
-                "surface(_:) only draws a role's material; the theme that decides it writes when it's installed."
-            case .textStyle:
-                "textStyle(_:) only sets a font from the theme."
-            case .motion:
-                "motion(_:value:) and motionTransition(_:) only time changes the view's owner makes and writes."
-            case .haptic:
-                "haptic(_:trigger:) answers a change the control that owns it writes; whether haptics play is the "
-                    + "theme's, written when it's installed."
-            case .textRole:
-                "textRole(_:) only sets a font and a colour from the theme."
-            case .icon:
-                "Icon only draws the symbol it's given; nothing in it can be tapped or changes by itself."
-            case .separator:
-                "Separator only draws a line."
-            case .priceText:
-                "PriceText only formats the price it's given; an amount is never logged, and the app writes the change."
-            case .originalPriceText:
-                "OriginalPriceText only formats the price it's given; an amount is never logged."
-            case .countText:
-                "CountText only formats the count it's given; the app writes the change that sets it."
-            case .timestampText:
-                "TimestampText only formats the date it's given; its minutely update is a tick, not an event."
-            case .stockStatusText:
-                "StockStatusText only words the status it's given; the app writes the change that sets it."
-            case .matchHighlightText:
-                "MatchHighlightText only draws a suggestion; it never logs the suggestion or what was typed."
-            case .ratingSymbol:
-                "RatingSymbol only draws the share it's given; the rating view around it writes what people rate."
-            case .indicatorDot:
-                "IndicatorDot only draws whether it's active; the view it marks, such as a page indicator, writes the "
-                    + "change."
-            case .selectionMark:
-                "SelectionMark only draws whether its choice is selected; the row people tap writes the choice."
-            case .stepMarker:
-                "StepMarker only draws its step's status; the view that lays the steps out writes the change of step."
-            case .stepConnector:
-                "StepConnector only draws the line to a step; the markers and their view carry the steps."
-            case .swipeStamp:
-                "SwipeStamp only follows the drag progress it's given; the card that owns the drag writes the swipe."
-            case .imagePlaceholder:
-                "ImagePlaceholder only draws why there's no image; the view that loads the image writes its loads "
-                    + "and failures."
-            case .skeleton:
-                "SkeletonBlock and skeleton(_:) only draw placeholders; the view that loads the content writes its "
-                    + "loads."
-            case .cardSurfaceButtonStyle:
-                "CardSurfaceButtonStyle only draws a card that's a button; the card's action writes what it does."
-            case .legibilityScrim:
-                "legibilityScrim(edge:) only draws a gradient behind words; nothing in it changes or can be tapped."
-            case .flowStack:
-                "FlowStack only lays out the views it's given; they write what happens to them."
-            case .sliderThumb:
-                "SliderThumb only draws the knob; the slider that handles the drag writes what people do."
-            case .sliderTrack:
-                "SliderTrack only draws the share it's given; the slider or gauge around it writes the change."
-            case .capacityGauge:
-                "CapacityGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
-            case .ringGauge:
-                "RingGaugeStyle only draws the gauge's value; the view that sets the value writes the change."
-            case .digitBox:
-                "DigitBox only draws one character of a code; the code field writes its state once, never the code."
-            case .segmentedRing: "SegmentedRing only draws which items were seen; the app writes what's opened."
-            case .ringProgress: "RingProgressViewStyle only draws a task's progress; the task's owner writes it."
-            case .gestureModifiers: "The gesture modifiers run or change only what the app gives; the app writes it."
-            }
-        }
-    }
-
-    /// What `sample` writes, through which component: a switch over every sample of every group, so none can be
-    /// added without saying what it writes.
-    static func duty(of sample: ComponentSample) -> Duty {
-        switch sample {
-        case .base(let sample): baseDuty(of: sample)
-        case .text(let sample): textDuty(of: sample)
-        case .mark(let sample): markDuty(of: sample)
-        case .control(let sample): controlDuty(of: sample)
-        case .gesture(let sample): gestureDuty(of: sample)
-        }
-    }
-
-    /// What one of the base components' samples writes, as ``duty(of:)`` asks.
-    static func baseDuty(of sample: BaseSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity
-        switch sample {
-        case .avatar, .avatarSymbol, .avatarWithoutName:
-            .silent(.avatar)
-        case .badgeCount, .badgeOverflow, .badgeLabel, .badgeMuted, .badgeDiscount:
-            .silent(.badge)
-        case .chip, .chipSelected:
-            .silent(.chip)
-        case .chipToggle:
-            .writes(.chip)
-        case .primaryButton, .destructivePrimaryButton, .secondaryButton, .floatingButton, .floatingButtonOverMedia:
-            .silent(.buttonStyles)
-        case .iconButtonBorderless, .iconButtonPrimary, .iconButtonSecondaryDestructive, .iconButtonFloating,
-             .iconButtonFloatingDisabled, .iconButtonOverMedia:
-            .writes(.iconButton)
-        case .listRow, .listRowPlain:
-            .silent(.listRow)
-        case .banner, .bannerPlain:
-            .writes(.banner)
-        case .emptyState:
-            .writes(.emptyState)
-        case .field, .fieldFocused, .fieldInvalid:
-            .writes(.field)
-        case .surfaceBackground, .surfaceCard, .surfaceField, .surfaceChip, .surfaceBar, .surfaceFloatingControl,
-             .surfaceSheet, .surfaceMenu, .surfaceOverlayOnMedia, .surfaceInShape:
-            .silent(.surface)
-        case .textStyle:
-            .silent(.textStyle)
-        case .motion:
-            .silent(.motion)
-        case .haptic:
-            .silent(.haptic)
-        }
     }
 }

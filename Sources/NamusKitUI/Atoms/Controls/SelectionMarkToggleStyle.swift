@@ -54,6 +54,9 @@ extension ToggleStyle where Self == SelectionMarkToggleStyle {
 struct SelectionMarkToggle: View {
     let configuration: ToggleStyleConfiguration
 
+    /// The category its entries carry; a constant, read from anywhere.
+    nonisolated static let category = "ui.selection-mark-toggle"
+
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
@@ -65,7 +68,7 @@ struct SelectionMarkToggle: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: theme.spacing.xSmall))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small))
         Button {
-            ToggleEvents(log: log, component: .selectionMarkToggle).toggle(configuration.$isOn)
+            ToggleEvents(log: log, category: Self.category).toggle(configuration.$isOn)
         } label: {
             layout {
                 SelectionMark(isSelected: isOn, style: .multiple)
@@ -77,11 +80,11 @@ struct SelectionMarkToggle: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(MarkButtonStyle(hitSide: element.hitSide))
+        .buttonStyle(MarkButtonStyle())
         .accessibleElement(element)
         .haptic(.selection, trigger: isOn)
         .onChange(of: isOn) { _, isOn in
-            ToggleEvents(log: log, component: .selectionMarkToggle).changed(isOn: isOn)
+            ToggleEvents(log: log, category: Self.category).changed(isOn: isOn)
         }
     }
 }

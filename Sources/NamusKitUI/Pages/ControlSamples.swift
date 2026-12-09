@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts,
-/// swatches, the symbol toggle, the gauges, the code box, the rings and the checkbox toggle.
+/// The samples of the controls, layout and overlays: the scrim, concealed content, the flow, the slider's parts
+/// and its filled track, swatches, the symbol toggle, the gauges, a code's boxes, the rings and the checkbox toggle.
 enum ControlSample: String, CaseIterable {
     case legibilityScrim
     case concealed
@@ -9,7 +9,7 @@ enum ControlSample: String, CaseIterable {
     case flowStack
     case flowStackCentered
     case sliderThumb
-    case sliderTrack
+    case filledTrack
     case slider
     case swatch
     case swatchDisabled
@@ -18,7 +18,7 @@ enum ControlSample: String, CaseIterable {
     case symbolToggleDisabled
     case capacityGauge
     case ringGauge
-    case digitBox
+    case codeCharacterBox
     case segmentedRing
     case segmentedRingDifferentiated
     case ringProgress
@@ -42,6 +42,11 @@ struct ControlSampleView: View {
     private static let olive = Color(red: 0.42, green: 0.45, blue: 0.2)
     private static let rust = Color(red: 0.6, green: 0.24, blue: 0.12)
     private static let ringSide: CGFloat = 56
+    private static let pattern = LinearGradient(
+        colors: [navy, olive, rust],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+    )
 
     var body: some View {
         switch sample {
@@ -81,15 +86,15 @@ struct ControlSampleView: View {
                 SliderThumb(isDragging: true)
                 SliderThumb().disabled(true)
             }
-        case .sliderTrack:
+        case .filledTrack:
             VStack(spacing: theme.spacing.medium) {
-                SliderTrack(filled: 0...0.4)
-                SliderTrack(filled: 0.2...0.7, tone: .success)
-                SliderTrack(filled: 0...0.6).disabled(true)
+                FilledTrack(filled: 0...0.4)
+                FilledTrack(filled: 0.2...0.7, tone: .success)
+                FilledTrack(filled: 0...0.6).disabled(true)
             }
             .frame(width: Self.rowWidth)
         case .slider:
-            SliderTrack(filled: 0.25...0.75)
+            FilledTrack(filled: 0.25...0.75)
                 .overlay {
                     HStack {
                         SliderThumb()
@@ -101,22 +106,22 @@ struct ControlSampleView: View {
                 .frame(width: Self.rowWidth)
         case .swatch:
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.color(Self.navy), isSelected: true)
-                Swatch(.color(.white))
-                Swatch(.color(Self.olive), isAvailable: false)
-                Swatch(.color(Self.rust))
+                Swatch(Self.navy, isSelected: true)
+                Swatch(.white)
+                Swatch(Self.olive, isAvailable: false)
+                Swatch(Self.rust)
             }
         case .swatchDisabled:
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.color(Self.navy), isSelected: true)
-                Swatch(.color(Self.olive), isAvailable: false)
+                Swatch(Self.navy, isSelected: true)
+                Swatch(Self.olive, isAvailable: false)
             }
             .disabled(true)
         case .swatchPattern:
-            // No loader is given, so the pattern shows the palette's fill.
+            // A gradient stands in for a pattern's image, loaded before the swatch is drawn.
             HStack(spacing: theme.spacing.xSmall) {
-                Swatch(.image(ImageReference(id: "herringbone")), isSelected: true)
-                Swatch(.image(ImageReference(id: "paisley")), isAvailable: false)
+                Swatch(isSelected: true) { Self.pattern }
+                Swatch(isAvailable: false) { Self.pattern }
             }
         case .symbolToggle:
             HStack(spacing: theme.spacing.medium) {
@@ -163,13 +168,13 @@ struct ControlSampleView: View {
                 .gaugeStyle(.ring(tone: .success))
                 .controlSize(.large)
             }
-        case .digitBox:
+        case .codeCharacterBox:
             HStack(spacing: theme.spacing.small) {
-                DigitBox(character: "4")
-                DigitBox(character: "2")
-                DigitBox(character: nil, isFocused: true)
-                DigitBox(character: nil)
-                DigitBox(character: "9", isInvalid: true)
+                CodeCharacterBox(character: "4", alphabet: .digits)
+                CodeCharacterBox(character: "2", alphabet: .digits)
+                CodeCharacterBox(character: nil, alphabet: .digits, isFocused: true)
+                CodeCharacterBox(character: nil, alphabet: .digits)
+                CodeCharacterBox(character: "9", alphabet: .digits, isInvalid: true)
             }
         case .segmentedRing:
             HStack(spacing: theme.spacing.large) {

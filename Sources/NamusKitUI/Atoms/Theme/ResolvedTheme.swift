@@ -67,7 +67,8 @@ extension AccessibilityPreferences {
 ///   thin edge on everything people act on, selection outlined, and clear glass turned regular.
 /// - Reduce Transparency: glass and system materials turn solid.
 /// - Reduce Motion: the ``Theme/MotionStyle/reduced`` motion, and views that come and go fade.
-/// - Differentiate Without Color: selection outlined as well as coloured.
+/// - Differentiate Without Color: selection and highlights outlined as well as coloured, and the states the kit's
+///   views show by colour, such as a countdown ending soon or an invalid field, marked by a symbol too.
 /// - Dynamic Type: a compact density turns regular at accessibility sizes, and layouts stack.
 ///
 /// The theme as the app made it, before any setting, is ``theme``, and `\.theme` in the environment.
@@ -136,9 +137,32 @@ public struct ResolvedTheme: Equatable, Sendable {
         settings.increasesContrast ? .enhancedText : theme.textContrast
     }
 
+    /// An avatar's colours for the person `seed` picks, such as a stable identifier: the circle in their quiet surface
+    /// and the initials in their colour on it, at the theme's text contrast, the same for the same seed everywhere and
+    /// following the appearance they're drawn in.
+    func avatarColors(seed: String) -> (background: Color, foreground: Color) {
+        let colors = theme.avatarColors(hue: PersonColor.hue(for: seed))
+        return (
+            Color(AdaptiveColor(values: AppearanceValues { colors[$0].background })),
+            Color(AdaptiveColor(values: AppearanceValues { colors[$0].foreground }))
+        )
+    }
+
     /// Whether layouts that sit side by side should stack, because text is at an accessibility size.
     public var stacksContent: Bool {
         settings.usesAccessibilityTextSize
+    }
+
+    /// The lines a short label, such as a chip's or a badge's, may take: one, so labels line up, or, at accessibility
+    /// text sizes, as many as its words need, so none is cut short.
+    var labelLineLimit: Int? {
+        stacksContent ? nil : 1
+    }
+
+    /// Whether a state shown by colour should show another way too, because Differentiate Without Color is on. The
+    /// theme's edges answer it themselves (``borders``); a view that marks a state with a symbol asks here.
+    var differentiatesWithoutColor: Bool {
+        settings.differentiatesWithoutColor
     }
 
     /// The material of `role`. With Reduce Transparency a system material turns solid; glass keeps its own path to
