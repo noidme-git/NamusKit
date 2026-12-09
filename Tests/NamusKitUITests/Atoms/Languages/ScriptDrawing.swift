@@ -1,0 +1,166 @@
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+/// Words in the scripts of the languages the kit ships besides English, and the locales that write numbers in their
+/// own digits: what the rendering tests draw the kit's views with.
+///
+/// Devanagari, Tamil and Telugu stack vowel signs above and below the line, further than Latin does, and their words
+/// run longer, so a view that fits English can clip, cut short or overlap them.
+struct ScriptSample: CustomTestStringConvertible, Sendable {
+    /// The language, as its catalogue names it.
+    let language: String
+    /// A person's name, for an avatar's initials.
+    let name: String
+    /// A short label, as a chip or a badge holds.
+    let label: String
+    /// A title several words long, as a row or a banner holds.
+    let title: String
+    /// The locale that writes numbers in the script's own digits.
+    let nativeDigits: Locale
+    /// The script's digit seven, as `nativeDigits` writes 7.
+    let seven: String
+
+    var testDescription: String { language }
+
+    /// Hindi, in Devanagari.
+    static let hindi = ScriptSample(
+        language: "hi",
+        name: "अनुश्री क्षीरसागर",
+        label: "प्रतिक्रियाएँ",
+        title: "आपकी सूचनाएँ और प्रतिक्रियाएँ यहाँ दिखेंगी",
+        nativeDigits: Locale(identifier: "hi_IN@numbers=deva"),
+        seven: "७"
+    )
+
+    /// Tamil.
+    static let tamil = ScriptSample(
+        language: "ta",
+        name: "செல்வி கிருஷ்ணமூர்த்தி",
+        label: "அறிவிப்புகள்",
+        title: "உங்கள் அறிவிப்புகளும் பதில்களும் இங்கே தோன்றும்",
+        nativeDigits: Locale(identifier: "ta_IN@numbers=tamldec"),
+        seven: "௭"
+    )
+
+    /// Telugu.
+    static let telugu = ScriptSample(
+        language: "te",
+        name: "శ్రీనివాస్ వెంకటేశ్వర్లు",
+        label: "ప్రతిస్పందనలు",
+        title: "మీ నోటిఫికేషన్\u{200C}లు మరియు ప్రతిస్పందనలు ఇక్కడ కనిపిస్తాయి",
+        nativeDigits: Locale(identifier: "te_IN@numbers=telu"),
+        seven: "౭"
+    )
+
+    /// The three.
+    static let all = [hindi, tamil, telugu]
+}
+
+/// Draws a view with empty space around it, to find where what it draws falls against its own frame.
+@MainActor
+enum ScriptDrawing {
+    /// The empty space drawn around a view, in points: wider than any overflow the tests look for.
+    static let margin = 24
+    /// The pixels to a point the tests draw at.
+    static let scale = 2
+
+    /// A view drawn in a theme and setting, with its frame in the drawing's pixels.
+    struct Drawn {
+        let pixels: Pixels
+        /// The view's own frame: the drawing less the margin around it.
+        let frame: PixelFrame
+
+        /// The view's frame, a point larger on every side: the most that anti-aliasing and rounding a size to whole
+        /// points reach past it.
+        var frameWithTolerance: PixelFrame {
+            PixelFrame(
+                left: frame.left - ScriptDrawing.scale,
+                top: frame.top - ScriptDrawing.scale,
+                width: frame.width + 2 * ScriptDrawing.scale,
+                height: frame.height + 2 * ScriptDrawing.scale
+            )
+        }
+
+        /// Whether anything is drawn outside the view's frame.
+        var overflows: Bool {
+            pixels.isVisible(outside: frameWithTolerance)
+        }
+    }
+
+    /// `view` in the solid family, light, at `textSize` in `locale`, drawn as Reduce Transparency draws it, `width`
+    /// points wide or at its ideal width, with ``margin`` of empty space around it.
+    static func draw(
+        _ view: some View,
+        textSize: DynamicTypeSize,
+        locale: Locale = Locale(identifier: "en_IN"),
+        width: CGFloat? = nil
+    ) throws -> Drawn {
+        let framed = view
+            .frame(width: width)
+            .padding(CGFloat(margin))
+            .theme(.solid)
+            .environment(\.colorScheme, .light)
+            .environment(\.dynamicTypeSize, textSize)
+            .environment(\.locale, locale)
+            .environment(\._accessibilityReduceTransparency, true)
+        guard let image = OffscreenDrawing.image(of: framed, scale: scale), let pixels = Pixels(image) else {
+            throw DrawingFailed()
+        }
+        let inset = margin * scale
+        let frame = PixelFrame(
+            left: inset,
+            top: inset,
+            width: pixels.width - 2 * inset,
+            height: pixels.height - 2 * inset
+        )
+        return Drawn(pixels: pixels, frame: frame)
+    }
+
+    /// A drawing came out empty or at no size.
+    struct DrawingFailed: Error {}
+
+    /// What a title draws in a view: the pixels where the view drawn with the title (`shown`) differs from the same
+    /// view with the title invisible (`hidden`), laid out alike; and how many of them fall on something else the view
+    /// draws, rather than on its background, the colour most of the view is.
+    static func titlePixels(shown: Drawn, hidden: Drawn) -> (count: Int, overlapping: Int) {
+        let background = commonest(in: hidden)
+        var count = 0
+        var overlapping = 0
+        for row in hidden.frame.rows {
+            for column in hidden.frame.columns {
+                let under = hidden.pixels.colour(column: column, row: row)
+                let drawn = shown.pixels.colour(column: column, row: row)
+                guard !isSame(drawn, under) else { continue }
+                count += 1
+                if !isSame(under, background) {
+                    overlapping += 1
+                }
+            }
+        }
+        return (count, overlapping)
+    }
+
+    /// The colour, with its opacity, that most of `drawn`'s frame is.
+    private static func commonest(in drawn: Drawn) -> (colour: SRGBColor, alpha: UInt8) {
+        var counts: [SRGBColor: [UInt8: Int]] = [:]
+        for row in drawn.frame.rows {
+            for column in drawn.frame.columns {
+                let pixel = drawn.pixels.colour(column: column, row: row)
+                counts[pixel.colour, default: [:]][pixel.alpha, default: 0] += 1
+            }
+        }
+        let flat = counts.flatMap { colour, alphas in alphas.map { (colour: colour, alpha: $0.key, count: $0.value) } }
+        let commonest = flat.max { $0.count < $1.count }
+        return (commonest?.colour ?? SRGBColor(red: 0, green: 0, blue: 0), commonest?.alpha ?? 0)
+    }
+
+    /// Whether two pixels look alike: both clear, or of about the same colour and opacity.
+    private static func isSame(
+        _ one: (colour: SRGBColor, alpha: UInt8),
+        _ other: (colour: SRGBColor, alpha: UInt8)
+    ) -> Bool {
+        if one.alpha == 0 && other.alpha == 0 { return true }
+        return abs(Int(one.alpha) - Int(other.alpha)) <= 8 && one.colour.isClose(to: other.colour, tolerance: 8)
+    }
+}

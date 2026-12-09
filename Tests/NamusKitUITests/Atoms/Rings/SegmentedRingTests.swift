@@ -55,7 +55,7 @@ struct SegmentedRingTests {
     }
 
     @Test(
-        "Arcs are as thick as the theme's emphasized edge; with Differentiate Without Color, new thick and seen a hairline",
+        "Arcs are the theme's emphasized edge; with Differentiate Without Color, new ones thick and seen a hairline",
         arguments: Theme.Family.allCases
     )
     func thickness(family: Theme.Family) {

@@ -6,11 +6,12 @@ import SwiftUI
 /// The name is required, so the button is never silent to VoiceOver, which reads it as a button, and Voice Control
 /// answers to it: it's the first of the names Voice Control lists for the button, which is all it shows. To have it
 /// answer to other words people might say for the symbol too, add them after the name with
-/// `accessibilityInputLabels(_:)`. It's as tall as it's wide: a circle where the theme's controls are capsules, else a square with the
-/// theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density, and grows with
-/// Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. An app changes its sizes, symbol
-/// and shape for every icon button, or for one part of it, with ``IconButtonTokens``. Its styles use the words of
-/// SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those styles do.
+/// `accessibilityInputLabels(_:)`. It's as tall as it's wide: a circle where the theme's controls are capsules, else a
+/// square with the theme's medium corners, as its buttons have. Its size follows `controlSize` and the theme's density,
+/// and grows with Dynamic Type; taps count over at least ``HitArea/minimumSize`` in each direction. An app changes its
+/// sizes, symbol and shape for every icon button, or for one part of it, with ``IconButtonTokens``. Its styles use the
+/// words of SwiftUI's and the kit's button styles, and a destructive role draws any of them in danger, as those styles
+/// do.
 ///
 /// ```swift
 /// IconButton("Share", systemImage: "square.and.arrow.up", style: .floating) { share() }

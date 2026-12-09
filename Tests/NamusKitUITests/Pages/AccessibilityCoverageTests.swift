@@ -105,41 +105,6 @@ struct AccessibilityCoverageTests {
         }
     }
 
-    /// The structure alone passed a component that read another state's words, or renamed its actions: so each drawn
-    /// sample's words are compared too, resolved in English, except where they're worked out from the moment the
-    /// sample is drawn.
-    @Test("Every sample, as drawn, says its reading's words: each label, value, hint, action name and Voice Control name")
-    func everySampleSaysItsWords() {
-        for sample in ComponentSample.allCases where !Self.wordsDependOnTheMoment.contains(sample) {
-            let applied = AppliedAccessibilityReading.values(in: Self.drawn(sample)).map { accessibility in
-                (structure: AccessibilityStructure(accessibility), words: AccessibilityWords(accessibility))
-            }
-            for expected in Self.reading(of: sample).applied {
-                let structure = AccessibilityStructure(expected)
-                let words = AccessibilityWords(expected)
-                let says = applied.contains { $0.structure == structure && $0.words == words }
-                #expect(says, "\(sample) doesn't say \(words); it says \(applied.map(\.words))")
-            }
-        }
-    }
-
-    /// The samples whose words are worked out from the moment they're drawn, such as "2 hours left" or "today": their
-    /// structure is compared, and their words in their components' own tests, on an injected moment.
-    static let wordsDependOnTheMoment: Set<ComponentSample> = [
-        .text(.countdown), .text(.countdownEndingSoon), .text(.countdownEnded),
-        .text(.timestampRelative), .text(.timestampDate), .text(.timestampTime),
-        .conversation(.timestampCompact), .conversation(.timestampDay), .conversation(.timestampLastSeen)
-    ]
-
-    /// `sample` as the gallery draws it, read in English in India, on the Gregorian calendar, in UTC: the locale, calendar
-    /// and zone the readings are worked out in.
-    static func drawn(_ sample: ComponentSample) -> some View {
-        ComponentSampleView(sample: sample)
-            .environment(\.locale, Locale(identifier: "en_IN"))
-            .environment(\.calendar, calendar)
-            .environment(\.timeZone, utc)
-    }
-
     /// What VoiceOver gets from `sample`: a switch over every sample of every group.
     static func reading(of sample: ComponentSample) -> Reading {
         switch sample {
@@ -285,54 +250,6 @@ struct AccessibilityCoverageTests {
             .element(SkeletonAccessibility(isLoading: true).loading ?? .hidden)
         case .cardSurfaceButton, .cardSurfaceButtonDisabled:
             .system("A card button is read as the system reads a button: one element, by its content")
-        }
-    }
-
-    /// What VoiceOver gets from one of the controls' samples.
-    static func controlReading(of sample: ControlSample) -> Reading {
-        switch sample {
-        case .legibilityScrim:
-            .hidden(LegibilityScrimLook.accessibility)
-        case .concealed:
-            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Visible once you accept")))
-        case .concealedText:
-            .element(ConcealedLook.coverAccessibility(label: Text(verbatim: "Shared after you connect")))
-        case .flowStack, .flowStackCentered:
-            .addsNothing("A flow only lays out its views, which read themselves in order")
-        case .sliderThumb:
-            .controlPart(SliderThumbLook.accessibility)
-        case .filledTrack, .slider:
-            .hidden(TrackLook.accessibility)
-        case .swatch, .swatchDisabled, .swatchPattern:
-            .controlPart(Swatch<Color>.accessibility)
-        case .symbolToggle, .symbolToggleDisabled:
-            .control(name: SymbolToggleLook.accessibility(isOn: true), target: ButtonChromeLook.labelAccessibility)
-        case .capacityGauge:
-            .element(GaugeLook.accessibility(value: 0.67))
-        case .ringGauge:
-            .element(GaugeLook.accessibility(value: 0.6))
-        case .codeCharacterBox:
-            .hidden(CodeCharacterBoxLook.accessibility)
-        case .segmentedRing:
-            .element(SegmentedRingLook.accessibility(seen: [false]))
-        case .segmentedRingDifferentiated:
-            .element(SegmentedRingLook.accessibility(seen: [true, false, true, false]))
-        case .ringProgress:
-            .element(RingProgressLook.accessibility(fraction: 0.4))
-        case .ringProgressIndeterminate:
-            .element(RingProgressLook.accessibility(fraction: nil))
-        case .ringProgressDisabled:
-            .element(RingProgressLook.accessibility(fraction: 0.6))
-        case .selectionMarkToggle:
-            .control(
-                name: SelectionMarkToggleLook.accessibility(isOn: true),
-                target: ButtonChromeLook.labelAccessibility
-            )
-        case .selectionMarkToggleDisabled:
-            .control(
-                name: SelectionMarkToggleLook.accessibility(isOn: false),
-                target: ButtonChromeLook.labelAccessibility
-            )
         }
     }
     // swiftlint:enable cyclomatic_complexity

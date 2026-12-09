@@ -2,8 +2,8 @@ import SwiftUI
 import Testing
 @testable import NamusKitUI
 
-/// The delivery mark: its glyph and colour for each status, the read mark's own shape, what VoiceOver reads, that it keeps
-/// its size, and that it reads on both bubbles.
+/// The delivery mark: its glyph and colour for each status, the read mark's own shape, what VoiceOver reads, that it
+/// keeps its size, and that it reads on both bubbles.
 @MainActor
 struct DeliveryMarkTests {
     @Test("Each status has its glyph: a clock, one check, two checks, two checks, a warning")
