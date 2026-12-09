@@ -58,4 +58,41 @@ struct DurationTextTests {
         #expect(Array(Self.updates(length, readsEachSecond: true)) == [Self.now])
         #expect(counting.isCounting && !paused.isCounting && !length.isCounting)
     }
+
+    /// A start ahead of the clock had the system count from the first drawing while VoiceOver read none, so the
+    /// time shown and the time read differed by the clock's skew for the rest of the call.
+    @Test("A time that starts later shows and reads 0:00 until its start, then both count from its start")
+    func startsLater() {
+        let start = Self.now.addingTimeInterval(3)
+        let content = DurationContent.running(since: start, pausedAt: nil)
+        #expect(DurationFormat.shown(content, now: Self.now) == .fixed(.zero))
+        #expect(DurationFormat.shown(content, now: start) == .counting(from: start))
+        for offset in -2...8 {
+            let moment = Self.now.addingTimeInterval(Double(offset) + 0.5)
+            let read = DurationFormat.reading(content, now: moment).label
+            switch DurationFormat.shown(content, now: moment) {
+            case .fixed(let shown):
+                #expect(read == .duration(shown, DurationFormat.spokenStyle), "at \(offset)")
+            case .counting(let from):
+                let counted = Duration.seconds(moment.timeIntervalSince(from).rounded(.down))
+                #expect(read == .duration(counted, DurationFormat.spokenStyle), "at \(offset)")
+            }
+        }
+        // The view updates at the start, so the system counts from there.
+        #expect(Array(Self.updates(content, readsEachSecond: false)) == [Self.now, start])
+        let each = Array(Self.updates(content, readsEachSecond: true).prefix(5))
+        #expect(each == (0...4).map { Self.now.addingTimeInterval(Double($0)) })
+        let between = DurationContent.running(since: Self.now.addingTimeInterval(1.5), pausedAt: nil)
+        let steps = Array(Self.updates(between, readsEachSecond: true).prefix(4))
+        #expect(steps == [0, 1, 1.5, 2].map { Self.now.addingTimeInterval($0) })
+    }
+
+    @Test("A paused time and a length show the fixed length VoiceOver reads; a started time, the system's count")
+    func shownMatchesRead() {
+        let start = Self.now.addingTimeInterval(-272)
+        #expect(DurationFormat.shown(.running(since: start, pausedAt: nil), now: Self.now) == .counting(from: start))
+        let paused = DurationContent.running(since: start, pausedAt: start.addingTimeInterval(90))
+        #expect(DurationFormat.shown(paused, now: Self.now) == .fixed(.seconds(90)))
+        #expect(DurationFormat.shown(.length(.seconds(42)), now: Self.now) == .fixed(.seconds(42)))
+    }
 }

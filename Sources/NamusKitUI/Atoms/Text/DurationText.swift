@@ -4,7 +4,8 @@ import SwiftUI
 ///
 /// The digits are all one width, so a running time doesn't jiggle; the font and colour are the text's around it, so
 /// give it a role with `textRole(_:)`. A running time counts on its own without drawing the view again, and stops at
-/// `pausedAt` when the app pauses it. A length under a second reads "0:00", and one in the future reads as none.
+/// `pausedAt` when the app pauses it. A length under a second reads "0:00", and a time that starts later, as a clock
+/// that's ahead can make it, reads "0:00" until its start, then counts from there.
 ///
 /// ```swift
 /// DurationText(.seconds(42))                          // 0:42, a voice clip's length
@@ -42,7 +43,7 @@ public struct DurationText: View {
     /// The time.
     public var body: some View {
         TimelineView(DurationSchedule(content, readsEachSecond: isVoiceOverRunning)) { context in
-            DurationFormat.text(content, now: context.date)
+            DurationFormat.text(of: DurationFormat.shown(content, now: context.date))
                 .monospacedDigit()
                 .accessibilityReading(DurationFormat.reading(content, now: context.date))
         }
@@ -59,6 +60,12 @@ enum DurationContent: Hashable {
     /// Whether the time counts on its own: running, and not paused.
     var isCounting: Bool {
         if case .running(_, pausedAt: nil) = self { true } else { false }
+    }
+
+    /// When a running time that starts after `now` starts counting; nil for one that's counting already, paused or a
+    /// length.
+    func countingStart(after now: Date) -> Date? {
+        if case .running(let start, pausedAt: nil) = self, start > now { start } else { nil }
     }
 
     /// The length shown at `now`: never less than zero, and whole seconds, rounded down.
@@ -88,19 +95,23 @@ enum DurationFormat {
         return Duration.TimeFormatStyle(pattern: pattern)
     }
 
-    /// What `content` shows at `now`: a length in its style, or a running time the system counts.
-    static func text(_ content: DurationContent, now: Date) -> Text {
-        switch content {
-        case .length:
-            let elapsed = content.elapsed(at: now)
-            return Text(elapsed, format: shownStyle(elapsed))
-        case .running(let start, let pausedAt):
-            return Text(
-                timerInterval: min(start, now)...Date.distantFuture,
-                pauseTime: pausedAt,
-                countsDown: false,
-                showsHours: true
-            )
+    /// What `content` shows at `now`: the system counting from its start once a running time has started, and
+    /// otherwise the fixed length it reads, so what shows and what VoiceOver reads never differ.
+    static func shown(_ content: DurationContent, now: Date) -> DurationShown {
+        if case .running(let start, pausedAt: nil) = content, start <= now {
+            .counting(from: start)
+        } else {
+            .fixed(content.elapsed(at: now))
+        }
+    }
+
+    /// The text of `shown`: a fixed length in its style, or a time the system counts.
+    static func text(of shown: DurationShown) -> Text {
+        switch shown {
+        case .fixed(let elapsed):
+            Text(elapsed, format: shownStyle(elapsed))
+        case .counting(let start):
+            Text(timerInterval: start...Date.distantFuture, countsDown: false, showsHours: true)
         }
     }
 
@@ -113,9 +124,17 @@ enum DurationFormat {
     }
 }
 
-/// When a duration's view updates: once for a length or a paused time, whose text never changes; and for a counting
-/// time, whose digits the system counts, each second while VoiceOver runs, so the words it reads on focus are
-/// current.
+/// What a duration's view shows at a moment: a fixed length, or a time the system counts from its start.
+enum DurationShown: Hashable {
+    /// A length that doesn't change while it shows: a clip's, a paused time's, or "0:00" before a time starts.
+    case fixed(Duration)
+    /// The time since a start, counted by the system.
+    case counting(from: Date)
+}
+
+/// When a duration's view updates: once for a length or a paused time, whose text never changes; once more when a
+/// time set to start later starts, so it counts from its start; and for a counting time, whose digits the system
+/// counts, each second while VoiceOver runs, so the words it reads on focus are current.
 struct DurationSchedule: TimelineSchedule {
     /// What the view shows.
     let content: DurationContent
@@ -130,17 +149,30 @@ struct DurationSchedule: TimelineSchedule {
 
     /// The dates from `startDate`.
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        Entries(upcoming: startDate, step: content.isCounting && readsEachSecond ? 1 : nil)
+        Entries(
+            upcoming: startDate,
+            step: content.isCounting && readsEachSecond ? 1 : nil,
+            countingStart: content.countingStart(after: startDate)
+        )
     }
 
-    /// A start, then a date each `step` seconds after it while there's a step.
+    /// A start, then a date each `step` seconds after it while there's a step, with the moment a time starts
+    /// counting in its place among them.
     struct Entries: Sequence, IteratorProtocol {
-        /// The date the next call returns.
+        /// The next date of the steps.
         var upcoming: Date?
         /// The seconds between updates; nil for none after the start.
         let step: TimeInterval?
+        /// When a time set to start later starts counting; nil once it's returned, or when there's none.
+        var countingStart: Date?
 
         mutating func next() -> Date? {
+            if let start = countingStart, upcoming.map({ start <= $0 }) ?? true {
+                countingStart = nil
+                if start != upcoming {
+                    return start
+                }
+            }
             guard let date = upcoming else { return nil }
             upcoming = step.map { date.addingTimeInterval($0) }
             return date
