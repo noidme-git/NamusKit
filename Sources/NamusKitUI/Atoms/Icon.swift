@@ -6,9 +6,9 @@ import SwiftUI
 /// what it means. Give it a name when the symbol stands alone and means something, and VoiceOver reads the name.
 ///
 /// ```swift
-/// Icon(systemImage: "chevron.right")                                  // the palette's colour for marks
-/// Icon("Verified", systemImage: "checkmark.seal.fill", tone: .accent) // named, in the accent
-/// Icon(systemImage: "play.fill", tone: .inherited)                    // takes the colour of what it sits on
+/// Icon(systemImage: "chevron.right")                                      // the palette's colour for marks
+/// Icon("Verified", systemImage: "checkmark.seal.fill", coloring: .accent) // named, in the accent
+/// Icon(systemImage: "play.fill", coloring: .inherited)                    // the colour of what it sits on
 ///     .surface(.overlayOnMedia)
 /// ```
 public struct Icon: View {
@@ -51,10 +51,10 @@ public struct Icon: View {
     ///
     /// - Parameters:
     ///   - systemImage: The SF Symbol to draw.
-    ///   - tone: Which colour to draw it in; the palette's colour for marks by default.
+    ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
-    public init(systemImage: String, tone: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: nil, systemImage: systemImage, tone: tone, textStyle: textStyle)
+    public init(systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
+        self.init(name: nil, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
     }
 
     /// Creates an icon named by a localized string from the app's main bundle, which VoiceOver reads.
@@ -62,15 +62,15 @@ public struct Icon: View {
     /// - Parameters:
     ///   - nameKey: What the symbol means, for VoiceOver.
     ///   - systemImage: The SF Symbol to draw.
-    ///   - tone: Which colour to draw it in; the palette's colour for marks by default.
+    ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     public init(
         _ nameKey: LocalizedStringKey,
         systemImage: String,
-        tone: Coloring = .neutral,
+        coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameKey), systemImage: systemImage, tone: tone, textStyle: textStyle)
+        self.init(name: Text(nameKey), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
     }
 
     /// Creates an icon named by a localized string resource, such as one from a package's own bundle.
@@ -78,16 +78,16 @@ public struct Icon: View {
     /// - Parameters:
     ///   - nameResource: What the symbol means, for VoiceOver.
     ///   - systemImage: The SF Symbol to draw.
-    ///   - tone: Which colour to draw it in; the palette's colour for marks by default.
+    ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     @_disfavoredOverload
     public init(
         _ nameResource: LocalizedStringResource,
         systemImage: String,
-        tone: Coloring = .neutral,
+        coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(nameResource), systemImage: systemImage, tone: tone, textStyle: textStyle)
+        self.init(name: Text(nameResource), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
     }
 
     /// Creates an icon named by a string read as it is.
@@ -95,16 +95,16 @@ public struct Icon: View {
     /// - Parameters:
     ///   - name: What the symbol means, for VoiceOver.
     ///   - systemImage: The SF Symbol to draw.
-    ///   - tone: Which colour to draw it in; the palette's colour for marks by default.
+    ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
     @_disfavoredOverload
     public init<Name: StringProtocol>(
         _ name: Name,
         systemImage: String,
-        tone: Coloring = .neutral,
+        coloring: Coloring = .neutral,
         textStyle: Font.TextStyle? = nil
     ) {
-        self.init(name: Text(name), systemImage: systemImage, tone: tone, textStyle: textStyle)
+        self.init(name: Text(name), systemImage: systemImage, coloring: coloring, textStyle: textStyle)
     }
 
     /// Creates an icon named by a `Text`, such as a formatted one.
@@ -112,16 +112,16 @@ public struct Icon: View {
     /// - Parameters:
     ///   - name: What the symbol means, for VoiceOver.
     ///   - systemImage: The SF Symbol to draw.
-    ///   - tone: Which colour to draw it in; the palette's colour for marks by default.
+    ///   - coloring: Which colour to draw it in; the palette's colour for marks by default.
     ///   - textStyle: The text style it's sized to; nil to take the font of the text around it.
-    public init(_ name: Text, systemImage: String, tone: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
-        self.init(name: name, systemImage: systemImage, tone: tone, textStyle: textStyle)
+    public init(_ name: Text, systemImage: String, coloring: Coloring = .neutral, textStyle: Font.TextStyle? = nil) {
+        self.init(name: name, systemImage: systemImage, coloring: coloring, textStyle: textStyle)
     }
 
-    private init(name: Text?, systemImage: String, tone: Coloring, textStyle: Font.TextStyle?) {
+    private init(name: Text?, systemImage: String, coloring: Coloring, textStyle: Font.TextStyle?) {
         self.systemImage = systemImage
         self.name = name
-        coloring = tone
+        self.coloring = coloring
         self.textStyle = textStyle
     }
 
@@ -145,15 +145,22 @@ public struct Icon: View {
 
 #Preview {
     ThemesPreview {
-        HStack {
-            Icon(systemImage: "chevron.right", textStyle: .body)
-            Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", tone: .accent, textStyle: .title2)
-            Icon(systemImage: "checkmark.circle.fill", tone: .success)
-            Icon(systemImage: "exclamationmark.triangle.fill", tone: .warning)
-            Icon(systemImage: "xmark.octagon.fill", tone: .danger)
-            Icon(systemImage: "play.fill", tone: .inherited, textStyle: .headline)
-                .padding()
-                .surface(.overlayOnMedia, in: Circle())
-        }
+        Icon(systemImage: "chevron.right", textStyle: .body)
+        Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent, textStyle: .title2)
+        Icon(systemImage: "checkmark.circle.fill", coloring: .success)
+        Icon(systemImage: "exclamationmark.triangle.fill", coloring: .warning)
+        Icon(systemImage: "xmark.octagon.fill", coloring: .danger)
+        IconOverMediaPreview()
+    }
+}
+
+/// An icon that takes the colour of the surface over media it sits on, inset by the theme's spacing.
+private struct IconOverMediaPreview: View {
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        Icon(systemImage: "play.fill", coloring: .inherited, textStyle: .headline)
+            .padding(theme.spacing.medium)
+            .surface(.overlayOnMedia, in: Circle())
     }
 }

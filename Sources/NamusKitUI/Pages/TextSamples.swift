@@ -25,10 +25,10 @@ struct TextSampleView: View {
         case .icon:
             Icon(systemImage: "chevron.right", textStyle: .body)
         case .iconNamed:
-            Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", tone: .accent, textStyle: .title2)
+            Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent, textStyle: .title2)
         case .iconOverMedia:
             MediaBackdrop {
-                Icon(systemImage: "play.fill", tone: .inherited, textStyle: .title2)
+                Icon(systemImage: "play.fill", coloring: .inherited, textStyle: .title2)
                     .padding(theme.spacing.medium)
                     .surface(.overlayOnMedia, in: Circle())
             }

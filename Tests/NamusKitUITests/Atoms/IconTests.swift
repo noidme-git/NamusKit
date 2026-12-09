@@ -43,7 +43,7 @@ struct IconTests {
     func accessibility() {
         #expect(Icon(systemImage: "chevron.right").isDecorative)
         #expect(!Icon("Verified", systemImage: "checkmark.seal.fill").isDecorative)
-        #expect(!Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", tone: .accent).isDecorative)
+        #expect(!Icon(Text(verbatim: "Verified"), systemImage: "checkmark.seal.fill", coloring: .accent).isDecorative)
         #expect(!Icon(String("Verified"), systemImage: "checkmark.seal.fill").isDecorative)
     }
 }
