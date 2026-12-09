@@ -7,8 +7,16 @@ struct SnapsToCornersTests {
     private static let tile = CGSize(width: 100, height: 150)
     private static let inset: CGFloat = 16
 
-    private static func layout(_ layoutDirection: LayoutDirection) -> CornerSnap.Layout {
-        CornerSnap.Layout(size: tile, area: area, inset: inset, layoutDirection: layoutDirection)
+    private static func layout(
+        _ layoutDirection: LayoutDirection,
+        safeArea: EdgeInsets = EdgeInsets()
+    ) -> CornerSnap.Layout {
+        CornerSnap.Layout(
+            size: tile,
+            area: area,
+            insets: CornerSnap.insets(spacing: inset, safeArea: safeArea),
+            layoutDirection: layoutDirection
+        )
     }
 
     private static func nearest(
@@ -46,6 +54,34 @@ struct SnapsToCornersTests {
         #expect(drag == CGSize(width: -30, height: 12), "offset(_:) runs toward the trailing edge")
         #expect(CornerSnap.offset(translation: CGSize(width: 30, height: 12), layoutDirection: .leftToRight)
             == CGSize(width: 30, height: 12))
+    }
+
+    @Test("It rests the spacing in from the safe area: nothing more where the area keeps to it")
+    func insets() {
+        #expect(CornerSnap.insets(spacing: Self.inset, safeArea: EdgeInsets())
+            == EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
+        let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
+        #expect(CornerSnap.insets(spacing: Self.inset, safeArea: phone)
+            == EdgeInsets(top: 59 + 16, leading: 16, bottom: 34 + 16, trailing: 16))
+    }
+
+    /// Full-screen video ignores the safe area, and the tile rested under the status bar and the Home indicator.
+    @Test("In an area that reaches under the bars, it rests clear of them, on each side as the screen shows it")
+    func clearOfBars() {
+        let phone = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0)
+        let layout = Self.layout(.leftToRight, safeArea: phone)
+        #expect(layout.restingCentre(.topLeading) == CGPoint(x: 16 + 50, y: 59 + 16 + 75))
+        #expect(layout.restingCentre(.bottomTrailing) == CGPoint(x: 400 - 16 - 50, y: 800 - 34 - 16 - 75))
+        // Landscape: the sensor housing on the leading side, the Home indicator below.
+        let landscape = EdgeInsets(top: 0, leading: 59, bottom: 21, trailing: 0)
+        let leftToRight = Self.layout(.leftToRight, safeArea: landscape)
+        #expect(leftToRight.restingCentre(.topLeading).x == 59 + 16 + 50)
+        #expect(leftToRight.restingCentre(.topTrailing).x == 400 - 16 - 50)
+        // Leading is the right of the screen in right-to-left languages.
+        let rightToLeft = Self.layout(.rightToLeft, safeArea: landscape)
+        #expect(rightToLeft.restingCentre(.topLeading).x == 400 - 59 - 16 - 50)
+        #expect(rightToLeft.restingCentre(.topTrailing).x == 16 + 50)
+        #expect(rightToLeft.restingCentre(.bottomLeading).y == 800 - 21 - 16 - 75)
     }
 
     @Test("A corner that isn't allowed rests in the first allowed one")
