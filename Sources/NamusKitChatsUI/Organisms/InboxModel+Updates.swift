@@ -100,14 +100,16 @@ extension InboxModel {
     func receive(_ summaries: [ConversationSummary]) async {
         content.summaries = summaries
         hasSummaries = true
+        receivedListCount += 1
         log.debug("The list of conversations changed: \(summaries.count) conversations")
         await checkReplies()
         await loadPreferencesIfNeeded()
         reconcilePreferences()
-        rebuild()
+        // Saved before it's shown, so what the person sees is what's kept.
         if needsSave {
             await savePreferences()
         }
+        rebuild()
         await followContacts()
         await followGroups()
         if content.preferences.muteEnds.values.contains(where: { $0 <= now() }) {
@@ -202,12 +204,13 @@ extension InboxModel {
         content.preferences = saved
         log.debug("Took in the saved preferences, with \(changeCount) changes made before they could be read")
         reconcilePreferences()
-        rebuild()
-        armMuteTimer()
+        // Saved before it's shown, so what the person sees is what's kept.
         if changeCount > 0 {
             needsSave = true
             await savePreferences()
         }
+        rebuild()
+        armMuteTimer()
     }
 
     /// Changes the preferences, and the rows; until the file is read, keeps the change to make again on what it holds.
@@ -235,15 +238,24 @@ extension InboxModel {
     /// Forgets what the preferences say about conversations that are gone, and mute ends of conversations unmuted
     /// elsewhere. Only once the store's list and the file are both read, so a list that couldn't be read never
     /// clears the person's pins.
+    ///
+    /// A mute set here is checked from the second list after it: the store may have made the first before it saved
+    /// the mute, and that list would show the conversation unmuted.
     func reconcilePreferences() {
         guard hasSummaries, preferencesAreLoaded else { return }
         let existing = Set(content.summaries.map(\.id))
-        let unmuted = content.summaries.filter { !$0.conversation.isMuted }.map(\.id)
+        let unmuted = content.summaries
+            .filter { summary in
+                !summary.conversation.isMuted
+                    && muteEndListCounts[summary.id].map { receivedListCount >= $0 + 2 } ?? true
+            }
+            .map(\.id)
         var preferences = content.preferences
         let isForgotten = preferences.keepOnly(existing)
         let isUnmuted = preferences.forgetMuteEnds(of: unmuted)
         guard isForgotten || isUnmuted else { return }
         content.preferences = preferences
+        muteEndListCounts = muteEndListCounts.filter { preferences.muteEnds[$0.key] != nil }
         needsSave = true
         log.debug("""
             Forgot the preferences of conversations gone \(isForgotten), and mute ends of conversations unmuted \
@@ -272,10 +284,12 @@ extension InboxModel {
         let date = now()
         guard isStarted, let next = content.preferences.muteEnds.values.filter({ $0 > date }).min() else { return }
         let wait = Duration.seconds(next.timeIntervalSince(date))
+        // Measured from now, so a task that starts late still wakes when the mute ends.
         let stopwatch = stopwatch
+        let deadline = stopwatch.elapsed + wait
         muteTask = Task { [weak self] in
             do {
-                try await stopwatch.sleep(for: wait)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

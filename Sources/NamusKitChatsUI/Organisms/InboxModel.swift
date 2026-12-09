@@ -123,6 +123,10 @@ public final class InboxModel {
     @ObservationIgnored var replies = ReplyTracker()
     /// Whether the message store's list was read, so preferences can be matched with the conversations that exist.
     @ObservationIgnored var hasSummaries = false
+    /// How many lists the message store sent.
+    @ObservationIgnored var receivedListCount = 0
+    /// How many lists the store had sent as each mute end was set here.
+    @ObservationIgnored var muteEndListCounts: [Conversation.ID: Int] = [:]
     /// Whether the preferences file was read.
     @ObservationIgnored var preferencesAreLoaded = false
     @ObservationIgnored var isLoadingPreferences = false
@@ -313,7 +317,7 @@ public final class InboxModel {
             return
         }
         log.notice("Opened \(redacted: selection)")
-        guard content.preferences.unreadMarks.contains(selection) else { return }
+        guard mayHold({ $0.unreadMarks.contains(selection) }) else { return }
         log.debug("Took off the unread mark of \(redacted: selection), as it opened")
         changePreferences { $0.setUnreadMark(false, for: selection) }
         Task { await self.savePreferences() }

@@ -25,11 +25,12 @@ extension InboxModel {
             return
         }
         isSearchingMessages = true
+        // Measured from now, so a task that starts late still searches when the person has stopped typing.
         let stopwatch = stopwatch
-        let delay = policy.searchDelay
+        let deadline = stopwatch.elapsed + policy.searchDelay
         searchTask = Task { [weak self] in
             do {
-                try await stopwatch.sleep(for: delay)
+                try await stopwatch.sleep(until: deadline)
             } catch {
                 return
             }

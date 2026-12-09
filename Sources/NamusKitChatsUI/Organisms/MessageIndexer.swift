@@ -120,7 +120,7 @@ public actor MessageIndexer {
     }
 
     /// Brings one change of the store to the index.
-    private func apply(_ change: MessageStore.Change) async {
+    func apply(_ change: MessageStore.Change) async {
         do throws(SearchError) {
             switch change {
             case .conversationSaved:

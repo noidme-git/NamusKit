@@ -27,7 +27,7 @@ extension InboxModel {
 
     /// Takes a conversation's pin off. Does nothing when it has none.
     public func unpin(_ id: Conversation.ID) async {
-        guard content.preferences.pins.contains(id) else {
+        guard mayHold({ $0.pins.contains(id) }) else {
             log.debug("\(redacted: id) isn't pinned: the unpin does nothing")
             return
         }
@@ -54,6 +54,7 @@ extension InboxModel {
         try await updateConversation(id, doing: "mute") { $0.isMuted = true }
         let end = duration.map { now().addingTimeInterval(max($0, .zero).timeInterval) }
         changePreferences { $0.setMuteEnd(end, for: id) }
+        muteEndListCounts[id] = end == nil ? nil : receivedListCount
         if let duration {
             log.info("Muted \(redacted: id) for \(duration)")
         } else {
@@ -72,7 +73,7 @@ extension InboxModel {
     ///   ``InboxError/storageFailed`` when it couldn't save it.
     public func unmute(_ id: Conversation.ID) async throws(InboxError) {
         try await updateConversation(id, doing: "unmute") { $0.isMuted = false }
-        if content.preferences.muteEnds[id] != nil {
+        if mayHold({ $0.muteEnds[id] != nil }) {
             changePreferences { $0.setMuteEnd(nil, for: id) }
             armMuteTimer()
         }
@@ -89,7 +90,7 @@ extension InboxModel {
     ///   ``InboxError/storageFailed`` when it couldn't save it.
     public func archive(_ id: Conversation.ID) async throws(InboxError) {
         try await updateConversation(id, doing: "archive") { $0.isArchived = true }
-        if content.preferences.pins.contains(id) {
+        if mayHold({ $0.pins.contains(id) }) {
             changePreferences { $0.unpin(id) }
         }
         log.info("Archived \(redacted: id)")
@@ -212,6 +213,12 @@ extension InboxModel {
 
     // MARK: Helpers
 
+    /// Whether the preferences may hold what `holds` looks for: they do, or the file isn't read yet, so they may once
+    /// it is. A change that takes something off is kept until then, so it takes it off what the file holds too.
+    func mayHold(_ holds: (InboxPreferences) -> Bool) -> Bool {
+        !preferencesAreLoaded || holds(content.preferences)
+    }
+
     /// Throws ``InboxError/conversationNotFound`` when the inbox lists no conversation `id`.
     func requireRow(_ id: Conversation.ID, doing action: String) throws(InboxError) {
         guard content.summaries.contains(where: { $0.id == id }) else {
@@ -267,7 +274,7 @@ extension InboxModel {
             }
             patchSummary(id) { $0.unreadCount = 0 }
         }
-        if content.preferences.unreadMarks.contains(id) {
+        if mayHold({ $0.unreadMarks.contains(id) }) {
             changePreferences { $0.setUnreadMark(false, for: id) }
         }
         return count

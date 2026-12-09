@@ -26,6 +26,8 @@ actor PreferenceStore {
     private var isReadable = false
     /// The revision of the preferences last saved.
     private var savedRevision = 0
+    /// Whether the last read failed, and said so: the reads tried again after it say so only while developing.
+    private var hasReportedFailure = false
 
     /// Creates a store on the file at `path` in `files`.
     init(files: any FileStore, path: String, log: Log) {
@@ -37,35 +39,45 @@ actor PreferenceStore {
     }
 
     /// Reads the file.
+    ///
+    /// A read that fails says so at warning level; the reads tried again after it, while it goes on failing the same
+    /// way, say so only while developing.
     func load() -> Reading {
         let data: Data?
         do {
             data = try files.load(path)
         } catch {
-            log.warning("Couldn't read the inbox's preferences, changes wait until they can be: \(error)")
+            reportFailure("Couldn't read the inbox's preferences, changes wait until they can be: \(error)")
             return .unavailable
         }
-        guard let data else {
-            isReadable = true
+        let preferences: InboxPreferences
+        if let data {
+            do throws(InboxPreferences.DecodingFailure) {
+                preferences = try InboxPreferences.decoded(from: data)
+                log.debug("""
+                    Read the inbox's preferences: \(preferences.pins.count) pins, \(preferences.unreadMarks.count) \
+                    unread marks, \(preferences.muteEnds.count) mute ends, \(preferences.folders.count) folders
+                    """)
+            } catch .newerVersion {
+                reportFailure("A newer version saved the inbox's preferences: they stay as they are, changes stay here")
+                return .unavailable
+            } catch {
+                log.error("The inbox's preferences file holds something else: it's replaced with the next change")
+                preferences = InboxPreferences()
+            }
+        } else {
             log.debug("No inbox preferences are saved yet")
-            return .loaded(InboxPreferences())
+            preferences = InboxPreferences()
         }
-        do throws(InboxPreferences.DecodingFailure) {
-            let preferences = try InboxPreferences.decoded(from: data)
-            isReadable = true
-            log.debug("""
-                Read the inbox's preferences: \(preferences.pins.count) pins, \(preferences.unreadMarks.count) \
-                unread marks, \(preferences.muteEnds.count) mute ends, \(preferences.folders.count) folders
-                """)
-            return .loaded(preferences)
-        } catch .newerVersion {
-            log.warning("A newer version saved the inbox's preferences: they stay as they are, and changes stay here")
-            return .unavailable
-        } catch {
-            isReadable = true
-            log.error("The inbox's preferences file holds something else: it's replaced with the next change")
-            return .loaded(InboxPreferences())
-        }
+        isReadable = true
+        hasReportedFailure = false
+        return .loaded(preferences)
+    }
+
+    /// Writes a failure to read: at warning level the first time, then only while developing.
+    private func reportFailure(_ message: @autoclosure () -> LogMessage) {
+        log.write(message(), at: hasReportedFailure ? .debug : .warning)
+        hasReportedFailure = true
     }
 
     /// Saves `preferences` as revision `revision`, unless the file wasn't read or a later revision is saved already.
