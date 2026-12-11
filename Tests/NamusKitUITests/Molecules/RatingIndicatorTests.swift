@@ -72,15 +72,17 @@ struct RatingIndicatorTests {
     }
 
     @Test(
-        "The average and count draw in each script's digits inside it, and No ratings yet fits, at both sizes",
+        "Each style draws in each script's digits inside a narrow phone, and No ratings yet fits, at both sizes",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        // On a narrow phone, so a rating that kept its parts side by side at the accessibility sizes overflows.
         for style in RatingIndicator.Style.allCases {
             try MoleculeScripts.expectNativeDigits(
                 RatingIndicator(Self.rated, style: style),
                 sample: sample,
-                textSize: textSize
+                textSize: textSize,
+                width: MoleculeScripts.narrowWidth
             )
         }
         try MoleculeScripts.expectInside(

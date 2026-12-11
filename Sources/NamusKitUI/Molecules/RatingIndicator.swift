@@ -5,8 +5,9 @@ import SwiftUI
 ///
 /// The full style draws a symbol for each step of the scale, filled to the average (4.3 fills four and a third of the
 /// fifth), then the average with one decimal and the count in parentheses, in its short form: "4.3 (1.2K)". The compact
-/// style draws one full symbol before the average and the count, for a dense row or a card. Before anyone has rated
-/// it, it says "No ratings yet", rather than an average of nothing. The numbers are written as the locale writes them,
+/// style draws one full symbol before the average and the count, for a dense row or a card. At the accessibility text
+/// sizes, in either style, the average and the count move under the symbols. Before anyone has rated it, it says "No
+/// ratings yet", rather than an average of nothing. The numbers are written as the locale writes them,
 /// and the symbols fill from the leading edge, so they mirror in right-to-left languages.
 ///
 /// ```swift
@@ -58,7 +59,14 @@ public struct RatingIndicator: View {
                 Self.noRatings
                     .textRole(.secondary)
             } else {
-                HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+                // Side by side, on the numbers' baseline; at the accessibility sizes the average and the count move
+                // under the symbols.
+                let layout = theme.sideBySideLayout(
+                    alignment: .firstTextBaseline,
+                    spacing: metrics.spacing,
+                    stackedSpacing: theme.spacing.xxSmall
+                )
+                layout {
                     HStack(spacing: theme.spacing.xxSmall) {
                         ForEach(fills.indices, id: \.self) { index in
                             RatingSymbol(
@@ -68,11 +76,13 @@ public struct RatingIndicator: View {
                             )
                         }
                     }
-                    Text(summary.average, format: RatingIndicatorLook.averageStyle)
-                        .monospacedDigit()
-                        .textRole(.emphasis)
-                    CountText(summary.count, notation: .compact, isParenthesized: true)
-                        .textRole(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+                        Text(summary.average, format: RatingIndicatorLook.averageStyle)
+                            .monospacedDigit()
+                            .textRole(.emphasis)
+                        CountText(summary.count, notation: .compact, isParenthesized: true)
+                            .textRole(.secondary)
+                    }
                 }
                 .lineLimit(theme.labelLineLimit)
             }
