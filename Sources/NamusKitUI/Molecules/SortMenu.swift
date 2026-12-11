@@ -197,9 +197,9 @@ struct SortMenuEvents {
     /// The order changed to the one at `index`, or to one the menu doesn't list, by a person or by the app.
     func changed(index: Int?) {
         if let index {
-            log.debug("changed index=\(index)")
+            log.debug("selection index=\(index)")
         } else {
-            log.debug("changed listed=false")
+            log.debug("selection listed=false")
         }
     }
 }

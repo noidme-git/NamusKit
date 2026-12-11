@@ -35,9 +35,9 @@ struct ChipGroupTests {
         #expect(selection.set("Jazz", isOn: false, options: options, events: events, index: 1) == .changed)
         #expect(chosen.value == ["Hiking"])
         #expect(log.written == [
-            LogCoverageTests.Written(.info, "toggled index=0 isOn=true"),
+            LogCoverageTests.Written(.info, "chipToggled index=0 isOn=true"),
             LogCoverageTests.Written(.warning, "limitReached limit=2"),
-            LogCoverageTests.Written(.info, "toggled index=1 isOn=false")
+            LogCoverageTests.Written(.info, "chipToggled index=1 isOn=false")
         ])
     }
 

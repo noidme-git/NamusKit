@@ -267,27 +267,27 @@ public struct ChipGroup<Accessory: View>: View {
         }
     }
 
-    /// A chip toggle for each option, then the accessory.
+    /// A chip toggle for each option, keyed by its identifier so it keeps its identity and VoiceOver's focus as the
+    /// options change, then the accessory.
     @ViewBuilder
     private func chips(chosen: Set<String>) -> some View {
-        ForEach(options.indices, id: \.self) { index in
-            Toggle(isOn: isOn(index, chosen: chosen)) {
-                options[index].title
+        ForEach(Array(options.enumerated()), id: \.element.id) { index, option in
+            Toggle(isOn: isOn(option, at: index, chosen: chosen)) {
+                option.title
             }
             .toggleStyle(.chip)
-            .disabled(!options[index].isEnabled)
+            .disabled(!option.isEnabled)
         }
         accessory
     }
 
-    /// Whether the option at `index` is chosen; setting it chooses or clears it, or refuses past the limit.
-    private func isOn(_ index: Int, chosen: Set<String>) -> Binding<Bool> {
-        let id = options[index].id
-        return Binding(
-            get: { chosen.contains(id) },
+    /// Whether `option`, at `index`, is chosen; setting it chooses or clears it, or refuses past the limit.
+    private func isOn(_ option: FilterFacet.Option, at index: Int, chosen: Set<String>) -> Binding<Bool> {
+        Binding(
+            get: { chosen.contains(option.id) },
             set: { isOn in
                 let outcome = selection.set(
-                    id,
+                    option.id,
                     isOn: isOn,
                     options: options,
                     events: ChipGroupEvents(log: log),
@@ -355,12 +355,12 @@ struct ChipGroupEvents {
 
     /// A person turned the option at `index` on or off.
     func toggled(index: Int, isOn: Bool) {
-        log.info("toggled index=\(index) isOn=\(isOn)")
+        log.info("chipToggled index=\(index) isOn=\(isOn)")
     }
 
     /// How many are chosen changed to `count`, by a person or by the app.
     func selectionCount(_ count: Int) {
-        log.debug("selection count=\(count)")
+        log.debug("selectionCount count=\(count)")
     }
 
     /// A tap was refused: `limit` are already chosen.

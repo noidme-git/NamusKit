@@ -40,7 +40,7 @@ struct SortMenuTests {
         #expect(log.written == [
             LogCoverageTests.Written(.info, "chosen index=2"),
             LogCoverageTests.Written(.info, "chosen listed=false"),
-            LogCoverageTests.Written(.debug, "changed index=1")
+            LogCoverageTests.Written(.debug, "selection index=1")
         ])
     }
 
