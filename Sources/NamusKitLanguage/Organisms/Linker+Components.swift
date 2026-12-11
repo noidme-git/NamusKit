@@ -153,6 +153,26 @@ extension Linker {
            containsGuardedEffect(fragment.value.body, in: nil, visited: [.fragment(id)]) {
             reportRemoteGate(file: file, at: pointer.appending("if"))
         }
+        let arguments = fragmentArguments(of: node, file: file, at: props)
+        let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
+        let sensitive = checkArguments(
+            arguments, against: parameters, in: scope.formulas, file: file, at: props, sink: nil
+        )
+        for name in sensitive {
+            discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))
+        }
+        for name in scope.formulas.boundedArguments(arguments) {
+            discoveredBoundedParameters.insert(ParameterKey(owner: .fragment(id), name: name))
+        }
+    }
+
+    /// A `Fragment` node's properties other than `fragment`, as the arguments to its parameters; reports any that
+    /// isn't a literal or a formula.
+    private mutating func fragmentArguments(
+        of node: Node,
+        file: String,
+        at props: JSONPointer
+    ) -> [Identifier: ArgumentValue] {
         var arguments: [Identifier: ArgumentValue] = [:]
         for (name, value) in node.properties where name != "fragment" {
             switch value {
@@ -167,20 +187,6 @@ extension Linker {
                 )
             }
         }
-        let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
-        let flow = checkArguments(
-            arguments,
-            against: parameters,
-            in: scope.formulas,
-            file: file,
-            at: props,
-            sink: nil
-        )
-        for name in flow.sensitive {
-            discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))
-        }
-        for name in flow.bounded {
-            discoveredBoundedParameters.insert(ParameterKey(owner: .fragment(id), name: name))
-        }
+        return arguments
     }
 }
