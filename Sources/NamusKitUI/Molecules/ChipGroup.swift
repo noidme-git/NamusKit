@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -227,6 +226,7 @@ public struct ChipGroup<Accessory: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var refusals = 0
 
@@ -302,7 +302,7 @@ public struct ChipGroup<Accessory: View>: View {
                 )
                 if case .refused(let limit) = outcome {
                     refusals += 1
-                    ChipGroupLook.announceRefusal(limit: limit, locale: locale)
+                    ChipGroupLook.announceRefusal(limit: limit, locale: locale, announcer: announcer)
                 }
             }
         )
@@ -333,15 +333,16 @@ enum ChipGroupLook {
     }
 
     /// Tells VoiceOver that an option wasn't chosen because `limit` are already: "You can choose up to 3", in
-    /// `locale`, through `announce`, which posts an accessibility announcement unless a test gives its own.
+    /// `locale`, through `announcer`: the environment's, which is the system's unless a test puts its own.
+    @MainActor
     static func announceRefusal(
         limit: Int,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announcer: Announcer
     ) {
         var words = limitWords(limit)
         words.locale = locale
-        announce(String(localized: words))
+        announcer.announce(String(localized: words))
     }
 
     /// "You can choose up to 5": what VoiceOver announces when a tap past the limit is refused.

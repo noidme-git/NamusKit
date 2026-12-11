@@ -35,7 +35,7 @@ public struct ValidationMessage {
     /// The words, as shown.
     let text: Text
     /// The words, where the kit can speak them itself.
-    let spoken: SpokenWords?
+    let spoken: SpokenTitle?
     /// The kind of problem.
     public let reason: Reason
 
@@ -65,7 +65,7 @@ public struct ValidationMessage {
         self.init(text: text, spoken: nil, reason: reason)
     }
 
-    private init(text: Text, spoken: SpokenWords?, reason: Reason) {
+    private init(text: Text, spoken: SpokenTitle?, reason: Reason) {
         self.text = text
         self.spoken = spoken
         self.reason = reason

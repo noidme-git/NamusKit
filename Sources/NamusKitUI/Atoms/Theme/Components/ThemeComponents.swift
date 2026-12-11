@@ -89,6 +89,52 @@ extension Theme {
         public var gatedContent: GatedContentTokens
         /// How sponsored marks look: ``SponsoredMark``.
         public var sponsoredMark: SponsoredMarkTokens
+        /// How timestamp lines look: ``TimestampLine``.
+        public var timestampLine: TimestampLineTokens
+        /// How inline notices look: ``InlineNotice``.
+        public var inlineNotice: InlineNoticeTokens
+        /// How typing indicators look: ``TypingIndicator``.
+        public var typingIndicator: TypingIndicatorTokens
+        /// How reaction strips look: ``ReactionStrip``.
+        public var reactionStrip: ReactionStripTokens
+        /// How reaction pickers look: ``ReactionPicker``.
+        public var reactionPicker: ReactionPickerTokens
+        /// How voice clip players look: ``VoiceClipPlayer``.
+        public var voiceClipPlayer: VoiceClipPlayerTokens
+        /// How transfer overlays look: ``TransferOverlay``.
+        public var transferOverlay: TransferOverlayTokens
+        /// How send buttons look: ``SendButton``.
+        public var sendButton: SendButtonTokens
+        /// How action tiles look: ``ActionTile``.
+        public var actionTile: ActionTileTokens
+        /// How call headers look: ``CallHeader``.
+        public var callHeader: CallHeaderTokens
+        /// How call rows look: ``CallRow``.
+        public var callRow: CallRowTokens
+        /// How jump buttons look: ``JumpButton``.
+        public var jumpButton: JumpButtonTokens
+        /// How histogram rows look: ``HistogramRow``.
+        public var histogramRow: HistogramRowTokens
+        /// How swipe action bars look: ``SwipeActionBar``.
+        public var swipeActionBar: SwipeActionBarTokens
+        /// How search fields look: ``SearchField``.
+        public var searchField: SearchFieldTokens
+        /// How search suggestion rows look: ``SearchSuggestionRow``.
+        public var searchSuggestionRow: SearchSuggestionRowTokens
+        /// How toasts look: ``Toast``.
+        public var toast: ToastTokens
+        /// How code fields look: ``CodeField``.
+        public var codeField: CodeFieldTokens
+        /// How copyable texts look: ``CopyableText``.
+        public var copyableText: CopyableTextTokens
+        /// How address cards look: ``AddressCard``.
+        public var addressCard: AddressCardTokens
+        /// How an avatar's presence dot looks: `presence(_:)` on ``Avatar``.
+        public var avatarPresence: AvatarPresenceTokens
+        /// How an avatar's edit button looks: `editable(action:)` on ``Avatar``.
+        public var avatarEditable: AvatarEditableTokens
+        /// How the ring around an avatar looks: `ring(_:)` on ``Avatar``.
+        public var avatarRing: AvatarRingTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -122,6 +168,29 @@ extension Theme {
         ///   - featureRow: How feature rows look.
         ///   - gatedContent: How gated content looks.
         ///   - sponsoredMark: How sponsored marks look.
+        ///   - timestampLine: How timestamp lines look.
+        ///   - inlineNotice: How inline notices look.
+        ///   - typingIndicator: How typing indicators look.
+        ///   - reactionStrip: How reaction strips look.
+        ///   - reactionPicker: How reaction pickers look.
+        ///   - voiceClipPlayer: How voice clip players look.
+        ///   - transferOverlay: How transfer overlays look.
+        ///   - sendButton: How send buttons look.
+        ///   - actionTile: How action tiles look.
+        ///   - callHeader: How call headers look.
+        ///   - callRow: How call rows look.
+        ///   - jumpButton: How jump buttons look.
+        ///   - histogramRow: How histogram rows look.
+        ///   - swipeActionBar: How swipe action bars look.
+        ///   - searchField: How search fields look.
+        ///   - searchSuggestionRow: How search suggestion rows look.
+        ///   - toast: How toasts look.
+        ///   - codeField: How code fields look.
+        ///   - copyableText: How copyable texts look.
+        ///   - addressCard: How address cards look.
+        ///   - avatarPresence: How an avatar's presence dot looks.
+        ///   - avatarEditable: How an avatar's edit button looks.
+        ///   - avatarRing: How the ring around an avatar looks.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -151,7 +220,30 @@ extension Theme {
             footnote: FootnoteTokens = FootnoteTokens(),
             featureRow: FeatureRowTokens = FeatureRowTokens(),
             gatedContent: GatedContentTokens = GatedContentTokens(),
-            sponsoredMark: SponsoredMarkTokens = SponsoredMarkTokens()
+            sponsoredMark: SponsoredMarkTokens = SponsoredMarkTokens(),
+            timestampLine: TimestampLineTokens = TimestampLineTokens(),
+            inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
+            typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
+            reactionStrip: ReactionStripTokens = ReactionStripTokens(),
+            reactionPicker: ReactionPickerTokens = ReactionPickerTokens(),
+            voiceClipPlayer: VoiceClipPlayerTokens = VoiceClipPlayerTokens(),
+            transferOverlay: TransferOverlayTokens = TransferOverlayTokens(),
+            sendButton: SendButtonTokens = SendButtonTokens(),
+            actionTile: ActionTileTokens = ActionTileTokens(),
+            callHeader: CallHeaderTokens = CallHeaderTokens(),
+            callRow: CallRowTokens = CallRowTokens(),
+            jumpButton: JumpButtonTokens = JumpButtonTokens(),
+            histogramRow: HistogramRowTokens = HistogramRowTokens(),
+            swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
+            searchField: SearchFieldTokens = SearchFieldTokens(),
+            searchSuggestionRow: SearchSuggestionRowTokens = SearchSuggestionRowTokens(),
+            toast: ToastTokens = ToastTokens(),
+            codeField: CodeFieldTokens = CodeFieldTokens(),
+            copyableText: CopyableTextTokens = CopyableTextTokens(),
+            addressCard: AddressCardTokens = AddressCardTokens(),
+            avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
+            avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
+            avatarRing: AvatarRingTokens = AvatarRingTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -182,6 +274,29 @@ extension Theme {
             self.featureRow = featureRow
             self.gatedContent = gatedContent
             self.sponsoredMark = sponsoredMark
+            self.timestampLine = timestampLine
+            self.inlineNotice = inlineNotice
+            self.typingIndicator = typingIndicator
+            self.reactionStrip = reactionStrip
+            self.reactionPicker = reactionPicker
+            self.voiceClipPlayer = voiceClipPlayer
+            self.transferOverlay = transferOverlay
+            self.sendButton = sendButton
+            self.actionTile = actionTile
+            self.callHeader = callHeader
+            self.callRow = callRow
+            self.jumpButton = jumpButton
+            self.histogramRow = histogramRow
+            self.swipeActionBar = swipeActionBar
+            self.searchField = searchField
+            self.searchSuggestionRow = searchSuggestionRow
+            self.toast = toast
+            self.codeField = codeField
+            self.copyableText = copyableText
+            self.addressCard = addressCard
+            self.avatarPresence = avatarPresence
+            self.avatarEditable = avatarEditable
+            self.avatarRing = avatarRing
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -215,7 +330,30 @@ extension Theme {
                 footnote: footnote.overridden(by: overrides.footnote),
                 featureRow: featureRow.overridden(by: overrides.featureRow),
                 gatedContent: gatedContent.overridden(by: overrides.gatedContent),
-                sponsoredMark: sponsoredMark.overridden(by: overrides.sponsoredMark)
+                sponsoredMark: sponsoredMark.overridden(by: overrides.sponsoredMark),
+                timestampLine: timestampLine.overridden(by: overrides.timestampLine),
+                inlineNotice: inlineNotice.overridden(by: overrides.inlineNotice),
+                typingIndicator: typingIndicator.overridden(by: overrides.typingIndicator),
+                reactionStrip: reactionStrip.overridden(by: overrides.reactionStrip),
+                reactionPicker: reactionPicker.overridden(by: overrides.reactionPicker),
+                voiceClipPlayer: voiceClipPlayer.overridden(by: overrides.voiceClipPlayer),
+                transferOverlay: transferOverlay.overridden(by: overrides.transferOverlay),
+                sendButton: sendButton.overridden(by: overrides.sendButton),
+                actionTile: actionTile.overridden(by: overrides.actionTile),
+                callHeader: callHeader.overridden(by: overrides.callHeader),
+                callRow: callRow.overridden(by: overrides.callRow),
+                jumpButton: jumpButton.overridden(by: overrides.jumpButton),
+                histogramRow: histogramRow.overridden(by: overrides.histogramRow),
+                swipeActionBar: swipeActionBar.overridden(by: overrides.swipeActionBar),
+                searchField: searchField.overridden(by: overrides.searchField),
+                searchSuggestionRow: searchSuggestionRow.overridden(by: overrides.searchSuggestionRow),
+                toast: toast.overridden(by: overrides.toast),
+                codeField: codeField.overridden(by: overrides.codeField),
+                copyableText: copyableText.overridden(by: overrides.copyableText),
+                addressCard: addressCard.overridden(by: overrides.addressCard),
+                avatarPresence: avatarPresence.overridden(by: overrides.avatarPresence),
+                avatarEditable: avatarEditable.overridden(by: overrides.avatarEditable),
+                avatarRing: avatarRing.overridden(by: overrides.avatarRing)
             )
         }
 
@@ -256,7 +394,30 @@ extension Theme {
                 ("footnote", footnote != other.footnote),
                 ("featureRow", featureRow != other.featureRow),
                 ("gatedContent", gatedContent != other.gatedContent),
-                ("sponsoredMark", sponsoredMark != other.sponsoredMark)
+                ("sponsoredMark", sponsoredMark != other.sponsoredMark),
+                ("timestampLine", timestampLine != other.timestampLine),
+                ("inlineNotice", inlineNotice != other.inlineNotice),
+                ("typingIndicator", typingIndicator != other.typingIndicator),
+                ("reactionStrip", reactionStrip != other.reactionStrip),
+                ("reactionPicker", reactionPicker != other.reactionPicker),
+                ("voiceClipPlayer", voiceClipPlayer != other.voiceClipPlayer),
+                ("transferOverlay", transferOverlay != other.transferOverlay),
+                ("sendButton", sendButton != other.sendButton),
+                ("actionTile", actionTile != other.actionTile),
+                ("callHeader", callHeader != other.callHeader),
+                ("callRow", callRow != other.callRow),
+                ("jumpButton", jumpButton != other.jumpButton),
+                ("histogramRow", histogramRow != other.histogramRow),
+                ("swipeActionBar", swipeActionBar != other.swipeActionBar),
+                ("searchField", searchField != other.searchField),
+                ("searchSuggestionRow", searchSuggestionRow != other.searchSuggestionRow),
+                ("toast", toast != other.toast),
+                ("codeField", codeField != other.codeField),
+                ("copyableText", copyableText != other.copyableText),
+                ("addressCard", addressCard != other.addressCard),
+                ("avatarPresence", avatarPresence != other.avatarPresence),
+                ("avatarEditable", avatarEditable != other.avatarEditable),
+                ("avatarRing", avatarRing != other.avatarRing)
             ]
             .filter { $0.1 }
             .map { $0.0 }
@@ -348,30 +509,5 @@ struct ComponentTokensEvents {
         for name in overrides.names(differingFrom: previous) {
             log.notice("overrideChanged component=\(public: name)")
         }
-    }
-}
-
-/// The floors the kit keeps under every component's tokens, whatever the theme and the overrides say: applied once,
-/// after the last override, where each component works out its values.
-///
-/// Lengths never go below zero and shares stay from 0 to 1. The surface keeps the others where it draws: an edge never
-/// drops below the theme's edge for things people act on (``Theme/Borders/width(for:isInteractive:resting:)``, at
-/// least thin with Increase Contrast), and any material turns solid with Reduce Transparency
-/// (``ResolvedTheme/material(for:)``). A control's label always takes taps over at least ``HitArea/minimumSize``
-/// (``ButtonChromeLook/labelAccessibility``), and motion goes through the theme's resolved ``Theme/MotionStyle``.
-enum TokenSafety {
-    /// `length`, never below zero; zero when it isn't a number.
-    static func length(_ length: CGFloat) -> CGFloat {
-        length.isNaN ? 0 : max(length, 0)
-    }
-
-    /// `padding` with no side below zero.
-    static func padding(_ padding: Theme.ControlPadding) -> Theme.ControlPadding {
-        Theme.ControlPadding(vertical: length(padding.vertical), horizontal: length(padding.horizontal))
-    }
-
-    /// `share` kept from 0 to 1; 1 when it isn't a number.
-    static func share(_ share: CGFloat) -> CGFloat {
-        share.isNaN ? 1 : min(max(share, 0), 1)
     }
 }

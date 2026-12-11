@@ -42,7 +42,6 @@ public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
     private let contentMode: ContentMode
-    private let startStopwatch: @Sendable () -> Stopwatch
 
     /// Creates a loaded image.
     ///
@@ -52,24 +51,14 @@ public struct LoadedImage: View {
     ///     hidden; none by default.
     ///   - contentMode: Whether the image fills its frame, cropped, or fits inside it: fills by default.
     public init(_ reference: ImageReference?, preview: ImageReference? = nil, contentMode: ContentMode = .fill) {
-        self.init(reference, preview: preview, contentMode: contentMode, clock: ContinuousClock())
-    }
-
-    /// Creates a loaded image that times its loads on `clock`: what a test gives, to read how long a load took.
-    init(
-        _ reference: ImageReference?,
-        preview: ImageReference?,
-        contentMode: ContentMode,
-        clock: some Clock<Duration>
-    ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
-        startStopwatch = { Stopwatch(clock) }
     }
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.imageLoader) private var loader
+    @Environment(\.viewClock) private var clock
     @Environment(\.displayScale) private var displayScale
     @EnvironmentLog private var log
     @State private var phase = LoadedImagePhase.loading
@@ -163,7 +152,7 @@ public struct LoadedImage: View {
             reference,
             loader: loader,
             pixelSize: pixelSize,
-            stopwatch: startStopwatch(),
+            stopwatch: clock.stopwatch(),
             events: events
         )
         guard !Task.isCancelled else { return }

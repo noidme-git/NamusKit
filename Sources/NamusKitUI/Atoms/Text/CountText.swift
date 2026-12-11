@@ -83,6 +83,13 @@ public struct CountText: View {
         return .given(Self.counted(Text(exact, format: style), noun: noun(exact)))
     }
 
+    /// The count as VoiceOver reads it, as a `Text` to read among other words: every digit, and the noun.
+    static func spokenText(_ count: Int, noun: ((Int) -> Text)?) -> Text {
+        let exact = CountFormat.shown(count)
+        let number = Text(exact, format: CountFormat.style(for: .exact))
+        return noun.map { counted(number, noun: $0(exact)) } ?? number
+    }
+
     /// "1.2K ratings".
     private static func counted(_ number: Text, noun: Text) -> Text {
         Text(

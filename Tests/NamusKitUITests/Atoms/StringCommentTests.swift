@@ -5,8 +5,8 @@ import Testing
 /// source, so the note that tells translators they may reorder a word's numbers lived only in the catalogue, one
 /// extraction from being lost.
 struct StringCommentTests {
-    /// A word the kit's code declares as a `LocalizedStringResource`: the file it's in, its key as written, with any
-    /// interpolations, and its comment as the compiler reads it.
+    /// A word the kit's code declares as a `LocalizedStringResource` or a `Text`: the file it's in, its key as written,
+    /// with any interpolations, and its comment as the compiler reads it.
     struct Declaration {
         let file: String
         let key: String
@@ -54,10 +54,13 @@ struct StringCommentTests {
         #expect(Self.key("Hidden", names: "Hidden"))
     }
 
-    /// Every `LocalizedStringResource` declared with a bundle and a comment in the Swift files under `folder`.
+    /// Every `LocalizedStringResource` and `Text` declared with a bundle and a comment in the Swift files under
+    /// `folder`. Both are extracted alike, so a word one view declares as a `Text` and another as a resource, each
+    /// with its own comment, would have the two merged in the catalogue.
     static func declarations(in folder: URL) throws -> [Declaration] {
         let quoted = #""((?:[^"\\]|\\.)*)""#
-        let pattern = #"LocalizedStringResource\(\s*"# + quoted + #",\s*(?:defaultValue:\s*"(?:[^"\\]|\\.)*",\s*)?"#
+        let pattern = #"\b(?:LocalizedStringResource|Text)\(\s*"# + quoted
+            + #",\s*(?:defaultValue:\s*"(?:[^"\\]|\\.)*",\s*)?"#
             + #"bundle:\s*#bundle,\s*comment:\s*(?:"""\n(.*?)\n\s*"""|"# + quoted + ")"
         let expression = try NSRegularExpression(pattern: pattern, options: .dotMatchesLineSeparators)
         let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?

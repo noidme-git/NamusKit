@@ -33,7 +33,7 @@ import SwiftUI
 /// - Used by: an app's sign-in and verification screens ("Resend code"), and anything sent again only after a while.
 public struct CooldownButton: View {
     private let title: Text
-    private let spokenTitle: SpokenWords?
+    private let spokenTitle: SpokenTitle?
     private let availableAt: Date
     private let action: @MainActor () async -> Void
 
@@ -78,7 +78,7 @@ public struct CooldownButton: View {
 
     private init(
         _ title: Text,
-        spokenTitle: SpokenWords?,
+        spokenTitle: SpokenTitle?,
         availableAt: Date,
         action: @escaping @MainActor () async -> Void
     ) {
@@ -109,7 +109,7 @@ public struct CooldownButton: View {
 /// A cooldown button at one moment.
 private struct CooldownFace: View {
     let title: Text
-    let spokenTitle: SpokenWords?
+    let spokenTitle: SpokenTitle?
     let availableAt: Date
     let phase: CooldownPhase
     let secondsLeft: Int
