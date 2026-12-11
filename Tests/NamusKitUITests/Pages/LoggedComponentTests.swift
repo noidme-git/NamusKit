@@ -61,6 +61,22 @@ enum LoggedComponent: String, CaseIterable {
     case loadedImage
     /// ``ActionBar``: its actions tapped, and its loading.
     case actionBar
+    /// ``HistogramRow``: a tap, and the app selecting it.
+    case histogramRow
+    /// ``SwipeActionBar``: a tap, and a button turned on or off.
+    case swipeActionBar
+    /// ``SearchField``: focus, a search submitted, the words cleared.
+    case searchField
+    /// ``SearchSuggestionRow``: chosen, filled in, deleted.
+    case searchSuggestionRow
+    /// `toast(item:edge:duration:content:)`: shown, announced, dismissed, its action used.
+    case toast
+    /// ``CodeField``: how much is typed, a paste, the code completed or invalid.
+    case codeField
+    /// ``CopyableText``: a copy.
+    case copyableText
+    /// ``AddressCard``: chosen, and asked to edit or delete.
+    case addressCard
     /// ``InlineNotice``: a tap on its action.
     case inlineNotice
     /// ``TypingIndicator``: shown, announced and hidden.
@@ -111,6 +127,14 @@ enum LoggedComponent: String, CaseIterable {
         case .sortMenu: SortMenuEvents.category
         case .loadedImage: LoadedImageEvents.category
         case .actionBar: ActionBarEvents.category
+        case .histogramRow: HistogramRowEvents.category
+        case .swipeActionBar: SwipeActionBarEvents.category
+        case .searchField: SearchFieldEvents.category
+        case .searchSuggestionRow: SearchSuggestionRowEvents.category
+        case .toast: ToastEvents.category
+        case .codeField: CodeFieldEvents.category
+        case .copyableText: CopyableTextEvents.category
+        case .addressCard: AddressCardEvents.category
         case .inlineNotice: InlineNoticeEvents.category
         case .typingIndicator: TypingIndicatorEvents.category
         case .reactionStrip: ReactionStripEvents.category

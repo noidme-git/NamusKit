@@ -200,4 +200,11 @@ struct BannerAccessibilityTests {
         #expect(Banner(LocalizedStringResource("Offline")).speaksTitle)
         #expect(!Banner(Text(verbatim: "Offline")).speaksTitle)
     }
+
+    @Test("A spoken title is the string as it is, or the resource in the banner's locale")
+    func spokenTitle() {
+        #expect(SpokenTitle.plain("Offline").resolved(in: Locale(identifier: "hi")) == "Offline")
+        let resource = LocalizedStringResource("Close", bundle: #bundle)
+        #expect(SpokenTitle.resource(resource).resolved(in: Locale(identifier: "en")) == "Close")
+    }
 }

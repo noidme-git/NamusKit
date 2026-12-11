@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "body": {
+      "$ref": "common.schema.json#/$defs/node"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "kind": {
+      "const": "fragment"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "params": {
+      "$ref": "common.schema.json#/$defs/parameters"
+    }
+  },
+  "required": ["namus", "kind", "id", "body"],
+  "title": "Namus 0.1: a fragment file",
+  "type": "object"
+}

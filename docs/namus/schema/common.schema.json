@@ -1,0 +1,1029 @@
+{
+  "$defs": {
+    "a11y": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "actions": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "#/$defs/comment"
+              },
+              "do": {
+                "$ref": "#/$defs/actions"
+              },
+              "name": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["name", "do"],
+            "type": "object"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "combine": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "hint": {
+          "$ref": "#/$defs/text"
+        },
+        "isHeader": {
+          "type": "boolean"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "sortPriority": {
+          "maximum": 100,
+          "minimum": -100,
+          "type": "integer"
+        },
+        "value": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "type": "object"
+    },
+    "action": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "state.set"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "path": {
+              "$ref": "#/$defs/statePath"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "value": {
+              "$ref": "#/$defs/argument"
+            }
+          },
+          "required": ["do", "path", "value"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "state.reset"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "path": {
+              "$ref": "#/$defs/statePath"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "path"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "navigate.push"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "screen": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do", "screen"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "navigate.present"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "screen": {
+              "$ref": "#/$defs/identifier"
+            },
+            "style": {
+              "enum": ["sheet", "fullScreen"],
+              "type": "string"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do", "screen"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "navigate.back"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "navigate.dismiss"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "navigate.tab"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "tab": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "tab"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "alert": {
+              "$ref": "#/$defs/identifier"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "alert.show"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "alert"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "data.reload"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "source": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "source"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "data.loadMore"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "source": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "source"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "theme.choose"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "theme": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "theme"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "actions": {
+              "$ref": "#/$defs/identifier"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "run"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "actions"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "api.send"
+            },
+            "endpoint": {
+              "$ref": "#/$defs/qualifiedName"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do", "endpoint"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "link.open"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "link": {
+              "$ref": "#/$defs/identifier"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do", "link"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": ["text"]
+            },
+            {
+              "required": ["link"]
+            }
+          ],
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "share.show"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "link": {
+              "$ref": "#/$defs/identifier"
+            },
+            "text": {
+              "$ref": "#/$defs/text"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "const": "permission.request"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "permission": {
+              "enum": ["notifications", "location", "camera", "microphone", "contacts", "bluetooth"],
+              "type": "string"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            }
+          },
+          "required": ["do", "permission"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "catch": {
+              "$ref": "#/$defs/actions"
+            },
+            "do": {
+              "description": "a qualified name: one to four identifiers joined by dots, such as shop.product",
+              "not": {
+                "enum": ["state.set", "state.reset", "navigate.push", "navigate.present", "navigate.back", "navigate.dismiss", "navigate.tab", "alert.show", "data.reload", "data.loadMore", "theme.choose", "run", "api.send", "link.open", "share.show", "permission.request"]
+              },
+              "pattern": "^[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){0,3}$",
+              "type": "string"
+            },
+            "finally": {
+              "$ref": "#/$defs/actions"
+            },
+            "if": {
+              "$ref": "#/$defs/formula"
+            },
+            "then": {
+              "$ref": "#/$defs/actions"
+            },
+            "with": {
+              "$ref": "#/$defs/with"
+            }
+          },
+          "required": ["do"],
+          "type": "object"
+        }
+      ],
+      "required": ["do"],
+      "type": "object"
+    },
+    "actions": {
+      "items": {
+        "$ref": "#/$defs/action"
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "argument": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/literal"
+        },
+        {
+          "$ref": "#/$defs/formula"
+        }
+      ]
+    },
+    "binding": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "bind": {
+          "$ref": "#/$defs/statePath"
+        }
+      },
+      "required": ["bind"],
+      "type": "object"
+    },
+    "comment": {
+      "description": "a comment of at most 1,000 characters",
+      "maxLength": 1000,
+      "type": "string"
+    },
+    "componentTokens": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "$ref": "#/$defs/literal"
+        },
+        "maxProperties": 64,
+        "propertyNames": {
+          "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+          "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "maxProperties": 32,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "componentType": {
+      "description": "a component type: an upper camel case Swift type name, optionally after app., such as ListRow",
+      "pattern": "^(app\\.)?[A-Z][A-Za-z0-9]{0,47}$",
+      "type": "string"
+    },
+    "duration": {
+      "description": "a duration in ISO 8601: PnD, or PT with hours, minutes and seconds, such as PT5M",
+      "pattern": "^P([0-9]{1,4}D|T([0-9]{1,4}H([0-9]{1,4}M)?([0-9]{1,6}S)?|[0-9]{1,4}M([0-9]{1,6}S)?|[0-9]{1,6}S))$",
+      "type": "string"
+    },
+    "flag": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/formula"
+        }
+      ]
+    },
+    "formula": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "=": {
+          "description": "a formula of at most 512 characters",
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["="],
+      "type": "object"
+    },
+    "identifier": {
+      "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+      "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+      "type": "string"
+    },
+    "literal": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "description": "a string of at most 4,096 characters",
+          "maxLength": 4096,
+          "type": "string"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/literal"
+          },
+          "maxItems": 64,
+          "type": "array"
+        }
+      ]
+    },
+    "modifiers": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "componentTokens": {
+          "$ref": "#/$defs/componentTokens"
+        },
+        "concealed": {
+          "$ref": "#/$defs/flag"
+        },
+        "disabled": {
+          "$ref": "#/$defs/flag"
+        },
+        "frame": {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "#/$defs/comment"
+            },
+            "alignment": {
+              "enum": ["leading", "center", "trailing", "top", "bottom"],
+              "type": "string"
+            },
+            "height": {
+              "enum": ["fill", "fit"],
+              "type": "string"
+            },
+            "width": {
+              "enum": ["fill", "fit"],
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "legibilityScrim": {
+          "enum": ["top", "bottom"],
+          "type": "string"
+        },
+        "padding": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/spacing"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "$comment": {
+                  "$ref": "#/$defs/comment"
+                },
+                "amount": {
+                  "$ref": "#/$defs/spacing"
+                },
+                "edges": {
+                  "items": {
+                    "enum": ["top", "bottom", "leading", "trailing", "horizontal", "vertical"],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "minItems": 1,
+                  "type": "array",
+                  "uniqueItems": true
+                }
+              },
+              "required": ["edges", "amount"],
+              "type": "object"
+            }
+          ]
+        },
+        "privacySensitive": {
+          "type": "boolean"
+        },
+        "skeleton": {
+          "$ref": "#/$defs/flag"
+        },
+        "surface": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/surfaceRole"
+            },
+            {
+              "$ref": "#/$defs/formula"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "node": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "a11y": {
+          "$ref": "#/$defs/a11y"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "maxItems": 200,
+          "type": "array"
+        },
+        "fallback": {
+          "$ref": "#/$defs/node"
+        },
+        "id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "if": {
+          "$ref": "#/$defs/formula"
+        },
+        "modifiers": {
+          "$ref": "#/$defs/modifiers"
+        },
+        "on": {
+          "additionalProperties": {
+            "$ref": "#/$defs/actions"
+          },
+          "maxProperties": 8,
+          "propertyNames": {
+            "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+            "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "props": {
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          },
+          "maxProperties": 32,
+          "propertyNames": {
+            "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+            "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "slots": {
+          "additionalProperties": {
+            "$ref": "#/$defs/node"
+          },
+          "maxProperties": 8,
+          "propertyNames": {
+            "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+            "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "type": {
+          "$ref": "#/$defs/componentType"
+        }
+      },
+      "required": ["type"],
+      "type": "object"
+    },
+    "parameters": {
+      "additionalProperties": {
+        "$ref": "#/$defs/type"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "qualifiedName": {
+      "description": "a qualified name: one to four identifiers joined by dots, such as shop.product",
+      "pattern": "^[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){0,3}$",
+      "type": "string"
+    },
+    "spacing": {
+      "enum": ["xxSmall", "xSmall", "small", "medium", "large", "xLarge", "xxLarge", "xxxLarge"],
+      "type": "string"
+    },
+    "state": {
+      "additionalProperties": {
+        "$ref": "#/$defs/stateDeclaration"
+      },
+      "maxProperties": 128,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "stateDeclaration": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "initial": {
+          "$ref": "#/$defs/literal"
+        },
+        "maxLength": {
+          "maximum": 65536,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "persist": {
+          "type": "boolean"
+        },
+        "range": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "sensitive": {
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/type"
+        }
+      },
+      "required": ["type", "initial"],
+      "type": "object"
+    },
+    "statePath": {
+      "description": "a state path: screen. or app. and a declared key, such as screen.quantity",
+      "pattern": "^(screen|app)\\.[a-z][A-Za-z0-9]{0,47}$",
+      "type": "string"
+    },
+    "stringKey": {
+      "description": "a string key: lower camel case parts joined by dots, such as product.addToCart",
+      "maxLength": 128,
+      "pattern": "^[a-z][A-Za-z0-9]*(\\.[a-z][A-Za-z0-9]*){0,5}$",
+      "type": "string"
+    },
+    "surfaceRole": {
+      "enum": ["background", "card", "field", "chip", "bar", "floatingControl", "sheet", "menu", "overlayOnMedia", "outgoingBubble", "incomingBubble"],
+      "type": "string"
+    },
+    "text": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/words"
+        },
+        {
+          "$ref": "#/$defs/verbatim"
+        },
+        {
+          "$ref": "#/$defs/formula"
+        }
+      ]
+    },
+    "type": {
+      "description": "a type: a built-in name or an upper camel case record or enumeration, optionally in list<…>, optionally followed by ?, such as list<Product>?",
+      "maxLength": 120,
+      "pattern": "^(list<)?([a-z][A-Za-z]*|[A-Z][A-Za-z0-9]{0,47})(>)?\\??$",
+      "type": "string"
+    },
+    "value": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/literal"
+        },
+        {
+          "$ref": "#/$defs/formula"
+        },
+        {
+          "$ref": "#/$defs/words"
+        },
+        {
+          "$ref": "#/$defs/verbatim"
+        },
+        {
+          "$ref": "#/$defs/binding"
+        }
+      ]
+    },
+    "verbatim": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "verbatim": {
+          "description": "untranslated words of 1 to 200 characters",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["verbatim"],
+      "type": "object"
+    },
+    "version": {
+      "description": "a version: major.minor, such as 0.1",
+      "pattern": "^(0|[1-9][0-9]{0,2})\\.(0|[1-9][0-9]{0,2})$",
+      "type": "string"
+    },
+    "with": {
+      "additionalProperties": {
+        "$ref": "#/$defs/argument"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "words": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "#/$defs/comment"
+        },
+        "args": {
+          "items": {
+            "$ref": "#/$defs/argument"
+          },
+          "maxItems": 8,
+          "type": "array"
+        },
+        "string": {
+          "$ref": "#/$defs/stringKey"
+        }
+      },
+      "required": ["string"],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Namus 0.1: the shapes every file kind shares"
+}

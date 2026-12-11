@@ -77,9 +77,17 @@ enum SegmentedRingLook {
     /// What VoiceOver reads of a ring of `seen`: one element whose value says how many items are new, such as "3 new",
     /// or "All seen"; nothing for a ring of no items, which draws nothing.
     static func accessibility(seen: [Bool]) -> ViewAccessibility {
-        guard !seen.isEmpty else { return .hidden }
+        guard let words = valueWords(seen: seen) else { return .hidden }
+        return ViewAccessibility(element: .ignoringParts, value: .kit(words))
+    }
+
+    /// The words VoiceOver reads as the value of a ring of `seen`: how many items are new, such as "3 new", or "All
+    /// seen"; nil for a ring of no items. A view that reads the ring as part of its own element, such as a decorated
+    /// avatar, joins these to its other words.
+    static func valueWords(seen: [Bool]) -> LocalizedStringResource? {
+        guard !seen.isEmpty else { return nil }
         let new = seen.count(where: { !$0 })
-        return ViewAccessibility(element: .ignoringParts, value: .kit(new > 0 ? KitWords.newCount(new) : allSeen))
+        return new > 0 ? KitWords.newCount(new) : allSeen
     }
 
     /// "All seen": a ring whose items the person has all seen.
@@ -125,6 +133,14 @@ enum SegmentedRingLook {
     ) -> Theme.BorderWidth {
         guard differentiatesWithoutColor else { return borders.emphasized }
         return borders.stateWidth(isMarked: !isSeen)
+    }
+
+    /// The widest arc a ring draws with `borders`: the room to leave for it around what it marks, so no arc, however
+    /// Differentiate Without Color thickens it, eats into the gap or the picture inside.
+    static func widestThickness(borders: Theme.Borders, differentiatesWithoutColor: Bool) -> Theme.BorderWidth {
+        [true, false]
+            .map { thickness(isSeen: $0, borders: borders, differentiatesWithoutColor: differentiatesWithoutColor) }
+            .max() ?? borders.emphasized
     }
 
     /// The arcs of the items `seen` says, in `palette`, each as thick as `thickness` gives for it.

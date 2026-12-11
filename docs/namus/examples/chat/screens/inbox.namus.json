@@ -1,0 +1,91 @@
+{
+  "namus": "0.1",
+  "kind": "screen",
+  "id": "inbox",
+  "title": { "string": "inbox.title" },
+  "titleDisplay": "large",
+  "state": {
+    "query": { "type": "string", "initial": "", "maxLength": 200, "sensitive": true }
+  },
+  "search": { "text": { "bind": "screen.query" }, "prompt": { "string": "inbox.searchPrompt" } },
+  "data": { "conversations": { "source": "chat.conversations" } },
+  "body": {
+    "type": "DataPhase",
+    "props": { "data": "conversations" },
+    "slots": {
+      "loading": { "type": "ProgressView" },
+      "empty": {
+        "type": "EmptyState",
+        "props": {
+          "title": { "string": "inbox.empty.title" },
+          "systemImage": "bubble.left.and.bubble.right",
+          "description": { "string": "inbox.empty.description" }
+        }
+      },
+      "failed": {
+        "type": "EmptyState",
+        "props": { "title": { "string": "inbox.failed.title" }, "systemImage": "exclamationmark.triangle" }
+      },
+      "loaded": {
+        "type": "List",
+        "children": [
+          {
+            "type": "ForEach",
+            "props": {
+              "items": { "=": "filter(data.conversations.value, isBlank(screen.query) || search(it.title, screen.query))" },
+              "key": { "=": "item.id" }
+            },
+            "slots": {
+              "content": {
+                "type": "ListRow",
+                "props": { "title": { "=": "item.title" }, "subtitle": { "=": "item.lastText" } },
+                "slots": {
+                  "leading": {
+                    "type": "Avatar",
+                    "props": { "name": { "=": "item.title" }, "colorSeed": { "=": "item.colorSeed" }, "size": "medium" }
+                  },
+                  "trailing": {
+                    "type": "VStack",
+                    "props": { "alignment": "trailing", "spacing": "xxSmall" },
+                    "children": [
+                      {
+                        "type": "TimestampText",
+                        "if": { "=": "item.lastDate != null" },
+                        "props": { "date": { "=": "item.lastDate" }, "style": "compact" }
+                      },
+                      {
+                        "type": "HStack",
+                        "props": { "spacing": "xxSmall" },
+                        "children": [
+                          {
+                            "type": "Icon",
+                            "if": { "=": "item.isMuted" },
+                            "props": { "systemImage": "bell.slash", "name": { "string": "inbox.muted" } }
+                          },
+                          {
+                            "type": "Badge",
+                            "if": { "=": "item.unreadCount > 0" },
+                            "props": { "count": { "=": "item.unreadCount" } }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "on": {
+                  "tap": [
+                    {
+                      "do": "navigate.push",
+                      "screen": "conversation",
+                      "with": { "conversationID": { "=": "item.id" }, "title": { "=": "item.title" } }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

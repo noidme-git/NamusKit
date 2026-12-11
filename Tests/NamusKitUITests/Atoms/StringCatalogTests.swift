@@ -41,7 +41,11 @@ struct StringCatalogTests {
         "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
         "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
-        "Info"
+        "Info",
+        // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
+        "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
+        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
+        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their

@@ -238,6 +238,16 @@ Kits ready on `main`:
   refuses it with the reason, and hands it to the module that owns it; a root view installs NamusKitUI's theme and the
   log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
   a link's text or a parameter's value.
+- **NamusKitLanguage** (Scaffold): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
+  app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
+  vocabulary the kits and the app register (components, capabilities, data providers, native screens and types) and
+  loaded only from the app's own bundle under a lockfile of SHA-256 digests, so nothing from the network can add a
+  screen, a formula or an action. Typed formulas that can't loop and fail closed, content decoded as its declared type,
+  signed remote settings bound to one app, an expiry and a sequence (verified with the Identity kit's key), request
+  and link URLs built from declared endpoints only, sensitive values followed wherever they go, and a project check
+  for build tools that writes the lock. The format's reference, examples and JSON Schemas are in
+  [docs/namus](docs/namus/SPEC.md). The log holds counts, codes, type names and durations, never a value or an
+  identifier.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

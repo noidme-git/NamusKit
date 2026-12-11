@@ -131,6 +131,9 @@ enum WebsiteGallery {
         case .content(let sample): ContentSampleView(sample: sample).body
         case .input(let sample): InputSampleView(sample: sample).body
         case .display(let sample): DisplaySampleView(sample: sample).body
+        case .entry(let sample): EntrySampleView(sample: sample).body
+        case .feedback(let sample): FeedbackSampleView(sample: sample).body
+        case .people(let sample): PeopleSampleView(sample: sample).body
         case .chat(let sample): ChatSampleView(sample: sample).body
         case .call(let sample): CallSampleView(sample: sample).body
         }

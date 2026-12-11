@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -60,6 +59,7 @@ public struct StatusTimeline: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var ownExpanded: Set<ProgressStep.ID> = []
 
@@ -80,7 +80,12 @@ public struct StatusTimeline: View {
         .viewAccessibility(StatusTimelineLook.accessibility)
         .onChange(of: latest) { _, latest in
             guard let latest else { return }
-            StatusTimelineLook.announce(latest, in: locale, events: StatusTimelineEvents(log: log))
+            StatusTimelineLook.announce(
+                latest,
+                in: locale,
+                announcer: announcer,
+                events: StatusTimelineEvents(log: log)
+            )
         }
     }
 
@@ -170,8 +175,8 @@ private struct TimelineRow: View {
     }
 }
 
-/// A timeline's rules and what VoiceOver hears of it: pure value code, except ``announce(_:in:events:)``, which posts
-/// the announcement and writes it.
+/// A timeline's rules and what VoiceOver hears of it: pure value code, except
+/// ``announce(_:in:announcer:events:)``, which announces through the environment's announcer and writes it.
 enum StatusTimelineLook {
     /// The latest step a process has reached: its place, from 0, and its status.
     struct Latest: Hashable {
@@ -259,10 +264,15 @@ enum StatusTimelineLook {
             )
     }
 
-    /// Has VoiceOver say "Status updated", in `locale`, now the latest step is `latest`, and writes the change to
-    /// `events`.
+    /// Has VoiceOver say "Status updated", in `locale`, through `announcer`, now the latest step is `latest`, and
+    /// writes the change to `events`.
     @MainActor
-    static func announce(_ latest: Latest, in locale: Locale, events: StatusTimelineEvents) {
+    static func announce(
+        _ latest: Latest,
+        in locale: Locale,
+        announcer: Announcer,
+        events: StatusTimelineEvents
+    ) {
         events.latestChanged(to: latest)
         var words = LocalizedStringResource(
             "Status updated",
@@ -270,7 +280,7 @@ enum StatusTimelineLook {
             comment: "What VoiceOver says when an order's or a request's history, on screen, reaches a new step."
         )
         words.locale = locale
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 }
 

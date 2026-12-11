@@ -1,0 +1,100 @@
+import NamusKitCore
+import SwiftUI
+@testable import NamusKitUI
+
+extension LogCoverageTests {
+    /// What one of the feedback molecules' samples writes, as ``duty(of:)`` asks.
+    static func feedbackDuty(of sample: FeedbackSample) -> Duty {
+        switch sample {
+        case .toast, .toastWithAction, .toastWithLeading:
+            .writes(.toast)
+        case .swipeActionBar, .swipeActionBarCounted:
+            .writes(.swipeActionBar)
+        case .histogramRow, .histogramRowSelected, .histogramRowEmpty:
+            .writes(.histogramRow)
+        }
+    }
+
+    static func driveHistogramRow(_ log: Log) -> [Written] {
+        func row(isSelected: Bool) -> some View {
+            HistogramRow(appText, fraction: 0.5, count: 7, bucket: 5, isSelected: isSelected) {}
+                .log(log)
+        }
+        let stage = Stage(row(isSelected: false))
+        stage.show(row(isSelected: true))
+        HistogramRowLook.tap(bucket: 5, events: HistogramRowEvents(log: log)) {}
+        return [
+            Written(.debug, "selected bucket=5 isSelected=true"),
+            Written(.info, "tapped bucket=5")
+        ]
+    }
+
+    static func driveSwipeActionBar(_ log: Log) -> [Written] {
+        let custom = SwipeActionBar.Kind.custom(id: appText, systemImage: appText, title: Text(verbatim: appText))
+        func bar(isEnabled: Bool) -> some View {
+            SwipeActionBar(
+                actions: [
+                    SwipeActionBar.Action(.pass),
+                    SwipeActionBar.Action(.highlight, count: 3, isEnabled: isEnabled),
+                    SwipeActionBar.Action(custom, isEnabled: isEnabled)
+                ]
+            ) { _ in }
+            .log(log)
+        }
+        let stage = Stage(bar(isEnabled: true))
+        stage.show(bar(isEnabled: false))
+        let events = SwipeActionBarEvents(log: log)
+        SwipeActionBarLook.tap(.like, events: events) { _ in }
+        SwipeActionBarLook.tap(custom, events: events) { _ in }
+        return [
+            Written(.debug, "enabled kind=highlight isEnabled=false"),
+            Written(.debug, "enabled kind=custom id=<redacted> isEnabled=false"),
+            Written(.info, "actionTapped kind=like"),
+            Written(.info, "actionTapped kind=custom id=<redacted>")
+        ]
+    }
+
+    static func driveToast(_ log: Log) -> [Written] {
+        let presentation = ToastShown()
+        // A new binding each time, as an app's state gives one, so the drawing sees that what it reads changed.
+        func item() -> Binding<ToastShown.Item?> {
+            Binding(get: { presentation.item }, set: { presentation.item = $0 })
+        }
+        func screen() -> some View {
+            Color.clear
+                .toast(item: item()) { _ in
+                    Toast(appText, actionTitle: appText) {}
+                }
+                .environment(\.announcer, Announcer { _ in })
+                .log(log)
+        }
+        presentation.item = ToastShown.Item(id: 1)
+        let stage = Stage(screen())
+        presentation.item = ToastShown.Item(id: 2)
+        stage.show(screen())
+        presentation.item = nil
+        stage.show(screen())
+        ToastLook.act(events: ToastEvents(log: log), dismissal: nil) {}
+        return [
+            Written(.notice, "shown edge=bottom action=true"),
+            Written(.debug, "announced spoken=true"),
+            Written(.notice, "dismissed reason=replaced"),
+            Written(.notice, "shown edge=bottom action=true"),
+            Written(.debug, "announced spoken=true"),
+            Written(.notice, "dismissed reason=app"),
+            Written(.info, "actionTapped")
+        ]
+    }
+}
+
+/// The toast an app shows, as its state holds it.
+@MainActor
+final class ToastShown {
+    /// A toast's item, identified by a number.
+    struct Item: Identifiable {
+        let id: Int
+    }
+
+    /// The toast shown; nil for none.
+    var item: Item?
+}

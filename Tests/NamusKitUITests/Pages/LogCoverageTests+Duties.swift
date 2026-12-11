@@ -53,6 +53,7 @@ extension LogCoverageTests {
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
         case tagList
         case priceLabel, ratingIndicator
+        case avatarPresence, avatarRing
         case timestampLine, callHeader
 
         /// Why it writes nothing.
@@ -148,6 +149,8 @@ extension LogCoverageTests {
                 "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
             case .ratingIndicator:
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
+            case .avatarPresence, .avatarRing:
+                peopleReason
             case .timestampLine:
                 "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
                     + "them, and a message's details are never logged."
@@ -172,6 +175,9 @@ extension LogCoverageTests {
         case .content(let sample): contentDuty(of: sample)
         case .input(let sample): inputDuty(of: sample)
         case .display(let sample): displayDuty(of: sample)
+        case .entry(let sample): entryDuty(of: sample)
+        case .feedback(let sample): feedbackDuty(of: sample)
+        case .people(let sample): peopleDuty(of: sample)
         case .chat(let sample): chatDuty(of: sample)
         case .call(let sample): callDuty(of: sample)
         }
