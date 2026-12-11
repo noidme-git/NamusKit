@@ -74,7 +74,8 @@ Anything that reaches outside it is a capability, and each is checked before it 
 2. A kit registered it, or it's one the renderer provides.
 3. The ``CapabilityPolicy`` in the configuration allows it.
 4. A person's own action started it, unless its kit allows any event and it has no effect a person must start.
-5. Its arguments fit its parameters, and a sensitive value goes only to a parameter that takes one.
+5. Its arguments fit its parameters. (That a sensitive value goes only to a parameter that takes one is proved
+   earlier: a project that breaks it never loads.)
 6. It isn't already running, when it runs one call at a time.
 
 The first check that fails refuses it, with a ``Refusal``. An action's `catch` runs with `error.kind`; when it has

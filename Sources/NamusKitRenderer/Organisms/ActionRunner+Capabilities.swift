@@ -68,8 +68,12 @@ extension ActionRunner {
         }
     }
 
-    /// `arguments` computed and fitted to `parameters`; nil when one has no value, doesn't fit, isn't declared, or is
-    /// a sensitive value given to a parameter that doesn't take one.
+    /// `arguments` computed and fitted to `parameters`; nil when one has no value, doesn't fit, or isn't declared.
+    ///
+    /// Where a sensitive value may go isn't checked here: the validator proved it from the declared types, field by
+    /// field, before the app could load. The renderer's own sensitivity errs towards sensitive (a row whose record
+    /// holds any sensitive field counts as sensitive whole) because it only decides how a value is drawn; refusing
+    /// with it would turn away a row's id the validator knows isn't personal.
     func checkedArguments(
         _ arguments: [Identifier: ArgumentValue],
         for parameters: [ParameterDeclaration],
@@ -84,10 +88,6 @@ extension ActionRunner {
                 guard parameter.type.isOptional else { return nil }
                 values[parameter.name] = .null
                 continue
-            }
-            if case .formula(let formula) = given, !parameter.isSensitive,
-               context.isSensitive(formula, locals: origin.locals) {
-                return nil
             }
             guard let value = context.argument(given, locals: origin.locals, roots: origin.roots),
                   let fitted = ValueCoercion.coerce(value, to: parameter.type, in: runtime.types) else { return nil }
