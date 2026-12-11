@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Values that change how data tables look: the tone of a highlighted row, the role of the words in the cells, and the
-/// padding inside each cell. ``DataTable`` draws with them.
+/// Values that change how data tables look: the tone of a highlighted row or column, the role of the words in the
+/// cells, and the padding inside each cell. ``DataTable`` draws with them.
 ///
 /// Every value is optional: nil keeps the theme's own. Lengths are in points at the regular density, before the
 /// theme's density scales them.
@@ -11,10 +11,12 @@ import SwiftUI
 ///     .componentTokens(\.dataTable, DataTableTokens(highlightTone: .success))
 /// ```
 ///
-/// The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). A highlighted
-/// row's words are heavier too, and VoiceOver says it's selected, so it never shows by colour alone.
+/// The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``): the highlight
+/// is the theme's selected surface in that tone, edged in it where the theme outlines selection. A highlighted row's or
+/// column's words are heavier too, and VoiceOver says a row is selected and a column's cells highlighted, so neither
+/// shows by colour alone.
 public struct DataTableTokens: Sendable, Hashable {
-    /// The tone a highlighted row is drawn in. Nil: the accent.
+    /// The tone a highlighted row or column is drawn in. Nil: the accent.
     public var highlightTone: Tone?
     /// The role of the words in the cells. Nil: ``TextRole/body``.
     public var cellTextRole: TextRole?
@@ -24,7 +26,7 @@ public struct DataTableTokens: Sendable, Hashable {
     /// Creates data table tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - highlightTone: The tone a highlighted row is drawn in.
+    ///   - highlightTone: The tone a highlighted row or column is drawn in.
     ///   - cellTextRole: The role of the words in the cells.
     ///   - cellPadding: The padding inside each cell, in points.
     public init(highlightTone: Tone? = nil, cellTextRole: TextRole? = nil, cellPadding: CGFloat? = nil) {
@@ -42,7 +44,7 @@ public struct DataTableTokens: Sendable, Hashable {
         )
     }
 
-    /// The tone a highlighted row is drawn in.
+    /// The tone a highlighted row or column is drawn in.
     var resolvedHighlightTone: Tone {
         highlightTone ?? .accent
     }

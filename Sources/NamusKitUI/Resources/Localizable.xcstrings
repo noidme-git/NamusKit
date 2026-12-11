@@ -291,6 +291,35 @@
         }
       }
     },
+    "%@, highlighted" : {
+      "comment" : "How VoiceOver reads a cell in a column of a table the app highlights, such as the person's own plan in a comparison: the cell, such as Chest: 96 cm, then that its column is highlighted.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, highlighted"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, हाइलाइट किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, முன்னிலைப்படுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, హైలైట్ చేయబడింది"
+          }
+        }
+      }
+    },
     "%@, maximum" : {
       "comment" : "VoiceOver's name for a range slider's upper thumb: the slider's title, then maximum.",
       "localizations" : {

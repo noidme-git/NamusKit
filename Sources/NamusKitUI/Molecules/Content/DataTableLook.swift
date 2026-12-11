@@ -75,6 +75,23 @@ enum DataTableLook {
         return row.cells.indices.contains(index) ? row.cells[index] : nil
     }
 
+    /// The surface a highlighted row or column is drawn on: the background, the plainest surface of the content layer,
+    /// selected in `tone`. So it takes the tone's quiet colour, and an edge in the tone where the theme outlines
+    /// selection, as the outlined and high-contrast families and Differentiate Without Color do; in no family does it
+    /// cast a shadow over the next cell or answer touch as a control does.
+    static func highlight(tone: Tone) -> SurfaceRequest {
+        SurfaceRequest(role: .background, isSelected: true, selectedTone: tone)
+    }
+
+    /// The row a table dims as pressed, `current`, once a part of the row at `row` is pressed or let go,
+    /// `isPressed`: that row while it's pressed; none once it's let go, unless another row was pressed since.
+    static func pressedRow(after current: Int?, row: Int, isPressed: Bool) -> Int? {
+        if isPressed {
+            return row
+        }
+        return current == row ? nil : current
+    }
+
     /// The text role of a cell: the headline for a title or a row's name, else the tokens' cell role; the emphasis
     /// role on a highlighted row or column, so the highlight shows by weight as well as by colour.
     static func textRole(isHeader: Bool, isHighlighted: Bool, tokens: DataTableTokens) -> TextRole {
@@ -90,20 +107,25 @@ enum DataTableLook {
     }
 
     /// What VoiceOver hears of a row: its name under the first column's title, "Size: M", then each cell under its
-    /// column's title, "Chest: 96 cm, Waist: 81 cm", an empty cell left out; "Selected" where it's highlighted; and,
-    /// where it can be tapped, the name alone for Voice Control.
+    /// column's title, "Chest: 96 cm, Waist: 81 cm", an empty cell left out; "highlighted" after the cell, or the name,
+    /// in `highlightedColumn`; "Selected" where the row is highlighted; and, where it can be tapped, the name alone for
+    /// Voice Control.
     static func rowAccessibility(
         _ row: DataTable.Row,
         columns: [Text],
+        highlightedColumn: Int?,
         isHighlighted: Bool,
         isTappable: Bool
     ) -> ViewAccessibility {
+        func marked(_ words: Text, column: Int) -> Text {
+            column == highlightedColumn ? highlighted(words) : words
+        }
         let cells = columns.indices.dropFirst().compactMap { column in
-            cell(of: row, column: column).map { headed($0, under: columns[column]) }
+            cell(of: row, column: column).map { marked(headed($0, under: columns[column]), column: column) }
         }
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(name(of: row, columns: columns))),
+            label: .words(.given(marked(name(of: row, columns: columns), column: 0))),
             value: SpokenList.joined(cells).map(ViewAccessibility.Words.given),
             traits: isHighlighted ? .isSelected : [],
             inputLabels: isTappable ? [.given(row.header)] : []
@@ -125,6 +147,19 @@ enum DataTableLook {
             comment: """
                 How VoiceOver reads one cell of a table, such as a size chart: the column's title, then what the cell \
                 holds, such as Chest: 96 cm.
+                """
+        )
+    }
+
+    /// A cell in a highlighted column as VoiceOver reads it: "Chest: 96 cm, highlighted", so people hear the column
+    /// others see by its tint and weight.
+    static func highlighted(_ words: Text) -> Text {
+        Text(
+            "\(words), highlighted",
+            bundle: #bundle,
+            comment: """
+                How VoiceOver reads a cell in a column of a table the app highlights, such as the person's own plan \
+                in a comparison: the cell, such as Chest: 96 cm, then that its column is highlighted.
                 """
         )
     }
