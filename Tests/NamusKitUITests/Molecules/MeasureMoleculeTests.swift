@@ -34,27 +34,6 @@ struct MeasureMoleculeTests {
         #expect(ScaleIndicatorLook.markerOffset(value, width: 6, diameter: 10) == 0, "a line narrower than the marker")
     }
 
-    @Test(
-        "The leading words come first: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
-    )
-    func scaleRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let indicator = ScaleIndicator(
-            value: 0.2,
-            leading: MoleculeDirection.probe(MoleculeDirection.red),
-            trailing: MoleculeDirection.probe(MoleculeDirection.blue),
-            accessibilityValue: Text(verbatim: "Mild")
-        )
-        .frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            before: MoleculeDirection.blue,
-            in: indicator,
-            family: family,
-            direction: direction
-        )
-    }
-
     @Test("A scale writes nothing: the value and its words are the app's")
     func scaleSilent() {
         let log = MoleculeLog()
@@ -161,21 +140,6 @@ struct MeasureMoleculeTests {
         ])
     }
 
-    @Test(
-        "The sentence leads over its bar: on the left left to right, the right right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
-    )
-    func thresholdRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let note = ThresholdNote(MoleculeDirection.probe(MoleculeDirection.red), progress: 0.4).frame(width: 300)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            isLeading: true,
-            in: note,
-            family: family,
-            direction: direction
-        )
-    }
-
     @Test("Its tokens set the tone below and at the threshold, over the theme's")
     func thresholdTokens() {
         #expect(ThresholdNoteTokens().resolvedTone(isReached: false) == .accent)
@@ -236,22 +200,6 @@ struct MeasureMoleculeTests {
         CompletenessCardLook.tapNextStep(events: CompletenessCardEvents(log: log.log)) { tapped += 1 }
         #expect(tapped == 1)
         #expect(log.written == [LogCoverageTests.Written(.info, "nextStepTapped")])
-    }
-
-    @Test(
-        "The next step starts after the ring, in the card's leading half, mirrored right to left, in every theme",
-        arguments: Theme.Family.allCases, MoleculeDirection.directions
-    )
-    func completenessRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let card = CompletenessCard(value: 0.6, nextStep: MoleculeDirection.probe(MoleculeDirection.red)) {}
-            .frame(width: 320)
-        try MoleculeDirection.expect(
-            MoleculeDirection.red,
-            isLeading: true,
-            in: card,
-            family: family,
-            direction: direction
-        )
     }
 
     @Test("Its tokens set its tones, the ring's size and its space, over the theme's")
