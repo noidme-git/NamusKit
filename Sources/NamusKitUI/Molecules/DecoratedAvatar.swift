@@ -82,15 +82,21 @@ public struct DecoratedAvatar: View {
 
     /// The avatar inside its ring, with its dot: one element for VoiceOver.
     private var circle: some View {
-        let thickness = theme.borders.emphasized.points(displayScale: displayScale)
         let gap = TokenSafety.spacing(theme.components.avatarRing.gap, in: theme, standard: theme.spacing.xxSmall)
-        let ringRoom = ringShown == nil ? 0 : gap + thickness
+        let ringRoom = ringShown.map { ring in
+            let widest = AvatarRingLook.widestThickness(
+                of: ring,
+                borders: theme.borders,
+                differentiatesWithoutColor: theme.differentiatesWithoutColor
+            )
+            return gap + widest.points(displayScale: displayScale)
+        } ?? 0
         let outerDiameter = avatar.size.diameter(density: theme.density, textScale: textScale) + 2 * ringRoom
         return avatar
             .padding(ringRoom)
             .overlay {
                 if let ringShown {
-                    ring(ringShown, thickness: thickness)
+                    drawnRing(ringShown)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -101,13 +107,16 @@ public struct DecoratedAvatar: View {
             .viewAccessibility(DecoratedAvatarLook.accessibility(presence: presenceShown, ring: ringShown))
     }
 
-    /// The ring around the avatar: its updates, as a segmented ring draws them, or how far something has gone.
+    /// The ring around the avatar: its updates, as a segmented ring draws them, or how far something has gone, in the
+    /// theme's emphasized edge. The circle's element reads the ring's words, so the segmented ring's own are hidden.
     @ViewBuilder
-    private func ring(_ ring: AvatarRing, thickness: CGFloat) -> some View {
+    private func drawnRing(_ ring: AvatarRing) -> some View {
         switch ring {
         case .segments(let seen):
             SegmentedRing(seen: seen)
+                .viewAccessibility(.hidden)
         case .progress(let fraction, let tone):
+            let thickness = theme.borders.emphasized.points(displayScale: displayScale)
             RingRenderer(
                 track: theme.palette.fill,
                 trackThickness: .points(thickness),
@@ -123,16 +132,16 @@ public struct DecoratedAvatar: View {
         }
     }
 
-    /// The presence dot, cut out of the picture by a ring in the colour of the surface around the avatar, its centre
+    /// The presence dot, cut out of the picture in the colour of the surface around the avatar, its centre
     /// `inset` points in from the bottom and the trailing edges, where the circle crosses the diagonal, and never past
     /// the avatar's frame.
     private func dot(centredAt inset: CGFloat) -> some View {
         let tokens = theme.components.avatarPresence
-        let cutOut = AvatarPresenceLook.ringWidth(theme.borders).points(displayScale: displayScale)
+        let cutOut = AvatarPresenceLook.cutOutWidth(theme.borders).points(displayScale: displayScale)
         return IndicatorDot(tone: tokens.tone ?? .success, size: AvatarPresenceLook.dotSize(for: avatar.size))
             .padding(cutOut)
             .background {
-                Color.clear.surface(SurfaceRequest(role: tokens.ring ?? .background), in: SurfaceShape.circle)
+                Color.clear.surface(SurfaceRequest(role: tokens.cutOutSurface ?? .background), in: SurfaceShape.circle)
             }
             .alignmentGuide(.trailing) { dot in
                 AvatarPresenceLook.guide(dotLength: dot.width, centreInset: inset)
@@ -145,9 +154,9 @@ public struct DecoratedAvatar: View {
 
 /// What VoiceOver hears of a decorated avatar's circle.
 enum DecoratedAvatarLook {
-    /// What VoiceOver hears of an avatar with `presence` and `ring`: the name and the parts as one element. A ring of
-    /// updates joins in the segmented ring's own words; a progress ring reads its share and the dot "Online", one
-    /// after the other where both show.
+    /// What VoiceOver hears of an avatar with `presence` and `ring`: the name and the parts as one element. The ring
+    /// reads its words, such as "2 new", "All seen" or a progress ring's share, and the dot "Online", one after the
+    /// other where both show, such as "2 new, Online".
     @MainActor
     static func accessibility(presence: Presence?, ring: AvatarRing?) -> ViewAccessibility {
         let ringValue = ring.flatMap(AvatarRingLook.value)

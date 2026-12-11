@@ -21,7 +21,7 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``CodeField`` | ``CodeFieldTokens`` | The space between the boxes |
 | ``CopyableText`` | ``CopyableTextTokens`` | The text style, the copy and copied symbols, the copied tone |
 | ``AddressCard`` | ``AddressCardTokens`` | Padding, spacing, the badges' and the note's tones |
-| `presence(_:)` on ``Avatar`` | ``AvatarPresenceTokens`` | The dot's tone, the surface its ring is cut in |
+| `presence(_:)` on ``Avatar`` | ``AvatarPresenceTokens`` | The dot's tone, the surface of the cut-out around it |
 | `editable(action:)` on ``Avatar`` | ``AvatarEditableTokens`` | The edit button's symbol and tone |
 | `ring(_:)` on ``Avatar`` | ``AvatarRingTokens`` | The gap between the ring and the picture |
 
