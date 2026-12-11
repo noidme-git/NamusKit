@@ -240,6 +240,7 @@ struct FormulaTypeChecker: Sendable {
 // MARK: Operators
 
 extension FormulaTypeChecker {
+    /// The type of a binary operation; the right side of `&&` is read with the left side's facts.
     func binary(
         _ operation: FormulaSyntax.BinaryOperator,
         _ lhs: FormulaSyntax,
@@ -251,92 +252,129 @@ extension FormulaTypeChecker {
         let rightContext = operation == .logicalAnd ? context.adding(Self.facts(of: lhs)) : context
         let right = try type(of: rhs, in: rightContext, elements: &elements)
         let isSensitive = left.isSensitive || right.isSensitive
-        func mismatch(_ message: String) -> FormulaTypeError { FormulaTypeError(code: .typeMismatch, message: message) }
+        let type: CheckedType
         switch operation {
         case .logicalAnd, .logicalOr:
             try expect(left, .bool, "'\(operation.rawValue)'")
             try expect(right, .bool, "'\(operation.rawValue)'")
-            return TypedValue(.bool, isSensitive: isSensitive)
+            type = .bool
         case .coalesce:
-            guard left.type.isOptional || left.type == .any else {
-                throw mismatch("'??' gives a value for one that may be missing; \(left.type) is never missing.")
-            }
-            let wrapped = left.type == .null ? CheckedType.any : left.type.unwrapped
-            guard let shared = table.unify(wrapped, right.type) else {
-                throw mismatch("'??' needs both sides of one type; these are \(wrapped) and \(right.type).")
-            }
-            return TypedValue(shared, isSensitive: isSensitive)
+            type = try coalescedType(left.type, right.type)
         case .equal, .notEqual:
-            // Comparing with null asks whether a value is there, which any value that may be missing can answer.
-            let asksPresence = (left.type == .null && (right.type.isOptional || right.type == .any))
-                || (right.type == .null && (left.type.isOptional || left.type == .any))
-            guard asksPresence || table.unify(left.type, right.type).map(isEquatable) == true else {
-                throw mismatch(
-                    "'\(operation.rawValue)' compares two values of one type; these are \(left.type) and \(right.type)."
-                )
-            }
-            return TypedValue(.bool, isSensitive: isSensitive)
+            try checkEquality(operation, left.type, right.type)
+            type = .bool
         case .less, .lessOrEqual, .greater, .greaterOrEqual:
-            guard let shared = table.unify(left.type, right.type), isOrdered(shared) else {
-                if left.type.isOptional || right.type.isOptional {
-                    throw FormulaTypeError(
-                        code: .optionalNotProven,
-                        message:
-                            """
-                            '\(operation.rawValue)' compares values, and one may be missing. Check it with \
-                            '!= null &&' first.
-                            """
-                    )
-                }
-                throw mismatch(
-                    """
-                    '\(operation.rawValue)' compares numbers, dates, durations or amounts of money of one type; \
-                    these are \(left.type) and \(right.type).
-                    """
-                )
-            }
-            return TypedValue(.bool, isSensitive: isSensitive)
+            try checkOrder(operation, left.type, right.type)
+            type = .bool
         case .add, .subtract, .multiply, .divide, .remainder:
-            if left.type.isText || right.type.isText {
-                throw mismatch(
-                    """
-                    Formulas don't build text. Put the values in words with arguments: {\"string\": \"key\", \
-                    \"args\": [...]}.
-                    """
+            type = try arithmeticType(operation, left.type, right.type)
+        }
+        return TypedValue(type, isSensitive: isSensitive)
+    }
+
+    /// `??`: a value that may be missing on the left, and one of its type on the right.
+    private func coalescedType(_ left: CheckedType, _ right: CheckedType) throws(FormulaTypeError) -> CheckedType {
+        guard left.isOptional || left == .any else {
+            throw Self.mismatch("'??' gives a value for one that may be missing; \(left) is never missing.")
+        }
+        let wrapped = left == .null ? CheckedType.any : left.unwrapped
+        guard let shared = table.unify(wrapped, right) else {
+            throw Self.mismatch("'??' needs both sides of one type; these are \(wrapped) and \(right).")
+        }
+        return shared
+    }
+
+    /// `==` and `!=`: two values of one equatable type, or a value that may be missing and null.
+    private func checkEquality(
+        _ operation: FormulaSyntax.BinaryOperator,
+        _ left: CheckedType,
+        _ right: CheckedType
+    ) throws(FormulaTypeError) {
+        // Comparing with null asks whether a value is there, which any value that may be missing can answer.
+        let asksPresence = (left == .null && (right.isOptional || right == .any))
+            || (right == .null && (left.isOptional || left == .any))
+        guard asksPresence || table.unify(left, right).map(isEquatable) == true else {
+            throw Self.mismatch(
+                "'\(operation.rawValue)' compares two values of one type; these are \(left) and \(right)."
+            )
+        }
+    }
+
+    /// `<`, `<=`, `>` and `>=`: two values of one ordered type, both proven present.
+    private func checkOrder(
+        _ operation: FormulaSyntax.BinaryOperator,
+        _ left: CheckedType,
+        _ right: CheckedType
+    ) throws(FormulaTypeError) {
+        guard let shared = table.unify(left, right), isOrdered(shared) else {
+            if left.isOptional || right.isOptional {
+                throw FormulaTypeError(
+                    code: .optionalNotProven,
+                    message:
+                        """
+                        '\(operation.rawValue)' compares values, and one may be missing. Check it with \
+                        '!= null &&' first.
+                        """
                 )
             }
-            switch (left.type, right.type, operation) {
-            case (.money, .money, .add), (.money, .money, .subtract):
-                return TypedValue(.money, isSensitive: isSensitive)
-            case (.money, .integer, .multiply), (.money, .integerLiteral, .multiply), (.integer, .money, .multiply),
-                 (.integerLiteral, .money, .multiply):
-                return TypedValue(.money, isSensitive: isSensitive)
-            case (.date, .duration, .add), (.date, .duration, .subtract):
-                return TypedValue(.date, isSensitive: isSensitive)
-            case (.duration, .duration, .add), (.duration, .duration, .subtract):
-                return TypedValue(.duration, isSensitive: isSensitive)
-            default:
-                guard let shared = table.unify(left.type, right.type), shared.isNumeric || shared == .any else {
-                    if left.type.isOptional || right.type.isOptional {
-                        throw FormulaTypeError(
-                            code: .optionalNotProven,
-                            message:
-                                """
-                                '\(operation.rawValue)' needs values, and one may be missing. Use '??' or check \
-                                it with '!= null &&'.
-                                """
-                        )
-                    }
-                    throw mismatch(
-                        """
-                        '\(operation.rawValue)' works on numbers of one type; these are \(left.type) and \
-                        \(right.type).
-                        """
-                    )
-                }
-                return TypedValue(shared, isSensitive: isSensitive)
-            }
+            throw Self.mismatch(
+                """
+                '\(operation.rawValue)' compares numbers, dates, durations or amounts of money of one type; \
+                these are \(left) and \(right).
+                """
+            )
         }
+    }
+
+    /// `+`, `-`, `*`, `/` and `%`: numbers of one type, money added to money or multiplied by an integer, and a
+    /// duration added to a date or a duration. Text is never built.
+    private func arithmeticType(
+        _ operation: FormulaSyntax.BinaryOperator,
+        _ left: CheckedType,
+        _ right: CheckedType
+    ) throws(FormulaTypeError) -> CheckedType {
+        if left.isText || right.isText {
+            throw Self.mismatch(
+                """
+                Formulas don't build text. Put the values in words with arguments: {\"string\": \"key\", \
+                \"args\": [...]}.
+                """
+            )
+        }
+        switch (left, right, operation) {
+        case (.money, .money, .add), (.money, .money, .subtract),
+             (.money, .integer, .multiply), (.money, .integerLiteral, .multiply), (.integer, .money, .multiply),
+             (.integerLiteral, .money, .multiply):
+            return .money
+        case (.date, .duration, .add), (.date, .duration, .subtract):
+            return .date
+        case (.duration, .duration, .add), (.duration, .duration, .subtract):
+            return .duration
+        default:
+            return try numericType(operation, left, right)
+        }
+    }
+
+    /// Two numbers of one type, both proven present.
+    private func numericType(
+        _ operation: FormulaSyntax.BinaryOperator,
+        _ left: CheckedType,
+        _ right: CheckedType
+    ) throws(FormulaTypeError) -> CheckedType {
+        if let shared = table.unify(left, right), shared.isNumeric || shared == .any { return shared }
+        if left.isOptional || right.isOptional {
+            throw FormulaTypeError(
+                code: .optionalNotProven,
+                message:
+                    """
+                    '\(operation.rawValue)' needs values, and one may be missing. Use '??' or check it with \
+                    '!= null &&'.
+                    """
+            )
+        }
+        throw Self.mismatch(
+            "'\(operation.rawValue)' works on numbers of one type; these are \(left) and \(right)."
+        )
     }
 
     func isEquatable(_ type: CheckedType) -> Bool {

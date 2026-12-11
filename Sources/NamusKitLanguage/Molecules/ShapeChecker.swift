@@ -43,33 +43,8 @@ struct ShapeChecker {
                 return site.problem(.wrongKind, "The grammar has no \(name).")
             }
             return problems(value, resolved, pointer, file)
-        case .boolean:
-            guard case .bool = value else {
-                return site.problem(.wrongKind, "Expected true or false, found \(describe(value)).")
-            }
-            return []
-        case .null:
-            guard case .null = value else {
-                return site.problem(.wrongKind, "Expected null, found \(describe(value)).")
-            }
-            return []
-        case .integer(let minimum, let maximum):
-            return integerProblems(value, minimum, maximum, site)
-        case .number(let minimum, let maximum, let exclusive):
-            return numberProblems(value, minimum, maximum, exclusive: exclusive, site)
-        case .string(let rule):
-            guard case .string(let text) = value else {
-                return site.problem(.wrongKind, "Expected \(rule.explanation), found \(describe(value)).")
-            }
-            return check(text, rule, pointer, file)
-        case .choice(let choices):
-            guard case .string(let text) = value, choices.contains(text) else {
-                return site.problem(.notOneOf, "Expected one of: \(choices.joined(separator: ", ")).")
-            }
-            return []
-        case .constant(let expected):
-            guard case .string(expected) = value else { return site.problem(.notOneOf, "Expected \"\(expected)\".") }
-            return []
+        case .boolean, .null, .integer, .number, .string, .choice, .constant:
+            return scalarProblems(value, shape, site)
         case .array(let element, let minimum, let maximum, let isUnique):
             return arrayProblems(value, of: element, minimum...maximum, isUnique: isUnique, site)
         case .map(let keys, let values, let minimum, let maximum):
@@ -84,6 +59,37 @@ struct ShapeChecker {
         case .tagged(let tagged):
             return taggedProblems(value, tagged, site)
         }
+    }
+
+    /// The problems of a value whose shape holds no other shape: a boolean, null, a number, a string, a choice or a
+    /// constant.
+    private static func scalarProblems(_ value: JSONValue, _ shape: Shape, _ site: Site) -> [Diagnostic] {
+        switch shape {
+        case .boolean:
+            guard case .bool = value else {
+                return site.problem(.wrongKind, "Expected true or false, found \(describe(value)).")
+            }
+        case .integer(let minimum, let maximum):
+            return integerProblems(value, minimum, maximum, site)
+        case .number(let minimum, let maximum, let exclusive):
+            return numberProblems(value, minimum, maximum, exclusive: exclusive, site)
+        case .string(let rule):
+            guard case .string(let text) = value else {
+                return site.problem(.wrongKind, "Expected \(rule.explanation), found \(describe(value)).")
+            }
+            return check(text, rule, site.pointer, site.file)
+        case .choice(let choices):
+            guard case .string(let text) = value, choices.contains(text) else {
+                return site.problem(.notOneOf, "Expected one of: \(choices.joined(separator: ", ")).")
+            }
+        case .constant(let expected):
+            guard case .string(expected) = value else { return site.problem(.notOneOf, "Expected \"\(expected)\".") }
+        default:
+            guard case .null = value else {
+                return site.problem(.wrongKind, "Expected null, found \(describe(value)).")
+            }
+        }
+        return []
     }
 
     private static func integerProblems(
