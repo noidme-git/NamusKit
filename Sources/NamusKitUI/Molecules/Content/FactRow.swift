@@ -17,6 +17,9 @@ import SwiftUI
 /// cut short. It's laid out by the theme, as the kit's other rows are, rather than by `LabeledContent`, whose styles
 /// don't stack at those sizes: in a `Form` that should look like the system's, use `LabeledContent` itself.
 ///
+/// It keeps room at its edges, the theme's smallest spacing grown with the text, so the marks Devanagari, Tamil and
+/// Telugu draw above and below the line stay inside it.
+///
 /// VoiceOver reads the row as one element, the label then the value, or the label then "Hidden" while it's concealed,
 /// never the stand-in. The row only draws; the concealment it draws writes to the log under "ui.concealed", at debug,
 /// as the value is hidden or shown again, never the label or the value.
@@ -24,8 +27,8 @@ import SwiftUI
 /// Don't put a control in the value: a row people act on is a ``ListRow``. Don't conceal a value by giving the fact a
 /// placeholder of your own: conceal it, so the kit says it's hidden.
 ///
-/// - Made of: the label and value in text roles, in the theme's side-by-side layout, and `concealed(_:label:)` over a
-///   stand-in while the value is hidden.
+/// - Made of: the label and value in text roles, in the theme's side-by-side layout inside room for script marks, and
+///   `concealed(_:label:)` over a stand-in while the value is hidden.
 /// - Used by: an app's profiles, product details, order summaries and price breakdowns.
 public struct FactRow: View {
     private let fact: Fact
@@ -62,6 +65,7 @@ public struct FactRow: View {
                 .multilineTextAlignment(theme.stacksContent ? .leading : .trailing)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .textMarkRoom()
         .viewAccessibility(FactRowLook.accessibility)
     }
 }

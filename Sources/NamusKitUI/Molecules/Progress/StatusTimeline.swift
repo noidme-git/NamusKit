@@ -29,7 +29,7 @@ import SwiftUI
 /// Don't use it for the few steps of a task people are working through: that's a ``StepProgress``.
 ///
 /// - Made of: a ``StepMarker`` and a vertical ``StepConnector`` for each step, with its title in a text role and its
-///   date as a ``TimestampText``.
+///   date as a ``TimestampText``, inside room for script marks.
 /// - Used by: an app's order tracking, application status and account history.
 public struct StatusTimeline: View {
     private let steps: [ProgressStep]
@@ -76,6 +76,7 @@ public struct StatusTimeline: View {
                 row(step, at: index)
             }
         }
+        .textMarkRoom()
         .viewAccessibility(StatusTimelineLook.accessibility)
         .onChange(of: latest) { _, latest in
             guard let latest else { return }
