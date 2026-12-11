@@ -1,0 +1,143 @@
+import Foundation
+import NamusKitApp
+import NamusKitCore
+import NamusKitLanguage
+import Observation
+
+/// Loads a Namus app from the app's bundle as the app starts, as one of its NamusKitApp modules.
+///
+/// It adds the renderer's components and the configuration's adapters to the registry every module shares, so the
+/// language checks definitions against exactly what this renderer draws together with what other kits register. When
+/// it starts, it validates the project with the vocabulary all modules registered into, and the host draws it:
+///
+/// ```swift
+/// let renderer = AppHostModule(configuration: RendererConfiguration(data: messages, inAppLinks: appModel))
+/// let model = AppModel(modules: [messagesModule, renderer])
+/// // In the scene:
+/// AppRoot(model: model) { AppHost(renderer.app) }
+/// ```
+///
+/// A project that doesn't validate doesn't stop the app: the host shows that it couldn't start, with Try Again. The
+/// module also adds a data wipe step that erases the app state it kept.
+public struct AppHostModule: Module {
+    /// The module's identifier.
+    public let id: ModuleID
+    /// The app it loads, for ``AppHost/init(_:)``.
+    public let app: HostedApp
+
+    private let bundle: Bundle
+    private let folder: String
+    /// Makes the loader once the vocabulary is known, with the build, the limits and the clock given.
+    private let makeLoader: @Sendable (Vocabulary, Log) -> AppLoader
+
+    /// A module loading the project in `folder` of `bundle`.
+    ///
+    /// - Parameters:
+    ///   - id: The module's identifier.
+    ///   - bundle: The bundle holding the project, usually `.main`.
+    ///   - folder: The project's folder in the bundle.
+    ///   - build: The build's configuration, for the checks that differ between debug and release builds.
+    ///   - limits: The bounds every file of the project is held to.
+    ///   - configuration: What the renderer needs from the app.
+    ///   - clock: The clock loading is timed on.
+    @MainActor
+    public init(
+        id: ModuleID = "renderer",
+        bundle: Bundle = .main,
+        folder: String = AppLoader.defaultFolder,
+        build: BuildConfiguration = .release,
+        limits: Limits = .standard,
+        configuration: RendererConfiguration,
+        clock: some Clock<Duration> = ContinuousClock()
+    ) {
+        self.id = id
+        self.bundle = bundle
+        self.folder = folder
+        makeLoader = { vocabulary, log in
+            AppLoader(vocabulary: vocabulary, limits: limits, configuration: build, clock: clock, log: log)
+        }
+        app = HostedApp(configuration: configuration)
+    }
+
+    /// Adds the renderer's components, the configuration's adapters and native screens, and the wipe of kept state.
+    public func register(into registry: inout Registry) {
+        app.configuration.adapters.register(into: &registry)
+        let app = app
+        registry.add(DataWipe.Step("renderer.state") { await app.eraseKeptState() })
+    }
+
+    /// Validates the project against everything the app's modules registered, and hands it to the host.
+    public func start(with context: any ModuleContext) async throws {
+        let loader = makeLoader(Vocabulary(registry: context.registry, log: context.log), context.log)
+        let bundle = bundle
+        let folder = folder
+        await app.load(with: { () async throws(LanguageError) -> ValidatedApp in
+            try await loader.load(from: bundle, folder: folder)
+        })
+    }
+}
+
+/// A Namus app an ``AppHostModule`` loads: loading, ready, or failed with a way to try again.
+@MainActor
+@Observable
+public final class HostedApp {
+    /// How far loading got.
+    public enum Phase: Sendable {
+        /// The project is being read and validated.
+        case loading
+        /// The app is ready to run; `attempt` counts the loads, so a reload starts a fresh run.
+        case ready(ValidatedApp, attempt: Int)
+        /// The project didn't validate, or couldn't be read.
+        case failed
+    }
+
+    /// How far loading got.
+    public private(set) var phase: Phase = .loading
+    /// What the renderer needs from the app.
+    @ObservationIgnored public let configuration: RendererConfiguration
+
+    @ObservationIgnored private var loader: (@Sendable () async throws(LanguageError) -> ValidatedApp)?
+    @ObservationIgnored private var attempts = 0
+    @ObservationIgnored private let log: Log
+
+    init(configuration: RendererConfiguration) {
+        self.configuration = configuration
+        var log = configuration.log
+        log.category = "renderer.host"
+        self.log = log
+    }
+
+    /// Loads the app with `loader`, which ``retry()`` calls again.
+    func load(with loader: @escaping @Sendable () async throws(LanguageError) -> ValidatedApp) async {
+        self.loader = loader
+        await load()
+    }
+
+    /// Loads the app again, after it failed.
+    public func retry() {
+        guard case .failed = phase else { return }
+        log.info("Loading the app again")
+        Task { await load() }
+    }
+
+    private func load() async {
+        guard let loader else { return }
+        phase = .loading
+        do {
+            let app = try await loader()
+            attempts += 1
+            phase = .ready(app, attempt: attempts)
+            log.notice("Loaded the app \(public: app.manifest.id): \(app.screens.count) screen(s)")
+        } catch {
+            phase = .failed
+            log.error("The app couldn't start: \(error)")
+        }
+    }
+
+    /// Erases the app state the renderer kept, for a data wipe.
+    func eraseKeptState() {
+        guard let store = configuration.keptState, case .ready(let app, _) = phase else { return }
+        PersistedState(key: AppRuntime.keptStateKey(for: app), store: store).remove()
+        log.info("Erased the kept app state")
+    }
+}
