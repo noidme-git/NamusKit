@@ -47,6 +47,37 @@ struct TextMarkRoomTests {
         #expect(!roomy.overflows)
     }
 
+    @Test("Wrapped lines keep twice the room an edge keeps between them, grown as it is", arguments: [1, 1.5, 3.1])
+    func lineSpacing(textScale: CGFloat) {
+        let room = TextMarkRoom.room(spacing: .standard, textScale: textScale)
+        #expect(TextMarkLineSpacing.spacing(spacing: .standard, textScale: textScale) == 2 * room)
+    }
+
+    /// A column's title and a cell's value in one text, wrapped on a narrow phone: in Telugu, the marks under the
+    /// title's first line meet those over the value, which starts the next line.
+    @Test("A text of two parts that wraps keeps its lines apart with the room", arguments: ScriptSample.all)
+    func keepsLinesApart(sample: ScriptSample) throws {
+        func headed(_ title: Text) -> Text {
+            Text("\(title): \(Text(verbatim: sample.name))")
+        }
+        func overlap(spaced: Bool) throws -> Int {
+            func drawn(_ title: Text) throws -> ScriptDrawing.Drawn {
+                let line = headed(title).textRole(.body).fixedSize(horizontal: false, vertical: true)
+                let width = ScriptRenderingTests.narrowWidth - 16
+                return spaced
+                    ? try ScriptDrawing.draw(line.textMarkLineSpacing(), textSize: .large, width: width)
+                    : try ScriptDrawing.draw(line, textSize: .large, width: width)
+            }
+            let shown = try drawn(Text(verbatim: sample.title))
+            let hidden = try drawn(Text(verbatim: sample.title).foregroundStyle(Color.clear))
+            return ScriptDrawing.titlePixels(shown: shown, hidden: hidden).overlapping
+        }
+        if sample.language == ScriptSample.telugu.language {
+            #expect(try overlap(spaced: false) > ScriptDrawing.noticeableDifference, "the lines' marks meet")
+        }
+        #expect(try overlap(spaced: true) <= ScriptDrawing.noticeableDifference)
+    }
+
     @Test("It keeps room only on the edges it's given")
     func edges() throws {
         let label = Text(verbatim: ScriptSample.telugu.label).textRole(.label)
