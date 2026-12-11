@@ -24,12 +24,18 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case progress(ProgressSample)
     /// A sample of a molecule that shows or takes content: a rating, tags, a section header, long words, a fact.
     case content(ContentSample)
+    /// A sample of a molecule a conversation is made of: a time line, a notice, typing, reactions, a voice message, a
+    /// transfer, the send button, the jump button.
+    case chat(ChatSample)
+    /// A sample of a molecule a call or a contact's page is made of: an action tile, a call's header, a call row.
+    case call(CallSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
             + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
             + GestureSample.allCases.map(Self.gesture) + ProgressSample.allCases.map(Self.progress)
-            + ContentSample.allCases.map(Self.content)
+            + ContentSample.allCases.map(Self.content) + ChatSample.allCases.map(Self.chat)
+            + CallSample.allCases.map(Self.call)
     }
 
     var id: Self {
@@ -47,6 +53,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .gesture(let sample): sample.rawValue
         case .progress(let sample): sample.rawValue
         case .content(let sample): sample.rawValue
+        case .chat(let sample): sample.rawValue
+        case .call(let sample): sample.rawValue
         }
     }
 }
@@ -65,6 +73,8 @@ struct ComponentSampleView: View {
         case .gesture(let sample): GestureSampleView(sample: sample)
         case .progress(let sample): ProgressSampleView(sample: sample)
         case .content(let sample): ContentSampleView(sample: sample)
+        case .chat(let sample): ChatSampleView(sample: sample)
+        case .call(let sample): CallSampleView(sample: sample)
         }
     }
 }

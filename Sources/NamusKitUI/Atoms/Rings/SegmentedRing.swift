@@ -88,8 +88,9 @@ enum SegmentedRingLook {
             "\(count) new",
             bundle: #bundle,
             comment: """
-                VoiceOver's value for a ring of a person's updates or stories: how many of them are new, such as \
-                3 new. The one form is for a single item.
+                VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a \
+                conversation back to its newest messages: how many of them are new, such as 3 new. The one form is \
+                for a single item.
                 """
         )
     }

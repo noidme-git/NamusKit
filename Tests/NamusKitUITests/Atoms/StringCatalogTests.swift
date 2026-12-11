@@ -26,7 +26,17 @@ struct StringCatalogTests {
         "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
         "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
-        "Read less"
+        "Read less",
+        // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
+        "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
+        "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
+        "Play", "Pause", "Try again", "Change speed", "Couldn't play", "Download", "Cancel download",
+        "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
+        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
+        "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
+        "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
+        "Info"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -39,7 +49,9 @@ struct StringCatalogTests {
         "step-status.failed": "Failed",
         // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
-        "status-timeline.name": "History", "tag-list.name": "Tags"
+        "status-timeline.name": "History", "tag-list.name": "Tags",
+        // A badge on a voice message still arriving: "Live" is also a verb.
+        "voice-clip.live": "Live"
     ]
 
     let catalog: StringCatalog

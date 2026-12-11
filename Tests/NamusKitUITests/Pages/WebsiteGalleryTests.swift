@@ -24,7 +24,18 @@ struct WebsiteGalleryTests {
             "content.ratingPicker", "content.ratingPickerUnset", "content.ratingPickerDisabled", "content.tagList",
             "content.tagListPlain", "content.sectionHeader", "content.sectionHeaderPlain", "content.expandableText",
             "content.expandableTextExpanded", "content.factRow", "content.factRowConcealed",
-            "content.factRowEmphasized"
+            "content.factRowEmphasized",
+            "chat.timestampLine", "chat.timestampLineFlagged", "chat.timestampLineOnMedia", "chat.inlineNotice",
+            "chat.inlineNoticeBand", "chat.inlineNoticeDay", "chat.inlineNoticeAction", "chat.typingIndicator",
+            "chat.typingIndicatorGroup", "chat.reactionStrip", "chat.reactionStripOverflow", "chat.reactionPicker",
+            "chat.reactionPickerChosen", "chat.voiceClipPlayer", "chat.voiceClipPlayerPlaying",
+            "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive", "chat.transferOverlay",
+            "chat.transferOverlayMoving", "chat.transferOverlayFailed", "chat.sendButton", "chat.sendButtonRecord",
+            "chat.sendButtonSave", "chat.sendButtonDisabled", "chat.jumpButton", "chat.jumpButtonCount",
+            "call.actionTiles", "call.actionTilesToggled", "call.actionTileSquare", "call.actionTilePlain",
+            "call.actionTileBadged", "call.actionTileProgress", "call.actionTileDisabled", "call.callHeaderRinging",
+            "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
+            "call.callRowRepeated"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })

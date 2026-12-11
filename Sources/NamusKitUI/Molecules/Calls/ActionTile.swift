@@ -158,7 +158,6 @@ public struct ActionTile: View {
                 badgeCount: badgeCount,
                 progress: progress
             )
-            .viewAccessibility(.control)
         }
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
         .viewAccessibility(ActionTileLook.accessibility(

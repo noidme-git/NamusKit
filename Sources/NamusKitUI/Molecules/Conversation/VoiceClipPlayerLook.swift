@@ -168,7 +168,8 @@ enum VoiceClipPlayerLook {
     /// "Live".
     static var live: LocalizedStringResource {
         LocalizedStringResource(
-            "Live",
+            "voice-clip.live",
+            defaultValue: "Live",
             bundle: #bundle,
             comment: "A badge on a voice message that is still being recorded and arriving as it's played."
         )

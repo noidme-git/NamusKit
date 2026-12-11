@@ -63,6 +63,16 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.status-timeline` | ``StatusTimeline`` | `currentChanged` at debug, with the latest step's number and status, as it's announced; `expanded` and `collapsed`, with the number of the step whose details a person shows or hides |
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
+| `ui.inline-notice` | ``InlineNotice`` | `actionTapped` when a person taps its action; never its words |
+| `ui.typing-indicator` | ``TypingIndicator`` | `shown`, `hidden` and `announced` at debug; never who is typing |
+| `ui.reaction-strip` | ``ReactionStrip`` | `tapped`, with the reaction's place and whether it's the person's own; `overflowTapped`; never the emoji or the counts |
+| `ui.reaction-picker` | ``ReactionPicker`` | `chosen`, with the choice's place, `removed` and `moreTapped`; never the emoji |
+| `ui.voice-clip-player` | ``VoiceClipPlayer`` | `playTapped`, `pauseTapped` and `retryTapped`, with how (`tap` or `accessibility`); `seeked`, with a band of where it went; `rateChanged`, as a percentage; `stateChanged` at debug; `loadFailed` at warning; never the clip or its length |
+| `ui.transfer-overlay` | ``TransferOverlay`` | `downloadTapped`, `sendTapped`, `cancelTapped` and `retryTapped`; `stateChanged` at debug, a moving transfer once for each quarter; never the file or its size |
+| `ui.send-button` | ``SendButton`` | `sendTapped`, `saveTapped` and `scheduleRequested`; `recordStarted`, with how, `recordLocked`, `recordSent` and `recordCancelled`, with why; `tooShort` at warning; never what's sent |
+| `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
+| `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
+| `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
 
 Views that only draw what they're given write nothing: ``Avatar``, ``Badge``, ``Chip``, ``ListRow``, the button
 styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
