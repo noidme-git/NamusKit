@@ -149,8 +149,8 @@ struct SwipeActionBarTests {
     )
     func leftPlural(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(SwipeActionBarLook.leftWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(SwipeActionBarLook.leftWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(RemainingWords.left(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(RemainingWords.left(5), in: locale) == reading.five)
     }
 
     @Test(

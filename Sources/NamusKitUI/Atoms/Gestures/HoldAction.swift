@@ -56,7 +56,28 @@ extension View {
         label: Text,
         perform action: @escaping (ActionSource) -> Void
     ) -> some View {
-        modifier(HoldActionModifier(duration: duration, progress: progress, label: label, action: action))
+        holdAction(duration: duration, progress: progress, label: label, accessibility: .namedAction, perform: action)
+    }
+
+    /// Makes people press and hold this view for `duration` to act, with what assistive technologies get from it
+    /// decided by `accessibility`: the named action, or nothing beyond the tap area where the control built on it
+    /// gives them its own way in, as a hold-to-confirm button asks before it acts.
+    func holdAction(
+        duration: Duration,
+        progress: Binding<Double>?,
+        label: Text,
+        accessibility: HoldAccessibility,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        modifier(
+            HoldActionModifier(
+                duration: duration,
+                progress: progress,
+                label: label,
+                accessibility: accessibility,
+                action: action
+            )
+        )
     }
 
     /// Makes people press and hold this view for `duration` to act, with the action named by a localized string from
@@ -112,11 +133,21 @@ extension View {
     }
 }
 
+/// What a hold gives assistive technologies in place of the press.
+enum HoldAccessibility: Hashable, Sendable {
+    /// The action, offered by its name, which runs at once when chosen: the public modifier's way.
+    case namedAction
+    /// Nothing but the tap area: the control built on the hold gives VoiceOver, Voice Control and the keyboard their
+    /// own way in, such as a hold-to-confirm button that asks before it acts.
+    case ownedByControl
+}
+
 /// The press, the progress it reports from the view's clock, the haptic when it completes, and the named action.
 private struct HoldActionModifier: ViewModifier {
     let duration: Duration
     let progress: Binding<Double>?
     let label: Text
+    let accessibility: HoldAccessibility
     let action: (ActionSource) -> Void
 
     @Environment(\.resolvedTheme) private var theme
@@ -130,7 +161,10 @@ private struct HoldActionModifier: ViewModifier {
             paused: progress == nil || !hold.isHolding
         )
         content
-            .viewAccessibility(HoldLook.accessibility(label: label, isEnabled: isEnabled), perform: action)
+            .viewAccessibility(
+                HoldLook.accessibility(label: label, isEnabled: isEnabled, offering: accessibility),
+                perform: action
+            )
             .onLongPressGesture(
                 minimumDuration: HoldLook.seconds(duration),
                 maximumDistance: HoldLook.maximumDistance
@@ -261,8 +295,19 @@ enum HoldLook {
     /// it came from there, with a hint that says to choose it there; the view keeps its own label, and takes taps
     /// over the minimum area. Activating the view, as a double tap does, isn't the action: choosing it by name is the
     /// deliberate step, and it runs at once, with no confirmation of its own.
-    static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
-        ViewAccessibility(
+    ///
+    /// Where the control built on the hold gives assistive technologies its own way in (`offering` is
+    /// ``HoldAccessibility/ownedByControl``), the view only takes taps over the minimum area, and the control says the
+    /// rest.
+    static func accessibility(
+        label: Text,
+        isEnabled: Bool,
+        offering: HoldAccessibility = .namedAction
+    ) -> ViewAccessibility {
+        guard offering == .namedAction else {
+            return ViewAccessibility(minimumHitSide: HitArea.minimumSize)
+        }
+        return ViewAccessibility(
             hint: isEnabled ? .kit(chooseFromActions) : nil,
             actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [],
             minimumHitSide: HitArea.minimumSize
