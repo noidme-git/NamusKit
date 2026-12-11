@@ -222,7 +222,13 @@ The elements of a list a sensitive value chose are one case of their own, so a p
 picked. Inside a `ForEach` over such a list, each element keeps its own sensitivity in actions a person's own action
 runs, so a tap on a row of search results may open or send that row. Anywhere else the element is sensitive: in an
 action an event that isn't a person's runs, such as `appear`, and as a fragment's argument. `index` is as sensitive
-as the list.
+as the list. What a nested `ForEach` binds from a list computed from such an element, its element and its `index`, is
+chosen in the same way, at any depth.
+
+**Rows a sensitive value decides run only a person's actions.** In a row of a `ForEach` over a sensitive list, or one
+a sensitive value chose, and in every row nested inside one, how often an event that isn't a person's runs tells how
+many rows there are. So an action list there, under `appear`, `change` or any other event that isn't a person's, is
+refused, and so is a `Fragment` there whose body runs one. A person's own action, such as a tap, runs as usual.
 
 **At run time a formula fails closed.** Division by zero, an index out of range, two currencies in one sum, a value
 missing where one is needed or an exhausted budget makes the formula unavailable: an `if` counts as false, an optional
@@ -570,7 +576,9 @@ Every input is untrusted: files, content, providers' values and remote payloads.
   | | a fragment's parameter | allowed, and sensitive inside the fragment |
 
   An element of a list a sensitive value chose is the one exception, as section 4 says: in an action a person's own
-  action runs, it's as sensitive as it is on its own.
+  action runs, it's as sensitive as it is on its own. In such a row only a person's own action runs actions, so how
+  often an `appear` runs can't tell how many rows a sensitive value chose. What a row draws is outside this check: an
+  image a row loads is fetched for each row shown.
 - **Capabilities** need a declaration, a registration and an allowed trigger. One that spends money, reaches other
   people, or uses the camera, the microphone or the location never runs on `anyEvent`, and a second registration of
   any capability, component, provider or native screen name is refused, so none can quietly replace another.
