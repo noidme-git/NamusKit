@@ -28,9 +28,13 @@ struct SendButtonEvents {
         log.info("scheduleRequested")
     }
 
-    /// A recording started, asked for by `source`.
+    /// A recording started, asked for by `source`, written by its case's name, as the kit's entries write values.
     func recordStarted(source: ActionSource) {
-        log.info("recordStarted source=\(name: source)")
+        let how = switch source {
+        case .gesture: "gesture"
+        case .accessibilityAction: "accessibilityAction"
+        }
+        log.info("recordStarted source=\(public: how)")
     }
 
     /// A person locked the recording.
