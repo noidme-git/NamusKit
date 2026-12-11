@@ -12,11 +12,14 @@ struct PollOptionTests {
         #expect(Self.option(votes: votes).share(of: total) == expected)
     }
 
-    @Test("Hidden results, or no total, give no share")
+    /// A poll whose results showed before anyone voted drew as if they were hidden, with no count and no value.
+    @Test("Hidden results give no share; shown results with no total, as before anyone has voted, a share of none")
     func noShare() {
         #expect(Self.option(votes: nil).share(of: 10) == nil)
-        #expect(Self.option(votes: 3).share(of: 0) == nil)
-        #expect(Self.option(votes: 3).share(of: -5) == nil)
+        #expect(Self.option(votes: nil).share(of: 0) == nil)
+        #expect(Self.option(votes: 0).share(of: 0) == 0)
+        #expect(Self.option(votes: 3).share(of: 0) == 0)
+        #expect(Self.option(votes: 3).share(of: -5) == 0)
     }
 
     @Test("A share is never more than the whole, and a count below zero is none")
