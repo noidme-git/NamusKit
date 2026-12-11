@@ -54,47 +54,7 @@ struct ContentReader {
             if json == .null { return .null }
             return read(json, as: wrapped, isLiteral: isLiteral)
         case .list(let element):
-            guard case .array(let elements) = json, elements.count <= limits.itemsPerPage else { return nil }
-            var kept: [Value] = []
-            kept.reserveCapacity(elements.count)
-            for item in elements {
-                if let value = read(item, as: element, isLiteral: isLiteral) {
-                    kept.append(value)
-                } else {
-                    droppedItems += 1
-                }
-            }
-            return .list(kept)
-        case .bool:
-            guard case .bool(let flag) = json else { return nil }
-            return .bool(flag)
-        case .integer:
-            return integer(json, allowsText: !isLiteral).map(Value.integer)
-        case .number:
-            guard case .number(let number) = json, number.isFinite else { return nil }
-            return .number(number)
-        case .decimal:
-            guard case .string(let text) = json else { return nil }
-            return Self.decimal(from: text).map(Value.decimal)
-        case .string:
-            guard case .string(let text) = json, isContentString(text) else { return nil }
-            return .string(text)
-        case .id:
-            guard case .string(let text) = json, isContentIdentifier(text) else { return nil }
-            return .string(text)
-        case .date:
-            guard case .string(let text) = json else { return nil }
-            return DateText.date(from: text).map(Value.date)
-        case .duration:
-            guard case .string(let text) = json else { return nil }
-            return DurationText.duration(from: text).map(Value.duration)
-        case .money:
-            return money(json)
-        case .image:
-            return image(json)
-        case .text:
-            // Words are never content.
-            return nil
+            return list(json, of: element, isLiteral: isLiteral)
         case .named(let name):
             if let enumeration = enumerations[name] {
                 guard case .string(let text) = json, enumeration.cases.contains(where: { $0.rawValue == text }) else {
@@ -104,6 +64,49 @@ struct ContentReader {
             }
             guard let record = records[name] else { return nil }
             return self.record(json, record, isLiteral: isLiteral)
+        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .money, .image, .text:
+            return scalar(json, as: type, isLiteral: isLiteral)
+        }
+    }
+
+    private mutating func list(_ json: JSONValue, of element: ValueType, isLiteral: Bool) -> Value? {
+        guard case .array(let elements) = json, elements.count <= limits.itemsPerPage else { return nil }
+        var kept: [Value] = []
+        kept.reserveCapacity(elements.count)
+        for item in elements {
+            if let value = read(item, as: element, isLiteral: isLiteral) {
+                kept.append(value)
+            } else {
+                droppedItems += 1
+            }
+        }
+        return .list(kept)
+    }
+
+    private func scalar(_ json: JSONValue, as type: ValueType, isLiteral: Bool) -> Value? {
+        switch (type, json) {
+        case (.bool, .bool(let flag)): .bool(flag)
+        case (.integer, _): integer(json, allowsText: !isLiteral).map(Value.integer)
+        case (.number, .number(let number)) where number.isFinite: .number(number)
+        case (.money, _): money(json)
+        case (.image, _): image(json)
+        case (.decimal, .string(let text)), (.string, .string(let text)), (.id, .string(let text)),
+             (.date, .string(let text)), (.duration, .string(let text)):
+            self.text(text, as: type)
+        // Words are never content.
+        default: nil
+        }
+    }
+
+    /// The value of a type written as a string in JSON.
+    private func text(_ text: String, as type: ValueType) -> Value? {
+        switch type {
+        case .decimal: Self.decimal(from: text).map(Value.decimal)
+        case .string: isContentString(text) ? .string(text) : nil
+        case .id: isContentIdentifier(text) ? .string(text) : nil
+        case .date: DateText.date(from: text).map(Value.date)
+        case .duration: DurationText.duration(from: text).map(Value.duration)
+        default: nil
         }
     }
 

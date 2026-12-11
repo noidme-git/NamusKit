@@ -124,33 +124,84 @@ indirect enum FormulaSyntax: Hashable, Sendable {
     }
 }
 
-/// The closed list of functions a formula may call. Documents can't add to it: it's an enumeration, fixed when the kit
-/// is built.
-enum FormulaFunction: String, Hashable, Sendable, CaseIterable {
-    // Lists
-    case count, isEmpty, contains, first, last, take, filter, any, all, sum
-    // Numbers
-    case min, max, abs, round, floor, ceil, clamp
-    // Strings, never for display
-    case length, isBlank, search, startsWith
-    // Money
-    case money, ratio
-    // Dates
-    case date, isBefore
+/// The closed list of functions a formula may call, by the kind of value each works on. Documents can't add to it:
+/// it's an enumeration, fixed when the kit is built.
+enum FormulaFunction: Hashable, Sendable, CaseIterable {
+    /// A function of a list.
+    case list(ListFunction)
+    /// A function of numbers.
+    case number(NumberFunction)
+    /// A function of text, never for display.
+    case text(TextFunction)
+    /// A function that makes or divides money.
+    case money(MoneyFunction)
+    /// A function of dates.
+    case date(DateFunction)
+
+    /// The functions of a list.
+    enum ListFunction: String, Hashable, Sendable, CaseIterable {
+        case count, isEmpty, contains, first, last, take, filter, any, all, sum
+    }
+
+    /// The functions of numbers.
+    enum NumberFunction: String, Hashable, Sendable, CaseIterable {
+        case min, max, abs, round, floor, ceil, clamp
+    }
+
+    /// The functions of text.
+    enum TextFunction: String, Hashable, Sendable, CaseIterable {
+        case length, isBlank, search, startsWith
+    }
+
+    /// The functions that make or divide money.
+    enum MoneyFunction: String, Hashable, Sendable, CaseIterable {
+        case money, ratio
+    }
+
+    /// The functions of dates.
+    enum DateFunction: String, Hashable, Sendable, CaseIterable {
+        case date, isBefore
+    }
+
+    /// Every function, in the order the language lists them.
+    static let allCases: [FormulaFunction] = ListFunction.allCases.map(Self.list)
+        + NumberFunction.allCases.map(Self.number)
+        + TextFunction.allCases.map(Self.text)
+        + MoneyFunction.allCases.map(Self.money)
+        + DateFunction.allCases.map(Self.date)
+
+    /// The function a formula calls by `name`, or nil when there's none.
+    init?(name: String) {
+        guard let function = Self.allCases.first(where: { $0.name == name }) else { return nil }
+        self = function
+    }
+
+    /// The name a formula calls the function by.
+    var name: String {
+        switch self {
+        case .list(let function): function.rawValue
+        case .number(let function): function.rawValue
+        case .text(let function): function.rawValue
+        case .money(let function): function.rawValue
+        case .date(let function): function.rawValue
+        }
+    }
 
     /// The numbers of arguments the function takes.
     var arities: ClosedRange<Int> {
         switch self {
-        case .count: 1...2
-        case .isEmpty, .first, .last, .abs, .round, .floor, .ceil, .length, .isBlank, .date: 1...1
-        case .contains, .take, .filter, .any, .all, .sum, .min, .max, .search, .startsWith, .money, .ratio,
-             .isBefore: 2...2
-        case .clamp: 3...3
+        case .list(.count): 1...2
+        case .list(.isEmpty), .list(.first), .list(.last), .text(.length), .text(.isBlank), .date(.date): 1...1
+        case .number(.abs), .number(.round), .number(.floor), .number(.ceil): 1...1
+        case .number(.clamp): 3...3
+        case .list, .number, .text, .money, .date: 2...2
         }
     }
+}
 
-    /// Whether the argument at `index` is evaluated once per element of the first argument, with `it` bound to it.
-    func isPerElement(argument index: Int) -> Bool {
-        index == 1 && [.count, .filter, .any, .all, .sum].contains(self)
+extension FormulaFunction.ListFunction {
+    /// Whether the function's second argument is evaluated once per element of the list, with `it` bound to it.
+    var isPerElement: Bool {
+        [.count, .filter, .any, .all, .sum].contains(self)
     }
 }

@@ -73,38 +73,51 @@ private struct Run {
             return .decimal(decimal)
         case .string(let text): return .string(text)
         case .name(let name):
-            if name == "it" {
-                guard let element = elements.last else { throw .missingValue }
-                return element
-            }
-            guard let value = scope.value(ofRoot: name) else { throw .missingValue }
-            return value
+            return try self.value(named: name)
         case .member(let base, let member):
             return try Self.member(member, of: try value(of: base))
         case .index(let base, let index):
-            guard case .list(let elements) = try value(of: base) else { throw .typeMismatch }
-            guard case .integer(let position) = try value(of: index) else { throw .typeMismatch }
-            guard elements.indices.contains(position) else { throw .indexOutOfRange }
-            return elements[position]
+            return try element(of: base, at: index)
         case .unary(.not, let operand):
             return .bool(!(try boolean(operand)))
         case .unary(.negate, let operand):
-            switch try value(of: operand) {
-            case .integer(let value):
-                let (result, overflow) = Int.zero.subtractingReportingOverflow(value)
-                guard !overflow else { throw .overflow }
-                return .integer(result)
-            case .number(let value): return .number(-value)
-            case .decimal(let value): return .decimal(-value)
-            case .duration(let value): return .duration(.zero - value)
-            default: throw .typeMismatch
-            }
+            return try Self.negated(try value(of: operand))
         case .binary(let operation, let lhs, let rhs):
             return try binary(operation, lhs, rhs)
         case .conditional(let condition, let then, let otherwise):
             return try boolean(condition) ? try value(of: then) : try value(of: otherwise)
         case .call(let function, let arguments):
             return try call(function, arguments)
+        }
+    }
+
+    /// The element `it` names, or a root of the scope.
+    func value(named name: String) throws(Failure) -> Value {
+        if name == "it" {
+            guard let element = elements.last else { throw .missingValue }
+            return element
+        }
+        guard let value = scope.value(ofRoot: name) else { throw .missingValue }
+        return value
+    }
+
+    mutating func element(of base: FormulaSyntax, at index: FormulaSyntax) throws(Failure) -> Value {
+        guard case .list(let elements) = try value(of: base) else { throw .typeMismatch }
+        guard case .integer(let position) = try value(of: index) else { throw .typeMismatch }
+        guard elements.indices.contains(position) else { throw .indexOutOfRange }
+        return elements[position]
+    }
+
+    static func negated(_ value: Value) throws(Failure) -> Value {
+        switch value {
+        case .integer(let value):
+            let (result, overflow) = Int.zero.subtractingReportingOverflow(value)
+            guard !overflow else { throw .overflow }
+            return .integer(result)
+        case .number(let value): return .number(-value)
+        case .decimal(let value): return .decimal(-value)
+        case .duration(let value): return .duration(.zero - value)
+        default: throw .typeMismatch
         }
     }
 
@@ -246,12 +259,19 @@ private struct Run {
 extension Run {
     mutating func call(_ function: FormulaFunction, _ arguments: [FormulaSyntax]) throws(Failure) -> Value {
         switch function {
-        case .count:
-            let elements = try list(arguments[0])
-            guard arguments.count == 2 else { return .integer(elements.count) }
-            var count = 0
-            for element in elements where try predicate(arguments[1], element) { count += 1 }
-            return .integer(count)
+        case .list(let function): try call(function, arguments)
+        case .number(let function): try call(function, arguments)
+        case .text(let function): try call(function, arguments)
+        case .money(let function): try call(function, arguments)
+        case .date(let function): try call(function, arguments)
+        }
+    }
+
+    mutating func call(
+        _ function: FormulaFunction.ListFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        switch function {
         case .isEmpty:
             switch try value(of: arguments[0]) {
             case .null: return .bool(true)
@@ -259,27 +279,19 @@ extension Run {
             case .string(let text): return .bool(text.isEmpty)
             default: throw .typeMismatch
             }
-        case .contains:
-            let elements = try list(arguments[0])
-            let needle = try value(of: arguments[1])
-            for element in elements where try Self.isEqual(element, needle) { return .bool(true) }
-            return .bool(false)
         case .first: return try list(arguments[0]).first ?? .null
         case .last: return try list(arguments[0]).last ?? .null
         case .take:
             let elements = try list(arguments[0])
             guard case .integer(let count) = try value(of: arguments[1]) else { throw .typeMismatch }
             return .list(Array(elements.prefix(max(0, count))))
-        case .filter:
-            var kept: [Value] = []
-            for element in try list(arguments[0]) where try predicate(arguments[1], element) { kept.append(element) }
-            return .list(kept)
-        case .any:
-            for element in try list(arguments[0]) where try predicate(arguments[1], element) { return .bool(true) }
+        case .contains:
+            let elements = try list(arguments[0])
+            let needle = try value(of: arguments[1])
+            for element in elements where try Self.isEqual(element, needle) { return .bool(true) }
             return .bool(false)
-        case .all:
-            for element in try list(arguments[0]) where !(try predicate(arguments[1], element)) { return .bool(false) }
-            return .bool(true)
+        case .count, .filter, .any, .all:
+            return try select(function, arguments)
         case .sum:
             var total: Value?
             for element in try list(arguments[0]) {
@@ -293,6 +305,37 @@ extension Run {
                 }
             }
             return total ?? .integer(0)
+        }
+    }
+
+    /// The functions that test each element of a list with a predicate.
+    mutating func select(
+        _ function: FormulaFunction.ListFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        let elements = try list(arguments[0])
+        guard arguments.count == 2 else { return .integer(elements.count) }
+        var kept: [Value] = []
+        for element in elements {
+            let isKept = try predicate(arguments[1], element)
+            // `any` and `all` stop at the first element that decides them.
+            if function == .any && isKept { return .bool(true) }
+            if function == .all && !isKept { return .bool(false) }
+            if isKept { kept.append(element) }
+        }
+        return switch function {
+        case .count: .integer(kept.count)
+        case .any: .bool(false)
+        case .all: .bool(true)
+        default: .list(kept)
+        }
+    }
+
+    mutating func call(
+        _ function: FormulaFunction.NumberFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        switch function {
         case .min, .max:
             let left = try value(of: arguments[0])
             let right = try value(of: arguments[1])
@@ -315,26 +358,40 @@ extension Run {
             default: throw .typeMismatch
             }
         case .round, .floor, .ceil:
+            return try Self.rounded(try value(of: arguments[0]), function)
+        }
+    }
+
+    /// `value` rounded to a whole number by `function`: `round` to the nearest, halves away from zero.
+    static func rounded(_ value: Value, _ function: FormulaFunction.NumberFunction) throws(Failure) -> Value {
+        switch value {
+        case .integer: return value
+        case .number(let number):
             let rule: FloatingPointRoundingRule = switch function {
             case .floor: .down
             case .ceil: .up
             default: .toNearestOrAwayFromZero
             }
-            switch try value(of: arguments[0]) {
-            case .integer(let value): return .integer(value)
-            case .number(let value): return .number(value.rounded(rule))
-            case .decimal(let value):
-                var source = value
-                var result = Decimal()
-                let mode: NSDecimalNumber.RoundingMode = switch function {
-                case .floor: .down
-                case .ceil: .up
-                default: .plain
-                }
-                NSDecimalRound(&result, &source, 0, mode)
-                return .decimal(result)
-            default: throw .typeMismatch
+            return .number(number.rounded(rule))
+        case .decimal(let decimal):
+            var source = decimal
+            var result = Decimal()
+            let mode: NSDecimalNumber.RoundingMode = switch function {
+            case .floor: .down
+            case .ceil: .up
+            default: .plain
             }
+            NSDecimalRound(&result, &source, 0, mode)
+            return .decimal(result)
+        default: throw .typeMismatch
+        }
+    }
+
+    mutating func call(
+        _ function: FormulaFunction.TextFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        switch function {
         case .length:
             return .integer(try text(arguments[0]).count)
         case .isBlank:
@@ -347,6 +404,14 @@ extension Run {
             return .bool(haystack.range(of: query, options: options) != nil)
         case .startsWith:
             return .bool(try text(arguments[0]).hasPrefix(try text(arguments[1])))
+        }
+    }
+
+    mutating func call(
+        _ function: FormulaFunction.MoneyFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        switch function {
         case .money:
             let amount: Decimal = switch try value(of: arguments[0]) {
             case .integer(let value): Decimal(value)
@@ -358,6 +423,14 @@ extension Run {
             return .money(amount: amount, currencyCode: currency)
         case .ratio:
             return try Self.ratio(try value(of: arguments[0]), of: try value(of: arguments[1]))
+        }
+    }
+
+    mutating func call(
+        _ function: FormulaFunction.DateFunction,
+        _ arguments: [FormulaSyntax]
+    ) throws(Failure) -> Value {
+        switch function {
         case .date:
             let text = try text(arguments[0])
             guard let date = DateText.date(from: text) else { throw .invalidArgument }
