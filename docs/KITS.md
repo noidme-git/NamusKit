@@ -73,9 +73,11 @@ app is a source of tested behaviour, never of names or shapes: rename and reshap
 - **No prefixes on types.** The module is the namespace (`NamusKitUI.Theme`). The one exception: avoid names Apple's
   frameworks already use in the same context (`Button`, `Label`, `Color`, `Image`, `Logger`, `Task`, `Clock`). Pick
   a more specific role name instead (`PrimaryButtonStyle`, `Avatar`, `LogSink`).
-- **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "route" picks a network
-  path, "policy" decides, "budget" paces. Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`,
-  `seal`/`open`, `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
+- **One word for one idea across all kits.** "store" holds data, "sink" receives log entries, "policy" decides,
+  "budget" paces. "Route" alone is the place in an app a link leads to (NamusKitApp's `Route` and `RouteTable`); a
+  path that traffic or sound takes is always qualified, as a "network route" (`NetworkRoute`) or an "audio route"
+  (`AudioRoute`). Use the same verbs everywhere: `load`/`save`/`remove`, `start`/`stop`, `seal`/`open`,
+  `encode`/`decode`. "Authentication" means proving data authentic, as when sealed data fails to open
   (`authenticationFailed`); what a kit attaches to requests to prove who sends them is a "credential".
 - **A shared type name has one owner.** NamusKitIdentity owns `Signature`, `SigningKey` and `VerifyingKey` for
   Ed25519. A kit with another signature scheme nests its own (`Event.Signature`) or names the scheme
