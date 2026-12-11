@@ -45,6 +45,7 @@ struct HostedAppTests {
         let runtime = hosted.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
         runtime.appState.set(.string("pro"), at: "plan")
+        runtime.appState.saveKept()
         let key = PersistedState.key(forApp: app.manifest.id)
         #expect(kept.load(key) != nil)
 
@@ -54,6 +55,7 @@ struct HostedAppTests {
         #expect(runtime.appState.value(of: "plan") == .string("free"))
 
         runtime.appState.set(.integer(2), at: "count")
+        runtime.appState.saveKept()
         let nextRun = hosted.runtime(for: app)
         #expect(nextRun.appState.value(of: "count") == .integer(2))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
@@ -79,7 +81,9 @@ struct HostedAppTests {
         )
         let hosted = HostedApp(app: app, configuration: configuration)
         #expect(hosted.configuration.keptStateKey == "preferences.app")
-        hosted.runtime(for: app).appState.set(.integer(4), at: "count")
+        let runtime = hosted.runtime(for: app)
+        runtime.appState.set(.integer(4), at: "count")
+        runtime.appState.saveKept()
         #expect(kept.load("preferences.app") != nil)
         #expect(kept.load(PersistedState.key(forApp: app.manifest.id)) == nil)
     }
@@ -107,6 +111,27 @@ struct HostedAppTests {
         }
         let task = try #require(hosted.retry())
         await task.value
+        #expect(await attempts.count == 2)
+    }
+
+    /// A double tap on Try Again: the first tap is loading before it returns, so the second starts nothing.
+    @Test func aSecondTryWhileTheFirstLoadsStartsNothing() async throws {
+        let hosted = HostedApp(
+            configuration: RendererConfiguration(clock: ManualClock()),
+            defaultKeptStateKey: "renderer.state.test"
+        )
+        let attempts = Attempts()
+        await hosted.load { () async throws(LanguageError) -> ValidatedApp in
+            await attempts.add()
+            throw LanguageError.invalid([])
+        }
+        let first = try #require(hosted.retry())
+        guard case .loading = hosted.phase else {
+            Issue.record("Trying again didn't start loading at once")
+            return
+        }
+        #expect(hosted.retry() == nil)
+        await first.value
         #expect(await attempts.count == 2)
     }
 }

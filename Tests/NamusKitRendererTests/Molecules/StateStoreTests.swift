@@ -53,12 +53,56 @@ struct StateStoreTests {
         let first = try await TestRun.start(Self.project, keptState: kept)
         first.runtime.appState.set(.integer(4), at: "count")
         first.runtime.appState.set(.string("1234"), at: "code")
+        first.runtime.stop()
         let saved = try #require(kept.load(PersistedState.key(forApp: first.runtime.app.manifest.id)))
         #expect(String(decoding: saved, as: UTF8.self) == #"{"count":4}"#)
 
         let second = try await TestRun.start(Self.project, keptState: kept)
         #expect(second.runtime.appState.value(of: "count") == .integer(4))
         #expect(second.runtime.appState.value(of: "code") == .string(""))
+    }
+
+    /// Typing into a kept field: the writes wait out the delay and are saved once, with the last value.
+    @Test func aRunOfWritesIsSavedOnceAfterTheDelay() async throws {
+        let kept = InMemoryKeyValueStore()
+        let run = try await TestRun.start(Self.project, keptState: kept)
+        let store = run.runtime.appState
+        let key = PersistedState.key(forApp: run.runtime.app.manifest.id)
+        for count in 2...4 { store.set(.integer(count), at: "count") }
+        let pending = try #require(store.pendingSave)
+        run.clock.advance(by: RendererLimits.standard.keptStateDelay - .milliseconds(1))
+        #expect(kept.load(key) == nil)
+        run.clock.advance(by: .milliseconds(1))
+        await pending.value
+        #expect(kept.load(key).map { String(decoding: $0, as: UTF8.self) } == #"{"count":4}"#)
+        #expect(store.pendingSave == nil)
+        #expect(run.entries("renderer.state").filter { $0.message.hasPrefix("Kept ") }.map(\.message) == [
+            "Kept 1 value(s) of app state: 11 bytes"
+        ])
+    }
+
+    /// Kept state that would save past the byte limit isn't written: what was kept before stays, and it's logged.
+    @Test func aSavePastTheByteLimitIsRefusedAndLogged() async throws {
+        let kept = InMemoryKeyValueStore()
+        var limits = RendererLimits.standard
+        limits.keptStateBytes = 8
+        let run = try await TestRun.start(Self.project, keptState: kept, limits: limits)
+        run.runtime.appState.set(.integer(4), at: "count")
+        run.runtime.stop()
+        #expect(kept.load(PersistedState.key(forApp: run.runtime.app.manifest.id)) == nil)
+        #expect(run.entries("renderer.state").contains {
+            $0.level == .error && $0.message == "Couldn't keep app state: 11 bytes, past the limit of 8"
+        })
+    }
+
+    /// Text is measured in Unicode scalars: a letter with a hundred combining marks is a hundred and one, not one.
+    @Test func textIsMeasuredInUnicodeScalars() async throws {
+        let run = try await TestRun.start(Self.project)
+        let store = run.runtime.appState
+        let marked = "a" + String(repeating: "\u{301}", count: 100)
+        #expect(marked.count == 1)
+        #expect(store.set(.string(marked), at: "code") == .failure(.length))
+        #expect(store.set(.string("a\u{301}b\u{301}"), at: "code").isSuccess)
     }
 
     @Test func aKeptValueThatNoLongerFitsIsDropped() async throws {

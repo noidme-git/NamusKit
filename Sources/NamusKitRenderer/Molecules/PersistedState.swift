@@ -6,8 +6,10 @@ import NamusKitWire
 /// Where app state declared `persist` is kept between runs: one JSON object under one key of the app's
 /// `KeyValueStore`, written in canonical form.
 ///
-/// Every value has a stored form: numbers and flags as JSON, decimals, moments and whole numbers past 2⁵³ as text, a
-/// length of time as its seconds, money as its amount and currency, and records and images as objects. What's read
+/// Every value state can hold has a stored form: numbers, whole numbers (within ±2⁵³, as state holds them) and flags
+/// as JSON, decimals and moments as text, a length of time as its seconds, money as its amount and currency, and
+/// records and images as objects. The saved bytes are held to a limit: a save past it is refused, and what was kept
+/// before stays. What's read
 /// back is untrusted, as anything from disk is: it's parsed strictly, each value is rebuilt from its declared type, and
 /// the store holds it to its declaration again before using it.
 ///
@@ -19,12 +21,23 @@ struct PersistedState: Sendable {
         var skippedKeys: [String] = []
         /// Whether the values were written to the store.
         var isSaved = true
+        /// How many bytes the values took; zero when they didn't encode.
+        var byteCount = 0
     }
 
     /// The key the values are kept under.
     let key: String
     /// The store they're kept in.
     let store: any KeyValueStore
+    /// The most bytes the saved values may take.
+    let maximumBytes: Int
+
+    /// Values kept under `key` in `store`, in at most `maximumBytes` bytes.
+    init(key: String, store: any KeyValueStore, maximumBytes: Int = RendererLimits.standard.keptStateBytes) {
+        self.key = key
+        self.store = store
+        self.maximumBytes = maximumBytes
+    }
 
     /// The key an app's state is kept under when nothing chose one: by the app's identifier.
     static func key(forApp id: Identifier) -> String {
@@ -44,7 +57,8 @@ struct PersistedState: Sendable {
         return values
     }
 
-    /// Keeps `values`, replacing what was kept. A value with no stored form is skipped, and the rest are kept.
+    /// Keeps `values`, replacing what was kept. A value with no stored form is skipped, and the rest are kept, unless
+    /// they take more than ``maximumBytes``: then nothing is written, and what was kept stays.
     func save(_ values: [String: Value]) -> SaveResult {
         var object: [String: JSONValue] = [:]
         var result = SaveResult()
@@ -60,6 +74,11 @@ struct PersistedState: Sendable {
             result.isSaved = false
             return result
         }
+        result.byteCount = data.count
+        guard data.count <= maximumBytes else {
+            result.isSaved = false
+            return result
+        }
         store.save(data, to: key)
         return result
     }
@@ -69,16 +88,14 @@ struct PersistedState: Sendable {
         store.remove(key)
     }
 
-    /// The largest whole number a JSON number carries exactly.
-    private static let exactWholeNumbers = 9_007_199_254_740_992
-
-    /// The stored form of `value`; nil for a number that isn't finite, or a list or record holding one.
+    /// The stored form of `value`; nil for a number that isn't finite or a whole number past ±2⁵³, which state never
+    /// holds, or a list or record holding one.
     static func json(of value: Value) -> JSONValue? {
         switch value {
         case .null: return .null
         case .bool(let flag): return .bool(flag)
         case .integer(let whole):
-            return whole.magnitude <= exactWholeNumbers ? .number(Double(whole)) : .string(String(whole))
+            return whole.magnitude <= ValueCoercion.exactWholeNumbers ? .number(Double(whole)) : nil
         case .number(let number): return number.isFinite ? .number(number) : nil
         case .decimal(let decimal): return .string(decimal.description)
         case .string(let text): return .string(text)
@@ -122,11 +139,10 @@ struct PersistedState: Sendable {
         switch (json, type) {
         case (.bool(let flag), .bool): .bool(flag)
         case (.number(let number), .integer):
-            number.magnitude <= Double(exactWholeNumbers) ? Int(exactly: number).map(Value.integer) : nil
-        case (.string(let text), .integer): Int(text).map(Value.integer)
+            number.magnitude <= Double(ValueCoercion.exactWholeNumbers) ? Int(exactly: number).map(Value.integer) : nil
         case (.number(let number), .number): .number(number)
         case (.number(let seconds), .duration): seconds.isFinite ? .duration(.seconds(seconds)) : nil
-        case (.string(let text), .decimal): Decimal(string: text).map(Value.decimal)
+        case (.string(let text), .decimal): ValueCoercion.decimal(writtenAs: text).map(Value.decimal)
         case (.string(let text), .string), (.string(let text), .id): .string(text)
         case (.string(let text), .date): ContentRules.date(from: text).map(Value.date)
         case (.string(let text), .named(let name)): types.enumerations[name] != nil ? .string(text) : nil
@@ -138,7 +154,7 @@ struct PersistedState: Sendable {
     private static func object(_ members: [String: JSONValue], as type: ValueType, in types: TypeCatalog) -> Value? {
         switch type {
         case .money:
-            guard case .string(let amount)? = members["amount"], let decimal = Decimal(string: amount),
+            guard case .string(let amount)? = members["amount"], let decimal = ValueCoercion.decimal(writtenAs: amount),
                   case .string(let code)? = members["currency"] else { return nil }
             return .money(amount: decimal, currencyCode: code)
         case .image:

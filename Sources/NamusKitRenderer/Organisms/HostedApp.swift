@@ -86,7 +86,9 @@ public final class HostedApp {
         let key = configuration.keptStateKey ?? defaultKeptStateKey
         configuration.keptStateKey = key
         self.configuration = configuration
-        keptState = configuration.keptState.map { PersistedState(key: key, store: $0) }
+        keptState = configuration.keptState.map {
+            PersistedState(key: key, store: $0, maximumBytes: configuration.limits.keptStateBytes)
+        }
         wipeStepID = "renderer:\(key)"
         self.phase = phase
         if case .ready = phase { attempts = 1 } else { attempts = 0 }
@@ -118,14 +120,18 @@ public final class HostedApp {
 
     /// Loads the app again, after it failed.
     ///
+    /// The hosted app is loading again before this returns, so a second tap on Try Again while the first load runs
+    /// does nothing, and never starts a second load that would start the run over.
+    ///
     /// - Returns: The task loading it, to await where that matters; nil, doing nothing, unless loading failed.
     @discardableResult
     public func retry() -> Task<Void, Never>? {
-        guard case .failed = phase else {
+        guard case .failed = phase, loader != nil else {
             log.debug("Didn't load the app again: it hasn't failed")
             return nil
         }
         log.info("Loading the app again")
+        phase = .loading
         return Task { await load() }
     }
 
