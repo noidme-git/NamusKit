@@ -71,20 +71,22 @@ import Testing
         #expect(tooMany.allSatisfy { $0.message.contains("more than") })
     }
 
+    /// The minimal project whose home screen inserts a fragment that inserts the next, `levels` fragments deep.
+    static func nested(levels: Int) -> TestProject {
+        var project = TestProject.minimal
+        for level in 0..<levels {
+            let body = level + 1 < levels ? #"{ "type": "Fragment", "props": { "fragment": "level\#(level + 1)" } }"# : #"{ "type": "Spacer" }"#
+            project = project.with("fragments/level\(level).namus.json", #"{ "namus": "0.1", "kind": "fragment", "id": "level\#(level)", "body": \#(body) }"#)
+        }
+        return project.home(body: #"{ "type": "Fragment", "props": { "fragment": "level0" } }"#)
+    }
+
     @Test func fragmentsNestAtMostTheirLimit() throws {
         var limits = Limits.standard
         limits.nodesPerScreen = .max
         limits.nodesPerApp = .max // the largest limits still count without overflowing
-        let nested = { (levels: Int) in
-            var project = TestProject.minimal
-            for level in 0..<levels {
-                let body = level + 1 < levels ? #"{ "type": "Fragment", "props": { "fragment": "level\#(level + 1)" } }"# : #"{ "type": "Spacer" }"#
-                project = project.with("fragments/level\(level).namus.json", #"{ "namus": "0.1", "kind": "fragment", "id": "level\#(level)", "body": \#(body) }"#)
-            }
-            return project.home(body: #"{ "type": "Fragment", "props": { "fragment": "level0" } }"#)
-        }
-        try nested(limits.fragmentDepth).validate(limits: limits)
-        #expect(nested(limits.fragmentDepth + 1).diagnostics(limits: limits).map(\.code).contains(.fragmentTooDeep))
+        try Self.nested(levels: limits.fragmentDepth).validate(limits: limits)
+        #expect(Self.nested(levels: limits.fragmentDepth + 1).diagnostics(limits: limits).map(\.code).contains(.fragmentTooDeep))
     }
 }
 

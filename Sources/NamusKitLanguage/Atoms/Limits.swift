@@ -1,9 +1,10 @@
 /// The bounds every project is held to, one table shared by the tools that check a project and the apps that run
 /// one, so what passes on the Mac passes on the phone.
 ///
-/// The ``standard`` values are a starting point to be tuned with measurements. The kit's `LimitsBoundaryTests` check
-/// the bounds they list at the bound and one past it, and fail when a bound is added that they don't account for.
-/// Tighter limits suit tests; looser ones are an app's choice, and its risk.
+/// The ``standard`` values are a starting point to be tuned with measurements. The kit's tests hold every bound at its
+/// value and one past it, and fail when a bound is added without such a case. Tighter limits suit tests; looser ones
+/// are an app's choice, and its risk. The grammar, like the published JSON Schema, states the standard values of the
+/// bounds it can: an app's tighter limits are checked again after it, looser ones don't loosen it.
 public struct Limits: Hashable, Sendable {
     /// The limits a project is held to unless an app chooses others.
     public static let standard = Limits()
@@ -35,15 +36,18 @@ public struct Limits: Hashable, Sendable {
     /// equality compares, or 64 Unicode scalars of text a text function walks, so the budget bounds what a formula
     /// costs, nested lists included.
     public var formulaSteps = 10_000
-    /// The most characters in a literal string in a definition.
+    /// The most characters in a literal string in a definition. The grammar holds every project to the standard
+    /// value.
     public var literalLength = 4_096
     /// The most state keys in one screen.
     public var screenState = 64
     /// The most state keys in the app.
     public var appState = 128
-    /// The most characters a string in state holds unless its declaration says otherwise.
+    /// The most characters a string in state holds unless its declaration says otherwise. The validator holds the
+    /// text a definition writes into state to it, and the app what it sets at run time.
     public var stateStringLength = 4_096
-    /// The most characters a string in state may be declared to hold.
+    /// The most characters a string in state may be declared to hold. The grammar holds every project to the
+    /// standard value.
     public var declaredStringLength = 65_536
     /// The most actions in one list.
     public var actionsPerList = 32
