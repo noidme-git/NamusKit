@@ -6,8 +6,8 @@ import NamusKitWire
 ///
 /// A value is never carried along as it came. A record keeps only its declared fields, so a field a server adds is
 /// dropped rather than passed on; a list keeps only the items that fit, counting the ones it drops; every string is
-/// held to its type's rule. There's no type for a node, a formula, an action, a URL to open or a string key, so no
-/// content can ever become one.
+/// held to its type's rule, as ``ContentRules`` states it. There's no type for a node, a formula, an action, a URL to
+/// open or a string key, so no content can ever become one.
 struct ContentReader {
     /// The records content may hold, by name.
     let records: [String: RecordType]
@@ -101,11 +101,12 @@ struct ContentReader {
     /// The value of a type written as a string in JSON.
     private func text(_ text: String, as type: ValueType) -> Value? {
         switch type {
-        case .decimal: Self.decimal(from: text).map(Value.decimal)
+        case .decimal: ContentRules.decimal(from: text).map(Value.decimal)
         case .string: isContentString(text) ? .string(text) : nil
-        case .id: isContentIdentifier(text) ? .string(text) : nil
-        case .date: DateText.date(from: text).map(Value.date)
-        case .duration: DurationText.duration(from: text).map(Value.duration)
+        case .id:
+            ContentRules.isValidIdentifier(text, maximumLength: limits.contentIdentifierLength) ? .string(text) : nil
+        case .date: ContentRules.date(from: text).map(Value.date)
+        case .duration: ContentRules.duration(from: text).map(Value.duration)
         default: nil
         }
     }
@@ -141,35 +142,17 @@ struct ContentReader {
         }
     }
 
-    /// A decimal written as text: an optional minus, at most 18 digits in all, at most 8 after the point.
-    static func decimal(from text: String) -> Decimal? {
-        let bytes = Array(text.utf8)
-        let unsigned = bytes.first == UInt8(ascii: "-") ? bytes.dropFirst() : bytes[...]
-        let parts = unsigned.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
-        guard (1...2).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(ASCII.isDigit) }) else {
-            return nil
-        }
-        let whole = parts[0]
-        let fraction = parts.count == 2 ? parts[1] : []
-        guard whole.count + fraction.count <= 18, fraction.count <= 8,
-              whole.count == 1 || whole.first != UInt8(ascii: "0") else { return nil }
-        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
-    }
-
     private func money(_ json: JSONValue) -> Value? {
         guard case .object(let members) = json,
-              case .string(let amountText)? = members["amount"], let amount = Self.decimal(from: amountText),
-              case .string(let currency)? = members["currency"], Self.isCurrencyCode(currency) else { return nil }
+              case .string(let amountText)? = members["amount"], let amount = ContentRules.decimal(from: amountText),
+              case .string(let currency)? = members["currency"], ContentRules.isValidCurrencyCode(currency)
+        else { return nil }
         return .money(amount: amount, currencyCode: currency)
-    }
-
-    static func isCurrencyCode(_ text: String) -> Bool {
-        text.utf8.count == 3 && text.utf8.allSatisfy(ASCII.isUppercase)
     }
 
     private func image(_ json: JSONValue) -> Value? {
         guard case .object(let members) = json, case .string(let address)? = members["url"],
-              isImageAddress(address) else { return nil }
+              ContentRules.isValidImageAddress(address, hosts: imageHosts) else { return nil }
         var fields: [String: Value] = ["url": .string(address), "label": .null]
         if let label = members["label"], label != .null {
             guard case .string(let text) = label, isContentString(text) else { return nil }
@@ -178,38 +161,11 @@ struct ContentReader {
         return .record(fields)
     }
 
-    /// Whether `address` is an `https` URL on one of the image hosts, with no user, password or port, and nothing
-    /// a URL parser would strip or reinterpret.
-    private func isImageAddress(_ address: String) -> Bool {
-        guard address.utf8.count <= 2_048, address.hasPrefix("https://"),
-              !address.unicodeScalars.contains(where: { TextScan.isForbidden($0) || $0 == " " || $0 == "\\" }),
-              let components = URLComponents(string: address),
-              components.scheme == "https", components.user == nil, components.password == nil, components.port == nil,
-              let host = components.host else { return false }
-        return imageHosts.contains(host)
-    }
-
     // MARK: Strings
 
-    /// Text from content: at most the limit, with no control character but a line feed, no DEL, and no bidi
-    /// embedding, override or isolate, so a name from a server can't reorder what's drawn beside it. The left-to-right
-    /// and right-to-left marks stay: right-to-left text needs them.
+    /// Text from content: a valid string (``ContentRules/isValidString(_:)``) of at most the limits' length.
     private func isContentString(_ text: String) -> Bool {
-        text.unicodeScalars.count <= limits.contentStringLength
-            && !text.unicodeScalars.contains {
-                ($0.value < 0x20 && $0 != "\n") || (0x7F...0x9F).contains($0.value) || Self.isBidiControl($0)
-            }
-    }
-
-    /// Whether `scalar` embeds, overrides or isolates a direction: U+202A to U+202E, and U+2066 to U+2069.
-    static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
-        (0x202A...0x202E).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value)
-    }
-
-    /// An identifier from content: 1 to 128 characters, with no control character, space or bidi override.
-    private func isContentIdentifier(_ text: String) -> Bool {
-        (1...limits.contentIdentifierLength).contains(text.unicodeScalars.count)
-            && !text.unicodeScalars.contains { TextScan.isForbidden($0) || $0.properties.isWhitespace }
+        text.unicodeScalars.count <= limits.contentStringLength && ContentRules.isValidString(text)
     }
 
     /// The JSON a literal is written as.
