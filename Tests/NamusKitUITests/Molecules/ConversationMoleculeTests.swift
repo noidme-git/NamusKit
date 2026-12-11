@@ -51,7 +51,7 @@ struct ConversationMoleculeTests {
         #expect(sink.entries.allSatisfy { $0.level == .info && $0.category == "ui.inline-notice" })
     }
 
-    @Test("Someone typing is one element read by the app's words; words given as a string are announced, a key's not")
+    @Test("Someone typing is one element read by the app's words; a literal, a resource or a string is announced")
     func typingWords() {
         let accessibility = TypingIndicatorLook.accessibility(label: Text(verbatim: "Ada is typing"))
         #expect(accessibility.element == .ignoringParts)
@@ -59,6 +59,14 @@ struct ConversationMoleculeTests {
         let english = Locale(identifier: "en_IN")
         #expect(TypingIndicatorLook.announcement(.plain("Ada is typing"), in: english) == "Ada is typing")
         #expect(TypingIndicatorLook.announcement(nil, in: english) == nil)
+        // The usual call, a literal or an interpolation, is announced; only a key or a `Text` keeps it quiet.
+        let name = "Ada"
+        #expect(TypingIndicator("Ada is typing").speaksLabel)
+        #expect(TypingIndicator("\(name) is typing").speaksLabel)
+        #expect(TypingIndicator(LocalizedStringResource("Ada is typing")).speaksLabel)
+        #expect(TypingIndicator(String("Ada is typing")).speaksLabel)
+        #expect(!TypingIndicator(LocalizedStringKey("Ada is typing")).speaksLabel)
+        #expect(!TypingIndicator(Text(verbatim: "Ada is typing")).speaksLabel)
     }
 
     @Test("Someone typing writes that it's shown, announces once, and writes that it's hidden; never who")

@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// ```swift
 /// if contact.isTyping {
-///     TypingIndicator(String(localized: "\(contact.name) is typing"))
+///     TypingIndicator("\(contact.name) is typing")
 /// }
 /// TypingIndicator("Ada is typing", author: "Ada Lovelace", image: photo)  // in a group
 /// ```
@@ -16,10 +16,11 @@ import SwiftUI
 ///   comes in and goes in the theme's motion, and its dots stand still where motion is reduced.
 ///
 /// VoiceOver reads it as one element, by the words the app gives, such as "Ada is typing", and announces them once,
-/// when it appears, so someone who can't see it hears that a reply is coming. The kit can speak words given as a
-/// string or a localized string resource; words given as a `LocalizedStringKey` or a `Text` are read when people reach
-/// it, but not announced. It writes to the log under "ui.typing-indicator", at debug, when it's shown and hidden, and
-/// when it's announced: never who is typing.
+/// when it appears, so someone who can't see it hears that a reply is coming. A literal or an interpolation is a
+/// localized string resource from the app's main bundle, which the kit speaks; so are a resource and a string. Words
+/// given as a `LocalizedStringKey` or a `Text` can't be read back: they're read when people reach it, but not
+/// announced, so pass a `Text` only to keep it quiet. It writes to the log under "ui.typing-indicator", at debug, when
+/// it's shown and hidden, and when it's announced: never who is typing.
 ///
 /// Don't show it for someone who has turned typing off or isn't in the conversation, and don't leave it showing: the
 /// app hides it when the writer stops.
@@ -33,25 +34,14 @@ public struct TypingIndicator: View {
     private let image: Image?
     private let colorSeed: String?
 
-    /// Creates a typing indicator named by a localized string from the app's main bundle, which VoiceOver reads but
-    /// doesn't announce.
+    /// Creates a typing indicator named by a localized string resource, which VoiceOver announces as it appears: a
+    /// literal or an interpolation from the app's main bundle, or a resource from a package's own bundle.
     ///
     /// - Parameters:
-    ///   - labelKey: Who is typing, in words, such as "Ada is typing".
+    ///   - labelResource: Who is typing, in words, such as "Ada is typing".
     ///   - author: The writer's name, for the avatar beside the bubble in a group; nil, the default, for none.
     ///   - image: The writer's photo, already loaded; their initials show without one.
     ///   - colorSeed: What picks the avatar's colour; the name by default.
-    public init(
-        _ labelKey: LocalizedStringKey,
-        author: String? = nil,
-        image: Image? = nil,
-        colorSeed: String? = nil
-    ) {
-        self.init(label: Text(labelKey), spoken: nil, author: author, image: image, colorSeed: colorSeed)
-    }
-
-    /// Creates a typing indicator named by a localized string resource, which VoiceOver announces as it appears.
-    @_disfavoredOverload
     public init(
         _ labelResource: LocalizedStringResource,
         author: String? = nil,
@@ -65,6 +55,18 @@ public struct TypingIndicator: View {
             image: image,
             colorSeed: colorSeed
         )
+    }
+
+    /// Creates a typing indicator named by a localized string key from the app's main bundle, which VoiceOver reads
+    /// but doesn't announce, since the kit can't read a key back.
+    @_disfavoredOverload
+    public init(
+        _ labelKey: LocalizedStringKey,
+        author: String? = nil,
+        image: Image? = nil,
+        colorSeed: String? = nil
+    ) {
+        self.init(label: Text(labelKey), spoken: nil, author: author, image: image, colorSeed: colorSeed)
     }
 
     /// Creates a typing indicator named by a string, which VoiceOver announces as it appears.
@@ -84,7 +86,8 @@ public struct TypingIndicator: View {
         )
     }
 
-    /// Creates a typing indicator named by a `Text`, which VoiceOver reads but doesn't announce.
+    /// Creates a typing indicator named by a `Text`, which VoiceOver reads but doesn't announce: the way to keep it
+    /// quiet.
     ///
     /// - Parameters:
     ///   - label: Who is typing, in words, such as "Ada is typing".
@@ -107,6 +110,11 @@ public struct TypingIndicator: View {
     @Environment(\.locale) private var locale
     @EnvironmentLog private var log
     @State private var hasAnnounced = false
+
+    /// Whether VoiceOver announces its words as it appears: words given as a resource, a literal or a string.
+    var speaksLabel: Bool {
+        spokenLabel != nil
+    }
 
     /// The indicator.
     public var body: some View {
