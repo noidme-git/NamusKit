@@ -259,20 +259,6 @@ struct ViewAccessibility: Equatable, Sendable {
     }
 }
 
-/// The ``ViewAccessibility`` values applied in a part of the view tree: each value a view there gave
-/// `viewAccessibility(_:)`, inner views first.
-///
-/// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
-/// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
-/// its label, traits or tap area fails there.
-struct AppliedAccessibility: PreferenceKey {
-    static let defaultValue: [ViewAccessibility] = []
-
-    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
-        value += nextValue()
-    }
-}
-
 extension View {
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
     /// accessibility. For a view that offers no actions of its own; one that does applies it with
@@ -316,10 +302,11 @@ extension View {
     }
 }
 
-/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its label source, tap area and large
-/// content viewer are fixed for each kind of view, and whether its parts make one element or are left as drawn, so the
-/// branches below never change for a view while it's shown, and it keeps its identity: the kind of element, the
-/// activation and the named actions change only values.
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``, with what runs its actions as
+/// ``AppliedAccessibilityActions``. Its label source, tap area and large content viewer are fixed for each kind of
+/// view, and whether its parts make one element or are left as drawn, so the branches below never change for a view
+/// while it's shown, and it keeps its identity: the kind of element, the activation and the named actions change only
+/// values.
 private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
     let accessibility: ViewAccessibility
     let configurationLabel: ConfigurationLabel
@@ -353,6 +340,9 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
                 }
             }
             .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
+            .transformPreference(AppliedAccessibilityActions.self) {
+                $0.append(AppliedAccessibilityActions.Performer(accessibility: accessibility, perform: perform))
+            }
     }
 
     @ViewBuilder

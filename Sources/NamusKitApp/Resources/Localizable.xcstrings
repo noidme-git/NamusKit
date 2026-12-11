@@ -1,0 +1,151 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Couldn't Start": {
+      "comment": "Title of the screen shown when the app couldn't start a part it needs.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't Start"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "शुरू नहीं हो सका"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "தொடங்க முடியவில்லை"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ప్రారంభం కాలేదు"
+          }
+        }
+      }
+    },
+    "Part of the app didn't start. Try again, or restart the app if this keeps happening.": {
+      "comment": "Under the title when a part the app needs didn't start, above a button that tries again.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Part of the app didn't start. Try again, or restart the app if this keeps happening."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ऐप का एक हिस्सा शुरू नहीं हुआ। फिर से कोशिश करें, या अगर ऐसा बार-बार हो तो ऐप को दोबारा शुरू करें।"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "செயலியின் ஒரு பகுதி தொடங்கவில்லை. மீண்டும் முயலவும், இது தொடர்ந்தால் செயலியை மறுதொடக்கம் செய்யவும்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "యాప్‌లో ఒక భాగం ప్రారంభం కాలేదు. మళ్లీ ప్రయత్నించండి, ఇలా పదే పదే జరిగితే యాప్‌ను పునఃప్రారంభించండి."
+          }
+        }
+      }
+    },
+    "Starting…": {
+      "comment": "Under the progress ring while the app starts its parts.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "शुरू हो रहा है…"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "தொடங்குகிறது…"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ప్రారంభమవుతోంది…"
+          }
+        }
+      }
+    },
+    "The app can't start. Update it, or contact its developer if this keeps happening.": {
+      "comment": "Under the title when the app is built wrongly and trying again won't help.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app can't start. Update it, or contact its developer if this keeps happening."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ऐप शुरू नहीं हो सकता। इसे अपडेट करें, या अगर ऐसा बार-बार हो तो इसके डेवलपर से संपर्क करें।"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "செயலியைத் தொடங்க முடியாது. அதைப் புதுப்பிக்கவும், இது தொடர்ந்தால் அதன் உருவாக்குநரைத் தொடர்புகொள்ளவும்."
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "యాప్ ప్రారంభం కాదు. దాన్ని అప్‌డేట్ చేయండి, ఇలా పదే పదే జరిగితే దాని డెవలపర్‌ను సంప్రదించండి."
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "comment": "Button that tries starting the app's parts again.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "फिर से कोशिश करें"
+          }
+        },
+        "ta": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "மீண்டும் முயலவும்"
+          }
+        },
+        "te": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "మళ్లీ ప్రయత్నించండి"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -15,18 +15,23 @@ import SwiftUI
 /// }
 /// ```
 ///
+/// When something failed to load, `init(failure:description:systemImage:retry:)` makes one with a "Try Again" button
+/// that runs the app's retry, a spinner while it runs, and an announcement if it fails again.
+///
 /// The empty state writes to the log at notice under "ui.empty-state" when it appears, when the parts it has change
-/// and when it goes: which parts it has, never its words or symbol.
+/// and when it goes: whether it shows a failure and which parts it has, never its words or symbol.
 ///
 /// Don't use it while content is still loading: show placeholders with `skeleton(_:)` until it's there or isn't.
 ///
-/// - Made of: an ``Icon``, the title and description, and the actions, in a `ContentUnavailableView`.
-/// - Used by: an app's lists and screens with nothing to show.
+/// - Made of: an ``Icon``, the title and description, and the actions or a retry button in the
+///   ``PrimaryButtonStyle``, in a `ContentUnavailableView`.
+/// - Used by: an app's lists and screens with nothing to show, or that failed to load.
 public struct EmptyState<Actions: View>: View {
     private let title: Text
-    private let systemImage: String
+    private let systemImage: String?
     private let description: Text?
     private let actions: Actions
+    private let retry: EmptyStateRetry?
 
     /// Creates an empty state titled by a localized string from the app's main bundle.
     public init(
@@ -73,15 +78,27 @@ public struct EmptyState<Actions: View>: View {
         description: Text? = nil,
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
+        self.init(title: title, systemImage: systemImage, description: description, actions: actions(), retry: nil)
+    }
+
+    /// Creates an empty state, or a failure with a retry.
+    init(title: Text, systemImage: String?, description: Text?, actions: Actions, retry: EmptyStateRetry?) {
         self.title = title
         self.systemImage = systemImage
         self.description = description
-        self.actions = actions()
+        self.actions = actions
+        self.retry = retry
     }
+
+    @Environment(\.resolvedTheme) private var theme
 
     /// What the log may say about the empty state: which parts it has.
     var summary: EmptyStateSummary {
-        EmptyStateSummary(hasDescription: description != nil, hasActions: Actions.self != EmptyView.self)
+        EmptyStateSummary(
+            isFailure: retry != nil,
+            hasDescription: description != nil,
+            hasActions: Actions.self != EmptyView.self || retry != nil
+        )
     }
 
     /// The empty state.
@@ -90,7 +107,7 @@ public struct EmptyState<Actions: View>: View {
             Label {
                 title
             } icon: {
-                Icon(systemImage: systemImage)
+                Icon(systemImage: systemImage ?? EmptyStateLook.failureSymbol(theme.components.emptyState))
             }
         } description: {
             if let description {
@@ -99,6 +116,9 @@ public struct EmptyState<Actions: View>: View {
             }
         } actions: {
             actions
+            if let retry {
+                EmptyStateRetryButton(retry: retry)
+            }
         }
         .logsShowing(summary, as: EmptyStateEvents.self)
     }
@@ -106,13 +126,21 @@ public struct EmptyState<Actions: View>: View {
 
 /// What the log may say about an empty state: which parts it has, never its words.
 struct EmptyStateSummary: Equatable {
+    /// Whether it shows that something failed, with a retry.
+    let isFailure: Bool
     /// Whether it has a description under its title.
     let hasDescription: Bool
     /// Whether it has actions.
     let hasActions: Bool
+
+    /// What it shows, as the log writes it: "failure" or "empty".
+    var kind: String {
+        isFailure ? "failure" : "empty"
+    }
 }
 
-/// What an empty state writes to the log, under "ui.empty-state": when it shows, changes and goes.
+/// What an empty state writes to the log, under "ui.empty-state": when it shows, changes and goes, and, for a failure,
+/// a person trying again, the retry starting and ending, and its failure.
 struct EmptyStateEvents: ShowingEvents {
     private let log: Log
 
@@ -126,16 +154,37 @@ struct EmptyStateEvents: ShowingEvents {
 
     /// The empty state appeared.
     func appeared(_ summary: EmptyStateSummary) {
-        log.notice("appeared description=\(summary.hasDescription) actions=\(summary.hasActions)")
+        log.notice("""
+            appeared kind=\(public: summary.kind) description=\(summary.hasDescription) \
+            actions=\(summary.hasActions)
+            """)
     }
 
     /// The parts the empty state has changed while it showed.
     func changed(_ summary: EmptyStateSummary) {
-        log.notice("changed description=\(summary.hasDescription) actions=\(summary.hasActions)")
+        log.notice("""
+            changed kind=\(public: summary.kind) description=\(summary.hasDescription) \
+            actions=\(summary.hasActions)
+            """)
     }
 
     /// The empty state went, such as when content arrived.
     func disappeared() {
         log.notice("disappeared")
+    }
+
+    /// A person asked to try again.
+    func retryTapped() {
+        log.info("retryTapped")
+    }
+
+    /// The retry started, or ended.
+    func retrying(_ isRetrying: Bool) {
+        log.debug("retrying isOn=\(isRetrying)")
+    }
+
+    /// The retry failed with `error`.
+    func retryFailed(_ error: any Error) {
+        log.error("retryFailed error=\(error)")
     }
 }

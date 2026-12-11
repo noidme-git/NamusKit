@@ -1,0 +1,297 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct RangeSliderTests {
+    static let price = FloatingPointFormatStyle<Double>.Currency(code: "INR")
+
+    @Test("Values snap to the step within the bounds, and a value that isn't a number counts as the lowest")
+    func snapping() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        #expect(scale.snapped(1_049) == 1_000)
+        #expect(scale.snapped(1_051) == 1_100)
+        #expect(scale.snapped(-5) == 0)
+        #expect(scale.snapped(12_000) == 10_000)
+        #expect(scale.snapped(.nan) == 0)
+        #expect(scale.share(of: 2_500) == 0.25)
+        #expect(scale.value(atShare: 0.5) == 5_000)
+        #expect(scale.value(atShare: 2) == 10_000)
+        #expect(scale.value(1_000, movedBy: 3) == 1_300)
+        #expect(SliderScale(bounds: 0...100, step: 0).value(10, movedBy: 1) == 11, "without a step, a hundredth")
+        #expect(SliderScale(bounds: 0...100, step: -1).step == 0)
+    }
+
+    @Test("The log's bands are the quarter of the range a value is in, never the value", arguments: [
+        (0.0, 1), (2_499.0, 1), (2_500.0, 2), (7_600.0, 4), (10_000.0, 4)
+    ])
+    func bands(value: Double, band: Int) {
+        #expect(SliderScale(bounds: 0...10_000, step: 100).band(of: value) == band)
+    }
+
+    @Test("A range's thumbs never pass each other, and a single value moves on its own")
+    func thumbsStayApart() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = HeldValue(1_000.0...5_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.set(.lower, to: 7_000, in: scale)
+        #expect(range.value == 5_000...5_000)
+        selection.set(.upper, to: 2_000, in: scale)
+        #expect(range.value == 5_000...5_000)
+        selection.set(.upper, to: 9_050, in: scale)
+        #expect(range.value == 5_000...9_100)
+        let single = HeldValue(25.0)
+        RangeSliderSelection.single(single.binding).set(.value, to: 140, in: SliderScale(bounds: 1...100, step: 1))
+        #expect(single.value == 100)
+        #expect(RangeSliderSelection.range(range.binding).thumbs == [.lower, .upper])
+        #expect(RangeSliderSelection.single(single.binding).thumbs == [.value])
+    }
+
+    @Test("Touching thumbs, even both at a bound, part the way a drag goes: towards the lower bound the lower thumb")
+    func touchingThumbsPart() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = HeldValue(10_000.0...10_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        // Touching: the upper thumb, drawn over the lower, is the one grabbed.
+        #expect(selection.thumb(forDragOf: .upper, movedBy: -0.1, in: scale) == .lower)
+        #expect(selection.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
+        #expect(selection.thumb(forDragOf: .upper, movedBy: 0, in: scale) == nil, "no direction yet")
+        #expect(selection.drag(nil, grabbed: .upper, movedBy: 0, in: scale) == nil)
+        let drag = selection.drag(nil, grabbed: .upper, movedBy: -0.25, in: scale)
+        #expect(drag == SliderDrag(grabbed: .upper, thumb: .lower, startShare: 1))
+        if let drag {
+            selection.set(drag.thumb, to: scale.value(atShare: drag.startShare - 0.25), in: scale)
+        }
+        #expect(range.value == 7_500...10_000, "the lower thumb left the upper bound")
+        // The same drag goes on moving the thumb it picked, though the thumbs no longer touch.
+        #expect(selection.drag(drag, grabbed: .upper, movedBy: -0.3, in: scale) == drag)
+        // Apart, or at the lower bound with a drag upwards, a drag moves the thumb it went down on.
+        #expect(selection.thumb(forDragOf: .lower, movedBy: 0.1, in: scale) == .lower)
+        let atLowest = RangeSliderSelection.range(HeldValue(0.0...0.0).binding)
+        #expect(atLowest.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
+        let single = HeldValue(50.0)
+        #expect(RangeSliderSelection.single(single.binding).thumb(forDragOf: .value, movedBy: 0, in: scale) == .value)
+    }
+
+    @Test("A drag the system cancelled ends: it writes where the thumb settled, and the next drag starts from there")
+    func cancelledDrag() throws {
+        let log = MoleculeLog()
+        let range = HeldValue(2_000.0...8_000.0)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let selection = RangeSliderSelection.range(range.binding)
+        let cancelled = try #require(selection.drag(nil, grabbed: .upper, movedBy: -0.2, in: scale))
+        #expect(cancelled.startShare == 0.8)
+        selection.set(cancelled.thumb, to: scale.value(atShare: cancelled.startShare - 0.2), in: scale)
+        selection.end(cancelled, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "cancelled thumb=upper"),
+            LogCoverageTests.Written(.info, "adjusted thumb=upper source=drag"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+        ])
+        // Kept, the cancelled drag would measure the next one from where it began, and the thumb would jump there.
+        #expect(selection.drag(cancelled, grabbed: .upper, movedBy: 0.1, in: scale) == cancelled)
+        // Forgotten, as the slider does once it ends, the next drag starts from where the thumb is now.
+        let next = try #require(selection.drag(nil, grabbed: .upper, movedBy: 0.1, in: scale))
+        #expect(next.startShare == 0.6)
+    }
+
+    @Test("A drag let go of writes where the thumb settled, without a cancellation")
+    func releasedDrag() throws {
+        let log = MoleculeLog()
+        let single = HeldValue(40.0)
+        let scale = SliderScale(bounds: 0...100, step: 1)
+        let selection = RangeSliderSelection.single(single.binding)
+        let drag = try #require(selection.drag(nil, grabbed: .value, movedBy: 0.1, in: scale))
+        selection.set(drag.thumb, to: scale.value(atShare: drag.startShare + 0.05), in: scale)
+        selection.end(drag, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "adjusted thumb=value source=drag"),
+            LogCoverageTests.Written(.debug, "settled band=2")
+        ])
+    }
+
+    @Test(
+        "A drag moves a thumb by the share of the track it covers, towards the upper bound along the reading direction",
+        arguments: MoleculeDirection.directions
+    )
+    func dragShare(direction: LayoutDirection) {
+        let towardsUpper: CGFloat = direction == .rightToLeft ? -50 : 50
+        #expect(SliderScale.shareMoved(by: towardsUpper, along: 200, in: direction) == 0.25)
+        #expect(SliderScale.shareMoved(by: -towardsUpper, along: 200, in: direction) == -0.25)
+        #expect(SliderScale.shareMoved(by: 50, along: 0, in: direction) == 0, "a track with no length moves nothing")
+    }
+
+    @Test("VoiceOver reads each thumb by the title and which end it is, with its value in the app's format")
+    func words() {
+        let lower = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .lower, title: Text(verbatim: "Price"), value: 1_000, format: Self.price
+        ))
+        let formatted = Self.price.locale(Locale(identifier: "en_IN")).format(1_000)
+        #expect(lower.label == "Price, minimum")
+        #expect(lower.value == formatted)
+        #expect(lower.inputLabels == ["Price, minimum"])
+        let upper = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .upper, title: Text(verbatim: "Price"), value: 5_000, format: Self.price
+        ))
+        #expect(upper.label == "Price, maximum")
+        #expect(upper.inputLabels == ["Price, maximum"])
+        let single = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .value, title: Text(verbatim: "Distance"), value: 25, format: .number
+        ))
+        #expect(single.label == "Distance")
+        #expect(single.value == "25")
+    }
+
+    @Test("Each thumb is adjustable by a step up or down, and takes taps over the minimum area")
+    func adjustable() throws {
+        let thumb = RangeSliderLook.thumbAccessibility(.lower, title: Text(verbatim: "Age"), value: 25, format: .number)
+        let adjustment = try #require(thumb.adjustment)
+        #expect(adjustment.increment.value(as: StepDirection.self) == .increment)
+        #expect(adjustment.decrement.value(as: StepDirection.self) == .decrement)
+        #expect(thumb.minimumHitSide == HitArea.minimumSize)
+        #expect(thumb.element == .ignoringParts)
+    }
+
+    @Test("A swipe or an arrow key moves a thumb one step and writes what moved and where it settled")
+    func stepping() {
+        let log = MoleculeLog()
+        let range = HeldValue(1_000.0...5_000.0)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let events = RangeSliderEvents(log: log.log)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.step(.upper, by: 1, source: .accessibility, in: scale, events: events)
+        #expect(range.value == 1_000...5_100)
+        selection.step(.lower, by: -20, source: .keyboard, in: scale, events: events)
+        #expect(range.value == 0...5_100)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "adjusted thumb=upper source=accessibility"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3"),
+            LogCoverageTests.Written(.info, "adjusted thumb=lower source=keyboard"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+        ])
+    }
+
+    @Test("As drawn, each thumb is its own adjustable element, and the values above the track are hidden")
+    func drawn() {
+        let slider = RangeSlider(
+            Text(verbatim: "Price"),
+            value: .constant(1_000.0...5_000.0),
+            in: 0...10_000,
+            step: 100,
+            format: Self.price
+        )
+        .frame(width: 240)
+        let applied = AppliedAccessibilityReading.values(in: slider)
+        let words = applied.map(AccessibilityWords.init)
+        #expect(words.contains { $0.label == "Price, minimum" })
+        #expect(words.contains { $0.label == "Price, maximum" })
+        #expect(applied.contains(.hidden))
+    }
+
+    @Test(
+        "A thumb with the keyboard's focus draws the theme's ring; without it, none",
+        arguments: Theme.Family.allCases
+    )
+    func focusRing(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        let ring = FocusRingLook.color(in: palette, borders: family.theme.borders)
+        func pixels(isFocused: Bool) throws -> Pixels {
+            try MoleculeDirection.draw(
+                RangeSliderThumbFace(isDragging: false, isFocused: isFocused),
+                in: family,
+                direction: .leftToRight
+            )
+        }
+        let focused = try pixels(isFocused: true)
+        let unfocused = try pixels(isFocused: false)
+        let ringed = focused.count(of: ring, inColumns: 0..<focused.width)
+        #expect(ringed > unfocused.count(of: ring, inColumns: 0..<unfocused.width))
+    }
+
+    @Test(
+        "The filled track starts at the leading end: the left left to right, the right right to left, in every theme",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        let fill = TrackLook.fill(tone: .accent, isEnabled: true, in: family.theme.palette(for: .light))
+        // Far enough apart that the fill shows clear of the thumbs: where the theme shows height, their shadows tint
+        // the track next to them.
+        let slider = RangeSlider(
+            String("Price"),
+            value: .constant(0...4_000),
+            in: 0...10_000,
+            step: 100,
+            format: .number
+        )
+            .frame(width: 240)
+        try MoleculeDirection.expect(fill, isLeading: true, in: slider, family: family, direction: direction)
+    }
+
+    @Test(
+        "A title in each script shows whole above the track on a narrow phone, at the default size and the largest",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+            RangeSlider(title, value: .constant(1_000...5_000), in: 0...10_000, step: 100, format: .number)
+        }
+        try MoleculeScripts.expectNativeDigits(
+            RangeSlider(String(sample.label), value: .constant(17...77), in: 0...100, format: .number)
+                .frame(width: MoleculeScripts.narrowWidth),
+            sample: sample,
+            textSize: textSize
+        )
+    }
+
+    @Test("Its tone, its values and its spacing come from its tokens, over the theme's")
+    func tokens() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let standard = RangeSliderMetrics(RangeSliderTokens(), in: theme)
+        #expect(standard.tone == .accent)
+        #expect(standard.showsValues)
+        #expect(standard.spacing == theme.spacing.small)
+        let custom = RangeSliderMetrics(RangeSliderTokens(tone: .success, showsValues: false), in: theme)
+        #expect(custom.tone == .success)
+        #expect(!custom.showsValues)
+    }
+}
+
+/// What a slider writes where a tap or a step moved nothing.
+extension RangeSliderTests {
+    /// With a minimum distance of zero, a plain tap on a thumb ended as a drag, and wrote an adjustment at info.
+    @Test("A tap on a thumb, or a drag back to where it began, writes no adjustment; a cancelled one only its cancel")
+    func tapWritesNothing() throws {
+        let log = MoleculeLog()
+        let scale = SliderScale(bounds: 0...100, step: 1)
+        let selection = RangeSliderSelection.single(HeldValue(40.0).binding)
+        let tap = try #require(selection.drag(nil, grabbed: .value, movedBy: 0, in: scale))
+        selection.end(tap, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written.isEmpty)
+        selection.end(tap, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [LogCoverageTests.Written(.debug, "cancelled thumb=value")])
+    }
+
+    @Test("A step at a bound, or against the other thumb, moves nothing and is written as refused at warning")
+    func stepRefusedAtBound() {
+        let log = MoleculeLog()
+        let events = RangeSliderEvents(log: log.log)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = HeldValue(0.0...5_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.step(.lower, by: -1, source: .keyboard, in: scale, events: events)
+        let touching = HeldValue(5_000.0...5_000.0)
+        RangeSliderSelection.range(touching.binding)
+            .step(.lower, by: 1, source: .accessibility, in: scale, events: events)
+        let single = HeldValue(10_000.0)
+        RangeSliderSelection.single(single.binding).step(.value, by: 1, source: .keyboard, in: scale, events: events)
+        #expect(range.value == 0...5_000)
+        #expect(touching.value == 5_000...5_000)
+        #expect(single.value == 10_000)
+        #expect(log.written == [
+            LogCoverageTests.Written(.warning, "atMinimum thumb=lower"),
+            LogCoverageTests.Written(.warning, "atMaximum thumb=lower"),
+            LogCoverageTests.Written(.warning, "atMaximum thumb=value")
+        ])
+    }
+}
