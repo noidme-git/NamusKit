@@ -124,9 +124,9 @@ extension ActionRunner {
             log.info("link.open succeeded")
             return .succeeded(.null)
         case .browser:
-            // Only a screen on a stack can ask the person; a leaving or gone one would park the question where no one
-            // sees it, and the list would wait for good.
-            guard let session = origin.session, !session.isStopped, !origin.isLeaving, !Task.isCancelled else {
+            // Only a list on a screen still on a stack can ask the person; a leaving one would park the question where
+            // no one sees it, and the list would wait for good.
+            guard let session = origin.session, origin.mayInteract, !Task.isCancelled else {
                 log.info("link.open was cancelled: its screen has gone")
                 return .failed(.cancelled)
             }

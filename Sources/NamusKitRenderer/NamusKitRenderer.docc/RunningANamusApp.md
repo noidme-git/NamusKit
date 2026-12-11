@@ -64,7 +64,13 @@ reload, for previews and tests.
 
 The host starts the app when it appears and stops it when it disappears: sources stop listening while it's hidden and
 start again when it shows, and every screen keeps its state. Action lists belong to the screen that started them, and
-end when it leaves every stack.
+end when it leaves every stack, unless the list's own navigation took it away.
+
+A list that runs as its screen leaves may write state and call capabilities, but never navigates, shows an alert or
+asks about a link. A screen's `disappear` list runs that way, whether the screen left or is only covered, and so does
+the rest of a list whose own `navigate.back` or `navigate.dismiss` took its screen away: in
+`[navigate.back, state.set app.lastViewed]` the write still happens, and so does a `finally` after a `then` that
+dismissed the screen.
 
 ### Actions and capabilities
 

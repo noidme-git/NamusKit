@@ -204,6 +204,20 @@ struct LogCoverageTests {
         expectClean(run)
     }
 
+    @Test func aListLeavingItsScreenLogsWhatItSkips() async throws {
+        let run = try await TestRun.start(LifetimeTests.project)
+        run.runtime.navigation.push(ScreenInstance(screen: "next"))
+        let session = try await run.top()
+        let goesBack = try #require(try run.resolve(["children", "2"], in: session)).0
+        await run.run("tap", on: goesBack, in: session)
+        await run.runtime.runner.start(.disappear, of: session)?.value
+        expectEntry(run, .debug, "renderer.actions", "The list took its own screen away: the rest runs as the screen leaves")
+        expectEntry(run, .warning, "renderer.actions", "Skipped navigating: the list runs as its screen leaves")
+        expectEntry(run, .warning, "renderer.actions", "Skipped the alert bye: its list runs as its screen leaves")
+        expectEntry(run, .debug, "renderer.actions", "Didn't say an action failed: its list runs as its screen leaves")
+        expectClean(run)
+    }
+
     @Test func keptStateThatNoLongerFitsOrCantBeReadIsLogged() async throws {
         let kept = InMemoryKeyValueStore()
         let key = "renderer.state.test"

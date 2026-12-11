@@ -6,17 +6,28 @@ import NamusKitLanguage
 extension ActionRunner {
     // MARK: Navigation
 
-    /// Runs a navigation effect. Returns whether `effect` was one. A screen that has gone never navigates.
+    /// Runs a navigation effect. Returns whether `effect` was one. A list leaving its screen never navigates.
     func move(_ effect: Action.Effect, from origin: Origin) -> Bool {
         guard let runtime, let change = navigationChange(effect, in: runtime.navigation, from: origin) else {
             return false
         }
-        guard origin.session?.isStopped != true else {
-            log.debug("Skipped navigating from a screen that has gone")
+        guard origin.mayInteract else {
+            log.warning("Skipped navigating: the list runs as its screen leaves")
             return true
         }
-        if change() { runtime.releaseSessions() }
+        if change() { releaseSessions(after: origin, in: runtime) }
         return true
+    }
+
+    /// Lets go of the screens navigation took off every stack. When the list's own screen is one of them, the rest of
+    /// the list, and of the lists around it, runs as its screen leaves.
+    private func releaseSessions(after origin: Origin, in runtime: AppRuntime) {
+        if let session = origin.session, !origin.list.isLeaving,
+           !runtime.navigation.liveInstances.contains(session.instance.id) {
+            origin.list.isLeaving = true
+            log.debug("The list took its own screen away: the rest runs as the screen leaves")
+        }
+        runtime.releaseSessions()
     }
 
     /// The change `effect` makes to `navigation`, run when called, returning whether a screen left a stack; nil when
@@ -81,7 +92,7 @@ extension ActionRunner {
         let instance = ScreenInstance(screen: screen, arguments: values, sensitiveArguments: sensitive)
         if move(instance) {
             runtime.prepare(instance)
-            runtime.releaseSessions()
+            releaseSessions(after: origin, in: runtime)
         }
     }
 
