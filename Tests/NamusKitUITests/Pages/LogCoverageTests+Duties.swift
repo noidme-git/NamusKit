@@ -53,6 +53,7 @@ extension LogCoverageTests {
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
         case tagList
         case priceLabel, ratingIndicator
+        case featureRow
 
         /// Why it writes nothing.
         var reason: String {
@@ -147,10 +148,13 @@ extension LogCoverageTests {
                 "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
             case .ratingIndicator:
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
+            case .featureRow:
+                "FeatureRow only shows the feature it's given; nothing in it can be tapped or changes by itself."
             }
         }
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// What `sample` writes, through which component: a switch over every sample of every group, so none can be
     /// added without saying what it writes.
     static func duty(of sample: ComponentSample) -> Duty {
@@ -165,8 +169,11 @@ extension LogCoverageTests {
         case .content(let sample): contentDuty(of: sample)
         case .input(let sample): inputDuty(of: sample)
         case .display(let sample): displayDuty(of: sample)
+        case .form(let sample): formDuty(of: sample)
+        case .common(let sample): commonDuty(of: sample)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     /// What one of the base components' samples writes, as ``duty(of:)`` asks.
     static func baseDuty(of sample: BaseSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity

@@ -31,7 +31,13 @@ struct WebsiteGalleryTests {
             "display.priceLabel", "display.priceLabelDiscounted", "display.priceLabelUnavailable",
             "display.ratingIndicator", "display.ratingIndicatorCompact", "display.ratingIndicatorEmpty",
             "display.loadedImage", "display.loadedImageConcealed", "display.emptyStateFailure", "display.actionBar",
-            "display.actionBarLoading", "display.actionBarPrimaryDisabled"
+            "display.actionBarLoading", "display.actionBarPrimaryDisabled",
+            "form.phoneField", "form.phoneFieldInvalid", "form.formField", "form.formFieldHelp", "form.formFieldError",
+            "form.formFieldOverLimit", "form.formFieldSecure", "form.formFieldMultiline", "form.cooldownButtonCooling",
+            "form.cooldownButtonReady",
+            "common.footnote", "common.footnoteLearnMore", "common.featureRow", "common.featureRowPlain",
+            "common.gatedContentLocked", "common.gatedContentRequested", "common.gatedContentUnlocked",
+            "common.sponsoredMark", "common.sponsoredMarkPlain", "common.bannerBar", "common.linkConfirmation"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
