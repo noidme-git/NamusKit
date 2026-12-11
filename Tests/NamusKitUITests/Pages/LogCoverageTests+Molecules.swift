@@ -64,15 +64,8 @@ extension LogCoverageTests {
         stage.show(stepper(3))
         let events = QuantityStepperEvents(log: log)
         func perform(_ action: QuantityStepperAction, at value: Int, source: InputSource) {
-            QuantityStepperState.perform(
-                action,
-                source: source,
-                value: MoleculeValue(value).binding,
-                range: 1...10,
-                step: 1,
-                onRemove: {},
-                events: events
-            )
+            QuantityStepperRules(range: 1...10, onRemove: {})
+                .perform(action, source: source, value: MoleculeValue(value).binding, events: events)
         }
         perform(.increment, at: 3, source: .button)
         perform(.increment, at: 10, source: .accessibility)
@@ -96,22 +89,10 @@ extension LogCoverageTests {
         stage.show(slider(2_000...5_000))
         let events = RangeSliderEvents(log: log)
         let range = MoleculeValue(1_000.0...5_000.0)
-        RangeSliderLook.step(
-            .lower,
-            by: 1,
-            source: .accessibility,
-            selection: .range(range.binding),
-            scale: SliderScale(bounds: 0...10_000, step: 100),
-            events: events
-        )
-        RangeSliderLook.step(
-            .value,
-            by: -1,
-            source: .keyboard,
-            selection: .single(MoleculeValue(25.0).binding),
-            scale: SliderScale(bounds: 1...100, step: 1),
-            events: events
-        )
+        RangeSliderSelection.range(range.binding)
+            .step(.lower, by: 1, source: .accessibility, in: SliderScale(bounds: 0...10_000, step: 100), events: events)
+        RangeSliderSelection.single(MoleculeValue(25.0).binding)
+            .step(.value, by: -1, source: .keyboard, in: SliderScale(bounds: 1...100, step: 1), events: events)
         return [
             Written(.info, "adjusted thumb=lower source=accessibility"),
             Written(.debug, "settled lowerBand=1 upperBand=3"),

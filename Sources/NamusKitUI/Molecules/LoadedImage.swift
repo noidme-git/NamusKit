@@ -22,8 +22,8 @@ import SwiftUI
 ///
 /// VoiceOver reads the image by its reference's label, as an image, and skips one without a label; while it loads,
 /// "Loading"; once it fails, the label with "Couldn't load", as a button that "Tries loading it again"; while hidden,
-/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping and
-/// the preview's blur come from ``LoadedImageTokens``.
+/// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping
+/// and the preview's blur come from ``LoadedImageTokens``.
 ///
 /// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
 /// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
@@ -93,13 +93,9 @@ public struct LoadedImage: View {
                 .viewAccessibility(LoadedImageLook.imageAccessibility(label: reference?.accessibilityLabel))
                 .transition(.opacity)
         case .failed:
-            Button {
+            LoadedImageRetryButton(label: reference?.accessibilityLabel) {
                 LoadedImageLook.retry(attempt: $attempt, events: LoadedImageEvents(log: log))
-            } label: {
-                ImagePlaceholder(.failed, accessibilityLabel: reference?.accessibilityLabel)
             }
-            .buttonStyle(MarkButtonStyle(focusShape: theme.corners.shape(for: .card)))
-            .viewAccessibility(LoadedImageLook.retryAccessibility)
         case .loading:
             if let previewImage {
                 blurred(previewImage, size: size, tokens: tokens)
@@ -152,6 +148,25 @@ public struct LoadedImage: View {
         withAnimation(theme.motion.animation(.standard)) {
             phase = loaded
         }
+    }
+}
+
+/// A loaded image that failed: the failed placeholder, read with the image's label and "Couldn't load", as a button
+/// that tries loading it again, with the theme's focus ring in the card's shape.
+struct LoadedImageRetryButton: View {
+    /// The image's label, from its reference; nil for a decorative image.
+    let label: Text?
+    /// What a tap does: load it again.
+    let retry: () -> Void
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        Button(action: retry) {
+            ImagePlaceholder(.failed, accessibilityLabel: label)
+        }
+        .buttonStyle(MarkButtonStyle(focusShape: theme.corners.shape(for: .card)))
+        .viewAccessibility(LoadedImageLook.retryAccessibility)
     }
 }
 

@@ -129,7 +129,7 @@ public struct PriceLabel: View {
         .kit(LocalizedStringResource(
             "Unavailable",
             bundle: #bundle,
-            comment: "VoiceOver's reading of a price that can't be bought now, such as one out of stock, after the price."
+            comment: "VoiceOver's reading of a price that can't be bought now, as one out of stock, after the price."
         ))
     }
 }
@@ -166,7 +166,7 @@ struct PriceLabelMetrics: Hashable {
 
     /// The metrics of a price label with `tokens` in `theme`.
     init(_ tokens: PriceLabelTokens, in theme: ResolvedTheme) {
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * theme.density.scale).rounded() } ?? theme.spacing.xSmall)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
         discountTone = tokens.discountTone ?? .success
         captionRole = tokens.captionRole ?? .caption
     }

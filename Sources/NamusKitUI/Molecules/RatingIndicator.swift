@@ -114,7 +114,7 @@ enum RatingIndicatorLook {
         .kit(LocalizedStringResource(
             "Rated \(summary.average, format: averageStyle) out of \(summary.maximum, format: .number)",
             bundle: #bundle,
-            comment: "VoiceOver's reading of a rating: the average, then the highest rating on the scale: Rated 4.3 out of 5."
+            comment: "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5."
         ))
     }
 
@@ -150,7 +150,7 @@ struct RatingIndicatorMetrics: Hashable {
     init(_ tokens: RatingIndicatorTokens, in theme: ResolvedTheme) {
         systemImage = tokens.systemImage ?? "star"
         symbolTone = tokens.symbolTone ?? .warning
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * theme.density.scale).rounded() } ?? theme.spacing.xSmall)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
     }
 }
 

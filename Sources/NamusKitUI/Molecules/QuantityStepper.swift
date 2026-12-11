@@ -33,10 +33,8 @@ import SwiftUI
 /// - Used by: an app's cart rows and product pages.
 public struct QuantityStepper: View {
     private let value: Binding<Int>
-    private let range: ClosedRange<Int>
-    private let step: Int
+    private let rules: QuantityStepperRules
     private let isUpdating: Bool
-    private let onRemove: (() -> Void)?
 
     /// Creates a quantity stepper.
     ///
@@ -55,10 +53,8 @@ public struct QuantityStepper: View {
         onRemove: (() -> Void)? = nil
     ) {
         self.value = value
-        self.range = range
-        self.step = max(step, 1)
+        rules = QuantityStepperRules(range: range, step: step, onRemove: onRemove)
         self.isUpdating = isUpdating
-        self.onRemove = onRemove
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -67,7 +63,11 @@ public struct QuantityStepper: View {
     /// The stepper.
     public var body: some View {
         let metrics = QuantityStepperMetrics(theme.components.quantityStepper, in: theme)
-        let state = QuantityStepperState(value: value.wrappedValue, range: range, canRemove: onRemove != nil)
+        let state = rules.state(at: value.wrappedValue)
+        let valueAccessibility = QuantityStepperLook.valueAccessibility(
+            value: value.wrappedValue,
+            canRemove: rules.canRemove
+        )
         HStack(spacing: metrics.spacing) {
             if state.removesOnDecrement {
                 IconButton(
@@ -79,16 +79,26 @@ public struct QuantityStepper: View {
                     perform(.remove, source: .button)
                 }
             } else {
-                IconButton(title: Text(QuantityStepperLook.decreaseWords), systemImage: "minus", style: .borderless, role: nil) {
+                IconButton(
+                    title: Text(QuantityStepperLook.decreaseWords),
+                    systemImage: "minus",
+                    style: .borderless,
+                    role: nil
+                ) {
                     perform(.decrement, source: .button)
                 }
                 .disabled(!state.canDecrement)
             }
             QuantityStepperValue(value: value.wrappedValue, isUpdating: isUpdating, role: metrics.valueRole)
-                .viewAccessibility(QuantityStepperLook.valueAccessibility(value: value.wrappedValue, canRemove: onRemove != nil)) { (action: QuantityStepperAction) in
+                .viewAccessibility(valueAccessibility) { (action: QuantityStepperAction) in
                     perform(action, source: .accessibility)
                 }
-            IconButton(title: Text(QuantityStepperLook.increaseWords), systemImage: "plus", style: .borderless, role: nil) {
+            IconButton(
+                title: Text(QuantityStepperLook.increaseWords),
+                systemImage: "plus",
+                style: .borderless,
+                role: nil
+            ) {
                 perform(.increment, source: .button)
             }
             .disabled(!state.canIncrement)
@@ -107,15 +117,7 @@ public struct QuantityStepper: View {
 
     /// Runs `action`, asked for from `source`.
     private func perform(_ action: QuantityStepperAction, source: InputSource) {
-        QuantityStepperState.perform(
-            action,
-            source: source,
-            value: value,
-            range: range,
-            step: step,
-            onRemove: onRemove,
-            events: QuantityStepperEvents(log: log)
-        )
+        rules.perform(action, source: source, value: value, events: QuantityStepperEvents(log: log))
     }
 }
 
@@ -126,7 +128,7 @@ enum QuantityStepperAction: Hashable, Sendable {
     case remove
 }
 
-/// What a quantity stepper can do at its quantity, and what each action does.
+/// What a quantity stepper can do at its quantity.
 struct QuantityStepperState: Equatable {
     /// The quantity, kept within the range.
     let value: Int
@@ -144,19 +146,45 @@ struct QuantityStepperState: Equatable {
         canIncrement = self.value < range.upperBound
         removesOnDecrement = canRemove && !canDecrement
     }
+}
 
-    /// Runs `action`, asked for from `source`, on `value`: a step within `range`, or `onRemove` where a minus at the
-    /// lowest quantity removes the line; writing what it did, or the refusal, to `events`.
-    static func perform(
+/// What a quantity stepper keeps to: its lowest and highest quantities, how far a tap goes, and what taking the last
+/// one
+/// away does.
+struct QuantityStepperRules {
+    /// The lowest and highest quantities.
+    let range: ClosedRange<Int>
+    /// How much each tap adds or takes away: at least 1.
+    let step: Int
+    /// What taking the last one away does; nil to stop at the lowest quantity.
+    let onRemove: (() -> Void)?
+
+    /// Rules within `range`, stepping by `step`, at least 1, and removing with `onRemove`.
+    init(range: ClosedRange<Int>, step: Int = 1, onRemove: (() -> Void)? = nil) {
+        self.range = range
+        self.step = max(step, 1)
+        self.onRemove = onRemove
+    }
+
+    /// Whether taking the last one away removes the line.
+    var canRemove: Bool {
+        onRemove != nil
+    }
+
+    /// What the stepper can do at `value`.
+    func state(at value: Int) -> QuantityStepperState {
+        QuantityStepperState(value: value, range: range, canRemove: canRemove)
+    }
+
+    /// Runs `action`, asked for from `source`, on `value`: a step within the range, or `onRemove` where a minus at
+    /// the lowest quantity removes the line; writing what it did, or the refusal, to `events`.
+    func perform(
         _ action: QuantityStepperAction,
         source: InputSource,
         value: Binding<Int>,
-        range: ClosedRange<Int>,
-        step: Int,
-        onRemove: (() -> Void)?,
         events: QuantityStepperEvents
     ) {
-        let state = QuantityStepperState(value: value.wrappedValue, range: range, canRemove: onRemove != nil)
+        let state = state(at: value.wrappedValue)
         switch action {
         case .increment:
             guard state.canIncrement else {
@@ -211,13 +239,18 @@ enum QuantityStepperLook {
             element: .ignoringParts,
             label: .words(.kit(quantityWords)),
             value: .formatted(value, format: IntegerFormatStyle<Int>.number),
-            actions: canRemove ? [ViewAccessibility.NamedAction(.kit(removeWords), runs: QuantityStepperAction.remove)] : [],
+            actions: canRemove ? [removeAction] : [],
             adjustment: ViewAccessibility.Adjustment(
                 increment: QuantityStepperAction.increment,
                 decrement: QuantityStepperAction.decrement
             ),
             inputLabels: [.kit(quantityWords)]
         )
+    }
+
+    /// VoiceOver's "Remove" action, which removes the line.
+    static var removeAction: ViewAccessibility.NamedAction {
+        ViewAccessibility.NamedAction(.kit(removeWords), runs: QuantityStepperAction.remove)
     }
 
     /// "Quantity".
@@ -252,7 +285,7 @@ enum QuantityStepperLook {
         LocalizedStringResource(
             "Remove",
             bundle: #bundle,
-            comment: "The spoken name of a stepper's trash button, and of its action, which removes the line, as from a cart."
+            comment: "The name of a stepper's trash button, and of its action, which removes the line, as from a cart."
         )
     }
 }
@@ -309,7 +342,7 @@ struct QuantityStepperMetrics: Hashable {
     init(_ tokens: QuantityStepperTokens, in theme: ResolvedTheme) {
         controlSize = tokens.controlSize ?? .small
         valueRole = tokens.valueRole ?? .label
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * theme.density.scale).rounded() } ?? theme.spacing.xSmall)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
     }
 }
 

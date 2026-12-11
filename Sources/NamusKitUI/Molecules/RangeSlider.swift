@@ -21,8 +21,8 @@ import SwiftUI
 /// ``RangeSliderTokens`` and the theme; the thumbs and track from the theme's controls.
 ///
 /// It writes to the log under "ui.range-slider", once a value settles, never while it moves: at info which thumb a
-/// person moved and how (a drag, the keyboard or VoiceOver), and at debug the quarter of the range each value settled in. Never the
-/// values, which can be an amount, an age or a distance.
+/// person moved and how (a drag, the keyboard or VoiceOver), and at debug the quarter of the range each value settled
+/// in. Never the values, which can be an amount, an age or a distance.
 ///
 /// Don't use it for a few named choices, such as sizes: that's a ``ChipGroup``. Don't use it for a count people add
 /// one at a time: that's a ``QuantityStepper``.
@@ -224,137 +224,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
 
     /// Moves `thumb` by `steps` steps, asked for from `source`, and writes where it settled.
     private func step(_ thumb: RangeSliderThumb, by steps: Int, source: InputSource) {
-        RangeSliderLook.step(thumb, by: steps, source: source, selection: selection, scale: scale, events: RangeSliderEvents(log: log))
-    }
-}
-
-/// The value or range a slider moves: one binding, or a binding to a range.
-enum RangeSliderSelection {
-    /// A range, with a thumb at each end.
-    case range(Binding<ClosedRange<Double>>)
-    /// One value, with one thumb.
-    case single(Binding<Double>)
-
-    /// Whether it's a range, with two thumbs, rather than one value.
-    var isRange: Bool {
-        if case .range = self { true } else { false }
-    }
-
-    /// The thumbs the slider draws, in order.
-    var thumbs: [RangeSliderThumb] {
-        switch self {
-        case .range: [.lower, .upper]
-        case .single: [.value]
-        }
-    }
-
-    /// The values as the slider shows them: kept within the scale, on its steps.
-    func values(in scale: SliderScale) -> SliderValues {
-        switch self {
-        case .range(let range):
-            SliderValues(lower: scale.snapped(range.wrappedValue.lowerBound), upper: scale.snapped(range.wrappedValue.upperBound))
-        case .single(let value):
-            SliderValues(lower: scale.bounds.lowerBound, upper: scale.snapped(value.wrappedValue))
-        }
-    }
-
-    /// Sets `thumb` to `value`: the lower end never above the upper, nor the upper below the lower.
-    func set(_ thumb: RangeSliderThumb, to value: Double, in scale: SliderScale) {
-        let values = values(in: scale)
-        switch (self, thumb) {
-        case (.range(let range), .lower):
-            let lower = min(scale.snapped(value), values.upper)
-            if lower != range.wrappedValue.lowerBound { range.wrappedValue = lower...values.upper }
-        case (.range(let range), .upper), (.range(let range), .value):
-            let upper = max(scale.snapped(value), values.lower)
-            if upper != range.wrappedValue.upperBound { range.wrappedValue = values.lower...upper }
-        case (.single(let single), _):
-            let snapped = scale.snapped(value)
-            if snapped != single.wrappedValue { single.wrappedValue = snapped }
-        }
-    }
-}
-
-/// One of a slider's thumbs: the lower or upper end of a range, or a single value.
-enum RangeSliderThumb: Hashable, Sendable, CaseIterable {
-    case lower
-    case upper
-    case value
-}
-
-/// What a slider shows: the lower and upper ends of its filled track. A single value is its upper end, from the lower
-/// bound.
-struct SliderValues: Hashable {
-    /// The lower end.
-    let lower: Double
-    /// The upper end.
-    let upper: Double
-
-    /// The value `thumb` is at.
-    func value(of thumb: RangeSliderThumb) -> Double {
-        thumb == .lower ? lower : upper
-    }
-}
-
-/// A slider's drag in progress: which thumb, and the share of the track it started at.
-struct SliderDrag: Equatable {
-    let thumb: RangeSliderThumb
-    let startShare: Double
-}
-
-/// A slider's values along its track: kept within its bounds, on its steps, and as shares of the track.
-struct SliderScale: Hashable {
-    /// The lowest and highest values.
-    let bounds: ClosedRange<Double>
-    /// The distance between the values a thumb stops at; never below zero, and zero for no steps.
-    let step: Double
-
-    /// A scale from `bounds`, stopping every `step`; a step that isn't a positive number makes no steps.
-    init(bounds: ClosedRange<Double>, step: Double) {
-        self.bounds = bounds
-        self.step = step.isFinite && step > 0 ? step : 0
-    }
-
-    /// `value` kept within the bounds and on the nearest step from the lower bound; the lower bound for a value that
-    /// isn't a number.
-    func snapped(_ value: Double) -> Double {
-        guard !value.isNaN else { return bounds.lowerBound }
-        let kept = min(max(value, bounds.lowerBound), bounds.upperBound)
-        guard step > 0 else { return kept }
-        let stepped = bounds.lowerBound + ((kept - bounds.lowerBound) / step).rounded() * step
-        return min(stepped, bounds.upperBound)
-    }
-
-    /// Where `value` sits along the track, from 0 at the lower bound to 1 at the upper.
-    func share(of value: Double) -> Double {
-        let span = bounds.upperBound - bounds.lowerBound
-        guard span > 0, span.isFinite else { return 0 }
-        return min(max((value - bounds.lowerBound) / span, 0), 1)
-    }
-
-    /// The part of the track between `values`' ends, as shares.
-    func shares(of values: SliderValues) -> ClosedRange<Double> {
-        let lower = share(of: values.lower)
-        return lower...max(lower, share(of: values.upper))
-    }
-
-    /// The value on a step at `share` of the track.
-    func value(atShare share: Double) -> Double {
-        let share = share.isNaN ? 0 : min(max(share, 0), 1)
-        return snapped(bounds.lowerBound + share * (bounds.upperBound - bounds.lowerBound))
-    }
-
-    /// `value` moved by `steps` steps, kept within the bounds: a hundredth of the track at a time where there are no
-    /// steps.
-    func value(_ value: Double, movedBy steps: Int) -> Double {
-        let distance = step > 0 ? step : (bounds.upperBound - bounds.lowerBound) / 100
-        return snapped(value + Double(steps) * distance)
-    }
-
-    /// The quarter of the track `value` is in, from 1 to 4: what the log says of where a value settled, never the
-    /// value.
-    func band(of value: Double) -> Int {
-        min(Int(share(of: value) * 4) + 1, 4)
+        selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
     }
 }
 
@@ -384,28 +254,20 @@ enum RangeSliderLook {
     static func name(of thumb: RangeSliderThumb, title: Text) -> Text {
         switch thumb {
         case .lower:
-            Text("\(title), minimum", bundle: #bundle, comment: "VoiceOver's name for a range slider's lower thumb: the slider's title, then minimum.")
+            Text(
+                "\(title), minimum",
+                bundle: #bundle,
+                comment: "VoiceOver's name for a range slider's lower thumb: the slider's title, then minimum."
+            )
         case .upper:
-            Text("\(title), maximum", bundle: #bundle, comment: "VoiceOver's name for a range slider's upper thumb: the slider's title, then maximum.")
+            Text(
+                "\(title), maximum",
+                bundle: #bundle,
+                comment: "VoiceOver's name for a range slider's upper thumb: the slider's title, then maximum."
+            )
         case .value:
             title
         }
-    }
-
-    /// Moves `thumb` of `selection` by `steps` steps of `scale`, asked for from `source`, and writes to `events` which
-    /// thumb moved and where it settled.
-    static func step(
-        _ thumb: RangeSliderThumb,
-        by steps: Int,
-        source: InputSource,
-        selection: RangeSliderSelection,
-        scale: SliderScale,
-        events: RangeSliderEvents
-    ) {
-        let values = selection.values(in: scale)
-        selection.set(thumb, to: scale.value(values.value(of: thumb), movedBy: steps), in: scale)
-        events.adjusted(thumb, source: source)
-        events.settled(selection.values(in: scale), isRange: selection.isRange, in: scale)
     }
 }
 
@@ -421,7 +283,11 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let layout = theme.sideBySideLayout(alignment: .firstTextBaseline, spacing: theme.spacing.small, stackedSpacing: theme.spacing.xxSmall)
+        let layout = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: theme.spacing.small,
+            stackedSpacing: theme.spacing.xxSmall
+        )
         layout {
             title
                 .textRole(.label)
@@ -431,7 +297,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                     Text(
                         "\(Text(values.lower, format: format)) – \(Text(values.upper, format: format))",
                         bundle: #bundle,
-                        comment: "A range slider's values above its track: the lower, a dash, then the upper: ₹1,000 – ₹5,000."
+                        comment: "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000."
                     )
                 } else {
                     Text(values.upper, format: format)
@@ -441,58 +307,6 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             .textRole(.secondary)
         }
         .viewAccessibility(.hidden)
-    }
-}
-
-/// What a thumb draws: the slider thumb, with the theme's focus ring in its shape while it has the keyboard's focus.
-struct RangeSliderThumbFace: View {
-    /// Whether a person is dragging it.
-    let isDragging: Bool
-    /// Whether it has the keyboard's focus.
-    let isFocused: Bool
-
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        SliderThumb(isDragging: isDragging)
-            .focusRing(isFocused: isFocused, in: theme.corners.squareControl)
-    }
-}
-
-/// One thumb, as one adjustable element that takes the keyboard's focus and moves a step with the arrow keys.
-private struct RangeSliderThumbView: View {
-    let thumb: RangeSliderThumb
-    let isDragging: Bool
-    let accessibility: ViewAccessibility
-    let move: (Int, InputSource) -> Void
-
-    @Environment(\.layoutDirection) private var layoutDirection
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        RangeSliderThumbFace(isDragging: isDragging, isFocused: isFocused)
-            .focusable()
-            .focused($isFocused)
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
-                move(RangeSliderKeys.steps(for: press.key, layoutDirection: layoutDirection), .keyboard)
-                return .handled
-            }
-            .viewAccessibility(accessibility) { (steps: Int) in
-                move(steps, .accessibility)
-            }
-    }
-}
-
-/// How the arrow keys move a thumb: towards the trailing edge, or up, a step more; the other way, a step less.
-enum RangeSliderKeys {
-    /// The steps `key` moves a thumb in `layoutDirection`.
-    static func steps(for key: KeyEquivalent, layoutDirection: LayoutDirection) -> Int {
-        switch key {
-        case .upArrow: 1
-        case .downArrow: -1
-        case .rightArrow: layoutDirection == .rightToLeft ? -1 : 1
-        default: layoutDirection == .rightToLeft ? 1 : -1
-        }
     }
 }
 
@@ -538,7 +352,7 @@ struct RangeSliderMetrics: Hashable {
     init(_ tokens: RangeSliderTokens, in theme: ResolvedTheme) {
         tone = tokens.tone ?? .accent
         showsValues = tokens.showsValues ?? true
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * theme.density.scale).rounded() } ?? theme.spacing.small)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
     }
 }
 
