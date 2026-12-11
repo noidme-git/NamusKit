@@ -13,7 +13,8 @@ import SwiftUI
 /// The button shows only when the words don't fit in `collapsedLines`, at the width and text size they're drawn at, or
 /// while they're shown whole. The words are in the body role and the button in the accent, unless the
 /// ``ExpandableTextTokens`` say otherwise; whether they show whole can be the app's, through `isExpanded`. The change
-/// moves as the theme's motion does.
+/// moves as the theme's motion does. It keeps room at its edges, the theme's smallest spacing grown with the text, so
+/// the marks Devanagari, Tamil and Telugu draw above and below the line stay inside it.
 ///
 /// VoiceOver reads the words whole, cut or not, then the button, "Read more" or "Read less", which Voice Control
 /// answers to. Hardware keyboards and Full Keyboard Access reach the button, which shows the theme's focus ring and
@@ -24,7 +25,7 @@ import SwiftUI
 ///
 /// Don't use it for words people must read before they act, such as terms they agree to: show those whole.
 ///
-/// - Made of: the words in a text role, and a button in ``TextButtonStyle``.
+/// - Made of: the words in a text role, and a button in ``TextButtonStyle``, inside room for script marks.
 /// - Used by: an app's descriptions, profiles, reviews and captions.
 public struct ExpandableText: View {
     private let text: Text
@@ -98,6 +99,7 @@ public struct ExpandableText: View {
                 .buttonStyle(TextButtonStyle(tone: tokens.resolvedActionTone))
             }
         }
+        .textMarkRoom()
     }
 
     /// What the button does: writes whether people showed the words whole or cut them, then turns `isExpanded`
