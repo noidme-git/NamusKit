@@ -163,39 +163,6 @@ struct ActionTests {
         #expect(await run.recorder.calls.count == 1)
     }
 
-    // MARK: Sensitive values
-
-    /// The validator proves where sensitive values go, field by field; the renderer's coarser sense of sensitive,
-    /// which marks a whole row of a list with any sensitive field, decides only how values are drawn and never turns
-    /// away an argument the validator accepted.
-    @Test func aRowsIDReachesTheNextScreensCapabilityThoughTheRowHoldsSensitiveFields() async throws {
-        let contents = try ExampleProjects.contents("chat")
-        let run = try await TestRun.start(
-            contents: contents,
-            strings: try ExampleProjects.strings(contents),
-            allowing: ["conversation.markRead"],
-            data: ["chat.conversations": [.loaded(ChatContent.conversations)], "chat.timeline": [.loaded(ChatContent.timeline)]]
-        )
-        let inbox = try await run.top()
-        let list = try #require(try run.resolve(["slots", "loaded", "children", "0"], in: inbox)).0
-        let context = run.context(inbox)
-        let row = try #require(context.rows(of: list).rows.first)
-        #expect(row.locals.sensitiveNames.contains("item"))
-        let content = try #require(list.node.slots["content"])
-        guard case .component(let tapped, _) = context.resolve(content, at: list.path.appending("slots").appending("content"), locals: row.locals) else {
-            Issue.record("The inbox row isn't drawn")
-            return
-        }
-        #expect(await run.run("tap", on: tapped, in: inbox))
-        let conversation = try await run.top()
-        #expect(conversation.instance.screen == "conversation")
-        await run.runtime.runner.start(.appear, of: conversation)?.value
-        #expect(await run.recorder.calls == [
-            CapabilityRecorder.Call(name: "conversation.markRead", arguments: ["conversationID": .string("c-1")])
-        ])
-        #expect(!run.entries("renderer.actions").contains { $0.message.hasPrefix("Refused") })
-    }
-
     // MARK: Named lists
 
     @Test func namedListsNestNoDeeperThanTheRunDepth() async throws {
@@ -314,6 +281,41 @@ struct ActionTests {
         #expect(session.alert == "addFailed")
         #expect(session.store.value(of: "isAdding") == .bool(false))
         #expect(run.entries("renderer.actions").contains { $0.message == "Refused api.send: unavailable" })
+    }
+}
+
+/// The validator proves where sensitive values go, field by field; the renderer's coarser sense of sensitive,
+/// which marks a whole row of a list with any sensitive field, decides only how values are drawn and never turns
+/// away an argument the validator accepted.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct SensitiveArgumentTests {
+    @Test func aRowsIDReachesTheNextScreensCapabilityThoughTheRowHoldsSensitiveFields() async throws {
+        let contents = try ExampleProjects.contents("chat")
+        let run = try await TestRun.start(
+            contents: contents,
+            strings: try ExampleProjects.strings(contents),
+            allowing: ["conversation.markRead"],
+            data: ["chat.conversations": [.loaded(ChatContent.conversations)], "chat.timeline": [.loaded(ChatContent.timeline)]]
+        )
+        let inbox = try await run.top()
+        let list = try #require(try run.resolve(["slots", "loaded", "children", "0"], in: inbox)).0
+        let context = run.context(inbox)
+        let row = try #require(context.rows(of: list).rows.first)
+        #expect(row.locals.sensitiveNames.contains("item"))
+        let content = try #require(list.node.slots["content"])
+        guard case .component(let tapped, _) = context.resolve(content, at: list.path.appending("slots").appending("content"), locals: row.locals) else {
+            Issue.record("The inbox row isn't drawn")
+            return
+        }
+        #expect(await run.run("tap", on: tapped, in: inbox))
+        let conversation = try await run.top()
+        #expect(conversation.instance.screen == "conversation")
+        await run.runtime.runner.start(.appear, of: conversation)?.value
+        #expect(await run.recorder.calls == [
+            CapabilityRecorder.Call(name: "conversation.markRead", arguments: ["conversationID": .string("c-1")])
+        ])
+        #expect(!run.entries("renderer.actions").contains { $0.message.hasPrefix("Refused") })
     }
 }
 
