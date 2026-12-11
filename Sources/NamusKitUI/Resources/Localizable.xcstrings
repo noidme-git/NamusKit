@@ -407,35 +407,6 @@
         }
       }
     },
-    "%@: %@" : {
-      "comment" : "How VoiceOver reads one cell of a table, such as a size chart: the column's title, then what the cell holds, such as Chest: 96 cm.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %@"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@: %@"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@: %@"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@: %@"
-          }
-        }
-      }
-    },
     "%@×" : {
       "comment" : "A voice message's playback speed on its chip, such as 1.5×: the number, then the sign for times.",
       "localizations" : {
@@ -6410,6 +6381,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ముగిసింది"
+          }
+        }
+      }
+    },
+    "data-table.cell %@ %@" : {
+      "comment" : "How VoiceOver reads one cell of a table, such as a size chart: the column's title, then what the cell holds, such as Chest: 96 cm.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
           }
         }
       }

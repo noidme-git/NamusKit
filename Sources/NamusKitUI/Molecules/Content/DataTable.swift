@@ -108,11 +108,12 @@ public struct DataTable: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
-    @State private var cellHeights: [DataTableLook.Cell: CGFloat] = [:]
+    @State private var cellHeights = DataTableLook.CellHeights()
 
     /// The units' picker over the table.
     public var body: some View {
         let shape = DataTableLook.Shape(columns: columns.count, rows: rows.count)
+        let layout = DataTableLook.Layout(rowIDs: rows.map(\.id), columns: columns.count)
         let events = DataTableEvents(log: log)
         VStack(alignment: .leading, spacing: theme.spacing.small) {
             if units.count > 1 {
@@ -129,10 +130,11 @@ public struct DataTable: View {
                 if theme.stacksContent {
                     stackedRows(events: events)
                 } else {
+                    let tallest = cellHeights.tallest
                     HStack(alignment: .top, spacing: 0) {
-                        firstColumn(events: events)
+                        firstColumn(tallest: tallest, events: events)
                         ScrollView(.horizontal) {
-                            otherColumns(events: events)
+                            otherColumns(tallest: tallest, events: events)
                         }
                         .viewAccessibility(.hidden)
                     }
@@ -141,35 +143,31 @@ public struct DataTable: View {
             .viewAccessibility(DataTableLook.accessibility(rows: rows.count))
         }
         .logsShowing(shape, as: DataTableEvents.self)
-        .onChange(of: rows.map(\.id)) {
-            cellHeights = [:]
+        .onChange(of: layout) { _, layout in
+            cellHeights = cellHeights.kept(in: layout)
         }
     }
 
-    /// The first column: its title over the rows' names, which VoiceOver reads row by row with every header.
-    private func firstColumn(events: DataTableEvents) -> some View {
+    /// The first column: its title over the rows' names, which VoiceOver reads row by row with every header; each
+    /// row as tall as its `tallest` cell.
+    private func firstColumn(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
-                cell(columns.first, at: DataTableLook.Cell(row: nil, column: 0), isHeader: true)
+                cell(columns.first, row: nil, column: 0, tallest: tallest)
                     .viewAccessibility(.hidden)
             }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 GridRow {
-                    rowName(row, at: index, events: events)
+                    readable(
+                        cell(row.header, row: index, column: 0, tallest: tallest),
+                        row: row,
+                        at: index,
+                        events: events
+                    )
                 }
             }
         }
         .fixedSize()
-    }
-
-    /// A row's name: a button where rows can be tapped, read with the row's headers and cells.
-    private func rowName(_ row: Row, at index: Int, events: DataTableEvents) -> some View {
-        readable(
-            cell(row.header, at: DataTableLook.Cell(row: index, column: 0), isHeader: true),
-            row: row,
-            at: index,
-            events: events
-        )
     }
 
     /// At the accessibility text sizes, each row on its own, the width of the table: its name, then each cell under
@@ -238,22 +236,19 @@ public struct DataTable: View {
         }
     }
 
-    /// The columns after the first, under their titles, which scroll sideways together.
-    private func otherColumns(events: DataTableEvents) -> some View {
+    /// The columns after the first, under their titles, which scroll sideways together; each row as tall as its
+    /// `tallest` cell.
+    private func otherColumns(tallest: [String?: CGFloat], events: DataTableEvents) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             GridRow {
                 ForEach(Array(columns.dropFirst().enumerated()), id: \.offset) { offset, title in
-                    cell(title, at: DataTableLook.Cell(row: nil, column: offset + 1), isHeader: true)
+                    cell(title, row: nil, column: offset + 1, tallest: tallest)
                 }
             }
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                 GridRow {
                     ForEach(1..<max(columns.count, 1), id: \.self) { column in
-                        cell(
-                            DataTableLook.cell(of: row, column: column),
-                            at: DataTableLook.Cell(row: index, column: column),
-                            isHeader: false
-                        )
+                        cell(DataTableLook.cell(of: row, column: column), row: index, column: column, tallest: tallest)
                     }
                 }
                 .contentShape(.rect)
@@ -266,11 +261,14 @@ public struct DataTable: View {
         .fixedSize()
     }
 
-    /// One cell: its words, or a dash where it's empty, padded, as tall as its row's tallest cell on either side, on
-    /// the highlight where its row or column has one, over the separator under its row.
-    private func cell(_ words: Text?, at position: DataTableLook.Cell, isHeader: Bool) -> some View {
+    /// One cell, in the row at `index`, or the titles' row where it's nil, and in `column`: its words, or a dash
+    /// where it's empty, padded, as tall as its row's `tallest` cell on either side, on the highlight where its row or
+    /// column has one, over the separator under its row. A title or a row's name is a header.
+    private func cell(_ words: Text?, row index: Int?, column: Int, tallest: [String?: CGFloat]) -> some View {
         let tokens = theme.components.dataTable
-        let isHighlighted = position.row.map { $0 == highlightedRow } == true || position.column == highlightedColumn
+        let position = DataTableLook.Cell(row: index.map { rows[$0].id }, column: column)
+        let isHeader = index == nil || column == 0
+        let isHighlighted = index.map { $0 == highlightedRow } == true || column == highlightedColumn
         let role = DataTableLook.textRole(isHeader: isHeader, isHighlighted: isHighlighted, tokens: tokens)
         return (words ?? Text(verbatim: DataTableLook.emptyCell))
             .textRole(role)
@@ -278,11 +276,13 @@ public struct DataTable: View {
             .padding(tokens.cellPadding(in: theme))
             .textMarkRoom(.vertical)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                cellHeights[position] = height
+                if cellHeights[position] != height {
+                    cellHeights.measured(height, at: position)
+                }
             }
             .frame(
-                minHeight: DataTableLook.rowHeight(position.row, in: cellHeights),
-                alignment: isHeader && position.row == nil ? .bottomLeading : .leading
+                minHeight: tallest[position.row],
+                alignment: index == nil ? .bottomLeading : .leading
             )
             .background {
                 if isHighlighted {

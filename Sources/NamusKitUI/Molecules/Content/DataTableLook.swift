@@ -4,12 +4,58 @@ import SwiftUI
 /// What a data table shows of its cells, what VoiceOver hears of its rows, and what its taps and units do: pure value
 /// code, which writes only what its caller passes it.
 enum DataTableLook {
-    /// Where a cell sits: its row, or nil for the titles' row, and its column, from the first.
+    /// Where a cell sits: its row, by the row's identity, or nil for the titles' row, and its column, from the first.
+    /// By identity, so a row that moves keeps the heights its cells were measured at.
     struct Cell: Hashable {
-        /// The row's index, or nil for the titles' row.
-        let row: Int?
+        /// The row's identity, or nil for the titles' row.
+        let row: String?
         /// The column's index, from the first.
         let column: Int
+    }
+
+    /// Which rows and columns a table draws: its rows' identities, in order, and how many columns it has.
+    struct Layout: Equatable {
+        /// The rows' identities, in order.
+        let rowIDs: [String]
+        /// The number of columns, the first included.
+        let columns: Int
+    }
+
+    /// The heights a table's cells were measured at, by row, then column, so each row is drawn as tall as its
+    /// tallest cell on either side and the first column lines up with the others.
+    struct CellHeights: Equatable {
+        private var rows: [String?: [Int: CGFloat]] = [:]
+
+        /// The height `cell` was measured at; nil before it is.
+        subscript(cell: Cell) -> CGFloat? {
+            rows[cell.row]?[cell.column]
+        }
+
+        /// Notes that `cell` was measured at `height`.
+        mutating func measured(_ height: CGFloat, at cell: Cell) {
+            rows[cell.row, default: [:]][cell.column] = height
+        }
+
+        /// The tallest cell of each row, by the row's identity, or nil for the titles' row: worked out once for a
+        /// whole drawing, so each cell looks its row's up rather than going through every cell.
+        var tallest: [String?: CGFloat] {
+            rows.compactMapValues { $0.values.max() }
+        }
+
+        /// These heights, kept only for the cells `layout` still draws: its rows and the titles' row, in the columns
+        /// it still has. A row or a column gone takes its cells' heights with it, so no row stays taller than its
+        /// cells; a cell still drawn keeps its height, which it measures again only when that changes.
+        func kept(in layout: Layout) -> CellHeights {
+            let rowIDs = Set(layout.rowIDs)
+            var kept = CellHeights()
+            for (row, columns) in rows where row.map(rowIDs.contains) ?? true {
+                let inLayout = columns.filter { $0.key < layout.columns }
+                if !inLayout.isEmpty {
+                    kept.rows[row] = inLayout
+                }
+            }
+            return kept
+        }
     }
 
     /// How many rows and columns a table shows: what the log writes, never a title or a cell.
@@ -27,12 +73,6 @@ enum DataTableLook {
     static func cell(of row: DataTable.Row, column: Int) -> Text? {
         let index = column - 1
         return row.cells.indices.contains(index) ? row.cells[index] : nil
-    }
-
-    /// How tall the cells of `row` are drawn: the tallest cell of that row on either side, as measured in `heights`,
-    /// so the first column and the others line up; nil before any is measured.
-    static func rowHeight(_ row: Int?, in heights: [Cell: CGFloat]) -> CGFloat? {
-        heights.filter { $0.key.row == row }.values.max()
     }
 
     /// The text role of a cell: the headline for a title or a row's name, else the tokens' cell role; the emphasis
@@ -77,9 +117,10 @@ enum DataTableLook {
     }
 
     /// A cell's words under its column's title, as VoiceOver reads them and a stacked row shows them: "Chest: 96 cm".
+    /// Keyed, so another title and value pair can take its own punctuation.
     static func headed(_ words: Text, under title: Text) -> Text {
         Text(
-            "\(title): \(words)",
+            "data-table.cell \(title) \(words)",
             bundle: #bundle,
             comment: """
                 How VoiceOver reads one cell of a table, such as a size chart: the column's title, then what the cell \

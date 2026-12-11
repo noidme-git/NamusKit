@@ -54,7 +54,7 @@ struct StringCatalogTests {
         "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
         "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
-        "Recording video", "Video recording stopped", "Appearance", "%@: %@", "Units", "%lld rows", "Unlimited",
+        "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "Unlimited",
         "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
         "This code has changed since you verified it. Compare it again."
     ])
@@ -85,8 +85,9 @@ struct StringCatalogTests {
         "appearance.dark": "Dark", "theme-family.glass": "Glass", "theme-family.solid": "Solid",
         "theme-family.elevated": "Elevated", "theme-family.outlined": "Outlined",
         "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
-        // A table's name, as VoiceOver reaches it: "Table" is also a verb.
-        "data-table.name": "Table"
+        // A table's name, as VoiceOver reaches it: "Table" is also a verb; and a cell under its column's title,
+        // whose punctuation another title and value pair may want otherwise.
+        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@"
     ]
 
     let catalog: StringCatalog
