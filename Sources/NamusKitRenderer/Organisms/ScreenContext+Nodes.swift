@@ -301,6 +301,9 @@ extension ScreenContext {
     /// What a `ForEach` node draws: its rows, keyed by its `key` formula, and how many items it dropped (those whose
     /// key has no value, repeats a key already drawn, or falls past the rows a list may draw), or its fallback when it
     /// dropped every one.
+    ///
+    /// Once the list holds as many rows as it may draw, the items left are counted as dropped without computing their
+    /// keys, so a list far past the limit costs no more to draw than one at it.
     func forEachContent(of node: ResolvedNode) -> ForEachContent {
         guard let items = node.properties.list("items") else { return .rows([], dropped: 0) }
         let name = Self.elementName(of: node.node)
@@ -313,6 +316,10 @@ extension ScreenContext {
         var dropped = 0
         let limit = runtime.configuration.limits.rowsPerList
         for (index, item) in items.enumerated() {
+            guard rows.count < limit else {
+                dropped += items.count - index
+                break
+            }
             var locals = node.locals
             locals.elements[name] = item
             locals.index = index
@@ -322,7 +329,7 @@ extension ScreenContext {
             case .integer(let whole)?: "i:\(whole)"
             default: nil
             }
-            guard let key, rows.count < limit, seen.insert(key).inserted else {
+            guard let key, seen.insert(key).inserted else {
                 dropped += 1
                 continue
             }

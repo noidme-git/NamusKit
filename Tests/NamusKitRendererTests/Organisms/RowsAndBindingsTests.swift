@@ -72,6 +72,18 @@ struct RowsAndBindingsTests {
         #expect(result.dropped == 2)
     }
 
+    /// A list far past the limit stops at it: the rows it may draw, and every item after them counted as dropped, with
+    /// no key computed for them.
+    @Test func aListFarPastTheLimitStopsAtIt() async throws {
+        var limits = RendererLimits.standard
+        limits.rowsPerList = 10
+        let (run, session) = try await start(limits: limits)
+        session.store.set(.list((0..<100_000).map { .string("t\($0)") }), at: "tags")
+        let result = run.context(session).forEachContent(of: try node(0, run, session))
+        #expect(result.rows.map(\.id) == (0..<10).map { "s:t\($0)" })
+        #expect(result.dropped == 99_990)
+    }
+
     @Test func aRowOfSensitiveItemsHoldsASensitiveElement() async throws {
         let (run, session) = try await start()
         let plain = run.context(session).forEachContent(of: try node(0, run, session))
