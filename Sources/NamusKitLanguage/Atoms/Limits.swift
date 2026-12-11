@@ -76,8 +76,9 @@ public struct Limits: Hashable, Sendable {
     /// The most keys a remote settings payload holds.
     public var remoteSettingsKeys = 256
     /// The longest a remote settings payload may stay valid, from the time it's checked to its expiry: 30 days. A
-    /// payload that expires later is refused, so one that leaks, or that a clock set back would revive, is good for
-    /// a bounded time only.
+    /// payload signed to expire later is refused, so one that leaks is good for a bounded time by a true clock. A
+    /// clock set back can make an expired payload valid again; only the last sequence the app keeps refuses that
+    /// (see ``SettingsVerifier``).
     public var remoteSettingsLifetime: Duration = .seconds(30 * 24 * 60 * 60)
     /// The most characters in a string of content.
     public var contentStringLength = 4_096
