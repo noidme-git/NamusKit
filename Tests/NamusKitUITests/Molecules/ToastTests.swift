@@ -55,6 +55,17 @@ struct ToastTests {
         #expect(ToastLook.accessibility.element == .container)
     }
 
+    /// The coverage read a toast with a button only by its words, so nothing proved its button was a kit control.
+    @Test("A toast's button, beside its words or the whole toast, takes the focus ring and taps over the minimum area")
+    func controls() {
+        let beside = AppliedAccessibilityReading.values(in: Toast(String("Removed"), actionTitle: String("Undo")) {})
+        #expect(beside.contains(ToastLook.wordsAccessibility), "its words, with Dismiss")
+        #expect(beside.contains(ButtonChromeLook.labelAccessibility), "its button")
+        let whole = AppliedAccessibilityReading.values(in: Toast(String("Ada sent a photo")) {})
+        #expect(whole.contains(ToastLook.wholeAccessibility))
+        #expect(whole.contains(ButtonChromeLook.labelAccessibility), "the toast that's one button")
+    }
+
     @Test("The action writes at info, takes the toast away for its action, then runs")
     func action() {
         let log = MoleculeLog()
