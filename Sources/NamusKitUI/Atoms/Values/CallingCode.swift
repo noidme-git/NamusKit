@@ -38,9 +38,15 @@ public struct CallingCode: Sendable, Hashable {
         return String(String.UnicodeScalarView(symbols))
     }
 
-    /// The code as it's shown, such as "+91", with its digits in `locale`'s numbering.
-    func shown(in locale: Locale) -> String {
+    /// The code as it's read, such as "+91", with its digits in `locale`'s numbering.
+    func digits(in locale: Locale) -> String {
         "+" + number.formatted(.number.grouping(.never).locale(locale))
+    }
+
+    /// The code as it's drawn: ``digits(in:)`` inside a left-to-right isolate (U+2066 to U+2069), so the "+" leads the
+    /// digits in a right-to-left layout too, never "91+", whatever surrounds it.
+    func shown(in locale: Locale) -> String {
+        "\u{2066}" + digits(in: locale) + "\u{2069}"
     }
 }
 
@@ -55,10 +61,11 @@ struct CallingCodeSpokenStyle: FormatStyle {
         self.locale = locale
     }
 
-    /// "India, +91": the region's name in the locale, or its code where the locale has no name for it, then the code.
+    /// "India, +91": the region's name in the locale, or its code where the locale has no name for it, then the code,
+    /// joined as the locale joins the parts of what VoiceOver reads (``SpokenList``).
     func format(_ code: CallingCode) -> String {
         let name = locale.localizedString(forRegionCode: code.region.identifier) ?? code.region.identifier
-        return "\(name), \(code.shown(in: locale))"
+        return SpokenList.joined(name, code.digits(in: locale), in: locale)
     }
 
     /// The style, writing in `locale`.

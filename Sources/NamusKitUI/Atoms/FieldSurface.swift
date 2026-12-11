@@ -31,7 +31,13 @@ extension View {
     ///   ``Icon`` after the input while it's invalid, with Differentiate Without Color.
     /// - Used by: an app's text fields, secure fields and editors.
     public func fieldSurface(isFocused: Bool = false, isInvalid: Bool = false) -> some View {
-        modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid))
+        fieldSurface(isFocused: isFocused, isInvalid: isInvalid, category: FieldEvents.category)
+    }
+
+    /// Draws this input as a field, as `fieldSurface(isFocused:isInvalid:)` does, writing its focus and validity under
+    /// `category`: a kit input's own, such as the phone number field's, so every input says its state one way.
+    func fieldSurface(isFocused: Bool, isInvalid: Bool, category: String) -> some View {
+        modifier(FieldSurfaceModifier(isFocused: isFocused, isInvalid: isInvalid, category: category))
     }
 
     /// Lays this view out as a field, and draws it as one, writing nothing: padded for the theme's density, at least as
@@ -70,6 +76,7 @@ private struct FieldLayout: ViewModifier {
 private struct FieldSurfaceModifier: ViewModifier {
     let isFocused: Bool
     let isInvalid: Bool
+    let category: String
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
@@ -87,12 +94,12 @@ private struct FieldSurfaceModifier: ViewModifier {
             }
         }
         .fieldLayout(isFocused: isFocused, isInvalid: isInvalid)
-            .onChange(of: isFocused) { _, isFocused in
-                FieldEvents(log: log).focusChanged(isFocused: isFocused)
-            }
-            .onChange(of: isInvalid, initial: true) { wasInvalid, isInvalid in
-                FieldEvents(log: log).validityChanged(from: wasInvalid, to: isInvalid)
-            }
+        .onChange(of: isFocused) { [category] _, isFocused in
+            FieldEvents(log: log, category: category).focusChanged(isFocused: isFocused)
+        }
+        .onChange(of: isInvalid, initial: true) { [category] wasInvalid, isInvalid in
+            FieldEvents(log: log, category: category).validityChanged(from: wasInvalid, to: isInvalid)
+        }
     }
 }
 
