@@ -234,6 +234,15 @@ ends with what it's made of and what uses it.
 - ``ActionTileTokens``
 - ``CallHeaderTokens``
 - ``CallRowTokens``
+- ``ScaleIndicatorTokens``
+- ``ThresholdNoteTokens``
+- ``CompletenessCardTokens``
+- ``PlaceRowTokens``
+- ``ContactCardTokens``
+- ``ShutterButtonTokens``
+- ``ThemePickerTokens``
+- ``DataTableTokens``
+- ``SecurityCodeCardTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -436,3 +445,21 @@ ends with what it's made of and what uses it.
 - ``ActionTile``
 - ``CallHeader``
 - ``CallRow``
+
+### Molecules: measures and tables
+
+- ``ScaleIndicator``
+- ``ThresholdNote``
+- ``CompletenessCard``
+- ``DataTable``
+
+### Molecules: places, contacts, the camera and settings
+
+- ``PlaceRow``
+- ``ContactCard``
+- ``ShutterButton``
+- ``ThemePicker``
+
+### Organisms
+
+- ``SecurityCodeCard``
