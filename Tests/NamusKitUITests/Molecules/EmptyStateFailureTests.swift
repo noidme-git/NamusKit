@@ -36,7 +36,7 @@ struct EmptyStateFailureTests {
         #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
     }
 
-    @Test("A retry that fails again is announced as Still couldn't load, and its error written at warning")
+    @Test("A retry that fails again is announced as Still couldn't load, and its error written at error")
     func retryFails() async {
         let log = MoleculeLog()
         let heard = HeardAnnouncements()
@@ -48,7 +48,7 @@ struct EmptyStateFailureTests {
         )
         #expect(heard.words == ["Still couldn't load"])
         #expect(log.written == [
-            LogCoverageTests.Written(.warning, "retryFailed error=FakeLoadFailure.offline"),
+            LogCoverageTests.Written(.error, "retryFailed error=FakeLoadFailure.offline"),
             LogCoverageTests.Written(.debug, "retrying isOn=false")
         ])
     }

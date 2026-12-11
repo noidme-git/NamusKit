@@ -23,7 +23,9 @@ import SwiftUI
 /// VoiceOver reads the image by its reference's label, as an image, and skips one without a label; while it loads,
 /// "Loading"; once it fails, the label with "Couldn't load", as a button that "Tries loading it again"; while hidden,
 /// "Hidden", never what it shows. The failed placeholder takes the theme's focus ring under a keyboard. Its clipping
-/// and the preview's blur come from ``LoadedImageTokens``.
+/// and the preview's blur while it loads come from ``LoadedImageTokens``; a hidden image's preview is hidden as all
+/// hidden content is, by `concealed(_:label:)`. Once loaded, a new frame size keeps the image showing while a sharper
+/// one loads.
 ///
 /// It writes to the log under "ui.loaded-image": at debug each load it starts, with the reference's identifier
 /// redacted, and how long a load took, in milliseconds, and a preview that didn't load; at warning a load that failed,
@@ -33,8 +35,8 @@ import SwiftUI
 /// Don't load an image yourself and pass it in: give the reference and the loader, so every image loads, fails and
 /// stays private the same way.
 ///
-/// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, and the loaded `Image`, through
-///   `\.imageLoader`.
+/// - Made of: a ``SkeletonBlock`` marked with `skeleton(_:)`, an ``ImagePlaceholder``, a preview under
+///   `concealed(_:label:)`, and the loaded `Image`, through `\.imageLoader`.
 /// - Used by: an app's product photos, profile photos, thumbnails and media.
 public struct LoadedImage: View {
     private let reference: ImageReference?
@@ -62,21 +64,23 @@ public struct LoadedImage: View {
     @State private var phase = LoadedImagePhase.loading
     @State private var loadedPreview: LoadedPreview?
     @State private var attempt = 0
+    @State private var lastRequest: LoadedImageRequest?
 
     /// The image, or what stands for it.
     public var body: some View {
         let tokens = theme.components.loadedImage
         GeometryReader { proxy in
             let size = proxy.size
+            let request = LoadedImageRequest(
+                referenceID: reference?.id,
+                previewID: preview?.id,
+                attempt: attempt,
+                pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
+            )
             content(size: size, tokens: tokens)
                 .frame(width: size.width, height: size.height)
-                .task(id: LoadedImageRequest(
-                    referenceID: reference?.id,
-                    previewID: preview?.id,
-                    attempt: attempt,
-                    pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale)
-                )) {
-                    await load(pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale))
+                .task(id: request) {
+                    await load(request)
                 }
         }
         .clipShape(LoadedImageLook.clipShape(tokens, in: theme))
@@ -109,9 +113,7 @@ public struct LoadedImage: View {
             }
         case .concealed:
             if let previewImage {
-                blurred(previewImage, size: size, tokens: tokens)
-                    .overlay { Icon(systemImage: ConcealedLook.symbol) }
-                    .viewAccessibility(ImagePlaceholder.Reason.concealed.accessibility(label: nil))
+                LoadedImageConcealedPreview(image: previewImage, size: size, contentMode: contentMode)
             } else {
                 ImagePlaceholder(.concealed)
             }
@@ -120,7 +122,7 @@ public struct LoadedImage: View {
         }
     }
 
-    /// `image`, a preview, scaled up to `size` and blurred, the blur kept inside it.
+    /// `image`, a preview, scaled up to `size` and blurred while the full image loads, the blur kept inside it.
     private func blurred(_ image: Image, size: CGSize, tokens: LoadedImageTokens) -> some View {
         image
             .resizable()
@@ -132,9 +134,12 @@ public struct LoadedImage: View {
             .clipped()
     }
 
-    /// Loads the preview, if there is one, then the image, if it may be seen, sized for `pixelSize`.
-    private func load(pixelSize: CGSize) async {
-        phase = .loading
+    /// Loads the preview, if there is one, then the image, if it may be seen, as `request` asks. Where only its size
+    /// changed, the image already loaded stays until the sharper one is there, so it never flashes back to loading.
+    private func load(_ request: LoadedImageRequest) async {
+        let pixelSize = request.pixelSize
+        phase = LoadedImagePhase.starting(phase, request: request, after: lastRequest)
+        lastRequest = request
         let events = LoadedImageEvents(log: log)
         // A preview loaded for another image is dropped; then this one's loads first, so it shows while the image does.
         loadedPreview = LoadedPreview.kept(loadedPreview, for: preview)
@@ -151,9 +156,31 @@ public struct LoadedImage: View {
             events: events
         )
         guard !Task.isCancelled else { return }
+        let shown = LoadedImagePhase.finished(loaded, showing: phase)
         withAnimation(theme.motion.animation(.standard)) {
-            phase = loaded
+            phase = shown
         }
+    }
+}
+
+/// A hidden image's preview: scaled to its frame and hidden as all hidden content is, through
+/// `concealed(_:label:)`, which blurs it past recognition and sets the lock, with "Hidden", on the theme's
+/// floating-control surface, so the lock reads over any preview in every theme. VoiceOver reads "Hidden", never the
+/// preview.
+struct LoadedImageConcealedPreview: View {
+    /// The preview.
+    let image: Image
+    /// The image's frame.
+    let size: CGSize
+    /// Whether the preview fills its frame, cropped, or fits inside it.
+    let contentMode: ContentMode
+
+    var body: some View {
+        image
+            .resizable()
+            .aspectRatio(contentMode: contentMode)
+            .frame(width: size.width, height: size.height)
+            .concealed(true, label: Text(ConcealedLook.hidden))
     }
 }
 

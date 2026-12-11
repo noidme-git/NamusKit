@@ -40,7 +40,8 @@ public struct QuantityStepper: View {
     /// Creates a quantity stepper.
     ///
     /// - Parameters:
-    ///   - value: The quantity; kept within `range`.
+    ///   - value: The quantity; kept within `range`, and a quantity the app sets outside it is shown and read as the
+    ///     nearest end.
     ///   - range: The lowest and highest quantities.
     ///   - step: How much each tap adds or takes away; 1 by default, and at least 1.
     ///   - isUpdating: Whether the app is updating the quantity: a spinner shows and the buttons wait.
@@ -67,35 +68,26 @@ public struct QuantityStepper: View {
         let metrics = QuantityStepperMetrics(theme.components.quantityStepper, in: theme)
         let state = rules.state(at: value.wrappedValue)
         let valueAccessibility = QuantityStepperLook.valueAccessibility(
-            value: value.wrappedValue,
+            value: state.value,
             canRemove: rules.canRemove,
             isUpdating: rules.isUpdating
         )
+        // One button whose words, symbol and action change between minus and trash, so it keeps its identity, and
+        // VoiceOver's and the keyboard's focus, as the quantity reaches the lowest.
+        let decrease = QuantityStepperDecrease(state)
         HStack(spacing: metrics.spacing) {
-            if state.removesOnDecrement {
-                IconButton(
-                    title: Text(QuantityStepperLook.removeWords),
-                    systemImage: "trash",
-                    style: .borderless(.danger),
-                    role: .destructive
-                ) {
-                    perform(.remove, source: .button)
-                }
-                .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: .remove))
-            } else {
-                IconButton(
-                    title: Text(QuantityStepperLook.decreaseWords),
-                    systemImage: "minus",
-                    style: .borderless,
-                    role: nil
-                ) {
-                    perform(.decrement, source: .button)
-                }
-                .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: .decrement))
-                .disabled(!state.canDecrement)
+            IconButton(
+                title: Text(decrease.title),
+                systemImage: decrease.systemImage,
+                style: decrease.style,
+                role: decrease.role
+            ) {
+                perform(decrease.action, source: .button)
             }
+            .buttonRepeatBehavior(QuantityStepperLook.repeatBehavior(of: decrease.action))
+            .disabled(!decrease.isEnabled)
             QuantityStepperValue(
-                value: value.wrappedValue,
+                value: state.value,
                 range: rules.range,
                 isUpdating: rules.isUpdating,
                 role: metrics.valueRole
@@ -136,6 +128,42 @@ public struct QuantityStepper: View {
     /// Runs `action`, asked for from `source`.
     private func perform(_ action: QuantityStepperAction, source: InputSource) {
         rules.perform(action, source: source, value: value, events: QuantityStepperEvents(log: log))
+    }
+}
+
+/// The stepper's first button at a quantity: the minus, disabled at the lowest quantity, or there the trash can
+/// where the app removes the line. Its values change between the two; the button stays one view.
+struct QuantityStepperDecrease {
+    /// Its spoken name and Voice Control's: "Decrease quantity" or "Remove".
+    let title: LocalizedStringResource
+    /// Its symbol: a minus or a trash can.
+    let systemImage: String
+    /// How it's drawn: borderless, in danger for the trash can.
+    let style: IconButton.Style
+    /// Its role: destructive for the trash can.
+    let role: ButtonRole?
+    /// What a tap asks for.
+    let action: QuantityStepperAction
+    /// Whether it takes taps.
+    let isEnabled: Bool
+
+    /// The button at `state`.
+    init(_ state: QuantityStepperState) {
+        if state.removesOnDecrement {
+            title = QuantityStepperLook.removeWords
+            systemImage = "trash"
+            style = .borderless(.danger)
+            role = .destructive
+            action = .remove
+            isEnabled = true
+        } else {
+            title = QuantityStepperLook.decreaseWords
+            systemImage = "minus"
+            style = .borderless
+            role = nil
+            action = .decrement
+            isEnabled = state.canDecrement
+        }
     }
 }
 
