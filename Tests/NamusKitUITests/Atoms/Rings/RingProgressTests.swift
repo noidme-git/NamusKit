@@ -92,7 +92,7 @@ struct RingProgressTests {
     @Test("Without a fraction, VoiceOver reads \"In progress\", from the kit's own words")
     func indeterminateReading() {
         let accessibility = RingProgressLook.accessibility(fraction: nil)
-        #expect(accessibility.value == .kit(RingProgressLook.inProgress))
+        #expect(accessibility.value == InProgressAnnouncement.value)
         #expect(accessibility.englishValue == "In progress")
         #expect(accessibility.traits == .updatesFrequently)
         #expect(StringCatalogTests.kitWords.contains("In progress"))
