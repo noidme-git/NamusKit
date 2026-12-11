@@ -191,7 +191,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                                 value: values.value(of: thumb),
                                 format: format
                             ),
-                            move: { steps, source in step(thumb, by: steps, source: source) }
+                            move: { direction, source in step(thumb, direction, source: source) }
                         )
                         .padding(.leading, scale.share(of: values.value(of: thumb)) * travel)
                         .gesture(dragGesture(for: thumb, travel: travel))
@@ -227,8 +227,9 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             }
     }
 
-    /// Moves `thumb` by `steps` steps, asked for from `source`, and writes where it settled.
-    private func step(_ thumb: RangeSliderThumb, by steps: Int, source: InputSource) {
+    /// Moves `thumb` a step in `direction`, asked for from `source`, and writes where it settled.
+    private func step(_ thumb: RangeSliderThumb, _ direction: StepDirection, source: InputSource) {
+        let steps = direction == .increment ? 1 : -1
         selection.step(thumb, by: steps, source: source, in: scale, events: RangeSliderEvents(log: log))
     }
 }
@@ -249,7 +250,10 @@ enum RangeSliderLook {
             element: .ignoringParts,
             label: .words(name),
             value: .formatted(value, format: format),
-            adjustment: ViewAccessibility.Adjustment(increment: 1, decrement: -1),
+            adjustment: ViewAccessibility.Adjustment(
+                increment: StepDirection.increment,
+                decrement: StepDirection.decrement
+            ),
             inputLabels: [name],
             minimumHitSide: HitArea.minimumSize
         )

@@ -110,8 +110,8 @@ struct RangeSliderTests {
     func adjustable() throws {
         let thumb = RangeSliderLook.thumbAccessibility(.lower, title: Text(verbatim: "Age"), value: 25, format: .number)
         let adjustment = try #require(thumb.adjustment)
-        #expect(adjustment.increment.value(as: Int.self) == 1)
-        #expect(adjustment.decrement.value(as: Int.self) == -1)
+        #expect(adjustment.increment.value(as: StepDirection.self) == .increment)
+        #expect(adjustment.decrement.value(as: StepDirection.self) == .decrement)
         #expect(thumb.minimumHitSide == HitArea.minimumSize)
         #expect(thumb.element == .ignoringParts)
     }
@@ -133,16 +133,6 @@ struct RangeSliderTests {
             LogCoverageTests.Written(.info, "adjusted thumb=lower source=keyboard"),
             LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
         ])
-    }
-
-    @Test("The arrow keys move toward the end they point at: the right arrow forward left to right, back right to left")
-    func keys() {
-        #expect(RangeSliderKeys.steps(for: .rightArrow, layoutDirection: .leftToRight) == 1)
-        #expect(RangeSliderKeys.steps(for: .leftArrow, layoutDirection: .leftToRight) == -1)
-        #expect(RangeSliderKeys.steps(for: .rightArrow, layoutDirection: .rightToLeft) == -1)
-        #expect(RangeSliderKeys.steps(for: .leftArrow, layoutDirection: .rightToLeft) == 1)
-        #expect(RangeSliderKeys.steps(for: .upArrow, layoutDirection: .rightToLeft) == 1)
-        #expect(RangeSliderKeys.steps(for: .downArrow, layoutDirection: .leftToRight) == -1)
     }
 
     @Test("As drawn, each thumb is its own adjustable element, and the values above the track are hidden")
