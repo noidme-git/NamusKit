@@ -11,7 +11,7 @@ extension DefinitionDecoder {
             type: parse(value.member("type"), "component type", placeholder: .fragment, ComponentType.init(rawValue:)),
             id: value.optionalIdentifier("id"),
             condition: value.optional("if").flatMap { formula($0) },
-            properties: value.optionalObject("props")?.identifierMap { propertyValue($0) }.compactMapValues { $0 }
+            properties: value.optionalObject("props")?.identifierMap { propertyValue($0) }
                 ?? [:],
             modifiers: modifiers.map { self.modifiers($0) } ?? Node.Modifiers(),
             accessibility: accessibility.map { self.accessibility($0) } ?? Node.Accessibility(),
@@ -35,7 +35,7 @@ extension DefinitionDecoder {
                 modifiers.padding = .edges(edges, amount)
             }
         }
-        modifiers.surface = value.optional("surface").flatMap { propertyValue($0) }
+        modifiers.surface = value.optional("surface").map { propertyValue($0) }
         if let frame = value.optionalObject("frame") {
             modifiers.frame = Node.Modifiers.Frame(
                 width: frame.optionalString("width").flatMap(Node.Modifiers.Sizing.init(rawValue:)),
@@ -43,9 +43,9 @@ extension DefinitionDecoder {
                 alignment: frame.optionalString("alignment").flatMap(Node.Modifiers.ContentAlignment.init(rawValue:))
             )
         }
-        modifiers.disabled = value.optional("disabled").flatMap { propertyValue($0) }
-        modifiers.concealed = value.optional("concealed").flatMap { propertyValue($0) }
-        modifiers.skeleton = value.optional("skeleton").flatMap { propertyValue($0) }
+        modifiers.disabled = value.optional("disabled").map { propertyValue($0) }
+        modifiers.concealed = value.optional("concealed").map { propertyValue($0) }
+        modifiers.skeleton = value.optional("skeleton").map { propertyValue($0) }
         modifiers.isPrivacySensitive = value.optionalBool("privacySensitive")
         modifiers.legibilityScrim = value.optionalString("legibilityScrim").flatMap(
             Node.Modifiers.ScrimEdge.init(rawValue:)
@@ -56,16 +56,16 @@ extension DefinitionDecoder {
 
     mutating func accessibility(_ value: Object) -> Node.Accessibility {
         var accessibility = Node.Accessibility()
-        accessibility.label = value.optional("label").flatMap { propertyValue($0) }
-        accessibility.hint = value.optional("hint").flatMap { propertyValue($0) }
-        accessibility.value = value.optional("value").flatMap { propertyValue($0) }
+        accessibility.label = value.optional("label").map { propertyValue($0) }
+        accessibility.hint = value.optional("hint").map { propertyValue($0) }
+        accessibility.value = value.optional("value").map { propertyValue($0) }
         accessibility.isHidden = value.bool("hidden")
         accessibility.isHeader = value.bool("isHeader")
         accessibility.combinesChildren = value.bool("combine")
         accessibility.sortPriority = value.optionalInteger("sortPriority")
         accessibility.actions = value.optional("actions")?.elements.map { action in
             Node.Accessibility.CustomAction(
-                name: propertyValue(action.member("name")) ?? .verbatim(""),
+                name: propertyValue(action.member("name")),
                 actions: actions(action.member("do"))
             )
         } ?? []
@@ -76,61 +76,9 @@ extension DefinitionDecoder {
         value.elements.compactMap { action($0) }
     }
 
+    /// An action: its effect, its `if`, and what runs after it; nil when its effect can't be built.
     mutating func action(_ value: Object) -> Action? {
-        let name = value.string("do")
-        let with = arguments(value.optionalObject("with"))
-        let effect: Action.Effect
-        switch name {
-        case "state.set":
-            guard let path = StatePath(value.string("path")), let argument = argument(value.member("value")) else {
-                return nil
-            }
-            effect = .setState(path, argument)
-        case "state.reset":
-            guard let path = StatePath(value.string("path")) else { return nil }
-            effect = .resetState(path)
-        case "navigate.push": effect = .push(screen: value.identifier("screen"), arguments: with)
-        case "navigate.present":
-            effect = .present(
-                screen: value.identifier("screen"),
-                arguments: with,
-                style: parse(
-                    value.optional("style"),
-                    "presentation style",
-                    absent: .sheet,
-                    Action.PresentationStyle.init(rawValue:)
-                )
-            )
-        case "navigate.back": effect = .back
-        case "navigate.dismiss": effect = .dismiss
-        case "navigate.tab": effect = .selectTab(value.identifier("tab"))
-        case "alert.show": effect = .showAlert(value.identifier("alert"))
-        case "data.reload": effect = .reload(source: value.identifier("source"))
-        case "data.loadMore": effect = .loadMore(source: value.identifier("source"))
-        case "theme.choose": effect = .chooseTheme(value.identifier("theme"))
-        case "run": effect = .run(value.identifier("actions"))
-        case "api.send": effect = .send(endpoint: value.qualifiedName("endpoint"), arguments: with)
-        case "link.open": effect = .openLink(value.identifier("link"), arguments: with)
-        case "share.show":
-            if let text = value.optional("text") {
-                guard let content = propertyValue(text) else { return nil }
-                effect = .share(.text(content))
-            } else {
-                effect = .share(.link(value.identifier("link"), arguments: with))
-            }
-        case "permission.request":
-            effect = .requestPermission(
-                parse(
-                    value.member("permission"),
-                    "permission",
-                    placeholder: .notifications,
-                    SystemPermission.init(rawValue:)
-                )
-            )
-        default:
-            guard let capability = QualifiedName(rawValue: name) else { return nil }
-            effect = .capability(capability, arguments: with)
-        }
+        guard let effect = effect(value) else { return nil }
         return Action(
             effect: effect,
             condition: value.optional("if").flatMap { formula($0) },
@@ -138,6 +86,84 @@ extension DefinitionDecoder {
             onFailure: value.optional("catch").map { actions($0) } ?? [],
             onCompletion: value.optional("finally").map { actions($0) } ?? []
         )
+    }
+
+    /// The effect `do` names, by family; anything else is a capability's qualified name.
+    private mutating func effect(_ value: Object) -> Action.Effect? {
+        let name = value.string("do")
+        switch name {
+        case "state.set", "state.reset":
+            return stateEffect(name, value)
+        case "navigate.push", "navigate.present", "navigate.back", "navigate.dismiss", "navigate.tab":
+            return navigationEffect(name, value)
+        case "alert.show", "data.reload", "data.loadMore", "theme.choose", "run":
+            return screenEffect(name, value)
+        case "api.send", "link.open", "share.show":
+            return outgoingEffect(name, value)
+        case "permission.request":
+            let permission = value.member("permission")
+            return .requestPermission(
+                parse(permission, "permission", placeholder: .notifications, SystemPermission.init(rawValue:))
+            )
+        default:
+            guard let capability = QualifiedName(rawValue: name) else { return nil }
+            return .capability(capability, arguments: arguments(value.optionalObject("with")))
+        }
+    }
+
+    /// `state.set` or `state.reset`.
+    private mutating func stateEffect(_ name: String, _ value: Object) -> Action.Effect? {
+        guard let path = StatePath(value.string("path")) else { return nil }
+        guard name == "state.set" else { return .resetState(path) }
+        return argument(value.member("value")).map { .setState(path, $0) }
+    }
+
+    /// `navigate.push`, `navigate.present`, `navigate.back`, `navigate.dismiss` or `navigate.tab`.
+    private mutating func navigationEffect(_ name: String, _ value: Object) -> Action.Effect {
+        switch name {
+        case "navigate.push":
+            return .push(screen: value.identifier("screen"), arguments: arguments(value.optionalObject("with")))
+        case "navigate.present":
+            let style = parse(
+                value.optional("style"),
+                "presentation style",
+                absent: .sheet,
+                Action.PresentationStyle.init(rawValue:)
+            )
+            return .present(
+                screen: value.identifier("screen"),
+                arguments: arguments(value.optionalObject("with")),
+                style: style
+            )
+        case "navigate.back": return .back
+        case "navigate.dismiss": return .dismiss
+        default: return .selectTab(value.identifier("tab"))
+        }
+    }
+
+    /// `alert.show`, `data.reload`, `data.loadMore`, `theme.choose` or `run`: effects on the screen itself.
+    private func screenEffect(_ name: String, _ value: Object) -> Action.Effect {
+        switch name {
+        case "alert.show": .showAlert(value.identifier("alert"))
+        case "data.reload": .reload(source: value.identifier("source"))
+        case "data.loadMore": .loadMore(source: value.identifier("source"))
+        case "theme.choose": .chooseTheme(value.identifier("theme"))
+        default: .run(value.identifier("actions"))
+        }
+    }
+
+    /// `api.send`, `link.open` or `share.show`: effects that send something out of the app.
+    private mutating func outgoingEffect(_ name: String, _ value: Object) -> Action.Effect {
+        let with = arguments(value.optionalObject("with"))
+        switch name {
+        case "api.send":
+            return .send(endpoint: value.qualifiedName("endpoint"), arguments: with)
+        case "link.open":
+            return .openLink(value.identifier("link"), arguments: with)
+        default:
+            if let text = value.optional("text") { return .share(.text(propertyValue(text))) }
+            return .share(.link(value.identifier("link"), arguments: with))
+        }
     }
 
     mutating func stateDeclarations(_ value: Object?) -> [Identifier: StateDeclaration] {
@@ -231,13 +257,26 @@ extension DefinitionDecoder {
         )
     }
 
-    mutating func propertyValue(_ value: Object) -> PropertyValue? {
+    /// The value of a property, a label or a title: a literal, a formula, words, untranslated words or a binding.
+    ///
+    /// A formula that doesn't parse is refused where it's read. An object that is none of these, which the shape
+    /// check doesn't let through, means the grammar and this decoder disagree, and the file is refused here. In both
+    /// cases `.literal(.null)` only stands in until ``decode(_:kind:)`` returns nil for the refused file.
+    mutating func propertyValue(_ value: Object) -> PropertyValue {
+        let placeholder = PropertyValue.literal(.null)
         guard case .object(let members) = value.json else { return .literal(literal(value)) }
-        if members["="] != nil { return formula(value).map(PropertyValue.formula) }
+        if members["="] != nil { return formula(value).map(PropertyValue.formula) ?? placeholder }
         if members["string"] != nil { return .localized(localizedText(value)) }
-        if let text = members["verbatim"], case .string(let words) = text { return .verbatim(words) }
+        if case .string(let words)? = members["verbatim"] { return .verbatim(words) }
         if case .string(let path)? = members["bind"], let statePath = StatePath(path) { return .binding(statePath) }
-        return nil
+        reject(Diagnostic(
+            .invalidFormat, file: file, at: value.pointer,
+            """
+            The grammar allows this value, and the reader can't build one from it: it's none of a formula, words, \
+            untranslated words or a binding. The file is refused.
+            """
+        ))
+        return placeholder
     }
 
     mutating func valueType(_ value: Object) -> ValueType? {
