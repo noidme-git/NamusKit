@@ -53,7 +53,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.empty-state` | ``EmptyState`` | `appeared`, `changed` and `disappeared`, with its parts |
 | `ui.countdown` | ``CountdownText``, ``Countdown`` | `appeared` and `phaseChanged`, with its phase: `running`, `endingSoon` or `ended`; `announced` at debug, with the phase a ``Countdown`` posted an announcement for |
 | `ui.verification-badge` | ``VerificationBadge`` | `explainTapped`, with the kit's kind, or `custom` and the redacted identifier |
-| `ui.concealed` | `concealed(_:label:)` | `concealment`, from and to `concealed` or `shown`, whenever it changes |
+| `ui.concealed` | `concealed(_:label:)`, and ``FactRow``, which draws a concealed value through it | `concealment`, from and to `concealed` or `shown`, whenever it changes |
 | `ui.symbol-toggle` | ``SymbolToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
 | `ui.qr-code` | ``QRCodeImage`` | `drawn`, `tooLong` when the string doesn't fit a code, `drawFailed`, once for each string; `copied` when someone copies it; never the string or its length |
 | `ui.selection-mark-toggle` | ``SelectionMarkToggleStyle`` | `toggled` when a person taps it, `changed` whenever its value changes |
@@ -73,9 +73,9 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.address-card` | ``AddressCard`` | `selected`, with the redacted identifier, `editTapped` and `deleteTapped`; never the address |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
-``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``ListRow``, the button
-styles (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text
-roles, the views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
+``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, the button styles
+(``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text roles, the
+views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders
 (``ImagePlaceholder``, ``SkeletonBlock`` and `skeleton(_:)`), and the controls and layouts that only draw
 (`legibilityScrim(edge:)`, ``FlowStack``, ``Swatch``, ``CapacityGaugeStyle`` and ``RingGaugeStyle``), the rings

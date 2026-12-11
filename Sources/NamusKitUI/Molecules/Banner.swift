@@ -29,9 +29,10 @@ import SwiftUI
 /// smaller glyph in the secondary text colour.
 ///
 /// The symbol and the close button are in the tone's text colour and the words in the theme's text colour, all of
-/// which read on the tone's surface. At accessibility text sizes the symbol, the words and the close button stack, so
-/// the words keep the banner's width. VoiceOver reads the banner's title and message as one element, then its actions
-/// and the close button.
+/// which read on the tone's surface. The actions are ``TextButtonStyle`` buttons in the tone, so they look, dim when
+/// disabled and show the focus ring as the kit's other text buttons do. At accessibility text sizes the symbol, the
+/// words and the close button stack, so the words keep the banner's width. VoiceOver reads the banner's title and
+/// message as one element, then its actions and the close button.
 ///
 /// A banner announces itself when it's presented: when its `isPresented` turns `true` while its screen shows, so
 /// someone who can't see it hears that the connection dropped. A banner titled by a string or a localized string
@@ -48,8 +49,8 @@ import SwiftUI
 ///
 /// Don't use it for a message people must answer before going on: that's an alert.
 ///
-/// - Made of: an ``Icon`` in the tone, the title and message, the actions, and an ``IconButton`` to close it, on the
-///   theme's card surface in the tone.
+/// - Made of: an ``Icon`` in the tone, the title and message, the actions in ``TextButtonStyle``, and an
+///   ``IconButton`` to close it, on the theme's card surface in the tone.
 /// - Used by: an app's screens, above their content.
 public struct Banner<Actions: View>: View {
     private let title: Text
@@ -198,7 +199,6 @@ public struct Banner<Actions: View>: View {
     /// The banner, or nothing while it isn't presented.
     public var body: some View {
         if isPresented?.wrappedValue ?? true {
-            let colors = theme.palette[tone]
             let layout = theme.sideBySideLayout(
                 alignment: .firstTextBaseline,
                 spacing: theme.spacing.small,
@@ -212,9 +212,7 @@ public struct Banner<Actions: View>: View {
                     BannerWords(title: title, message: message)
                         .accessibilityFocused($isReadingWords)
                     actions
-                        .buttonStyle(.borderless)
-                        .textLook(.controlLabel(.subheadline))
-                        .tint(colors.text)
+                        .buttonStyle(TextButtonStyle(tone: tone))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let isPresented {

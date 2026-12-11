@@ -45,9 +45,9 @@ extension LogCoverageTests {
         let stage = Stage(picker(0))
         stage.show(picker(3))
         let events = RatingPickerEvents(log: log)
-        RatingPicker.rate(.constant(3), to: 4, from: 3, source: .tap, events: events)
-        RatingPicker.rate(.constant(4), to: 4, from: 4, source: .drag, events: events)
-        RatingPicker.rate(.constant(4), to: 0, from: 4, source: .accessibility, events: events)
+        events.personRated(4, from: 3, source: .tap)
+        events.personRated(4, from: 4, source: .drag)
+        events.personRated(0, from: 4, source: .accessibility)
         return [
             Written(.debug, "valueChanged value=3"),
             Written(.info, "rated value=4 source=tap"),
@@ -64,9 +64,10 @@ extension LogCoverageTests {
         let stage = Stage(indicator(0))
         stage.show(indicator(2))
         let events = PageIndicatorEvents(log: log)
-        PageIndicator.go(.constant(2), to: 3, source: .tap, events: events)
-        PageIndicator.go(.constant(3), to: 4, source: .scrub, events: events)
-        PageIndicator.go(.constant(4), to: 1, source: .keyboard, events: events)
+        var moves = PositionMoves()
+        PageIndicator.go(.constant(2), to: 3, source: .tap, events: events, moves: &moves)
+        PageIndicator.go(.constant(3), to: 4, source: .scrub, events: events, moves: &moves)
+        PageIndicator.go(.constant(4), to: 1, source: .keyboard, events: events, moves: &moves)
         return [
             Written(.debug, "pageChanged page=2"),
             Written(.info, "dotTapped page=3"),
