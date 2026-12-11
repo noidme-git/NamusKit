@@ -32,7 +32,7 @@ extension ScriptRenderingMoleculeTests {
     }
 
     @Test(
-        "A completeness card's next step shows whole beside or under its ring, its percentage in the script's digits",
+        "A completeness card's next step, or All done, shows whole beside or under its ring, in the script's digits",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func completenessCard(sample: ScriptSample, textSize: DynamicTypeSize) throws {
@@ -43,6 +43,13 @@ extension ScriptRenderingMoleculeTests {
             CompletenessCard(value: 0.7, nextStep: Text(verbatim: sample.label)) {},
             sample: sample,
             textSize: textSize,
+            width: Self.narrowWidth
+        )
+        // Complete, the kit's "All done" and its checkmark, one part, beside the ring or under it.
+        try MoleculeScripts.expectInside(
+            CompletenessCard(value: 1, nextStep: Text(verbatim: sample.label)) {},
+            textSize: textSize,
+            locale: Locale(identifier: sample.language),
             width: Self.narrowWidth
         )
     }

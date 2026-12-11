@@ -18,8 +18,9 @@ import SwiftUI
 /// - States: by value, with a next step; complete.
 /// - Interactions: a tap on the next step runs `action`.
 ///
-/// VoiceOver reads the card as a group: the ring as one element, "Complete, 60 percent", rounded down so it says 100
-/// only once it's complete; then the next step as a button, or "All done". When it becomes complete while it shows,
+/// VoiceOver reads the card as a group named "Complete": the ring as one element, "Complete, 60 percent", rounded down
+/// so it says 100 only once it's complete; then the next step as a button, or "All done", the checkmark beside it
+/// left out. When it becomes complete while it shows,
 /// VoiceOver announces "All done". The button shows the theme's focus ring and takes taps over at least
 /// ``HitArea/minimumSize``. It writes to the log under "ui.completeness-card": at debug, the quarter it shows as it
 /// appears and as that changes, 0 to 3, or 4 once complete, never the value itself; and at info, a tap on the next
@@ -104,12 +105,17 @@ public struct CompletenessCard: View {
             .gaugeStyle(.ring(tone: tone))
             .controlSize(tokens.resolvedGaugeControlSize)
             if isComplete {
-                Icon(systemImage: CompletenessCardLook.completeSymbol, coloring: .tone(tone))
-                    .textRole(.headline)
-                    .labelStyle(.titleAndIcon)
-                Text(CompletenessCardLook.allDone)
-                    .textRole(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // One part of the layout, so the checkmark stays beside its words, and goes under the ring with
+                // them at the accessibility sizes.
+                HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
+                    Icon(systemImage: CompletenessCardLook.completeSymbol, coloring: .tone(tone))
+                        .textRole(.headline)
+                        .viewAccessibility(.hidden)
+                    Text(CompletenessCardLook.allDone)
+                        .textRole(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Button {
                     CompletenessCardLook.tapNextStep(events: CompletenessCardEvents(log: log), action: action)
@@ -136,8 +142,10 @@ public struct CompletenessCard: View {
 /// What a completeness card shows of a value, what VoiceOver hears of it, and what its next step does: pure value code,
 /// which writes only what its caller passes it.
 enum CompletenessCardLook {
-    /// What VoiceOver hears of the card: a group whose ring and button keep their own words.
-    static let accessibility = ViewAccessibility(element: .container)
+    /// What VoiceOver hears of the card: a group named "Complete", whose ring and button keep their own words.
+    static var accessibility: ViewAccessibility {
+        ViewAccessibility(element: .container, label: .words(.kit(complete)))
+    }
     /// The symbol beside "All done".
     static let completeSymbol = "checkmark.seal.fill"
     /// The quarter a complete card shows: one past the last quarter of the ring.
