@@ -134,7 +134,7 @@ public struct RatingPicker: View {
         .contentShape(Rectangle())
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .gesture(DragGesture(minimumDistance: 0).onChanged(touched).onEnded(released))
-        .steppedByArrowKeys(isEnabled: isEnabled, in: theme.corners.smallControl) { direction in
+        .steppedByArrowKeys(isEnabled: isEnabled, in: RatingPickerLook.focusShape(in: theme)) { direction in
             step(direction, source: .keyboard)
         }
         .viewAccessibility(accessibility) { (action: RatingPickerLook.Action) in
@@ -218,6 +218,11 @@ enum RatingPickerLook {
         case step(StepDirection)
         /// A double tap: nothing, so a rating is never set by chance.
         case activate
+    }
+
+    /// The shape the focus ring follows around the control: the theme's small controls'.
+    static func focusShape(in theme: ResolvedTheme) -> SurfaceShape {
+        theme.corners.smallControl
     }
 
     /// "Rating": what VoiceOver calls a picker given no title.

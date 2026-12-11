@@ -99,7 +99,7 @@ public struct PageIndicator: View {
             .contentShape(Rectangle())
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .gesture(DragGesture(minimumDistance: 0).onChanged(touched).onEnded(released))
-            .steppedByArrowKeys(isEnabled: isEnabled, in: theme.corners.smallControl) { direction in
+            .steppedByArrowKeys(isEnabled: isEnabled, in: PageIndicatorLook.focusShape(in: theme)) { direction in
                 step(direction, source: .keyboard)
             }
             .viewAccessibility(PageIndicatorLook.accessibility(page: page, count: count)) { (action: Action) in
@@ -215,6 +215,11 @@ enum PageIndicatorLook {
         case step(StepDirection)
         /// A double tap: nothing.
         case activate
+    }
+
+    /// The shape the focus ring follows around the control: the theme's small controls'.
+    static func focusShape(in theme: ResolvedTheme) -> SurfaceShape {
+        theme.corners.smallControl
     }
 
     /// `page` kept within `count` pages; 0 with none.
