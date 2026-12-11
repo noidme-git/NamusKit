@@ -121,10 +121,35 @@ enum ValueCoercion {
     /// exactly.
     static let exactWholeNumbers = 9_007_199_254_740_992
 
-    /// The decimal `text` writes as Swift writes a number, with a point and digits, or an exponent; nil for any other
-    /// text. Read the same in every locale: the point is always `.`.
+    /// The decimal `text` writes as Swift writes a number: an optional minus, digits, a point and digits, and an
+    /// exponent, the last two optional, such as `12`, `-0.5` or `1e-05`; nil for any other text, a prefix of a number
+    /// included (`12abc`, `1,5`, ` 7`). Read the same in every locale: the point is always `.`.
     static func decimal(writtenAs text: String) -> Decimal? {
-        Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+        guard isNumberText(text) else { return nil }
+        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Whether the whole of `text` is `-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
+    private static func isNumberText(_ text: String) -> Bool {
+        var rest = text.utf8[...]
+        func skip(_ byte: Character) -> Bool {
+            guard let first = rest.first, first == byte.asciiValue else { return false }
+            rest = rest.dropFirst()
+            return true
+        }
+        func digits() -> Bool {
+            let count = rest.prefix { (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0) }.count
+            rest = rest.dropFirst(count)
+            return count > 0
+        }
+        _ = skip("-")
+        guard digits() else { return false }
+        if skip("."), !digits() { return false }
+        if skip("e") || skip("E") {
+            if !skip("+") { _ = skip("-") }
+            guard digits() else { return false }
+        }
+        return rest.isEmpty
     }
 
     /// A whole number from a whole number, or from a number or a decimal that holds one.
