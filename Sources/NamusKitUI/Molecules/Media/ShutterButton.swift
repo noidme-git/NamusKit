@@ -33,7 +33,8 @@ import SwiftUI
 /// Voice Control answers to the same words, and VoiceOver announces "Recording video" as a video starts and "Video
 /// recording stopped" as it stops, whoever stopped it. It shows the theme's focus ring and takes taps over at least
 /// ``HitArea/minimumSize``. It writes to the log under "ui.shutter-button", at info, each photo, each video started,
-/// with whether a hold or the named action started it, and each video stopped.
+/// with whether a hold or the named action started it, and each video stopped, by the button or, as it sets
+/// `isRecording` to false, by the app.
 ///
 /// Don't use it for anything but a camera's shutter: a button that starts a recording of sound is a send button's
 /// microphone. The kit draws no camera: the app's preview sits behind it.
@@ -83,6 +84,8 @@ public struct ShutterButton: View {
     @GestureState private var touchIsDown = false
     @State private var gesture = ShutterButtonGesture()
     @State private var photos = 0
+    /// What the button last set `isRecording` to, until the change reaches it: so a change it didn't make is the app's.
+    @State private var recordingSetByButton: Bool?
 
     /// The button.
     public var body: some View {
@@ -113,6 +116,12 @@ public struct ShutterButton: View {
             run(gesture.touchEnded(isRecording: isRecording.wrappedValue), source: .gesture)
         }
         .onChange(of: recording) { _, recording in
+            ShutterButtonLook.recordingChanged(
+                to: recording,
+                setByButton: recordingSetByButton,
+                events: ShutterButtonEvents(log: log)
+            )
+            recordingSetByButton = nil
             ShutterButtonLook.announce(isRecording: recording, locale: locale, announcer: announcer)
         }
     }
@@ -144,8 +153,10 @@ public struct ShutterButton: View {
                     photos += 1
                     onPhoto()
                 case .videoStarted:
+                    recordingSetByButton = true
                     onVideoStart()
                 case .videoStopped:
+                    recordingSetByButton = false
                     onVideoStop()
                 }
             }
@@ -257,6 +268,15 @@ enum ShutterButtonLook {
         run(output)
     }
 
+    /// What the button writes as `isRecording` changes to `recording`, where the button last set it to `setByButton`,
+    /// or nil where it hasn't since the last change: a video the app stopped, as it set `isRecording` to false. A
+    /// change the button made itself was written as it made it.
+    static func recordingChanged(to recording: Bool, setByButton: Bool?, events: ShutterButtonEvents) {
+        if !recording, setByButton != false {
+            events.videoStoppedByApp()
+        }
+    }
+
     /// Announces a video starting or stopping, in `locale`, through `announcer`.
     @MainActor
     static func announce(isRecording: Bool, locale: Locale, announcer: Announcer) {
@@ -315,7 +335,7 @@ enum ShutterButtonLook {
 }
 
 /// What a shutter button writes to the log, under "ui.shutter-button": each photo, each video started, with whether a
-/// hold or the named action started it, and each video stopped.
+/// hold or the named action started it, and each video stopped, by the button or by the app.
 struct ShutterButtonEvents {
     private let log: Log
 
@@ -344,6 +364,11 @@ struct ShutterButtonEvents {
     /// The video stopped, as the finger lifted or the button was activated again.
     func videoStopped() {
         log.info("videoStopped")
+    }
+
+    /// The app stopped the video, as it set `isRecording` to false.
+    func videoStoppedByApp() {
+        log.info("videoStopped source=app")
     }
 }
 

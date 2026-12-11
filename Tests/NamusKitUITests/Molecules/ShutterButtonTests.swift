@@ -86,6 +86,35 @@ struct ShutterButtonTests {
         #expect(heard.words == ["Recording video", "Video recording stopped"])
     }
 
+    @Test("A video the app stops, by setting isRecording to false, is written once, as stopped by the app")
+    func appStops() {
+        let log = MoleculeLog()
+        func button(isRecording: Bool) -> some View {
+            ShutterButton(isRecording: .constant(isRecording)) {} onVideoStart: {} onVideoStop: {}
+                .environment(\.announcer, Announcer { _ in })
+                .log(log.log)
+        }
+        let stage = Stage(button(isRecording: true))
+        stage.show(button(isRecording: false))
+        #expect(log.written == [LogCoverageTests.Written(.info, "videoStopped source=app")])
+    }
+
+    @Test("A change to isRecording the button made itself was written as it made it, so it isn't written again")
+    func recordingChanged() {
+        let log = MoleculeLog()
+        let events = ShutterButtonEvents(log: log.log)
+        ShutterButtonLook.recordingChanged(to: false, setByButton: false, events: events)
+        ShutterButtonLook.recordingChanged(to: true, setByButton: true, events: events)
+        ShutterButtonLook.recordingChanged(to: true, setByButton: nil, events: events)
+        #expect(log.written.isEmpty, "the button's own stop and start, and a start the app made")
+        ShutterButtonLook.recordingChanged(to: false, setByButton: nil, events: events)
+        ShutterButtonLook.recordingChanged(to: false, setByButton: true, events: events)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "videoStopped source=app"),
+            LogCoverageTests.Written(.info, "videoStopped source=app")
+        ])
+    }
+
     @Test("Each output is written at info, a video started with how, then sets the recording and runs the app's")
     func performs() {
         let log = MoleculeLog()
@@ -158,6 +187,8 @@ struct ShutterButtonTests {
         }
     }
 
+    /// The frame leaves room round the button for the shadow of its surface over media, which the elevated family
+    /// raises to its third level, so its shadow reaches further than a 120-point frame round an 80-point button.
     @Test(
         "It draws inside its frame, idle and recording, in both directions, in every theme",
         arguments: Theme.Family.allCases, MoleculeDirection.directions
@@ -168,7 +199,7 @@ struct ShutterButtonTests {
             } onVideoStart: {
             } onVideoStop: {
             }
-            try MoleculeDirection.expectDraws(button, width: 120, height: 120, family: family, direction: direction)
+            try MoleculeDirection.expectDraws(button, width: 160, height: 160, family: family, direction: direction)
         }
     }
 
