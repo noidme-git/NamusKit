@@ -1,0 +1,105 @@
+# Running a Namus app
+
+Load a project from the app's bundle, register what the renderer draws, and show it in a host view.
+
+## Overview
+
+A Namus project lives in a folder of the app's bundle, `Namus` unless the app names another. The renderer adds what
+it draws to the registry NamusKitLanguage builds its vocabulary from, so a definition validates only when this
+renderer can draw every node in it.
+
+### Register, load and host
+
+With NamusKitApp, add an ``AppHostModule``. It registers the renderer's components and the adapters you give it, then
+loads and validates the project when the app starts, against everything every module registered:
+
+```swift
+var adapters = ComponentAdapters()
+try adapters.add(ComponentAdapter(videoTileSchema) { node in
+    VideoTile(title: node.properties.text("title") ?? "") { node.perform("tap") }
+})
+
+let renderer = AppHostModule(configuration: RendererConfiguration(
+    adapters: adapters,
+    capabilities: CapabilityPolicy(allowing: ["message.send"]),
+    data: messageSources,
+    keptState: preferences
+))
+```
+
+Then draw it with `AppHost(renderer.app)`. While the project loads the host shows progress; when it can't be loaded it
+says the app couldn't start and offers Try Again.
+
+Without NamusKitApp, register into a `Registry` yourself, load with `AppLoader`, and pass the result to
+``AppHost/init(app:configuration:)``:
+
+```swift
+var registry = Registry()
+adapters.register(into: &registry)
+let vocabulary = Vocabulary(registry: registry)
+let app = try await AppLoader(vocabulary: vocabulary).load(from: .main)
+// In a view:
+AppHost(app: app, configuration: configuration)
+```
+
+### State
+
+Each piece of state lives in its own observed cell, so a view that reads `screen.quantity` draws again when the
+quantity changes and at no other time. Every write, from an action or a control's binding, is held to its declaration:
+its type, its range and its length. A write that doesn't fit is refused and logged, and the state keeps its value.
+App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app, and
+``AppHostModule`` adds a data wipe step that erases it.
+
+### Data
+
+Each screen's sources are asked for through the ``DataSourceLoader`` you give, with arguments computed in the
+screen's scope. A loader reports a stream of ``SourceState``s: loading, loaded, empty or failed. `DataPhase` nodes
+draw the slot for the phase, and `data.reload` and `data.loadMore` call the loader again.
+``InMemoryDataSources`` reports fixed states, for previews and tests.
+
+### Actions and capabilities
+
+Actions run in order. `state.set`, `state.reset`, navigation, alerts, theme choice and `run` stay inside the app.
+Anything that reaches outside it is a capability, and each is checked before it runs, in this order:
+
+1. The manifest declares it.
+2. A kit registered it, or it's one the renderer provides.
+3. The ``CapabilityPolicy`` in the configuration allows it.
+4. A person's own action started it, unless its kit allows any event and it has no effect a person must start.
+5. Its arguments fit its parameters, and a sensitive value goes only to a parameter that takes one.
+6. It isn't already running, when it runs one call at a time.
+
+The first check that fails refuses it, with a ``Refusal``. An action's `catch` runs with `error.kind`; when it has
+none, the screen says the action isn't available or didn't work. A node's event runs one list at a time, so a second
+tap while the first list still runs is dropped.
+
+`link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (NamusKitApp's `AppModel` is
+one), or, once the person confirms, outside it through SwiftUI's `openURL`.
+
+### Words and themes
+
+Words come from the String Catalog table the manifest names, through the ``StringTable`` you give;
+``BundleStringTable`` reads the app's bundle. Formats are held to a safe set of specifiers, and each argument is
+formatted for the person's locale. Themes are NamusKitUI's families in the brand's colours; a brand whose colours
+don't read falls back to its family's own.
+
+### Fallbacks
+
+A node the renderer can't draw, because no adapter draws its type or a required property has no value, shows the
+node's `fallback`, or a neutral placeholder that keeps the layout and tells VoiceOver something is missing. The
+remote gate's verdicts are honoured as the validator left them: a node a remote setting gates holds no action that
+reaches outside the app, so the renderer only evaluates its condition.
+
+### What it writes to the log
+
+The renderer writes through the `Log` in its configuration, under "renderer" and its parts:
+
+- "renderer.screens": each screen shown and hidden, at notice;
+- "renderer.navigation": each move between screens, at notice, and moves refused, at warning;
+- "renderer.actions": each list run, at info; each capability refused, at warning; each failure, at error;
+- "renderer.nodes": each fallback drawn and each row dropped, by node path, at warning;
+- "renderer.state": each write, at debug, and each write refused, at warning;
+- "renderer.data": each source's phase, at debug, and each failure;
+- "renderer.host": loading the app.
+
+It never writes a value, a word or an argument: identifiers, counts, kinds and paths only.
