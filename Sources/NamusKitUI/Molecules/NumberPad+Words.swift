@@ -94,12 +94,15 @@ extension NumberPadLook {
         )
     }
 
-    /// "Try again now": the countdown's words once the lockout has ended.
+    /// "Try again now": announced as the lockout ends and the keys come back.
     static var tryAgainNowWords: LocalizedStringResource {
         LocalizedStringResource(
             "Try again now",
             bundle: #bundle,
-            comment: "Shown in place of the countdown on a passcode pad once its lockout has ended."
+            comment: """
+                Announced by VoiceOver when a passcode pad's lockout after too many wrong passcodes ends: people may \
+                enter a passcode again.
+                """
         )
     }
 }
