@@ -33,4 +33,19 @@ struct RouteLinkOpenerTests {
         #expect(await opener.open(try #require(URL(string: "https://shop.example.com/nowhere"))) == false)
         #expect(opened.sources == [.app])
     }
+
+    /// A model that hasn't started defers a link, so only a model that has gone makes the opener refuse one.
+    @Test func itKeepsNoHoldOnTheModelAndOpensNothingOnceTheModelHasGone() async throws {
+        let help = try #require(URL(string: "https://shop.example.com/help"))
+        weak var gone: AppModel?
+        let opener: RouteLinkOpener
+        do {
+            let model = model(recording: Opened())
+            #expect(await RouteLinkOpener(model).open(help))
+            gone = model
+            opener = RouteLinkOpener(model)
+        }
+        #expect(gone == nil)
+        #expect(await opener.open(help) == false)
+    }
 }
