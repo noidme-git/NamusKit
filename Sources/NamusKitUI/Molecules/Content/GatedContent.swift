@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -97,6 +96,7 @@ public struct GatedContent<Content: View>: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The content, hidden or shown, and its way forward.
@@ -131,7 +131,7 @@ public struct GatedContent<Content: View>: View {
         .viewAccessibility(GatedContentLook.accessibility)
         .logsShowing(GatedContentSummary(state: state, reason: reason), as: GatedContentEvents.self)
         .onChange(of: state) { _, state in
-            GatedContentLook.stateChanged(to: state, locale: locale)
+            GatedContentLook.stateChanged(to: state, locale: locale, announcer: announcer)
         }
     }
 }
@@ -243,16 +243,13 @@ enum GatedContentLook {
         action()
     }
 
-    /// The state changed to `state` while the content showed: announced in `locale`. The log has it from the change of
-    /// what the content shows.
-    static func stateChanged(
-        to state: GateState,
-        locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
-    ) {
+    /// The state changed to `state` while the content showed: announced in `locale` through `announcer`. The log has
+    /// it from the change of what the content shows.
+    @MainActor
+    static func stateChanged(to state: GateState, locale: Locale, announcer: Announcer) {
         var words = announcement(for: state)
         words.locale = locale
-        announce(String(localized: words))
+        announcer.announce(String(localized: words))
     }
 }
 

@@ -52,7 +52,7 @@ struct CooldownButtonTests {
                 spokenTitle: title,
                 events: events,
                 locale: Self.english,
-                announce: heard.announce
+                announcer: Announcer { heard.announce($0) }
             )
         }
         change(.cooling, .cooling, title: "Resend code")

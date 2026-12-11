@@ -40,8 +40,7 @@ extension ScriptRenderingMoleculeTests {
     }
 
     @Test(
-        "A phone field's code goes above its number at accessibility sizes and beside it otherwise, so the number keeps "
-            + "the field's width",
+        "A phone field's code goes above its number at accessibility sizes, beside it otherwise",
         arguments: ScriptRenderingTests.textSizes
     )
     func phoneFieldStacks(textSize: DynamicTypeSize) throws {
