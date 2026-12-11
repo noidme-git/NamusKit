@@ -10,8 +10,9 @@ extension View {
     /// A control passes its focus as the system's `isFocused` gives it, read where the control's style draws it. The
     /// system's focus effect is turned off only while that focus is `true`, so the ring takes its place: should a
     /// platform not pass the focus to the style, the ring never draws and the system's effect stays, and a keyboard
-    /// user still sees where focus is. Off screen, where the tests draw, nothing takes keyboard focus, so the tests
-    /// prove the ring's drawing and this rule, not the system passing focus to a style.
+    /// user still sees where focus is. Off screen, where the tests draw, nothing takes keyboard focus: a preview or a
+    /// test forces it on for every enabled control below (``ForcedAccessibility/keyboardFocus``), and the ring draws as
+    /// it does with the system's focus.
     func focusRing(isFocused: Bool, in shape: some InsettableShape) -> some View {
         modifier(FocusRingModifier(isFocused: isFocused, shape: shape))
     }
@@ -25,16 +26,19 @@ private struct FocusRingModifier<Outline: InsettableShape>: ViewModifier {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.forcedAccessibility) private var forced
+    @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
-        content
+        let showsRing = FocusRingLook.isShown(isFocused: isFocused, forced: forced, isEnabled: isEnabled)
+        return content
             .overlay {
                 shape.strokeBorder(
-                    isFocused ? FocusRingLook.color(in: theme.palette, borders: theme.borders) : .clear,
+                    showsRing ? FocusRingLook.color(in: theme.palette, borders: theme.borders) : .clear,
                     lineWidth: FocusRingLook.width(theme.borders).points(displayScale: displayScale)
                 )
             }
-            .focusEffectDisabled(FocusRingLook.replacesSystemEffect(isFocused: isFocused))
+            .focusEffectDisabled(FocusRingLook.replacesSystemEffect(isFocused: showsRing))
     }
 }
 
@@ -44,6 +48,12 @@ enum FocusRingLook {
     /// The ring's colour: the text colour of the theme's focus tone, as a focused field's edge is.
     static func color<Value>(in palette: Palette<Value>, borders: Theme.Borders) -> Value {
         palette[borders.focusTone].text
+    }
+
+    /// Whether the ring shows: while the control has the system's focus, or while a preview or a test forces keyboard
+    /// focus on and the control could take it, being enabled.
+    static func isShown(isFocused: Bool, forced: ForcedAccessibility, isEnabled: Bool) -> Bool {
+        isFocused || isEnabled && forced.contains(.keyboardFocus)
     }
 
     /// Whether the theme's ring replaces the system's focus effect: only while the control knows it's focused and

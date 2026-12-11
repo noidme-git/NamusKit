@@ -108,7 +108,7 @@ public struct PriceLabel: View {
             .opacity(isAvailable ? 1 : theme.opacities.disabled)
             if !isAvailable {
                 // Written at full strength, so it reads; VoiceOver hears it once, as the label's value.
-                Text(UnavailableWords.resource)
+                Text(KitWords.unavailable)
                     .textRole(metrics.captionRole)
                     .fixedSize(horizontal: false, vertical: true)
                     .viewAccessibility(.hidden)
@@ -133,7 +133,7 @@ public struct PriceLabel: View {
     /// What VoiceOver hears of a price label: one element, its parts in order (the price, the original price, the
     /// discount and the caption), with "Unavailable" as its value when it can't be bought.
     static func accessibility(isAvailable: Bool) -> ViewAccessibility {
-        ViewAccessibility(element: .combined, value: isAvailable ? nil : .kit(UnavailableWords.resource))
+        ViewAccessibility(element: .combined, value: isAvailable ? nil : .kit(KitWords.unavailable))
     }
 }
 

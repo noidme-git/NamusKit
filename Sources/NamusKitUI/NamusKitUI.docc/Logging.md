@@ -71,6 +71,16 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.code-field` | ``CodeField`` | `filled` at debug, with how many characters of how many; `pasted`; `completed`; `invalid` at warning; never the code |
 | `ui.copyable-text` | ``CopyableText`` | `copied`; never the string |
 | `ui.address-card` | ``AddressCard`` | `selected`, with the redacted identifier, `editTapped` and `deleteTapped`; never the address |
+| `ui.inline-notice` | ``InlineNotice`` | `actionTapped` when a person taps its action; never its words |
+| `ui.typing-indicator` | ``TypingIndicator`` | `shown`, `hidden` and `announced` at debug; never who is typing |
+| `ui.reaction-strip` | ``ReactionStrip`` | `tapped`, with the reaction's place and whether it's the person's own; `overflowTapped`; never the emoji or the counts |
+| `ui.reaction-picker` | ``ReactionPicker`` | `chosen`, with the choice's place, `removed` and `moreTapped`; never the emoji |
+| `ui.voice-clip-player` | ``VoiceClipPlayer`` | `playTapped`, `pauseTapped` and `retryTapped`, with how (`tap` or `accessibility`); `seeked`, with a band of where it went; `rateChanged`, as a percentage; `stateChanged` at debug; `loadFailed` at warning; never the clip or its length |
+| `ui.transfer-overlay` | ``TransferOverlay`` | `downloadTapped`, `sendTapped`, `cancelTapped` and `retryTapped`; `stateChanged` at debug, a moving transfer once for each quarter; never the file or its size |
+| `ui.send-button` | ``SendButton`` | `sendTapped`, `saveTapped` and `scheduleRequested`; `recordStarted`, with how, `recordLocked`, `recordSent` and `recordCancelled`, with why (`slid`, `dismissed`, `tooShort` or `system`); `tooShort` and `touchCancelled`, a recording whose touch the system took, at warning; `pressAbandoned`, a press that slid off or was taken, at debug; never what's sent |
+| `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
+| `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
+| `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
 ``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, the button styles

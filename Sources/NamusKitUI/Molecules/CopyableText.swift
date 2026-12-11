@@ -163,7 +163,7 @@ enum CopyableTextLook {
 
     /// "Copy": the copy button's name, the kit's one word for copying.
     static var copyName: Text {
-        Text(ActionWords.copy)
+        Text(KitWords.copy)
     }
 
     /// "Copied": what VoiceOver announces once the string is on the pasteboard.
