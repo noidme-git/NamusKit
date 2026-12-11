@@ -129,7 +129,7 @@ extension LogCoverageTests {
     /// Draws a ``SectionHeader`` and taps its action through the seam its button calls, and returns what it writes.
     static func driveSectionHeader(_ log: Log) -> [Written] {
         // Drawing it writes nothing; a tap goes through the seam its action calls.
-        _ = Stage(SectionHeader(appText, count: 3, actionTitle: Text(verbatim: appText)) {}.log(log))
+        _ = Stage(SectionHeader(appText, count: 3, actionTitle: appText) {}.log(log))
         SectionHeader.perform({}, events: SectionHeaderEvents(log: log))
         return [Written(.info, "actionTapped")]
     }
