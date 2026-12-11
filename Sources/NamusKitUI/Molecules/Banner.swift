@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -152,7 +151,7 @@ public struct Banner<Actions: View>: View {
     /// Creates a banner whose title VoiceOver can speak as `spokenTitle`, or, with none, only read where it's drawn.
     private init(
         _ title: Text,
-        spokenTitle: BannerSpokenTitle?,
+        spokenTitle: SpokenTitle?,
         message: Text?,
         systemImage: String?,
         tone: Tone,
@@ -169,11 +168,12 @@ public struct Banner<Actions: View>: View {
         _presentation = State(initialValue: BannerPresentation(startsHidden: isPresented?.wrappedValue == false))
     }
 
-    private let spokenTitle: BannerSpokenTitle?
+    private let spokenTitle: SpokenTitle?
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.bannerAnnouncement) private var announcement
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @State private var presentation: BannerPresentation
     @AccessibilityFocusState private var isReadingWords: Bool
@@ -241,7 +241,7 @@ public struct Banner<Actions: View>: View {
         switch BannerPresentation.cue(spokenTitle: spokenTitle?.resolved(in: locale)) {
         case .speak(let words):
             events.announced(spoken: true)
-            AccessibilityNotification.Announcement(words).post()
+            announcer.announce(words)
         case .moveFocus:
             events.announced(spoken: false)
             isReadingWords = true

@@ -20,4 +20,10 @@ enum PercentReading {
     static func spokenValue(_ value: Double) -> ViewAccessibility.Words {
         .formatted(spokenFraction(value), format: .percent.precision(.fractionLength(0)))
     }
+
+    /// How VoiceOver reads `value`, as a `Text` to read among other words: a whole percentage, rounded down, written in
+    /// the locale of the view that shows it.
+    static func spokenText(_ value: Double) -> Text {
+        Text(spokenFraction(value), format: .percent.precision(.fractionLength(0)))
+    }
 }

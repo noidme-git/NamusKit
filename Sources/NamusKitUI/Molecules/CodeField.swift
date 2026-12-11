@@ -1,0 +1,288 @@
+import NamusKitCore
+import SwiftUI
+
+/// A field for a one-time or verification code: a box for each character, filled as people type, paste or let the
+/// keyboard fill in a code it received.
+///
+/// Each box is drawn as the kit's fields are, on the theme's ``SurfaceRole/field`` surface: the box the next character
+/// goes in has the accent's edge and a caret while the field is focused, and every box takes danger's edge while the
+/// code is invalid, with an exclamation mark where Differentiate Without Color is on. The boxes are as wide as the
+/// widest character the code can hold, in Latin and in the digits of Devanagari, Tamil and Telugu, so they line up
+/// whatever they hold, and they grow with Dynamic Type. The field keeps only the characters the code is made of, up to
+/// its length, so a pasted "123 456" or a code with a dash fills it as "123456". On iOS the keyboard offers a code that
+/// came by message, and shows digits only for a code of digits. The space between the boxes comes from
+/// ``CodeFieldTokens``.
+///
+/// ```swift
+/// CodeField(code: $code, length: 6, isInvalid: wasRejected)
+///     .onChange(of: code) { _, code in
+///         if code.count == 6 { verify(code) }
+///     }
+/// ```
+///
+/// VoiceOver reads it as one text field, by its label, "Code" unless the app gives another, with how much is typed as
+/// its value, such as "4 of 6", never the characters; Voice Control answers to its label. When the code turns invalid,
+/// VoiceOver announces "Code not accepted"; say why in words near the field.
+///
+/// It writes to the log under "ui.code-field": at debug how many characters are typed, of how many, as they change; at
+/// info when a person pastes, or the keyboard fills in, several at once, and when the code is complete; and at warning
+/// when the app marks it invalid. Never the code.
+///
+/// Don't use it for a password or a PIN people choose: that's a secure field. Don't check the code inside it: the app
+/// checks it and sets `isInvalid`.
+///
+/// - Made of: a box for each character, the kit's code character box, over a `TextField` that takes the typing.
+/// - Used by: an app's sign-in, phone and email verification, and pairing screens.
+public struct CodeField: View {
+    /// The characters a code is made of.
+    public enum Characters: Sendable, Hashable, CaseIterable {
+        /// Digits only, as most verification codes are.
+        case digits
+        /// Letters and digits, kept in upper case.
+        case alphanumeric
+    }
+
+    private let code: Binding<String>
+    private let length: Int
+    private let characters: Characters
+    private let isInvalid: Bool
+    private let label: Text?
+
+    /// Creates a code field.
+    ///
+    /// - Parameters:
+    ///   - code: The code typed so far.
+    ///   - length: How many characters the code has; at least one. Six by default.
+    ///   - characters: The characters the code is made of; digits by default.
+    ///   - isInvalid: Whether the app rejected the code; false by default.
+    ///   - label: What VoiceOver and Voice Control call the field; "Code" by default.
+    public init(
+        code: Binding<String>,
+        length: Int = 6,
+        characters: Characters = .digits,
+        isInvalid: Bool = false,
+        label: Text? = nil
+    ) {
+        self.code = code
+        self.length = max(length, 1)
+        self.characters = characters
+        self.isInvalid = isInvalid
+        self.label = label
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
+    @EnvironmentLog private var log
+    @FocusState private var isFocused: Bool
+
+    /// The code field.
+    public var body: some View {
+        let tokens = theme.components.codeField
+        let typed = Array(code.wrappedValue)
+        let next = CodeFieldLook.nextIndex(typedCount: typed.count, length: length)
+        HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)) {
+            ForEach(0..<length, id: \.self) { index in
+                CodeCharacterBox(
+                    character: index < typed.count ? typed[index] : nil,
+                    alphabet: CodeFieldLook.alphabet(characters),
+                    isFocused: isFocused && index == next,
+                    isInvalid: isInvalid
+                )
+            }
+        }
+        .allowsHitTesting(false)
+        .background {
+            input
+        }
+        .onChange(of: code.wrappedValue) { previous, current in
+            let events = CodeFieldEvents(log: log)
+            for change in CodeFieldLook.changes(from: previous, to: current, length: length) {
+                events.write(change, length: length)
+            }
+        }
+        .onChange(of: isInvalid) { _, isInvalid in
+            guard isInvalid else { return }
+            CodeFieldEvents(log: log).invalid()
+            announcer.announce(SpokenTitle.resource(CodeFieldLook.notAcceptedWords).resolved(in: locale))
+        }
+    }
+
+    /// The text field under the boxes that takes the typing: as large as the boxes, so a tap anywhere on them focuses
+    /// it, its own characters and caret clear, since the boxes show them.
+    private var input: some View {
+        TextField(text: filtered) {
+            label ?? Text(CodeFieldLook.codeWords)
+        }
+        .textFieldStyle(.plain)
+        .focused($isFocused)
+        .foregroundStyle(.clear)
+        .tint(.clear)
+        .autocorrectionDisabled()
+        .codeEntry(characters)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .viewAccessibility(CodeFieldLook.accessibility(
+            label: label,
+            typedCount: code.wrappedValue.count,
+            length: length
+        ))
+    }
+
+    /// The code, keeping only the characters it's made of, up to its length, as they're typed or pasted.
+    private var filtered: Binding<String> {
+        let code = code
+        let length = length
+        let characters = characters
+        return Binding(
+            get: { code.wrappedValue },
+            set: { code.wrappedValue = CodeFieldLook.accepted($0, length: length, characters: characters) }
+        )
+    }
+}
+
+extension View {
+    /// Asks the keyboard for a one-time code made of `characters`: digits only for a code of digits, and the code that
+    /// came by message, where the platform offers one.
+    @ViewBuilder
+    fileprivate func codeEntry(_ characters: CodeField.Characters) -> some View {
+        #if os(iOS)
+        textContentType(.oneTimeCode)
+            .keyboardType(characters == .digits ? .numberPad : .asciiCapable)
+            .textInputAutocapitalization(.characters)
+        #else
+        self
+        #endif
+    }
+}
+
+/// What a code field keeps of what's typed, what VoiceOver hears of it, and what it writes as it changes.
+enum CodeFieldLook {
+    /// The alphabet of the boxes for a code of `characters`.
+    static func alphabet(_ characters: CodeField.Characters) -> CodeAlphabet {
+        switch characters {
+        case .digits: .digits
+        case .alphanumeric: .alphanumeric
+        }
+    }
+
+    /// What the field keeps of `text`: only the characters a code of `characters` is made of, letters in upper case,
+    /// up to `length`.
+    static func accepted(_ text: String, length: Int, characters: CodeField.Characters) -> String {
+        let kept = text.compactMap { character -> Character? in
+            switch characters {
+            case .digits:
+                character.isNumber && character.isWholeNumber ? character : nil
+            case .alphanumeric:
+                character.isLetter || character.isNumber ? Character(character.uppercased()) : nil
+            }
+        }
+        return String(kept.prefix(max(length, 0)))
+    }
+
+    /// The box the next character goes in, with `typedCount` typed of `length`: the last box once the code is full.
+    static func nextIndex(typedCount: Int, length: Int) -> Int {
+        min(max(typedCount, 0), max(length - 1, 0))
+    }
+
+    /// What changed as the code went from `previous` to `current`, of `length` characters, in the order the log writes
+    /// it: how many are typed; several added at once, by a paste or the keyboard's suggestion; and the code completed.
+    static func changes(from previous: String, to current: String, length: Int) -> [Change] {
+        guard previous != current else { return [] }
+        var changes: [Change] = [.filled(current.count)]
+        if current.count - previous.count > 1 {
+            changes.append(.pasted)
+        }
+        if current.count >= length, previous.count < length {
+            changes.append(.completed)
+        }
+        return changes
+    }
+
+    /// A change to a code field, as its log writes it.
+    enum Change: Equatable {
+        /// This many characters are typed.
+        case filled(Int)
+        /// Several characters arrived at once: a paste, or the keyboard filling in a code.
+        case pasted
+        /// Every character is typed.
+        case completed
+    }
+
+    /// What VoiceOver hears of the field: a text field named by `label`, or "Code", with how much is typed of how many
+    /// as its value, never the characters; Voice Control answers to its name.
+    static func accessibility(label: Text?, typedCount: Int, length: Int) -> ViewAccessibility {
+        let name: ViewAccessibility.Words = label.map(ViewAccessibility.Words.given) ?? .kit(codeWords)
+        return ViewAccessibility(
+            label: .words(name),
+            value: .kit(progressWords(typedCount, of: length)),
+            inputLabels: [name]
+        )
+    }
+
+    /// "Code": a code field's name, unless the app gives another.
+    static var codeWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Code",
+            bundle: #bundle,
+            comment: "The spoken name of a field for a one-time or verification code, with a box for each character."
+        )
+    }
+
+    /// "4 of 6": how many characters of a code are typed, of how many.
+    static func progressWords(_ typedCount: Int, of length: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(typedCount) of \(length)",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's value for a code field: how many characters are typed, then how many the code has, such \
+                as 4 of 6.
+                """
+        )
+    }
+
+    /// "Code not accepted": what VoiceOver announces when the app marks the code invalid.
+    static var notAcceptedWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "Code not accepted",
+            bundle: #bundle,
+            comment: "What VoiceOver announces when the app rejects the one-time or verification code typed in a field."
+        )
+    }
+}
+
+/// What a code field writes to the log, under "ui.code-field": how many characters are typed, a paste, the code
+/// completed, and the app marking it invalid. Never the code.
+struct CodeFieldEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.code-field"
+
+    /// Events written to `log`, under the code field's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// Writes `change` to a field of `length` characters.
+    func write(_ change: CodeFieldLook.Change, length: Int) {
+        switch change {
+        case .filled(let count): log.debug("filled count=\(count) length=\(length)")
+        case .pasted: log.info("pasted")
+        case .completed: log.info("completed")
+        }
+    }
+
+    /// The app marked the code invalid.
+    func invalid() {
+        log.warning("invalid")
+    }
+}
+
+#Preview("Code field") {
+    ThemesPreview {
+        CodeField(code: .constant(""))
+        CodeField(code: .constant("4821"))
+        CodeField(code: .constant("482193"), isInvalid: true)
+        CodeField(code: .constant("A7"), length: 4, characters: .alphanumeric)
+    }
+}
