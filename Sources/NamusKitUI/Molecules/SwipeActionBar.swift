@@ -198,7 +198,7 @@ enum SwipeActionBarLook {
     /// growing with the text.
     static func buttonAccessibility(count: Int?) -> ViewAccessibility {
         var accessibility = count.map { count in
-            ViewAccessibility(element: .combined, value: .kit(leftWords(max(count, 0))))
+            ViewAccessibility(element: .combined, value: .kit(KitWords.left(count)))
         } ?? ViewAccessibility()
         accessibility.showsLargeContentViewer = true
         return accessibility
@@ -212,19 +212,6 @@ enum SwipeActionBarLook {
         case .undo, .custom: .selection
         case .pass, .like, .highlight, .boost: .impact
         }
-    }
-
-    /// "3 left": how many of a button's actions are left, in the form the language gives that number.
-    static func leftWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) left",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can \
-                use a limited number of times: how many uses are left, such as 3 left. The one form is for a single \
-                use.
-                """
-        )
     }
 
     /// The kind's name, as the log writes it: "pass", "undo", "highlight", "like", "boost" or "custom".

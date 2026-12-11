@@ -7,15 +7,12 @@ import Testing
 /// background, and nothing is drawn outside the view. See ``ScriptRenderingTests`` for the atoms.
 @MainActor
 struct ScriptRenderingMoleculeTests {
-    /// A narrow phone's width less its margins, in points.
-    static let narrowWidth: CGFloat = 288
-
     @Test(
         "A row's title, beside an avatar and a badge, shows whole and draws over neither",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func listRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ListRow(title) {
                 Avatar(sample.name)
             } trailing: {
@@ -29,7 +26,7 @@ struct ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func banner(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             Banner(title, systemImage: "wifi.slash", tone: .warning, isPresented: .constant(true))
         }
     }
@@ -45,7 +42,7 @@ struct ScriptRenderingMoleculeTests {
             Badge(count: 1_000)
         }
         func drawn(_ locale: Locale) throws -> ScriptDrawing.Drawn {
-            try ScriptDrawing.draw(row, textSize: textSize, locale: locale, width: Self.narrowWidth)
+            try ScriptDrawing.draw(row, textSize: textSize, locale: locale, width: MoleculeScripts.narrowWidth)
         }
         let native = try drawn(sample.nativeDigits)
         #expect(native.pixels.isVisible(inside: native.frame))

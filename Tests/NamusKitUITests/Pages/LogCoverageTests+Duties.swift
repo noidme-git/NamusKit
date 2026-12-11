@@ -55,6 +55,7 @@ extension LogCoverageTests {
         case priceLabel, ratingIndicator
         case featureRow
         case avatarPresence, avatarRing
+        case avatarStack, receiptRow
         case timestampLine, callHeader
 
         /// Why it writes nothing.
@@ -152,8 +153,10 @@ extension LogCoverageTests {
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
             case .featureRow:
                 "FeatureRow only shows the feature it's given; nothing in it can be tapped or changes by itself."
-            case .avatarPresence, .avatarRing:
+            case .avatarPresence, .avatarRing, .avatarStack:
                 peopleReason
+            case .receiptRow:
+                "ReceiptRow only shows the status or member and the date it's given; the app writes the receipts."
             case .timestampLine:
                 "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
                     + "them, and a message's details are never logged."

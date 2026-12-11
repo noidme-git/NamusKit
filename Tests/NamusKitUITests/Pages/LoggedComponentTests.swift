@@ -91,6 +91,18 @@ enum LoggedComponent: String, CaseIterable {
     case copyableText
     /// ``AddressCard``: chosen, and asked to edit or delete.
     case addressCard
+    /// ``CouponField``: Apply and Remove tapped, a check starting, a code applied or refused, a check that threw.
+    case couponField
+    /// ``NumberPad``: how many digits are entered, a delete, the biometrics key, the code completed or refused.
+    case numberPad
+    /// ``PollOptionRow``: a tap, and each change of the person's choice.
+    case pollOptionRow
+    /// ``SuggestionChips``: how many show, and the one chosen.
+    case suggestionChips
+    /// ``HoldToConfirmButton``: a hold begun or let go early, and the action confirmed.
+    case holdToConfirmButton
+    /// ``QuotaMeter``: the band of the allowance it shows, and none left.
+    case quotaMeter
     /// ``InlineNotice``: a tap on its action.
     case inlineNotice
     /// ``TypingIndicator``: shown, announced and hidden.
@@ -156,6 +168,12 @@ enum LoggedComponent: String, CaseIterable {
         case .codeField: CodeFieldEvents.category
         case .copyableText: CopyableTextEvents.category
         case .addressCard: AddressCardEvents.category
+        case .couponField: CouponFieldEvents.category
+        case .numberPad: NumberPadEvents.category
+        case .pollOptionRow: PollOptionRowEvents.category
+        case .suggestionChips: SuggestionChipsEvents.category
+        case .holdToConfirmButton: HoldToConfirmButtonEvents.category
+        case .quotaMeter: QuotaMeterEvents.category
         case .inlineNotice: InlineNoticeEvents.category
         case .typingIndicator: TypingIndicatorEvents.category
         case .reactionStrip: ReactionStripEvents.category

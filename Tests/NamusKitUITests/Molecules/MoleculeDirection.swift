@@ -20,6 +20,28 @@ enum MoleculeDirection {
         Text(verbatim: "■■■").foregroundStyle(Color(colour))
     }
 
+    /// A photo all in `colour`, where a molecule shows the app's image, such as a face.
+    static func probeImage(_ colour: SRGBColor) throws -> Image {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 4,
+            height: 4,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(
+            srgbRed: CGFloat(colour.red) / 255,
+            green: CGFloat(colour.green) / 255,
+            blue: CGFloat(colour.blue) / 255,
+            alpha: 1
+        ))
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        return Image(decorative: try #require(context.makeImage()), scale: 1)
+    }
+
     /// Both directions, left to right first.
     nonisolated static let directions: [LayoutDirection] = [.leftToRight, .rightToLeft]
 
@@ -107,8 +129,8 @@ enum MoleculeDirection {
 /// How the molecule tests check a molecule holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
 @MainActor
 enum MoleculeScripts {
-    /// A narrow phone's width less its margins, in points.
-    static let narrowWidth = ScriptRenderingMoleculeTests.narrowWidth
+    /// A narrow phone's width less its margins, in points: the atoms' fixture, ``ScriptRenderingTests/narrowWidth``.
+    static let narrowWidth = ScriptRenderingTests.narrowWidth
 
     /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `title` shows whole in the
     /// view `make` builds around it, on a narrow phone at `textSize`.

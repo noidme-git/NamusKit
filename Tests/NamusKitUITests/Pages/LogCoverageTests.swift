@@ -90,66 +90,6 @@ struct LogCoverageTests {
         }
     }
 
-    // swiftlint:disable cyclomatic_complexity
-    /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
-    /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
-    static func drive(_ component: LoggedComponent, into log: Log) -> [Written] {
-        switch component {
-        case .theme: driveTheme(log)
-        case .chip: driveChip(log)
-        case .iconButton: driveIconButton(log)
-        case .field: driveField(log)
-        case .banner: driveBanner(log)
-        case .emptyState: driveEmptyState(log)
-        case .gallery: driveGallery(log)
-        case .countdown: driveCountdown(log)
-        case .verificationBadge: driveVerificationBadge(log)
-        case .concealed: driveConcealed(log)
-        case .symbolToggle: driveSymbolToggle(log)
-        case .qrCode: driveQRCode(log)
-        case .selectionMarkToggle: driveSelectionMarkToggle(log)
-        case .ratingPicker: driveRatingPicker(log)
-        case .pageIndicator: drivePageIndicator(log)
-        case .stepProgress: driveStepProgress(log)
-        case .statusTimeline: driveStatusTimeline(log)
-        case .sectionHeader: driveSectionHeader(log)
-        case .expandableText: driveExpandableText(log)
-        case .quantityStepper: driveQuantityStepper(log)
-        case .rangeSlider: driveRangeSlider(log)
-        case .chipGroup: driveChipGroup(log)
-        case .filterToken: driveFilterToken(log)
-        case .sortMenu: driveSortMenu(log)
-        case .loadedImage: driveLoadedImage(log)
-        case .actionBar: driveActionBar(log)
-        case .phoneField: drivePhoneField(log)
-        case .formField: driveFormField(log)
-        case .cooldownButton: driveCooldownButton(log)
-        case .footnote: driveFootnote(log)
-        case .gatedContent: driveGatedContent(log)
-        case .sponsoredMark: driveSponsoredMark(log)
-        case .linkConfirmation: driveLinkConfirmation(log)
-        case .histogramRow: driveHistogramRow(log)
-        case .swipeActionBar: driveSwipeActionBar(log)
-        case .searchField: driveSearchField(log)
-        case .searchSuggestionRow: driveSearchSuggestionRow(log)
-        case .toast: driveToast(log)
-        case .codeField: driveCodeField(log)
-        case .copyableText: driveCopyableText(log)
-        case .addressCard: driveAddressCard(log)
-        case .inlineNotice: driveInlineNotice(log)
-        case .typingIndicator: driveTypingIndicator(log)
-        case .reactionStrip: driveReactionStrip(log)
-        case .reactionPicker: driveReactionPicker(log)
-        case .voiceClipPlayer: driveVoiceClipPlayer(log)
-        case .transferOverlay: driveTransferOverlay(log)
-        case .sendButton: driveSendButton(log)
-        case .jumpButton: driveJumpButton(log)
-        case .actionTile: driveActionTile(log)
-        case .callRow: driveCallRow(log)
-        }
-    }
-    // swiftlint:enable cyclomatic_complexity
-
     private static func driveTheme(_ log: Log) -> [Written] {
         func themed(_ theme: Theme) -> some View {
             Text(verbatim: appText).theme(theme).log(log)
@@ -295,6 +235,76 @@ struct LogCoverageTests {
             Written(.notice, "disappeared")
         ]
     }
+}
+
+// The switch over every component, apart from the suite so the suite's own body stays short.
+extension LogCoverageTests {
+    // One case a component, so it grows with the kit.
+    // swiftlint:disable cyclomatic_complexity function_body_length
+    /// Draws `component` under `log` and changes it, or runs its actions, as an app and a person would, from views
+    /// given ``appText`` wherever they take text, and returns the entries it must write, in order.
+    static func drive(_ component: LoggedComponent, into log: Log) -> [Written] {
+        switch component {
+        case .theme: driveTheme(log)
+        case .chip: driveChip(log)
+        case .iconButton: driveIconButton(log)
+        case .field: driveField(log)
+        case .banner: driveBanner(log)
+        case .emptyState: driveEmptyState(log)
+        case .gallery: driveGallery(log)
+        case .countdown: driveCountdown(log)
+        case .verificationBadge: driveVerificationBadge(log)
+        case .concealed: driveConcealed(log)
+        case .symbolToggle: driveSymbolToggle(log)
+        case .qrCode: driveQRCode(log)
+        case .selectionMarkToggle: driveSelectionMarkToggle(log)
+        case .ratingPicker: driveRatingPicker(log)
+        case .pageIndicator: drivePageIndicator(log)
+        case .stepProgress: driveStepProgress(log)
+        case .statusTimeline: driveStatusTimeline(log)
+        case .sectionHeader: driveSectionHeader(log)
+        case .expandableText: driveExpandableText(log)
+        case .quantityStepper: driveQuantityStepper(log)
+        case .rangeSlider: driveRangeSlider(log)
+        case .chipGroup: driveChipGroup(log)
+        case .filterToken: driveFilterToken(log)
+        case .sortMenu: driveSortMenu(log)
+        case .loadedImage: driveLoadedImage(log)
+        case .actionBar: driveActionBar(log)
+        case .phoneField: drivePhoneField(log)
+        case .formField: driveFormField(log)
+        case .cooldownButton: driveCooldownButton(log)
+        case .footnote: driveFootnote(log)
+        case .gatedContent: driveGatedContent(log)
+        case .sponsoredMark: driveSponsoredMark(log)
+        case .linkConfirmation: driveLinkConfirmation(log)
+        case .histogramRow: driveHistogramRow(log)
+        case .swipeActionBar: driveSwipeActionBar(log)
+        case .searchField: driveSearchField(log)
+        case .searchSuggestionRow: driveSearchSuggestionRow(log)
+        case .toast: driveToast(log)
+        case .codeField: driveCodeField(log)
+        case .copyableText: driveCopyableText(log)
+        case .addressCard: driveAddressCard(log)
+        case .couponField: driveCouponField(log)
+        case .numberPad: driveNumberPad(log)
+        case .pollOptionRow: drivePollOptionRow(log)
+        case .suggestionChips: driveSuggestionChips(log)
+        case .holdToConfirmButton: driveHoldToConfirmButton(log)
+        case .quotaMeter: driveQuotaMeter(log)
+        case .inlineNotice: driveInlineNotice(log)
+        case .typingIndicator: driveTypingIndicator(log)
+        case .reactionStrip: driveReactionStrip(log)
+        case .reactionPicker: driveReactionPicker(log)
+        case .voiceClipPlayer: driveVoiceClipPlayer(log)
+        case .transferOverlay: driveTransferOverlay(log)
+        case .sendButton: driveSendButton(log)
+        case .jumpButton: driveJumpButton(log)
+        case .actionTile: driveActionTile(log)
+        case .callRow: driveCallRow(log)
+        }
+    }
+    // swiftlint:enable cyclomatic_complexity function_body_length
 }
 
 /// Where the banner's log test keeps its `isPresented`, which its close button sets and the test sets again.

@@ -51,7 +51,14 @@ struct StringCatalogTests {
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
-        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
+        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
+        "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
+        "Suggestions", "Asks you to confirm", "Coupon code", "Apply", "Applied", "Code applied",
+        "Couldn't apply the code", "This code isn't valid", "This code has expired",
+        "This code doesn't apply to this order", "This code has already been used", "Passcode",
+        "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
+        "Passcode not accepted", "Too many attempts", "Try again in", "Try again now"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -67,6 +74,8 @@ struct StringCatalogTests {
         "status-timeline.name": "History", "tag-list.name": "Tags",
         // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
         "quantity-stepper.remove": "Remove",
+        // The coupon field's button that takes an applied code away.
+        "coupon-field.remove": "Remove",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
@@ -146,16 +155,34 @@ struct StringCatalogTests {
         key.components(separatedBy: "%lld").count - 1
     }
 
-    /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many.
+    /// The words with two numbers whose first is a count, part of the total the second is: a language's words may
+    /// agree with the count, as Telugu's verb does with "1 of 5 left".
+    static let countsOfTotals: Set<String> = ["%lld of %lld left", "%lld of %lld digits entered"]
+
+    /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many; so did Telugu's
+    /// "1 of 5 left", and "1 of 6 digits entered" in Hindi, Tamil and Telugu.
     ///
-    /// A word with two numbers, a position and a total such as "%lld of %lld", counts nothing a noun agrees with, and
-    /// the String Catalog compiler can't vary it by plural without saying which number to follow: it's one string.
+    /// A word with one number has a form for one and for others. A count with its total, ``countsOfTotals``, varies by
+    /// the plural of its first number, through a substitution, since the String Catalog compiler must be told which
+    /// number to follow. A position and a total, such as "%lld of %lld" or "Step %lld of %lld", count nothing a noun
+    /// agrees with: each is one string.
     @Test("Every word that holds a count has a form for one and a form for others, in every language")
-    func countsArePlural() {
+    func countsArePlural() throws {
         for (key, entry) in catalog.strings where Self.numberCount(in: key) == 1 {
             for (language, localization) in entry.localizations {
                 #expect(localization.stringUnit == nil, "\(key) in \(language) has a form for every count")
                 #expect(Set(localization.plural?.keys ?? [:].keys) == ["one", "other"], "\(key) in \(language)")
+            }
+        }
+        for key in Self.countsOfTotals {
+            let entry = try #require(catalog.strings[key], "\(key) is one of the kit's words")
+            for (language, localization) in entry.localizations {
+                let substitutions = localization.substitutions ?? [:]
+                #expect(substitutions.count == 1, "\(key) in \(language) varies one number")
+                let count = try #require(substitutions.values.first, "\(key) in \(language)")
+                #expect(count.argNum == 1, "\(key) in \(language) follows the count, its first number")
+                #expect(count.formatSpecifier == "lld", "\(key) in \(language)")
+                #expect(Set(count.variations.plural?.keys ?? [:].keys) == ["one", "other"], "\(key) in \(language)")
             }
         }
     }
@@ -186,33 +213,70 @@ struct StringCatalog: Decodable {
         var localizations: [String: Localization]
     }
 
-    /// One language's words: one string, or a form for each plural category.
+    /// One language's words: one string, a form for each plural category, or one string with one of its numbers
+    /// varied by that number's plural, through a substitution.
     struct Localization: Decodable {
         var stringUnit: StringUnit?
         var variations: Variations?
+        var substitutions: [String: Substitution]?
 
         /// The forms for each plural category, such as "one" and "other"; nil for one string.
         var plural: [String: Variation]? {
             variations?.plural
         }
 
-        /// Every form, by its plural category, or "" for one string.
+        /// Every form, by its plural category, or "" for one string. A string with a number varied by its plural has a
+        /// form for each of that number's categories, with the number's form written in.
         var forms: [String: StringUnit] {
             if let plural {
-                plural.mapValues(\.stringUnit)
-            } else {
-                stringUnit.map { ["": $0] } ?? [:]
+                return plural.mapValues(\.stringUnit)
             }
+            guard let stringUnit else { return [:] }
+            guard let substitutions, !substitutions.isEmpty else { return ["": stringUnit] }
+            let categories = Set(substitutions.values.flatMap { ($0.variations.plural ?? [:]).keys })
+            return Dictionary(uniqueKeysWithValues: categories.map { category in
+                (category, Self.written(stringUnit, substitutions: substitutions, category: category))
+            })
         }
 
-        /// The form whose English is the key: the one string, or the form for other counts.
+        /// The form whose English is the key: the one string, or the form for other counts, its numbers written in
+        /// order, as the key writes them.
         var sourceForm: StringUnit? {
-            stringUnit ?? plural?["other"]?.stringUnit
+            guard substitutions == nil else {
+                return forms["other"].map { other in
+                    StringUnit(state: other.state, value: other.value.replacing(/%[0-9]+\$/, with: "%"))
+                }
+            }
+            return stringUnit ?? plural?["other"]?.stringUnit
+        }
+
+        /// `unit` with each substitution it names written in, in its form for `category`, "%arg" as the number's own
+        /// numbered placeholder, as the compiler writes it: reviewed only where the string and each form are.
+        static func written(_ unit: StringUnit, substitutions: [String: Substitution], category: String) -> StringUnit {
+            var state = unit.state
+            let value = unit.value.replacing(/%(?:[0-9]+\$)?#@(?<name>[A-Za-z0-9_]+)@/) { match in
+                guard let substitution = substitutions[String(match.output.name)],
+                      let form = substitution.variations.plural?[category]?.stringUnit else {
+                    return String(match.output.0)
+                }
+                if form.state != "translated" {
+                    state = form.state
+                }
+                return form.value.replacing("%arg", with: "%\(substitution.argNum)$\(substitution.formatSpecifier)")
+            }
+            return StringUnit(state: state, value: value)
         }
     }
 
     struct Variations: Decodable {
         var plural: [String: Variation]?
+    }
+
+    /// One number of a string, varied by its plural: which of the string's numbers, its format, and its forms.
+    struct Substitution: Decodable {
+        var argNum: Int
+        var formatSpecifier: String
+        var variations: Variations
     }
 
     struct Variation: Decodable {

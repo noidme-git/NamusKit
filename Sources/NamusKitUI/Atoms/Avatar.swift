@@ -25,9 +25,11 @@ import SwiftUI
 /// Don't use it for something that isn't a person or a group, such as a product: that's a picture, not an avatar.
 ///
 /// - Made of: a circle in the person's colours, their initials or an ``Icon``, and the photo it's given.
-/// - Used by: ``ListRow``'s leading content, and an app's people.
+/// - Used by: ``ListRow``'s leading content, ``AvatarStack``, ``ReceiptRow``, and an app's people.
 public struct Avatar: View {
-    private let name: String
+    /// The person's or group's name: what the molecules that show several avatars, such as a stack of faces, read
+    /// for the avatars they show.
+    let name: String
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?

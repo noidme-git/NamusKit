@@ -26,6 +26,7 @@ enum ControlSample: String, CaseIterable {
     case ringProgressDisabled
     case selectionMarkToggle
     case selectionMarkToggleDisabled
+    case scoreGauge
 }
 
 /// One of the controls' samples, drawn with the theme above it.
@@ -226,6 +227,18 @@ struct ControlSampleView: View {
             Toggle(isOn: .constant(false)) { Text(verbatim: "Email me offers") }
                 .toggleStyle(.selectionMark)
                 .disabled(true)
+        case .scoreGauge:
+            // A score is a ring gauge whose tone the app picks by its own bands: low, middling and high.
+            HStack(spacing: theme.spacing.large) {
+                ForEach([0.25, 0.6, 0.85], id: \.self) { score in
+                    Gauge(value: score) {
+                        Text(verbatim: "Complete")
+                    } currentValueLabel: {
+                        Text(score, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
+                    }
+                    .gaugeStyle(.ring(tone: score < 1 / 3 ? .warning : score > 2 / 3 ? .success : .accent))
+                }
+            }
         }
     }
 }

@@ -22,7 +22,7 @@ extension ScriptRenderingMoleculeTests {
                 limit: 50
             ),
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
     }
 
@@ -35,7 +35,7 @@ extension ScriptRenderingMoleculeTests {
             PhoneField(code: PhoneFieldTests.india, number: .constant("")) {},
             sample: sample,
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
     }
 
@@ -48,7 +48,7 @@ extension ScriptRenderingMoleculeTests {
         let drawn = try ScriptDrawing.draw(
             PhoneField(code: PhoneFieldTests.india, number: .constant("")) {},
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
         let codeRows = drawn.frame.rows.filter { row in
             drawn.frame.columns.contains { drawn.pixels.shows(accent, column: $0, row: row) }
@@ -73,7 +73,7 @@ extension ScriptRenderingMoleculeTests {
         try MoleculeScripts.expectInside(
             CooldownButton(Text(verbatim: sample.title), availableAt: .distantFuture) {},
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
     }
 
@@ -113,7 +113,7 @@ extension ScriptRenderingMoleculeTests {
                     content: { Text(verbatim: sample.name).textRole(.body) }
                 ),
                 textSize: textSize,
-                width: Self.narrowWidth
+                width: MoleculeScripts.narrowWidth
             )
         }
     }
@@ -124,7 +124,12 @@ extension ScriptRenderingMoleculeTests {
     )
     func sponsoredMark(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let locale = try #require(BuiltStrings.languages[sample.language])
-        try MoleculeScripts.expectInside(SponsoredMark {}, textSize: textSize, locale: locale, width: Self.narrowWidth)
+        try MoleculeScripts.expectInside(
+            SponsoredMark {},
+            textSize: textSize,
+            locale: locale,
+            width: MoleculeScripts.narrowWidth
+        )
     }
 
     @Test(
