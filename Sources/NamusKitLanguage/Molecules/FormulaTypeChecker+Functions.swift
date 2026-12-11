@@ -54,9 +54,12 @@ extension FormulaTypeChecker {
         return Operands(first: typed[0], rest: Array(typed.dropFirst()))
     }
 
-    /// A list function's type. Sensitivity follows values, not the choices that pick them: the elements `filter`,
-    /// `take`, `first` and `last` give are the list's own, as sensitive as the list, whatever chose them. A count or a
-    /// test computed from a sensitive predicate is a new value, and sensitive.
+    /// A list function's type. Its result is sensitive when any argument is: the list, the predicate or the count.
+    /// A selection tells what chose it, so `filter(items, it.name == screen.secret)` is as sensitive as the secret,
+    /// exactly as `count(items, it.name == screen.secret)` is, and so is everything computed from it. Only its
+    /// elements keep their own sensitivity apart, for a person's choice among them as a `ForEach` shows them (see
+    /// `FormulaContext.chosenElements`). The `zero` of `sum` is read once, outside the predicate, and a predicate
+    /// binds `it` afresh, so no fact proven about an outer `it` holds inside it.
     func call(
         _ function: FormulaFunction.ListFunction,
         _ arguments: [FormulaSyntax],
@@ -67,35 +70,76 @@ extension FormulaTypeChecker {
         guard function != .isEmpty else { return try emptiness(of: first) }
         let element = try listElement(first, describing: arguments[0])
         var second: TypedValue?
-        if arguments.count == 2 {
+        if arguments.count >= 2 {
             // The functions whose second argument is evaluated once per element, with `it` bound to it.
             if function.isPerElement { elements.append(element) }
             defer { if function.isPerElement { elements.removeLast() } }
-            second = try type(of: arguments[1], in: context, elements: &elements)
+            let inner = function.isPerElement ? context.forgetting("it") : context
+            second = try type(of: arguments[1], in: inner, elements: &elements)
         }
         let isSensitive = first.isSensitive || second?.isSensitive == true
         switch function {
         case .count, .any, .all, .filter:
             if let second { try expect(second, .bool, "\(function.rawValue)'s predicate") }
-            if function == .filter { return TypedValue(first.type.unwrapped, isSensitive: first.isSensitive) }
+            if function == .filter {
+                return TypedValue(
+                    first.type.unwrapped,
+                    isSensitive: isSensitive,
+                    elementsAreSensitive: first.elementsAreSensitive
+                )
+            }
             return TypedValue(function == .count ? .integer : .bool, isSensitive: isSensitive)
         case .sum:
-            guard let term = second, term.type.isNumeric || term.type == .money || term.type == .any else {
-                throw Self.mismatch("sum adds numbers or amounts of money, one for each element.")
-            }
-            return TypedValue(table.concrete(term.type), isSensitive: isSensitive)
+            let zero = arguments.count == 3 ? arguments[2] : nil
+            return try sumType(term: second, zero: zero, isSensitive: isSensitive, in: context, elements: &elements)
         case .contains:
             guard let needle = second, table.unify(element.type, needle.type) != nil else {
                 throw Self.mismatch("contains looks for a value of the list's element type, \(element.type).")
             }
             return TypedValue(.bool, isSensitive: isSensitive)
         case .first, .last:
-            return TypedValue(.optional(element.type), isSensitive: first.isSensitive)
+            return TypedValue(.optional(element.type), isSensitive: isSensitive)
         case .take, .isEmpty:
             guard let count = second else { throw Self.mismatch("take needs a count.") }
             try expect(count, .integer, "take's count")
-            return TypedValue(first.type.unwrapped, isSensitive: first.isSensitive)
+            return TypedValue(
+                first.type.unwrapped,
+                isSensitive: isSensitive,
+                elementsAreSensitive: first.elementsAreSensitive
+            )
         }
+    }
+
+    /// `sum`'s type: the term's, made concrete. An empty list sums to `zero` when it's given and to the integer 0
+    /// otherwise, which widens to a decimal or a number as arithmetic does; money has no zero without a currency, so a
+    /// sum of money needs its `zero`, such as `sum(cart.items, it.price, money(0.00, 'EUR'))`.
+    private func sumType(
+        term: TypedValue?,
+        zero: FormulaSyntax?,
+        isSensitive: Bool,
+        in context: FormulaContext,
+        elements: inout [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        guard let term, term.type.isNumeric || term.type == .money || term.type == .any else {
+            throw Self.mismatch("sum adds numbers or amounts of money, one for each element.")
+        }
+        guard let zero else {
+            if term.type == .money {
+                throw Self.mismatch(
+                    """
+                    A sum of money needs the zero an empty list gives, in its currency, as a third argument: \
+                    sum(list, term, money(0.00, 'EUR')).
+                    """
+                )
+            }
+            return TypedValue(table.concrete(term.type), isSensitive: isSensitive)
+        }
+        let start = try type(of: zero, in: context, elements: &elements)
+        guard let shared = table.unify(term.type, start.type), shared.isNumeric || shared == .money || shared == .any
+        else {
+            throw Self.mismatch("sum's zero has the term's type, \(term.type); this is \(start.type).")
+        }
+        return TypedValue(table.concrete(shared), isSensitive: isSensitive || start.isSensitive)
     }
 
     /// `isEmpty`'s type: it takes a list, text, or a value that may be missing.

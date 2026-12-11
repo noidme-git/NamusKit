@@ -191,12 +191,17 @@ struct ShapeChecker {
         if let otherwise = tagged.otherwise, otherwise.rule.matches(tag) {
             return check(members, otherwise.shape, site.pointer, site.file)
         }
-        return site.problem(
-            .notOneOf,
-            "\"\(tagged.tag)\" is one of \(tagged.cases.map(\.value).joined(separator: ", ")), or a capability's "
-                + "qualified name.",
-            at: site.pointer.appending(tagged.tag)
-        )
+        // A near miss of a listed value, such as state.sett, names the value it most likely meant.
+        let values = tagged.cases.map(\.value)
+        let candidates = Diagnostic.candidates(for: tag, among: values)
+        var message = "\"\(tagged.tag)\" is one of \(values.joined(separator: ", "))"
+        message += tagged.otherwise.map { ", or \($0.rule.explanation)." } ?? "."
+        if let nearest = candidates.first, Diagnostic.isNearMiss(nearest, of: tag) {
+            message += " Did you mean \(nearest)?"
+        }
+        return [
+            Diagnostic(.notOneOf, file: site.file, at: site.pointer.appending(tagged.tag), message, candidates: candidates)
+        ]
     }
 
     private static func check(

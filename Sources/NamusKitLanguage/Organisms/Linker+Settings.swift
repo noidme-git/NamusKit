@@ -73,7 +73,9 @@ extension Linker {
         let pointer = JSONPointer.root.appending("remote").appending("endpoint")
         guard let endpoint = endpoint(named: remote.endpoint) else {
             let message = "No data file has the endpoint \(remote.endpoint)."
-            return report(.unknownEndpoint, file: file, at: pointer, message)
+            return report(
+                .unknownEndpoint, file: file, at: pointer, message, naming: remote.endpoint.rawValue, among: endpointNames
+            )
         }
         if endpoint.method != .get {
             report(.invalidSettingsEndpoint, file: file, at: pointer, "Remote settings are read with GET.")
