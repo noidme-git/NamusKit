@@ -6,7 +6,9 @@ import SwiftUI
 /// The value is a share of the line, from 0 at its leading end to 1 at its trailing end, so the marker sits nearer
 /// the start of the words people read first, and runs from the right in right-to-left languages. The words at the
 /// ends, and the one in the middle if there is one, are the app's. At the accessibility text sizes the words stack,
-/// one under the other, so none is cut.
+/// one under the other, so none is cut. The line and its words start a little in from the indicator's sides, and the
+/// words end a little above its bottom, as ``TextMarkRoom`` keeps, so the vowel signs Devanagari, Tamil and Telugu
+/// draw past a line's box stay inside it.
 ///
 /// ```swift
 /// ScaleIndicator(
@@ -29,7 +31,7 @@ import SwiftUI
 /// a position alone means nothing.
 ///
 /// - Made of: a ``FilledTrack`` with nothing filled, an ``IndicatorDot`` for the marker, and the words in a text role,
-///   from ``ScaleIndicatorTokens``.
+///   inside a ``TextMarkRoom`` at its sides and bottom, from ``ScaleIndicatorTokens``.
 /// - Used by: an app's product pages, such as how a size fits.
 public struct ScaleIndicator: View {
     private let value: Double
@@ -82,6 +84,7 @@ public struct ScaleIndicator: View {
             words(tokens: tokens)
                 .textRole(tokens.resolvedLabelTextRole)
         }
+        .textMarkRoom(ScaleIndicatorLook.textMarkEdges)
         .viewAccessibility(ScaleIndicatorLook.accessibility(accessibilityValue))
     }
 
@@ -115,6 +118,10 @@ public struct ScaleIndicator: View {
 /// Where a scale indicator's marker sits, and what VoiceOver hears of it: pure value code, which writes nothing to the
 /// log.
 enum ScaleIndicatorLook {
+    /// The edges the indicator's words meet, where it keeps ``TextMarkRoom``: its sides, where the end words start and
+    /// end, and its bottom, under the last line of words. The line is at its top.
+    static let textMarkEdges: Edge.Set = [.horizontal, .bottom]
+
     /// What VoiceOver reads: the app's spoken value alone, as one element.
     static func accessibility(_ spokenValue: Text) -> ViewAccessibility {
         .reading(.given(spokenValue))
