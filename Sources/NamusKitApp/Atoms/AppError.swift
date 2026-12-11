@@ -1,3 +1,5 @@
+import NamusKitCore
+
 /// What went wrong while the app put its modules together, started them, or opened a link.
 ///
 /// Errors about the app's set of modules and routes are mistakes in code, found before anything starts; errors about
