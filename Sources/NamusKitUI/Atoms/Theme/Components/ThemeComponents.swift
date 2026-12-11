@@ -135,6 +135,24 @@ extension Theme {
         public var avatarEditable: AvatarEditableTokens
         /// How the ring around an avatar looks: `ring(_:)` on ``Avatar``.
         public var avatarRing: AvatarRingTokens
+        /// How scale indicators look: ``ScaleIndicator``.
+        public var scaleIndicator: ScaleIndicatorTokens
+        /// How threshold notes look: ``ThresholdNote``.
+        public var thresholdNote: ThresholdNoteTokens
+        /// How completeness cards look: ``CompletenessCard``.
+        public var completenessCard: CompletenessCardTokens
+        /// How place rows look: ``PlaceRow``.
+        public var placeRow: PlaceRowTokens
+        /// How contact cards look: ``ContactCard``.
+        public var contactCard: ContactCardTokens
+        /// How shutter buttons look: ``ShutterButton``.
+        public var shutterButton: ShutterButtonTokens
+        /// How theme pickers look: ``ThemePicker``.
+        public var themePicker: ThemePickerTokens
+        /// How data tables look: ``DataTable``.
+        public var dataTable: DataTableTokens
+        /// How security code cards look: ``SecurityCodeCard``.
+        public var securityCodeCard: SecurityCodeCardTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -191,6 +209,15 @@ extension Theme {
         ///   - avatarPresence: How an avatar's presence dot looks.
         ///   - avatarEditable: How an avatar's edit button looks.
         ///   - avatarRing: How the ring around an avatar looks.
+        ///   - scaleIndicator: How scale indicators look.
+        ///   - thresholdNote: How threshold notes look.
+        ///   - completenessCard: How completeness cards look.
+        ///   - placeRow: How place rows look.
+        ///   - contactCard: How contact cards look.
+        ///   - shutterButton: How shutter buttons look.
+        ///   - themePicker: How theme pickers look.
+        ///   - dataTable: How data tables look.
+        ///   - securityCodeCard: How security code cards look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -243,7 +270,16 @@ extension Theme {
             addressCard: AddressCardTokens = AddressCardTokens(),
             avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
             avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
-            avatarRing: AvatarRingTokens = AvatarRingTokens()
+            avatarRing: AvatarRingTokens = AvatarRingTokens(),
+            scaleIndicator: ScaleIndicatorTokens = ScaleIndicatorTokens(),
+            thresholdNote: ThresholdNoteTokens = ThresholdNoteTokens(),
+            completenessCard: CompletenessCardTokens = CompletenessCardTokens(),
+            placeRow: PlaceRowTokens = PlaceRowTokens(),
+            contactCard: ContactCardTokens = ContactCardTokens(),
+            shutterButton: ShutterButtonTokens = ShutterButtonTokens(),
+            themePicker: ThemePickerTokens = ThemePickerTokens(),
+            dataTable: DataTableTokens = DataTableTokens(),
+            securityCodeCard: SecurityCodeCardTokens = SecurityCodeCardTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -297,6 +333,15 @@ extension Theme {
             self.avatarPresence = avatarPresence
             self.avatarEditable = avatarEditable
             self.avatarRing = avatarRing
+            self.scaleIndicator = scaleIndicator
+            self.thresholdNote = thresholdNote
+            self.completenessCard = completenessCard
+            self.placeRow = placeRow
+            self.contactCard = contactCard
+            self.shutterButton = shutterButton
+            self.themePicker = themePicker
+            self.dataTable = dataTable
+            self.securityCodeCard = securityCodeCard
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -353,7 +398,16 @@ extension Theme {
                 addressCard: addressCard.overridden(by: overrides.addressCard),
                 avatarPresence: avatarPresence.overridden(by: overrides.avatarPresence),
                 avatarEditable: avatarEditable.overridden(by: overrides.avatarEditable),
-                avatarRing: avatarRing.overridden(by: overrides.avatarRing)
+                avatarRing: avatarRing.overridden(by: overrides.avatarRing),
+                scaleIndicator: scaleIndicator.overridden(by: overrides.scaleIndicator),
+                thresholdNote: thresholdNote.overridden(by: overrides.thresholdNote),
+                completenessCard: completenessCard.overridden(by: overrides.completenessCard),
+                placeRow: placeRow.overridden(by: overrides.placeRow),
+                contactCard: contactCard.overridden(by: overrides.contactCard),
+                shutterButton: shutterButton.overridden(by: overrides.shutterButton),
+                themePicker: themePicker.overridden(by: overrides.themePicker),
+                dataTable: dataTable.overridden(by: overrides.dataTable),
+                securityCodeCard: securityCodeCard.overridden(by: overrides.securityCodeCard)
             )
         }
 
@@ -417,7 +471,16 @@ extension Theme {
                 ("addressCard", addressCard != other.addressCard),
                 ("avatarPresence", avatarPresence != other.avatarPresence),
                 ("avatarEditable", avatarEditable != other.avatarEditable),
-                ("avatarRing", avatarRing != other.avatarRing)
+                ("avatarRing", avatarRing != other.avatarRing),
+                ("scaleIndicator", scaleIndicator != other.scaleIndicator),
+                ("thresholdNote", thresholdNote != other.thresholdNote),
+                ("completenessCard", completenessCard != other.completenessCard),
+                ("placeRow", placeRow != other.placeRow),
+                ("contactCard", contactCard != other.contactCard),
+                ("shutterButton", shutterButton != other.shutterButton),
+                ("themePicker", themePicker != other.themePicker),
+                ("dataTable", dataTable != other.dataTable),
+                ("securityCodeCard", securityCodeCard != other.securityCodeCard)
             ]
             .filter { $0.1 }
             .map { $0.0 }
