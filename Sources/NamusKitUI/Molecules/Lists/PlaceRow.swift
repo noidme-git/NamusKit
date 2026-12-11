@@ -151,14 +151,10 @@ enum PlaceRowLook {
         isCurrentLocation ? currentLocationSymbol : place.systemImage ?? pinSymbol
     }
 
-    /// What VoiceOver hears of the row's button: its parts as one element, the name first; "Selected" once it's
-    /// chosen; and the name alone for Voice Control.
+    /// What VoiceOver hears of the row's button: its words, read as the button's label as a button reads its label,
+    /// the name first; "Selected" once it's chosen; and the name alone for Voice Control.
     static func accessibility(name: Text, isChosen: Bool) -> ViewAccessibility {
-        ViewAccessibility(
-            element: .combined,
-            traits: isChosen ? .isSelected : [],
-            inputLabels: [.given(name)]
-        )
+        ViewAccessibility(traits: isChosen ? .isSelected : [], inputLabels: [.given(name)])
     }
 
     /// What a tap does: writes it, by the row's index, then runs `onChoose`.

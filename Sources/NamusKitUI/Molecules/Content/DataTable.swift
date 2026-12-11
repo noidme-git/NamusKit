@@ -21,12 +21,15 @@ import SwiftUI
 /// SwiftUI's `Table` shows only its first column at a phone's width, so this draws its own: the first column, the
 /// rows' names under the first column's title, beside the other columns, which scroll sideways together under their
 /// titles. Every column is as wide as its widest cell, and each row as tall as its tallest cell on either side, so the
-/// two sides line up whatever the text size. A row or a column the app highlights, such as the person's size, is drawn
+/// two sides line up. At the accessibility text sizes the table becomes its rows, one under another, each with its
+/// name, then each cell under the last with its column's title, "Chest: 96 cm", so nothing scrolls sideways and every
+/// word wraps. A row or a column the app highlights, such as the person's size, is drawn
 /// on the tokens' tone's quiet surface with heavier words, and VoiceOver says a highlighted row is selected, so it
 /// never shows by colour alone. A cell the app leaves empty shows a dash. With more than one unit, a segmented picker
 /// over the table switches them; the app gives the rows in the chosen unit, since the kit never converts a value.
 ///
-/// - States: a highlighted row or column; scrolled sideways; each unit; empty cells.
+/// - States: a highlighted row or column; scrolled sideways; stacked at the accessibility text sizes; each unit; empty
+///   cells.
 /// - Interactions: scroll sideways; tap a row, when the app gives `onRowTap`; switch units.
 ///
 /// VoiceOver reads the table as a "Table" group with how many rows it has, then row by row, each with its headers:
@@ -36,8 +39,8 @@ import SwiftUI
 /// writes to the log under "ui.data-table": at debug, how many rows and columns it shows as it appears and as that
 /// changes; at info, each row tapped and each unit chosen, by index. Never a title or a cell.
 ///
-/// Don't use it for a list of things people open: those are rows. Don't put more than a few words in a cell: a cell
-/// doesn't wrap, so a long one makes a wide column.
+/// Don't use it for a list of things people open: those are rows. Don't put more than a few words in a cell: below the
+/// accessibility sizes a cell doesn't wrap, so a long one makes a wide column.
 ///
 /// - Made of: the cells' words in text roles, a ``Separator`` under each row, the highlight on the tone's quiet surface
 ///   and a segmented `Picker` for the units, from ``DataTableTokens``.
@@ -122,12 +125,18 @@ public struct DataTable: View {
                 }
                 .pickerStyle(.segmented)
             }
-            HStack(alignment: .top, spacing: 0) {
-                firstColumn(events: events)
-                ScrollView(.horizontal) {
-                    otherColumns(events: events)
+            Group {
+                if theme.stacksContent {
+                    stackedRows(events: events)
+                } else {
+                    HStack(alignment: .top, spacing: 0) {
+                        firstColumn(events: events)
+                        ScrollView(.horizontal) {
+                            otherColumns(events: events)
+                        }
+                        .viewAccessibility(.hidden)
+                    }
                 }
-                .viewAccessibility(.hidden)
             }
             .viewAccessibility(DataTableLook.accessibility(rows: rows.count))
         }
@@ -154,9 +163,61 @@ public struct DataTable: View {
     }
 
     /// A row's name: a button where rows can be tapped, read with the row's headers and cells.
-    @ViewBuilder
     private func rowName(_ row: Row, at index: Int, events: DataTableEvents) -> some View {
-        let content = cell(row.header, at: DataTableLook.Cell(row: index, column: 0), isHeader: true)
+        readable(
+            cell(row.header, at: DataTableLook.Cell(row: index, column: 0), isHeader: true),
+            row: row,
+            at: index,
+            events: events
+        )
+    }
+
+    /// At the accessibility text sizes, each row on its own, the width of the table: its name, then each cell under
+    /// the last with its column's title, so nothing scrolls sideways and every word wraps.
+    private func stackedRows(events: DataTableEvents) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                readable(stackedRow(row, at: index), row: row, at: index, events: events)
+            }
+        }
+    }
+
+    /// One row at the accessibility text sizes: "Size: M", then "Chest: 96 cm" and the rest, a line or more each.
+    private func stackedRow(_ row: Row, at index: Int) -> some View {
+        let tokens = theme.components.dataTable
+        let isHighlighted = index == highlightedRow
+        return VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
+            DataTableLook.name(of: row, columns: columns)
+                .textRole(.headline)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(columns.indices.dropFirst()), id: \.self) { column in
+                let words = DataTableLook.cell(of: row, column: column) ?? Text(verbatim: DataTableLook.emptyCell)
+                DataTableLook.headed(words, under: columns[column])
+                    .textRole(DataTableLook.textRole(
+                        isHeader: false,
+                        isHighlighted: isHighlighted || column == highlightedColumn,
+                        tokens: tokens
+                    ))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(tokens.cellPadding(in: theme))
+        .textMarkRoom(.vertical)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if isHighlighted {
+                Rectangle().fill(theme.palette[tokens.resolvedHighlightTone].surface)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Separator()
+        }
+    }
+
+    /// `content`, the part of a row VoiceOver reads it by: a button where rows can be tapped, read with the row's
+    /// headers and cells.
+    @ViewBuilder
+    private func readable(_ content: some View, row: Row, at index: Int, events: DataTableEvents) -> some View {
         let accessibility = DataTableLook.rowAccessibility(
             row,
             columns: columns,

@@ -19,14 +19,14 @@ struct ShareSampleView: View {
 
     private static let width: CGFloat = 340
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let place = PlaceSummary(
+    static let place = PlaceSummary(
         id: "corner-cafe",
         name: Text(verbatim: "Corner Café"),
         address: Text(verbatim: "12 Market Road"),
         distance: Measurement(value: 2.4, unit: .kilometers),
         systemImage: "cup.and.saucer.fill"
     )
-    private static let here = PlaceSummary(id: "here", name: Text(verbatim: "Current location"))
+    static let here = PlaceSummary(id: "here", name: Text(verbatim: "Current location"))
     private static let code = "37281 04815 99210 66473 12058 74391"
     private static let payload = "sample-pairing-payload"
 

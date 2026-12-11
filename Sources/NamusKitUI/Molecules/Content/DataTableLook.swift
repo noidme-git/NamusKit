@@ -58,20 +58,25 @@ enum DataTableLook {
         isHighlighted: Bool,
         isTappable: Bool
     ) -> ViewAccessibility {
-        let name = columns.first.map { headed(row.header, under: $0) } ?? row.header
         let cells = columns.indices.dropFirst().compactMap { column in
             cell(of: row, column: column).map { headed($0, under: columns[column]) }
         }
         return ViewAccessibility(
             element: .ignoringParts,
-            label: .words(.given(name)),
+            label: .words(.given(name(of: row, columns: columns))),
             value: SpokenList.joined(cells).map(ViewAccessibility.Words.given),
             traits: isHighlighted ? .isSelected : [],
             inputLabels: isTappable ? [.given(row.header)] : []
         )
     }
 
-    /// A cell's words under its column's title, as VoiceOver reads them: "Chest: 96 cm".
+    /// A row's name under the first column's title, as VoiceOver reads it and a stacked row shows it: "Size: M"; the
+    /// name alone in a table with no titles.
+    static func name(of row: DataTable.Row, columns: [Text]) -> Text {
+        columns.first.map { headed(row.header, under: $0) } ?? row.header
+    }
+
+    /// A cell's words under its column's title, as VoiceOver reads them and a stacked row shows them: "Chest: 96 cm".
     static func headed(_ words: Text, under title: Text) -> Text {
         Text(
             "\(title): \(words)",
