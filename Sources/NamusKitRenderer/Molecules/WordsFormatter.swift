@@ -9,8 +9,9 @@ import NamusKitLanguage
 /// value that can't be is refused, and so is a format with a specifier outside the safe list, or one that names an
 /// argument the words weren't given. Text placed by `%@` is shown as it is: content can't become a key or Markdown.
 ///
-/// A plural variable (`%#@count@`) takes its argument as the number it is, so the catalog's plural rules choose
-/// the form.
+/// A plural variable (`%#@count@`) takes a whole number, which the catalog's plural rules choose the form by: its
+/// inner format reads a whole number (`%lld`), so a fraction is refused rather than read as the wrong bits. `%c` is
+/// refused too: it places any character a number names, a control or a bidi override among them.
 enum WordsFormatter {
     /// The kinds of value a specifier reads.
     enum Kind: Equatable {
@@ -20,7 +21,7 @@ enum WordsFormatter {
         case integer
         /// `%f`, `%g` and the like: a double.
         case double
-        /// `%#@name@`: a plural variable, which takes the number it counts.
+        /// `%#@name@`: a plural variable, which takes the whole number it counts.
         case variable
     }
 
@@ -94,7 +95,7 @@ enum WordsFormatter {
             let kind: Kind
             switch scalars[index] {
             case "@": kind = isVariable ? .variable : .object
-            case "d", "i", "o", "u", "x", "X", "c": kind = .integer
+            case "d", "i", "o", "u", "x", "X": kind = .integer
             case "f", "F", "e", "E", "g", "G", "a", "A": kind = .double
             default: return nil
             }
@@ -110,12 +111,9 @@ enum WordsFormatter {
     /// `value` as the argument a specifier of `kind` reads; nil when it can't be one.
     static func convert(_ value: Value, to kind: Kind, locale: Locale) -> (any CVarArg)? {
         switch kind {
-        case .integer:
+        case .integer, .variable:
             return ValueCoercion.integer(of: value)
         case .double:
-            return ValueCoercion.double(of: value)
-        case .variable:
-            if let whole = ValueCoercion.integer(of: value) { return whole }
             return ValueCoercion.double(of: value)
         case .object:
             return text(of: value, locale: locale).map { $0 as NSString }
@@ -139,7 +137,9 @@ enum WordsFormatter {
         case .date(let date):
             return date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))
         case .duration(let duration):
-            return duration.formatted(.units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated))
+            return duration.formatted(
+                .units(allowed: [.days, .hours, .minutes, .seconds], width: .abbreviated).locale(locale)
+            )
         case .null, .bool, .list, .record:
             return nil
         }

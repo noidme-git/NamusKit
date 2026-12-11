@@ -1,18 +1,21 @@
 import Foundation
 import NamusKitLanguage
 
-/// The records and enumerations a running app's values may hold, by name: what a value is checked against before
-/// it's kept in state, passed to a screen or handed to a component.
+/// The records and enumerations a running app's values may hold, by name, and the hosts its images may load from:
+/// what a value is checked against before it's kept in state, passed to a screen or handed to a component.
 struct TypeCatalog: Sendable {
     /// The records, by name.
     var records: [String: RecordType] = [:]
     /// The enumerations, by name.
     var enumerations: [String: EnumerationType] = [:]
+    /// The hosts an image may load from, as the manifest names them.
+    var imageHosts: Set<String> = []
 
-    /// The types `app` was validated with.
+    /// The types and image hosts `app` was validated with.
     init(_ app: ValidatedApp) {
         records = app.records
         enumerations = app.enumerations
+        imageHosts = Set(app.manifest.imageHosts)
     }
 
     /// No declared types: only the built-in ones fit.
@@ -25,9 +28,16 @@ struct TypeCatalog: Sendable {
 /// It fails closed: a value that doesn't fit gives nil, never a guess. Numbers widen as formulas widen them (a whole
 /// number fits a number or a decimal, a decimal fits a number), and a whole value in a number or a decimal fits an
 /// integer; nothing else converts. A record keeps only its declared fields.
+///
+/// Its rules for text are NamusKitLanguage's rules for content, rule for rule: what a content string, an identifier,
+/// a currency code, an image's address, a decimal, a moment and a length of time may be written as. The language
+/// keeps those rules to itself for now, so they're repeated here, and `ValueCoercionTests` holds the two to the same
+/// cases through the language's public `ContentDecoder`. When the language makes them public, this calls them instead.
 enum ValueCoercion {
-    /// The most characters an identifier from content holds.
+    /// The most characters, as Unicode scalars, an identifier from content holds.
     static let identifierLength = 128
+    /// The most UTF-8 bytes an image's address holds.
+    static let imageAddressLength = 2_048
 
     /// `value` as a value of `type`, or nil when it doesn't fit.
     static func coerce(_ value: Value, to type: ValueType, in types: TypeCatalog) -> Value? {
@@ -43,7 +53,7 @@ enum ValueCoercion {
         case .decimal:
             decimal(of: value).map(Value.decimal)
         case .image:
-            image(value)
+            image(value, in: types)
         case .text:
             nil
         case .named(let name):
@@ -57,7 +67,7 @@ enum ValueCoercion {
     private static func scalar(_ value: Value, as type: ValueType) -> Value? {
         let fits = switch (type, value) {
         case (.bool, .bool), (.date, .date), (.duration, .duration): true
-        case (.string, .string(let text)): isClean(text)
+        case (.string, .string(let text)): isContentText(text)
         case (.id, .string(let text)): isIdentifier(text)
         case (.money, .money(_, let code)): isCurrencyCode(code)
         default: false
@@ -92,11 +102,11 @@ enum ValueCoercion {
         let value: Value? = switch (literal, type.unwrapped) {
         case (.null, _): type.isOptional ? .null : nil
         case (.bool(let flag), _): .bool(flag)
-        case (.number(let number), .integer): Int(exactly: number).map(Value.integer)
+        case (.number(let number), .integer):
+            number.magnitude <= 0x1p53 ? Int(exactly: number).map(Value.integer) : nil
         case (.number(let number), .decimal): Decimal(string: String(number)).map(Value.decimal)
         case (.number(let number), _): .number(number)
-        case (.string(let text), .decimal): Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
-            .map(Value.decimal)
+        case (.string(let text), .decimal): decimal(text).map(Value.decimal)
         case (.string(let text), .date): date(text).map(Value.date)
         case (.string(let text), .duration): duration(text).map(Value.duration)
         case (.string(let text), _): .string(text)
@@ -118,13 +128,15 @@ enum ValueCoercion {
         }
     }
 
-    /// The whole number `decimal` holds exactly; nil when it has a fraction or is out of range.
-    private static func wholeNumber(of decimal: Decimal) -> Int? {
+    /// The whole number `decimal` holds exactly; nil when it has a fraction or is past `Int`'s range. Converted
+    /// through its digits, never a double, so a whole decimal past 2⁵³ stays the number it is.
+    static func wholeNumber(of decimal: Decimal) -> Int? {
+        guard decimal.isFinite else { return nil }
         var value = decimal
         var rounded = Decimal()
         NSDecimalRound(&rounded, &value, 0, .plain)
-        guard rounded == decimal else { return nil }
-        return Int(exactly: NSDecimalNumber(decimal: decimal).doubleValue)
+        guard rounded == decimal, let whole = Int(rounded.description), Decimal(whole) == decimal else { return nil }
+        return whole
     }
 
     /// A double from a number, a whole number or a decimal.
@@ -139,20 +151,34 @@ enum ValueCoercion {
 
     // MARK: Text
 
-    /// Whether `text` holds no C0 or C1 control character, DEL, or bidi embedding, override or isolate, as content
-    /// strings may not.
-    static func isClean(_ text: String) -> Bool {
-        text.unicodeScalars.allSatisfy { scalar in
-            let value = scalar.value
-            if value < 0x20 || (0x7F...0x9F).contains(value) { return false }
-            return !(0x202A...0x202E).contains(value) && !(0x2066...0x2069).contains(value)
+    /// Whether `text` may be a content string: no control character but a line feed, no DEL or C1 control, and no
+    /// bidi embedding, override or isolate, so text can't reorder what's drawn beside it. The left-to-right and
+    /// right-to-left marks stay: right-to-left text needs them. How long it may be is its declaration's to say.
+    static func isContentText(_ text: String) -> Bool {
+        !text.unicodeScalars.contains { scalar in
+            (scalar.value < 0x20 && scalar != "\n") || (0x7F...0x9F).contains(scalar.value) || isBidiControl(scalar)
         }
     }
 
-    /// Whether `text` is an identifier from content: 1 to 128 characters, clean, with no whitespace.
+    /// Whether `scalar` embeds, overrides or isolates a direction: U+202A to U+202E, and U+2066 to U+2069.
+    static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
+        (0x202A...0x202E).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value)
+    }
+
+    /// Whether `scalar` may appear nowhere in an identifier or an address: every C0 and C1 control, DEL, the bidi
+    /// controls, and the direction marks.
+    static func isForbidden(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x00...0x1F, 0x7F...0x9F, 0x200E, 0x200F, 0x061C, 0x202A...0x202E, 0x2066...0x2069: true
+        default: false
+        }
+    }
+
+    /// Whether `text` is an identifier from content: 1 to 128 Unicode scalars, with no control character, direction
+    /// control or whitespace.
     static func isIdentifier(_ text: String) -> Bool {
-        (1...identifierLength).contains(text.count) && isClean(text)
-            && !text.unicodeScalars.contains { $0.properties.isWhitespace }
+        (1...identifierLength).contains(text.unicodeScalars.count)
+            && !text.unicodeScalars.contains { isForbidden($0) || $0.properties.isWhitespace }
     }
 
     /// Whether `code` is an ISO 4217 currency code: three ASCII capitals.
@@ -160,15 +186,53 @@ enum ValueCoercion {
         code.utf8.count == 3 && code.utf8.allSatisfy { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) }
     }
 
-    // MARK: Composite values
-
-    private static func image(_ value: Value) -> Value? {
-        guard case .string(let url)? = value[member: "url"], url.hasPrefix("https://"), isClean(url) else {
+    /// A decimal written as text: an optional minus, at most 18 digits in all and 8 after the point, and no leading
+    /// zero.
+    static func decimal(_ text: String) -> Decimal? {
+        let bytes = Array(text.utf8)
+        let unsigned = bytes.first == UInt8(ascii: "-") ? bytes.dropFirst() : bytes[...]
+        let parts = unsigned.split(separator: UInt8(ascii: "."), omittingEmptySubsequences: false)
+        guard (1...2).contains(parts.count), parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(isDigit) }) else {
             return nil
         }
-        var fields: [String: Value] = ["url": .string(url)]
-        if case .string(let label)? = value[member: "label"], isClean(label) { fields["label"] = .string(label) }
+        let whole = parts[0]
+        let fraction = parts.count == 2 ? parts[1] : []
+        guard whole.count + fraction.count <= 18, fraction.count <= 8,
+              whole.count == 1 || whole.first != UInt8(ascii: "0") else { return nil }
+        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private static func isDigit(_ byte: UInt8) -> Bool {
+        (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+    }
+
+    // MARK: Composite values
+
+    /// An image: an `https` address on one of the app's image hosts, and a label that's content text when it has one.
+    private static func image(_ value: Value, in types: TypeCatalog) -> Value? {
+        guard case .string(let address)? = value[member: "url"], isImageAddress(address, hosts: types.imageHosts)
+        else { return nil }
+        var fields: [String: Value] = ["url": .string(address), "label": .null]
+        switch value[member: "label"] {
+        case nil, .null?:
+            break
+        case .string(let label)? where isContentText(label):
+            fields["label"] = .string(label)
+        default:
+            return nil
+        }
         return .record(fields)
+    }
+
+    /// Whether `address` is an `https` URL on one of `hosts`, with no user, password or port, and nothing a URL parser
+    /// would strip or reinterpret.
+    static func isImageAddress(_ address: String, hosts: Set<String>) -> Bool {
+        guard address.utf8.count <= imageAddressLength, address.hasPrefix("https://"),
+              !address.unicodeScalars.contains(where: { isForbidden($0) || $0 == " " || $0 == "\\" }),
+              let components = URLComponents(string: address),
+              components.scheme == "https", components.user == nil, components.password == nil, components.port == nil,
+              let host = components.host else { return false }
+        return hosts.contains(host)
     }
 
     private static func named(_ value: Value, _ name: String, in types: TypeCatalog) -> Value? {
@@ -199,44 +263,63 @@ enum ValueCoercion {
 
     // MARK: Dates and durations
 
-    /// A moment written in RFC 3339 with an offset, with or without fractions of a second.
+    /// A moment written in RFC 3339 with an offset (`Z` or `±hh:mm`), with or without fractions of a second, in at
+    /// most 40 bytes. Text without an offset names no moment, so it's refused.
     static func date(_ text: String) -> Date? {
+        guard text.utf8.count <= 40, hasOffset(text) else { return nil }
         if let date = try? Date(text, strategy: .iso8601) { return date }
-        return try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        return try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)
     }
 
-    /// A length of time written as ISO 8601's `PnD` or `PTnHnMnS`, whole numbers only.
+    /// Whether `text` ends in `Z` or a `±hh:mm` offset after a time.
+    private static func hasOffset(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        guard bytes.contains(UInt8(ascii: "T")) else { return false }
+        if bytes.last == UInt8(ascii: "Z") { return true }
+        guard bytes.count >= 6 else { return false }
+        let sign = bytes[bytes.count - 6]
+        return (sign == UInt8(ascii: "+") || sign == UInt8(ascii: "-")) && bytes[bytes.count - 3] == UInt8(ascii: ":")
+    }
+
+    /// A length of time written as ISO 8601's `PnD` (up to 4 digits), or `PT` with hours, minutes and seconds in that
+    /// order, each at most once (up to 4, 4 and 6 digits), such as `PT5M` or `PT1H30M`.
     static func duration(_ text: String) -> Duration? {
-        var rest = Substring(text)
-        guard rest.first == "P" else { return nil }
-        rest = rest.dropFirst()
-        var seconds: Int64 = 0
-        var isTime = false
-        var digits = ""
-        var sawPart = false
-        for character in rest {
-            if character == "T", digits.isEmpty, !isTime {
-                isTime = true
-                continue
-            }
-            if character.isASCII, character.isNumber {
-                digits.append(character)
-                continue
-            }
-            guard let amount = Int64(digits), digits.count <= 9 else { return nil }
-            let unit: Int64? = switch (isTime, character) {
-            case (false, "D"): 86_400
-            case (true, "H"): 3_600
-            case (true, "M"): 60
-            case (true, "S"): 1
-            default: nil
-            }
-            guard let unit else { return nil }
-            seconds += amount * unit
-            digits = ""
-            sawPart = true
+        let bytes = Array(text.utf8)
+        guard bytes.count >= 3, bytes[0] == UInt8(ascii: "P") else { return nil }
+        if bytes[1] != UInt8(ascii: "T") {
+            guard bytes.last == UInt8(ascii: "D"),
+                  let days = number(bytes[1..<(bytes.count - 1)], maximumDigits: 4) else { return nil }
+            return .seconds(days * 86_400)
         }
-        guard digits.isEmpty, sawPart else { return nil }
-        return .seconds(seconds)
+        let units: [UInt8: TimeUnit] = [
+            UInt8(ascii: "H"): TimeUnit(order: 1, seconds: 3_600, digits: 4),
+            UInt8(ascii: "M"): TimeUnit(order: 2, seconds: 60, digits: 4),
+            UInt8(ascii: "S"): TimeUnit(order: 3, seconds: 1, digits: 6)
+        ]
+        var index = 2
+        var total = 0
+        var lastUnit = 0
+        while index < bytes.count {
+            var end = index
+            while end < bytes.count, isDigit(bytes[end]) { end += 1 }
+            guard end < bytes.count, let unit = units[bytes[end]], unit.order > lastUnit,
+                  let count = number(bytes[index..<end], maximumDigits: unit.digits) else { return nil }
+            total += count * unit.seconds
+            lastUnit = unit.order
+            index = end + 1
+        }
+        return lastUnit == 0 ? nil : .seconds(total)
+    }
+
+    /// A unit of a duration's time part: where it comes in the text, how long it is, and how many digits it takes.
+    private struct TimeUnit {
+        let order: Int
+        let seconds: Int
+        let digits: Int
+    }
+
+    private static func number(_ digits: ArraySlice<UInt8>, maximumDigits: Int) -> Int? {
+        guard (1...maximumDigits).contains(digits.count), digits.allSatisfy(isDigit) else { return nil }
+        return digits.reduce(0) { $0 * 10 + Int($1 - 0x30) }
     }
 }
