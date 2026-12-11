@@ -121,6 +121,14 @@ struct LogCoverageTests {
         case .sortMenu: driveSortMenu(log)
         case .loadedImage: driveLoadedImage(log)
         case .actionBar: driveActionBar(log)
+        case .histogramRow: driveHistogramRow(log)
+        case .swipeActionBar: driveSwipeActionBar(log)
+        case .searchField: driveSearchField(log)
+        case .searchSuggestionRow: driveSearchSuggestionRow(log)
+        case .toast: driveToast(log)
+        case .codeField: driveCodeField(log)
+        case .copyableText: driveCopyableText(log)
+        case .addressCard: driveAddressCard(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity

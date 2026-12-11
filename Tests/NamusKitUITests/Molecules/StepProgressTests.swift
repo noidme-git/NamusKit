@@ -62,6 +62,21 @@ struct StepProgressTests {
         #expect(!readOnly.contains(ButtonChromeLook.labelAccessibility))
     }
 
+    @Test("The step the task reaches is announced through the environment's announcer, and written with its number")
+    func announcesThroughAnnouncer() {
+        let sink = InMemoryLogSink()
+        let heard = HeardAnnouncements()
+        StepProgressLook.announce(
+            StepProgressLook.Focus(index: 1, status: .current),
+            count: 3,
+            in: Locale(identifier: "en"),
+            announcer: Announcer { heard.announce($0) },
+            events: StepProgressEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        )
+        #expect(heard.words == ["Step 2 of 3, current"])
+        #expect(sink.entries.map(\.message) == ["currentChanged step=2 status=current"])
+    }
+
     @Test("Going back to a step writes its number, then hands its identifier to the app")
     func select() {
         let sink = InMemoryLogSink()
