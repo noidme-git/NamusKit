@@ -172,14 +172,15 @@ struct WordsFormatterTests {
         #expect(format("%1$65@", [.string("a")]) == nil)
     }
 
-    /// `%d` reads 32 bits, so a count past them is refused rather than printed wrongly; `%lld` reads it whole.
+    /// `%d` reads 32 bits, so a count past them is refused rather than printed wrongly; `%lld` reads it whole. Each
+    /// is grouped for the locale.
     @Test func aWholeNumberIsReadAtTheWidthItsModifierNames() {
         let past32Bits = Value.integer(3_000_000_000)
-        #expect(format("%d", [.integer(2_147_483_647)]) == "2147483647")
+        #expect(format("%d", [.integer(2_147_483_647)]) == "2,147,483,647")
         #expect(format("%d", [past32Bits]) == nil)
         #expect(format("%hd", [past32Bits]) == nil)
-        #expect(format("%lld", [past32Bits]) == "3000000000")
-        #expect(format("%ld", [past32Bits]) == "3000000000")
+        #expect(format("%lld", [past32Bits]) == "3,000,000,000")
+        #expect(format("%ld", [past32Bits]) == "3,000,000,000")
         #expect(format("%1$d %1$lld", [.integer(1)]) == nil)
     }
 
