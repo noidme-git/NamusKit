@@ -40,6 +40,14 @@ struct ValueCoercionTests {
         #expect(ValueCoercion.coerce(.string("p-1"), to: .id, in: types) == .string("p-1"))
     }
 
+    @Test func anIdentifierIsHeldToTheLengthTheAppWasValidatedWith() {
+        var short = types
+        short.identifierLength = 4
+        #expect(ValueCoercion.coerce(.string("abcd"), to: .id, in: short) == .string("abcd"))
+        #expect(ValueCoercion.coerce(.string("abcde"), to: .id, in: short) == nil)
+        #expect(ValueCoercion.coerce(.string("abcde"), to: .id, in: types) == .string("abcde"))
+    }
+
     @Test func nothingElseConverts() {
         #expect(ValueCoercion.coerce(.string("1"), to: .integer, in: types) == nil)
         #expect(ValueCoercion.coerce(.bool(true), to: .string, in: types) == nil)
