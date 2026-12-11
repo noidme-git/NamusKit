@@ -72,7 +72,9 @@ struct DefinitionDecoder {
                     baseURL: URL(string: backend.string("baseURL")) ?? URL(filePath: "/"),
                     credential: backend.optionalIdentifier("credential"),
                     route: AppManifest.Route(rawValue: backend.string("route")) ?? .direct,
-                    writes: writes.map { AppManifest.Backend.Writes(burst: $0.integer("burst"), perSecond: $0.number("perSecond")) },
+                    writes: writes.map {
+                        AppManifest.Backend.Writes(burst: $0.integer("burst"), perSecond: $0.number("perSecond"))
+                    },
                     allowsSensitive: backend.bool("allowsSensitive")
                 )
             } ?? [:],
@@ -83,7 +85,8 @@ struct DefinitionDecoder {
                     parameters: link.optionalObject("params")?.identifierMap { kind in
                         AppManifest.Link.ParameterKind(rawValue: kind.stringValue) ?? .string
                     } ?? [:],
-                    destination: link.optionalString("opens").flatMap(AppManifest.Link.Destination.init(rawValue:)) ?? .inApp
+                    destination: link.optionalString("opens").flatMap(AppManifest.Link.Destination.init(rawValue:))
+                        ?? .inApp
                 )
             } ?? [:],
             deepLinks: root.optional("deepLinks")?.elements.map { link in
@@ -121,7 +124,8 @@ struct DefinitionDecoder {
                 ScreenDefinition.Alert(
                     title: propertyValue(alert.member("title")) ?? .verbatim(""),
                     message: alert.optional("message").flatMap { propertyValue($0) },
-                    style: alert.optionalString("style").flatMap(ScreenDefinition.Alert.Style.init(rawValue:)) ?? .alert,
+                    style: alert.optionalString("style").flatMap(ScreenDefinition.Alert.Style.init(rawValue:))
+                        ?? .alert,
                     buttons: alert.array("buttons").map { button in
                         ScreenDefinition.Alert.Button(
                             title: localizedText(button.member("title")),
@@ -203,7 +207,11 @@ struct DefinitionDecoder {
                     method: DataDefinition.Method(rawValue: endpoint.string("method")) ?? .get,
                     path: endpoint.member("path").elementValues.map { part($0) },
                     parameters: parameters(endpoint.optionalObject("params")),
-                    query: Dictionary(uniqueKeysWithValues: (endpoint.optionalObject("query")?.sortedMembers ?? []).map { ($0.0, part($0.1)) }),
+                    query: Dictionary(
+                        uniqueKeysWithValues: (endpoint.optionalObject("query")?.sortedMembers ?? []).map {
+                            ($0.0, part($0.1))
+                        }
+                    ),
                     body: endpoint.optionalObject("body")?.identifierMap { $0.identifier("param") } ?? [:],
                     response: valueType(endpoint.member("response")) ?? .string,
                     maximumResponseBytes: endpoint.optionalInteger("maxResponseBytes"),
@@ -287,7 +295,8 @@ struct DefinitionDecoder {
             type: ComponentType(rawValue: value.string("type")) ?? .fragment,
             id: value.optionalIdentifier("id"),
             condition: value.optional("if").flatMap { formula($0) },
-            properties: value.optionalObject("props")?.identifierMap { propertyValue($0) } .compactMapValues { $0 } ?? [:],
+            properties: value.optionalObject("props")?.identifierMap { propertyValue($0) }.compactMapValues { $0 }
+                ?? [:],
             modifiers: modifiers.map { self.modifiers($0) } ?? Node.Modifiers(),
             accessibility: accessibility.map { self.accessibility($0) } ?? Node.Accessibility(),
             events: value.optionalObject("on")?.identifierMap { actions($0) } ?? [:],
@@ -320,7 +329,9 @@ struct DefinitionDecoder {
         modifiers.concealed = value.optional("concealed").flatMap { propertyValue($0) }
         modifiers.skeleton = value.optional("skeleton").flatMap { propertyValue($0) }
         modifiers.privacySensitive = value.optionalBool("privacySensitive")
-        modifiers.legibilityScrim = value.optionalString("legibilityScrim").flatMap(Node.Modifiers.ScrimEdge.init(rawValue:))
+        modifiers.legibilityScrim = value.optionalString("legibilityScrim").flatMap(
+            Node.Modifiers.ScrimEdge.init(rawValue:)
+        )
         modifiers.componentTokens = tokens(value.optionalObject("componentTokens"))
         return modifiers
     }
@@ -353,7 +364,9 @@ struct DefinitionDecoder {
         let effect: Action.Effect
         switch name {
         case "state.set":
-            guard let path = StatePath(value.string("path")), let argument = argument(value.member("value")) else { return nil }
+            guard let path = StatePath(value.string("path")), let argument = argument(value.member("value")) else {
+                return nil
+            }
             effect = .setState(path, argument)
         case "state.reset":
             guard let path = StatePath(value.string("path")) else { return nil }

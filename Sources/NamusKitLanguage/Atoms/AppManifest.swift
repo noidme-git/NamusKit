@@ -57,14 +57,6 @@ public struct AppManifest: Hashable, Sendable {
 
     /// A server the app talks to.
     public struct Backend: Hashable, Sendable {
-        /// How fast writes may go: a burst, then a steady rate.
-        public struct Writes: Hashable, Sendable {
-            /// How many writes may go at once.
-            public let burst: Int
-            /// How many writes per second may follow.
-            public let perSecond: Double
-        }
-
         /// The `https` URL every endpoint's path is added to, ending in `/`.
         public let baseURL: URL
         /// The name of the credential the app's Swift attaches; nil for none. Credentials never live in a definition.
@@ -79,22 +71,6 @@ public struct AppManifest: Hashable, Sendable {
 
     /// A web address the app may open, with typed parameters.
     public struct Link: Hashable, Sendable {
-        /// What a link parameter holds.
-        public enum ParameterKind: String, Hashable, Sendable, CaseIterable {
-            /// An identifier.
-            case id
-            /// Text.
-            case string
-        }
-
-        /// Where the link opens.
-        public enum Destination: String, Hashable, Sendable, CaseIterable {
-            /// In the app.
-            case inApp
-            /// In the browser.
-            case browser
-        }
-
         /// The `https` address, with `{name}` where each parameter goes as one percent-encoded segment.
         public let template: String
         /// The parameters by name.
@@ -146,4 +122,32 @@ public struct AppManifest: Hashable, Sendable {
     public let deepLinks: [DeepLink]
     /// The settings file's identifier; nil when the app has no settings.
     public let settings: Identifier?
+}
+
+extension AppManifest.Backend {
+    /// How fast writes may go: a burst, then a steady rate.
+    public struct Writes: Hashable, Sendable {
+        /// How many writes may go at once.
+        public let burst: Int
+        /// How many writes per second may follow.
+        public let perSecond: Double
+    }
+}
+
+extension AppManifest.Link {
+    /// What a link parameter holds.
+    public enum ParameterKind: String, Hashable, Sendable, CaseIterable {
+        /// An identifier.
+        case id
+        /// Text.
+        case string
+    }
+
+    /// Where the link opens.
+    public enum Destination: String, Hashable, Sendable, CaseIterable {
+        /// In the app.
+        case inApp
+        /// In the browser.
+        case browser
+    }
 }

@@ -70,8 +70,14 @@ enum TestVocabulary {
             slots: [ComponentSchema.Slot("leading"), ComponentSchema.Slot("trailing")],
             events: [.tap]
         ),
-        ComponentSchema("PriceText", properties: [.value("price", .price, isRequired: true), .constant("emphasis", .string)]),
-        ComponentSchema("OriginalPriceText", properties: [.value("price", .price, isRequired: true), .value("caption", .text)]),
+        ComponentSchema(
+            "PriceText",
+            properties: [.value("price", .price, isRequired: true), .constant("emphasis", .string)]
+        ),
+        ComponentSchema(
+            "OriginalPriceText",
+            properties: [.value("price", .price, isRequired: true), .value("caption", .text)]
+        ),
         ComponentSchema(
             "Banner",
             properties: [
@@ -93,9 +99,14 @@ enum TestVocabulary {
         ),
         ComponentSchema(
             "Avatar",
-            properties: [.value("name", .text, isRequired: true), .value("colorSeed", .string), .constant("size", .string)]
+            properties: [
+                .value("name", .text, isRequired: true), .value("colorSeed", .string), .constant("size", .string)
+            ]
         ),
-        ComponentSchema("TimestampText", properties: [.value("date", .date, isRequired: true), .constant("style", .string)]),
+        ComponentSchema(
+            "TimestampText",
+            properties: [.value("date", .date, isRequired: true), .constant("style", .string)]
+        ),
         ComponentSchema("DeliveryMark", properties: [.value("status", .deliveryStatus, isRequired: true)]),
         ComponentSchema(
             "TextField",
@@ -114,7 +125,9 @@ enum TestVocabulary {
         )
     ]
 
-    private static let stack: [ComponentSchema.Property] = [.constant("spacing", .string), .constant("alignment", .string)]
+    private static let stack: [ComponentSchema.Property] = [
+        .constant("spacing", .string), .constant("alignment", .string)
+    ]
 
     // MARK: Capabilities
 

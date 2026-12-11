@@ -118,10 +118,15 @@ public struct SchemaWriter: Sendable {
 
     /// A closed object: its fields, `$comment`, and nothing else. `tag` replaces one field's schema, as a tagged
     /// shape's case fixes its tag.
-    private func object(_ object: ObjectShape, references prefix: String, tag: (name: String, schema: JSONValue)?) -> JSONValue {
+    private func object(
+        _ object: ObjectShape,
+        references prefix: String,
+        tag: (name: String, schema: JSONValue)?
+    ) -> JSONValue {
         var properties: [String: JSONValue] = [ObjectShape.commentKey: ["$ref": .string(prefix + "comment")]]
         for field in object.fields {
-            properties[field.name] = field.name == tag?.name ? tag?.schema ?? .null : schema(field.shape, references: prefix)
+            properties[field.name] =
+                field.name == tag?.name ? tag?.schema ?? .null : schema(field.shape, references: prefix)
         }
         var members: [String: JSONValue] = [
             "type": "object",
@@ -131,7 +136,9 @@ public struct SchemaWriter: Sendable {
         let required = object.fields.filter(\.isRequired).map { JSONValue.string($0.name) }
         if !required.isEmpty { members["required"] = .array(required) }
         if !object.exactlyOne.isEmpty {
-            members["oneOf"] = .array(object.exactlyOne.map { group in ["required": .array(group.map(JSONValue.string))] })
+            members["oneOf"] = .array(
+                object.exactlyOne.map { group in ["required": .array(group.map(JSONValue.string))] }
+            )
         }
         return .object(members)
     }

@@ -3,6 +3,9 @@ import NamusKitWire
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// Reading one file strictly: every byte untrusted, every object closed, every string clean.
 ///
 /// These are class tests, as the format's rules require: each rule is tried with every member of its class of bad
@@ -50,7 +53,8 @@ import Testing
     }
 
     @Test(arguments: [
-        "", "{", "[]x", "{ \"a\": 1, }", "{ 'a': 1 }", "{ \"a\": 01 }", "{ \"a\": NaN }", "\u{FEFF}{}", "{ \"a\": 1e400 }",
+        "", "{", "[]x", "{ \"a\": 1, }", "{ 'a': 1 }", "{ \"a\": 01 }", "{ \"a\": NaN }", "\u{FEFF}{}",
+        "{ \"a\": 1e400 }",
         "{ \"a\": 9007199254740993 }", "// comment\n{}"
     ])
     func textThatIsntStrictJSONIsRefused(text: String) {
@@ -84,7 +88,9 @@ import Testing
     /// arrive escaped, as valid JSON.
     func screenData(verbatim text: String) throws -> Data {
         let json = try JSONValue(parsing: Data(screen.utf8))
-        guard case .object(var root) = json, case .object(var body) = root["body"], case .object(var props) = body["props"] else {
+        guard case .object(var root) = json, case .object(var body) = root["body"],
+            case .object(var props) = body["props"]
+        else {
             throw NotAScreen()
         }
         props["text"] = .object(["verbatim": .string(text)])
@@ -101,12 +107,16 @@ import Testing
             scalars.insert(scalar, at: position)
             var text = ""
             text.unicodeScalars.append(contentsOf: scalars)
-            #expect(codes(try screenData(verbatim: text)) == [.forbiddenCharacter], "U+\(String(scalar.value, radix: 16)) at \(position)")
+            #expect(
+                codes(try screenData(verbatim: text)) == [.forbiddenCharacter],
+                "U+\(String(scalar.value, radix: 16)) at \(position)"
+            )
         }
     }
 
     @Test func aForbiddenCharacterInAKeyIsRefused() {
-        let text = "{ \"namus\": \"0.1\", \"kind\": \"screen\", \"id\": \"home\", \"body\": { \"type\": \"Spacer\" }, \"a\\u202Eb\": 1 }"
+        let text =
+            "{ \"namus\": \"0.1\", \"kind\": \"screen\", \"id\": \"home\", \"body\": { \"type\": \"Spacer\" }, \"a\\u202Eb\": 1 }"
         #expect(codes(text) == [.forbiddenCharacter])
     }
 
@@ -117,8 +127,10 @@ import Testing
     }
 
     @Test(arguments: [
-        "Bearer abc.def", "-----BEGIN PRIVATE KEY-----", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
-        "sk_live_51HxQ2bEXAMPLEkey", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345", "AKIAIOSFODNN7EXAMPLE", "q8Zt3Lm9Vx2Rk7Pw4Ny6Bs1Hd5Jf0Gc8"
+        "Bearer abc.def", "-----BEGIN PRIVATE KEY-----",
+        "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U",
+        "sk_live_51HxQ2bEXAMPLEkey", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345", "AKIAIOSFODNN7EXAMPLE",
+        "q8Zt3Lm9Vx2Rk7Pw4Ny6Bs1Hd5Jf0Gc8"
     ])
     func textThatLooksLikeASecretIsRefused(text: String) throws {
         #expect(codes(try screenData(verbatim: text)) == [.looksLikeSecret])
@@ -139,8 +151,11 @@ import Testing
                     Issue.record("\(path) read with an unknown key at \(pointer)")
                 } catch {
                     // The refusal is about the object that gained the key, or something inside it.
-                    let at = pointer.description
-                    #expect(error.diagnostics.contains { $0.pointer.description.hasPrefix(at) }, "\(path) \(at): \(error.diagnostics)")
+                    let place = pointer.description
+                    #expect(
+                        error.diagnostics.contains { $0.pointer.description.hasPrefix(place) },
+                        "\(path) \(place): \(error.diagnostics)"
+                    )
                 }
                 checked += 1
             }
@@ -149,7 +164,11 @@ import Testing
     }
 
     /// The document with `key` added to each object in it, by the pointer to that object.
-    static func variants(of value: JSONValue, adding key: String, at pointer: JSONPointer = .root) -> [(JSONPointer, JSONValue)] {
+    static func variants(
+        of value: JSONValue,
+        adding key: String,
+        at pointer: JSONPointer = .root
+    ) -> [(JSONPointer, JSONValue)] {
         switch value {
         case .object(let members):
             var found: [(JSONPointer, JSONValue)] = []
@@ -183,18 +202,25 @@ import Testing
         // A formula where words go, words where a binding goes, a binding where a formula goes: each is refused.
         let mixed = #"{ "type": "Text", "props": { "text": { "=": "a", "string": "home.title" } } }"#
         #expect(codes(TestProject.screen("home", body: mixed)).isEmpty == false)
-        let unknownEffect = #"{ "type": "Button", "on": { "tap": [ { "do": "state.set", "path": "screen.a", "value": 1, "with": {} } ] } }"#
+        let unknownEffect =
+            #"{ "type": "Button", "on": { "tap": [ { "do": "state.set", "path": "screen.a", "value": 1, "with": {} } ] } }"#
         #expect(codes(TestProject.screen("home", body: unknownEffect)).contains(.unknownKey))
     }
 
     // MARK: Versions
 
     @Test func aNewerVersionIsRefusedByName() {
-        #expect(codes(screen.replacingOccurrences(of: #""namus": "0.1""#, with: #""namus": "0.2""#)) == [.unsupportedVersion])
+        #expect(
+            codes(screen.replacingOccurrences(of: #""namus": "0.1""#, with: #""namus": "0.2""#)) == [
+                .unsupportedVersion
+            ]
+        )
     }
 
     @Test func anOlderVersionWithNoMigrationIsRefused() {
-        #expect(codes(screen.replacingOccurrences(of: #""namus": "0.1""#, with: #""namus": "0.0""#)) == [.unknownVersion])
+        #expect(
+            codes(screen.replacingOccurrences(of: #""namus": "0.1""#, with: #""namus": "0.0""#)) == [.unknownVersion]
+        )
     }
 
     @Test func anOlderVersionIsMigratedStepByStep() {
@@ -224,8 +250,13 @@ import Testing
                 switch random.next() % 4 {
                 case 0: bytes[Int(random.next() % UInt64(bytes.count))] = UInt8(truncatingIfNeeded: random.next())
                 case 1: bytes.removeSubrange(Int(random.next() % UInt64(bytes.count))...)
-                case 2: bytes.insert(contentsOf: Array("\"\"{}[],:\\".utf8).shuffled(using: &random).prefix(3), at: Int(random.next() % UInt64(bytes.count)))
-                default: bytes.swapAt(Int(random.next() % UInt64(bytes.count)), Int(random.next() % UInt64(bytes.count)))
+                case 2:
+                    bytes.insert(
+                        contentsOf: Array("\"\"{}[],:\\".utf8).shuffled(using: &random).prefix(3),
+                        at: Int(random.next() % UInt64(bytes.count))
+                    )
+                default:
+                    bytes.swapAt(Int(random.next() % UInt64(bytes.count)), Int(random.next() % UInt64(bytes.count)))
                 }
                 do {
                     _ = try reader.read(Data(bytes), path: path)
@@ -240,8 +271,10 @@ import Testing
     @Test(arguments: 0..<4)
     func generatedFormulasParseOrAreRefused(seed: UInt64) {
         var random = SplitMix64(seed: seed)
-        let pieces = ["a", ".", "b", "(", ")", "[", "]", "0", "1.5", "'x'", "+", "-", "*", "/", "%", "!", "&&", "||", "??",
-                      "?", ":", "==", "<", ",", "count", "filter", "it", "null", " "]
+        let pieces = [
+            "a", ".", "b", "(", ")", "[", "]", "0", "1.5", "'x'", "+", "-", "*", "/", "%", "!", "&&", "||", "??",
+            "?", ":", "==", "<", ",", "count", "filter", "it", "null", " "
+        ]
         for _ in 0..<2_000 {
             let length = Int(random.next() % 40) + 1
             let source = (0..<length).map { _ in pieces[Int(random.next() % UInt64(pieces.count))] }.joined()
@@ -274,3 +307,4 @@ struct SplitMix64: RandomNumberGenerator {
         return value ^ (value >> 31)
     }
 }
+// swiftlint:enable line_length

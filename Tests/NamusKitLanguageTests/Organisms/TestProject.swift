@@ -31,12 +31,20 @@ struct TestProject {
         TestProject(files: [
             "app.namus.json": manifest,
             "themes/brand.namus.json": theme,
-            "screens/home.namus.json": screen("home", body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#)
+            "screens/home.namus.json": screen(
+                "home",
+                body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
+            )
         ])
     }
 
     /// The text of a screen with `body`, and `extra` keys (written with a trailing comma) before it.
-    static func screen(_ id: String, title: String = #"{ "string": "home.title" }"#, extra: String = "", body: String) -> String {
+    static func screen(
+        _ id: String,
+        title: String = #"{ "string": "home.title" }"#,
+        extra: String = "",
+        body: String
+    ) -> String {
         """
         { "namus": "0.1", "kind": "screen", "id": "\(id)", "title": \(title), \(extra) "body": \(body) }
         """
@@ -100,7 +108,7 @@ struct TestProject {
         }
         let catalog: [String: Any] = ["sourceLanguage": "en", "version": "1.0", "strings": strings]
         let data = (try? JSONSerialization.data(withJSONObject: catalog, options: [.sortedKeys])) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+        return String(bytes: data, encoding: .utf8) ?? ""
     }
 
     /// The project's files, with the catalog, unless a test put its own.
@@ -122,12 +130,14 @@ struct TestProject {
     // MARK: Validating
 
     /// The validated app.
+    @discardableResult
     func validate(
         vocabulary: Vocabulary = TestVocabulary.standard,
         configuration: BuildConfiguration = .release,
         limits: Limits = .standard
     ) throws(LanguageError) -> ValidatedApp {
-        try Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: .disabled).validate(projectFiles)
+        let validator = Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: .disabled)
+        return try validator.validate(projectFiles)
     }
 
     /// Every diagnostic validation gives: the errors when it fails, the warnings when it passes.
@@ -144,8 +154,12 @@ struct TestProject {
     }
 
     /// The codes of the errors validation gives, sorted, each once.
-    func errors(vocabulary: Vocabulary = TestVocabulary.standard, configuration: BuildConfiguration = .release) -> [Diagnostic.Code] {
-        let codes = diagnostics(vocabulary: vocabulary, configuration: configuration).filter { $0.severity == .error }.map(\.code)
+    func errors(
+        vocabulary: Vocabulary = TestVocabulary.standard,
+        configuration: BuildConfiguration = .release
+    ) -> [Diagnostic.Code] {
+        let codes = diagnostics(vocabulary: vocabulary, configuration: configuration).filter { $0.severity == .error }
+            .map(\.code)
         return Array(Set(codes)).sorted { $0.number < $1.number }
     }
 

@@ -87,7 +87,8 @@ public struct ProjectCheck: Sendable {
     }
 
     private func check(_ files: ProjectFiles, checksLock: Bool) -> ValidationReport {
-        let lockProblems = checksLock ? HashLock(log: log).verify(files, reader: DefinitionReader(limits: limits, log: log)) : []
+        let lockProblems =
+            checksLock ? HashLock(log: log).verify(files, reader: DefinitionReader(limits: limits, log: log)) : []
         let validator = Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: log)
         do {
             let app = try validator.validate(files)
@@ -97,8 +98,14 @@ public struct ProjectCheck: Sendable {
                 nodeCount: lockProblems.isEmpty ? app.nodeCount : 0
             )
         } catch {
-            let screens = files.paths.count { if case .definition("screen", _) = FileRole(path: $0) { true } else { false } }
-            return ValidationReport(diagnostics: Validator.sorted(lockProblems + error.diagnostics), screenCount: screens, nodeCount: 0)
+            let screens = files.paths.count {
+                if case .definition("screen", _) = FileRole(path: $0) { true } else { false }
+            }
+            return ValidationReport(
+                diagnostics: Validator.sorted(lockProblems + error.diagnostics),
+                screenCount: screens,
+                nodeCount: 0
+            )
         }
     }
 }

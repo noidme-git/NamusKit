@@ -2,6 +2,9 @@ import Foundation
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// The project as a whole: which files it has, where each goes, and the manifest's references.
 @Suite struct ValidatorProjectTests {
     @Test func theMinimalProjectIsValidWithNoWarnings() throws {
@@ -15,13 +18,19 @@ import Testing
         #expect(TestProject.minimal.removing("app.namus.json").errors() == [.missingManifest])
     }
 
-    @Test(arguments: ["notes.txt", "screens/home.json", "screens/Home.namus.json", "screens/nested/home.namus.json", "Settings.namus.json"])
+    @Test(arguments: [
+        "notes.txt", "screens/home.json", "screens/Home.namus.json", "screens/nested/home.namus.json",
+        "Settings.namus.json"
+    ])
     func aFileWhereNoFileGoesIsRefused(path: String) {
         #expect(TestProject.minimal.with(path, "{}").errors().contains(.unexpectedFile))
     }
 
     @Test func aFileWhoseIDIsntItsNameIsRefused() {
-        let project = TestProject.minimal.with("screens/other.namus.json", TestProject.screen("home", body: #"{ "type": "Spacer" }"#))
+        let project = TestProject.minimal.with(
+            "screens/other.namus.json",
+            TestProject.screen("home", body: #"{ "type": "Spacer" }"#)
+        )
         #expect(project.errors() == [.idMismatch])
     }
 
@@ -56,16 +65,16 @@ import Testing
 
     @Test func tabsHaveUniqueIDsAndOneSearchTab() {
         let manifest = #"""
-        {
-          "namus": "0.1", "kind": "app", "id": "test", "minimumRenderer": "0.1",
-          "strings": { "table": "Namus", "locales": ["en"] },
-          "theme": { "default": "brand" },
-          "navigation": { "tabs": [
-            { "id": "home", "title": { "string": "home.title" }, "systemImage": "house", "root": "home", "role": "search" },
-            { "id": "home", "title": { "string": "home.title" }, "systemImage": "magnifyingglass", "root": "home", "role": "search" }
-          ] }
-        }
-        """#
+            {
+              "namus": "0.1", "kind": "app", "id": "test", "minimumRenderer": "0.1",
+              "strings": { "table": "Namus", "locales": ["en"] },
+              "theme": { "default": "brand" },
+              "navigation": { "tabs": [
+                { "id": "home", "title": { "string": "home.title" }, "systemImage": "house", "root": "home", "role": "search" },
+                { "id": "home", "title": { "string": "home.title" }, "systemImage": "magnifyingglass", "root": "home", "role": "search" }
+              ] }
+            }
+            """#
         let diagnostics = TestProject.minimal.with("app.namus.json", manifest).diagnostics()
         #expect(diagnostics.filter { $0.code == .duplicateName }.count == 2)
     }
@@ -73,7 +82,10 @@ import Testing
     @Test func aScreenNamedLikeANativeScreenIsRefused() {
         let project = TestProject.minimal
             .with("screens/camera.namus.json", TestProject.screen("camera", body: #"{ "type": "Spacer" }"#))
-            .home(body: #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "navigate.push", "screen": "camera" } ] } }"#)
+            .home(
+                body:
+                    #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "navigate.push", "screen": "camera" } ] } }"#
+            )
         #expect(project.errors().contains(.duplicateName))
     }
 
@@ -121,7 +133,9 @@ import Testing
 /// Words: the String Catalog, its keys, locales and arguments.
 @Suite struct ValidatorWordsTests {
     @Test func anUnknownKeyIsRefused() {
-        let project = TestProject.minimal.home(body: #"{ "type": "Text", "props": { "text": { "string": "home.missing" } } }"#)
+        let project = TestProject.minimal.home(
+            body: #"{ "type": "Text", "props": { "text": { "string": "home.missing" } } }"#
+        )
         #expect(project.errors() == [.unknownStringKey])
     }
 
@@ -143,7 +157,8 @@ import Testing
             .adding(words: ["home.count": "%@"])
             .home(
                 extra: #""params": { "tags": "list<string>" },"#,
-                body: #"{ "type": "Text", "props": { "text": { "string": "home.count", "args": [ { "=": "params.tags" } ] } } }"#
+                body:
+                    #"{ "type": "Text", "props": { "text": { "string": "home.count", "args": [ { "=": "params.tags" } ] } } }"#
             )
         #expect(project.errors().contains(.typeMismatch))
     }
@@ -177,3 +192,4 @@ import Testing
         #expect(throws: Never.self) { try project.validate() }
     }
 }
+// swiftlint:enable line_length

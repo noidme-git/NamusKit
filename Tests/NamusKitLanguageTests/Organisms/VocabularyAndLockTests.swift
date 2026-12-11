@@ -18,19 +18,23 @@ import Testing
     }
 
     @Test func aRegistrationThatBreaksTheRulesIsKeptOutAndReported() {
-        let vocabulary = Vocabulary(registry: {
-            var registry = Registry()
-            registry.add(ComponentSchema("ForEach"))
-            registry.add(ComponentSchema("Card", accessibleName: .required(property: "title")))
-            registry.add(Capability("api.send", effects: [.network]) { _ in .null })
-            registry.add(Capability("send", effects: [.network]) { _ in .null })
-            registry.add(Capability("note.save", parameters: [Parameter("body", .text)], effects: [.storage]) { _ in .null })
-            registry.add(RecordType("bad name", fields: [RecordType.Field("id", .id)]))
-            registry.add(RecordType("Empty", fields: []))
-            registry.add(RecordType("Owner", fields: [RecordType.Field("pet", .named("Pet"))]))
-            registry.add(NativeScreen("scanner", parameters: [Parameter("mode", .named("Mode"))]))
-            return registry
-        }())
+        let vocabulary = Vocabulary(
+            registry: {
+                var registry = Registry()
+                registry.add(ComponentSchema("ForEach"))
+                registry.add(ComponentSchema("Card", accessibleName: .required(property: "title")))
+                registry.add(Capability("api.send", effects: [.network]) { _ in .null })
+                registry.add(Capability("send", effects: [.network]) { _ in .null })
+                registry.add(
+                    Capability("note.save", parameters: [Parameter("body", .text)], effects: [.storage]) { _ in .null }
+                )
+                registry.add(RecordType("bad name", fields: [RecordType.Field("id", .id)]))
+                registry.add(RecordType("Empty", fields: []))
+                registry.add(RecordType("Owner", fields: [RecordType.Field("pet", .named("Pet"))]))
+                registry.add(NativeScreen("scanner", parameters: [Parameter("mode", .named("Mode"))]))
+                return registry
+            }()
+        )
         let expected: [Diagnostic.Code] = [
             .invalidFormat, .invalidFormat, .invalidFormat, .invalidType, .unknownType, .unknownType, .unknownProperty,
             .duplicateName, .duplicateName
@@ -72,7 +76,9 @@ import Testing
 
     @Test func theSameFilesGiveTheSameLock() {
         let files = project.projectFiles.contents
-        #expect(HashLock().lockFile(for: files, renderer: "0.1.0") == HashLock().lockFile(for: files, renderer: "0.1.0"))
+        #expect(
+            HashLock().lockFile(for: files, renderer: "0.1.0") == HashLock().lockFile(for: files, renderer: "0.1.0")
+        )
     }
 
     @Test func aLockedProjectPasses() {

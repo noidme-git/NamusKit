@@ -9,7 +9,9 @@ import Testing
         #expect(Identifier(rawValue: text) != nil)
     }
 
-    @Test(arguments: ["", "Product", "product_id", "product-id", "2nd", "prodüct", "a b", String(repeating: "a", count: 49)])
+    @Test(arguments: [
+        "", "Product", "product_id", "product-id", "2nd", "prodüct", "a b", String(repeating: "a", count: 49)
+    ])
     func anIdentifierRefusesEverythingElse(text: String) {
         #expect(Identifier(rawValue: text) == nil)
     }
@@ -90,7 +92,12 @@ import Testing
     }
 
     @Test func aDiagnosticReadsAsOneLine() {
-        let diagnostic = Diagnostic(.unknownKey, file: "screens/home.namus.json", at: JSONPointer.root.appending("body"), "Remove it.")
+        let diagnostic = Diagnostic(
+            .unknownKey,
+            file: "screens/home.namus.json",
+            at: JSONPointer.root.appending("body"),
+            "Remove it."
+        )
         #expect(diagnostic.description == "screens/home.namus.json#/body: error N0106 unknownKey: Remove it.")
     }
 
@@ -100,7 +107,10 @@ import Testing
             Diagnostic(.unusedString, .warning, file: "b", at: .root, "x")
         ])
         #expect(error.logDescription == "LanguageError.invalid errors=1 first=N0106")
-        #expect(LanguageError.settingsRejected(.notCanonical).logDescription == "LanguageError.settingsRejected notCanonical")
+        #expect(
+            LanguageError.settingsRejected(.notCanonical).logDescription
+                == "LanguageError.settingsRejected notCanonical"
+        )
     }
 
     @Test func theStandardLimitsAreTheDocumentedOnes() {

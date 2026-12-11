@@ -31,7 +31,8 @@ struct TextScan {
             check(text, at: pointer, key: key)
         case .array(let elements):
             guard depth < limits.jsonDepth else { return tooDeep(at: pointer) }
-            for (index, element) in elements.enumerated() where !scan(element, at: pointer.appending(index), depth: depth + 1, key: key) {
+            for (index, element) in elements.enumerated()
+            where !scan(element, at: pointer.appending(index), depth: depth + 1, key: key) {
                 return false
             }
         case .object(let members):
@@ -80,7 +81,9 @@ struct TextScan {
 
     /// Where the first character no definition may hold is, counted in Unicode scalars; nil when there's none.
     static func forbiddenPosition(in text: String) -> Int? {
-        text.unicodeScalars.firstIndex(where: isForbidden).map { text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: $0) }
+        text.unicodeScalars.firstIndex(where: isForbidden).map {
+            text.unicodeScalars.distance(from: text.unicodeScalars.startIndex, to: $0)
+        }
     }
 
     /// C0 and C1 control characters, DEL, and the bidi embeddings, overrides, isolates and marks.

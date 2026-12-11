@@ -26,11 +26,18 @@ struct StringCatalog: Sendable {
 
     /// The catalog in `data`, or the diagnostics that say why it can't be read.
     static func read(_ data: Data, file: String, limits: Limits) -> Result<StringCatalog, LanguageError> {
-        func refuse(_ code: Diagnostic.Code, at pointer: JSONPointer = .root, _ message: String) -> Result<StringCatalog, LanguageError> {
+        func refuse(
+            _ code: Diagnostic.Code,
+            at pointer: JSONPointer = .root,
+            _ message: String
+        ) -> Result<StringCatalog, LanguageError> {
             .failure(.invalid([Diagnostic(code, file: file, at: pointer, message)]))
         }
         guard data.count <= limits.stringCatalogBytes else {
-            return refuse(.fileTooLarge, "The String Catalog has \(data.count) bytes; it has at most \(limits.stringCatalogBytes).")
+            return refuse(
+                .fileTooLarge,
+                "The String Catalog has \(data.count) bytes; it has at most \(limits.stringCatalogBytes)."
+            )
         }
         let document: JSONValue
         do {
@@ -58,7 +65,11 @@ struct StringCatalog: Sendable {
                 for (locale, localization) in localizations {
                     var formats: [String] = []
                     guard collectFormats(in: localization, depth: 0, into: &formats) else {
-                        return refuse(.tooDeep, at: pointer.appending("localizations").appending(locale), "Variations nest at most \(maximumVariationDepth) deep.")
+                        return refuse(
+                            .tooDeep,
+                            at: pointer.appending("localizations").appending(locale),
+                            "Variations nest at most \(maximumVariationDepth) deep."
+                        )
                     }
                     guard !formats.isEmpty else { continue }
                     entry.locales.insert(locale)
@@ -75,7 +86,9 @@ struct StringCatalog: Sendable {
     /// Adds the format of every string unit under `localization`, through variations; false when they nest too
     /// deeply.
     private static func collectFormats(in localization: JSONValue, depth: Int, into formats: inout [String]) -> Bool {
-        guard depth <= maximumVariationDepth, case .object(let members) = localization else { return depth <= maximumVariationDepth }
+        guard depth <= maximumVariationDepth, case .object(let members) = localization else {
+            return depth <= maximumVariationDepth
+        }
         if case .object(let unit)? = members["stringUnit"], case .string(let value)? = unit["value"] {
             formats.append(value)
         }

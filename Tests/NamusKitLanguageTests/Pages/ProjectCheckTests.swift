@@ -38,7 +38,8 @@ import Testing
             try lock.write(to: folder.appending(path: HashLock.fileName))
             #expect(check.validate(projectAt: folder).isValid)
         }
-        try TemporaryBundle.withFolder(TestProject.minimal.home(body: #"{ "type": "Carousel" }"#).projectFiles) { folder in
+        let invalid = TestProject.minimal.home(body: #"{ "type": "Carousel" }"#).projectFiles
+        try TemporaryBundle.withFolder(invalid) { folder in
             #expect(throws: LanguageError.self) { try check.lockFile(forProjectAt: folder, renderer: "0.1.0") }
         }
     }

@@ -68,7 +68,13 @@ struct Linker {
     /// How many nodes the app's screens hold, with fragments inserted; set once the pass has counted.
     var totalNodes = 0
 
-    init(project: ReadProject, manifest: Located<AppManifest>, vocabulary: Vocabulary, limits: Limits, configuration: BuildConfiguration) {
+    init(
+        project: ReadProject,
+        manifest: Located<AppManifest>,
+        vocabulary: Vocabulary,
+        limits: Limits,
+        configuration: BuildConfiguration
+    ) {
         self.project = project
         self.manifest = manifest
         self.vocabulary = vocabulary
@@ -140,7 +146,13 @@ struct Linker {
 
     // MARK: Reporting
 
-    mutating func report(_ code: Diagnostic.Code, _ severity: Diagnostic.Severity = .error, file: String, at pointer: JSONPointer, _ message: String) {
+    mutating func report(
+        _ code: Diagnostic.Code,
+        _ severity: Diagnostic.Severity = .error,
+        file: String,
+        at pointer: JSONPointer,
+        _ message: String
+    ) {
         guard isRecording else { return }
         diagnostics.append(Diagnostic(code, severity, file: file, at: pointer, message))
     }
@@ -156,7 +168,15 @@ struct Linker {
             for record in file.value.records {
                 let pointer = JSONPointer.root.appending("types").appending(record.name)
                 if records[record.name] != nil || enumerations[record.name] != nil {
-                    report(.duplicateName, file: file.path, at: pointer, "Another data file or a registration already declares \(record.name). Give this type another name.")
+                    report(
+                        .duplicateName,
+                        file: file.path,
+                        at: pointer,
+                        """
+                        Another data file or a registration already declares \(record.name). Give this type another \
+                        name.
+                        """
+                    )
                 } else {
                     records[record.name] = record
                 }
@@ -164,20 +184,33 @@ struct Linker {
             for enumeration in file.value.enumerations {
                 let pointer = JSONPointer.root.appending("types").appending(enumeration.name)
                 if records[enumeration.name] != nil || enumerations[enumeration.name] != nil {
-                    report(.duplicateName, file: file.path, at: pointer, "Another data file or a registration already declares \(enumeration.name). Give this type another name.")
+                    report(
+                        .duplicateName,
+                        file: file.path,
+                        at: pointer,
+                        """
+                        Another data file or a registration already declares \(enumeration.name). Give this type \
+                        another name.
+                        """
+                    )
                 } else {
                     enumerations[enumeration.name] = enumeration
                 }
             }
         }
-        for name in enumerations.keys { table.enumerations[name] = Set(enumerations[name]?.cases.map(\.rawValue) ?? []) }
+        for name in enumerations.keys {
+            table.enumerations[name] = Set(enumerations[name]?.cases.map(\.rawValue) ?? [])
+        }
         table.enumerations[Self.surfaceRoles] = Set(Node.Modifiers.surfaceRoles)
         // Names first, so a field can be a record declared later.
         for name in records.keys { table.records[name] = [:] }
         for (name, record) in records {
             var fields: [String: TypeTable.Field] = [:]
             for field in record.fields {
-                fields[field.name.rawValue] = TypeTable.Field(type: table.checked(field.type), isSensitive: field.isSensitive)
+                fields[field.name.rawValue] = TypeTable.Field(
+                    type: table.checked(field.type),
+                    isSensitive: field.isSensitive
+                )
             }
             table.records[name] = fields
         }
@@ -185,7 +218,9 @@ struct Linker {
             guard let file = project.dataFiles[id] else { continue }
             for record in file.value.records {
                 for field in record.fields {
-                    let pointer = JSONPointer.root.appending("types").appending(record.name).appending(field.name.rawValue)
+                    let pointer = JSONPointer.root.appending("types").appending(record.name).appending(
+                        field.name.rawValue
+                    )
                     checkDeclaredType(field.type, file: file.path, at: pointer)
                 }
             }
@@ -216,7 +251,9 @@ struct Linker {
             "isOnline": TypeTable.Field(type: .bool, isSensitive: false),
             "now": TypeTable.Field(type: .date, isSensitive: false)
         ]
-        table.records[Self.errorRecord] = ["kind": TypeTable.Field(type: .enumeration("#errorKind"), isSensitive: false)]
+        table.records[Self.errorRecord] = [
+            "kind": TypeTable.Field(type: .enumeration("#errorKind"), isSensitive: false)
+        ]
         for (id, screen) in project.screens {
             table.records["#screen.\(id)"] = stateFields(screen.value.state)
             var data: [String: TypeTable.Field] = [:]
@@ -243,10 +280,16 @@ struct Linker {
     /// The anonymous records of every screen's and fragment's parameters, with the sensitivity found so far.
     mutating func buildParameterTypes() {
         for (id, screen) in project.screens {
-            table.records[Owner.screen(id).parametersRecord] = parameterFields(screen.value.parameters, owner: .screen(id))
+            table.records[Owner.screen(id).parametersRecord] = parameterFields(
+                screen.value.parameters,
+                owner: .screen(id)
+            )
         }
         for (id, fragment) in project.fragments {
-            table.records[Owner.fragment(id).parametersRecord] = parameterFields(fragment.value.parameters, owner: .fragment(id))
+            table.records[Owner.fragment(id).parametersRecord] = parameterFields(
+                fragment.value.parameters,
+                owner: .fragment(id)
+            )
         }
     }
 
@@ -264,7 +307,10 @@ struct Linker {
     private func stateFields(_ state: [Identifier: StateDeclaration]) -> [String: TypeTable.Field] {
         var fields: [String: TypeTable.Field] = [:]
         for (key, declaration) in state {
-            fields[key.rawValue] = TypeTable.Field(type: table.checked(declaration.type), isSensitive: declaration.isSensitive)
+            fields[key.rawValue] = TypeTable.Field(
+                type: table.checked(declaration.type),
+                isSensitive: declaration.isSensitive
+            )
         }
         return fields
     }
@@ -303,11 +349,21 @@ struct Linker {
         case .optional(let wrapped), .list(let wrapped):
             return checkDeclaredType(wrapped, file: file, at: pointer)
         case .text:
-            report(.invalidType, file: file, at: pointer, "text is only for a component's properties; declare string here.")
+            report(
+                .invalidType,
+                file: file,
+                at: pointer,
+                "text is only for a component's properties; declare string here."
+            )
             return false
         case .named(let name):
             guard records[name] != nil || enumerations[name] != nil else {
-                report(.unknownType, file: file, at: pointer, "No data file or registration declares a type named \(name).")
+                report(
+                    .unknownType,
+                    file: file,
+                    at: pointer,
+                    "No data file or registration declares a type named \(name)."
+                )
                 return false
             }
             return true
@@ -347,12 +403,22 @@ struct Linker {
 
     /// A reader of literals and content, held to the app's types.
     var contentReader: ContentReader {
-        ContentReader(records: records, enumerations: enumerations, imageHosts: Set(manifest.value.imageHosts), limits: limits)
+        ContentReader(
+            records: records,
+            enumerations: enumerations,
+            imageHosts: Set(manifest.value.imageHosts),
+            limits: limits
+        )
     }
 
     /// The value a literal gives for `type`, reporting it when it doesn't fit.
     @discardableResult
-    mutating func checkLiteral(_ literal: Literal, fits type: ValueType, file: String, at pointer: JSONPointer) -> Value? {
+    mutating func checkLiteral(
+        _ literal: Literal,
+        fits type: ValueType,
+        file: String,
+        at pointer: JSONPointer
+    ) -> Value? {
         var reader = contentReader
         if let value = reader.read(literal, as: type) { return value }
         let hint: String = switch type.unwrapped {
@@ -369,7 +435,12 @@ struct Linker {
     }
 
     /// The type of a formula, reporting it when it doesn't type-check.
-    mutating func check(_ formula: Formula, in context: FormulaContext, file: String, at pointer: JSONPointer) -> TypedValue? {
+    mutating func check(
+        _ formula: Formula,
+        in context: FormulaContext,
+        file: String,
+        at pointer: JSONPointer
+    ) -> TypedValue? {
         do {
             return try FormulaTypeChecker(table: table).check(formula, in: context)
         } catch {
@@ -394,10 +465,23 @@ struct Linker {
         if table.isAssignable(value.type, to: expected) { return value }
         if value.type.isOptional, table.isAssignable(value.type.unwrapped, to: expected.unwrapped) {
             if !isRequired { return value }
-            report(.optionalNotProven, file: file, at: pointer.appending("="), "This value may be missing, and a value is required here. Check it with '!= null &&', put the node inside an if that does, or give a fallback with '??'.")
+            report(
+                .optionalNotProven,
+                file: file,
+                at: pointer.appending("="),
+                """
+                This value may be missing, and a value is required here. Check it with '!= null &&', put the node \
+                inside an if that does, or give a fallback with '??'.
+                """
+            )
             return nil
         }
-        report(.typeMismatch, file: file, at: pointer.appending("="), "This formula gives \(value.type); a value of type \(type) goes here.")
+        report(
+            .typeMismatch,
+            file: file,
+            at: pointer.appending("="),
+            "This formula gives \(value.type); a value of type \(type) goes here."
+        )
         return nil
     }
 
@@ -413,7 +497,16 @@ struct Linker {
         case .literal(let literal):
             return (checkLiteral(literal, fits: type, file: file, at: pointer) != nil, false)
         case .formula(let formula):
-            guard let value = check(formula, fits: type, isRequired: !type.isOptional, in: context, file: file, at: pointer) else {
+            guard
+                let value = check(
+                    formula,
+                    fits: type,
+                    isRequired: !type.isOptional,
+                    in: context,
+                    file: file,
+                    at: pointer
+                )
+            else {
                 return (false, false)
             }
             return (true, value.isSensitive)

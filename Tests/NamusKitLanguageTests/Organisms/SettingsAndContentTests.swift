@@ -4,6 +4,9 @@ import NamusKitWire
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// Remote settings: the signed envelope, the canonical bytes, and each key held to its declaration.
 @Suite struct SettingsVerifierTests {
     /// A key made for the test run; only its public half is written in the project.
@@ -13,24 +16,32 @@ import Testing
     func app() throws -> ValidatedApp {
         let publicKey = Base64URL.encode(signer.publicKey.rawRepresentation)
         return try TestProject.minimal
-            .manifest(adding: #"""
-            "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
-            "settings": "settings"
-            """#)
-            .with("data/config.namus.json", #"""
-            { "namus": "0.1", "kind": "data", "id": "config",
-              "endpoints": { "settings": { "backend": "api", "method": "GET", "path": ["settings"], "response": "string" } } }
-            """#)
-            .with("settings.namus.json", #"""
-            { "namus": "0.1", "kind": "settings", "id": "settings",
-              "values": {
-                "limit": { "type": "integer", "default": 10, "range": [1, 20], "remote": true },
-                "style": { "type": "string", "default": "plain", "choices": ["plain", "bold"], "remote": true },
-                "note": { "type": "string", "default": "", "maxLength": 5, "remote": true },
-                "local": { "type": "bool", "default": false }
-              },
-              "remote": { "endpoint": "config.settings", "signedBy": "\#(publicKey)", "refresh": "PT1H" } }
-            """#)
+            .manifest(
+                adding: #"""
+                    "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
+                    "settings": "settings"
+                    """#
+            )
+            .with(
+                "data/config.namus.json",
+                #"""
+                { "namus": "0.1", "kind": "data", "id": "config",
+                  "endpoints": { "settings": { "backend": "api", "method": "GET", "path": ["settings"], "response": "string" } } }
+                """#
+            )
+            .with(
+                "settings.namus.json",
+                #"""
+                { "namus": "0.1", "kind": "settings", "id": "settings",
+                  "values": {
+                    "limit": { "type": "integer", "default": 10, "range": [1, 20], "remote": true },
+                    "style": { "type": "string", "default": "plain", "choices": ["plain", "bold"], "remote": true },
+                    "note": { "type": "string", "default": "", "maxLength": 5, "remote": true },
+                    "local": { "type": "bool", "default": false }
+                  },
+                  "remote": { "endpoint": "config.settings", "signedBy": "\#(publicKey)", "refresh": "PT1H" } }
+                """#
+            )
             .validate()
     }
 
@@ -56,11 +67,13 @@ import Testing
 
     @Test func aSignatureByAnotherKeyRefusesEverything() throws {
         let payload = try envelope(#"{"limit":15}"#, signedBy: Curve25519.Signing.PrivateKey())
-        #expect(throws: LanguageError.settingsRejected(.signatureInvalid)) { try SettingsVerifier(app: app()).verify(payload) }
+        #expect(throws: LanguageError.settingsRejected(.signatureInvalid)) {
+            try SettingsVerifier(app: app()).verify(payload)
+        }
     }
 
     @Test func changedValuesRefuseEverything() throws {
-        var text = String(decoding: try envelope(#"{"limit":15}"#), as: UTF8.self)
+        var text = try #require(String(bytes: try envelope(#"{"limit":15}"#), encoding: .utf8))
         // Only the values hold a colon and a brace; the signature's base64url never does.
         text = text.replacingOccurrences(of: ":15}", with: ":16}")
         #expect(throws: LanguageError.settingsRejected(.signatureInvalid)) {
@@ -70,7 +83,9 @@ import Testing
 
     @Test func valuesThatArentCanonicalAreRefused() throws {
         let payload = try envelope(#"{ "limit": 15 }"#)
-        #expect(throws: LanguageError.settingsRejected(.notCanonical)) { try SettingsVerifier(app: app()).verify(payload) }
+        #expect(throws: LanguageError.settingsRejected(.notCanonical)) {
+            try SettingsVerifier(app: app()).verify(payload)
+        }
     }
 
     @Test(arguments: [
@@ -81,7 +96,9 @@ import Testing
         "not JSON"
     ])
     func aPayloadThatIsntTheEnvelopeIsRefused(payload: String) throws {
-        #expect(throws: LanguageError.settingsRejected(.malformed)) { try SettingsVerifier(app: app()).verify(Data(payload.utf8)) }
+        #expect(throws: LanguageError.settingsRejected(.malformed)) {
+            try SettingsVerifier(app: app()).verify(Data(payload.utf8))
+        }
     }
 
     @Test func aPayloadOverTheLimitIsRefusedBeforeItsRead() throws {
@@ -110,7 +127,8 @@ import Testing
     }
 
     @Test func contentIsRebuiltFromItsType() throws {
-        let json = #"[{"id":"a1","title":"Mug","price":{"amount":"499.00","currency":"INR"},"image":{"url":"https://img.example.com/a.jpg"},"secret":"x"}]"#
+        let json =
+            #"[{"id":"a1","title":"Mug","price":{"amount":"499.00","currency":"INR"},"image":{"url":"https://img.example.com/a.jpg"},"secret":"x"}]"#
         let value = try ContentDecoder(app: app()).decode(Data(json.utf8), as: .list(.named("Item")))
         guard case .list(let items) = value, case .record(let fields) = items.first else {
             Issue.record("Not a list of records: \(value)")
@@ -122,7 +140,8 @@ import Testing
     }
 
     @Test func itemsThatDontFitAreDropped() throws {
-        let json = #"[{"id":"a1","title":"Mug","price":{"amount":"1","currency":"INR"}},{"id":"a2"},{"id":"a3","title":"Cup","price":{"amount":"2","currency":"INR"},"image":{"url":"https://elsewhere.example.com/b.jpg"}}]"#
+        let json =
+            #"[{"id":"a1","title":"Mug","price":{"amount":"1","currency":"INR"}},{"id":"a2"},{"id":"a3","title":"Cup","price":{"amount":"2","currency":"INR"},"image":{"url":"https://elsewhere.example.com/b.jpg"}}]"#
         let value = try ContentDecoder(app: app()).decode(Data(json.utf8), as: .list(.named("Item")))
         guard case .list(let items) = value else {
             Issue.record("Not a list")
@@ -157,3 +176,4 @@ import Testing
         }
     }
 }
+// swiftlint:enable line_length

@@ -6,6 +6,9 @@ import NamusKitWire
 import Testing
 @testable import NamusKitLanguage
 
+// Each JSON fixture stays on its line, so a case reads as the file a person would write.
+// swiftlint:disable line_length
+
 /// Every operation of this kit that reads, checks, loads, refuses or drops writes to the log it's given: at the level
 /// docs/KITS.md sets, under "language" and its parts, and never with what a document or content says.
 ///
@@ -45,14 +48,23 @@ struct LogCoverageTests {
             migrator: Migrator(migrations: [Migration(from: FormatVersion(major: 0, minor: 0), to: .current) { $0 }]),
             log: log
         )
-        _ = try migrating.read(Data(TestProject.theme.replacingOccurrences(of: "0.1", with: "0.0").utf8), path: "themes/brand.namus.json")
+        _ = try migrating.read(
+            Data(TestProject.theme.replacingOccurrences(of: "0.1", with: "0.0").utf8),
+            path: "themes/brand.namus.json"
+        )
 
-        #expect(sink.entries.map(Written.init) == [
-            Written(.debug, "language.reader", "Read a theme file of \(TestProject.theme.utf8.count) bytes"),
-            Written(.warning, "language.reader", "Refused a file of \(unknownKey.utf8.count) bytes: LanguageError.invalid errors=1 first=N0106"),
-            Written(.notice, "language.reader", "Migrated a theme file from format 0.0 to 0.1"),
-            Written(.debug, "language.reader", "Read a theme file of \(TestProject.theme.utf8.count) bytes")
-        ])
+        #expect(
+            sink.entries.map(Written.init) == [
+                Written(.debug, "language.reader", "Read a theme file of \(TestProject.theme.utf8.count) bytes"),
+                Written(
+                    .warning,
+                    "language.reader",
+                    "Refused a file of \(unknownKey.utf8.count) bytes: LanguageError.invalid errors=1 first=N0106"
+                ),
+                Written(.notice, "language.reader", "Migrated a theme file from format 0.0 to 0.1"),
+                Written(.debug, "language.reader", "Read a theme file of \(TestProject.theme.utf8.count) bytes")
+            ]
+        )
         expectNothingPersonal()
     }
 
@@ -85,7 +97,11 @@ struct LogCoverageTests {
     @Test func loadingLogsWhyItRefusedAnApp() async throws {
         let invalid = project.home(body: #"{ "type": "Carousel", "props": { "title": { "verbatim": "Asha" } } }"#)
         await TemporaryBundle.expectRefusal(invalid.lockedFiles, log: log)
-        expectEntry(.error, "language.validator", "Invalid: N0311 unknownComponent in screens/home.namus.json at /body/type")
+        expectEntry(
+            .error,
+            "language.validator",
+            "Invalid: N0311 unknownComponent in screens/home.namus.json at /body/type"
+        )
         expectEntry(.error, "language.validator", "Refused an app with 1 error(s) and 0 warning(s)")
         expectEntry(.error, "language.loader", "Couldn't load the app: LanguageError.invalid errors=1 first=N0311")
         expectNothingPersonal()
@@ -125,10 +141,16 @@ struct LogCoverageTests {
 
     @Test func decodingContentLogsWhatItRefusesAndDrops() throws {
         let app = try TestProject.minimal
-            .with("data/shop.namus.json", #"{ "namus": "0.1", "kind": "data", "id": "shop", "types": { "Item": { "id": "id", "title": "string" } } }"#)
+            .with(
+                "data/shop.namus.json",
+                #"{ "namus": "0.1", "kind": "data", "id": "shop", "types": { "Item": { "id": "id", "title": "string" } } }"#
+            )
             .validate()
         let decoder = ContentDecoder(app: app, log: log)
-        _ = try decoder.decode(Data(#"[{"id":"p-1042","title":"Mug","owner":"Asha"},{"id":"x"}]"#.utf8), as: .list(.named("Item")))
+        _ = try decoder.decode(
+            Data(#"[{"id":"p-1042","title":"Mug","owner":"Asha"},{"id":"x"}]"#.utf8),
+            as: .list(.named("Item"))
+        )
         _ = try? decoder.decode(Data(#"{"id":"p-1042","id":"p-1042"}"#.utf8), as: .named("Item"))
         _ = try? decoder.decode(Data(#"{"title":"Mug"}"#.utf8), as: .named("Item"))
         _ = try? decoder.decode(Data(repeating: 32, count: 2_000_000), as: .named("Item"))
@@ -198,11 +220,20 @@ extension LogCoverageTests {
     }
 
     /// Expects an entry at `level` under `category` whose message holds `fragment`.
-    func expectEntry(_ level: LogLevel, _ category: String, _ fragment: String, sourceLocation: SourceLocation = #_sourceLocation) {
+    func expectEntry(
+        _ level: LogLevel,
+        _ category: String,
+        _ fragment: String,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) {
         let found = sink.entries.contains { entry in
             entry.level == level && entry.category == category && entry.message.contains(fragment)
         }
-        #expect(found, "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"", sourceLocation: sourceLocation)
+        #expect(
+            found,
+            "No \(String(describing: level)) entry under \(category) says \"\(fragment)\"",
+            sourceLocation: sourceLocation
+        )
     }
 
     /// Expects the test to have logged, every entry to be under the kit's categories, and no message to show the
@@ -249,7 +280,8 @@ enum LogCoverage {
         "EvaluationScope": "A value holding what a formula reads, which may be personal.",
         "FormatVersion": "A value.",
         "Formula": "A value parsed by pure code; the reader and validator log what's wrong with it by code.",
-        "FormulaEvaluator": "Pure computation on values that may be personal; it throws a failure the caller decides on.",
+        "FormulaEvaluator":
+            "Pure computation on values that may be personal; it throws a failure the caller decides on.",
         "FragmentDefinition": "A value read from a definition.",
         "Identifier": "A name.",
         "JSONPointer": "A value naming a place in a file.",
@@ -295,3 +327,4 @@ enum PublicTypes {
         return Set(text.matches(of: declaration).map { String($0.output.1) })
     }
 }
+// swiftlint:enable line_length

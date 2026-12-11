@@ -69,8 +69,10 @@ public struct SettingsVerifier: Sendable {
         guard payload.count <= limits.remoteSettingsBytes else { throw .tooLarge }
 
         guard case .object(let envelope)? = try? JSONValue(parsing: payload), envelope.count == 2,
-              case .string(let valuesText)? = envelope["values"], case .string(let signatureText)? = envelope["signature"],
-              let signature = try? Base64URL.decode(signatureText), signature.count == 64 else {
+            case .string(let valuesText)? = envelope["values"],
+            case .string(let signatureText)? = envelope["signature"],
+            let signature = try? Base64URL.decode(signatureText), signature.count == 64
+        else {
             throw .malformed
         }
         let signed = Data(valuesText.utf8)

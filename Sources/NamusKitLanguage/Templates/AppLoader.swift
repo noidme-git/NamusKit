@@ -73,13 +73,22 @@ public struct AppLoader: Sendable {
 
     private func loadProject(from bundle: Bundle, folder: String) throws(LanguageError) -> ValidatedApp {
         guard Self.isFolderName(folder), let url = bundle.url(forResource: folder, withExtension: nil) else {
-            throw .invalid([Diagnostic(.missingManifest, file: "", at: .root, "The bundle has no project folder by that name. Add the folder to the app's resources.")])
+            throw .invalid([
+                Diagnostic(
+                    .missingManifest,
+                    file: "",
+                    at: .root,
+                    "The bundle has no project folder by that name. Add the folder to the app's resources."
+                )
+            ])
         }
         let files = try ProjectFolder(url: url, limits: limits, log: log).read()
         let reader = DefinitionReader(limits: limits, log: log)
         let problems = HashLock(log: log).verify(files, reader: reader)
         guard problems.isEmpty else { throw .invalid(problems) }
-        return try Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: log).validate(files)
+        return try Validator(vocabulary: vocabulary, limits: limits, configuration: configuration, log: log).validate(
+            files
+        )
     }
 
     /// Whether `name` is one plain folder name, so a caller can't reach outside the bundle's resources.
