@@ -49,7 +49,6 @@ struct PageIndicatorTests {
         #expect(accessibility.adjustment?.increment.value(as: PageIndicatorLook.Action.self) == .step(.increment))
         #expect(accessibility.activation?.value(as: PageIndicatorLook.Action.self) == .activate)
         #expect(accessibility.inputLabels.map(\.english) == ["Page"])
-        #expect((accessibility.minimumHitSide ?? 0) >= HitArea.minimumSize)
         let applied = AppliedAccessibilityReading.values(in: PageIndicator(count: 6, selection: .constant(1)))
         #expect(applied.contains(accessibility))
     }
@@ -76,10 +75,44 @@ struct PageIndicatorTests {
         #expect(sink.entries.map(\.level) == [.info])
     }
 
-    @Test("The focus ring follows the theme's small controls, in every theme", arguments: Theme.Family.allCases)
-    func focusRing(family: Theme.Family) {
-        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
-        #expect(PageIndicatorLook.focusShape(in: theme) == theme.corners.smallControl)
+    /// The old test compared the ring's shape with the one line that returns it, so nothing showed the ring drew.
+    @Test("With keyboard focus the indicator draws the theme's focus ring around its dots; without it, none")
+    func focusRing() throws {
+        func ringPixels(isFocused: Bool) throws -> Int {
+            let view = PageIndicator(count: 5, selection: .constant(1))
+                .forcingAccessibility(isFocused ? .keyboardFocus : [])
+                .padding(4)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+            let pixels = try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+            let ring = FocusRingLook.color(in: Theme.solid.palette(for: .light), borders: Theme.solid.borders)
+            return pixels.count(of: ring, inColumns: 0..<pixels.width)
+        }
+        // The current page's dot is in the accent too, so the ring shows as pixels the dots alone don't draw.
+        #expect(try ringPixels(isFocused: true) > ringPixels(isFocused: false))
+    }
+
+    /// A dot is smaller than a fingertip, so a tap steps toward the side it lands on, as the system's page control
+    /// does.
+    @Test("A tap beside the current page steps one page toward it; a tap on it does nothing")
+    func tapping() {
+        #expect(PageIndicatorLook.pageAfterTap(on: 9, current: 6) == 7)
+        #expect(PageIndicatorLook.pageAfterTap(on: 0, current: 6) == 5)
+        #expect(PageIndicatorLook.pageAfterTap(on: 6, current: 6) == 6)
+    }
+
+    @Test("Touches map onto the dots shown, or onto every bar")
+    func shownPages() {
+        #expect(PageIndicatorLook.shownPages(count: 12, page: 6, style: .dots, maximum: 7) == 3...9)
+        #expect(PageIndicatorLook.shownPages(count: 5, page: 4, style: .dots, maximum: 7) == 0...4)
+        #expect(PageIndicatorLook.shownPages(count: 12, page: 6, style: .segments(progress: 0.5), maximum: 7) == 0...11)
+    }
+
+    @Test("The row takes taps over the minimum area, on the view its gestures are attached to")
+    func hitArea() {
+        let applied = AppliedAccessibilityReading.values(in: PageIndicator(count: 5, selection: .constant(1)))
+        #expect(applied.contains(PositionInputLook.target))
+        #expect(applied.filter { $0.adjustment != nil }.allSatisfy { $0.minimumHitSide == nil })
     }
 
     @Test(

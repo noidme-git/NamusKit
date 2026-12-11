@@ -11,7 +11,10 @@ import SwiftUI
 /// PageIndicator(count: updates.count, selection: $update, style: .segments(progress: playback))
 /// ```
 ///
-/// A tap on a dot or bar goes to its page, and a drag across the row scrubs through them. With dots, the current
+/// A tap beside the current page steps one page toward the tap, as the system's page control does, since a dot is
+/// smaller than a fingertip; a drag across the row scrubs to the page under the finger, among the dots shown as the
+/// drag began, so the row never moves under a finger that hasn't. A drag that goes up or down first scrolls the screen
+/// and leaves the page alone. With dots, the current
 /// page's dot is filled in its tone and the others are rings, so the page shows by shape as well as colour; past seven
 /// pages (``PageIndicatorTokens/maximumVisibleDots``) only the dots around the current page show, and the ones at the
 /// ends are smaller, saying there's more. With segments, the pages before the current one are full, the current one
@@ -22,10 +25,10 @@ import SwiftUI
 /// VoiceOver reads it as one adjustable element, "Page, 2 of 6", and a swipe up or down goes to the next or the page
 /// before; a double tap does nothing. Voice Control answers to "Page". A hardware keyboard and Full Keyboard Access
 /// reach it, showing the theme's focus ring, and the arrow keys move it, mirrored in right-to-left languages, where the
-/// first page is on the right; it takes taps over at least ``HitArea/minimumSize``.
+/// first page is on the right; the row takes taps over at least ``HitArea/minimumSize`` in each direction.
 ///
 /// It writes to the log under "ui.page-indicator": at debug, each change of page, by a person or by the app; at info,
-/// each page a person goes to, with how (a tap on a dot, a scrub, VoiceOver, the keyboard). It writes page indexes,
+/// each page a person goes to, with how (a tap, a scrub, VoiceOver, the keyboard). It writes page indexes,
 /// never what's on them.
 ///
 /// Don't use it as the only way between pages: let people swipe the pages themselves too. Don't use it for the steps
@@ -61,10 +64,7 @@ public struct PageIndicator: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentLog private var log
-    @State private var width: CGFloat = 0
-    @State private var touch: PositionTouch?
 
     /// The page shown as current: the selection, kept within the pages.
     private var page: Int {
@@ -96,9 +96,18 @@ public struct PageIndicator: View {
                 }
             }
             .padding(.vertical, theme.spacing.xSmall)
-            .contentShape(Rectangle())
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .gesture(DragGesture(minimumDistance: 0).onChanged(touched).onEnded(released))
+            .takesPositionTouches(
+                PageIndicatorLook.shownPages(
+                    count: count,
+                    page: page,
+                    style: style,
+                    maximum: tokens.resolvedMaximumVisibleDots
+                ),
+                current: page,
+                tapped: tapped,
+                scrubbed: scrubbed,
+                ended: scrubEnded
+            )
             .steppedByArrowKeys(isEnabled: isEnabled, in: PageIndicatorLook.focusShape(in: theme)) { direction in
                 step(direction, source: .keyboard)
             }
@@ -118,46 +127,22 @@ public struct PageIndicator: View {
     /// What an accessibility action asks of the indicator.
     private typealias Action = PageIndicatorLook.Action
 
-    /// The pages a touch maps onto: the dots shown, or every bar.
-    private var touchedPages: ClosedRange<Int> {
-        switch style {
-        case .dots:
-            let maximum = theme.components.pageIndicator.resolvedMaximumVisibleDots
-            return PageWindow(count: count, page: page, maximum: maximum).pages
-        case .segments:
-            return 0...(count - 1)
-        }
+    /// A tap over the page at `tapped`: one page toward it, or nothing on the current page.
+    private func tapped(_ tapped: Int) {
+        let next = PageIndicatorLook.pageAfterTap(on: tapped, current: page)
+        guard next != page else { return }
+        Self.go(selection, to: next, source: .tap, events: PageIndicatorEvents(log: log))
     }
 
-    /// The page under a touch at `x`.
-    private func page(atX x: CGFloat) -> Int {
-        let pages = touchedPages
-        let offset = PositionInput.position(
-            atX: x,
-            width: width,
-            count: pages.count,
-            layoutDirection: layoutDirection
-        )
-        return pages.lowerBound + offset
+    /// A drag across the row passed over the page at `page`: the indicator follows the finger.
+    private func scrubbed(_ page: Int) {
+        selection.wrappedValue = page
     }
 
-    /// A finger went down or moved: a drag scrubs to the page under it.
-    private func touched(_ value: DragGesture.Value) {
-        guard isEnabled else { return }
-        var current = touch ?? PositionTouch(startingPosition: page)
-        current.moved(by: value.translation)
-        touch = current
-        if current.isDrag {
-            selection.wrappedValue = page(atX: value.location.x)
-        }
-    }
-
-    /// The finger lifted: a tap goes to the page under it; a scrub stays where it ended.
-    private func released(_ value: DragGesture.Value) {
-        defer { touch = nil }
-        guard isEnabled, let touch else { return }
-        let source: PageIndicatorEvents.Source = touch.isDrag ? .scrub : .tap
-        Self.go(selection, to: page(atX: value.location.x), source: source, events: PageIndicatorEvents(log: log))
+    /// A drag across the row ended: the page it ended on is the one the person went to, unless it's where they began.
+    private func scrubEnded(_ scrub: PositionScrub.Ended) {
+        guard scrub.to != scrub.from else { return }
+        Self.go(selection, to: scrub.to, source: .scrub, events: PageIndicatorEvents(log: log))
     }
 
     /// Goes a page in `direction`, from VoiceOver or the keyboard.
@@ -222,6 +207,23 @@ enum PageIndicatorLook {
         theme.corners.smallControl
     }
 
+    /// The pages a row in `style` shows while `page` of `count` is current, first at the leading edge: the dots'
+    /// window, at most `maximum` of them, or every bar.
+    static func shownPages(count: Int, page: Int, style: PageIndicator.Style, maximum: Int) -> ClosedRange<Int> {
+        switch style {
+        case .dots: PageWindow(count: count, page: page, maximum: maximum).pages
+        case .segments: 0...max(count - 1, 0)
+        }
+    }
+
+    /// The page a tap over the page at `tapped` goes to while `current` shows: one page toward it, as the system's page
+    /// control steps, or `current` for a tap on it.
+    static func pageAfterTap(on tapped: Int, current: Int) -> Int {
+        if tapped > current { return current + 1 }
+        if tapped < current { return current - 1 }
+        return current
+    }
+
     /// `page` kept within `count` pages; 0 with none.
     static func clamped(_ page: Int, count: Int) -> Int {
         min(max(page, 0), max(count - 1, 0))
@@ -238,14 +240,16 @@ enum PageIndicatorLook {
     /// "Page": what VoiceOver calls a page indicator, and the name Voice Control answers to.
     static var label: ViewAccessibility.Words {
         .kit(LocalizedStringResource(
-            "Page",
+            "page-indicator.name",
+            defaultValue: "Page",
             bundle: #bundle,
             comment: "VoiceOver's name for the dots that show which page of several shows; its value is 2 of 6."
         ))
     }
 
     /// What VoiceOver hears of an indicator at `page` of `count`: one adjustable element, "Page", then "2 of 6"; a
-    /// swipe moves it, a double tap does nothing, and it takes taps over at least the minimum area.
+    /// swipe moves it, and a double tap does nothing. The row inside it takes the taps, over at least the minimum area
+    /// (``PositionInputLook/target``).
     static func accessibility(page: Int, count: Int) -> ViewAccessibility {
         ViewAccessibility(
             element: .ignoringParts,
@@ -256,8 +260,7 @@ enum PageIndicatorLook {
                 increment: Action.step(.increment),
                 decrement: Action.step(.decrement)
             ),
-            inputLabels: [label],
-            minimumHitSide: HitArea.minimumSize
+            inputLabels: [label]
         )
     }
 }
@@ -267,7 +270,7 @@ enum PageIndicatorLook {
 struct PageIndicatorEvents {
     /// How a person went to a page.
     enum Source: String, CaseIterable {
-        /// A tap on a page's dot or bar.
+        /// A tap beside the current page, which steps one page toward it.
         case tap
         /// A drag across the row.
         case scrub
@@ -292,7 +295,7 @@ struct PageIndicatorEvents {
         log.debug("pageChanged page=\(page)")
     }
 
-    /// A person went to `page`: a tap on its dot, a scrub ending on it, or a step.
+    /// A person went to `page`: a tap stepping to it, a scrub ending on it, or a step.
     func went(to page: Int, source: Source) {
         switch source {
         case .tap: log.info("dotTapped page=\(page)")

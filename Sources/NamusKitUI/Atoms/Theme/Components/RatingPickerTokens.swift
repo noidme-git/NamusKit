@@ -8,7 +8,7 @@ import SwiftUI
 ///
 /// ```swift
 /// ReviewForm()
-///     .componentTokens(\.ratingPicker, RatingPickerTokens(tone: .accent, symbolSize: .display))
+///     .componentTokens(\.ratingPicker, RatingPickerTokens(symbolSize: .display, tone: .accent))
 /// ```
 ///
 /// The colour is a tone, never a colour, so the theme's checks cover it (``Theme/verify(overrides:)``). Whatever the

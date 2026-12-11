@@ -28,7 +28,6 @@ struct RatingPickerTests {
         #expect(rated.adjustment != nil)
         #expect(rated.activation?.value(as: RatingPickerLook.Action.self) == .activate)
         #expect(rated.inputLabels.map(\.english) == ["Rating"])
-        #expect((rated.minimumHitSide ?? 0) >= HitArea.minimumSize)
         let unrated = RatingPickerLook.accessibility(title: RatingPickerLook.defaultTitle, rating: 0, maximum: 5)
         #expect(unrated.englishValue == "No rating")
     }
@@ -64,10 +63,35 @@ struct RatingPickerTests {
         #expect(sink.entries.allSatisfy { $0.level == .info && $0.category == "ui.rating-picker" })
     }
 
-    @Test("The focus ring follows the theme's small controls, in every theme", arguments: Theme.Family.allCases)
-    func focusRing(family: Theme.Family) {
-        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
-        #expect(RatingPickerLook.focusShape(in: theme) == theme.corners.smallControl)
+    /// The old test compared the ring's shape with the one line that returns it, so nothing showed the ring drew.
+    @Test("With keyboard focus the picker draws the theme's focus ring; without it, none")
+    func focusRing() throws {
+        func ringPixels(isFocused: Bool) throws -> Int {
+            let view = RatingPicker(selection: .constant(2))
+                .forcingAccessibility(isFocused ? .keyboardFocus : [])
+                .padding(4)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+            let pixels = try #require(OffscreenDrawing.image(of: view, scale: 2).flatMap(Pixels.init))
+            let ring = FocusRingLook.color(in: Theme.solid.palette(for: .light), borders: Theme.solid.borders)
+            return pixels.count(of: ring, inColumns: 0..<pixels.width)
+        }
+        // The stars are warning's amber, so any pixel in the ring's colour is the ring's.
+        #expect(Theme.solid.borders.focusTone != RatingPickerTokens().resolvedTone)
+        #expect(try ringPixels(isFocused: true) > 0)
+        #expect(try ringPixels(isFocused: false) == 0)
+    }
+
+    /// The stars were as wide as their symbols, about 32 points with their spacing, so a tap often took the next.
+    @Test("Each star takes taps over at least the minimum width, and the row over the minimum area")
+    func starWidth() throws {
+        let picker = RatingPicker(selection: .constant(3)).theme(.solid)
+        let image = try #require(OffscreenDrawing.image(of: picker, scale: 1))
+        #expect(CGFloat(image.width) >= HitArea.minimumSize * 5)
+        let applied = AppliedAccessibilityReading.values(in: RatingPicker(selection: .constant(3)))
+        // The area goes on the row the gestures are attached to, not on the element around it, where it took none.
+        #expect(applied.contains(PositionInputLook.target))
+        #expect(applied.filter { $0.adjustment != nil }.allSatisfy { $0.minimumHitSide == nil })
     }
 
     @Test(
