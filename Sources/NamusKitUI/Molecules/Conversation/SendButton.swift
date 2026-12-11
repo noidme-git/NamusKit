@@ -1,0 +1,197 @@
+import Accessibility
+import NamusKitCore
+import SwiftUI
+
+/// A composer's main button: a microphone until there's something to send, then Send; Save while an item is being
+/// edited. Hold Send to send later; hold the microphone to record, slide towards the leading edge to cancel, or slide
+/// up to lock the recording and let go.
+///
+/// The app records and sends; the button tells it what people ask for.
+///
+/// ```swift
+/// SendButton(mode: draft.isEmpty ? .record : .send) {
+///     send(draft)
+/// } onSchedule: {
+///     askWhenToSend(draft)
+/// } onRecord: { event in
+///     switch event {
+///     case .started: recorder.start()
+///     case .locked: break
+///     case .finished: recorder.stopAndSend()
+///     case .cancelled: recorder.discard()
+///     }
+/// }
+/// ```
+///
+/// - States: its ``Mode``, send, record or save; while recording, held, locked or slid away; disabled, as
+///   `.disabled(true)` makes it. Held, it shows a waveform in danger's colours, a symbol as well as a colour; locked,
+///   Send, which sends the recording.
+/// - Interactions: a tap sends or saves. Held for half a second and let go, Send asks to send later, where the app
+///   gives `onSchedule`. In record mode a press starts a recording at once: let go to send it, slide twice the
+///   minimum tap size towards the leading edge to cancel it, or slide up to lock it, then tap to send it. A recording
+///   under half a second is too short: it's cancelled, with the theme's warning haptic.
+///
+/// VoiceOver and Voice Control call it "Send", "Record voice message" or "Save"; it never names the gesture. With
+/// VoiceOver, activating the microphone starts a locked recording, announced as "Recording", with "Send" and "Cancel"
+/// among its actions; "Send later" is among Send's actions where the app schedules. A hardware keyboard reaches it with
+/// the theme's focus ring, as it does any button. It takes taps over at least ``HitArea/minimumSize``.
+///
+/// It writes to the log under "ui.send-button", at info: send, save and send later; a recording started, with how
+/// (`gesture` or `accessibilityAction`), locked, sent, or cancelled, with why (`slid`, `cancelled` or
+/// `tooShort`); at warning, a recording too short to keep. Never what's being sent.
+///
+/// Don't put it outside a composer: it's the one main action beside a draft.
+///
+/// - Made of: an ``IconButton`` in the primary style, its ``Icon`` the mode's symbol, a press and slide gesture, and
+///   the theme's haptics and motion.
+/// - Used by: an app's composers.
+public struct SendButton: View {
+    /// What the button does.
+    public enum Mode: Sendable, Hashable, CaseIterable {
+        /// Sends the draft: a paper plane.
+        case send
+        /// Records a voice message while held: a microphone.
+        case record
+        /// Saves an item being edited: a checkmark.
+        case save
+    }
+
+    /// What happens to a recording, for the app's recorder.
+    public enum RecordingEvent: Sendable, Hashable {
+        /// A recording started: start recording.
+        case started
+        /// It was locked: it goes on without the finger.
+        case locked
+        /// Send it.
+        case finished
+        /// Throw it away, for `reason`.
+        case cancelled(CancelReason)
+    }
+
+    /// Why a recording was thrown away.
+    public enum CancelReason: Sendable, Hashable, CaseIterable {
+        /// The person slid towards the leading edge.
+        case slid
+        /// The person chose Cancel, with VoiceOver or a keyboard.
+        case cancelled
+        /// It was too short to keep.
+        case tooShort
+    }
+
+    private let mode: Mode
+    private let onSend: () -> Void
+    private let onSchedule: (() -> Void)?
+    private let onRecord: (RecordingEvent) -> Void
+
+    /// Creates a send button.
+    ///
+    /// - Parameters:
+    ///   - mode: What it does now.
+    ///   - onSend: What a tap does in send and save mode: send the draft, or save the item being edited.
+    ///   - onSchedule: What holding Send does, such as asking when to send; nil, the default, for no sending later.
+    ///   - onRecord: What happens to a recording in record mode; nothing by default.
+    public init(
+        mode: Mode,
+        onSend: @escaping () -> Void,
+        onSchedule: (() -> Void)? = nil,
+        onRecord: @escaping (RecordingEvent) -> Void = { _ in }
+    ) {
+        self.mode = mode
+        self.onSend = onSend
+        self.onSchedule = onSchedule
+        self.onRecord = onRecord
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.locale) private var locale
+    @EnvironmentLog private var log
+    @State private var gesture = SendButtonGesture()
+
+    /// The button.
+    public var body: some View {
+        let tokens = theme.components.sendButton
+        let look = SendButtonLook(mode: mode, phase: gesture.phase, tone: tokens.resolvedTone)
+        IconButton(title: Text(look.name), systemImage: look.systemImage, style: .primary(look.tone), role: nil) {
+            run(SendButtonLook.activation(mode: mode, phase: gesture.phase), source: .accessibilityAction)
+        }
+        .controlSize(tokens.resolvedControlSize)
+        .pressResponse(isPressed: gesture.isPressed)
+        .highPriorityGesture(touches)
+        .viewAccessibility(look.accessibility(canSchedule: onSchedule != nil)) { (output: SendButtonGesture.Output) in
+            run([output], source: .accessibilityAction)
+        }
+        .haptic(.impact, trigger: gesture.recordingCount)
+        .haptic(.warning, trigger: gesture.cancelCount)
+        .motion(.quick, value: look.systemImage)
+    }
+
+    /// The press and slide: what each touch asks for, from the gesture's rules.
+    private var touches: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let outputs: [SendButtonGesture.Output] = if gesture.isPressed {
+                    gesture.moved(by: value.translation, layoutDirection: layoutDirection)
+                } else {
+                    gesture.pressed(at: value.time, mode: mode)
+                }
+                run(outputs, source: .gesture)
+            }
+            .onEnded { value in
+                run(gesture.released(at: value.time, mode: mode, canSchedule: onSchedule != nil), source: .gesture)
+            }
+    }
+
+    /// Does what `outputs` ask, in order: writes each, runs the app's closure for it, and announces a recording that
+    /// starts or is cancelled.
+    private func run(_ outputs: [SendButtonGesture.Output], source: ActionSource) {
+        if source == .accessibilityAction {
+            gesture.apply(outputs)
+        }
+        for output in outputs {
+            Self.perform(output, source: source, events: SendButtonEvents(log: log)) { output in
+                switch output {
+                case .send, .save: onSend()
+                case .schedule: onSchedule?()
+                default: output.recordingEvent.map(onRecord)
+                }
+            }
+            guard var words = SendButtonLook.announcement(for: output) else { continue }
+            words.locale = locale
+            AccessibilityNotification.Announcement(String(localized: words)).post()
+        }
+    }
+
+    /// What `output` does: writes it to `events`, then hands it to `run`, which runs the app's closure for it.
+    static func perform(
+        _ output: SendButtonGesture.Output,
+        source: ActionSource,
+        events: SendButtonEvents,
+        run: (SendButtonGesture.Output) -> Void
+    ) {
+        switch output {
+        case .send: events.sendTapped()
+        case .save: events.saveTapped()
+        case .schedule: events.scheduleRequested()
+        case .recordStarted: events.recordStarted(source: source)
+        case .recordLocked: events.recordLocked()
+        case .recordFinished: events.recordSent()
+        case .recordCancelled(let reason):
+            if reason == .tooShort {
+                events.tooShort()
+            }
+            events.recordCancelled(reason: reason)
+        }
+        run(output)
+    }
+}
+
+#Preview("Send button") {
+    ThemesPreview {
+        SendButton(mode: .send) {}
+        SendButton(mode: .record) {}
+        SendButton(mode: .save) {}
+        SendButton(mode: .send) {}
+            .disabled(true)
+    }
+}
