@@ -14,10 +14,10 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func inlineNotice(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             InlineNotice(title, systemImage: "lock.fill", action: InlineNotice.Action(Text(verbatim: sample.label)) {})
         }
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             InlineNotice(title, style: .band)
         }
     }
@@ -37,7 +37,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func callHeader(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { status in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { status in
             CallHeader(sample.name, status: status)
         }
     }
@@ -59,7 +59,7 @@ extension ScriptRenderingMoleculeTests {
             AnyView(CallRow(call, onCall: {}, onInfo: {})),
             AnyView(CallHeader(sample.name, status: Text(verbatim: sample.label)))
         ] {
-            let drawn = try ScriptDrawing.draw(view, textSize: textSize, width: Self.narrowWidth)
+            let drawn = try ScriptDrawing.draw(view, textSize: textSize, width: MoleculeScripts.narrowWidth)
             #expect(drawn.pixels.isVisible(inside: drawn.frame))
             #expect(!drawn.overflows)
         }
@@ -92,7 +92,7 @@ extension ScriptRenderingMoleculeTests {
             flags: [.edited, .starred, .pinned, .disappearing, .protected]
         )
         try MoleculeScripts.expectInside(line, textSize: textSize, locale: locale)
-        try MoleculeScripts.expectInside(line, textSize: textSize, locale: locale, width: Self.narrowWidth)
+        try MoleculeScripts.expectInside(line, textSize: textSize, locale: locale, width: MoleculeScripts.narrowWidth)
     }
 
     @Test(

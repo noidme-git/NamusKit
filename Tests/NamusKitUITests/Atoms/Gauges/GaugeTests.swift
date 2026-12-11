@@ -38,7 +38,7 @@ struct CapacityGaugeScriptTests {
             try ScriptRenderingTests.checkTitle(
                 words,
                 textSize: textSize,
-                width: ScriptRenderingMoleculeTests.narrowWidth
+                width: ScriptRenderingTests.narrowWidth
             ) { label in
                 Gauge(value: 0.4) {
                     label
