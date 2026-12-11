@@ -14,10 +14,15 @@ struct LogCoverageTests {
     nonisolated static let appText = "Kq3 Private Words"
 
     /// Whether `message` has the shape every entry has: an event's name, then fields whose values are the kit's own
-    /// words, Booleans, counts or redacted identifiers. Free text, such as a title, doesn't fit.
+    /// words, Booleans, counts or redacted identifiers, and an `error` field holding an error's summary, its type and
+    /// case. Free text, such as a title, doesn't fit.
     static func hasEntryShape(_ message: String) -> Bool {
-        message.wholeMatch(of: #/[a-z][A-Za-z]*( [a-z][A-Za-z]*=([a-z][A-Za-z]*|[0-9]+|<id:[0-9a-f]{6}>|<redacted>))*/#)
-            != nil
+        // Extended syntax: spaces are ignored, so `\x20` is the one space between fields.
+        message.wholeMatch(of: #/
+            [a-z][A-Za-z]*
+            ( \x20 ( [a-z][A-Za-z]*=( [a-z][A-Za-z]* | [0-9]+ | <id:[0-9a-f]{6}> | <redacted> )
+                  | error=[A-Z][A-Za-z]*\.[a-z][A-Za-z]* ) )*
+            /#) != nil
     }
 
     @Test(
@@ -33,6 +38,15 @@ struct LogCoverageTests {
             #expect(!entry.message.contains(Self.appText))
             #expect(Self.hasEntryShape(entry.message), "\(entry.message)")
         }
+    }
+
+    @Test("An entry's shape takes an event's name and the kit's own fields, never free text", arguments: [
+        ("cancelled thumb=upper", true), ("settled lowerBand=1 upperBand=3", true), ("shown id=<id:0a1b2c>", true),
+        ("failed error=LoaderError.timedOut", true), ("drag cancelled", false), ("chosen title=Kq3 Private", false),
+        ("Opened", false), ("settled band=", false)
+    ])
+    func entryShape(message: String, fits: Bool) {
+        #expect(Self.hasEntryShape(message) == fits)
     }
 
     @Test("Every sample in the gallery either writes through a covered component or is listed as silent, with a reason")
@@ -100,6 +114,13 @@ struct LogCoverageTests {
         case .statusTimeline: driveStatusTimeline(log)
         case .sectionHeader: driveSectionHeader(log)
         case .expandableText: driveExpandableText(log)
+        case .quantityStepper: driveQuantityStepper(log)
+        case .rangeSlider: driveRangeSlider(log)
+        case .chipGroup: driveChipGroup(log)
+        case .filterToken: driveFilterToken(log)
+        case .sortMenu: driveSortMenu(log)
+        case .loadedImage: driveLoadedImage(log)
+        case .actionBar: driveActionBar(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity
@@ -228,10 +249,13 @@ struct LogCoverageTests {
         let stage = Stage(emptyState(hasDescription: true, isShown: true))
         stage.show(emptyState(hasDescription: false, isShown: true))
         stage.show(emptyState(hasDescription: false, isShown: false))
+        // A failure with a retry, drawn on its own.
+        _ = Stage(EmptyState(failure: Text(verbatim: appText), description: Text(verbatim: appText)) {}.log(log))
         return [
-            Written(.notice, "appeared description=true actions=true"),
-            Written(.notice, "changed description=false actions=true"),
-            Written(.notice, "disappeared")
+            Written(.notice, "appeared kind=empty description=true actions=true"),
+            Written(.notice, "changed kind=empty description=false actions=true"),
+            Written(.notice, "disappeared"),
+            Written(.notice, "appeared kind=failure description=true actions=true")
         ]
     }
 
