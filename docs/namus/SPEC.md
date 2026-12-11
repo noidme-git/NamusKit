@@ -533,11 +533,12 @@ the same problem. The kit's tests pin every number above.
 link, an alert, a named list, a theme, a tab, a type, state, a provider, a component, a capability, a string key or
 an action's `do`), the diagnostic carries `candidates`: the names declared there, nearest first by the fewest letters
 to add, remove or change, at most eight. The message ends with "Did you mean …?" when the nearest is a near miss, or
-names the nearest otherwise. A problem inside a formula begins with where it is: "At character 12 of the formula: …",
-counted in characters from 1. A diagnostic encodes as JSON for tools and models, `{"code": "N0303", "name":
-"unknownSource", "severity": "error", "file": …, "pointer": …, "message": …, "candidates": [ … ]}`, with
-`candidates` only when there are some; its message may quote the document, so it's for the author's tools, never a
-log.
+names the nearest otherwise. A formula that breaks the grammar at one place carries `offset`, the place in Unicode
+scalars from 0, and its message begins with the same place for a person: "At character 12 of the formula: …",
+counted in user-perceived characters from 1, so an accent written as its own scalar counts once. A diagnostic encodes
+as JSON for tools and models, `{"code": "N0303", "name": "unknownSource", "severity": "error", "file": …, "pointer":
+…, "message": …, "candidates": [ … ], "offset": 4}`, with `candidates` only when there are some and `offset` only
+when there's one; its message may quote the document, so it's for the author's tools, never a log.
 
 **Errors and warnings.** Warnings (a declared capability nothing uses, an unused string, a screen with no header, a
 stray catalog, a screen only a deep link reaches) don't stop an app. A screen nothing reaches is a warning in a debug

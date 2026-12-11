@@ -142,14 +142,44 @@ import Testing
             """)
     }
 
-    @Test func aFormulasDiagnosticSaysWhereInTheFormula() {
-        // A token out of place, an unknown function and a call with too many arguments are placed where they start;
-        // a formula that ends too soon, at its end.
-        for (source, place) in [("1 + )", 5), ("1 + frob(2)", 5), ("2 * length('a', 'b')", 5), ("1 +", 4)] {
-            let error = #expect(throws: LanguageError.self) { try Formula(parsing: source) }
-            let message = error?.diagnostics.first?.message ?? ""
-            #expect(message.hasPrefix("At character \(place) of the formula: "), "\(source): \(message)")
-        }
+    /// A formula with a problem at one place: the character a person counts to it, from 1, and its offset in
+    /// Unicode scalars, from 0.
+    struct Misplaced: Sendable, CustomTestStringConvertible {
+        let source: String
+        let character: Int
+        let scalarOffset: Int
+        var testDescription: String { source.debugDescription }
+    }
+
+    /// A token out of place, an unknown function and a call with too many arguments are placed where they start; a
+    /// formula that ends too soon, at its end. An accent written as its own scalar is one character and two scalars.
+    @Test(arguments: [
+        Misplaced(source: "1 + )", character: 5, scalarOffset: 4),
+        Misplaced(source: "1 + frob(2)", character: 5, scalarOffset: 4),
+        Misplaced(source: "2 * length('a', 'b')", character: 5, scalarOffset: 4),
+        Misplaced(source: "1 +", character: 4, scalarOffset: 3),
+        Misplaced(source: "'e\u{301}' + )", character: 7, scalarOffset: 7)
+    ])
+    func aFormulasDiagnosticSaysWhereInTheFormula(_ misplaced: Misplaced) throws {
+        let error = #expect(throws: LanguageError.self) { try Formula(parsing: misplaced.source) }
+        let diagnostic = try #require(error?.diagnostics.first)
+        #expect(diagnostic.message.hasPrefix("At character \(misplaced.character) of the formula: "))
+        #expect(diagnostic.formulaOffset == misplaced.scalarOffset)
+    }
+
+    @Test func aFormulaWrongAsAWholeHasNoPlace() throws {
+        let long = String(repeating: "1 + ", count: Limits.standard.formulaLength) + "1"
+        let error = #expect(throws: LanguageError.self) { try Formula(parsing: long) }
+        let diagnostic = try #require(error?.diagnostics.first)
+        #expect(diagnostic.formulaOffset == nil)
+        #expect(!diagnostic.message.hasPrefix("At character"))
+    }
+
+    @Test func aFormulasPlaceIsEncodedForATool() throws {
+        let error = #expect(throws: LanguageError.self) { try Formula(parsing: "1 + )") }
+        let diagnostic = try #require(error?.diagnostics.first)
+        let encoded = try JSONSerialization.jsonObject(with: JSONEncoder().encode(diagnostic)) as? [String: Any]
+        #expect(encoded?["offset"] as? Int == 4)
     }
 
     @Test func aDiagnosticReadsAsOneLine() {

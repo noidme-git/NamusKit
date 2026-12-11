@@ -253,24 +253,31 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
     /// What's wrong and how to fix it, in plain words. May quote the document: never log it.
     public let message: String
     /// For a name nothing declares, such as an unknown screen or component, the names that are declared there,
-    /// nearest to the one written first, at most ``candidateLimit``; empty for any other problem. A tool offers the
-    /// first as the fix, and a model reads the list instead of guessing.
+    /// nearest to the one written first, at most eight; empty for any other problem. A tool offers the first as the
+    /// fix, and a model reads the list instead of guessing.
     public let candidates: [String]
+    /// For a formula that breaks the grammar, where in the formula's text the problem is, in Unicode scalars from its
+    /// start (0 for the first): the token the parser stopped at, or the formula's length when it ended too soon. Nil
+    /// for any other problem, and for a formula that's wrong as a whole, as when it's too long. The ``pointer`` names
+    /// the formula; the message says the same place in characters, for a person.
+    public let formulaOffset: Int?
 
     /// The most names ``candidates`` holds.
-    public static let candidateLimit = 8
+    static let maximumCandidates = 8
 
     /// A diagnostic.
     ///
-    /// - Parameter candidates: For a name nothing declares, the names declared there, nearest first: see
-    ///   ``candidates(for:among:)``.
+    /// - Parameters:
+    ///   - candidates: For a name nothing declares, the names declared there, nearest first.
+    ///   - formulaOffset: For a formula that breaks the grammar, the place in it, in Unicode scalars from 0.
     public init(
         _ code: Code,
         _ severity: Severity = .error,
         file: String,
         at pointer: JSONPointer,
         _ message: String,
-        candidates: [String] = []
+        candidates: [String] = [],
+        formulaOffset: Int? = nil
     ) {
         self.code = code
         self.severity = severity
@@ -278,14 +285,15 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
         self.pointer = pointer
         self.message = message
         self.candidates = candidates
+        self.formulaOffset = formulaOffset
     }
 
     /// The names among `names` someone who wrote `written` most likely meant, nearest first: by the fewest letters
-    /// to add, remove or change, ignoring case, then alphabetically; at most ``candidateLimit``.
-    public static func candidates(for written: String, among names: some Sequence<String>) -> [String] {
+    /// to add, remove or change, ignoring case, then alphabetically; at most ``maximumCandidates``.
+    static func candidates(for written: String, among names: some Sequence<String>) -> [String] {
         let target = Array(written.lowercased().unicodeScalars)
         let ranked = Set(names).map { name in (name, editDistance(target, Array(name.lowercased().unicodeScalars))) }
-        return ranked.sorted { ($0.1, $0.0) < ($1.1, $1.0) }.prefix(candidateLimit).map(\.0)
+        return ranked.sorted { ($0.1, $0.0) < ($1.1, $1.0) }.prefix(maximumCandidates).map(\.0)
     }
 
     /// Whether `candidate` is close enough to `written` to suggest as what was meant: at most a third of its letters
@@ -324,13 +332,13 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
 extension Diagnostic: Encodable {
     /// The keys a diagnostic is encoded under.
     private enum CodingKeys: String, CodingKey {
-        case code, name, severity, file, pointer, message, candidates
+        case code, name, severity, file, pointer, message, candidates, offset
     }
 
     /// Encodes the diagnostic for a tool or a model to read, as `{"code": "N0106", "name": "unknownKey", "severity":
-    /// "error", "file": "...", "pointer": "/body/props", "message": "...", "candidates": [...]}`, with `candidates`
-    /// only when there are some. The message may quote the document, so the encoding is for the author's tools and
-    /// never for a log.
+    /// "error", "file": "...", "pointer": "/body/props", "message": "...", "candidates": [...], "offset": 4}`, with
+    /// `candidates` only when there are some and `offset`, the ``formulaOffset`` in Unicode scalars, only when there's
+    /// one. The message may quote the document, so the encoding is for the author's tools and never for a log.
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(code.number, forKey: .code)
@@ -340,5 +348,6 @@ extension Diagnostic: Encodable {
         try container.encode(pointer.description, forKey: .pointer)
         try container.encode(message, forKey: .message)
         if !candidates.isEmpty { try container.encode(candidates, forKey: .candidates) }
+        try container.encodeIfPresent(formulaOffset, forKey: .offset)
     }
 }
