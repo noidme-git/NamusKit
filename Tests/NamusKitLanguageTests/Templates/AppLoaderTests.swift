@@ -67,6 +67,14 @@ import Testing
         #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
     }
 
+    @Test func onlyADebugBuildChecksAsDebug() {
+        // A debug build checks as it's asked; a release build checks as release whatever it's asked.
+        #expect(BuildConfiguration.debug.checked(in: .debug) == .debug)
+        #expect(BuildConfiguration.release.checked(in: .debug) == .release)
+        #expect(BuildConfiguration.debug.checked(in: .release) == .release)
+        #expect(BuildConfiguration.release.checked(in: .release) == .release)
+    }
+
     @Test func aLinkInTheProjectIsRefusedNotFollowed() async throws {
         try await TemporaryBundle.with(TestProject.minimal.lockedFiles) { bundle in
             let folder = try #require(bundle.url(forResource: AppLoader.defaultFolder, withExtension: nil))
