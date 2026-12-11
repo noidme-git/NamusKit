@@ -234,7 +234,7 @@ struct ControlSampleView: View {
                     Gauge(value: score) {
                         Text(verbatim: "Complete")
                     } currentValueLabel: {
-                        Text(score, format: .percent.precision(.fractionLength(0)))
+                        Text(score, format: .percent.precision(.fractionLength(0)).rounded(rule: .down))
                     }
                     .gaugeStyle(.ring(tone: score < 1 / 3 ? .warning : score > 2 / 3 ? .success : .accent))
                 }

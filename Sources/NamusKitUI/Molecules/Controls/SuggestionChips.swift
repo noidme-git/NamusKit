@@ -11,7 +11,9 @@ import SwiftUI
 /// ``SuggestionChipsTokens``, and the chips' look from ``ChipTokens``. Each tap plays the theme's selection haptic.
 ///
 /// ```swift
-/// SuggestionChips(["Is this still available?", "Can you do ₹500?", "Where can we meet?"]) { index in
+/// let replies = ["Is this still available?", "Can you do ₹500?", "Where can we meet?"]
+///
+/// SuggestionChips(replies) { index in
 ///     composer.text = replies[index]
 /// }
 /// ```
