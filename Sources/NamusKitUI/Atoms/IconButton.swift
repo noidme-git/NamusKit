@@ -30,7 +30,8 @@ import SwiftUI
 ///
 /// - Made of: a `Button` labelled by its name and an ``Icon`` of its symbol, in the style's surface or colours from the
 ///   theme.
-/// - Used by: ``Banner``'s close button, and an app's toolbars, cards and media.
+/// - Used by: ``Banner``'s close button, ``NumberPad``'s delete and biometrics keys, and an app's toolbars, cards
+///   and media.
 public struct IconButton: View {
     /// How an icon button is drawn: ``borderless``, as SwiftUI's borderless buttons are, or ``primary``,
     /// ``secondary`` or ``floating``, as the kit's button styles are; in the accent or in another tone.

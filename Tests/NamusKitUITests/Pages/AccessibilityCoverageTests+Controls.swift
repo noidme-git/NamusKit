@@ -48,6 +48,8 @@ extension AccessibilityCoverageTests {
                 name: SelectionMarkToggleLook.accessibility(isOn: false),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .scoreGauge:
+            .element(GaugeLook.accessibility(value: 0.25))
         }
     }
     // swiftlint:enable cyclomatic_complexity

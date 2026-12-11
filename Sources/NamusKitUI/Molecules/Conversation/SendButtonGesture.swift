@@ -264,7 +264,7 @@ struct SendButtonLook: Equatable {
             actions = [
                 ViewAccessibility.NamedAction(.kit(KitWords.send), runs: SendButtonGesture.Output.recordFinished),
                 ViewAccessibility.NamedAction(
-                    .kit(Self.cancelName),
+                    .kit(KitWords.cancel),
                     runs: SendButtonGesture.Output.recordCancelled(.dismissed)
                 )
             ]
@@ -308,11 +308,6 @@ struct SendButtonLook: Equatable {
             bundle: #bundle,
             comment: "VoiceOver's action on the Send button that asks when to send the message."
         )
-    }
-
-    /// "Cancel", the kit's shared word.
-    static var cancelName: LocalizedStringResource {
-        KitWords.cancel
     }
 
     /// "Recording".

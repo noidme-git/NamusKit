@@ -24,6 +24,14 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | `presence(_:)` on ``Avatar`` | ``AvatarPresenceTokens`` | The dot's tone, the surface of the cut-out around it |
 | `editable(action:)` on ``Avatar`` | ``AvatarEditableTokens`` | The edit button's symbol and tone |
 | `ring(_:)` on ``Avatar`` | ``AvatarRingTokens`` | The gap between the ring and the picture |
+| ``AvatarStack`` | ``AvatarStackTokens`` | How far the faces overlap, the cut-out's surface, the count's tone |
+| ``CouponField`` | ``CouponFieldTokens`` | Spacing, the button's control size, the applied and refused symbols |
+| ``PollOptionRow`` | ``PollOptionRowTokens`` | The bar's tone, the chosen option's tone, spacing |
+| ``ReceiptRow`` | ``ReceiptRowTokens`` | The label's text role, the member's face size, spacing |
+| ``HoldToConfirmButton`` | ``HoldToConfirmButtonTokens`` | The control size, the symbol in the ring, spacing |
+| ``NumberPad`` | ``NumberPadTokens`` | The keys' control size, spacing, the keys' letters, how far the dots shake |
+| ``SuggestionChips`` | ``SuggestionChipsTokens`` | The symbol before each suggestion, spacing |
+| ``QuotaMeter`` | ``QuotaMeterTokens`` | The bar's tone, and its tone once none are left |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
 regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that

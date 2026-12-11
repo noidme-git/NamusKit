@@ -33,6 +33,8 @@ extension LogCoverageTests {
             .silent(.ringProgress)
         case .selectionMarkToggle, .selectionMarkToggleDisabled:
             .writes(.selectionMarkToggle)
+        case .scoreGauge:
+            .silent(.ringGauge)
         }
     }
 }

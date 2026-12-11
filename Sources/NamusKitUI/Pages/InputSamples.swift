@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the molecules people choose and adjust with: the quantity stepper, the range slider, the chip group,
-/// the filter token and the sort menu.
+/// the filter token, the sort menu, a poll's options, suggestion chips and the hold-to-confirm button.
 enum InputSample: String, CaseIterable {
     case quantityStepper
     case quantityStepperAtMinimum
@@ -12,6 +12,10 @@ enum InputSample: String, CaseIterable {
     case chipGroupScrolling
     case filterToken
     case sortMenu
+    case pollOptionRow
+    case pollOptionRowResults
+    case suggestionChips
+    case holdToConfirmButton
 }
 
 /// One of the input molecules' samples, drawn with the theme above it.
@@ -28,6 +32,7 @@ struct InputSampleView: View {
         SortMenu.Option(id: "priceAscending", title: Text(verbatim: "Price: low to high"))
     ]
     private static let rowWidth: CGFloat = 280
+    static let replies = ["Is this still available?", "Can you do ₹500?", "Where can we meet?"]
 
     var body: some View {
         switch sample {
@@ -69,6 +74,25 @@ struct InputSampleView: View {
             FilterToken(Text(verbatim: "Red"), id: "colour.red") {}
         case .sortMenu:
             SortMenu(options: Self.orders, selection: .constant("relevance"))
+        case .pollOptionRow:
+            PollOptionRow(PollOption(id: "tea", title: Text(verbatim: "Tea")), total: 0, index: 0) {}
+                .frame(width: Self.rowWidth)
+        case .pollOptionRowResults:
+            PollOptionRow(
+                PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 4, isChosen: true),
+                total: 10,
+                index: 0
+            ) {}
+            .frame(width: Self.rowWidth)
+        case .suggestionChips:
+            SuggestionChips(Self.replies) { _ in }
+                .frame(width: Self.rowWidth)
+        case .holdToConfirmButton:
+            HoldToConfirmButton(
+                String("Delete account"),
+                tone: .danger,
+                confirmationTitle: Text(verbatim: "Delete your account?")
+            ) {}
         }
     }
 }

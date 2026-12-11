@@ -36,9 +36,9 @@ import SwiftUI
 ///
 /// - Made of: the kit's ring renderer, in the track's colours, the current value's label inside, and the label below
 ///   in a text role.
-/// - Used by: ``ShutterButton``'s recording, round the button; ``SwipeActionBar``'s timed effects, round their
-///   buttons; how long is left of a hold, beside `holdAction(duration:progress:label:perform:)`; and an app's photo and
-///   file transfers.
+/// - Used by: ``HoldToConfirmButton``'s ring; ``ShutterButton``'s recording, round the button; ``SwipeActionBar``'s
+///   timed effects, round their buttons; how long is left of a hold, beside
+///   `holdAction(duration:progress:label:perform:)`; and an app's photo and file transfers.
 public struct RingProgressViewStyle: ProgressViewStyle {
     private let tone: Tone
     /// The ring's width where the kit's control it rings gives it, so it fits that control at every text size; nil

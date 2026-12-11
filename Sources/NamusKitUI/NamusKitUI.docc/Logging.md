@@ -71,6 +71,12 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.code-field` | ``CodeField`` | `filled` at debug, with how many characters of how many; `pasted`; `completed`; `invalid` at warning; never the code |
 | `ui.copyable-text` | ``CopyableText`` | `copied`; never the string |
 | `ui.address-card` | ``AddressCard`` | `selected`, with the redacted identifier, `editTapped` and `deleteTapped`; never the address |
+| `ui.coupon-field` | ``CouponField`` | `applyTapped` and `removeTapped`; `status`, `checking` or `applied`, at debug; `rejected` at warning, with the kit's reason; `applyFailed` at error, with the error's summary; never the code or the app's message |
+| `ui.number-pad` | ``NumberPad`` | `entered` at debug, with how many digits; `lockChanged` at debug, as the keys lock and come back; `deleteTapped`, `biometricsTapped` and `completed`; `rejected` at warning; never the digits |
+| `ui.poll-option-row` | ``PollOptionRow`` | `tapped`, with the option's place; `chosen` at debug as the person's choice changes; never the words or the votes |
+| `ui.suggestion-chips` | ``SuggestionChips`` | `shown` at debug, with how many; `chosen`, with its place; never the words |
+| `ui.hold-to-confirm-button` | ``HoldToConfirmButton`` | `holdBegan` and `holdCancelled`, with how far in quarters, at debug; `confirmed`, with `hold` or `accessibility`; never its title |
+| `ui.quota-meter` | ``QuotaMeter`` | `shown` at debug, with `some`, `none` or `unlimited`, as it appears and changes; `exhaustedShown` at warning; never the noun, the counts or the date |
 | `ui.inline-notice` | ``InlineNotice`` | `actionTapped` when a person taps its action; never its words |
 | `ui.typing-indicator` | ``TypingIndicator`` | `shown`, `hidden` and `announced` at debug; never who is typing |
 | `ui.reaction-strip` | ``ReactionStrip`` | `tapped`, with the reaction's place and whether it's the person's own; `overflowTapped`; never the emoji or the counts |
@@ -110,6 +116,8 @@ views that format a price, a count, a time or a stock status, the marks (``Ratin
 telling it the ``ActionSource`` so it can write whether the gesture or the named action asked, or change the binding
 it gives. The app, or the view that owns the action, writes the change. None of them writes an amount of money, and
 ``MatchHighlightText`` never writes the text it highlights.
+
+``AvatarStack`` and ``ReceiptRow`` only show the faces, statuses, names and dates they're given, and write nothing.
 
 The conversation's shapes, marks and text write nothing either: ``BubbleShape``, ``DeliveryMark``, ``DurationText``,
 ``WaveformBars``, ``TypingDots``, ``CaptionLabelStyle``, ``DistanceText``, ``CodeGroupsText`` and `watermark(_:)`.

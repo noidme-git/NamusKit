@@ -14,6 +14,10 @@ extension LogCoverageTests {
             .writes(.codeField)
         case .copyableText, .copyableTextLabelled:
             .writes(.copyableText)
+        case .couponField, .couponFieldApplied, .couponFieldRejected:
+            .writes(.couponField)
+        case .numberPad, .numberPadLocked:
+            .writes(.numberPad)
         }
     }
 
