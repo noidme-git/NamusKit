@@ -32,6 +32,7 @@ extension AccessibilityCoverageTests {
         case .addressCardUnavailable:
             .element(AddressCardLook.accessibility(
                 PeopleSampleView.work,
+                parts: AddressCardLook.parts(of: PeopleSampleView.work),
                 note: PeopleSampleView.unavailable,
                 isSelected: false,
                 offers: []
@@ -43,6 +44,7 @@ extension AccessibilityCoverageTests {
     private static func address(isSelected: Bool, offers: Set<AddressCardLook.Action>) -> Reading {
         .element(AddressCardLook.accessibility(
             PeopleSampleView.home,
+            parts: AddressCardLook.parts(of: PeopleSampleView.home),
             note: nil,
             isSelected: isSelected,
             offers: offers

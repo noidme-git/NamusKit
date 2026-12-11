@@ -47,6 +47,7 @@ struct AddressCardTests {
     func spokenWords() throws {
         let accessibility = AddressCardLook.accessibility(
             Self.home,
+            parts: AddressCardLook.parts(of: Self.home),
             note: Text(verbatim: "Delivers tomorrow"),
             isSelected: true,
             offers: [.select, .edit, .delete]
@@ -66,7 +67,13 @@ struct AddressCardTests {
     @Test("A card that can't be chosen is no button and has nothing to activate; it answers to the recipient's name")
     func display() {
         let address = PostalAddress(id: "w", recipientName: "Grace Hopper", city: "Kolkata")
-        let accessibility = AddressCardLook.accessibility(address, note: nil, isSelected: false, offers: [])
+        let accessibility = AddressCardLook.accessibility(
+            address,
+            parts: AddressCardLook.parts(of: address),
+            note: nil,
+            isSelected: false,
+            offers: []
+        )
         #expect(!accessibility.traits.contains(.isButton))
         #expect(accessibility.activation == nil)
         #expect(accessibility.actions.isEmpty)

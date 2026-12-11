@@ -11,8 +11,48 @@ struct CodeFieldTests {
         #expect(CodeFieldLook.accepted("12-34-56-78", length: 6, characters: .digits) == "123456")
         #expect(CodeFieldLook.accepted("a1b2", length: 6, characters: .digits) == "12")
         #expect(CodeFieldLook.accepted("ab-12", length: 4, characters: .alphanumeric) == "AB12")
-        #expect(CodeFieldLook.accepted("१२३", length: 6, characters: .digits) == "१२३", "Devanagari digits are digits")
+        #expect(CodeFieldLook.accepted("१२३", length: 6, characters: .digits) == "123", "Devanagari digits, as 0 to 9")
+        #expect(CodeFieldLook.accepted("௧౨３", length: 6, characters: .digits) == "123", "Tamil, Telugu, full-width")
         #expect(CodeFieldLook.accepted("½", length: 6, characters: .digits).isEmpty, "a fraction isn't a digit")
+    }
+
+    @Test("Only decimal digits count as digits: a superscript or a Roman numeral is never handed to the app")
+    func notDigits() {
+        #expect(CodeFieldLook.accepted("1²3", length: 6, characters: .digits) == "13")
+        #expect(CodeFieldLook.accepted("Ⅳ4", length: 6, characters: .digits) == "4")
+        #expect(CodeFieldLook.accepted("²Ⅳ", length: 6, characters: .alphanumeric).isEmpty)
+    }
+
+    @Test("A letter that upper-cases to several keeps each, never trapping; letters are kept as A to Z")
+    func lettersThatGrow() {
+        #expect(CodeFieldLook.accepted("straße", length: 8, characters: .alphanumeric) == "STRASSE")
+        #expect(CodeFieldLook.accepted("ﬁ", length: 6, characters: .alphanumeric) == "FI")
+        #expect(CodeFieldLook.accepted("ßß", length: 3, characters: .alphanumeric) == "SSS", "cut at the length")
+        #expect(CodeFieldLook.accepted("é1", length: 6, characters: .alphanumeric) == "1", "an accented é isn't A-Z")
+    }
+
+    @Test("A refused character, or a seventh digit in a full field, is written back so the field holds only the code")
+    func writeBack() {
+        let full = CodeFieldLook.accepted("1234567", length: 6, characters: .digits)
+        #expect(CodeFieldLook.writeBack(typed: "1234567", kept: full) == "123456")
+        let refused = CodeFieldLook.accepted("12a", length: 6, characters: .digits)
+        #expect(CodeFieldLook.writeBack(typed: "12a", kept: refused) == "12")
+        #expect(CodeFieldLook.writeBack(typed: "123", kept: "123") == nil)
+    }
+
+    @Test("The app setting the code, such as clearing it after a rejection, is followed and written")
+    func appSetsCode() {
+        let log = MoleculeLog()
+        let code = HeldValue("482193")
+        func field() -> some View {
+            CodeField(code: code.binding)
+                .log(log.log)
+        }
+        let stage = Stage(field())
+        code.value = ""
+        stage.show(field())
+        #expect(code.value.isEmpty, "the field never writes back a code the app cleared")
+        #expect(log.written == [LogCoverageTests.Written(.debug, "filled count=0 length=6")])
     }
 
     @Test("The next box is where the next character goes, and the last once the code is full")
