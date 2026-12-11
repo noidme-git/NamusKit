@@ -32,8 +32,8 @@ import SwiftUI
 /// Don't use it for actions, such as "Share" or "Delete": those are buttons. Don't use it for a long list people
 /// search, such as countries: that's a list.
 ///
-/// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in a sideways scroll, and the
-///   title and count in text roles.
+/// - Made of: ``FilterFacet/Option``s as ``Chip``s drawn by ``ChipToggleStyle``, wrapped as a ``FlowStack`` wraps or in
+///   a sideways scroll, and the title and count in text roles.
 /// - Used by: an app's filters, preferences and pickers.
 public struct ChipGroup<Accessory: View>: View {
     /// How a chip group lays out its chips.
@@ -50,7 +50,8 @@ public struct ChipGroup<Accessory: View>: View {
     private let layout: Layout
     private let accessory: Accessory
 
-    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized string from the app's main bundle.
+    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
+    /// string from the app's main bundle.
     ///
     /// - Parameters:
     ///   - titleKey: What's chosen, such as "Interests".
@@ -67,10 +68,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(titleKey), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(titleKey),
+            options: options,
+            selection: .multiple(selection, limit: limit),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized string resource.
+    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a localized
+    /// string resource.
     @_disfavoredOverload
     public init(
         _ titleResource: LocalizedStringResource,
@@ -80,10 +88,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(titleResource), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(titleResource),
+            options: options,
+            selection: .multiple(selection, limit: limit),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a string shown as it is.
+    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a string
+    /// shown as it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(
         _ title: Title,
@@ -93,10 +108,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(title), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(title),
+            options: options,
+            selection: .multiple(selection, limit: limit),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a `Text` you have formatted or styled.
+    /// Creates a chip group, with an accessory after its chips, of which several may be chosen, titled by a `Text` you
+    /// have formatted or styled.
     public init(
         _ title: Text,
         options: [FilterFacet.Option],
@@ -105,10 +127,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: title, options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: accessory())
+        self.init(
+            title: title,
+            options: options,
+            selection: .multiple(selection, limit: limit),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a localized string from the app's main bundle.
+    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a localized
+    /// string from the app's main bundle.
     ///
     /// - Parameters:
     ///   - titleKey: What's chosen, such as "Size".
@@ -123,10 +152,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(titleKey), options: options, selection: .single(selection), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(titleKey),
+            options: options,
+            selection: .single(selection),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a localized string resource.
+    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a localized
+    /// string resource.
     @_disfavoredOverload
     public init(
         _ titleResource: LocalizedStringResource,
@@ -135,10 +171,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(titleResource), options: options, selection: .single(selection), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(titleResource),
+            options: options,
+            selection: .single(selection),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a string shown as it is.
+    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a string shown as
+    /// it is.
     @_disfavoredOverload
     public init<Title: StringProtocol>(
         _ title: Title,
@@ -147,10 +190,17 @@ public struct ChipGroup<Accessory: View>: View {
         layout: Layout = .wrapping,
         @ViewBuilder accessory: () -> Accessory
     ) {
-        self.init(title: Text(title), options: options, selection: .single(selection), layout: layout, accessory: accessory())
+        self.init(
+            title: Text(title),
+            options: options,
+            selection: .single(selection),
+            layout: layout,
+            accessory: accessory()
+        )
     }
 
-    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a `Text` you have formatted or styled.
+    /// Creates a chip group, with an accessory after its chips, of which one may be chosen, titled by a `Text` you have
+    /// formatted or styled.
     public init(
         _ title: Text,
         options: [FilterFacet.Option],
@@ -161,7 +211,13 @@ public struct ChipGroup<Accessory: View>: View {
         self.init(title: title, options: options, selection: .single(selection), layout: layout, accessory: accessory())
     }
 
-    init(title: Text, options: [FilterFacet.Option], selection: ChipGroupSelection, layout: Layout, accessory: Accessory) {
+    init(
+        title: Text,
+        options: [FilterFacet.Option],
+        selection: ChipGroupSelection,
+        layout: Layout,
+        accessory: Accessory
+    ) {
         self.title = title
         self.options = options
         self.selection = selection
@@ -246,177 +302,6 @@ public struct ChipGroup<Accessory: View>: View {
     }
 }
 
-extension ChipGroup where Accessory == EmptyView {
-    /// Creates a chip group of which several may be chosen, titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What's chosen, such as "Interests".
-    ///   - options: The choices, in order.
-    ///   - selection: The identifiers of the chosen options.
-    ///   - limit: How many may be chosen at most; nil, the default, for any number.
-    ///   - layout: How the chips are laid out: wrapped by default.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        options: [FilterFacet.Option],
-        selection: Binding<Set<String>>,
-        limit: Int? = nil,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(titleKey), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which several may be chosen, titled by a localized string resource.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        options: [FilterFacet.Option],
-        selection: Binding<Set<String>>,
-        limit: Int? = nil,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(titleResource), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which several may be chosen, titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        options: [FilterFacet.Option],
-        selection: Binding<Set<String>>,
-        limit: Int? = nil,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(title), options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which several may be chosen, titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        options: [FilterFacet.Option],
-        selection: Binding<Set<String>>,
-        limit: Int? = nil,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: title, options: options, selection: .multiple(selection, limit: limit), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which one may be chosen, titled by a localized string from the app's main bundle.
-    ///
-    /// - Parameters:
-    ///   - titleKey: What's chosen, such as "Size".
-    ///   - options: The choices, in order.
-    ///   - selection: The identifier of the chosen option; nil for none.
-    ///   - layout: How the chips are laid out: wrapped by default.
-    public init(
-        _ titleKey: LocalizedStringKey,
-        options: [FilterFacet.Option],
-        selection: Binding<String?>,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(titleKey), options: options, selection: .single(selection), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which one may be chosen, titled by a localized string resource.
-    @_disfavoredOverload
-    public init(
-        _ titleResource: LocalizedStringResource,
-        options: [FilterFacet.Option],
-        selection: Binding<String?>,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(titleResource), options: options, selection: .single(selection), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which one may be chosen, titled by a string shown as it is.
-    @_disfavoredOverload
-    public init<Title: StringProtocol>(
-        _ title: Title,
-        options: [FilterFacet.Option],
-        selection: Binding<String?>,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: Text(title), options: options, selection: .single(selection), layout: layout, accessory: EmptyView())
-    }
-
-    /// Creates a chip group of which one may be chosen, titled by a `Text` you have formatted or styled.
-    public init(
-        _ title: Text,
-        options: [FilterFacet.Option],
-        selection: Binding<String?>,
-        layout: Layout = .wrapping
-    ) {
-        self.init(title: title, options: options, selection: .single(selection), layout: layout, accessory: EmptyView())
-    }
-}
-
-/// What a chip group chooses: several, up to a limit, or one.
-enum ChipGroupSelection {
-    /// Several options, up to `limit` where there is one.
-    case multiple(Binding<Set<String>>, limit: Int?)
-    /// One option, or none.
-    case single(Binding<String?>)
-
-    /// What happened to a tap on an option.
-    enum Outcome: Equatable {
-        /// The option was chosen or cleared.
-        case changed
-        /// Nothing changed: it was already as asked.
-        case unchanged
-        /// The option wasn't chosen: `limit` are already.
-        case refused(limit: Int)
-    }
-
-    /// The identifiers chosen now.
-    var chosen: Set<String> {
-        switch self {
-        case .multiple(let set, _): set.wrappedValue
-        case .single(let one): one.wrappedValue.map { [$0] } ?? []
-        }
-    }
-
-    /// How many may be chosen at most; nil for any number, or where one is chosen.
-    var limit: Int? {
-        if case .multiple(_, let limit) = self { limit.map { max($0, 0) } } else { nil }
-    }
-
-    /// Chooses the option `id` of `options`, at `index`, or clears it, as `isOn` says, by the one rule for choosing
-    /// among options (``FilterFacet/Option/chosen(afterToggling:in:options:allowsMultiple:)``): refused past the limit.
-    /// Writes what a person did, or the refusal, to `events`.
-    @discardableResult
-    func set(
-        _ id: String,
-        isOn: Bool,
-        options: [FilterFacet.Option],
-        events: ChipGroupEvents,
-        index: Int
-    ) -> Outcome {
-        let before = chosen
-        guard before.contains(id) != isOn,
-              let after = FilterFacet.Option.chosen(
-                  afterToggling: id,
-                  in: before,
-                  options: options,
-                  allowsMultiple: allowsMultiple
-              )
-        else { return .unchanged }
-        if let limit, after.count > before.count, after.count > limit {
-            events.limitReached(limit)
-            return .refused(limit: limit)
-        }
-        events.toggled(index: index, isOn: isOn)
-        switch self {
-        case .multiple(let set, _): set.wrappedValue = after
-        case .single(let one): one.wrappedValue = after.first
-        }
-        return .changed
-    }
-
-    /// Whether several options may be chosen.
-    var allowsMultiple: Bool {
-        if case .multiple = self { true } else { false }
-    }
-}
-
 /// What a chip group shows of its limit, and what VoiceOver hears of it.
 enum ChipGroupLook {
     /// What VoiceOver hears of the group: a container named by its title, whose chips keep their own elements.
@@ -493,16 +378,17 @@ struct ChipGroupMetrics: Hashable {
 
     /// The metrics of a chip group with `tokens` in `theme`.
     init(_ tokens: ChipGroupTokens, in theme: ResolvedTheme) {
-        let scale = theme.density.scale
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * scale).rounded() } ?? theme.spacing.small)
-        lineSpacing = TokenSafety.length(tokens.lineSpacing.map { ($0 * scale).rounded() } ?? spacing)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)
+        lineSpacing = TokenSafety.spacing(tokens.lineSpacing, in: theme, standard: spacing)
     }
 }
 
 #Preview("Chip group") {
     @Previewable @State var chosen: Set<String> = ["Jazz"]
     @Previewable @State var size: String? = "M"
-    let interests = ["Hiking", "Jazz", "Cooking", "Travel"].map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
+    let interests = ["Hiking", "Jazz", "Cooking", "Travel"].map {
+        FilterFacet.Option(id: $0, title: Text(verbatim: $0))
+    }
     let sizes = ["S", "M", "L"].map { FilterFacet.Option(id: $0, title: Text(verbatim: $0)) }
     ThemesPreview {
         VStack(alignment: .leading, spacing: 16) {

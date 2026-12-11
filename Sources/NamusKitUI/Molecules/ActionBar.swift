@@ -69,7 +69,11 @@ public struct ActionBar<Summary: View>: View {
     public var body: some View {
         let metrics = ActionBarMetrics(theme.components.actionBar, in: theme)
         let hasSummary = Summary.self != EmptyView.self
-        let layout = theme.sideBySideLayout(alignment: .center, spacing: metrics.spacing, stackedSpacing: metrics.spacing)
+        let layout = theme.sideBySideLayout(
+            alignment: .center,
+            spacing: metrics.spacing,
+            stackedSpacing: metrics.spacing
+        )
         layout {
             if hasSummary {
                 summary
@@ -287,12 +291,11 @@ struct ActionBarMetrics: Hashable {
 
     /// The metrics of an action bar with `tokens` in `theme`.
     init(_ tokens: ActionBarTokens, in theme: ResolvedTheme) {
-        let scale = theme.density.scale
         padding = TokenSafety.padding(
-            tokens.padding?.scaled(by: scale)
+            tokens.padding?.scaled(by: theme.density.scale)
                 ?? Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.large)
         )
-        spacing = TokenSafety.length(tokens.spacing.map { ($0 * scale).rounded() } ?? theme.spacing.medium)
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)
     }
 }
 

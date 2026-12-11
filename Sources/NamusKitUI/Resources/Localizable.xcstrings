@@ -147,7 +147,7 @@
       }
     },
     "%@ – %@" : {
-      "comment" : "A range slider's values above its track: the lower, a dash, then the upper: ₹1,000 – ₹5,000.",
+      "comment" : "A range slider's values over its track: lower, a dash, upper: ₹1,000 – ₹5,000.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1566,7 +1566,7 @@
       }
     },
     "Rated %@ out of %@" : {
-      "comment" : "VoiceOver's reading of a rating: the average, then the highest rating on the scale: Rated 4.3 out of 5.",
+      "comment" : "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1595,7 +1595,7 @@
       }
     },
     "Remove" : {
-      "comment" : "The spoken name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
+      "comment" : "The name of a stepper's trash button, and of its action, which removes the line, as from a cart.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1885,7 +1885,7 @@
       }
     },
     "Unavailable" : {
-      "comment" : "VoiceOver's reading of a price that can't be bought now, such as one out of stock, after the price.",
+      "comment" : "VoiceOver's reading of a price that can't be bought now, as one out of stock, after the price.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

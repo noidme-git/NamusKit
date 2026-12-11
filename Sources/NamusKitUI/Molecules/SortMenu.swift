@@ -156,7 +156,12 @@ enum SortMenuLook {
     }
 
     /// What choosing the order `id` does: writes its position to `events`, then sets `selection`.
-    static func choose(_ id: String, in options: [SortMenu.Option], selection: Binding<String>, events: SortMenuEvents) {
+    static func choose(
+        _ id: String,
+        in options: [SortMenu.Option],
+        selection: Binding<String>,
+        events: SortMenuEvents
+    ) {
         events.chosen(index: index(of: id, in: options))
         selection.wrappedValue = id
     }
