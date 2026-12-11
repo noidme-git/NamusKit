@@ -13,11 +13,10 @@ import SwiftUI
 /// ring round the button shows how much of it is left, from the app's `effectProgress`: as wide as the button and the
 /// tokens' gap on each side, at every size the button takes, and the button takes the ring's room in the row while it
 /// shows. Sizes and spacing come from ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``.
-/// The buttons keep their row and grow
-/// with Dynamic Type, as icon buttons do, as far as the row still fits the width it's offered; past that they stop
-/// growing, at the largest text size that fits, down to the default size, and a long press shows a button large, as a
-/// tab bar's items do. A tap plays the theme's haptic: a selection for undo and the app's own, an impact for the rest,
-/// which act on the card.
+/// The buttons keep their row and grow with Dynamic Type, as icon buttons do, as far as the row still fits the width
+/// it's offered; past that they stop growing, at the largest text size that fits, down to the default size, then with
+/// the theme's small space between them, and a long press shows a button large, as a tab bar's items do. A tap plays
+/// the theme's haptic: a selection for undo and the app's own, an impact for the rest, which act on the card.
 ///
 /// ```swift
 /// SwipeActionBar(actions: [
@@ -132,14 +131,19 @@ public struct SwipeActionBar: View {
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
 
-    /// The bar: its buttons as large as the text asks, or, where that doesn't fit, as large as fits.
+    /// The bar: its buttons as large as the text asks, or, where that doesn't fit, as large as fits; and where not
+    /// even the default size fits, as with five buttons and a ring at the comfortable density, the theme's small space
+    /// between them.
     public var body: some View {
         let tokens = theme.components.swipeActionBar
+        let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)
         ViewThatFits(in: .horizontal) {
-            buttons(tokens: tokens)
-            buttons(tokens: tokens)
+            buttons(tokens: tokens, spacing: spacing)
+            buttons(tokens: tokens, spacing: spacing)
                 .dynamicTypeSize(...SwipeActionBarLook.largerTextSizeLimit)
-            buttons(tokens: tokens)
+            buttons(tokens: tokens, spacing: spacing)
+                .dynamicTypeSize(...SwipeActionBarLook.smallerTextSizeLimit)
+            buttons(tokens: tokens, spacing: min(spacing, theme.spacing.small))
                 .dynamicTypeSize(...SwipeActionBarLook.smallerTextSizeLimit)
         }
         .viewAccessibility(SwipeActionBarLook.accessibility)
@@ -157,9 +161,9 @@ public struct SwipeActionBar: View {
         }
     }
 
-    /// The buttons in a row, the tokens' space between them.
-    private func buttons(tokens: SwipeActionBarTokens) -> some View {
-        HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.large)) {
+    /// The buttons in a row, `spacing` between them.
+    private func buttons(tokens: SwipeActionBarTokens, spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
             ForEach(actions) { action in
                 SwipeActionButton(action: action, tokens: tokens) {
                     SwipeActionBarLook.tap(action.kind, events: SwipeActionBarEvents(log: log), perform: perform)
