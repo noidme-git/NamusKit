@@ -63,7 +63,7 @@ extension LogCoverageTests {
         func screen() -> some View {
             Color.clear
                 .toast(item: item()) { _ in
-                    Toast(appText, actionTitle: Text(verbatim: appText)) {}
+                    Toast(appText, actionTitle: appText) {}
                 }
                 .environment(\.announcer, Announcer { _ in })
                 .log(log)

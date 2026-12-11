@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitTesting
 import SwiftUI
 import Testing
 @testable import NamusKitUI
@@ -40,7 +41,7 @@ struct CopyableTextTests {
         let clock = ImmediateClock()
         #expect(await CopyableTextLook.settles(stopwatch: Stopwatch(clock)))
         #expect(clock.sleeps == [CopyableTextLook.copiedFor])
-        let wait = Task { await CopyableTextLook.settles(stopwatch: Stopwatch(NeverClock())) }
+        let wait = Task { await CopyableTextLook.settles(stopwatch: Stopwatch(ManualClock())) }
         wait.cancel()
         #expect(await wait.value == false)
     }

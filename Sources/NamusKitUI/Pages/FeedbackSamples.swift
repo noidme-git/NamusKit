@@ -20,7 +20,7 @@ struct FeedbackSampleView: View {
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
     private static let saved = "Saved"
     private static let added = "Added to cart"
-    private static var view: Text { Text(verbatim: "View") }
+    private static let view = "View"
     private static let arrival = "Ada sent a photo"
     private static let name = "Ada Lovelace"
     private static let width: CGFloat = 240

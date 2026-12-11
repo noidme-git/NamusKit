@@ -8,7 +8,7 @@ extension View {
     /// ```swift
     /// List(cart.lines) { … }
     ///     .toast(item: $notice) { notice in
-    ///         Toast(notice.title, actionTitle: Text("Undo")) { undo(notice) }
+    ///         Toast(notice.title, actionTitle: "Undo") { undo(notice) }
     ///     }
     /// ```
     ///
@@ -50,6 +50,7 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
     @Environment(\.locale) private var locale
     @Environment(\.announcer) private var announcer
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverRunning
+    @Environment(\.viewClock) private var clock
     @EnvironmentLog private var log
     @State private var dragOffset: CGFloat = 0
     @State private var pendingReason: ToastDismissal.Reason?
@@ -74,10 +75,11 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
             .animation(theme.motion.animation(.standard), value: item.wrappedValue?.id)
             .task(id: item.wrappedValue?.id) {
                 guard item.wrappedValue != nil else { return }
-                let shownFor = ToastLook.duration(duration, isVoiceOverRunning: isVoiceOverRunning)
-                if await ToastLook.expires(after: shownFor, stopwatch: Stopwatch(ContinuousClock())) {
-                    dismiss(.timeout)
-                }
+                await ToastLook.timeOut(
+                    after: ToastLook.duration(duration, isVoiceOverRunning: isVoiceOverRunning),
+                    stopwatch: clock.stopwatch(),
+                    dismissal: ToastDismissal { reason in dismiss(reason) }
+                )
             }
             .onAppear {
                 if item.wrappedValue != nil {
@@ -91,7 +93,7 @@ private struct ToastPresenter<Item: Identifiable, Leading: View>: ViewModifier {
 
     /// Follows a swipe back towards the toast's edge, and dismisses it past the threshold or springs it back.
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: ToastLook.dragStart)
+        DragGesture(minimumDistance: HitArea.dragDistance)
             .onChanged { drag in
                 dragOffset = ToastLook.offset(following: drag.translation.height, edge: edge)
             }
