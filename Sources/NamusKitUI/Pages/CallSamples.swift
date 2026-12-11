@@ -1,0 +1,93 @@
+import SwiftUI
+
+/// The samples of the molecules a call and a contact's page are made of: action tiles, a call's header and a calls
+/// list's rows.
+enum CallSample: String, CaseIterable {
+    case actionTiles
+    case actionTilesToggled
+    case actionTileSquare
+    case actionTilePlain
+    case actionTileBadged
+    case actionTileProgress
+    case actionTileDisabled
+    case callHeaderRinging
+    case callHeaderConnected
+    case callHeaderEnded
+    case callRowMissed
+    case callRowOutgoing
+    case callRowRepeated
+}
+
+/// One of the call molecules' samples, drawn with the theme above it.
+struct CallSampleView: View {
+    let sample: CallSample
+
+    @Environment(\.resolvedTheme) private var theme
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let name = "Ada Lovelace"
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    private static let width: CGFloat = 320
+
+    var body: some View {
+        switch sample {
+        case .actionTiles:
+            HStack(spacing: theme.spacing.medium) {
+                ActionTile(Text(verbatim: "Audio"), systemImage: "phone.fill") {}
+                ActionTile(Text(verbatim: "Video"), systemImage: "video.fill") {}
+                ActionTile(Text(verbatim: "Search"), systemImage: "magnifyingglass") {}
+            }
+        case .actionTilesToggled:
+            HStack(spacing: theme.spacing.medium) {
+                ActionTile(Text(verbatim: "Mute"), systemImage: "mic.slash.fill", isOn: .constant(true))
+                ActionTile(Text(verbatim: "Speaker"), systemImage: "speaker.wave.2.fill", isOn: .constant(false))
+            }
+        case .actionTileSquare:
+            ActionTile(Text(verbatim: "Photos"), systemImage: "photo.on.rectangle", style: .square) {}
+        case .actionTilePlain:
+            ActionTile(Text(verbatim: "7-day return"), systemImage: "arrow.uturn.backward", style: .plain) {}
+        case .actionTileBadged:
+            ActionTile(Text(verbatim: "Media"), systemImage: "photo", badgeCount: 3) {}
+        case .actionTileProgress:
+            ActionTile(Text(verbatim: "Boost"), systemImage: "bolt.fill", progress: 0.4) {}
+        case .actionTileDisabled:
+            ActionTile(Text(verbatim: "Video"), systemImage: "video.fill", isOn: .constant(false))
+                .disabled(true)
+        case .callHeaderRinging:
+            CallHeader(Self.name, status: Text(verbatim: "Ringing…"))
+                .frame(width: Self.width)
+        case .callHeaderConnected:
+            CallHeader(
+                Self.name,
+                connectedSince: Self.moment,
+                endedAt: Self.moment.addingTimeInterval(272),
+                note: Label { Text(verbatim: "End-to-end encrypted") } icon: { Image(systemName: "lock.fill") }
+            )
+            .frame(width: Self.width)
+        case .callHeaderEnded:
+            CallHeader(
+                Self.name,
+                status: Text(verbatim: "Call ended"),
+                connectedSince: Self.moment,
+                endedAt: Self.moment.addingTimeInterval(90)
+            )
+            .frame(width: Self.width)
+        case .callRowMissed:
+            callRow(CallSummary(id: "1", name: Self.name, direction: .incoming, hasVideo: true, outcome: .missed,
+                                date: Self.moment))
+        case .callRowOutgoing:
+            callRow(CallSummary(id: "2", name: Self.name, direction: .outgoing, outcome: .answered,
+                                date: Self.moment, duration: .seconds(272)))
+        case .callRowRepeated:
+            callRow(CallSummary(id: "3", name: Self.name, direction: .incoming, outcome: .missed, callCount: 3,
+                                date: Self.moment))
+        }
+    }
+
+    /// A row for `call`, as wide as a calls list.
+    private func callRow(_ call: CallSummary) -> some View {
+        CallRow(call, onCall: {}, onInfo: {})
+            .frame(width: Self.width)
+    }
+}

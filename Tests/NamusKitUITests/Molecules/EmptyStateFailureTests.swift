@@ -29,7 +29,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { runs += 1 },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(runs == 1)
         #expect(heard.words.isEmpty)
@@ -44,7 +44,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { throw FakeLoadFailure.offline },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words == ["Still couldn't load"])
         #expect(log.written == [
@@ -61,7 +61,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { throw CancellationError() },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words.isEmpty)
         #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
@@ -80,7 +80,7 @@ struct EmptyStateFailureTests {
         #expect(AccessibilityWords(EmptyStateLook.retryAccessibility(isRetrying: true)).value == "In progress")
         #expect(EmptyStateLook.retryAccessibility(isRetrying: false).value == nil)
         #expect(EmptyStateLook.retryAccessibility(isRetrying: false).label == .own)
-        #expect(BuiltStrings.string(EmptyStateLook.tryAgainWords, in: Self.english) == "Try Again")
+        #expect(BuiltStrings.string(KitWords.tryAgain, in: Self.english) == "Try Again")
     }
 
     /// The button is the kit's primary button, whose chrome draws the theme's focus ring; Voice Control names it by

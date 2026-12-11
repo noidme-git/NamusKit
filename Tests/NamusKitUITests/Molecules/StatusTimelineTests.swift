@@ -78,6 +78,20 @@ struct StatusTimelineTests {
         }
     }
 
+    @Test("A new latest step is announced through the environment's announcer, and written with its number")
+    func announcesThroughAnnouncer() {
+        let sink = InMemoryLogSink()
+        let heard = HeardAnnouncements()
+        StatusTimelineLook.announce(
+            StatusTimelineLook.Latest(index: 2, status: .current),
+            in: Locale(identifier: "en"),
+            announcer: Announcer { heard.announce($0) },
+            events: StatusTimelineEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
+        )
+        #expect(heard.words == ["Status updated"])
+        #expect(sink.entries.map(\.message) == ["currentChanged step=3 status=current"])
+    }
+
     @Test("A tap shows a step's detail, a second hides it, each written with the step's number")
     func toggling() {
         let sink = InMemoryLogSink()

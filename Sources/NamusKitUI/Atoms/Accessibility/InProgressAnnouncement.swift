@@ -1,4 +1,3 @@
-import Accessibility
 import SwiftUI
 
 /// What VoiceOver hears when a control starts waiting on the app, such as a button whose action is saving: "In
@@ -11,14 +10,12 @@ enum InProgressAnnouncement {
         .kit(RingProgressLook.inProgress)
     }
 
-    /// Announces "In progress" in `locale` through `announce`, which posts an accessibility announcement unless a
-    /// test gives its own.
-    static func announce(
-        in locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
-    ) {
+    /// Announces "In progress" in `locale` through `announcer`: the environment's, which is the system's unless a
+    /// test puts its own.
+    @MainActor
+    static func announce(in locale: Locale, through announcer: Announcer) {
         var words = RingProgressLook.inProgress
         words.locale = locale
-        announce(String(localized: words))
+        announcer.announce(String(localized: words))
     }
 }
