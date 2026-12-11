@@ -11,9 +11,8 @@ goes to the background, and send a tapped link or notification to the screen it'
 from declarations:
 
 - A ``Module`` is one part of the app that starts and stops with it. It names the modules and capabilities it needs
-  (``Dependency``), the ``Capability`` values it offers, and the routes and other entries it registers.
-- A ``DependencyGraph`` works out the start-up order, and refuses a cycle, a missing provider or two providers of one
-  capability with an ``AppError`` that names the modules involved.
+  (``ModuleDependency``), the ``Capability`` values it offers, the routes its links lead to, and the entries it
+  registers for other kits.
 - A ``RouteTable`` turns an untrusted link into a typed ``Route``, or refuses it with the reason.
 - An ``AppModel`` starts the modules in order, each within a time limit on the app's clock, keeps running when one
   fails, tells the running modules when the app's ``SceneActivity`` changes, opens links and notifications through
@@ -41,7 +40,7 @@ scene. <doc:BuildingAnAppFromKits> walks through a small shop app made of three 
 - ``Module``
 - ``ModuleID``
 - ``ModuleContext``
-- ``Dependency``
+- ``ModuleDependency``
 - ``Capability``
 - ``AnyCapability``
 - ``ModuleTimeouts``
@@ -53,7 +52,6 @@ scene. <doc:BuildingAnAppFromKits> walks through a small shop app made of three 
 - ``StartupProgress``
 - ``ModuleStatus``
 - ``ModuleFailure``
-- ``DependencyGraph``
 - ``AppError``
 
 ### Links and routes

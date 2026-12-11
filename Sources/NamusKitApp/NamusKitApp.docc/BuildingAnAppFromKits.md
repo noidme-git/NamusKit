@@ -32,20 +32,22 @@ extension Capability where Value == SearchSuggestion {
 
 ### Write a module for each kit
 
-A module wraps a kit's services. It declares its dependencies and capabilities, registers its routes, and starts and
-stops its services:
+A module wraps a kit's services. It declares its dependencies, capabilities and routes, and starts and stops its
+services. The app's navigation state, here a `Navigator`, is handed to each module that opens screens, in its
+initialiser:
 
 ```swift
 struct CatalogModule: Module {
     let id = ModuleID.catalog
     let store: CatalogStore
+    let navigator: Navigator
 
     var capabilities: [AnyCapability] { [AnyCapability(.suggestions)] }
 
-    func register(into registry: inout Registry) {
-        registry.add(RouteHandler("product", path: "products/{id}", parameters: ["id": .integer(in: 1...)]) { route in
-            await Navigator.shared.showProduct(route.integer("id"))
-        })
+    var routes: [RouteHandler] {
+        [RouteHandler("product", path: "products/{id}", parameters: ["id": .integer(in: 1...)]) { route in
+            await navigator.showProduct(route.integer("id"))
+        }]
     }
 
     func start(with context: any ModuleContext) async throws {
@@ -77,16 +79,17 @@ struct PaymentsModule: Module {
 struct CheckoutModule: Module {
     let id = ModuleID.checkout
     let checkout: Checkout
+    let navigator: Navigator
 
-    var dependencies: [Dependency] { [.module(.catalog), .capability(.payments)] }
+    var dependencies: [ModuleDependency] { [.module(.catalog), .capability(.payments)] }
 
-    func register(into registry: inout Registry) {
-        registry.add(RouteHandler("order", path: "orders/{number}", parameters: [
+    var routes: [RouteHandler] {
+        [RouteHandler("order", path: "orders/{number}", parameters: [
             "number": .integer(in: 1...),
             "receipt": .boolean.optional,
         ]) { route in
-            await Navigator.shared.showOrder(route.integer("number"), receipt: route.boolean("receipt") ?? false)
-        })
+            await navigator.showOrder(route.integer("number"), receipt: route.boolean("receipt") ?? false)
+        }]
     }
 
     func start(with context: any ModuleContext) async throws {
@@ -95,8 +98,6 @@ struct CheckoutModule: Module {
 }
 ```
 
-`Navigator.shared` stands for the app's own navigation state; in an app, hand it to the module in its initialiser.
-
 ### State the app's contract once
 
 The app lists its modules, the links it accepts, and the modules it can't be used without:
@@ -104,13 +105,17 @@ The app lists its modules, the links it accepts, and the modules it can't be use
 ```swift
 @main
 struct ShopApp: App {
-    private let log = Log(category: "shop", sink: SystemLogSink(subsystem: "com.example.shop"))
     @State private var model: AppModel
 
     init() {
+        let log = Log(category: "shop", sink: SystemLogSink(subsystem: "com.example.shop"))
+        let navigator = Navigator()
         _model = State(initialValue: AppModel(
-            modules: [CheckoutModule(checkout: Checkout()), PaymentsModule(service: CardPayments()),
-                      CatalogModule(store: CatalogStore())],
+            modules: [
+                CheckoutModule(checkout: Checkout(), navigator: navigator),
+                PaymentsModule(service: CardPayments()),
+                CatalogModule(store: CatalogStore(), navigator: navigator),
+            ],
             linkOrigins: LinkOrigins(schemes: ["shop"], hosts: ["shop.example"]),
             requiredModules: [.catalog],
             timeouts: ModuleTimeouts(startOverrides: [.catalog: .seconds(30)]),
@@ -120,7 +125,7 @@ struct ShopApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppRoot(model: model, theme: .glass, log: log) {
+            AppRoot(model: model, theme: .glass) {
                 ShopTabs()
             }
         }
@@ -139,7 +144,7 @@ The root starts the model. It starts each module within its time limit, measured
 progress ring meanwhile. If payments fails to connect, payments is marked failed and the checkout, which needs it,
 unavailable; the catalogue runs, and since it's the only required module, people can browse. The failures are in
 ``AppModel/failures`` for a screen to explain, and calling ``AppModel/start()`` again, such as when the network comes
-back, tries the two again.
+back, tries the two again while the catalogue, and the screens people have open, carry on.
 
 A link that arrives while the app starts, such as `shop://orders/1042?receipt=true` from a cold launch, waits and
 opens when start-up ends. A link to the checkout while it's unavailable is refused with
@@ -154,7 +159,8 @@ A notification carries a path rather than a URL; open it the same way, and it go
 await model.open(path: "orders/1042", query: ["receipt": "true"], from: .notification)
 ```
 
-The app can open its own routes too, as a link would, by passing a ``Route`` to `open(_:)`.
+The app opens its own places the same way, as a link would, with ``LinkSource/app`` as the source. Every way in goes
+through the route's rules, so a handler never sees a value they refuse.
 
 ### Testing the wiring
 
