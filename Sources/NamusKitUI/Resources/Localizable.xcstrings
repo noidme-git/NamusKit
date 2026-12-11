@@ -3102,7 +3102,7 @@
       }
     },
     "Unavailable" : {
-      "comment" : "Under a price that can't be bought now, as one out of stock; VoiceOver reads it after the price.",
+      "comment" : "Something people can't buy or choose now, such as a price out of stock or a saved address the shop doesn't deliver to; written under it, or read by VoiceOver after it.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

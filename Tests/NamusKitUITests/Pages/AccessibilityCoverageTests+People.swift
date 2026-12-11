@@ -21,28 +21,35 @@ extension AccessibilityCoverageTests {
         case .avatarDecorated:
             .element(DecoratedAvatarLook.accessibility(presence: .online, ring: .segments(seen: [true, false])))
         case .addressCard:
-            address(isSelected: false, offers: [.edit, .delete])
+            address(.notChosen, offers: [.edit, .delete])
         case .addressCardSelectable:
-            address(isSelected: true, offers: [.select, .edit, .delete])
+            address(.available(isSelected: true), offers: [.edit, .delete])
         case .addressCardUnavailable:
-            .element(AddressCardLook.accessibility(
-                PeopleSampleView.work,
-                parts: AddressCardLook.parts(of: PeopleSampleView.work),
-                note: PeopleSampleView.unavailable,
-                isSelected: false,
-                offers: []
-            ))
+            .control(
+                name: AddressCardLook.accessibility(
+                    PeopleSampleView.work,
+                    parts: AddressCardLook.parts(of: PeopleSampleView.work),
+                    note: PeopleSampleView.unavailable,
+                    choice: .unavailable(isSelected: false),
+                    offers: []
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 
-    /// The gallery's home address card, `isSelected` or not, offering `offers`.
-    private static func address(isSelected: Bool, offers: Set<AddressCardLook.Action>) -> Reading {
-        .element(AddressCardLook.accessibility(
-            PeopleSampleView.home,
-            parts: AddressCardLook.parts(of: PeopleSampleView.home),
-            note: nil,
-            isSelected: isSelected,
-            offers: offers
-        ))
+    /// The gallery's home address card, chosen as `choice` says, offering `offers`: one element, and the card's
+    /// button, its menu or both, each taking the keyboard's focus ring and taps over the minimum area.
+    private static func address(_ choice: AddressCardLook.Choice, offers: Set<AddressCardLook.Action>) -> Reading {
+        .control(
+            name: AddressCardLook.accessibility(
+                PeopleSampleView.home,
+                parts: AddressCardLook.parts(of: PeopleSampleView.home),
+                note: nil,
+                choice: choice,
+                offers: offers
+            ),
+            target: ButtonChromeLook.labelAccessibility
+        )
     }
 }
