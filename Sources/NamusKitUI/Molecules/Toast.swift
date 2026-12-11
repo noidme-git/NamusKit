@@ -7,7 +7,8 @@ import SwiftUI
 /// It's drawn on the theme's ``SurfaceRole/floatingControl`` surface, in its shape, the words in the theme's body type,
 /// with an optional leading view, such as an ``Avatar``. Given an action and its words, it has a borderless button at
 /// its trailing end in the accent; given an action alone, the whole toast is a button, such as one that opens what
-/// arrived. Its spacing and the action's tone come from ``ToastTokens``.
+/// arrived. Its spacing, how wide it grows and the action's tone come from ``ToastTokens``. It plays no haptic of its
+/// own: the action that shows it plays the theme's, as `haptic(_:trigger:)` says.
 ///
 /// Show it with `toast(item:edge:duration:content:)`, which slides it in from its edge in the theme's motion, or fades
 /// it where motion is reduced, and takes it away after `duration`, twice as long while VoiceOver runs. People swipe it
@@ -18,7 +19,7 @@ import SwiftUI
 ///
 /// content
 ///     .toast(item: $notice) { notice in
-///         Toast(notice.title, actionTitle: Text("Undo")) { undo(notice) }
+///         Toast(notice.title, actionTitle: "Undo") { undo(notice) }
 ///     }
 ///
 /// content
@@ -51,7 +52,7 @@ public struct Toast<Leading: View>: View {
     private let action: (() -> Void)?
     private let leading: Leading
 
-    /// Creates a toast titled by a localized string from the app's main bundle.
+    /// Creates a toast titled by a localized string from the app's main bundle, its action named by another.
     ///
     /// - Parameters:
     ///   - titleKey: What happened, in a few words.
@@ -60,48 +61,55 @@ public struct Toast<Leading: View>: View {
     ///   - leading: A view before the words, such as an avatar. None by default.
     public init(
         _ titleKey: LocalizedStringKey,
-        actionTitle: Text? = nil,
+        actionTitle: LocalizedStringKey? = nil,
         action: (() -> Void)? = nil,
         @ViewBuilder leading: () -> Leading = { EmptyView() }
     ) {
-        self.init(title: Text(titleKey), spokenTitle: nil, actionTitle: actionTitle, action: action, leading: leading)
+        self.init(
+            title: Text(titleKey),
+            spokenTitle: nil,
+            actionTitle: actionTitle.map { Text($0) },
+            action: action,
+            leading: leading
+        )
     }
 
-    /// Creates a toast titled by a localized string resource, such as one from a package's own bundle.
+    /// Creates a toast titled by a localized string resource, such as one from a package's own bundle, its action
+    /// named by another.
     @_disfavoredOverload
     public init(
         _ titleResource: LocalizedStringResource,
-        actionTitle: Text? = nil,
+        actionTitle: LocalizedStringResource? = nil,
         action: (() -> Void)? = nil,
         @ViewBuilder leading: () -> Leading = { EmptyView() }
     ) {
         self.init(
             title: Text(titleResource),
             spokenTitle: .resource(titleResource),
-            actionTitle: actionTitle,
+            actionTitle: actionTitle.map { Text($0) },
             action: action,
             leading: leading
         )
     }
 
-    /// Creates a toast titled by a string shown as it is.
+    /// Creates a toast titled by a string shown as it is, its action named by another.
     @_disfavoredOverload
     public init<Title: StringProtocol>(
         _ title: Title,
-        actionTitle: Text? = nil,
+        actionTitle: Title? = nil,
         action: (() -> Void)? = nil,
         @ViewBuilder leading: () -> Leading = { EmptyView() }
     ) {
         self.init(
             title: Text(title),
             spokenTitle: .plain(String(title)),
-            actionTitle: actionTitle,
+            actionTitle: actionTitle.map { Text($0) },
             action: action,
             leading: leading
         )
     }
 
-    /// Creates a toast titled by a `Text` you have formatted or styled.
+    /// Creates a toast titled by a `Text` you have formatted or styled, its action named by another.
     ///
     /// - Parameters:
     ///   - title: What happened, in a few words.
@@ -158,7 +166,9 @@ public struct Toast<Leading: View>: View {
                         .contentShape(shape)
                 }
                 .buttonStyle(MarkButtonStyle(focusShape: shape))
-                .viewAccessibility(ToastLook.wholeAccessibility)
+                .viewAccessibility(ToastLook.wholeAccessibility) { (_: ToastLook.DismissAction) in
+                    dismissal?.dismiss(.accessibility)
+                }
             } else {
                 HStack(spacing: theme.spacing.medium) {
                     words
@@ -181,7 +191,7 @@ public struct Toast<Leading: View>: View {
                 .viewAccessibility(ToastLook.accessibility)
             }
         }
-        .frame(maxWidth: ToastLook.maximumWidth)
+        .frame(maxWidth: TokenSafety.length(tokens.maximumWidth ?? ToastTokens.standardMaximumWidth))
         .surface(SurfaceRequest(role: .floatingControl, isInteractive: action != nil), in: shape)
     }
 
@@ -199,22 +209,18 @@ public struct Toast<Leading: View>: View {
 
 /// How a toast times out, follows a swipe and is announced, and what VoiceOver hears of it.
 enum ToastLook {
-    /// The widest a toast grows, in points, so on a wide screen it stays a note rather than a bar.
-    static let maximumWidth: CGFloat = 560
-    /// How far a finger moves before a toast follows it, in points.
-    static let dragStart: CGFloat = 8
-
     /// What VoiceOver hears of a toast with a button: a group whose words and button keep their own elements.
     static let accessibility = ViewAccessibility(element: .container)
 
     /// What VoiceOver hears of a toast's words: one element, offering "Dismiss" among its actions.
-    static let wordsAccessibility = ViewAccessibility(
-        element: .combined,
-        actions: [ViewAccessibility.NamedAction(.kit(dismissWords), runs: DismissAction.dismiss)]
-    )
+    static let wordsAccessibility = ViewAccessibility(element: .combined, actions: [dismissAction])
 
-    /// What VoiceOver hears of a toast that's one button: its words, as the system reads a button.
-    static let wholeAccessibility = ViewAccessibility(element: .combined)
+    /// What VoiceOver hears of a toast that's one button: its words, as the system reads a button, offering "Dismiss"
+    /// among its actions, so VoiceOver, Voice Control and Full Keyboard Access take it away as a swipe does.
+    static let wholeAccessibility = ViewAccessibility(element: .combined, actions: [dismissAction])
+
+    /// "Dismiss": the named action that takes a toast away in place of the swipe.
+    private static let dismissAction = ViewAccessibility.NamedAction(.kit(dismissWords), runs: DismissAction.dismiss)
 
     /// The one named action a toast's words offer.
     enum DismissAction: Hashable, Sendable {
@@ -252,6 +258,15 @@ enum ToastLook {
         }
     }
 
+    /// Waits `duration` on `stopwatch`, then takes the toast away through `dismissal` for its time running out; a wait
+    /// cancelled first, as when the toast goes or another replaces it, takes nothing away.
+    @MainActor
+    static func timeOut(after duration: Duration, stopwatch: Stopwatch, dismissal: ToastDismissal) async {
+        if await expires(after: duration, stopwatch: stopwatch) {
+            dismissal.dismiss(.timeout)
+        }
+    }
+
     /// How far a toast at `edge` moves for a drag of `translation` points: along with a drag back towards its edge,
     /// and not at all the other way.
     static func offset(following translation: CGFloat, edge: VerticalEdge) -> CGFloat {
@@ -278,13 +293,14 @@ enum ToastLook {
         case moveFocus
     }
 
-    /// What the toast's action does: writes it to `events`, runs `action`, then takes the toast away through
-    /// `dismissal`.
+    /// What the toast's action does: writes it to `events`, takes the toast away through `dismissal`, then runs
+    /// `action`. The toast goes first, so an action that shows another toast, such as "Restored" after "Undo", keeps
+    /// it.
     @MainActor
     static func act(events: ToastEvents, dismissal: ToastDismissal?, action: () -> Void) {
         events.actionTapped()
-        action()
         dismissal?.dismiss(.action)
+        action()
     }
 }
 
@@ -324,7 +340,7 @@ struct ToastEvents {
 
 #Preview("Toast") {
     ThemesPreview {
-        Toast(String("Added to cart"), actionTitle: Text(verbatim: "View")) {}
+        Toast(String("Added to cart"), actionTitle: String("View")) {}
         Toast(String("Ada sent a photo"), action: {}, leading: { Avatar("Ada Lovelace", size: .small) })
         Toast(String("Saved"))
             .frame(width: 240)

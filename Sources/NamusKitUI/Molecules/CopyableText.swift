@@ -46,6 +46,7 @@ public struct CopyableText: View {
     @Environment(\.locale) private var locale
     @Environment(\.pasteboard) private var pasteboard
     @Environment(\.announcer) private var announcer
+    @Environment(\.viewClock) private var clock
     @EnvironmentLog private var log
     @State private var copies = 0
     @State private var isShowingCopied = false
@@ -74,7 +75,7 @@ public struct CopyableText: View {
         .haptic(.success, trigger: copies)
         .task(id: copies) {
             guard copies > 0 else { return }
-            if await CopyableTextLook.settles(stopwatch: Stopwatch(ContinuousClock())) {
+            if await CopyableTextLook.settles(stopwatch: clock.stopwatch()) {
                 isShowingCopied = false
             }
         }

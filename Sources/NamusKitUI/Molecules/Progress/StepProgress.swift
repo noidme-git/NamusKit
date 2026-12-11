@@ -160,8 +160,8 @@ extension Array {
     }
 }
 
-/// A step bar's rules and what VoiceOver hears of it: pure value code, except ``announce(_:count:in:announcer:events:)``, which
-/// posts the announcement and writes it.
+/// A step bar's rules and what VoiceOver hears of it: pure value code, except
+/// ``announce(_:count:in:announcer:events:)``, which announces through the environment's announcer and writes it.
 enum StepProgressLook {
     /// The step the task is at: its place, from 0, and its status.
     struct Focus: Hashable {

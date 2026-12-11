@@ -80,7 +80,12 @@ public struct StatusTimeline: View {
         .viewAccessibility(StatusTimelineLook.accessibility)
         .onChange(of: latest) { _, latest in
             guard let latest else { return }
-            StatusTimelineLook.announce(latest, in: locale, announcer: announcer, events: StatusTimelineEvents(log: log))
+            StatusTimelineLook.announce(
+                latest,
+                in: locale,
+                announcer: announcer,
+                events: StatusTimelineEvents(log: log)
+            )
         }
     }
 
@@ -170,8 +175,8 @@ private struct TimelineRow: View {
     }
 }
 
-/// A timeline's rules and what VoiceOver hears of it: pure value code, except ``announce(_:in:announcer:events:)``, which posts
-/// the announcement and writes it.
+/// A timeline's rules and what VoiceOver hears of it: pure value code, except
+/// ``announce(_:in:announcer:events:)``, which announces through the environment's announcer and writes it.
 enum StatusTimelineLook {
     /// The latest step a process has reached: its place, from 0, and its status.
     struct Latest: Hashable {

@@ -79,7 +79,7 @@ struct CountdownLine: View {
 }
 
 /// What a countdown's symbol shows and what VoiceOver hears as its phase changes: pure value code, except
-/// ``announce(_:in:announcer:events:)``, which posts the announcement and writes it.
+/// ``announce(_:in:announcer:events:)``, which announces through the environment's announcer and writes it.
 enum CountdownLook {
     /// The symbol's colour in `phase`: the warning's once little is left, the colour for marks otherwise.
     static func iconColoring(_ phase: CountdownPhase) -> Icon.Coloring {
