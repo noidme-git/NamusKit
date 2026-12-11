@@ -23,11 +23,21 @@ extension LogCoverageTests {
         let events = SearchFieldEvents(log: log)
         events.focusChanged(isFocused: true)
         SearchFieldLook.submit(appText, events: events) {}
+        for isSubmitting in [true, false] {
+            SearchFieldLook.submittingChanged(
+                isSubmitting,
+                events: events,
+                locale: Locale(identifier: "en"),
+                announcer: Announcer { _ in }
+            )
+        }
         let words = TypedWords(text: appText)
         SearchFieldLook.clear(Binding(get: { words.text }, set: { words.text = $0 }), events: events)
         return [
             Written(.debug, "focusChanged isFocused=true"),
             Written(.info, "submitted length=\(appText.count)"),
+            Written(.debug, "submitting isSubmitting=true"),
+            Written(.debug, "submitting isSubmitting=false"),
             Written(.info, "cleared")
         ]
     }

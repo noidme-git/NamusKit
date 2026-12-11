@@ -24,10 +24,12 @@ import SwiftUI
 /// puts the field where the platform expects it.
 ///
 /// VoiceOver reads the field as a search field, by its prompt, with the words typed as its value; the clear button is
-/// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress".
+/// "Clear text", which Voice Control also answers to as "Clear". A turning ring reads "In progress", and VoiceOver
+/// announces "In progress" as the app starts searching, since the ring takes the clear button's place unasked.
 ///
-/// It writes to the log under "ui.search-field": at debug when it gains or loses focus, and at info when a person
-/// submits, with how many characters the search has, or clears it. Never the words.
+/// It writes to the log under "ui.search-field": at debug when it gains or loses focus and when the app starts or
+/// stops searching, and at info when a person submits, with how many characters the search has, or clears it. Never
+/// the words.
 ///
 /// Don't use it for a field that isn't a search, such as a name: that's a text field with `fieldSurface`. Don't give it
 /// a prompt that's the only label of something else on the screen: the prompt goes when people type.
@@ -103,6 +105,8 @@ public struct SearchField: View {
     }
 
     @Environment(\.resolvedTheme) private var theme
+    @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
 
@@ -127,6 +131,14 @@ public struct SearchField: View {
         .fieldLayout(isFocused: isFocused, isInvalid: false)
         .onChange(of: isFocused) { _, isFocused in
             SearchFieldEvents(log: log).focusChanged(isFocused: isFocused)
+        }
+        .onChange(of: isSubmitting) { _, isSubmitting in
+            SearchFieldLook.submittingChanged(
+                isSubmitting,
+                events: SearchFieldEvents(log: log),
+                locale: locale,
+                announcer: announcer
+            )
         }
     }
 
@@ -205,6 +217,20 @@ enum SearchFieldLook {
         onSubmit()
     }
 
+    /// The app started or stopped searching: written to `events`, and announced in `locale` through `announcer` as it
+    /// starts, since the ring then takes the clear button's place.
+    @MainActor
+    static func submittingChanged(
+        _ isSubmitting: Bool,
+        events: SearchFieldEvents,
+        locale: Locale,
+        announcer: Announcer
+    ) {
+        events.submittingChanged(isSubmitting: isSubmitting)
+        guard isSubmitting else { return }
+        InProgressAnnouncement.announce(in: locale, through: announcer)
+    }
+
     /// What the clear button does: writes it to `events`, then empties `text`.
     static func clear(_ text: Binding<String>, events: SearchFieldEvents) {
         events.cleared()
@@ -212,8 +238,8 @@ enum SearchFieldLook {
     }
 }
 
-/// What a search field writes to the log, under "ui.search-field": its focus, a person submitting, with how many
-/// characters, and a person clearing it. Never the words.
+/// What a search field writes to the log, under "ui.search-field": its focus, the app searching, a person submitting,
+/// with how many characters, and a person clearing it. Never the words.
 struct SearchFieldEvents {
     private let log: Log
 
@@ -228,6 +254,11 @@ struct SearchFieldEvents {
     /// The field gained or lost focus.
     func focusChanged(isFocused: Bool) {
         log.debug("focusChanged isFocused=\(isFocused)")
+    }
+
+    /// The app started or stopped searching for what was submitted.
+    func submittingChanged(isSubmitting: Bool) {
+        log.debug("submitting isSubmitting=\(isSubmitting)")
     }
 
     /// A person submitted a search `length` characters long.
