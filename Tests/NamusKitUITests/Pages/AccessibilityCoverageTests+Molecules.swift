@@ -82,7 +82,7 @@ extension AccessibilityCoverageTests {
     }
 
     /// What VoiceOver gets from one of the input molecules' samples.
-    static func inputReading(of sample: InputSample) -> Reading {
+    static func inputReading(of sample: InputSample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .quantityStepper:
             .element(QuantityStepperLook.valueAccessibility(value: 2, canRemove: true))
@@ -121,11 +121,22 @@ extension AccessibilityCoverageTests {
             )
         case .sortMenu:
             .element(SortMenuLook.accessibility(chosen: Text(verbatim: "Relevance")))
+        case .pollOptionRow:
+            poll(PollOption(id: "tea", title: Text(verbatim: "Tea")), share: nil)
+        case .pollOptionRowResults:
+            poll(PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 4, isChosen: true), share: 0.4)
+        case .suggestionChips:
+            .control(
+                name: SuggestionChipsLook.chipAccessibility(Text(verbatim: InputSampleView.replies[0])),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .holdToConfirmButton:
+            .element(HoldToConfirmLook.accessibility(title: Text(verbatim: "Delete account"), isEnabled: true))
         }
     }
 
     /// What VoiceOver gets from one of the display molecules' samples.
-    static func displayReading(of sample: DisplaySample) -> Reading {
+    static func displayReading(of sample: DisplaySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .priceLabel, .priceLabelDiscounted:
             .element(PriceLabel.accessibility(isAvailable: true))
@@ -148,6 +159,35 @@ extension AccessibilityCoverageTests {
                 name: ActionBarLook.buttonAccessibility(isLoading: true),
                 target: ButtonChromeLook.labelAccessibility
             )
+        case .quotaMeter:
+            .element(QuotaMeterLook.accessibility(
+                .limited(remaining: 3, total: 5),
+                noun: Text(verbatim: "Super Likes")
+            ))
+        case .quotaMeterExhausted:
+            .element(QuotaMeterLook.accessibility(
+                .limited(remaining: 0, total: 30),
+                noun: Text(verbatim: "Contacts you can view")
+            ))
+        case .quotaMeterUnlimited:
+            .element(QuotaMeterLook.accessibility(.unlimited, noun: Text(verbatim: "Likes")))
+        case .receiptRow:
+            receipt(.status(.read))
+        case .receiptRowMember:
+            receipt(.member(name: "Ada Lovelace", image: nil, colorSeed: nil))
         }
+    }
+
+    /// A poll option's row for `option`, with `share` of the votes once the results show: one button.
+    private static func poll(_ option: PollOption, share: Double?) -> Reading {
+        .control(
+            name: PollOptionRowLook.accessibility(option: option, share: share),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
+
+    /// A receipt row for `subject` at the gallery's moment, read in UTC.
+    private static func receipt(_ subject: ReceiptRow.Subject) -> Reading {
+        .element(ReceiptRowLook.accessibility(subject: subject, date: moment, calendar: calendar, timeZone: utc))
     }
 }

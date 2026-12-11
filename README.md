@@ -252,12 +252,13 @@ Kits ready on `main`:
   NamusKitUI's components and themes, and never parsing or checking a definition again. It keeps the app's state
   (values the app declares kept go to a Core key-value store the app gives, and go with its data wipe), asks the
   app's data loader for each screen's sources and draws the slot for each phase, shows screens on stacks, tabs and
-  sheets, and runs action lists that belong to the screen that started them. Everything fails closed: a formula without a value hides what it
-  guards, a node it can't draw shows its fallback or a placeholder VoiceOver announces, and a capability runs only when
-  the manifest declares it, a kit registered it, the app's policy allows it and, unless its kit says otherwise, the
-  person started it. Links open in the app through NamusKitApp's routes, or outside it once the person confirms the
-  host they really reach. An app host view runs it, or a NamusKitApp module loads it as the app starts. The log
-  carries identifiers, counts, kinds and node paths, never a value, a word or an argument.
+  sheets, and runs action lists that belong to the screen that started them. Everything fails closed: a formula
+  without a value hides what it guards, a node it can't draw shows its fallback or a placeholder VoiceOver
+  announces, and a capability runs only when the manifest declares it, a kit registered it, the app's policy allows
+  it and, unless its kit says otherwise, the person started it. Links open in the app through NamusKitApp's routes,
+  or outside it once the person confirms the host they really reach. An app host view runs it, or a NamusKitApp
+  module loads it as the app starts. The log carries identifiers, counts, kinds and node paths, never a value, a
+  word or an argument.
 - **NamusKitTesting** (Scaffold, for test targets only): test doubles that fill the other kits' seams: a manual
   clock that moves only when the test moves it and an immediate clock that records each sleep, secret and file stores
   that fail the operations a test picks, a stub HTTP server inside the process that records requests and gives a

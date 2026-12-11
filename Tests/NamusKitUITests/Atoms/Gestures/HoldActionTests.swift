@@ -7,52 +7,81 @@ struct HoldActionTests {
     /// When the finger first goes down, in every run.
     private static let start = Date(timeIntervalSinceReferenceDate: 5_000)
 
-    /// A hold run through some events from the start: where it ended, whether each step emptied the progress, and
-    /// how many times it acted.
+    /// How long every hold in a run takes, in seconds.
+    private static let duration: TimeInterval = 2
+
+    /// A release `seconds` after the start.
+    private static func released(after seconds: TimeInterval = 0.5) -> HoldPhase.Event {
+        .released(start.addingTimeInterval(seconds))
+    }
+
+    /// A hold run through some events from the start: where it ended, whether each step emptied the progress, how
+    /// many times it acted, and what it told the control built on it.
     private struct Run {
         var phase = HoldPhase.idle
         var empties: [Bool] = []
         var acts = 0
+        var reports: [HoldReport] = []
     }
 
     /// The hold after `events`, from the start.
     private static func run(_ events: [HoldPhase.Event]) -> Run {
         events.reduce(into: Run()) { run, event in
-            let step = run.phase.next(event)
+            let step = run.phase.next(event, duration: duration)
             run.phase = step.phase
             run.empties.append(step.empties)
             run.acts += step.acts ? 1 : 0
+            run.reports += step.report.map { [$0] } ?? []
         }
     }
 
     @Test("Held for its time, it acts once and empties, whichever SwiftUI reports first: release or completion")
     func completes() {
-        let completionFirst = Self.run([.pressed(Self.start), .completed, .released])
+        let completionFirst = Self.run([.pressed(Self.start), .completed, Self.released(after: Self.duration)])
         #expect(completionFirst.empties == [false, true, false])
         #expect(completionFirst.acts == 1)
         #expect(completionFirst.phase == .idle)
-        let releaseFirst = Self.run([.pressed(Self.start), .released, .completed])
+        #expect(completionFirst.reports == [.began])
+        let releaseFirst = Self.run([.pressed(Self.start), Self.released(after: Self.duration), .completed])
         #expect(releaseFirst.acts == 1)
         #expect(releaseFirst.empties.last == true)
+        // A release at the end of the time is the completion's, so the control hears no hold let go early.
+        #expect(releaseFirst.reports == [.began])
     }
 
-    @Test("Let go early, it empties and doesn't act")
+    @Test("Let go early, it empties and doesn't act, and tells the control how far it got")
     func cancels() {
-        let cancelled = Self.run([.pressed(Self.start), .released])
+        let cancelled = Self.run([.pressed(Self.start), Self.released(after: 1.5)])
         #expect(cancelled.empties == [false, true])
         #expect(cancelled.acts == 0)
         #expect(cancelled.phase == .idle)
+        #expect(cancelled.reports == [.began, .letGo(progress: 0.75)])
+        #expect(HoldPhase.release(after: 0, of: 2) == .letGo(progress: 0))
+        #expect(HoldPhase.release(after: 2.1, of: 2) == nil)
+        // A frame or more short of the time is a hold let go early.
+        #expect(HoldPhase.release(after: 1.9, of: 2) == .letGo(progress: 0.95))
+    }
+
+    /// The time held runs from SwiftUI's report of the press, which can come after the touch the gesture times from,
+    /// so a hold that ran its time was told as cancelled, then confirmed.
+    @Test("A release a few milliseconds short of the time, before the completion, acts and tells of no hold let go")
+    func releaseJustShort() {
+        let run = Self.run([.pressed(Self.start), Self.released(after: Self.duration - 0.004), .completed])
+        #expect(run.acts == 1)
+        #expect(run.reports == [.began])
+        #expect(HoldPhase.releaseTolerance > 0.004)
     }
 
     @Test("A second hold starts again from its own press, and acts again")
     func holdsAgain() {
         let later = Self.start.addingTimeInterval(10)
         let twice = Self.run([
-            .pressed(Self.start), .completed, .released, .pressed(later), .completed, .released
+            .pressed(Self.start), .completed, Self.released(after: 2), .pressed(later), .completed,
+            Self.released(after: 12)
         ])
         #expect(twice.acts == 2)
         #expect(Self.run([.pressed(Self.start), .completed, .pressed(later)]).phase == .holding(since: later))
-        #expect(Self.run([.released]).acts == 0)
+        #expect(Self.run([Self.released()]).acts == 0)
     }
 
     @Test("A press while holding keeps the time the finger first went down")
@@ -66,7 +95,7 @@ struct HoldActionTests {
     /// VoiceOver's reading of the ring included, heard "100 percent" for the whole hold.
     @Test("The progress is the time held on the clock: half at half the time, whole at the end, nothing before")
     func progressFollowsTheClock() throws {
-        let holding = HoldPhase.idle.next(.pressed(Self.start)).phase
+        let holding = HoldPhase.idle.next(.pressed(Self.start), duration: Self.duration).phase
         let duration = 2.0
         #expect(try #require(holding.progress(at: Self.start, duration: duration)) == 0)
         let half = try #require(holding.progress(at: Self.start.addingTimeInterval(duration / 2), duration: duration))

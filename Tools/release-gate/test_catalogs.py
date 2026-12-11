@@ -46,6 +46,16 @@ class CatalogsTests(unittest.TestCase):
         self.assertEqual(len(catalogs.problems(file)), 1)
         self.assertIn("in hi (other) is needs_review", catalogs.problems(file)[0])
 
+    def test_each_form_of_a_number_varied_by_its_plural_is_checked(self):
+        forms = plural(unit("%arg మిగిలి ఉంది", "needs_review"), unit("%arg మిగిలి ఉన్నాయి"))
+        count = {"argNum": 1, "formatSpecifier": "lld", **forms}
+        telugu = {**unit("%2$lld లో %1$#@count@"), "substitutions": {"count": count}}
+        file = self.write("KitUI", {"%lld of %lld left": {"localizations": {
+            "en": unit("%lld of %lld left"), "te": telugu
+        }}})
+        self.assertEqual(len(catalogs.problems(file)), 1)
+        self.assertIn("in te (count one) is needs_review", catalogs.problems(file)[0])
+
     def test_a_word_missing_from_a_language_fails(self):
         file = self.write("KitUI", {
             "Close": {"localizations": {"en": unit("Close"), "hi": unit("बंद करें")}},

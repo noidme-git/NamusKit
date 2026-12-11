@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the molecules about a person and where they live: an avatar's presence dot, edit button and ring,
-/// alone and together, and a saved address on a card.
+/// alone and together, a saved address on a card, and a stack of faces.
 enum PeopleSample: String, CaseIterable {
     case avatarPresence
     case avatarPresenceLarge
@@ -12,6 +12,8 @@ enum PeopleSample: String, CaseIterable {
     case addressCard
     case addressCardSelectable
     case addressCardUnavailable
+    case avatarStack
+    case avatarStackOverflow
 }
 
 /// One of the people molecules' samples, drawn with the theme above it.
@@ -24,6 +26,8 @@ struct PeopleSampleView: View {
     /// The note under the unavailable card.
     static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
     private static let width: CGFloat = 320
+    /// The people the stack with more than it shows is drawn from.
+    static let crowd = ["Ada Lovelace", "Grace Hopper", "Alan Turing", "Katherine Johnson", "Edsger Dijkstra"]
 
     /// The address the card samples show, the default one.
     static let home = PostalAddress(
@@ -75,6 +79,10 @@ struct PeopleSampleView: View {
         case .addressCardUnavailable:
             AddressCard(Self.work, note: Self.unavailable, isAvailable: false, onSelect: {})
                 .frame(width: Self.width)
+        case .avatarStack:
+            AvatarStack([Avatar(Self.name, size: .small), Avatar(Self.other, size: .small)])
+        case .avatarStackOverflow:
+            AvatarStack(Self.crowd.map { Avatar($0, size: .small) }, total: 120)
         }
     }
 }

@@ -42,8 +42,8 @@ extension View {
     /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake.
     ///
     /// - Made of: a long press that reports its pressing, the view's clock, and the theme's impact haptic.
-    /// - Used by: hold to confirm, beside a progress view with ``RingProgressViewStyle``, and an app's actions that are
-    ///   hard to undo, such as an alert for help.
+    /// - Used by: ``HoldToConfirmButton``, beside a progress view with ``RingProgressViewStyle``, and an app's actions
+    ///   that are hard to undo, such as an alert for help.
     ///
     /// - Parameters:
     ///   - duration: How long people hold before it acts.
@@ -56,7 +56,37 @@ extension View {
         label: Text,
         perform action: @escaping (ActionSource) -> Void
     ) -> some View {
-        modifier(HoldActionModifier(duration: duration, progress: progress, label: label, action: action))
+        holdAction(
+            duration: duration,
+            progress: progress,
+            label: label,
+            accessibility: .namedAction,
+            perform: action
+        )
+    }
+
+    /// Makes people press and hold this view for `duration` to act, with what assistive technologies get from it
+    /// decided by `accessibility`: the named action, or nothing beyond the tap area where the control built on it
+    /// gives them its own way in, as a hold-to-confirm button asks before it acts. `report` hears each hold begin and
+    /// each one let go early, for the control's log.
+    func holdAction(
+        duration: Duration,
+        progress: Binding<Double>?,
+        label: Text,
+        accessibility: HoldAccessibility,
+        report: ((HoldReport) -> Void)? = nil,
+        perform action: @escaping (ActionSource) -> Void
+    ) -> some View {
+        modifier(
+            HoldActionModifier(
+                duration: duration,
+                progress: progress,
+                label: label,
+                accessibility: accessibility,
+                report: report,
+                action: action
+            )
+        )
     }
 
     /// Makes people press and hold this view for `duration` to act, with the action named by a localized string from
@@ -112,11 +142,22 @@ extension View {
     }
 }
 
+/// What a hold gives assistive technologies in place of the press.
+enum HoldAccessibility: Hashable, Sendable {
+    /// The action, offered by its name, which runs at once when chosen: the public modifier's way.
+    case namedAction
+    /// Nothing but the tap area: the control built on the hold gives VoiceOver, Voice Control and the keyboard their
+    /// own way in, such as a hold-to-confirm button that asks before it acts.
+    case ownedByControl
+}
+
 /// The press, the progress it reports from the view's clock, the haptic when it completes, and the named action.
 private struct HoldActionModifier: ViewModifier {
     let duration: Duration
     let progress: Binding<Double>?
     let label: Text
+    let accessibility: HoldAccessibility
+    let report: ((HoldReport) -> Void)?
     let action: (ActionSource) -> Void
 
     @Environment(\.resolvedTheme) private var theme
@@ -130,14 +171,17 @@ private struct HoldActionModifier: ViewModifier {
             paused: progress == nil || !hold.isHolding
         )
         content
-            .viewAccessibility(HoldLook.accessibility(label: label, isEnabled: isEnabled), perform: action)
+            .viewAccessibility(
+                HoldLook.accessibility(label: label, isEnabled: isEnabled, offering: accessibility),
+                perform: action
+            )
             .onLongPressGesture(
                 minimumDuration: HoldLook.seconds(duration),
                 maximumDistance: HoldLook.maximumDistance
             ) {
                 apply(.completed)
             } onPressingChanged: { isPressing in
-                apply(isPressing ? .pressed(.now) : .released)
+                apply(isPressing ? .pressed(.now) : .released(.now))
             }
             .background {
                 // The view's clock: it ticks only while a hold that shows its progress is under way.
@@ -161,8 +205,11 @@ private struct HoldActionModifier: ViewModifier {
     /// Moves the hold on by `event`, empties `progress` where the new phase says, and acts when it completes.
     private func apply(_ event: HoldPhase.Event) {
         guard isEnabled else { return }
-        let step = hold.next(event)
+        let step = hold.next(event, duration: HoldLook.seconds(duration))
         hold = step.phase
+        if let told = step.report {
+            report?(told)
+        }
         if step.empties {
             withAnimation(theme.motion.animation(.quick)) { progress?.wrappedValue = 0 }
         }
@@ -171,6 +218,15 @@ private struct HoldActionModifier: ViewModifier {
             action(.gesture)
         }
     }
+}
+
+/// What a hold tells the control built on it, for the control's log: a hold began, or one was let go early, with how
+/// far it had got.
+enum HoldReport: Equatable {
+    /// The finger went down, and the time started.
+    case began
+    /// The finger came up, or moved off, before the time ran: `progress`, from 0 to 1, is how far it had got.
+    case letGo(progress: Double)
 }
 
 /// Where a hold has got to, when the finger went down, and what each press, release and completion does to it: a
@@ -187,13 +243,14 @@ enum HoldPhase: Equatable {
     enum Event: Equatable {
         /// The finger went down, at the time it holds.
         case pressed(Date)
-        /// The finger came up, or moved off the view.
-        case released
+        /// The finger came up, or moved off the view, at the time it holds.
+        case released(Date)
         /// The finger stayed down for the whole duration.
         case completed
     }
 
-    /// One step of a hold: where it goes, whether the progress shown empties, and whether the action runs.
+    /// One step of a hold: where it goes, whether the progress shown empties, whether the action runs, and what it
+    /// tells the control built on the hold.
     struct Step: Equatable {
         /// The phase after the step.
         let phase: HoldPhase
@@ -201,6 +258,8 @@ enum HoldPhase: Equatable {
         let empties: Bool
         /// Whether the action runs.
         let acts: Bool
+        /// What the control built on the hold hears of the step, if anything.
+        var report: HoldReport?
     }
 
     /// Whether the finger is down and the time is running.
@@ -208,15 +267,21 @@ enum HoldPhase: Equatable {
         if case .holding = self { true } else { false }
     }
 
-    /// The step `event` takes from this phase. SwiftUI may tell of the release before or after the completion, so a
-    /// release while holding empties the progress, and a completion acts once, whichever comes first. A press while
-    /// holding keeps the time the finger first went down.
-    func next(_ event: Event) -> Step {
+    /// The step `event` takes from this phase, for a hold of `duration` seconds. SwiftUI may tell of the release
+    /// before or after the completion, so a release while holding empties the progress, and a completion acts once,
+    /// whichever comes first; a release after the whole duration is that completion's, not a hold let go early. A
+    /// press while holding keeps the time the finger first went down.
+    func next(_ event: Event, duration: TimeInterval) -> Step {
         switch (self, event) {
         case (.idle, .pressed(let start)), (.completed, .pressed(let start)):
-            Step(phase: .holding(since: start), empties: false, acts: false)
-        case (.holding, .released):
-            Step(phase: .idle, empties: true, acts: false)
+            Step(phase: .holding(since: start), empties: false, acts: false, report: .began)
+        case (.holding(let start), .released(let end)):
+            Step(
+                phase: .idle,
+                empties: true,
+                acts: false,
+                report: Self.release(after: end.timeIntervalSince(start), of: duration)
+            )
         case (.holding, .completed), (.idle, .completed):
             Step(phase: .completed, empties: true, acts: true)
         case (.completed, .released):
@@ -224,6 +289,20 @@ enum HoldPhase: Equatable {
         case (.holding, .pressed), (.idle, .released), (.completed, .completed):
             Step(phase: self, empties: false, acts: false)
         }
+    }
+
+    /// How far short of the whole duration a release may come and still be the completion's, in seconds: one frame of
+    /// the view's clock. The time held runs from when SwiftUI tells of the press, which can come a little after the
+    /// finger went down, while the gesture times the hold from the touch itself, so a hold that ran its time can
+    /// measure a few milliseconds short. A finger lifted within this of the end writes no hold let go early.
+    static let releaseTolerance = Theme.MotionStyle.frameInterval
+
+    /// What a release `elapsed` seconds into a hold of `duration` seconds tells: a hold let go early, with how far it
+    /// got; nothing once the whole duration has run, or all but ``releaseTolerance`` of it, since the completion is on
+    /// its way.
+    static func release(after elapsed: TimeInterval, of duration: TimeInterval) -> HoldReport? {
+        guard elapsed + releaseTolerance < duration else { return nil }
+        return .letGo(progress: Self.progress(elapsed: elapsed, duration: duration))
     }
 
     /// How far the hold has gone at `date`, for a hold of `duration` seconds, while the finger is down; nil otherwise.
@@ -261,8 +340,19 @@ enum HoldLook {
     /// it came from there, with a hint that says to choose it there; the view keeps its own label, and takes taps
     /// over the minimum area. Activating the view, as a double tap does, isn't the action: choosing it by name is the
     /// deliberate step, and it runs at once, with no confirmation of its own.
-    static func accessibility(label: Text, isEnabled: Bool) -> ViewAccessibility {
-        ViewAccessibility(
+    ///
+    /// Where the control built on the hold gives assistive technologies its own way in (`offering` is
+    /// ``HoldAccessibility/ownedByControl``), the view only takes taps over the minimum area, and the control says the
+    /// rest.
+    static func accessibility(
+        label: Text,
+        isEnabled: Bool,
+        offering: HoldAccessibility = .namedAction
+    ) -> ViewAccessibility {
+        guard offering == .namedAction else {
+            return ViewAccessibility(minimumHitSide: HitArea.minimumSize)
+        }
+        return ViewAccessibility(
             hint: isEnabled ? .kit(chooseFromActions) : nil,
             actions: isEnabled ? [.init(.given(label), runs: ActionSource.accessibilityAction)] : [],
             minimumHitSide: HitArea.minimumSize
