@@ -19,8 +19,9 @@ import SwiftUI
 /// Each family's sample is drawn in that family, in the app's brand: a card and an outgoing and an incoming bubble on
 /// the family's background, each with a little text, so people see its surfaces, corners, edges and density before
 /// they choose. Under each, a selection mark and the family's name; the chosen family's mark is filled, so the choice
-/// never shows by colour alone. The samples sit in a row that scrolls sideways, and the appearance is a segmented
-/// picker above them. The picker only changes the two bindings: the app applies them, as above.
+/// never shows by colour alone. The samples sit in a row that scrolls sideways, or, at the accessibility text sizes, in
+/// one column, so none is out of sight; the appearance is a segmented picker above them. The picker only changes the
+/// two bindings: the app applies them, as above.
 ///
 /// - States: each family chosen or not; each appearance chosen.
 /// - Interactions: a tap on a sample chooses its family; the segmented picker chooses the appearance.
@@ -34,8 +35,9 @@ import SwiftUI
 /// Don't use it to change one colour: that's the app's brand. Don't offer a family the app hasn't checked in its tests
 /// with ``Theme/verify(overrides:)``.
 ///
-/// - Made of: a sample of each family's background, card and bubble surfaces with text, a ``SelectionMark`` and the
-///   family's name, and a segmented `Picker`, from ``ThemePickerTokens``.
+/// - Made of: a sample of each family's background, card and bubble surfaces with text, the bubbles in
+///   ``BubbleShape``, a ``SelectionMark`` and the family's name, and a segmented `Picker`, from
+///   ``ThemePickerTokens``.
 /// - Used by: an app's appearance settings.
 public struct ThemePicker: View {
     /// Whether the app is light, dark or follows the system.
@@ -83,6 +85,7 @@ public struct ThemePicker: View {
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
+    @State private var samples = ThemeSamples()
 
     /// The appearance picker over a row of the families' samples.
     public var body: some View {
@@ -97,37 +100,52 @@ public struct ThemePicker: View {
                 Text(ThemePickerLook.appearanceName)
             }
             .pickerStyle(.segmented)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: tokens.spacing(in: theme)) {
-                    ForEach(families, id: \.self) { family in
-                        Button {
-                            ThemePickerLook.choose(family, selection: selection, events: events)
-                        } label: {
-                            ThemeChoice(
-                                family: family,
-                                brand: brand,
-                                isSelected: family == selection.wrappedValue,
-                                padding: tokens.samplePadding(in: theme)
-                            )
-                        }
-                        .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
-                        .viewAccessibility(
-                            ThemePickerLook.choiceAccessibility(family, isSelected: family == selection.wrappedValue)
-                        )
-                    }
+            // The system's segments draw a Devanagari vowel sign a little past their leading edge.
+            .textMarkRoom(.horizontal)
+            if theme.stacksContent {
+                VStack(alignment: .leading, spacing: tokens.spacing(in: theme)) {
+                    choices(tokens: tokens, events: events)
                 }
-                .padding(.vertical, theme.spacing.xxSmall)
+                .viewAccessibility(ThemePickerLook.familiesAccessibility)
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(alignment: .top, spacing: tokens.spacing(in: theme)) {
+                        choices(tokens: tokens, events: events)
+                    }
+                    .padding(.vertical, theme.spacing.xxSmall)
+                }
+                .scrollIndicators(.hidden)
+                .viewAccessibility(ThemePickerLook.familiesAccessibility)
             }
-            .scrollIndicators(.hidden)
-            .viewAccessibility(ThemePickerLook.familiesAccessibility)
+        }
+    }
+
+    /// A button for each family, its sample drawn in the family's theme, built once for the brand.
+    private func choices(tokens: ThemePickerTokens, events: ThemePickerEvents) -> some View {
+        ForEach(families, id: \.self) { family in
+            Button {
+                ThemePickerLook.choose(family, selection: selection, events: events)
+            } label: {
+                ThemeChoice(
+                    family: family,
+                    sampled: samples.theme(of: family, brand: brand),
+                    isSelected: family == selection.wrappedValue,
+                    padding: tokens.samplePadding(in: theme)
+                )
+            }
+            .buttonStyle(MarkButtonStyle(focusShape: theme.corners.control))
+            .viewAccessibility(
+                ThemePickerLook.choiceAccessibility(family, isSelected: family == selection.wrappedValue)
+            )
         }
     }
 }
 
-/// One family's choice: its sample drawn in the family, then its selection mark and name in the picker's own theme.
+/// One family's choice: its sample drawn in the family's theme, `sampled`, then its selection mark and name in the
+/// picker's own theme.
 private struct ThemeChoice: View {
     let family: Theme.Family
-    let brand: Brand
+    let sampled: Theme
     let isSelected: Bool
     let padding: CGFloat
 
@@ -136,7 +154,7 @@ private struct ThemeChoice: View {
     var body: some View {
         VStack(spacing: theme.spacing.xSmall) {
             ThemeSample(padding: padding)
-                .sampledTheme(family.theme(brand: brand))
+                .sampledTheme(sampled)
             HStack(spacing: theme.spacing.xxSmall) {
                 SelectionMark(isSelected: isSelected)
                 Text(ThemePickerLook.name(of: family))
@@ -150,14 +168,15 @@ private struct ThemeChoice: View {
 }
 
 /// What one family looks like, drawn in that family: its background, with a card and an outgoing and an incoming
-/// bubble, each with a little text.
+/// bubble, each with a little text, the bubbles in the family's own bubble shape.
 private struct ThemeSample: View {
     let padding: CGFloat
 
     @Environment(\.resolvedTheme) private var theme
 
     var body: some View {
-        let bubble = SurfaceShape.roundedRectangle(radius: theme.corners.large)
+        let outgoing = BubbleShape(side: .trailing, run: .alone, in: theme)
+        let incoming = BubbleShape(side: .leading, run: .alone, in: theme)
         VStack(alignment: .leading, spacing: theme.spacing.xxSmall) {
             Text(verbatim: ThemePickerLook.sampleText)
                 .textRole(.headline)
@@ -168,13 +187,15 @@ private struct ThemeSample: View {
                 .textRole(.body)
                 .padding(.horizontal, padding)
                 .padding(.vertical, theme.spacing.xxSmall)
-                .surface(.outgoingBubble, in: bubble)
+                .padding(.trailing, outgoing.tailWidth)
+                .surface(.outgoingBubble, in: outgoing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(verbatim: ThemePickerLook.sampleText)
                 .textRole(.body)
                 .padding(.horizontal, padding)
                 .padding(.vertical, theme.spacing.xxSmall)
-                .surface(.incomingBubble, in: bubble)
+                .padding(.leading, incoming.tailWidth)
+                .surface(.incomingBubble, in: incoming)
         }
         .padding(padding)
         .fixedSize()
