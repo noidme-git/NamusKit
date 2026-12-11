@@ -20,6 +20,16 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case conversation(ConversationSample)
     /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
     case gesture(GestureSample)
+    /// A sample of a molecule that shows where something is: pages, a deadline, steps, a history.
+    case progress(ProgressSample)
+    /// A sample of a molecule that shows or takes content: a rating, tags, a section header, long words, a fact.
+    case content(ContentSample)
+    /// A sample of a molecule people choose or adjust with: a quantity stepper, a range slider, a chip group, a filter
+    /// token, a sort menu.
+    case input(InputSample)
+    /// A sample of a molecule that shows something: a price label, a rating, a loaded image, a failed empty state, an
+    /// action bar.
+    case display(DisplaySample)
     /// A sample of a molecule people type or copy into: a search field, a suggestion row, a code field, copyable text.
     case entry(EntrySample)
     /// A sample of a molecule that answers what people do: a toast, a swipe action bar, a histogram row.
@@ -30,8 +40,12 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
             + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
-            + GestureSample.allCases.map(Self.gesture) + EntrySample.allCases.map(Self.entry)
-            + FeedbackSample.allCases.map(Self.feedback) + PeopleSample.allCases.map(Self.people)
+            + GestureSample.allCases.map(Self.gesture) + ProgressSample.allCases.map(Self.progress)
+            + ContentSample.allCases.map(Self.content)
+            + InputSample.allCases.map(Self.input)
+            + DisplaySample.allCases.map(Self.display)
+            + EntrySample.allCases.map(Self.entry) + FeedbackSample.allCases.map(Self.feedback)
+            + PeopleSample.allCases.map(Self.people)
     }
 
     var id: Self {
@@ -47,6 +61,10 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .control(let sample): sample.rawValue
         case .conversation(let sample): sample.rawValue
         case .gesture(let sample): sample.rawValue
+        case .progress(let sample): sample.rawValue
+        case .content(let sample): sample.rawValue
+        case .input(let sample): sample.rawValue
+        case .display(let sample): sample.rawValue
         case .entry(let sample): sample.rawValue
         case .feedback(let sample): sample.rawValue
         case .people(let sample): sample.rawValue
@@ -66,6 +84,10 @@ struct ComponentSampleView: View {
         case .control(let sample): ControlSampleView(sample: sample)
         case .conversation(let sample): ConversationSampleView(sample: sample)
         case .gesture(let sample): GestureSampleView(sample: sample)
+        case .progress(let sample): ProgressSampleView(sample: sample)
+        case .content(let sample): ContentSampleView(sample: sample)
+        case .input(let sample): InputSampleView(sample: sample)
+        case .display(let sample): DisplaySampleView(sample: sample)
         case .entry(let sample): EntrySampleView(sample: sample)
         case .feedback(let sample): FeedbackSampleView(sample: sample)
         case .people(let sample): PeopleSampleView(sample: sample)

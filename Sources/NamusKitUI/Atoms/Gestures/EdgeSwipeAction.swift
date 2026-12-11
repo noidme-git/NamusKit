@@ -207,7 +207,7 @@ private struct EdgeSwipeActionModifier: ViewModifier {
     }
 
     private var swipe: some Gesture {
-        DragGesture(minimumDistance: EdgeSwipeMetrics.minimumDistance)
+        DragGesture(minimumDistance: HitArea.dragDistance)
             .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
                 drag = drag.changed(
@@ -233,16 +233,14 @@ enum EdgeSwipeMetrics {
     /// How far the view must move before the swipe acts, unless the app gives its own: one and a half times the
     /// minimum tap area, 66 points on iOS.
     static let threshold = HitArea.minimumSize * 1.5
-    /// How far a finger moves before the drag counts as one: a quarter of the minimum tap area, so taps stay taps.
-    static let minimumDistance = HitArea.minimumSize / 4
     /// How much of the finger's movement past the threshold the view follows, so it resists being pulled further.
     static let resistance: CGFloat = 0.25
 
-    /// The threshold a swipe uses: the app's, never less than ``minimumDistance`` so a swipe still starts before it
-    /// acts; or ``threshold`` where the app gives none, or one that isn't a finite number.
+    /// The threshold a swipe uses: the app's, never less than ``HitArea/dragDistance`` so a swipe still starts before
+    /// it acts; or ``threshold`` where the app gives none, or one that isn't a finite number.
     static func resolvedThreshold(_ given: CGFloat?) -> CGFloat {
         guard let given, given.isFinite else { return threshold }
-        return max(given, minimumDistance)
+        return max(given, HitArea.dragDistance)
     }
 }
 

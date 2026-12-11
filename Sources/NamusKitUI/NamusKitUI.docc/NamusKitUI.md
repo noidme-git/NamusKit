@@ -118,7 +118,10 @@ placeholders: "Loading", "Couldn't load" and "Hidden", what it hears of a progre
 gone, "In progress", what it hears of a segmented ring, such as "3 new" or "All seen", the actions offered in place of
 gestures: "Move to top left" and the other corners, and "Copy" on a QR code, the hint on a control people press and
 hold, "Choose it from the actions; a double tap does nothing", and the other name Voice Control answers to for a
-banner's close button, "Dismiss". A word that holds a count has a form for one and a form for several in each language.
+banner's close button, "Dismiss". The molecules add theirs: a price that's "Unavailable", "Rated 4.3 out of 5" and
+"1,204 ratings", "No ratings yet", a stepper's "Quantity", "Decrease quantity", "Increase quantity" and "Remove", a
+range slider's "Price, minimum" and "Price, maximum", a chip group's "3 of 5" and "You can choose up to 5", a filter's
+"Remove filter Red", "Sort", "Tries loading it again", "Try Again" and "Still couldn't load". A word that holds a count has a form for one and a form for several in each language.
 To add a language, add it to every word in `Sources/NamusKitUI/Resources/Localizable.xcstrings`; the tests check that
 every word has the same languages, and the release gate (CONTRIBUTING.md) that a speaker has reviewed each one.
 
@@ -182,6 +185,25 @@ ends with what it's made of and what uses it.
 - ``ChipTokens``
 - ``IconButtonTokens``
 - ``BubbleTokens``
+- ``RatingPickerTokens``
+- ``PageIndicatorTokens``
+- ``TagListTokens``
+- ``CountdownTokens``
+- ``StepProgressTokens``
+- ``StatusTimelineTokens``
+- ``SectionHeaderTokens``
+- ``ExpandableTextTokens``
+- ``FactRowTokens``
+- ``PriceLabelTokens``
+- ``RatingIndicatorTokens``
+- ``QuantityStepperTokens``
+- ``RangeSliderTokens``
+- ``ChipGroupTokens``
+- ``FilterTokenTokens``
+- ``SortMenuTokens``
+- ``LoadedImageTokens``
+- ``EmptyStateTokens``
+- ``ActionBarTokens``
 - ``HistogramRowTokens``
 - ``SwipeActionBarTokens``
 - ``SearchFieldTokens``
@@ -227,6 +249,7 @@ ends with what it's made of and what uses it.
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
+- ``TextButtonStyle``
 - ``CardSurfaceButtonStyle``
 - ``IconButton``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
@@ -316,6 +339,37 @@ ends with what it's made of and what uses it.
 - ``QRCodeImage``
 - ``QRCodeCopy``
 - ``SwiftUI/View/qrCodeCopyable(_:)``
+- ``RatingPicker``
+- ``PageIndicator``
+- ``TagList``
+- ``Countdown``
+- ``StepProgress``
+- ``StatusTimeline``
+- ``SectionHeader``
+- ``ExpandableText``
+- ``FactRow``
+
+### Molecules: prices and ratings
+
+- ``PriceLabel``
+- ``RatingIndicator``
+
+### Molecules: choosing and adjusting
+
+- ``QuantityStepper``
+- ``RangeSlider``
+- ``ChipGroup``
+- ``FilterToken``
+- ``SortMenu``
+
+### Molecules: images, failures and actions
+
+- ``LoadedImage``
+- ``ActionBar``
+- ``BarAction``
+
+### Molecules: entry, feedback and people
+
 - ``HistogramRow``
 - ``SwipeActionBar``
 - ``SearchField``

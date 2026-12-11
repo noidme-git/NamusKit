@@ -1,0 +1,92 @@
+import SwiftUI
+
+/// The samples of the molecules that show where something is: pages, deadlines, steps and histories.
+enum ProgressSample: String, CaseIterable {
+    case pageIndicator
+    case pageIndicatorWindowed
+    case pageIndicatorSegments
+    case countdown
+    case countdownEndingSoon
+    case countdownEnded
+    case stepProgress
+    case stepProgressFailed
+    case statusTimeline
+    case statusTimelineExpandable
+}
+
+/// One of the progress molecules' samples, drawn with the theme above it.
+struct ProgressSampleView: View {
+    let sample: ProgressSample
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let width: CGFloat = 320
+    private static let day: TimeInterval = 24 * 60 * 60
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+
+    var body: some View {
+        switch sample {
+        case .pageIndicator:
+            PageIndicator(count: 5, selection: .constant(1))
+        case .pageIndicatorWindowed:
+            PageIndicator(count: 12, selection: .constant(6))
+        case .pageIndicatorSegments:
+            PageIndicator(count: 4, selection: .constant(1), style: .segments(progress: 0.4))
+                .frame(width: Self.width)
+        case .countdown:
+            DeadlineSample(secondsLeft: 3 * 60 * 60)
+        case .countdownEndingSoon:
+            DeadlineSample(secondsLeft: 30 * 60)
+        case .countdownEnded:
+            DeadlineSample(secondsLeft: -60)
+        case .stepProgress:
+            StepProgress(Self.checkout(failing: false)) { _ in }
+                .frame(width: Self.width)
+        case .stepProgressFailed:
+            StepProgress(Self.checkout(failing: true))
+                .frame(width: Self.width)
+        case .statusTimeline:
+            StatusTimeline(Self.order, expandsDetails: false)
+                .frame(width: Self.width)
+        case .statusTimelineExpandable:
+            StatusTimeline(Self.order)
+                .frame(width: Self.width)
+        }
+    }
+
+    /// A checkout's steps: at the address, or with its payment failed.
+    static func checkout(failing: Bool) -> [ProgressStep] {
+        [
+            ProgressStep(id: "cart", title: Text(verbatim: "Cart"), status: .complete),
+            ProgressStep(id: "address", title: Text(verbatim: "Address"), status: failing ? .complete : .current),
+            ProgressStep(id: "payment", title: Text(verbatim: "Payment"), status: failing ? .failed : .upcoming),
+            ProgressStep(id: "review", title: Text(verbatim: "Review"), status: .upcoming)
+        ]
+    }
+
+    /// An order's history, shipped and not yet delivered.
+    static var order: [ProgressStep] {
+        [
+            ProgressStep(id: "placed", title: Text(verbatim: "Placed"), date: moment, status: .complete),
+            ProgressStep(
+                id: "shipped",
+                title: Text(verbatim: "Shipped"),
+                detail: Text(verbatim: "Left the warehouse in Pune"),
+                date: moment.addingTimeInterval(day),
+                status: .current
+            ),
+            ProgressStep(id: "delivered", title: Text(verbatim: "Delivered"), status: .upcoming)
+        ]
+    }
+}
+
+/// A deadline fixed when it first appears, so it counts down rather than starting again at each update.
+private struct DeadlineSample: View {
+    let secondsLeft: TimeInterval
+
+    @State private var start = Date.now
+
+    var body: some View {
+        Countdown(until: start.addingTimeInterval(secondsLeft), endedText: Text(verbatim: "Deal ended"))
+    }
+}
