@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -124,16 +123,17 @@ enum FormFieldLook {
         reason != nil && previous != reason
     }
 
-    /// Announces `error`: speaks its words in `locale` where the kit can read them, or else runs `moveFocus`, which
-    /// moves VoiceOver to them.
+    /// Announces `error`: speaks its words in `locale` through `announcer` where the kit can read them, or else runs
+    /// `moveFocus`, which moves VoiceOver to them.
+    @MainActor
     static func announce(
         _ error: ValidationMessage,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
+        announcer: Announcer,
         moveFocus: () -> Void
     ) {
         if let words = error.spoken?.resolved(in: locale) {
-            announce(words)
+            announcer.announce(words)
         } else {
             moveFocus()
         }

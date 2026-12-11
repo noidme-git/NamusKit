@@ -92,14 +92,14 @@ struct FormFieldTests {
         FormFieldLook.announce(
             ValidationMessage(String("Enter a valid email"), reason: .format),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         ) { moved += 1 }
         #expect(heard.words == ["Enter a valid email"])
         #expect(moved == 0)
         FormFieldLook.announce(
             ValidationMessage(Text(verbatim: "Enter a valid email"), reason: .format),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         ) { moved += 1 }
         #expect(heard.words == ["Enter a valid email"])
         #expect(moved == 1)

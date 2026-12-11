@@ -168,6 +168,7 @@ public struct FormField: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var focus: FormFieldInput?
     @State private var isRevealed = false
@@ -221,7 +222,7 @@ public struct FormField: View {
         .onChange(of: error?.reason, initial: true) { previous, reason in
             FieldEvents(log: log, category: FormFieldEvents.category).validationChanged(from: previous, to: reason)
             guard let error, FormFieldLook.announces(from: previous, to: reason) else { return }
-            FormFieldLook.announce(error, locale: locale) {
+            FormFieldLook.announce(error, locale: locale, announcer: announcer) {
                 isReadingError = true
             }
         }

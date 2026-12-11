@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -121,6 +120,7 @@ private struct CooldownFace: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     var body: some View {
@@ -154,7 +154,8 @@ private struct CooldownFace: View {
                 to: phase,
                 spokenTitle: spokenTitle?.resolved(in: locale),
                 events: CooldownButtonEvents(log: log),
-                locale: locale
+                locale: locale,
+                announcer: announcer
             )
         }
     }
@@ -257,20 +258,21 @@ enum CooldownButtonLook {
     }
 
     /// The button's phase went from `previous` to `phase`, or, when the two are the same, it appeared in it: written
-    /// to `events`, and announced in `locale` as it turns ready after cooling down.
+    /// to `events`, and announced in `locale` through `announcer` as it turns ready after cooling down.
+    @MainActor
     static func phaseChanged(
         from previous: CooldownPhase,
         to phase: CooldownPhase,
         spokenTitle: String?,
         events: CooldownButtonEvents,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announcer: Announcer
     ) {
         events.phaseChanged(phase)
         guard previous == .cooling, phase == .ready else { return }
         var words = readyAnnouncement(spokenTitle: spokenTitle)
         words.locale = locale
-        announce(String(localized: words))
+        announcer.announce(String(localized: words))
     }
 }
 

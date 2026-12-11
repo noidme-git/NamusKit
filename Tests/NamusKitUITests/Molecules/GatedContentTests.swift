@@ -21,7 +21,7 @@ struct GatedContentTests {
     func announced() {
         let heard = HeardAnnouncements()
         for state in [GateState.requested, .unlocked, .locked] {
-            GatedContentLook.stateChanged(to: state, locale: Self.english, announce: heard.announce)
+            GatedContentLook.stateChanged(to: state, locale: Self.english, announcer: Announcer { heard.announce($0) })
         }
         #expect(heard.words == ["Requested", "Unlocked", "Locked"])
     }
