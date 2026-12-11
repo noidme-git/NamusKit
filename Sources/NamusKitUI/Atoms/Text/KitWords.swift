@@ -1,10 +1,10 @@
 import Foundation
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable") and shared counts ("3 new", "3 left"). Each is
-/// declared here once, so the views that share a word share its one entry in the kit's catalogue, its one comment to
-/// translators and its one set of translations, and extracting the strings never merges two comments into one or
-/// rewrites the catalogue's.
+/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable", "Unlimited") and shared counts ("3 new", "3 left").
+/// Each is declared here once, so the views that share a word share its one entry in the kit's catalogue, its one
+/// comment to translators and its one set of translations, and extracting the strings never merges two comments into
+/// one or rewrites the catalogue's.
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.
@@ -121,6 +121,19 @@ enum KitWords {
                 How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
                 people swipe through, such as Highlight, that people can use a limited number of times; and the words \
                 beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
+                """
+        )
+    }
+
+    /// "Unlimited": an allowance with no limit, beside it or as a button's value.
+    static var unlimited: LocalizedStringResource {
+        LocalizedStringResource(
+            "Unlimited",
+            bundle: #bundle,
+            comment: """
+                An allowance with no limit, such as likes or contacts a person may view: shown beside the allowance, \
+                and VoiceOver's value for a button under a card people swipe through, such as Boost, that people can \
+                use as often as they like.
                 """
         )
     }
