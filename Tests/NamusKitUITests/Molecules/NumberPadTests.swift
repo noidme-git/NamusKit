@@ -265,6 +265,50 @@ struct NumberPadTests {
         )
     }
 
+    /// The columns `pixels` draws anything in, within `rows`, first to last.
+    static func drawnColumns(of pixels: Pixels, in rows: ClosedRange<Int>) throws -> ClosedRange<Int> {
+        let columns = (0..<pixels.width).filter { column in
+            rows.contains { pixels.colour(column: column, row: $0).alpha > 0 }
+        }
+        return try #require(columns.first)...(try #require(columns.last))
+    }
+
+    /// How much `pixels` draws in `rows`, in the first and in the last `share` of `columns`.
+    static func inkAtSides(
+        of pixels: Pixels,
+        rows: ClosedRange<Int>,
+        columns: ClosedRange<Int>,
+        share: Double
+    ) -> (left: Int, right: Int) {
+        let width = Int(Double(columns.count) * share)
+        func ink(from left: Int) -> Int {
+            pixels.ink(inside: PixelFrame(left: left, top: rows.lowerBound, width: width, height: rows.count))
+        }
+        return (ink(from: columns.lowerBound), ink(from: columns.upperBound + 1 - width))
+    }
+
+    @Test(
+        "The dots and keys run left to right in both directions: the first dot fills first, delete is at the right",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func leftToRight(family: Theme.Family, direction: LayoutDirection) throws {
+        // One digit of six entered, and no biometrics key, so the bottom row is a space, 0 and delete.
+        let pixels = try MoleculeDirection.draw(NumberPad(code: .constant("1")), in: family, direction: direction)
+        let drawn = Set(pixels.visibleRows)
+        let top = try #require(drawn.min())
+        let bottom = try #require(drawn.max())
+        // The dots are the first band of rows drawn, down to the space above the keys.
+        let dotRows = top...(try #require((top...bottom).first { !drawn.contains($0) }) - 1)
+        let dotColumns = try Self.drawnColumns(of: pixels, in: dotRows)
+        let dots = Self.inkAtSides(of: pixels, rows: dotRows, columns: dotColumns, share: 1.0 / 6)
+        #expect(dots.left > dots.right, "\(family), \(direction): the filled dot is the leftmost")
+        // The bottom of the last row of keys, across the keys' width: a space at the left, delete at the right.
+        let keyRows = (bottom - (bottom - top) * 15 / 100)...bottom
+        let keyColumns = try Self.drawnColumns(of: pixels, in: top...bottom)
+        let keys = Self.inkAtSides(of: pixels, rows: keyRows, columns: keyColumns, share: 0.25)
+        #expect(keys.right > keys.left, "\(family), \(direction): delete is at the bottom right")
+    }
+
     @Test("The pad fits a narrow phone's width in every theme, its keys smaller where the theme's would be too wide",
           arguments: Theme.Family.allCases)
     func fitsNarrow(family: Theme.Family) throws {

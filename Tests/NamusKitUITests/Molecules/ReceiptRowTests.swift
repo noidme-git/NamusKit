@@ -69,6 +69,23 @@ struct ReceiptRowTests {
         )
     }
 
+    @Test(
+        "A member's face leads and the time trails, in every theme and both directions",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func faceLeads(family: Theme.Family, direction: LayoutDirection) throws {
+        let face = try MoleculeDirection.probeImage(MoleculeDirection.red)
+        // The time is the one part in the secondary text colour; the name is in the primary one.
+        let time = family.theme.palette(for: .light).secondaryText
+        try MoleculeDirection.expect(
+            MoleculeDirection.red,
+            before: time,
+            in: ReceiptRow(member: "Ada Lovelace", image: face, date: Self.moment).frame(width: 280),
+            family: family,
+            direction: direction
+        )
+    }
+
     @Test("A member's name in each script stacks over the time on a narrow phone at the largest text size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {

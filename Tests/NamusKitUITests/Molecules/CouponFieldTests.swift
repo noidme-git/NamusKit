@@ -237,6 +237,22 @@ struct CouponFieldTests {
         )
     }
 
+    @Test(
+        "Apply trails the field, in every theme and both directions",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func applyTrails(family: Theme.Family, direction: LayoutDirection) throws {
+        // Apply is the one part on the accent's quiet surface: the kit's secondary button.
+        let apply = family.theme.palette(for: .light)[.accent].surface
+        try MoleculeDirection.expect(
+            apply,
+            isLeading: false,
+            in: CouponField(code: .constant("SAVE10"), status: .unapplied) { _ in } remove: {}.frame(width: 300),
+            family: family,
+            direction: direction
+        )
+    }
+
     @Test("The app's message in each script, and the button under the field, fit a narrow phone at the largest size",
           arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
