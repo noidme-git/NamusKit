@@ -172,7 +172,7 @@ struct FlowArrangement: Equatable {
     ThemesPreview {
         FlowStack {
             ForEach(["Hiking", "Jazz", "Cooking", "Travel", "Photography", "Chess", "Yoga"], id: \.self) { interest in
-                Chip(interest)
+                Text(verbatim: interest)
             }
         }
         .frame(width: 240)
