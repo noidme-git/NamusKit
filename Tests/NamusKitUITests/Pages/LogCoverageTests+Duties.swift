@@ -52,6 +52,7 @@ extension LogCoverageTests {
         case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
         case tagList
+        case timestampLine, callHeader
 
         /// Why it writes nothing.
         var reason: String {
@@ -142,6 +143,12 @@ extension LogCoverageTests {
                 conversationReason
             case .tagList:
                 "TagList only draws the tags it's given; nothing in it can be tapped or changes by itself."
+            case .timestampLine:
+                "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
+                    + "them, and a message's details are never logged."
+            case .callHeader:
+                "CallHeader only draws who a call is with and how it's going; the call's screen writes the call, and a "
+                    + "name is never logged."
             }
         }
     }
@@ -158,6 +165,8 @@ extension LogCoverageTests {
         case .gesture(let sample): gestureDuty(of: sample)
         case .progress(let sample): progressDuty(of: sample)
         case .content(let sample): contentDuty(of: sample)
+        case .chat(let sample): chatDuty(of: sample)
+        case .call(let sample): callDuty(of: sample)
         }
     }
 
