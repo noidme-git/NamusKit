@@ -130,7 +130,8 @@ struct ScreenContext {
             format,
             arguments: arguments,
             locale: locale,
-            maximumLength: runtime.configuration.limits.wordsLength
+            maximumLength: runtime.configuration.limits.wordsLength,
+            maximumWidth: runtime.configuration.limits.formatWidth
         )
     }
 
