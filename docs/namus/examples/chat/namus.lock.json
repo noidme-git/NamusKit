@@ -1,0 +1,13 @@
+{
+  "files": {
+    "Namus.xcstrings": "sha256-6VQer4kuB8A5JbJn_Vs6CYK-FH_Lr_imexYa2CO59X8",
+    "app.namus.json": "sha256-GQAdxrINFtkJkhREKO2vceLvjYdL88VYrjeATVucP-A",
+    "data/chat.namus.json": "sha256-5k2iIu0MXvpRnn-Utk-5yHmuTtxKIyMd7JNaGQsHapg",
+    "screens/conversation.namus.json": "sha256-CB-nbWOrvsciSkXu1oU-EgOF1Ti8WSZJXtXOyrBclpY",
+    "screens/inbox.namus.json": "sha256-VAyfGWApfmD4T_rhVOM9FH81JRdx9OH5DnSGmNpNUnI",
+    "themes/brand.namus.json": "sha256-jtUeGbMAmZlOfVEFT2dP24ZUvo5GK45pk32wdiynFvE"
+  },
+  "kind": "lock",
+  "namus": "0.1",
+  "renderer": "0.1.0"
+}

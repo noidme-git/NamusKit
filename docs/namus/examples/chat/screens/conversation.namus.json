@@ -1,0 +1,134 @@
+{
+  "namus": "0.1",
+  "kind": "screen",
+  "id": "conversation",
+  "title": { "=": "params.title" },
+  "titleDisplay": "inline",
+  "params": { "conversationID": "id", "title": "string" },
+  "state": {
+    "draft": { "type": "string", "initial": "", "maxLength": 65536, "sensitive": true },
+    "isSending": { "type": "bool", "initial": false }
+  },
+  "data": {
+    "timeline": { "source": "chat.timeline", "with": { "conversationID": { "=": "params.conversationID" } } }
+  },
+  "on": {
+    "appear": [
+      { "do": "conversation.markRead", "with": { "conversationID": { "=": "params.conversationID" } } }
+    ]
+  },
+  "alerts": {
+    "sendFailed": {
+      "title": { "string": "conversation.sendFailed.title" },
+      "message": { "string": "conversation.sendFailed.message" },
+      "buttons": [ { "title": { "string": "common.ok" }, "role": "cancel" } ]
+    }
+  },
+  "body": {
+    "type": "DataPhase",
+    "props": { "data": "timeline" },
+    "slots": {
+      "loading": { "type": "ProgressView" },
+      "empty": {
+        "type": "EmptyState",
+        "props": { "title": { "string": "conversation.empty.title" }, "systemImage": "lock" }
+      },
+      "failed": {
+        "type": "EmptyState",
+        "props": { "title": { "string": "conversation.failed.title" }, "systemImage": "exclamationmark.triangle" }
+      },
+      "loaded": {
+        "type": "ScrollView",
+        "props": { "anchor": "bottom" },
+        "children": [
+          {
+            "type": "LazyVStack",
+            "props": { "spacing": "xSmall" },
+            "modifiers": { "padding": "medium" },
+            "children": [
+              {
+                "type": "ProgressView",
+                "if": { "=": "data.timeline.hasMore" },
+                "on": { "appear": [ { "do": "data.loadMore", "source": "timeline" } ] }
+              },
+              {
+                "type": "ForEach",
+                "props": { "items": { "=": "data.timeline.value" }, "key": { "=": "item.id" } },
+                "slots": {
+                  "content": {
+                    "type": "HStack",
+                    "children": [
+                      { "type": "Spacer", "if": { "=": "item.isOutgoing" } },
+                      {
+                        "type": "VStack",
+                        "props": { "alignment": "trailing", "spacing": "xxSmall" },
+                        "modifiers": {
+                          "padding": "small",
+                          "surface": { "=": "item.isOutgoing ? 'outgoingBubble' : 'incomingBubble'" }
+                        },
+                        "a11y": { "combine": true },
+                        "children": [
+                          { "type": "Text", "props": { "text": { "=": "item.text" }, "role": "body" } },
+                          {
+                            "type": "HStack",
+                            "props": { "spacing": "xxSmall" },
+                            "children": [
+                              { "type": "TimestampText", "props": { "date": { "=": "item.sentDate" }, "style": "time" } },
+                              {
+                                "type": "DeliveryMark",
+                                "if": { "=": "item.isOutgoing && item.status != null" },
+                                "props": { "status": { "=": "item.status" } }
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      { "type": "Spacer", "if": { "=": "!item.isOutgoing" } }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "bottomBar": {
+    "type": "HStack",
+    "props": { "alignment": "bottom", "spacing": "small" },
+    "modifiers": { "padding": "small", "surface": "bar" },
+    "children": [
+      {
+        "type": "TextField",
+        "props": {
+          "text": { "bind": "screen.draft" },
+          "prompt": { "string": "composer.prompt" },
+          "axis": "vertical",
+          "lineLimit": [1, 6]
+        },
+        "a11y": { "label": { "string": "composer.label" } }
+      },
+      {
+        "type": "IconButton",
+        "props": { "title": { "string": "composer.send" }, "systemImage": "arrow.up", "style": "primary" },
+        "modifiers": { "disabled": { "=": "isBlank(screen.draft) || screen.isSending" } },
+        "on": {
+          "tap": [
+            { "do": "state.set", "path": "screen.isSending", "value": true },
+            {
+              "do": "message.send",
+              "with": {
+                "conversationID": { "=": "params.conversationID" },
+                "text": { "=": "screen.draft" }
+              },
+              "then": [ { "do": "state.reset", "path": "screen.draft" } ],
+              "catch": [ { "do": "alert.show", "alert": "sendFailed" } ],
+              "finally": [ { "do": "state.set", "path": "screen.isSending", "value": false } ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

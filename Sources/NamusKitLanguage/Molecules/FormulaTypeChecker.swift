@@ -465,10 +465,13 @@ struct FormulaTypeChecker: Sendable {
                 }
                 isSensitive = isSensitive || second?.isSensitive == true
             }
+            // Sensitivity follows values, not the choices that pick them: the elements `filter`, `take`, `first` and
+            // `last` give are the list's own, as sensitive as the list, whatever chose them. A count or a test
+            // computed from a sensitive predicate is a new value, and sensitive.
             switch function {
             case .count, .any, .all, .filter:
                 if let second { try expect(second, .bool, "\(function.rawValue)'s predicate") }
-                if function == .filter { return TypedValue(first.type.unwrapped, isSensitive: isSensitive) }
+                if function == .filter { return TypedValue(first.type.unwrapped, isSensitive: first.isSensitive) }
                 return TypedValue(function == .count ? .integer : .bool, isSensitive: isSensitive)
             case .sum:
                 guard let term = second, term.type.isNumeric || term.type == .price || term.type == .any else {
@@ -481,11 +484,11 @@ struct FormulaTypeChecker: Sendable {
                 }
                 return TypedValue(.bool, isSensitive: isSensitive)
             case .first, .last:
-                return TypedValue(.optional(element.type), isSensitive: isSensitive)
+                return TypedValue(.optional(element.type), isSensitive: first.isSensitive)
             default:
                 guard let count = second else { throw mismatch("take needs a count.") }
                 try expect(count, .integer, "take's count")
-                return TypedValue(first.type.unwrapped, isSensitive: isSensitive)
+                return TypedValue(first.type.unwrapped, isSensitive: first.isSensitive)
             }
         }
 
