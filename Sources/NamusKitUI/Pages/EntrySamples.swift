@@ -26,7 +26,7 @@ struct EntrySampleView: View {
     private static let query = "Red shoes"
     private static let suggestion = "Red running shoes"
     private static let recent = "Red sandals"
-    private static let category = "Footwear"
+    private static let categorySuggestion = "Footwear"
     private static let coupon = "SAVE10"
     private static let reference = "ORD-4821-9930"
     private static var referenceLabel: Text { Text(verbatim: "Order ID") }
@@ -50,7 +50,7 @@ struct EntrySampleView: View {
             SearchSuggestionRow(Self.recent, highlights: [0..<3], kind: .recent, index: 1, onDelete: {}, onChoose: {})
                 .frame(width: Self.width)
         case .searchSuggestionRowCategory:
-            SearchSuggestionRow(Self.category, kind: .category, index: 2, onChoose: {})
+            SearchSuggestionRow(Self.categorySuggestion, kind: .category, index: 2, onChoose: {})
                 .frame(width: Self.width)
         case .codeField:
             CodeField(code: .constant(""))
