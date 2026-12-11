@@ -9,21 +9,34 @@ extension Formula {
         do {
             self.init(source: source, syntax: try parser.parse(source))
         } catch {
-            throw .invalid([error.diagnostic(file: "", at: .root)])
+            throw .invalid([error.diagnostic(in: source, file: "", at: .root)])
         }
     }
 }
 
 extension FormulaSyntaxError {
-    /// The diagnostic for this error, for the formula at `pointer` in `file`. Its message begins with the place in
-    /// the formula, counted in characters from 1, when the problem is at one.
-    func diagnostic(file: String, at pointer: JSONPointer) -> Diagnostic {
+    /// The diagnostic for this error in `source`, the formula at `pointer` in `file`. When the problem is at a place,
+    /// the diagnostic's ``Diagnostic/formulaOffset`` holds it in Unicode scalars, and its message begins with it in
+    /// characters from 1, as a person counts them.
+    func diagnostic(in source: String, file: String, at pointer: JSONPointer) -> Diagnostic {
         let code: Diagnostic.Code = switch kind {
         case .syntax: .invalidFormula
         case .tooComplex: .formulaTooComplex
         case .unknownFunction: .unknownFunction
         }
-        let place = offset.map { "At character \($0 + 1) of the formula: " } ?? ""
-        return Diagnostic(code, file: file, at: pointer, place + message)
+        let place = offset.map { offset in
+            "At character \(Self.characterCount(in: source, beforeScalar: offset) + 1) of the formula: "
+        }
+        return Diagnostic(code, file: file, at: pointer, (place ?? "") + message, formulaOffset: offset)
+    }
+
+    /// How many characters of `source` come before its Unicode scalar at `offset`; all of them when `offset` is at or
+    /// past its end.
+    private static func characterCount(in source: String, beforeScalar offset: Int) -> Int {
+        let scalars = source.unicodeScalars
+        guard let index = scalars.index(scalars.startIndex, offsetBy: offset, limitedBy: scalars.endIndex) else {
+            return source.count
+        }
+        return source[..<index].count
     }
 }
