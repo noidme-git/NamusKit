@@ -10,15 +10,31 @@ struct TagListTests {
         #expect(TagListLook.highlightedCount(["Jazz"], []) == 0)
     }
 
-    @Test("The list is a container named for how many tags are in common, and unnamed while none is")
+    /// With nothing highlighted the list was an unnamed container, so VoiceOver never said what it had entered.
+    @Test("The list is a container named \"Tags\", with how many are in common as its value while any is")
     func containerWords() {
         let shared = TagListLook.accessibility(highlightedCount: 2)
         #expect(shared.element == .container)
-        #expect(shared.englishLabel == "2 in common")
-        #expect(TagListLook.accessibility(highlightedCount: 1).englishLabel == "1 in common")
+        #expect(shared.englishLabel == "Tags")
+        #expect(shared.englishValue == "2 in common")
+        #expect(TagListLook.accessibility(highlightedCount: 1).englishValue == "1 in common")
         let none = TagListLook.accessibility(highlightedCount: 0)
         #expect(none.element == .container)
-        #expect(none.label == .own)
+        #expect(none.englishLabel == "Tags")
+        #expect(none.value == nil)
+    }
+
+    @Test("Tags of any type are drawn and read by the words the app makes of each, and highlighted by identity")
+    func typedTags() {
+        struct Feature: Hashable {
+            let name: String
+        }
+        let features = [Feature(name: "Waterproof"), Feature(name: "Vegan leather")]
+        let list = TagList(features, highlighted: [features[1]]) { Text(verbatim: $0.name) }
+        let applied = AppliedAccessibilityReading.values(in: list)
+        #expect(applied.count { $0 == TagListLook.highlightedAccessibility } == 1)
+        #expect(applied.contains(TagListLook.accessibility(highlightedCount: 1)))
+        #expect(TagListLook.highlightedCount(features, [Feature(name: "Waterproof")]) == 1)
     }
 
     @Test("A highlighted tag reads \"In common\" after its words; the others read only their words")

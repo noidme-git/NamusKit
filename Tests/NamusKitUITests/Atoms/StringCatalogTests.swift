@@ -23,17 +23,23 @@ struct StringCatalogTests {
         "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
         // Molecules: ratings, pages, tags, countdowns, steps, timelines and long words.
-        "Rating", "No rating", "%lld of %lld", "Page", "In common", "%lld in common", "Ending soon", "Ended",
+        "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
         "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
-        "Step %lld of %lld, failed", "Not started", "Current", "Done", "Failed", "Shows the details",
-        "Hides the details", "Status updated", "Read more", "Read less"
+        "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
+        "Read less"
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
     /// English.
     static let keyedWords: [String: String] = [
         "delivery-status.pending": "Sending", "delivery-status.sent": "Sent",
-        "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent"
+        "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent",
+        // A step's status: "Done" and "Current" would otherwise share a button's and a location's translations.
+        "step-status.upcoming": "Not started", "step-status.current": "Current", "step-status.done": "Done",
+        "step-status.failed": "Failed",
+        // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
+        "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
+        "status-timeline.name": "History", "tag-list.name": "Tags"
     ]
 
     let catalog: StringCatalog

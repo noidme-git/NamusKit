@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// ```swift
 /// Countdown(until: deal.end, endedText: Text("Deal ended"))
-/// Countdown(until: request.expiry, warningBelow: .seconds(10 * 60), endedText: Text("Request expired"))
+/// Countdown(until: request.expiry, endedText: Text("Request expired"), warningBelow: .seconds(10 * 60))
 /// ```
 ///
 /// The time counts down as ``CountdownText`` does, in the warning's colour once less than `warningBelow` is left (an
@@ -20,12 +20,13 @@ import SwiftUI
 /// and "Ended", once each; it never announces the ticks, and says nothing as the countdown appears.
 ///
 /// It writes to the log under "ui.countdown", at debug: its phase as it appears and each change of phase, which the
-/// time writes, and each announcement. Never its ticks or its end.
+/// time writes, and each announcement it posts, whether or not VoiceOver is running. Never its ticks or its end.
 ///
 /// Don't use it to make people hurry: an end the app doesn't hold to is a dark pattern. Don't put several on one
 /// screen that end together: each announces itself.
 ///
-/// - Made of: an ``Icon`` in the phase's colour and a ``CountdownText``.
+/// - Made of: an ``Icon`` in the phase's colour, and the face ``CountdownText`` draws, at the moments the same schedule
+///   gives, so the two count and read alike.
 /// - Used by: an app's deals, auctions and expiring requests.
 public struct Countdown: View {
     private let end: Date
@@ -36,9 +37,9 @@ public struct Countdown: View {
     ///
     /// - Parameters:
     ///   - end: When the time runs out, as the app knows it.
-    ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
     ///   - endedText: What shows once it has run out, in the app's words, such as "Deal ended".
-    public init(until end: Date, warningBelow: Duration = .seconds(3_600), endedText: Text) {
+    ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
+    public init(until end: Date, endedText: Text, warningBelow: Duration = .seconds(3_600)) {
         self.end = end
         warning = CountdownPhase.interval(warningBelow)
         self.endedText = endedText
@@ -98,15 +99,16 @@ enum CountdownLook {
             )
         case .ended:
             LocalizedStringResource(
-                "Ended",
+                "countdown.ended",
+                defaultValue: "Ended",
                 bundle: #bundle,
                 comment: "What VoiceOver says once, when a countdown to a deal or an auction runs out."
             )
         }
     }
 
-    /// Has VoiceOver say that the countdown moved to `phase`, in `locale`, and writes it to `events`; nothing for a
-    /// phase that isn't announced.
+    /// Posts the announcement that the countdown moved to `phase`, in `locale`, which VoiceOver says if it's running,
+    /// and writes it to `events`; nothing for a phase that isn't announced.
     @MainActor
     static func announce(_ phase: CountdownPhase, in locale: Locale, events: CountdownEvents) {
         guard var words = announcement(for: phase) else { return }

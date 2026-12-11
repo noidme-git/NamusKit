@@ -29,8 +29,8 @@ struct PluralWordsMoleculeTests {
     )
     func inCommon(reading: PluralWordsTests.Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        let one = TagListLook.accessibility(highlightedCount: 1).label.words
-        let five = TagListLook.accessibility(highlightedCount: 5).label.words
+        let one = TagListLook.accessibility(highlightedCount: 1).value
+        let five = TagListLook.accessibility(highlightedCount: 5).value
         #expect(one?.string(in: locale) == reading.one)
         #expect(five?.string(in: locale) == reading.five)
     }

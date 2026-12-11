@@ -16,10 +16,11 @@ import SwiftUI
 /// accessibility text sizes the titles under the markers give way to the current step's title alone, under the bar,
 /// so none is squeezed. The bar runs from the leading edge, the right in right-to-left languages.
 ///
-/// VoiceOver reads each step as one element, in order: its title, then "Step 2 of 4, current", "done", "failed" or
-/// "not started"; a step people can go back to is a button. When the step the task is at changes, or fails, while the
-/// bar shows, VoiceOver says the new step's place and status. Hardware keyboards and Full Keyboard Access reach the
-/// buttons, which show the theme's focus ring and take taps over at least ``HitArea/minimumSize``.
+/// VoiceOver reads the bar as a group named "Steps", and each step in it as one element, in order: its title, then
+/// "Step 2 of 4, current", "done", "failed" or "not started"; a step people can go back to is a button. When the step
+/// the task is at changes, or fails, while the bar shows, VoiceOver says the new step's place and status. Hardware
+/// keyboards and Full Keyboard Access reach the buttons, which show the theme's focus ring and take taps over at least
+/// ``HitArea/minimumSize``.
 ///
 /// It writes to the log under "ui.step-progress": at debug, the step the task is at as it changes, and each
 /// announcement; at info, each step people go back to. It writes step numbers and statuses, never titles.
@@ -170,8 +171,18 @@ enum StepProgressLook {
             .map { Focus(index: $0, status: steps[$0].status) }
     }
 
-    /// What VoiceOver hears of the bar: a group whose steps keep their own elements.
-    static let accessibility = ViewAccessibility(element: .container)
+    /// What VoiceOver hears of the bar: a group named "Steps", whose steps keep their own elements.
+    static var accessibility: ViewAccessibility {
+        ViewAccessibility(
+            element: .container,
+            label: .words(.kit(LocalizedStringResource(
+                "step-progress.name",
+                defaultValue: "Steps",
+                bundle: #bundle,
+                comment: "VoiceOver's name for the bar that shows the steps of a task, such as a checkout's."
+            )))
+        )
+    }
 
     /// What VoiceOver hears of `step`, at `index` of `count`: one element, its title, then its place and status, such
     /// as "Step 2 of 4, current"; selected while it's current. A step that's a button is the button's own element,
@@ -192,25 +203,39 @@ enum StepProgressLook {
             LocalizedStringResource(
                 "Step \(number) of \(count), not started",
                 bundle: #bundle,
-                comment: "VoiceOver's value for a step of a task, such as a checkout, that people haven't reached."
+                comment: """
+                    VoiceOver's value for a step of a task, such as a checkout, read after its title: its place among \
+                    the steps, then that people haven't reached it. Use %1$lld and %2$lld to change the numbers' \
+                    order.
+                    """
             )
         case .current:
             LocalizedStringResource(
                 "Step \(number) of \(count), current",
                 bundle: #bundle,
-                comment: "VoiceOver's value for the step of a task, such as a checkout, that people are on now."
+                comment: """
+                    VoiceOver's value for a step of a task, such as a checkout, read after its title: its place among \
+                    the steps, then that people are on it now. Use %1$lld and %2$lld to change the numbers' order.
+                    """
             )
         case .complete:
             LocalizedStringResource(
                 "Step \(number) of \(count), done",
                 bundle: #bundle,
-                comment: "VoiceOver's value for a step of a task, such as a checkout, that people have finished."
+                comment: """
+                    VoiceOver's value for a step of a task, such as a checkout, read after its title: its place among \
+                    the steps, then that people have finished it. Use %1$lld and %2$lld to change the numbers' order.
+                    """
             )
         case .failed:
             LocalizedStringResource(
                 "Step \(number) of \(count), failed",
                 bundle: #bundle,
-                comment: "VoiceOver's value for a step of a task, such as a payment in a checkout, that went wrong."
+                comment: """
+                    VoiceOver's value for a step of a task, such as a checkout, read after its title: its place among \
+                    the steps, then that it went wrong, such as a payment. Use %1$lld and %2$lld to change the \
+                    numbers' order.
+                    """
             )
         }
     }
@@ -239,7 +264,7 @@ struct StepProgressEvents {
         self.log = log.component(Self.category)
     }
 
-    /// The task moved to the step `focus`, or that step failed, while the bar showed; VoiceOver was told.
+    /// The task moved to the step `focus`, or that step failed, while the bar showed; an announcement was posted.
     func focusChanged(to focus: StepProgressLook.Focus) {
         log.debug("currentChanged step=\(focus.index + 1) status=\(name: focus.status)")
     }
