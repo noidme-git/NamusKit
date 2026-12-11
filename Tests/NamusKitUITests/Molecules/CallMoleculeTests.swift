@@ -43,6 +43,31 @@ struct CallMoleculeTests {
         #expect(ActionTileLook.shape(.circle, in: theme) == .circle)
     }
 
+    @Test(
+        "A square tile takes the theme's medium corners, the tiles' radius, in every theme",
+        arguments: Theme.Family.allCases
+    )
+    func squareCorners(family: Theme.Family) {
+        let theme = ResolvedTheme(theme: family.theme, settings: .standard)
+        #expect(ActionTileLook.shape(.square, in: theme) == .roundedRectangle(radius: theme.corners.medium))
+        #expect(ActionTileLook.shape(.plain, in: theme) == .circle)
+    }
+
+    @Test("Each form takes its word as a key, a resource, a string or a Text")
+    func titleForms() {
+        let resource = LocalizedStringResource("Mute", bundle: #bundle)
+        let word = String("Mute")
+        for tile in [
+            ActionTile(resource, systemImage: "mic.slash.fill") {},
+            ActionTile(word, systemImage: "mic.slash.fill") {},
+            ActionTile(resource, systemImage: "mic.slash.fill", isOn: .constant(true)),
+            ActionTile(word, systemImage: "mic.slash.fill", isOn: .constant(true))
+        ] {
+            let applied = AppliedAccessibilityReading.values(in: tile)
+            #expect(applied.contains(ButtonChromeLook.labelAccessibility))
+        }
+    }
+
     @Test("A tap writes \"tapped\"; a toggle writes what it turns to; its word is never written")
     func tileLogs() {
         let sink = InMemoryLogSink()
