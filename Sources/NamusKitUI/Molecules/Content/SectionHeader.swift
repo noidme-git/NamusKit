@@ -13,8 +13,11 @@ import SwiftUI
 /// secondary role, in the person's digits, and the action at the trailing edge, a ``TextButtonStyle`` button in the
 /// tokens' tone. At accessibility text sizes the action goes under the title, so neither is squeezed; the title wraps
 /// rather than being cut short. It keeps the theme's smallest spacing, grown with the text, around its edges, so the
-/// marks Devanagari, Tamil and Telugu draw above and below the line stay inside it. The title and the action's words
-/// are the same kind: both localized keys, both resources, both strings shown as they are, or both `Text`.
+/// marks Devanagari, Tamil and Telugu draw above and below the line, and a heavy title's side bearings, stay inside
+/// it. So its title starts that far in from its frame, ``Spacing/xxSmall`` (2 points at the regular density and text
+/// size, more at larger sizes): to line it up with a list or grid below it, give the header that much less inset. The
+/// title and the action's words are the same kind: both localized keys, both resources, both strings shown as they
+/// are, or both `Text`.
 ///
 /// VoiceOver reads the title and count as one heading, "Similar items, 24", then the action as a button named by its
 /// words, which Voice Control answers to. Hardware keyboards and Full Keyboard Access reach the action, which shows the

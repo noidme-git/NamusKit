@@ -18,7 +18,9 @@ import SwiftUI
 /// don't stack at those sizes: in a `Form` that should look like the system's, use `LabeledContent` itself.
 ///
 /// It keeps room at its edges, the theme's smallest spacing grown with the text, so the marks Devanagari, Tamil and
-/// Telugu draw above and below the line stay inside it.
+/// Telugu draw above and below the line, and an emphasized row's side bearings, stay inside it. So its label and
+/// value start that far in from its frame, ``Spacing/xxSmall`` (2 points at the regular density and text size, more
+/// at larger sizes): to line it up with content beside it, give the row that much less inset.
 ///
 /// VoiceOver reads the row as one element, the label then the value, or the label then "Hidden" while it's concealed,
 /// never the stand-in. The row only draws; the concealment it draws writes to the log under "ui.concealed", at debug,

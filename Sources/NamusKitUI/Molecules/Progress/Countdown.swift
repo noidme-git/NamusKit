@@ -13,7 +13,9 @@ import SwiftUI
 /// The time counts down as ``CountdownText`` does, in the warning's colour once less than `warningBelow` is left (an
 /// hour by default), and the symbol, a timer unless its ``CountdownTokens`` say otherwise, takes the same colour.
 /// With Differentiate Without Color on, an hourglass leads the time once little is left. It shows only the end it's
-/// given: it never makes one up, never restarts, and never moves an end to hurry anyone.
+/// given: it never makes one up, never restarts, and never moves an end to hurry anyone. It keeps room above and below
+/// its words, the theme's smallest spacing grown with the text, so the marks Devanagari, Tamil and Telugu draw above
+/// and below the line in the app's ended words stay inside it.
 ///
 /// VoiceOver reads it as ``CountdownText`` does: "Time left", then the time left in words, then the app's words once
 /// it's ended. When the countdown starts warning, and when it ends, while it shows, VoiceOver says so, "Ending soon"
@@ -26,7 +28,7 @@ import SwiftUI
 /// screen that end together: each announces itself.
 ///
 /// - Made of: an ``Icon`` in the phase's colour, and the face ``CountdownText`` draws, at the moments the same schedule
-///   gives, so the two count and read alike.
+///   gives, so the two count and read alike, inside room for script marks.
 /// - Used by: an app's deals, auctions and expiring requests.
 public struct Countdown: View {
     private let end: Date
@@ -72,6 +74,7 @@ struct CountdownLine: View {
             Icon(systemImage: tokens.resolvedSystemImage, coloring: CountdownLook.iconColoring(phase))
             CountdownFace(now: now, end: end, warning: warning, endedText: endedText)
         }
+        .textMarkRoom(.vertical)
         .onChange(of: phase) { _, phase in
             CountdownLook.announce(phase, in: locale, events: CountdownEvents(log: log))
         }
