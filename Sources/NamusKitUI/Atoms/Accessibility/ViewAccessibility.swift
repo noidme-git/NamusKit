@@ -142,22 +142,6 @@ struct ViewAccessibility: Equatable, Sendable {
         }
     }
 
-    /// What swiping up and down with VoiceOver does to a view that's adjusted rather than tapped, such as a slider or a
-    /// stepper: which of the view's actions each runs. VoiceOver reads the view as adjustable, and Voice Control
-    /// answers to "increment" and "decrement" with its name.
-    struct Adjustment: Equatable, Sendable {
-        /// The action a swipe up runs: the next value.
-        let increment: ActionValue
-        /// The action a swipe down runs: the value before.
-        let decrement: ActionValue
-
-        /// The adjustment that runs `increment` on a swipe up and `decrement` on a swipe down.
-        init(increment: some Hashable & Sendable, decrement: some Hashable & Sendable) {
-            self.increment = ActionValue(increment)
-            self.decrement = ActionValue(decrement)
-        }
-    }
-
     /// Where the label VoiceOver reads comes from.
     enum Label: Equatable, Sendable {
         /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
@@ -257,20 +241,6 @@ struct ViewAccessibility: Equatable, Sendable {
     }
 }
 
-/// The ``ViewAccessibility`` values applied in a part of the view tree: each value a view there gave
-/// `viewAccessibility(_:)`, inner views first.
-///
-/// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
-/// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
-/// its label, traits or tap area fails there.
-struct AppliedAccessibility: PreferenceKey {
-    static let defaultValue: [ViewAccessibility] = []
-
-    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
-        value += nextValue()
-    }
-}
-
 extension View {
     /// Gives VoiceOver, Voice Control and touch what `accessibility` says: the one place the kit's views apply their
     /// accessibility. For a view that offers no actions of its own; one that does applies it with
@@ -314,10 +284,11 @@ extension View {
     }
 }
 
-/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its label source, tap area and large
-/// content viewer are fixed for each kind of view, and whether its parts make one element or are left as drawn, so the
-/// branches below never change for a view while it's shown, and it keeps its identity: the kind of element, the
-/// activation and the named actions change only values.
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``, with what runs its actions as
+/// ``AppliedAccessibilityActions``. Its label source, tap area and large content viewer are fixed for each kind of
+/// view, and whether its parts make one element or are left as drawn, so the branches below never change for a view
+/// while it's shown, and it keeps its identity: the kind of element, the activation and the named actions change only
+/// values.
 private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
     let accessibility: ViewAccessibility
     let configurationLabel: ConfigurationLabel
@@ -351,6 +322,9 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
                 }
             }
             .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
+            .transformPreference(AppliedAccessibilityActions.self) {
+                $0.append(AppliedAccessibilityActions.Performer(accessibility: accessibility, perform: perform))
+            }
     }
 
     @ViewBuilder
@@ -376,8 +350,8 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
     }
 
     /// Makes swiping up and down with VoiceOver run ``perform`` with the adjustment's actions, or leaves the view as it
-    /// is where it has none, with an attachment that adds nothing, of the same type, as ``activated(_:)`` does: a change
-    /// of adjustment never changes the view's structure.
+    /// is where it has none, with an attachment that adds nothing, of the same type, as ``activated(_:)`` does: a
+    /// change of adjustment never changes the view's structure.
     private func adjusted<Adjusted: View>(
         _ content: Adjusted
     ) -> ModifiedContent<Adjusted, AccessibilityAttachmentModifier> {

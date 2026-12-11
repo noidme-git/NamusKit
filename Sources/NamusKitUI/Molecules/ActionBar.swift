@@ -5,11 +5,12 @@ import SwiftUI
 /// The bar along the bottom of a screen with its main action, such as "Buy now", "Checkout" or "Send request": a
 /// summary at its leading edge, such as a price, and one or two buttons.
 ///
-/// It's drawn on the theme's ``SurfaceRole/bar`` surface, with the theme's edge and height for a bar, across the
-/// screen's width; put it in the screen's bottom safe area inset so content scrolls under it. The primary action is
-/// in the ``PrimaryButtonStyle``, the secondary before it in the ``SecondaryButtonStyle``; with no summary, they share
-/// the bar's width. While the app works on the primary action, `isLoading` shows a spinner in its button, which waits,
-/// and VoiceOver announces "In progress". At accessibility text sizes the summary sits above the buttons.
+/// It's drawn on the theme's ``SurfaceRole/bar`` surface, with the theme's edge for a bar, across the screen's width;
+/// put it in the screen's bottom safe area inset so content scrolls under it. Its height is its content's and its
+/// padding's, from ``ActionBarTokens``. The primary action is in the ``PrimaryButtonStyle``, the secondary before it in
+/// the ``SecondaryButtonStyle``; with no summary, they share the bar's width. While the app works on the primary
+/// action, `isLoading` shows a spinner in its button, which waits, and VoiceOver announces "In progress". At
+/// accessibility text sizes the summary sits above the buttons.
 ///
 /// ```swift
 /// .safeAreaInset(edge: .bottom) {
@@ -232,7 +233,7 @@ enum ActionBarLook {
     /// What VoiceOver hears of a button: its title, as the system reads a button, with "In progress" as its value
     /// while it loads.
     static func buttonAccessibility(isLoading: Bool) -> ViewAccessibility {
-        ViewAccessibility(value: isLoading ? .kit(RingProgressLook.inProgress) : nil)
+        ViewAccessibility(value: isLoading ? InProgressAnnouncement.value : nil)
     }
 
     /// What a tap on `action`, the bar's `kind` of action, does: writes it to `events`, then runs it.
@@ -250,9 +251,7 @@ enum ActionBarLook {
     ) {
         events.loading(isLoading)
         guard isLoading else { return }
-        var words = RingProgressLook.inProgress
-        words.locale = locale
-        announce(String(localized: words))
+        InProgressAnnouncement.announce(in: locale, announce: announce)
     }
 }
 
