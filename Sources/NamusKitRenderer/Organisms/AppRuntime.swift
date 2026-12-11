@@ -18,9 +18,10 @@ import Observation
 /// state waiting to be saved is saved. Letting the runtime go ends everything it started: its clock, the lists a tab
 /// started, and every list its screens started, a list still running as its screen leaves too.
 ///
-/// It writes under "renderer": at debug its start and stop, its clock, and each screen's session made or let go, by
-/// the screen's identifier; at notice each theme chosen, and the device going online or offline; at warning a theme
-/// refused or made with fallback colours.
+/// It writes under "renderer": at debug its start and stop, its end for good, its clock, and each screen's session
+/// made or let go, by the screen's identifier; at notice each theme chosen, and the device going online or offline; at
+/// warning a theme refused or made with fallback colours, and a timeout the limits give to a capability the app
+/// doesn't declare.
 @MainActor
 @Observable
 final class AppRuntime {
@@ -125,30 +126,39 @@ final class AppRuntime {
                 storeKey: configuration.keptStateKey.map { "\($0).settings" },
                 stopwatch: configuration.stopwatch,
                 startDate: configuration.startDate,
-                deadline: configuration.limits.actionDeadline,
+                limits: configuration.limits,
                 log: configuration.log
             ) { [weak self] values in self?.applySettings(values) }
             remoteSettings?.restore()
         }
         for root in navigation.roots.values { prepare(root) }
+        for name in configuration.limits.capabilityTimeouts.keys.sorted()
+        where !app.manifest.capabilities.contains(name) {
+            log.warning("The limits give a timeout to \(public: name), which the app doesn't declare")
+        }
     }
 
     isolated deinit {
         end()
     }
 
-    /// Ends the run for good, as letting it go does: saves the kept app state still waiting, stops the clock, the
-    /// sources, the network watch and the settings fetch, and cancels every list it or its screens started, a list
-    /// leaving with its screen too. It never starts again.
+    /// Ends the run for good, as letting it go and a data wipe do: saves the kept app state still waiting, then closes
+    /// it, so nothing written after is ever kept; stops the clock, the sources, the network watch and the settings
+    /// fetch; and cancels every list it or its screens started, a list leaving with its screen too. Once ended, the run
+    /// never starts again, and no list starts in it: a screen torn down after a wipe can't run its `disappear` and
+    /// keep state from before it.
     func end() {
+        guard !isEnded else { return }
         stop()
         isEnded = true
         appState.saveKept()
+        appState.close()
         for task in tasks.values { task.cancel() }
         tasks.removeAll()
-        for session in sessions.values { session.stop(includingLeavingLists: true) }
-        for released in releasedSessions { released.session?.stop(includingLeavingLists: true) }
+        for session in sessions.values { session.end() }
+        for released in releasedSessions { released.session?.end() }
         releasedSessions.removeAll()
+        log.debug("Ended the run for good: \(sessions.count) screen(s)")
     }
 
     // MARK: Sessions
@@ -196,9 +206,10 @@ final class AppRuntime {
     }
 
     /// Runs `work` as a task the runtime owns, for a list started outside any screen; letting the runtime go cancels
-    /// it.
+    /// it. Nil, running nothing, once the run has ended.
     @discardableResult
     func run(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !isEnded else { return nil }
         let number = nextTask
         nextTask += 1
         let task = Task { [weak self] in
@@ -218,7 +229,7 @@ final class AppRuntime {
         for name in definition.data.keys.sorted() {
             guard let request = definition.data[name], let cell = session.sources[name] else { continue }
             guard let source = app.source(named: request.source),
-                  let valueType = valueType(of: source, in: request.source.namespace) else {
+                  let valueType = app.valueType(of: source, in: request.source.namespace) else {
                 cell.report(.failed(.failed))
                 dataLog.warning("Source \(public: name) failed: the app has no such source")
                 continue
@@ -236,9 +247,10 @@ final class AppRuntime {
                 loader: configuration.data,
                 types: types,
                 bounds: ContentBounds(app.limits),
-                pagedListLength: isPaged(source) ? configuration.limits.rowsPerList : nil,
+                pagedListLength: app.isPaged(source) ? configuration.limits.rowsPerList : nil,
                 delay: configuration.limits.sourceArgumentsDelay,
                 stopwatch: configuration.stopwatch,
+                throttle: throttle,
                 log: configuration.log
             )
             session.listen(listener)
@@ -257,26 +269,6 @@ final class AppRuntime {
             values[parameter] = value
         }
         return values
-    }
-
-    /// The type of the values `source`, in the data file `file`, gives: its endpoint's response, its socket's message,
-    /// its bundled file's type, or a list of its provider's items.
-    func valueType(of source: DataDefinition.Source, in file: Identifier) -> ValueType? {
-        switch source.origin {
-        case .endpoint(let endpoint): app.dataFiles[file]?.endpoints[endpoint]?.response
-        case .provider(let name): app.vocabulary.providers[name].map { .list(.named($0.item.name)) }
-        case .socket(let socket): socket.message
-        case .bundled(_, let type): type
-        }
-    }
-
-    /// Whether `source` pages, so its list grows as more is loaded.
-    private func isPaged(_ source: DataDefinition.Source) -> Bool {
-        switch source.origin {
-        case .endpoint: source.pageSize != nil
-        case .provider(let name): app.vocabulary.providers[name]?.isPaged ?? false
-        case .socket, .bundled: false
-        }
     }
 
     /// Writes that `instance` showed or hid: at notice under "renderer.screens", by the screen's identifier, never its
@@ -354,7 +346,7 @@ final class AppRuntime {
             networkTask = Task { [weak self] in
                 for await path in network.pathUpdates() {
                     guard let self else { return }
-                    let isOnline = path.interface != nil
+                    let isOnline = path.isAvailable
                     if environment.isOnline != isOnline {
                         environment.isOnline = isOnline
                         log.notice("The device is \(public: isOnline ? "online" : "offline")")

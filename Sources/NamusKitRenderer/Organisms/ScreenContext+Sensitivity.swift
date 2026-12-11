@@ -58,7 +58,8 @@ extension ScreenContext {
         guard let request = session?.definition?.data[name], let source = runtime.app.source(named: request.source)
         else { return false }
         if source.isSensitive { return true }
-        guard let record = record(of: runtime.valueType(of: source, in: request.source.namespace)) else { return false }
+        let valueType = runtime.app.valueType(of: source, in: request.source.namespace)
+        guard let record = record(of: valueType) else { return false }
         if let field { return record.field(named: field)?.isSensitive ?? false }
         return record.fields.contains(where: \.isSensitive)
     }
