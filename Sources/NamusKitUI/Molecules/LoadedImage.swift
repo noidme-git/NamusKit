@@ -90,7 +90,7 @@ public struct LoadedImage: View {
                     await load(pixelSize: LoadedImageRequest.pixelSize(size, scale: displayScale))
                 }
         }
-        .clipShape(tokens.isClipped ?? true ? theme.corners.shape(for: .card) : SurfaceShape.rectangle)
+        .clipShape(LoadedImageLook.clipShape(tokens, in: theme))
     }
 
     @ViewBuilder

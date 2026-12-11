@@ -188,9 +188,11 @@ struct RangeSliderTests {
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
         let fill = TrackLook.fill(tone: .accent, isEnabled: true, in: family.theme.palette(for: .light))
+        // Far enough apart that the fill shows clear of the thumbs: where the theme shows height, their shadows tint
+        // the track next to them.
         let slider = RangeSlider(
             String("Price"),
-            value: .constant(0...2_000),
+            value: .constant(0...4_000),
             in: 0...10_000,
             step: 100,
             format: .number

@@ -151,14 +151,26 @@ struct LoadedImageTests {
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        // The failed placeholder as the image draws it, in the image's clip.
+        let clip = LoadedImageLook.clipShape(
+            LoadedImageTokens(),
+            in: ResolvedTheme(theme: family.theme, settings: .standard)
+        )
         let views: [AnyView] = [
             AnyView(LoadedImage(nil)),
             AnyView(LoadedImage(Self.reference)),
-            AnyView(LoadedImageRetryButton(label: nil) {})
+            AnyView(LoadedImageRetryButton(label: nil) {}.clipShape(clip))
         ]
         for view in views {
             try MoleculeDirection.expectDraws(view, width: 72, height: 96, family: family, direction: direction)
         }
+    }
+
+    @Test("It clips to the theme's card shape, or to a rectangle where its tokens turn that off")
+    func clipShape() {
+        let theme = ResolvedTheme(theme: .elevated, settings: .standard)
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(), in: theme) == theme.corners.shape(for: .card))
+        #expect(LoadedImageLook.clipShape(LoadedImageTokens(isClipped: false), in: theme) == .rectangle)
     }
 
     @Test("Its placeholders stay inside its frame at the largest text size", arguments: ScriptRenderingTests.textSizes)
