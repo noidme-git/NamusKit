@@ -1,46 +1,50 @@
 import SwiftUI
 
-/// Values that change how theme pickers look: the width of each family's little preview, and the space between the
-/// previews. ``ThemePicker`` draws with them.
+/// Values that change how theme pickers look: the space between each family's sample, and the space inside each
+/// sample. ``ThemePicker`` draws with them.
 ///
 /// Every value is optional: nil keeps the theme's own. Lengths are in points at the regular density, before the
 /// theme's density scales them.
 ///
 /// ```swift
 /// AppearanceSettings()
-///     .componentTokens(\.themePicker, ThemePickerTokens(previewWidth: 120))
+///     .componentTokens(\.themePicker, ThemePickerTokens(spacing: 20))
 /// ```
 ///
-/// The chosen family shows a checkmark, never only a border colour. Whatever the values, each preview takes taps over
-/// at least ``HitArea/minimumSize``.
+/// Each sample is as large as what it shows, a card and two bubbles drawn in its own family, so no width is set here.
+/// The chosen family shows a filled selection mark, never only a colour. Whatever the values, each sample takes taps
+/// over at least ``HitArea/minimumSize``.
 public struct ThemePickerTokens: Sendable, Hashable {
-    /// The width of each family's preview, in points. Nil: 96 points.
-    public var previewWidth: CGFloat?
-    /// The space between two previews. Nil: the theme's medium space.
+    /// The space between two families' samples. Nil: the theme's medium space.
     public var spacing: CGFloat?
+    /// The space inside each sample, round its card and bubbles. Nil: the theme's small space.
+    public var samplePadding: CGFloat?
 
     /// Creates theme picker tokens; each value left out keeps the theme's.
     ///
     /// - Parameters:
-    ///   - previewWidth: The width of each family's preview, in points.
-    ///   - spacing: The space between two previews.
-    public init(previewWidth: CGFloat? = nil, spacing: CGFloat? = nil) {
-        self.previewWidth = previewWidth
+    ///   - spacing: The space between two families' samples.
+    ///   - samplePadding: The space inside each sample, round its card and bubbles.
+    public init(spacing: CGFloat? = nil, samplePadding: CGFloat? = nil) {
         self.spacing = spacing
+        self.samplePadding = samplePadding
     }
 
     /// These tokens with each value `overrides` sets in place of this one.
     func overridden(by overrides: ThemePickerTokens) -> ThemePickerTokens {
-        ThemePickerTokens(previewWidth: overrides.previewWidth ?? previewWidth, spacing: overrides.spacing ?? spacing)
+        ThemePickerTokens(
+            spacing: overrides.spacing ?? spacing,
+            samplePadding: overrides.samplePadding ?? samplePadding
+        )
     }
 
-    /// The width of each preview in `theme`.
-    func previewWidth(in theme: ResolvedTheme) -> CGFloat {
-        max(Spacing.onGrid(TokenSafety.length(previewWidth ?? 96) * theme.density.scale), HitArea.minimumSize)
-    }
-
-    /// The space between two previews in `theme`.
+    /// The space between two samples in `theme`.
     func spacing(in theme: ResolvedTheme) -> CGFloat {
         TokenSafety.spacing(spacing, in: theme, standard: theme.spacing.medium)
+    }
+
+    /// The space inside a sample in `theme`.
+    func samplePadding(in theme: ResolvedTheme) -> CGFloat {
+        TokenSafety.spacing(samplePadding, in: theme, standard: theme.spacing.small)
     }
 }

@@ -2,12 +2,15 @@ import NamusKitCore
 import SwiftUI
 
 /// The row of round buttons under a card people swipe through, such as profiles or items: pass, undo, highlight and
-/// like, and any of the app's own, each enabled or not, some with a count of how many are left.
+/// like, boost and any of the app's own, each enabled or not, some with the allowance left, and a ring while a timed
+/// effect, such as a boost, runs.
 ///
 /// Each button is the kit's floating ``IconButton``, on the theme's floating surface, in the tone of what it does: pass
 /// and the app's own neutral, undo in the warning, highlight and boost in the accent, like in success. Pass and like
-/// decide, so they're larger than the rest. A count, such as the highlights left today, shows as a ``Badge`` at the
-/// button's corner, and only the app's real count: the kit never makes one up. Sizes and spacing come from
+/// decide, so they're larger than the rest. An allowance, such as the highlights left today, shows as a ``Badge`` at
+/// the button's corner: how many are left, or an infinity symbol where they're unlimited, and only the app's real
+/// ``Quota``: the kit never makes one up. While a timed effect runs, such as a boost for the next half hour, a progress
+/// ring round the button shows how much of it is left, from the app's `effectProgress`. Sizes and spacing come from
 /// ``SwipeActionBarTokens``, and the buttons' own look from ``IconButtonTokens``. The buttons keep their row and grow
 /// with Dynamic Type, as icon buttons do, as far as the row still fits the width it's offered; past that they stop
 /// growing, at the largest text size that fits, down to the default size, and a long press shows a button large, as a
@@ -18,26 +21,30 @@ import SwiftUI
 /// SwipeActionBar(actions: [
 ///     .init(.pass),
 ///     .init(.undo, isEnabled: canUndo),
-///     .init(.highlight, count: highlightsLeft, isEnabled: highlightsLeft > 0),
-///     .init(.like)
+///     .init(.highlight, quota: .limited(remaining: highlightsLeft), isEnabled: highlightsLeft > 0),
+///     .init(.like),
+///     .init(.boost, quota: boosts, effectProgress: boost.shareLeft)
 /// ]) { kind in
 ///     deck.perform(kind)
 /// }
 /// ```
 ///
 /// VoiceOver reads each button by what it does, "Pass", "Undo", "Highlight", "Like" or "Boost" in the kit's words, or
-/// the app's title for its own, with its count as its value, such as "3 left"; a disabled button reads as dimmed.
+/// the app's title for its own, with its allowance as its value, such as "3 left" or "Unlimited", and how much of a
+/// timed effect is left as a percentage after it; a disabled button reads as dimmed.
 /// Voice Control answers to the same names, and each button shows the theme's focus ring under a keyboard. They're the
 /// card's actions for people who can't swipe: give the card the same ones as accessibility actions too.
 ///
 /// It writes to the log under "ui.swipe-action-bar": at info each button a person taps, by its kind, and at debug each
-/// button the app enables or disables. An app's own kind is written by its identifier, redacted. The buttons write
-/// their taps under "ui.icon-button" too.
+/// button the app enables or disables, and each change of a button's allowance, by its band: some left, none left or
+/// unlimited, never the count. An app's own kind is written by its identifier, redacted. The buttons write their taps
+/// under "ui.icon-button" too.
 ///
 /// Don't use it for actions on something people don't swipe through: that's a toolbar of icon buttons. Don't add more
 /// than five buttons: more no longer fit a narrow phone, even at the default text size.
 ///
-/// - Made of: an ``IconButton`` for each action, floating, with a ``Badge`` of its count.
+/// - Made of: an ``IconButton`` for each action, floating, with a ``Badge`` of its allowance and a progress view in
+///   ``RingProgressViewStyle`` while a timed effect runs.
 /// - Used by: an app's card decks of profiles or items.
 public struct SwipeActionBar: View {
     /// What a button of the bar does.
@@ -73,13 +80,16 @@ public struct SwipeActionBar: View {
         }
     }
 
-    /// One button of the bar: what it does, whether people can use it now, and how many are left, if the app counts
-    /// them.
+    /// One button of the bar: what it does, whether people can use it now, how many are left, if the app counts
+    /// them, and how much of a timed effect it started is left.
     public struct Action: Sendable, Hashable, Identifiable {
         /// What the button does.
         public var kind: Kind
-        /// How many are left, such as the highlights left today; nil where the app doesn't count them.
-        public var count: Int?
+        /// The allowance left, such as the highlights left today; nil where the app doesn't count them.
+        public var quota: Quota?
+        /// How much of a timed effect the button started is left, from 0 to 1, such as a boost's half hour, shown as
+        /// a ring; nil while none runs.
+        public var effectProgress: Double?
         /// Whether people can use the button now.
         public var isEnabled: Bool
 
@@ -92,11 +102,14 @@ public struct SwipeActionBar: View {
         ///
         /// - Parameters:
         ///   - kind: What the button does.
-        ///   - count: How many are left; nil where the app doesn't count them.
+        ///   - quota: The allowance left; nil, the default, where the app doesn't count them.
+        ///   - effectProgress: How much of a timed effect the button started is left, from 0 to 1; nil, the default,
+        ///     while none runs.
         ///   - isEnabled: Whether people can use the button now; true by default.
-        public init(_ kind: Kind, count: Int? = nil, isEnabled: Bool = true) {
+        public init(_ kind: Kind, quota: Quota? = nil, effectProgress: Double? = nil, isEnabled: Bool = true) {
             self.kind = kind
-            self.count = count
+            self.quota = quota
+            self.effectProgress = effectProgress
             self.isEnabled = isEnabled
         }
     }
@@ -132,6 +145,12 @@ public struct SwipeActionBar: View {
             let events = SwipeActionBarEvents(log: log)
             for change in SwipeActionBarLook.changes(from: previous, to: enabled) {
                 events.enabledChanged(change.kind, isEnabled: change.isEnabled)
+            }
+        }
+        .onChange(of: SwipeActionBarLook.quotaBands(actions)) { previous, bands in
+            let events = SwipeActionBarEvents(log: log)
+            for change in SwipeActionBarLook.changes(from: previous, to: bands) {
+                events.quotaChanged(change.kind, band: change.band)
             }
         }
     }
@@ -171,13 +190,23 @@ private struct SwipeActionButton: View {
         .controlSize(SwipeActionBarLook.controlSize(of: kind, tokens: tokens))
         .haptic(SwipeActionBarLook.haptic(of: kind), trigger: taps)
         .disabled(!action.isEnabled)
-        .overlay(alignment: .topTrailing) {
-            if let count = action.count {
-                Badge(count: count, tone: SwipeActionBarLook.tone(of: kind) ?? .accent)
+        .overlay {
+            if let progress = action.effectProgress {
+                ProgressView(value: TrackLook.share(progress))
+                    .progressViewStyle(.ring(tone: SwipeActionBarLook.tone(of: kind) ?? .accent))
+                    .controlSize(SwipeActionBarLook.controlSize(of: kind, tokens: tokens))
                     .viewAccessibility(.hidden)
             }
         }
-        .viewAccessibility(SwipeActionBarLook.buttonAccessibility(count: action.count))
+        .overlay(alignment: .topTrailing) {
+            if let quota = action.quota {
+                SwipeActionQuotaBadge(quota: quota, tone: SwipeActionBarLook.tone(of: kind) ?? .accent)
+                    .viewAccessibility(.hidden)
+            }
+        }
+        .viewAccessibility(
+            SwipeActionBarLook.buttonAccessibility(quota: action.quota, effectProgress: action.effectProgress)
+        )
     }
 }
 
@@ -193,13 +222,22 @@ enum SwipeActionBarLook {
     /// buttons fit a narrow phone.
     static let smallerTextSizeLimit = DynamicTypeSize.large
 
-    /// What VoiceOver hears of a button besides its name: its count as its value, such as "3 left"; nothing more for a
-    /// button with no count. A long press at the largest text sizes shows the button large, since the bar may stop it
-    /// growing with the text.
-    static func buttonAccessibility(count: Int?) -> ViewAccessibility {
-        var accessibility = count.map { count in
-            ViewAccessibility(element: .combined, value: .kit(leftWords(max(count, 0))))
-        } ?? ViewAccessibility()
+    /// What VoiceOver hears of a button besides its name: its allowance as its value, such as "3 left" or
+    /// "Unlimited", then how much of a timed effect is left, such as "40%"; nothing more for a button with neither.
+    /// A long press at the largest text sizes shows the button large, since the bar may stop it growing with the text.
+    static func buttonAccessibility(quota: Quota?, effectProgress: Double?) -> ViewAccessibility {
+        let allowance = quota.map { quota in quota.shownRemaining.map { leftWords($0) } ?? unlimitedWords }
+        let value: ViewAccessibility.Words? = switch (allowance, effectProgress) {
+        case (let allowance?, let progress?):
+            SpokenList.joined([Text(allowance), PercentReading.spokenText(progress)]).map { .given($0) }
+        case (let allowance?, nil):
+            .kit(allowance)
+        case (nil, let progress?):
+            PercentReading.spokenValue(progress)
+        case (nil, nil):
+            nil
+        }
+        var accessibility = value.map { ViewAccessibility(element: .combined, value: $0) } ?? ViewAccessibility()
         accessibility.showsLargeContentViewer = true
         return accessibility
     }
@@ -325,46 +363,18 @@ enum SwipeActionBarLook {
     }
 }
 
-/// What a swipe action bar writes to the log, under "ui.swipe-action-bar": each button a person taps and each button
-/// the app enables or disables, by kind; an app's own by its identifier, redacted.
-struct SwipeActionBarEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.swipe-action-bar"
-
-    /// Events written to `log`, under the bar's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// A person tapped the button of `kind`.
-    func tapped(_ kind: SwipeActionBar.Kind) {
-        if case .custom(let id, _, _) = kind {
-            log.info("actionTapped kind=custom id=\(redacted: id)")
-        } else {
-            log.info("actionTapped kind=\(public: SwipeActionBarLook.name(of: kind))")
-        }
-    }
-
-    /// The app enabled or disabled the button of `kind`.
-    func enabledChanged(_ kind: SwipeActionBar.Kind, isEnabled: Bool) {
-        if case .custom(let id, _, _) = kind {
-            log.debug("enabled kind=custom id=\(redacted: id) isEnabled=\(isEnabled)")
-        } else {
-            log.debug("enabled kind=\(public: SwipeActionBarLook.name(of: kind)) isEnabled=\(isEnabled)")
-        }
-    }
-}
-
 #Preview("Swipe action bar") {
     ThemesPreview {
         SwipeActionBar(actions: [
             .init(.pass),
             .init(.undo, isEnabled: false),
-            .init(.highlight, count: 3),
+            .init(.highlight, quota: .limited(remaining: 3)),
             .init(.like)
         ]) { _ in }
-        SwipeActionBar(actions: [.init(.pass), .init(.boost, count: 1), .init(.like)]) { _ in }
+        SwipeActionBar(actions: [
+            .init(.pass),
+            .init(.boost, quota: .unlimited, effectProgress: 0.4),
+            .init(.like)
+        ]) { _ in }
     }
 }
