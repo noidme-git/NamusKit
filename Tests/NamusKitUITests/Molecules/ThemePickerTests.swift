@@ -102,6 +102,51 @@ struct ThemePickerTests {
         try MoleculeScripts.expectInside(picker, textSize: textSize, width: MoleculeScripts.narrowWidth)
     }
 
+    @Test(
+        "In Hindi, Tamil or Telugu the families' names draw inside a narrow phone, at the largest size too",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let picker = ThemePicker(selection: .constant(.highContrast), appearance: .constant(.system))
+        try MoleculeScripts.expectInside(
+            picker,
+            textSize: textSize,
+            locale: Locale(identifier: sample.language),
+            width: MoleculeScripts.narrowWidth
+        )
+    }
+
+    /// Six samples in a column are drawn several times taller than one; in a row, about as tall as the tallest.
+    @Test("At the accessibility sizes the samples stack in one column; below them they share a row")
+    func stacksAtAccessibilitySizes() throws {
+        func height(_ families: [Theme.Family], _ textSize: DynamicTypeSize) throws -> Int {
+            let picker = ThemePicker(families: families, selection: .constant(.glass), appearance: .constant(.system))
+                .frame(width: MoleculeScripts.narrowWidth)
+                .environment(\.dynamicTypeSize, textSize)
+            return try MoleculeDirection.draw(picker, in: .solid, direction: .leftToRight).height
+        }
+        let all = Theme.Family.allCases
+        #expect(try height(all, .accessibility1) > 3 * height([.glass], .accessibility1))
+        #expect(try height(all, .large) < 2 * height([.glass], .large), "a roomier family's sample is a little taller")
+    }
+
+    @Test("Each family's theme is built once for a brand, and again only for another brand")
+    func samplesBuildOnce() {
+        var built: [Theme.Family] = []
+        let samples = ThemeSamples { family, brand in
+            built.append(family)
+            return family.theme(brand: brand)
+        }
+        let first = samples.theme(of: .outlined, brand: .standard)
+        let again = samples.theme(of: .outlined, brand: .standard)
+        #expect(first == again)
+        #expect(first == Theme.Family.outlined.theme(brand: .standard))
+        _ = samples.theme(of: .glass, brand: .standard)
+        #expect(built == [.outlined, .glass])
+        _ = samples.theme(of: .outlined, brand: Brand(accent: 0x00AA55))
+        #expect(built == [.outlined, .glass, .outlined], "another brand's samples are built afresh")
+    }
+
     @Test("Its tokens set the space between samples and inside them, over the theme's")
     func tokens() {
         let theme = ResolvedTheme(theme: .solid, settings: .standard)
