@@ -82,15 +82,16 @@ extension ScriptRenderingMoleculeTests {
     )
     func placeRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { name in
-            PlaceRow(PlaceSummary(id: "p", name: name, address: Text(verbatim: sample.label)), index: 0) {}
+            PlaceRow(name, address: Text(verbatim: sample.label), index: 0) {}
         }
-        let place = PlaceSummary(
-            id: "p",
-            name: Text(verbatim: sample.label),
-            distance: Measurement(value: 7, unit: .kilometers)
-        )
+        let place = PlaceRow(
+            Text(verbatim: sample.label),
+            distance: Measurement(value: 7, unit: .kilometers),
+            index: 0,
+            isChosen: true
+        ) {}
         try MoleculeScripts.expectNativeDigits(
-            PlaceRow(place, index: 0, isChosen: true) {},
+            place,
             sample: sample,
             textSize: textSize,
             width: Self.narrowWidth

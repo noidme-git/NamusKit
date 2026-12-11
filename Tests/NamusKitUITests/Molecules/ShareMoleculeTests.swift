@@ -6,25 +6,31 @@ import Testing
 /// The place row and the shared contact's card.
 @MainActor
 struct ShareMoleculeTests {
-    static let cafe = PlaceSummary(
-        id: "store-17",
-        name: Text(verbatim: "Corner Café"),
-        address: Text(verbatim: "12 Market Road"),
-        distance: Measurement(value: 240, unit: .meters),
-        systemImage: "cup.and.saucer.fill"
-    )
+    static let cafe = Text(verbatim: "Corner Café")
+
+    /// The café's row, with its address, distance and symbol.
+    static func cafeRow(isChosen: Bool) -> PlaceRow {
+        PlaceRow(
+            cafe,
+            address: Text(verbatim: "12 Market Road"),
+            distance: Measurement(value: 240, unit: .meters),
+            systemImage: "cup.and.saucer.fill",
+            index: 0,
+            isChosen: isChosen
+        ) {}
+    }
 
     // MARK: - Place row
 
     @Test("A place row is a button read by its words; Selected once chosen; Voice Control answers to the name alone")
     func placeWords() {
-        let chosen = PlaceRowLook.accessibility(name: Self.cafe.name, isChosen: true)
+        let chosen = PlaceRowLook.accessibility(name: Self.cafe, isChosen: true)
         #expect(chosen.element == .asDrawn, "a button reads its label's words, name first")
         #expect(chosen.label == .own)
         #expect(chosen.traits.contains(.isSelected))
         #expect(chosen.inputLabels.map(\.spokenEnglish) == ["Corner Café"])
-        #expect(!PlaceRowLook.accessibility(name: Self.cafe.name, isChosen: false).traits.contains(.isSelected))
-        let applied = AppliedAccessibilityReading.values(in: PlaceRow(Self.cafe, index: 0, isChosen: true) {})
+        #expect(!PlaceRowLook.accessibility(name: Self.cafe, isChosen: false).traits.contains(.isSelected))
+        let applied = AppliedAccessibilityReading.values(in: Self.cafeRow(isChosen: true))
         #expect(applied.contains(chosen))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "the theme's focus ring, taps over the minimum")
         #expect(applied.contains(.hidden), "the place's symbol and the checkmark are left out")
@@ -32,10 +38,10 @@ struct ShareMoleculeTests {
 
     @Test("The row fills the place's symbol, the kit's pin without one, and a location arrow for the person's own")
     func placeSymbols() {
-        #expect(PlaceRowLook.symbol(of: Self.cafe, isCurrentLocation: false) == "cup.and.saucer.fill")
-        let plain = PlaceSummary(id: "p", name: Text(verbatim: "Gate 2"))
-        #expect(PlaceRowLook.symbol(of: plain, isCurrentLocation: false) == PlaceRowLook.pinSymbol)
-        #expect(PlaceRowLook.symbol(of: Self.cafe, isCurrentLocation: true) == PlaceRowLook.currentLocationSymbol)
+        #expect(PlaceRowLook.symbol("cup.and.saucer.fill", isCurrentLocation: false) == "cup.and.saucer.fill")
+        #expect(PlaceRowLook.symbol(nil, isCurrentLocation: false) == PlaceRowLook.pinSymbol)
+        let here = PlaceRowLook.symbol("cup.and.saucer.fill", isCurrentLocation: true)
+        #expect(here == PlaceRowLook.currentLocationSymbol)
     }
 
     @Test("A tap is written at info by the row's index, never the place, then chooses it")
@@ -45,7 +51,6 @@ struct ShareMoleculeTests {
         PlaceRowLook.choose(index: 3, events: PlaceRowEvents(log: log.log)) { chosen += 1 }
         #expect(chosen == 1)
         #expect(log.written == [LogCoverageTests.Written(.info, "chosen index=3")])
-        #expect(log.sink.entries.allSatisfy { !$0.message.contains("store-17") })
     }
 
     @Test(
@@ -53,8 +58,8 @@ struct ShareMoleculeTests {
         arguments: Theme.Family.allCases, MoleculeDirection.directions
     )
     func placeRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
-        let place = PlaceSummary(id: "p", name: MoleculeDirection.probe(MoleculeDirection.red))
-        let row = PlaceRow(place, index: 0, isChosen: true) {}.frame(width: 320)
+        let row = PlaceRow(MoleculeDirection.probe(MoleculeDirection.red), index: 0, isChosen: true) {}
+            .frame(width: 320)
         try MoleculeDirection.expect(
             MoleculeDirection.red,
             isLeading: true,

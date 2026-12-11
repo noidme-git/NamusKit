@@ -124,13 +124,14 @@ extension LogCoverageTests {
     /// Draws a ``PlaceRow``, which writes nothing, then chooses it through the seam its button calls, and returns what
     /// it writes.
     static func drivePlaceRow(_ log: Log) -> [Written] {
-        let place = PlaceSummary(
-            id: appText,
-            name: Text(verbatim: appText),
+        let place = PlaceRow(
+            Text(verbatim: appText),
             address: Text(verbatim: appText),
-            distance: Measurement(value: 1.2, unit: .kilometers)
-        )
-        _ = Stage(PlaceRow(place, index: 2, isChosen: true) {}.log(log))
+            distance: Measurement(value: 1.2, unit: .kilometers),
+            index: 2,
+            isChosen: true
+        ) {}
+        _ = Stage(place.log(log))
         PlaceRowLook.choose(index: 2, events: PlaceRowEvents(log: log)) {}
         return [Written(.info, "chosen index=2")]
     }
