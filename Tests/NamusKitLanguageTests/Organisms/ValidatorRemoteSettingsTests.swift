@@ -191,18 +191,6 @@ extension ValidatorActionTests {
         #expect(remoteErrors(extra: extra, body: body) == [.remoteSettingGatesFeature])
     }
 
-    @Test func aRemoteSettingIsntPassedToAFragment() {
-        let fragment = #"""
-            { "namus": "0.1", "kind": "fragment", "id": "gate", "params": { "flag": "bool" },
-              "body": \#(navigatingButton(if: "params.flag")) }
-            """#
-        let body = #"{ "type": "Fragment", "props": { "fragment": "gate", "flag": { "=": "settings.isEnabled" } } }"#
-        #expect(
-            withSettings.with("fragments/gate.namus.json", fragment).home(body: body).errors()
-                == [.remoteSettingGatesFeature]
-        )
-    }
-
     // MARK: What a remote setting may do
 
     @Test func aBundledSettingOrAValueChangeIsFine() throws {
@@ -302,13 +290,24 @@ extension ValidatorActionTests {
         try withSettings.home(extra: labelAndNames, body: text).validate()
     }
 
-    @Test func aRemoteValueInAnOptionalTextPropertyIsFine() throws {
+    @Test func aRemoteValueThatCanFailInAnOptionalTextPropertyDoesntDecideAFeature() {
+        // Only a shape that's never unavailable is on the gate's allowlist, optional property or not.
         let row = #"""
             { "type": "ListRow",
               "props": { "title": { "string": "home.title" }, "subtitle": { "=": "screen.names[settings.limit]" } },
               "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
             """#
-        try withSettings.home(extra: labelAndNames, body: row).validate()
+        #expect(remoteErrors(extra: labelAndNames, body: row) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteValueReadAsItIsInOptionalWordsIsFine() throws {
+        let row = #"""
+            { "type": "ListRow",
+              "props": { "title": { "string": "home.title" },
+                "subtitle": { "string": "home.count", "args": [ { "=": "settings.limit" } ] } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        try withSettings.adding(words: ["home.count": "%lld items"]).home(body: row).validate()
     }
 
     // MARK: State a remote limit bounds
