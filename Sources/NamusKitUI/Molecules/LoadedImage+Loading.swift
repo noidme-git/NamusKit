@@ -60,8 +60,15 @@ struct LoadedImageRequest: Hashable {
     }
 }
 
-/// How a loaded image loads, and what VoiceOver hears of it.
+/// How a loaded image loads, what it's clipped to, and what VoiceOver hears of it.
 enum LoadedImageLook {
+    /// The shape a loaded image with `tokens` in `theme` clips the image, its placeholders and its preview to: the
+    /// theme's card shape, or a rectangle where the tokens turn that off. Either way nothing drawn for it shows past
+    /// its frame, such as the shadow under a placeholder's card surface where the theme shows height.
+    static func clipShape(_ tokens: LoadedImageTokens, in theme: ResolvedTheme) -> SurfaceShape {
+        tokens.isClipped ?? true ? theme.corners.shape(for: .card) : .rectangle
+    }
+
     /// Loads `reference`, if it may be seen, through `loader`, sized for `pixelSize`, writing to `events` what
     /// happened: without a reference, it stays hidden; without a loader, it falls back to a placeholder.
     static func run(
