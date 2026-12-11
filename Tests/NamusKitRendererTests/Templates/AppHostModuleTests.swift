@@ -66,6 +66,7 @@ struct AppHostModuleTests {
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
         runtime.appState.set(.string("pro"), at: "plan")
+        runtime.appState.saveKept()
         #expect(kept.load(key) != nil)
 
         module.app.eraseKeptState()
@@ -74,6 +75,7 @@ struct AppHostModuleTests {
         #expect(runtime.appState.value(of: "plan") == .string("free"))
 
         runtime.appState.set(.integer(2), at: "count")
+        runtime.appState.saveKept()
         let nextRun = module.app.runtime(for: app)
         #expect(nextRun.appState.value(of: "count") == .integer(2))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
@@ -118,6 +120,7 @@ struct AppHostModuleTests {
         #expect(module.app.configuration.keptStateKey == key)
         let run = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
         run.runtime.appState.set(.integer(4), at: "count")
+        run.runtime.stop()
         #expect(kept.load(key) != nil)
     }
 }

@@ -379,6 +379,8 @@ struct TestRun {
     let sink: InMemoryLogSink
     let recorder: CapabilityRecorder
     let links: LinkRecorder
+    /// The app's clock, which the test moves by hand.
+    let clock: ManualClock
 
     /// The start of every test's clock.
     nonisolated static let startDate = Date(timeIntervalSince1970: 1_767_225_600)
@@ -432,6 +434,7 @@ struct TestRun {
         let app = try await TestLoader.load(contents, adapters: adapters, recorder: recorder, adding: extra)
         let sink = InMemoryLogSink()
         let links = LinkRecorder()
+        let clock = ManualClock(startDate: startDate)
         let configuration = RendererConfiguration(
             adapters: adapters,
             capabilities: CapabilityPolicy(allowing: allowed),
@@ -441,7 +444,7 @@ struct TestRun {
             keptState: keptState,
             keptStateKey: keptStateKey,
             limits: limits,
-            clock: ManualClock(startDate: startDate),
+            clock: clock,
             startDate: startDate,
             log: log(sink)
         )
@@ -452,7 +455,7 @@ struct TestRun {
             return true
         }
         runtime.start()
-        return TestRun(hosted: hosted, runtime: runtime, sink: sink, recorder: recorder, links: links)
+        return TestRun(hosted: hosted, runtime: runtime, sink: sink, recorder: recorder, links: links, clock: clock)
     }
 
     /// The session of the screen on top, made and settled.

@@ -83,7 +83,13 @@ final class AppRuntime {
             initialValues: initial,
             types: types,
             stringLength: app.limits.stateStringLength,
-            persistence: keptState,
+            saving: keptState.map {
+                KeptStateSaving(
+                    state: $0,
+                    delay: configuration.limits.keptStateDelay,
+                    stopwatch: configuration.stopwatch
+                )
+            },
             log: configuration.log
         )
         var settings: [String: Value] = [:]
@@ -103,6 +109,7 @@ final class AppRuntime {
     }
 
     isolated deinit {
+        appState.saveKept()
         clockTask?.cancel()
         for task in tasks.values { task.cancel() }
         for session in sessions.values { session.stop(includingLeavingLists: true) }
@@ -261,11 +268,12 @@ final class AppRuntime {
         }
     }
 
-    /// Pauses the app while its host doesn't show: stops the clock and every screen's sources, keeping every screen's
-    /// state and the lists still running, until ``start()``.
+    /// Pauses the app while its host doesn't show: saves the kept app state still waiting out its delay, and stops the
+    /// clock and every screen's sources, keeping every screen's state and the lists still running, until ``start()``.
     func stop() {
         guard isRunning else { return }
         isRunning = false
+        appState.saveKept()
         clockTask?.cancel()
         clockTask = nil
         for session in sessions.values { session.stopListening() }
