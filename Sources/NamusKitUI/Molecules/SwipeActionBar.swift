@@ -198,7 +198,7 @@ enum SwipeActionBarLook {
     /// growing with the text.
     static func buttonAccessibility(count: Int?) -> ViewAccessibility {
         var accessibility = count.map { count in
-            ViewAccessibility(element: .combined, value: .kit(RemainingWords.left(count)))
+            ViewAccessibility(element: .combined, value: .kit(KitWords.left(count)))
         } ?? ViewAccessibility()
         accessibility.showsLargeContentViewer = true
         return accessibility

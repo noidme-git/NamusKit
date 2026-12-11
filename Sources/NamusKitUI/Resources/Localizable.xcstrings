@@ -580,6 +580,83 @@
         }
       }
     },
+    "%lld more people" : {
+      "comment" : "VoiceOver's words after the names of the people whose faces show in a row of overlapping faces: how many more people there are, such as 3 more people. The one form is for a single person.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more people"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld और व्यक्ति"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld और लोग"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "மேலும் %lld பேர்"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "மேலும் %lld பேர்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మరో %lld వ్యక్తి"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "మరో %lld మంది"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld new" : {
       "comment" : "VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a conversation back to its newest messages: how many of them are new, such as 3 new. The one form is for a single item.",
       "localizations" : {
@@ -1535,7 +1612,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "VoiceOver's action on the Send button that throws away the voice message being recorded.",
+      "comment" : "The name of a button or an action that leaves things as they were: the button in a question asked before an action that's hard to undo, such as sending an SOS, which closes the question; and VoiceOver's action on the Send button that throws away the voice message being recorded.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

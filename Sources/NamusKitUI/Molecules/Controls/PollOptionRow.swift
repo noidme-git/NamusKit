@@ -29,7 +29,9 @@ import SwiftUI
 /// Don't use it to show results the app hasn't decided to show: pass no counts until then. Don't make up a total.
 ///
 /// - Made of: a ``SelectionMark``, the option's words in a text role, and a `Gauge` with ``CapacityGaugeStyle`` whose
-///   value's label is the option's count of votes and its percentage.
+///   value's label is the option's count of votes and its percentage. The votes are the kit's own phrase, "4 votes",
+///   rather than a ``CountText``: a count with the kit's noun is one string in the kit's catalogue, with a form for
+///   each count, so each language puts the number where it reads it; ``CountText`` takes the app's nouns.
 /// - Used by: an app's polls in conversations, groups and communities.
 public struct PollOptionRow: View {
     private let option: PollOption

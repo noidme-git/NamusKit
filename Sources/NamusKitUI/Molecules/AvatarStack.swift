@@ -15,8 +15,8 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads it as one element: the app's label, such as "You and Asha" or "Liked by 5", or else the names of
-/// the faces shown and how many more, "Ada Lovelace, Grace Hopper, 3 more". It isn't a control; put it in a button
-/// for one that opens the list of people.
+/// the faces shown and how many more, "Ada Lovelace, Grace Hopper, 3 more people". It isn't a control; put it in a
+/// button for one that opens the list of people.
 ///
 /// It only draws what it's given, and writes nothing to the log.
 ///
@@ -168,14 +168,15 @@ enum AvatarStackLook {
         return ViewAccessibility(element: .ignoringParts, label: .words(.given(words)))
     }
 
-    /// "3 more": how many people the stack counts past its faces.
+    /// "3 more people": how many people the stack counts past its faces. Its own words, not a reaction strip's "3
+    /// more", since the languages say people with a noun of their own.
     static func moreWords(_ count: Int) -> LocalizedStringResource {
         LocalizedStringResource(
-            "\(count) more",
+            "\(count) more people",
             bundle: #bundle,
             comment: """
                 VoiceOver's words after the names of the people whose faces show in a row of overlapping faces: how \
-                many more people there are, such as 3 more. The one form is for a single person.
+                many more people there are, such as 3 more people. The one form is for a single person.
                 """
         )
     }

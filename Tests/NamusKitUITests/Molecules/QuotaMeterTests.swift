@@ -83,9 +83,9 @@ struct QuotaMeterTests {
     )
     func plurals(language: String, one: String, five: String, ofTotal: String) throws {
         let locale = try #require(BuiltStrings.languages[language])
-        #expect(BuiltStrings.string(RemainingWords.left(1), in: locale) == one)
-        #expect(BuiltStrings.string(RemainingWords.left(5), in: locale) == five)
-        #expect(BuiltStrings.string(RemainingWords.left(3, of: 5), in: locale) == ofTotal)
+        #expect(BuiltStrings.string(KitWords.left(1), in: locale) == one)
+        #expect(BuiltStrings.string(KitWords.left(5), in: locale) == five)
+        #expect(BuiltStrings.string(KitWords.left(3, of: 5), in: locale) == ofTotal)
     }
 
     @Test(

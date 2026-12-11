@@ -35,7 +35,7 @@ struct AvatarStackTests {
     func spokenWords() {
         let named = AvatarStackLook.accessibility(names: Array(Self.names.prefix(3)), overflow: 2, label: nil)
         #expect(named.element == .ignoringParts)
-        #expect(named.spokenGivenLabel == "Ada Lovelace, Grace Hopper, Alan Turing, 2 more")
+        #expect(named.spokenGivenLabel == "Ada Lovelace, Grace Hopper, Alan Turing, 2 more people")
         let labelled = AvatarStackLook.accessibility(names: ["Ada"], overflow: 4, label: Text(verbatim: "Liked by 5"))
         #expect(labelled.spokenGivenLabel == "Liked by 5")
         #expect(AvatarStackLook.accessibility(names: [], overflow: 0, label: nil).isHidden)
@@ -54,7 +54,7 @@ struct AvatarStackTests {
         "\"More\" takes each language's form for one person and for several",
         .enabled(if: BuiltStrings.areChecked, "Only builds that compile String Catalogs ship translations"),
         arguments: [
-            PluralWordsTests.Reading(language: "en", one: "1 more", five: "5 more"),
+            PluralWordsTests.Reading(language: "en", one: "1 more person", five: "5 more people"),
             PluralWordsTests.Reading(language: "hi", one: "1 और व्यक्ति", five: "5 और लोग"),
             PluralWordsTests.Reading(language: "ta", one: "மேலும் 1 பேர்", five: "மேலும் 5 பேர்"),
             PluralWordsTests.Reading(language: "te", one: "మరో 1 వ్యక్తి", five: "మరో 5 మంది")

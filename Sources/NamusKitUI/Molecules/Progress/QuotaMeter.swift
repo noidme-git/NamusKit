@@ -27,7 +27,9 @@ import SwiftUI
 /// Don't use it to hurry people into buying more: show the real numbers, and say what renews them.
 ///
 /// - Made of: the noun in a text role, a `Gauge` with ``CapacityGaugeStyle`` whose value's label counts what's left,
-///   and a ``CountdownText`` to the renewal.
+///   and a ``CountdownText`` to the renewal. What's left is the kit's own phrase, "3 of 5 left", rather than a
+///   ``CountText``: a part of a total is two numbers in one string of the kit's catalogue, which each language orders
+///   as it reads them, and ``CountText`` writes one count with the app's noun.
 /// - Used by: an app's likes and super likes, contact views, boosts and other allowances.
 public struct QuotaMeter: View {
     private let quota: Quota
@@ -157,9 +159,9 @@ enum QuotaMeterLook {
         case .limited(_, let total, _):
             guard let remaining = quota.shownRemaining, remaining > 0 else { return noneLeftWords }
             if let total, total > 0 {
-                return RemainingWords.left(remaining, of: total)
+                return KitWords.left(remaining, of: total)
             }
-            return RemainingWords.left(remaining)
+            return KitWords.left(remaining)
         }
     }
 
