@@ -24,7 +24,7 @@ struct StringCatalogTests {
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
         // Molecules: prices, ratings, choosing and adjusting, images, failures.
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
-        "Increase quantity", "Remove", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
+        "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load"
     ])
 
@@ -32,7 +32,8 @@ struct StringCatalogTests {
     /// English.
     static let keyedWords: [String: String] = [
         "delivery-status.pending": "Sending", "delivery-status.sent": "Sent",
-        "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent"
+        "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent",
+        "quantity-stepper.remove": "Remove"
     ]
 
     let catalog: StringCatalog

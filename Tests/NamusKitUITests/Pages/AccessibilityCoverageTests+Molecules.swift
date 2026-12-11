@@ -10,7 +10,7 @@ extension AccessibilityCoverageTests {
         case .quantityStepperAtMinimum:
             .element(QuantityStepperLook.valueAccessibility(value: 1, canRemove: true))
         case .quantityStepperUpdating:
-            .element(QuantityStepperLook.valueAccessibility(value: 3, canRemove: false))
+            .element(QuantityStepperLook.valueAccessibility(value: 3, canRemove: false, isUpdating: true))
         case .rangeSlider:
             .element(RangeSliderLook.thumbAccessibility(
                 .lower,
@@ -65,7 +65,10 @@ extension AccessibilityCoverageTests {
         case .actionBar:
             .element(ActionBarLook.summaryAccessibility)
         case .actionBarLoading:
-            .control(name: ActionBarLook.buttonAccessibility(isLoading: true), target: ButtonChromeLook.labelAccessibility)
+            .control(
+                name: ActionBarLook.buttonAccessibility(isLoading: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
         }
     }
 }
