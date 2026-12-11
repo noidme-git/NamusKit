@@ -192,6 +192,25 @@ extension Chip where Accessory == EmptyView {
     }
 }
 
+/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send: the chip's chrome, as
+/// something people act on, so it takes the theme's edge for controls where the theme draws one. The button around it
+/// reads it, writes its taps and draws the focus ring; the chip only draws. Internal: a molecule that offers actions as
+/// chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
+struct ChipButtonLabel: View {
+    /// The chip's words.
+    let title: Text
+    /// An SF Symbol before the words; none for most.
+    var systemImage: String?
+
+    var body: some View {
+        ChipChrome(isSelected: false, tone: nil, isInteractive: true, systemImage: systemImage) {
+            title
+        } accessory: {
+            EmptyView()
+        }
+    }
+}
+
 /// A toggle drawn as a chip: selected, with a checkmark, while it's on. VoiceOver reports it as a toggle, and as
 /// selected while on. Each change of its value plays the theme's selection haptic.
 ///
