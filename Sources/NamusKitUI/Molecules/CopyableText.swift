@@ -161,9 +161,9 @@ enum CopyableTextLook {
         }
     }
 
-    /// "Copy": the copy button's name.
+    /// "Copy": the copy button's name, the kit's one word for copying.
     static var copyName: Text {
-        Text("Copy", bundle: #bundle, comment: "The name of the button beside a coupon code or an ID that copies it.")
+        Text(ActionWords.copy)
     }
 
     /// "Copied": what VoiceOver announces once the string is on the pasteboard.

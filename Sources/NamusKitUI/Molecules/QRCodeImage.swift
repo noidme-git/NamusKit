@@ -105,7 +105,7 @@ public struct QRCodeImage: View {
         case .modules?, nil: nil
         }
         var accessibility = ViewAccessibility.reading(.given(label), value: failed, traits: .isImage)
-        accessibility.actions = isCopyable ? [.init(.kit(copy), runs: QRCodeAction.copy)] : []
+        accessibility.actions = isCopyable ? [.init(.kit(ActionWords.copy), runs: QRCodeAction.copy)] : []
         return accessibility
     }
 
@@ -118,18 +118,6 @@ public struct QRCodeImage: View {
             events.copied()
             pasteboard.copy(payload)
         }
-    }
-
-    /// The name of the action that copies what the code holds.
-    static var copy: LocalizedStringResource {
-        LocalizedStringResource(
-            "Copy",
-            bundle: #bundle,
-            comment: """
-                The name of an accessibility action on a QR code, offered by VoiceOver and Voice Control: it copies \
-                what the code holds, such as a link, so it can be pasted instead of scanned.
-                """
-        )
     }
 }
 

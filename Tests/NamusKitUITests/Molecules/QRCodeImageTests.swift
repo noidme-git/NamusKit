@@ -163,7 +163,7 @@ struct QRCodeImageTests {
         let label = Text(verbatim: "Your code")
         for outcome in [nil, QRCodeOutcome.tooLong, .failed] {
             let actions = QRCodeImage.accessibility(label: label, outcome: outcome, isCopyable: true).actions
-            #expect(actions == [.init(.kit(QRCodeImage.copy), runs: QRCodeAction.copy)])
+            #expect(actions == [.init(.kit(ActionWords.copy), runs: QRCodeAction.copy)])
             #expect(actions.map(\.name.english) == ["Copy"])
         }
         #expect(StringCatalogTests.kitWords.contains("Copy"))

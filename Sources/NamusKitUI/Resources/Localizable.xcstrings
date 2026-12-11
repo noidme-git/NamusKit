@@ -176,7 +176,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "Joins two parts of what VoiceOver reads of one element, such as a count and a percentage, or the lines of an address, in the order they're shown: 812 ratings, 67 percent.",
+      "comment" : "Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then its share, such as 812 ratings, 67 percent; or one line of an address, then the next.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -369,7 +369,7 @@
       }
     },
     "%lld left" : {
-      "comment" : "VoiceOver's value for a button under a profile card that people can use a limited number of times, such as Highlight: how many uses are left today, such as 3 left. The one form is for a single use.",
+      "comment" : "VoiceOver's value for a button under a card people swipe through, such as Highlight, that people can use a limited number of times: how many uses are left, such as 3 left. The one form is for a single use.",
       "localizations" : {
         "en" : {
           "variations" : {

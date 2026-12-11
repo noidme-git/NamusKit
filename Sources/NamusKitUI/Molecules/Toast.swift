@@ -220,24 +220,15 @@ enum ToastLook {
     static let wholeAccessibility = ViewAccessibility(element: .combined, actions: [dismissAction])
 
     /// "Dismiss": the named action that takes a toast away in place of the swipe.
-    private static let dismissAction = ViewAccessibility.NamedAction(.kit(dismissWords), runs: DismissAction.dismiss)
+    private static let dismissAction = ViewAccessibility.NamedAction(
+        .kit(ActionWords.dismiss),
+        runs: DismissAction.dismiss
+    )
 
     /// The one named action a toast's words offer.
     enum DismissAction: Hashable, Sendable {
         /// Take the toast away.
         case dismiss
-    }
-
-    /// "Dismiss": the action that takes a toast away, offered in place of the swipe.
-    static var dismissWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Dismiss",
-            bundle: #bundle,
-            comment: """
-                Another name Voice Control answers to for the X button that closes a banner; and the action that \
-                takes a short note at the edge of the screen away, offered in place of swiping it.
-                """
-        )
     }
 
     /// How long a toast stays: `duration`, or twice as long while VoiceOver runs (`isVoiceOverRunning`), so it can be
