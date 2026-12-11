@@ -11,8 +11,10 @@ import SwiftUI
 /// whatever they hold, and they grow with Dynamic Type: where they don't fit on one row, as six boxes don't on a phone
 /// at the largest text sizes, they wrap onto two or three. They run from left to right in every language, as a code's
 /// characters do. The field keeps only the characters the code is made of, up to its length, so a pasted "123 456" or a
-/// code with a dash fills it as "123456". On iOS the keyboard offers a code that came by message, and shows digits only
-/// for a code of digits. The space between the boxes comes from ``CodeFieldTokens``.
+/// code with a dash fills it as "123456". Digits typed in any script, such as "१२३", are kept as the digits 0 to 9, and
+/// letters as A to Z in upper case, so the app always gets a code it can check; a superscript, a Roman numeral or a
+/// letter with an accent isn't kept. On iOS the keyboard offers a code that came by message, and shows digits only for
+/// a code of digits. The space between the boxes comes from ``CodeFieldTokens``.
 ///
 /// ```swift
 /// CodeField(code: $code, length: 6, isInvalid: wasRejected)
@@ -37,9 +39,9 @@ import SwiftUI
 public struct CodeField: View {
     /// The characters a code is made of.
     public enum Characters: Sendable, Hashable, CaseIterable {
-        /// Digits only, as most verification codes are.
+        /// Digits only, as most verification codes are, kept as 0 to 9.
         case digits
-        /// Letters and digits, kept in upper case.
+        /// Letters and digits, kept as A to Z in upper case and 0 to 9.
         case alphanumeric
     }
 
@@ -69,6 +71,7 @@ public struct CodeField: View {
         self.characters = characters
         self.isInvalid = isInvalid
         self.label = label
+        _entry = State(initialValue: code.wrappedValue)
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -76,6 +79,9 @@ public struct CodeField: View {
     @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
+    /// The text field's own text: what's typed, filtered back to the code at once, so the field never holds a
+    /// character the boxes don't show, and Backspace always takes away the last box's.
+    @State private var entry: String
 
     /// The code field.
     public var body: some View {
@@ -91,10 +97,23 @@ public struct CodeField: View {
         .background {
             input
         }
+        .onChange(of: entry) { _, typed in
+            let kept = CodeFieldLook.accepted(typed, length: length, characters: characters)
+            if let settled = CodeFieldLook.writeBack(typed: typed, kept: kept) {
+                entry = settled
+            }
+            if code.wrappedValue != kept {
+                code.wrappedValue = kept
+            }
+        }
         .onChange(of: code.wrappedValue) { previous, current in
             let events = CodeFieldEvents(log: log)
             for change in CodeFieldLook.changes(from: previous, to: current, length: length) {
                 events.write(change, length: length)
+            }
+            // The app set the code, such as clearing it after a rejection: the field follows.
+            if entry != current {
+                entry = current
             }
         }
         .onChange(of: isInvalid) { _, isInvalid in
@@ -129,7 +148,7 @@ public struct CodeField: View {
     /// it, its own characters and caret clear, since the boxes show them.
     private var input: some View {
         // No prompt: the boxes show what's typed, and the label is only for VoiceOver and Voice Control.
-        TextField(text: filtered, prompt: Text(verbatim: "")) {
+        TextField(text: $entry, prompt: Text(verbatim: "")) {
             label ?? Text(CodeFieldLook.codeWords)
         }
         .textFieldStyle(.plain)
@@ -145,17 +164,6 @@ public struct CodeField: View {
             length: length,
             locale: locale
         ))
-    }
-
-    /// The code, keeping only the characters it's made of, up to its length, as they're typed or pasted.
-    private var filtered: Binding<String> {
-        let code = code
-        let length = length
-        let characters = characters
-        return Binding(
-            get: { code.wrappedValue },
-            set: { code.wrappedValue = CodeFieldLook.accepted($0, length: length, characters: characters) }
-        )
     }
 }
 
@@ -184,18 +192,37 @@ enum CodeFieldLook {
         }
     }
 
-    /// What the field keeps of `text`: only the characters a code of `characters` is made of, letters in upper case,
-    /// up to `length`.
+    /// What the field keeps of `text`, up to `length`: decimal digits in any script, as 0 to 9, and for an
+    /// alphanumeric code letters as A to Z in upper case. A letter that upper-cases to several, such as "ß" to "SS",
+    /// keeps each of them.
     static func accepted(_ text: String, length: Int, characters: CodeField.Characters) -> String {
-        let kept = text.compactMap { character -> Character? in
-            switch characters {
-            case .digits:
-                character.isNumber && character.isWholeNumber ? character : nil
-            case .alphanumeric:
-                character.isLetter || character.isNumber ? Character(character.uppercased()) : nil
+        var kept = ""
+        for character in text {
+            if let digit = asciiDigit(character) {
+                kept.append(digit)
+            } else if characters == .alphanumeric, character.isLetter {
+                kept += String(character).uppercased().filter { $0.isASCII && $0.isLetter }
             }
         }
         return String(kept.prefix(max(length, 0)))
+    }
+
+    /// `character` as one of the digits 0 to 9, where it's a decimal digit in any script, such as "३" or a
+    /// full-width "３"; nil for anything else, a superscript "²" or a Roman numeral "Ⅳ" too.
+    static func asciiDigit(_ character: Character) -> Character? {
+        guard character.unicodeScalars.count == 1,
+              character.unicodeScalars.first?.properties.numericType == .decimal,
+              let value = character.wholeNumberValue,
+              (0...9).contains(value)
+        else { return nil }
+        return Character(String(value))
+    }
+
+    /// The text the field must show once `typed` is filtered to `kept`: `kept`, where filtering changed it, so a
+    /// refused character, or a seventh digit in a full field, never stays in the field; nil where nothing was
+    /// refused.
+    static func writeBack(typed: String, kept: String) -> String? {
+        typed == kept ? nil : kept
     }
 
     /// How many boxes to a row to try, most first: every box on one row, then half on each of two rows, then a third

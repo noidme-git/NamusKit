@@ -13,7 +13,7 @@ import SwiftUI
 /// person's addresses at checkout; selected, the mark fills and the card is edged where the theme outlines selection.
 /// An address that can't be used here, such as one the shop doesn't deliver to, can't be chosen, and its note, such as
 /// "Doesn't deliver here", is in the warning tone. Given `onEdit` or `onDelete`, a menu at the top trailing corner
-/// offers them. The space, the badges' tone and the note's tone come from ``AddressCardTokens``.
+/// offers them. The space, the menu's inset, the badges' tone and the note's tone come from ``AddressCardTokens``.
 ///
 /// ```swift
 /// ForEach(addresses) { address in
@@ -44,6 +44,8 @@ import SwiftUI
 /// - Used by: an app's checkout, saved addresses and order details.
 public struct AddressCard: View {
     private let address: PostalAddress
+    /// The address's lines, worked out once from the address, a value, rather than on each drawing.
+    private let parts: [AddressCardLook.Part]
     private let isSelected: Bool
     private let note: Text?
     private let isAvailable: Bool
@@ -72,6 +74,7 @@ public struct AddressCard: View {
         onDelete: (() -> Void)? = nil
     ) {
         self.address = address
+        parts = AddressCardLook.parts(of: address)
         self.isSelected = isSelected
         self.note = note
         self.isAvailable = isAvailable
@@ -90,11 +93,11 @@ public struct AddressCard: View {
             .overlay(alignment: .topTrailing) {
                 if onEdit != nil || onDelete != nil {
                     menu
-                        .padding(TokenSafety.spacing(tokens.padding, in: theme, standard: theme.spacing.medium) / 2)
+                        .padding(TokenSafety.spacing(tokens.menuInset, in: theme, standard: theme.spacing.xSmall))
                 }
             }
             .viewAccessibility(
-                AddressCardLook.accessibility(address, note: note, isSelected: isSelected, offers: offers)
+                AddressCardLook.accessibility(address, parts: parts, note: note, isSelected: isSelected, offers: offers)
             ) { (action: AddressCardLook.Action) in
                 run(action)
             }
@@ -109,7 +112,7 @@ public struct AddressCard: View {
             } label: {
                 content(tokens: tokens)
             }
-            .buttonStyle(.cardSurface)
+            .buttonStyle(.cardSurface(isSelected: isSelected))
             .disabled(!isAvailable)
         } else {
             content(tokens: tokens)
@@ -127,7 +130,7 @@ public struct AddressCard: View {
             }
             VStack(alignment: .leading, spacing: spacing) {
                 badges(tone: tokens.badgeTone ?? .accent)
-                ForEach(Array(AddressCardLook.parts(of: address).enumerated()), id: \.offset) { _, part in
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                     Text(verbatim: part.text)
                         .textRole(part.role)
                         .fixedSize(horizontal: false, vertical: true)
@@ -273,18 +276,20 @@ enum AddressCardLook {
             .filter { !$0.isEmpty }
     }
 
-    /// What VoiceOver hears of a card: one element read by the address's name and parts, with "Default" and the note
-    /// as its value; a button heard as selected while it is, where people can choose it; "Edit" and "Delete" among its
-    /// actions where it `offers` them. Voice Control answers to the address's name, or the recipient's.
+    /// What VoiceOver hears of a card: one element read by the address's name and `parts`, its lines as ``parts(of:)``
+    /// gives them, with "Default" and the note as its value; a button heard as selected while it is, where people can
+    /// choose it; "Edit" and "Delete" among its actions where it `offers` them. Voice Control answers to the address's
+    /// name, or the recipient's.
     @MainActor
     static func accessibility(
         _ address: PostalAddress,
+        parts: [Part],
         note: Text?,
         isSelected: Bool,
         offers: Set<Action>
     ) -> ViewAccessibility {
         let name = [address.label].filter { !$0.isEmpty }.map { Text(verbatim: $0) }
-        let label = SpokenList.joined(name + parts(of: address).map { Text(verbatim: $0.text) })
+        let label = SpokenList.joined(name + parts.map { Text(verbatim: $0.text) })
         let value = SpokenList.joined((address.isDefault ? [Text(defaultWords)] : []) + (note.map { [$0] } ?? []))
         let spokenName = [address.label, address.recipientName].first { !$0.isEmpty }
         let isSelectable = offers.contains(.select)
@@ -347,35 +352,6 @@ enum AddressCardLook {
             bundle: #bundle,
             comment: "The menu item and action on a saved address that removes it."
         )
-    }
-}
-
-/// What an address card writes to the log, under "ui.address-card": a person choosing it, with its identifier
-/// redacted, and asking to edit or delete it. Never the address.
-struct AddressCardEvents {
-    private let log: Log
-
-    /// The category its entries carry.
-    static let category = "ui.address-card"
-
-    /// Events written to `log`, under the address card's category.
-    init(log: Log) {
-        self.log = log.component(Self.category)
-    }
-
-    /// A person chose the address `id`.
-    func selected(id: String) {
-        log.info("selected id=\(redacted: id)")
-    }
-
-    /// A person asked to edit the address.
-    func editTapped() {
-        log.info("editTapped")
-    }
-
-    /// A person asked to delete the address.
-    func deleteTapped() {
-        log.info("deleteTapped")
     }
 }
 
