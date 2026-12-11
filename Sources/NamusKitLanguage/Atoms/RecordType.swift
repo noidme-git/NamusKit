@@ -5,7 +5,7 @@
 ///
 /// Content of a record type is rebuilt field by field from this declaration: a field that isn't declared is dropped,
 /// never carried along, so a server can't slip a value past the types.
-public struct RecordType: Identifiable, Hashable, Sendable {
+public struct RecordType: Hashable, Sendable {
     /// One field of a record.
     public struct Field: Hashable, Sendable {
         /// The field's name.
@@ -28,9 +28,6 @@ public struct RecordType: Identifiable, Hashable, Sendable {
     /// The fields, in the order they're declared.
     public let fields: [Field]
 
-    /// The record's name, which identifies it in a registry.
-    public var id: String { name }
-
     /// A record type. `name` must be upper camel case, 1 to 48 ASCII characters; the ``Vocabulary`` refuses others.
     public init(_ name: String, fields: [Field]) {
         self.name = name
@@ -47,14 +44,11 @@ public struct RecordType: Identifiable, Hashable, Sendable {
 ///
 /// A kit registers the enumerations its components' properties take, such as a button's styles, into Core's
 /// `Registry`, and a literal or a formula given to such a property must be one of the cases.
-public struct EnumerationType: Identifiable, Hashable, Sendable {
+public struct EnumerationType: Hashable, Sendable {
     /// The enumeration's name, upper camel case.
     public let name: String
     /// The cases, in order.
     public let cases: [Identifier]
-
-    /// The enumeration's name, which identifies it in a registry.
-    public var id: String { name }
 
     /// An enumeration type. `name` must be upper camel case; the ``Vocabulary`` refuses others.
     public init(_ name: String, cases: [Identifier]) {
@@ -64,7 +58,7 @@ public struct EnumerationType: Identifiable, Hashable, Sendable {
 }
 
 /// A typed parameter: of a capability, a data provider, a native screen or an endpoint.
-public struct Parameter: Hashable, Sendable {
+public struct ParameterDeclaration: Hashable, Sendable {
     /// The parameter's name.
     public let name: Identifier
     /// Its type. An optional type makes the parameter optional.

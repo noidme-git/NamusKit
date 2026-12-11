@@ -3,17 +3,19 @@
 ///
 /// The kit that owns the behaviour registers it into Core's `Registry` at start-up, beside the service it calls. A
 /// definition can use a capability only when the manifest declares it, the vocabulary registers it, and the event that
-/// runs it is allowed by its ``Trigger-swift.enum``: by default only a person's own action, such as a tap.
+/// runs it is allowed by its ``Trigger-swift.enum``: by default only a person's own action, such as a tap. One that
+/// spends money, reaches other people, or uses the camera, the microphone or the location always needs one: the
+/// ``Vocabulary`` refuses it with the trigger ``Trigger-swift.enum/anyEvent``.
 ///
 /// ```swift
 /// registry.add(Capability("message.send",
-///     parameters: [Parameter("conversationID", .id), Parameter("text", .string, isSensitive: true)],
+///     parameters: [ParameterDeclaration("conversationID", .id), ParameterDeclaration("text", .string, isSensitive: true)],
 ///     effects: [.communication]) { invocation in
 ///         try await messenger.send(invocation)
 ///         return .null
 ///     })
 /// ```
-public struct Capability: Identifiable, Sendable {
+public struct Capability: Sendable {
     /// What a capability touches outside the app.
     public enum Effect: String, Hashable, Sendable, CaseIterable {
         /// Sends something to other people.
@@ -32,6 +34,9 @@ public struct Capability: Identifiable, Sendable {
         case network
         /// Changes what the device keeps.
         case storage
+
+        /// The effects a person must start themselves, never an event such as a screen appearing.
+        static let needsPersonsAction: Set<Effect> = [.money, .communication, .camera, .microphone, .location]
     }
 
     /// Which events may run a capability.
@@ -39,16 +44,17 @@ public struct Capability: Identifiable, Sendable {
         /// Only a person's own action, in the same action list: a tap, a submit, a pull to refresh, an alert's
         /// button. The default, so an `appear` can't start a purchase or a call.
         case userAction
-        /// Any event, such as a screen appearing, as marking a conversation read must. A kit opts in explicitly.
+        /// Any event, such as a screen appearing, as marking a conversation read must. A kit opts in explicitly,
+        /// and only for a capability without an effect a person must start.
         case anyEvent
     }
 
-    /// How many calls may run at once.
-    public enum Concurrency: String, Hashable, Sendable {
-        /// One: a second call while one runs is refused. The default for money and calls.
-        case one
-        /// Any number.
-        case many
+    /// Whether calls may overlap.
+    public enum Exclusivity: String, Hashable, Sendable {
+        /// One call at a time: a second while one runs is refused. The default for money and communication.
+        case exclusive
+        /// Calls may overlap. The default for everything else.
+        case concurrent
     }
 
     /// One call: the arguments, typed and checked.
@@ -65,7 +71,7 @@ public struct Capability: Identifiable, Sendable {
     /// The capability's name; the first part names the area that owns it.
     public let name: QualifiedName
     /// Its parameters. Only those marked sensitive accept sensitive values.
-    public let parameters: [Parameter]
+    public let parameters: [ParameterDeclaration]
     /// The type of its result, which `then` reads as `result`; nil for none.
     public let result: ValueType?
     /// What it touches.
@@ -74,23 +80,23 @@ public struct Capability: Identifiable, Sendable {
     public let trigger: Trigger
     /// The system permission it needs; nil for none.
     public let permission: SystemPermission?
-    /// How many calls may run at once.
-    public let concurrency: Concurrency
+    /// Whether calls may overlap.
+    public let exclusivity: Exclusivity
     /// The work, in the owning kit's Swift.
     public let perform: @Sendable (Invocation) async throws -> Value
 
-    /// The capability's name, which identifies it in a registry.
-    public var id: QualifiedName { name }
-
     /// A capability.
+    ///
+    /// - Parameter exclusivity: Whether calls may overlap; nil for the default, ``Exclusivity-swift.enum/exclusive``
+    ///   when `effects` hold money or communication, and ``Exclusivity-swift.enum/concurrent`` otherwise.
     public init(
         _ name: QualifiedName,
-        parameters: [Parameter] = [],
+        parameters: [ParameterDeclaration] = [],
         result: ValueType? = nil,
         effects: Set<Effect>,
         trigger: Trigger = .userAction,
         permission: SystemPermission? = nil,
-        concurrency: Concurrency = .many,
+        exclusivity: Exclusivity? = nil,
         perform: @escaping @Sendable (Invocation) async throws -> Value
     ) {
         self.name = name
@@ -99,7 +105,8 @@ public struct Capability: Identifiable, Sendable {
         self.effects = effects
         self.trigger = trigger
         self.permission = permission
-        self.concurrency = concurrency
+        self.exclusivity = exclusivity
+            ?? (effects.isDisjoint(with: [.money, .communication]) ? .concurrent : .exclusive)
         self.perform = perform
     }
 
