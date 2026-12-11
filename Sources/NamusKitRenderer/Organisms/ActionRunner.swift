@@ -1,0 +1,306 @@
+import Foundation
+import NamusKitCore
+import NamusKitLanguage
+import NamusKitUI
+
+/// Runs a running app's actions: the lists its nodes', screens' and alerts' events hold.
+///
+/// A list runs in order. An action whose `if` is false or has no value is skipped. An action that finishes later (a
+/// capability, a reload) runs its `then` with `result`, or its `catch` with `error.kind`, then its `finally`; a
+/// refusal or a failure with no `catch` shows the renderer's own words instead. Each node's event runs one list at a
+/// time: a second tap while the first list still runs is dropped, which stops a double purchase.
+///
+/// A capability, anything that reaches outside the app, is checked in order before it runs, and the first check that
+/// fails refuses it (see ``Refusal``): declared in the manifest, registered in this binary, allowed by the app's
+/// ``CapabilityPolicy``, started by a person's own action unless its kit allows any event, given arguments that fit,
+/// and not already running when it runs one call at a time. The renderer's own four (`link.open`, `api.send`,
+/// `share.show`, `permission.request`) always need a person's action.
+///
+/// Nothing is checked again that the validator proved: the types of formulas, the run graph, and the remote gate's
+/// verdicts, which leave a node a remote setting gates holding no action that navigates, writes state or reaches
+/// outside the app.
+///
+/// A list belongs to where it started: a screen's session owns the lists its nodes, alerts and events start, and the
+/// runtime owns the ones a tab starts. Stopping either cancels them, and a list checks before each action that it's
+/// still live, so a list whose screen the person left, or whose app's host went, ends quietly instead of pushing,
+/// presenting or waiting for a person who will never see the question. The runner holds the runtime weakly: once the
+/// host lets the runtime go, nothing more runs.
+///
+/// One rule holds for a list that runs as its screen leaves (a ``RunningList`` that is leaving): it may write state
+/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask about a link. A
+/// screen's `disappear` list is one from its start, whether the screen left every stack or is only covered. A list
+/// becomes one when its own navigation takes its screen off every stack: the actions after its `navigate.back` or
+/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its session's stopping spares it,
+/// and letting the runtime go cancels it, as it does every other list.
+///
+/// It writes under "renderer.actions": at info each list run, by event and node, and each capability that succeeded
+/// or was cancelled; at debug each second tap dropped, each list that ended because its screen went, and each list
+/// whose own navigation took its screen away; at warning each refusal, by capability and reason, each action that
+/// names something the screen doesn't hold, and each navigation or alert a leaving list asked for; at error each
+/// failure, with the error's summary. Never an argument, a value or a word.
+@MainActor
+final class ActionRunner {
+    /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists
+    /// nest, the result or error a `then` or `catch` reads, and the list as it runs.
+    @MainActor
+    struct Origin {
+        var session: ScreenSession?
+        var locals: LocalScope
+        var isUserAction: Bool
+        var depth = 0
+        var roots = ScreenContext.ActionRoots()
+        /// The list as it runs, shared with the lists nested in it, so a navigation deep in a `then` makes the rest of
+        /// the outer list leaving too.
+        var list = RunningList()
+
+        /// Whether the list may move the person or ask them anything: navigate, show an alert or the renderer's own
+        /// words, or ask about a link. Only a list that isn't leaving, on a screen still on a stack or on none, may.
+        var mayInteract: Bool {
+            !list.isLeaving && session?.isStopped != true
+        }
+    }
+
+    /// How an action that finishes later ended.
+    enum Outcome: Equatable {
+        case succeeded(Value)
+        case failed(DataSourceState.ErrorKind)
+    }
+
+    /// The capabilities the renderer provides itself.
+    static let builtInCapabilities: Set<QualifiedName> = ["api.send", "link.open", "share.show", "permission.request"]
+    /// The effects a capability may never have when it runs without a person's action.
+    static let guardedEffects: Set<NamusKitLanguage.Capability.Effect> = [
+        .money, .communication, .camera, .microphone, .location
+    ]
+
+    /// The running app; nil once its host let it go.
+    private(set) weak var runtime: AppRuntime?
+    let log: Log
+    /// The events running outside any screen, such as a tab's.
+    private var runningEvents: Set<String> = []
+    /// The capabilities that run one call at a time and are running now.
+    var runningExclusive: Set<QualifiedName> = []
+
+    init(runtime: AppRuntime) {
+        self.runtime = runtime
+        var log = runtime.configuration.log
+        log.category = "renderer.actions"
+        self.log = log
+    }
+
+    // MARK: Events
+
+    /// Runs `actions` for a node's `event`, unless the same node's event still runs a list, as a task its screen's
+    /// session owns, or the runtime outside a screen.
+    ///
+    /// - Returns: The task running the list, or nil when it was dropped or its screen has gone.
+    @discardableResult
+    func perform(
+        _ actions: [Action],
+        event: String,
+        at path: String,
+        locals: LocalScope,
+        in session: ScreenSession?,
+        isUserAction: Bool
+    ) -> Task<Void, Never>? {
+        let key = "\(path)|\(locals.rowKeys.joined(separator: "/"))|\(event)"
+        let isRunning = session.map { $0.runningEvents.contains(key) } ?? runningEvents.contains(key)
+        guard !isRunning else {
+            log.debug("Dropped \(public: event) on \(public: path): its list still runs")
+            return nil
+        }
+        let origin = Origin(session: session, locals: locals, isUserAction: isUserAction)
+        let task = own(origin) { [self] in
+            await run(actions, from: origin)
+            if let session { session.runningEvents.remove(key) } else { runningEvents.remove(key) }
+        }
+        guard let task else {
+            log.debug("Dropped \(public: event) on \(public: path): its screen has gone")
+            return nil
+        }
+        if let session { session.runningEvents.insert(key) } else { runningEvents.insert(key) }
+        log.info("Ran \(public: event) on \(public: path): \(actions.count) action(s)")
+        return task
+    }
+
+    /// Starts `work` as a task `origin`'s session owns, or the runtime when it has none; nil when the session has
+    /// stopped and the list isn't leaving, or the runtime has gone.
+    private func own(_ origin: Origin, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        if let session = origin.session { return session.run(origin.list, work) }
+        return runtime?.run(work)
+    }
+
+    /// Runs the list a screen's own `event` holds, such as `appear` or a pull to `refresh`, and returns when it ends.
+    ///
+    /// `disappear` is leaving from its start, whether the screen left every stack or is only covered: it may write
+    /// state and call capabilities, but never navigate or ask the person anything.
+    ///
+    /// - Parameter list: The list as it runs; a new one, leaving for `disappear`, when nil.
+    func run(_ event: ScreenDefinition.Event, of session: ScreenSession, as list: RunningList? = nil) async {
+        guard let actions = session.definition?.events[event], !actions.isEmpty else { return }
+        let list = list ?? RunningList(isLeaving: event == .disappear)
+        let origin = Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction, list: list)
+        guard list.isLeaving || !session.isStopped else {
+            log.debug("Skipped \(public: event.rawValue) on \(public: session.instance.screen): the screen has gone")
+            return
+        }
+        log.info("Ran \(public: event.rawValue) on \(public: session.instance.screen): \(actions.count) action(s)")
+        await run(actions, from: origin)
+    }
+
+    /// Starts the list a screen's own `event` holds as a task the screen's session owns, as `appear` and `disappear`
+    /// do from the screen's view. A `disappear` list starts even once the session has stopped, and stopping doesn't
+    /// cancel it.
+    @discardableResult
+    func start(_ event: ScreenDefinition.Event, of session: ScreenSession) -> Task<Void, Never>? {
+        let list = RunningList(isLeaving: event == .disappear)
+        return session.run(list) { [self] in await run(event, of: session, as: list) }
+    }
+
+    /// Runs the actions of an alert's option the person chose: a person's action.
+    ///
+    /// - Returns: The task running them, or nil when the option holds none or the screen has gone.
+    @discardableResult
+    func choose(_ option: ScreenDefinition.Alert.Option, in session: ScreenSession) -> Task<Void, Never>? {
+        session.alert = nil
+        guard !option.actions.isEmpty else { return nil }
+        let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
+        let task = session.run(origin.list) { [self] in await run(option.actions, from: origin) }
+        if task != nil {
+            log.info("Ran an alert option on \(public: session.instance.screen): \(option.actions.count) action(s)")
+        }
+        return task
+    }
+
+    /// Loads `source` again when the person taps the renderer's own Try Again, under a failed source the definition
+    /// gave no `failed` slot.
+    ///
+    /// - Returns: The task loading it, or nil when the screen has gone.
+    @discardableResult
+    func retry(_ source: Identifier, in session: ScreenSession) -> Task<Void, Never>? {
+        let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
+        let task = session.run(origin.list) { [self] in _ = await load(source, more: false, from: origin) }
+        if task != nil { log.info("Ran retry on \(public: source)") }
+        return task
+    }
+
+    // MARK: Lists
+
+    /// Runs `actions` in order, while the list is live.
+    func run(_ actions: [Action], from origin: Origin) async {
+        for action in actions {
+            guard isLive(origin) else { return }
+            await run(action, from: origin)
+        }
+    }
+
+    /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the runtime is still
+    /// there, and its screen is still on a stack, or the list is leaving with it. Writes at debug when it ends a list.
+    func isLive(_ origin: Origin) -> Bool {
+        let isGone = Task.isCancelled || runtime == nil || (origin.session?.isStopped == true && !origin.list.isLeaving)
+        if isGone { log.debug("Ended an action list: its screen or the app has gone") }
+        return !isGone
+    }
+
+    // The runtime is read afresh at each step and never held across a suspension, so a list waiting on a capability
+    // or a person never keeps a released runtime alive.
+
+    private func run(_ action: Action, from origin: Origin) async {
+        guard isTrue(action.condition, from: origin) else { return }
+        if let outcome = await outcome(of: action.effect, from: origin) {
+            await finish(action, outcome, from: origin)
+        } else if !move(action.effect, from: origin), let list = runInside(action.effect, from: origin) {
+            var inner = origin
+            inner.depth += 1
+            await run(list, from: inner)
+        }
+    }
+
+    /// Whether the action's `if` holds: true when it has none, false when it has no value or the runtime has gone.
+    private func isTrue(_ condition: Formula?, from origin: Origin) -> Bool {
+        guard let condition else { return true }
+        guard let runtime else { return false }
+        return ScreenContext(runtime: runtime, session: origin.session)
+            .isTrue(condition, locals: origin.locals, roots: origin.roots)
+    }
+
+    /// Runs an effect that stays in the screen: state, alerts and the theme. Returns the named list a `run` effect
+    /// names, for the caller to run nested; nil for every other effect.
+    private func runInside(_ effect: Action.Effect, from origin: Origin) -> [Action]? {
+        guard let runtime else { return nil }
+        let context = ScreenContext(runtime: runtime, session: origin.session)
+        switch effect {
+        case .setState(let path, let argument):
+            guard let value = context.argument(argument, locals: origin.locals, roots: origin.roots) else {
+                log.warning("Skipped a write to \(public: path): its value is unavailable")
+                return nil
+            }
+            context.write(value, at: path)
+        case .resetState(let path):
+            context.store(for: path)?.reset(path.key)
+        case .showAlert(let alert):
+            guard let session = origin.session, session.definition?.alerts[alert] != nil else {
+                log.warning("Skipped the alert \(public: alert): the screen doesn't hold it")
+                return nil
+            }
+            guard origin.mayInteract else {
+                log.warning("Skipped the alert \(public: alert): its list runs as its screen leaves")
+                return nil
+            }
+            session.alert = alert
+        case .chooseTheme(let theme):
+            runtime.chooseTheme(theme)
+        case .run(let name):
+            guard origin.depth < runtime.configuration.limits.runDepth,
+                  let list = origin.session?.definition?.actionLists[name] else {
+                log.warning("Refused to run \(public: name): too deep, or not on this screen")
+                return nil
+            }
+            return list
+        default:
+            break
+        }
+        return nil
+    }
+
+    /// Runs an effect that finishes later and has an outcome its `then` and `catch` follow: loading data, and every
+    /// capability. Nil for any other effect.
+    private func outcome(of effect: Action.Effect, from origin: Origin) async -> Outcome? {
+        switch effect {
+        case .reload(let source): await load(source, more: false, from: origin)
+        case .loadMore(let source): await load(source, more: true, from: origin)
+        case .send: refuse("api.send", .unavailable, after: origin)
+        case .openLink(let link, let arguments): await openLink(link, arguments: arguments, from: origin)
+        case .share: refuse("share.show", .unavailable, after: origin)
+        case .requestPermission: refuse("permission.request", .unavailable, after: origin)
+        case .capability(let name, let arguments): await call(name, arguments: arguments, from: origin)
+        default: nil
+        }
+    }
+
+    /// Runs `action`'s `then` or `catch` for `outcome`, then its `finally`. With no `catch`, a refusal or failure
+    /// shows the renderer's own words.
+    private func finish(_ action: Action, _ outcome: Outcome, from origin: Origin) async {
+        guard isLive(origin) else { return }
+        var inner = origin
+        switch outcome {
+        case .succeeded(let result):
+            inner.roots.result = result
+            await run(action.onSuccess, from: inner)
+        case .failed(let kind):
+            if action.onFailure.isEmpty {
+                if kind != .cancelled, let session = origin.session {
+                    if origin.mayInteract {
+                        session.notice = kind == .refused ? .unavailable : .failed
+                    } else {
+                        log.debug("Didn't say an action failed: its list runs as its screen leaves")
+                    }
+                }
+            } else {
+                inner.roots.error = .record(["kind": .string(kind.rawValue)])
+                await run(action.onFailure, from: inner)
+            }
+        }
+        await run(action.onCompletion, from: origin)
+    }
+}
