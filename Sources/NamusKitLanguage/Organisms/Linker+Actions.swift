@@ -2,6 +2,9 @@ extension Linker {
     /// Checks an action list: each effect's references and arguments, the event that runs it, where sensitive values
     /// go, and what `then` and `catch` may read.
     ///
+    /// An element a sensitive value chose is sensitive in a list a person's own action doesn't run (see
+    /// `FormulaContext.chosenElements`).
+    ///
     /// - Parameters:
     ///   - isUserAction: Whether a person's own action runs the list, which capabilities that need one require.
     ///   - depth: How deeply the list sits in `then`, `catch` and `finally`, from 1.
@@ -9,9 +12,11 @@ extension Linker {
         _ actions: [Action],
         isUserAction: Bool,
         depth: Int,
-        in scope: NodeScope,
+        in outer: NodeScope,
         at pointer: JSONPointer
     ) {
+        var scope = outer
+        if !isUserAction { scope.formulas = outer.formulas.revealingChoices() }
         if depth > limits.actionDepth {
             return report(
                 .actionsTooDeep,
@@ -174,8 +179,16 @@ extension Linker {
     }
 
     private mutating func checkTab(_ tab: Identifier, file: String, at pointer: JSONPointer) {
-        guard case .tabs(let tabs) = manifest.value.navigation, tabs.contains(where: { $0.id == tab }) else {
-            report(.unknownTab, file: file, at: pointer, "The app's navigation has no tab \(tab).")
+        let tabs: [Identifier] = if case .tabs(let tabs) = manifest.value.navigation { tabs.map(\.id) } else { [] }
+        guard tabs.contains(tab) else {
+            report(
+                .unknownTab,
+                file: file,
+                at: pointer,
+                "The app's navigation has no tab \(tab).",
+                naming: tab.rawValue,
+                among: tabs.map(\.rawValue)
+            )
             return
         }
     }
@@ -188,13 +201,22 @@ extension Linker {
             at: pointer,
             scope.screen == nil
                 ? "A fragment has no alerts. Show the alert from the screen."
-                : "The screen has no alert named \(alert)."
+                : "The screen has no alert named \(alert).",
+            naming: alert.rawValue,
+            among: scope.screen?.alerts.keys.map(\.rawValue) ?? []
         )
     }
 
     private mutating func checkThemeChoice(_ theme: Identifier, file: String, at pointer: JSONPointer) {
         guard !manifest.value.themes.choices.contains(theme) else { return }
-        report(.unknownTheme, file: file, at: pointer, "The manifest's theme choices don't include \(theme).")
+        report(
+            .unknownTheme,
+            file: file,
+            at: pointer,
+            "The manifest's theme choices don't include \(theme).",
+            naming: theme.rawValue,
+            among: manifest.value.themes.choices.map(\.rawValue)
+        )
     }
 
     private mutating func checkActionList(_ name: Identifier, in scope: NodeScope, at pointer: JSONPointer) {
@@ -205,7 +227,9 @@ extension Linker {
             at: pointer,
             scope.screen == nil
                 ? "A fragment has no named lists. Run the list from the screen."
-                : "The screen has no named list \(name)."
+                : "The screen has no named list \(name).",
+            naming: name.rawValue,
+            among: scope.screen?.actionLists.keys.map(\.rawValue) ?? []
         )
     }
 

@@ -189,7 +189,9 @@ extension Linker {
                 .unknownSource,
                 file: file,
                 at: pointer.appending("source"),
-                "No data file has the source \(request.source), written as <data file>.<source>."
+                "No data file has the source \(request.source), written as <data file>.<source>.",
+                naming: request.source.rawValue,
+                among: sourceNames
             )
         }
         let parameters = parameters(of: source, in: dataFile.value)
@@ -286,7 +288,9 @@ extension Linker {
         let message = path.scope == .screen && scope.screen == nil
             ? "A fragment has no screen state. Pass the value in as a parameter, or use app state."
             : "No state is declared as \(path)."
-        report(.unknownState, file: scope.file, at: pointer, message)
+        let declared = manifest.value.state.keys.map { "app.\($0)" }
+            + (scope.screen?.state.keys.map { "screen.\($0)" } ?? [])
+        report(.unknownState, file: scope.file, at: pointer, message, naming: "\(path)", among: declared)
         return nil
     }
 

@@ -144,6 +144,8 @@ import Testing
             "rows": .init(type: .list(.record("Row")), isSensitive: false),
             "query": .init(type: .string, isSensitive: true),
             "count": .init(type: .integer, isSensitive: false),
+            "secretCount": .init(type: .integer, isSensitive: true),
+            "secretID": .init(type: .id, isSensitive: true),
             "row": .init(type: .optional(.record("Row")), isSensitive: false)
         ]
         return table
@@ -190,11 +192,45 @@ import Testing
         #expect(try check("screen.count").isSensitive == false)
     }
 
-    @Test func choosingElementsKeepsTheirOwnSensitivity() throws {
-        let chosen = try check("filter(screen.rows, search(it.title, screen.query))")
-        #expect(chosen.isSensitive == false)
-        let fields = try #require(table.fields(of: .record("Row")))
-        #expect(fields["id"]?.isSensitive == false)
-        #expect(fields["title"]?.isSensitive == true)
+    /// A selection a sensitive value made, and everything computed from it, each of which a selection by a value
+    /// that isn't sensitive leaves alone.
+    static let selections = [
+        "filter(screen.rows, it.id == screen.secretID)",
+        "count(filter(screen.rows, it.id == screen.secretID))",
+        "isEmpty(filter(screen.rows, it.id == screen.secretID))",
+        "first(filter(screen.rows, it.id == screen.secretID))",
+        "last(filter(screen.rows, it.id == screen.secretID))",
+        "filter(screen.rows, it.id == screen.secretID)[0]",
+        "any(filter(screen.rows, it.id == screen.secretID), it.id == 'p-1')",
+        "all(filter(screen.rows, it.id == screen.secretID), it.id == 'p-1')",
+        "count(filter(filter(screen.rows, it.id == screen.secretID), it.id != 'p-1'))",
+        "take(screen.rows, screen.secretCount)",
+        "count(take(screen.rows, screen.secretCount))",
+        "first(take(screen.rows, screen.secretCount))"
+    ]
+
+    @Test(arguments: selections)
+    func aSelectionIsAsSensitiveAsWhatChoseIt(source: String) throws {
+        #expect(try check(source).isSensitive)
+        // The control: the same computation, chosen by a value that isn't sensitive.
+        let control = source.replacingOccurrences(of: "screen.secretID", with: "'p-2'")
+            .replacingOccurrences(of: "screen.secretCount", with: "screen.count")
+        #expect(try check(control).isSensitive == false, "\(control)")
+    }
+
+    @Test func aSelectionsElementsKeepTheirOwnSensitivityApart() throws {
+        let chosen = try check("filter(screen.rows, it.id == screen.secretID)")
+        #expect(chosen.isSensitive)
+        #expect(chosen.elementsAreSensitive == false)
+        let taken = try check("take(screen.rows, screen.secretCount)")
+        #expect(taken.elementsAreSensitive == false)
+        // A point selection is the element the choice gives, so it's sensitive through and through.
+        #expect(try check("first(filter(screen.rows, it.id == screen.secretID))").elementsAreSensitive)
+    }
+
+    @Test func aFactAboutAnOuterElementDoesntHoldInANestedPredicate() throws {
+        #expect(try check("count(screen.rows, it.note != null && length(it.note) > 0)").type == .integer)
+        let nested = "count(screen.rows, it.note != null && any(screen.rows, length(it.note) > 0))"
+        #expect(failure(nested) == .optionalNotProven)
     }
 }

@@ -17,8 +17,8 @@ import Testing
     /// An expiry a day after ``now``, as RFC 3339.
     static let tomorrow = "2027-01-16T08:00:00Z"
 
-    /// An app whose settings take remote values signed by ``signer``.
-    func app() throws -> ValidatedApp {
+    /// An app whose settings take remote values signed by ``signer``, validated with `limits`.
+    func app(limits: Limits = .standard) throws -> ValidatedApp {
         let publicKey = signer.verifyingKey.base64URLEncodedString()
         return try TestProject.minimal
             .manifest(
@@ -47,7 +47,7 @@ import Testing
                   "remote": { "endpoint": "config.settings", "signedBy": "\#(publicKey)", "refresh": "PT1H" } }
                 """#
             )
-            .validate()
+            .validate(limits: limits)
     }
 
     /// The canonical payload text binding `values` to an app, an expiry and a sequence.
@@ -118,6 +118,14 @@ import Testing
     @Test func anExpiredPayloadIsRefused() throws {
         let envelope = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-01-15T08:00:00Z"))
         #expect(throws: LanguageError.settingsRejected(.expired)) { try verify(envelope) }
+    }
+
+    @Test func aPayloadIsValidForAtMostTheLongestLifetime() throws {
+        // Thirty days after now, then a second more.
+        let longest = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:00Z"))
+        #expect(try verify(longest).values == ["limit": .integer(15)])
+        let later = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:01Z"))
+        #expect(throws: LanguageError.settingsRejected(.expiresTooLate)) { try verify(later) }
     }
 
     @Test func anOlderPayloadCantRollASettingBack() throws {

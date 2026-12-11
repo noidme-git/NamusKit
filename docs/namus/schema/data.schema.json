@@ -240,7 +240,27 @@
         "oneOf": [
           {
             "additionalProperties": {
-              "$ref": "common.schema.json#/$defs/type"
+              "oneOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/type"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "$comment": {
+                      "$ref": "common.schema.json#/$defs/comment"
+                    },
+                    "sensitive": {
+                      "type": "boolean"
+                    },
+                    "type": {
+                      "$ref": "common.schema.json#/$defs/type"
+                    }
+                  },
+                  "required": ["type"],
+                  "type": "object"
+                }
+              ]
             },
             "maxProperties": 64,
             "minProperties": 1,

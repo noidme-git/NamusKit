@@ -13,7 +13,9 @@ extension Linker {
                 .unknownComponent,
                 file: scope.file,
                 at: pointer.appending("type"),
-                "No kit and nothing in the app's Swift registers a component named \(node.type)."
+                "No kit and nothing in the app's Swift registers a component named \(node.type).",
+                naming: "\(node.type)",
+                among: vocabulary.components.keys.map { "\($0)" }
             )
         }
         checkModifiers(node.modifiers, in: scope, at: pointer.appending("modifiers"))
