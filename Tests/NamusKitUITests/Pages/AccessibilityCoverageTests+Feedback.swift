@@ -1,0 +1,53 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the feedback molecules' samples.
+    static func feedbackReading(of sample: FeedbackSample) -> Reading {
+        switch sample {
+        case .toast, .toastWithAction:
+            .element(ToastLook.wordsAccessibility)
+        case .toastWithLeading:
+            .element(ToastLook.wholeAccessibility)
+        case .swipeActionBar:
+            .control(
+                name: IconButton(
+                    title: SwipeActionBarLook.title(of: .undo),
+                    systemImage: SwipeActionBarLook.symbol(of: .undo),
+                    style: .floating,
+                    role: nil
+                ) {}
+                .accessibility,
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .swipeActionBarCounted:
+            .element(SwipeActionBarLook.buttonAccessibility(count: 3))
+        case .histogramRow:
+            histogram("5 ★", fraction: 0.67, count: 812, isSelected: false, isInteractive: true)
+        case .histogramRowSelected:
+            histogram("4 ★", fraction: 0.21, count: 254, isSelected: true, isInteractive: true)
+        case .histogramRowEmpty:
+            histogram("1 ★", fraction: 0, count: 0, isSelected: false, isInteractive: false)
+        }
+    }
+
+    /// A histogram row's one element, titled `title`: a button where people act on it, read by its words and its
+    /// count and share.
+    private static func histogram(
+        _ title: String,
+        fraction: Double,
+        count: Int,
+        isSelected: Bool,
+        isInteractive: Bool
+    ) -> Reading {
+        let accessibility = HistogramRowLook.accessibility(
+            title: Text(verbatim: title),
+            value: HistogramRowLook.value(count: count, noun: nil, fraction: fraction),
+            isSelected: isSelected,
+            isInteractive: isInteractive
+        )
+        return isInteractive
+            ? .control(name: accessibility, target: ButtonChromeLook.labelAccessibility)
+            : .element(accessibility)
+    }
+}

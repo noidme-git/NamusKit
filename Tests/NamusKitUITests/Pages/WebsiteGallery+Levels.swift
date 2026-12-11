@@ -14,8 +14,10 @@ extension WebsiteGallery {
     /// The level each sample sits at, read from the kit's sources, where a component's folder decides its level: a
     /// sample sits at the highest level among the kit's public types its case of the samples' view names, directly or
     /// through the helpers in the same file it calls, and at ``Level/atoms`` where it names none (a modifier or a
-    /// style alone). So a component that moves folder, or a new sample that shows an organism, is placed right with
-    /// nothing to list by hand.
+    /// style alone). A public method a folder adds to another type, such as `presence(_:)` on ``Avatar`` among the
+    /// molecules, counts as "Avatar.presence" at that folder's level, named where a case names both the type and the
+    /// method. So a component that moves folder, or a new sample that shows an organism, is placed right with nothing
+    /// to list by hand.
     struct Levels {
         /// The kit's levels a component's folder can be, lowest first: pages hold the samples themselves.
         static let componentLevels: [Level] = [.atoms, .molecules, .organisms, .templates]
@@ -43,7 +45,7 @@ extension WebsiteGallery {
             for level in Self.componentLevels {
                 let folder = sources.appending(path: level.rawValue.capitalized, directoryHint: .isDirectory)
                 for text in try Self.swiftFiles(in: folder) {
-                    for name in Self.publicTypes(in: text) {
+                    for name in Self.publicTypes(in: text) + Self.extensionMethods(in: text) {
                         components[name] = level
                     }
                 }
@@ -56,7 +58,7 @@ extension WebsiteGallery {
                     throw LevelsError.noSamplesView(group: group)
                 }
                 for (sample, words) in Self.caseNames(in: text) {
-                    names["\(group).\(sample)"] = words.intersection(components.keys)
+                    names["\(group).\(sample)"] = Self.named(by: words, among: components.keys)
                 }
             }
             self.components = components
@@ -77,6 +79,32 @@ extension WebsiteGallery {
         static func publicTypes(in text: String) -> [String] {
             let declaration = /^public (?:final )?(?:struct|enum|class|actor|protocol) (\w+)/.anchorsMatchLineEndings()
             return text.matches(of: declaration).map { String($0.output.1) }
+        }
+
+        /// The public methods `text` adds to other types in its top-level extensions, as "Type.method", such as
+        /// "Avatar.presence" from `extension Avatar { public func presence(…) }`.
+        static func extensionMethods(in text: String) -> [String] {
+            var methods: [String] = []
+            var extended: String?
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                if let match = line.firstMatch(of: /^extension (\w+)\s*(?::[^{]*)?\{/) {
+                    extended = String(match.output.1)
+                } else if line.hasPrefix("}") {
+                    extended = nil
+                } else if let type = extended, let match = line.firstMatch(of: /^    public func (\w+)/) {
+                    methods.append("\(type).\(match.output.1)")
+                }
+            }
+            return methods
+        }
+
+        /// The components among `components` that a case naming `words` shows: the types it names, and the methods
+        /// added to another type whose type and method it names both.
+        static func named(by words: Set<String>, among components: some Collection<String>) -> Set<String> {
+            Set(components.filter { component in
+                let parts = component.split(separator: ".").map(String.init)
+                return parts.allSatisfy(words.contains)
+            })
         }
 
         /// The words each case of the first `switch sample` in `text` names, by the case's name, with the words of

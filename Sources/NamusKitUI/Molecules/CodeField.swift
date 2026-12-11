@@ -8,10 +8,11 @@ import SwiftUI
 /// goes in has the accent's edge and a caret while the field is focused, and every box takes danger's edge while the
 /// code is invalid, with an exclamation mark where Differentiate Without Color is on. The boxes are as wide as the
 /// widest character the code can hold, in Latin and in the digits of Devanagari, Tamil and Telugu, so they line up
-/// whatever they hold, and they grow with Dynamic Type. The field keeps only the characters the code is made of, up to
-/// its length, so a pasted "123 456" or a code with a dash fills it as "123456". On iOS the keyboard offers a code that
-/// came by message, and shows digits only for a code of digits. The space between the boxes comes from
-/// ``CodeFieldTokens``.
+/// whatever they hold, and they grow with Dynamic Type: where they don't fit on one row, as six boxes don't on a phone
+/// at the largest text sizes, they wrap onto two or three. They run from left to right in every language, as a code's
+/// characters do. The field keeps only the characters the code is made of, up to its length, so a pasted "123 456" or a
+/// code with a dash fills it as "123456". On iOS the keyboard offers a code that came by message, and shows digits only
+/// for a code of digits. The space between the boxes comes from ``CodeFieldTokens``.
 ///
 /// ```swift
 /// CodeField(code: $code, length: 6, isInvalid: wasRejected)
@@ -78,19 +79,14 @@ public struct CodeField: View {
 
     /// The code field.
     public var body: some View {
-        let tokens = theme.components.codeField
-        let typed = Array(code.wrappedValue)
-        let next = CodeFieldLook.nextIndex(typedCount: typed.count, length: length)
-        HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)) {
-            ForEach(0..<length, id: \.self) { index in
-                CodeCharacterBox(
-                    character: index < typed.count ? typed[index] : nil,
-                    alphabet: CodeFieldLook.alphabet(characters),
-                    isFocused: isFocused && index == next,
-                    isInvalid: isInvalid
-                )
+        let spacing = TokenSafety.spacing(theme.components.codeField.spacing, in: theme, standard: theme.spacing.small)
+        ViewThatFits(in: .horizontal) {
+            ForEach(CodeFieldLook.boxesPerRow(length: length), id: \.self) { perRow in
+                boxes(perRow: perRow, spacing: spacing)
             }
         }
+        // A code reads from left to right in every language, as digits do.
+        .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(false)
         .background {
             input
@@ -108,10 +104,32 @@ public struct CodeField: View {
         }
     }
 
+    /// A box for each character, `perRow` to a row, so a code too wide for the screen at a large text size wraps
+    /// onto a second row rather than running off it.
+    private func boxes(perRow: Int, spacing: CGFloat) -> some View {
+        let typed = Array(code.wrappedValue)
+        let next = CodeFieldLook.nextIndex(typedCount: typed.count, length: length)
+        return VStack(alignment: .leading, spacing: spacing) {
+            ForEach(CodeGroups.rows(count: length, columns: perRow), id: \.self) { row in
+                HStack(spacing: spacing) {
+                    ForEach(row, id: \.self) { index in
+                        CodeCharacterBox(
+                            character: index < typed.count ? typed[index] : nil,
+                            alphabet: CodeFieldLook.alphabet(characters),
+                            isFocused: isFocused && index == next,
+                            isInvalid: isInvalid
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     /// The text field under the boxes that takes the typing: as large as the boxes, so a tap anywhere on them focuses
     /// it, its own characters and caret clear, since the boxes show them.
     private var input: some View {
-        TextField(text: filtered) {
+        // No prompt: the boxes show what's typed, and the label is only for VoiceOver and Voice Control.
+        TextField(text: filtered, prompt: Text(verbatim: "")) {
             label ?? Text(CodeFieldLook.codeWords)
         }
         .textFieldStyle(.plain)
@@ -178,6 +196,20 @@ enum CodeFieldLook {
             }
         }
         return String(kept.prefix(max(length, 0)))
+    }
+
+    /// How many boxes to a row to try, most first: every box on one row, then half on each of two rows, then a third
+    /// on each of three.
+    static func boxesPerRow(length: Int) -> [Int] {
+        let length = max(length, 1)
+        var choices: [Int] = []
+        for rows in 1...3 {
+            let perRow = (length + rows - 1) / rows
+            if !choices.contains(perRow) {
+                choices.append(perRow)
+            }
+        }
+        return choices
     }
 
     /// The box the next character goes in, with `typedCount` typed of `length`: the last box once the code is full.
