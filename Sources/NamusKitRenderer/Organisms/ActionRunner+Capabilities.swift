@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitUI
 
 extension ActionRunner {
     // MARK: Capabilities
@@ -97,7 +98,8 @@ extension ActionRunner {
     }
 
     /// Opens the manifest's link `name`: inside the app through its route table, or, once the person confirms, outside
-    /// it.
+    /// it. The person is told the host the link really reaches, as NamusKitUI's `LinkDestination` reads it; a link it
+    /// reads no destination in is refused as a bad argument.
     func openLink(
         _ name: Identifier,
         arguments: [Identifier: ArgumentValue],
@@ -112,7 +114,7 @@ extension ActionRunner {
         }
         guard let values = checkedArguments(arguments, for: parameters, from: origin),
               let url = try? app.url(forLink: name, arguments: values),
-              let host = Self.displayedHost(of: url) else {
+              let destination = LinkDestination(url: url) else {
             return refuse(capability, .badArgument)
         }
         switch link.destination {
@@ -132,7 +134,7 @@ extension ActionRunner {
             }
             session.answerPendingLink(false)
             let opens = await withCheckedContinuation { continuation in
-                session.pendingLink = PendingLink(url: url, host: host, answer: continuation)
+                session.pendingLink = PendingLink(destination: destination, answer: continuation)
             }
             guard opens else {
                 log.info("link.open was cancelled")
@@ -145,13 +147,5 @@ extension ActionRunner {
             log.info("link.open succeeded")
             return .succeeded(.null)
         }
-    }
-
-    /// The host the person is told a link opens, as ASCII: an internationalised name in its Punycode form, so a
-    /// look-alike host can't read as a trusted one. Nil when the link has no host.
-    nonisolated static func displayedHost(of url: URL) -> String? {
-        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let host = components.encodedHost, !host.isEmpty else { return nil }
-        return host
     }
 }

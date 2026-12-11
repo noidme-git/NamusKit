@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitUI
 import Testing
 @testable import NamusKitRenderer
 
@@ -202,7 +203,7 @@ struct ActionTests {
         let (run, session, buttons) = try await start()
         let task = try #require(run.start("tap", on: buttons[2], in: session))
         await run.until { session.pendingLink != nil }
-        #expect(session.pendingLink?.host == "help.example.com")
+        #expect(session.pendingLink?.destination.host == "help.example.com")
         #expect(run.links.outside.isEmpty)
         session.answerPendingLink(true)
         await task.value
@@ -319,15 +320,25 @@ struct SensitiveArgumentTests {
     }
 }
 
-/// The host a link that leaves the app is shown with: ASCII, so a look-alike name can't pass for a trusted one.
+/// The host a link that leaves the app is shown with is the one NamusKitUI's `LinkDestination` reads, the one place
+/// that decides where a link goes; its own tests cover every form a host takes.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct LinkHostTests {
-    @Test func aLinksHostIsShownInItsASCIIForm() throws {
-        var unicode = URLComponents()
-        unicode.scheme = "https"
-        unicode.host = "b\u{FC}cher.example"
-        let host = ActionRunner.displayedHost(of: try #require(unicode.url))
-        #expect(host == "xn--bcher-kva.example")
-        #expect(ActionRunner.displayedHost(of: try #require(URL(string: "https://help.example.com/x"))) == "help.example.com")
-        #expect(ActionRunner.displayedHost(of: try #require(URL(string: "mailto:someone"))) == nil)
+    static let project = MiniProject.home(
+        manifest: #""capabilities": ["link.open"], "links": { "local": { "url": "https://0x7f.1/help", "opens": "browser" } }"#,
+        body: #"{ "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [ { "do": "link.open", "link": "local" } ] } }"#
+    )
+
+    @Test func theQuestionNamesTheHostTheBrowserReaches() async throws {
+        let run = try await TestRun.start(Self.project, allowing: ["link.open"])
+        let session = try await run.top()
+        let button = try #require(try run.resolve([], in: session)).0
+        let task = try #require(run.start("tap", on: button, in: session))
+        await run.until { session.pendingLink != nil }
+        #expect(session.pendingLink?.destination.host == "127.0.0.1")
+        session.answerPendingLink(false)
+        await task.value
+        #expect(run.links.outside.isEmpty)
     }
 }
