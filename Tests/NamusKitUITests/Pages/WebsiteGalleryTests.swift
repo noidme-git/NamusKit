@@ -24,7 +24,14 @@ struct WebsiteGalleryTests {
             "content.ratingPicker", "content.ratingPickerUnset", "content.ratingPickerDisabled", "content.tagList",
             "content.tagListPlain", "content.sectionHeader", "content.sectionHeaderPlain", "content.expandableText",
             "content.expandableTextExpanded", "content.factRow", "content.factRowConcealed",
-            "content.factRowEmphasized"
+            "content.factRowEmphasized",
+            "input.quantityStepper", "input.quantityStepperAtMinimum", "input.quantityStepperUpdating",
+            "input.rangeSlider", "input.rangeSliderSingle", "input.chipGroup", "input.chipGroupScrolling",
+            "input.filterToken", "input.sortMenu",
+            "display.priceLabel", "display.priceLabelDiscounted", "display.priceLabelUnavailable",
+            "display.ratingIndicator", "display.ratingIndicatorCompact", "display.ratingIndicatorEmpty",
+            "display.loadedImage", "display.loadedImageConcealed", "display.emptyStateFailure", "display.actionBar",
+            "display.actionBarLoading"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })

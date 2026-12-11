@@ -1,0 +1,177 @@
+import SwiftUI
+
+/// What people rated something, for reading, not for rating: symbols filled to the average, the average itself, and
+/// how many rated it.
+///
+/// The full style draws a symbol for each step of the scale, filled to the average (4.3 fills four and a third of the
+/// fifth), then the average with one decimal and the count in parentheses, in its short form: "4.3 (1.2K)". The compact
+/// style draws one full symbol before the average and the count, for a dense row or a card. At the accessibility text
+/// sizes, in either style, the average and the count move under the symbols. Before anyone has rated it, it says "No
+/// ratings yet", rather than an average of nothing. The numbers are written as the locale writes them, inside room it
+/// keeps for the marks the locale's digits and words draw past their lines, and the symbols fill from the leading
+/// edge, so they mirror in right-to-left languages.
+///
+/// ```swift
+/// RatingIndicator(product.rating)
+/// RatingIndicator(seller.rating, style: .compact)
+/// ```
+///
+/// VoiceOver reads it as one element: "Rated 4.3 out of 5", then "1,204 ratings" as its value, in a form for one and a
+/// form for several in each language the kit ships; never the short form, and nothing of the symbols. Its symbol, the
+/// symbol's tone and its spacing come from ``RatingIndicatorTokens`` and the theme.
+///
+/// It only draws, and writes nothing to the log: the app writes the change that sets it.
+///
+/// Don't use it to ask for a rating: that's a control people rate with, which takes the taps and names each choice.
+/// Don't use it for a share or a score that isn't a rating, such as a profile's completeness: that's a gauge.
+///
+/// - Made of: ``RatingSymbol``s, the average in a text role, and a ``CountText``, inside a ``TextMarkRoom``.
+/// - Used by: an app's product cards and pages, seller and review summaries.
+public struct RatingIndicator: View {
+    /// How much of a rating the indicator draws.
+    public enum Style: Sendable, Hashable, CaseIterable {
+        /// A symbol for each step of the scale, filled to the average, then the average and the count.
+        case full
+        /// One symbol, then the average and the count: for a dense row or a card.
+        case compact
+    }
+
+    private let summary: RatingSummary
+    private let style: Style
+
+    /// Creates a rating indicator.
+    ///
+    /// - Parameters:
+    ///   - summary: The average, the count and the scale, as the app has them.
+    ///   - style: How much of it to draw: every symbol, or one; every symbol by default.
+    public init(_ summary: RatingSummary, style: Style = .full) {
+        self.summary = summary
+        self.style = style
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+
+    /// The rating.
+    public var body: some View {
+        let metrics = RatingIndicatorMetrics(theme.components.ratingIndicator, in: theme)
+        let fills = RatingIndicatorLook.fills(summary, style: style)
+        Group {
+            if summary.isEmpty {
+                Self.noRatings
+                    .textRole(.secondary)
+            } else {
+                // Side by side, on the numbers' baseline; at the accessibility sizes the average and the count move
+                // under the symbols.
+                let layout = theme.sideBySideLayout(
+                    alignment: .firstTextBaseline,
+                    spacing: metrics.spacing,
+                    stackedSpacing: theme.spacing.xxSmall
+                )
+                layout {
+                    HStack(spacing: theme.spacing.xxSmall) {
+                        ForEach(fills.indices, id: \.self) { index in
+                            RatingSymbol(
+                                fill: fills[index],
+                                systemImage: metrics.systemImage,
+                                tone: metrics.symbolTone
+                            )
+                        }
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+                        Text(summary.average, format: RatingIndicatorLook.averageStyle)
+                            .monospacedDigit()
+                            .textRole(.emphasis)
+                        CountText(summary.count, notation: .compact, isParenthesized: true)
+                            .textRole(.secondary)
+                    }
+                }
+                .lineLimit(theme.labelLineLimit)
+            }
+        }
+        .textMarkRoom()
+        .viewAccessibility(RatingIndicatorLook.accessibility(summary))
+    }
+
+    /// "No ratings yet": what shows, and what VoiceOver reads, before anyone has rated it.
+    static var noRatings: Text {
+        Text(RatingIndicatorLook.noRatingsWords)
+    }
+}
+
+/// What a rating indicator draws and what VoiceOver hears of it, from its summary.
+enum RatingIndicatorLook {
+    /// How the average is written: one decimal, as the locale writes numbers, "4.3".
+    static let averageStyle = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(1))
+
+    /// The fill of each symbol: one for each step of the scale, filled to the average, in the full style; one full
+    /// symbol in the compact style.
+    static func fills(_ summary: RatingSummary, style: RatingIndicator.Style) -> [Double] {
+        switch style {
+        case .compact:
+            [1]
+        case .full:
+            (1...summary.maximum).map { RatingFill(position: $0, rating: summary.average).share }
+        }
+    }
+
+    /// What VoiceOver hears of a rating: one element, "Rated 4.3 out of 5", with "1,204 ratings" as its value; or "No
+    /// ratings yet" before anyone has rated it.
+    static func accessibility(_ summary: RatingSummary) -> ViewAccessibility {
+        guard !summary.isEmpty else { return .reading(.kit(noRatingsWords)) }
+        return .reading(rated(summary), value: .kit(countWords(summary.count)))
+    }
+
+    /// "Rated 4.3 out of 5".
+    static func rated(_ summary: RatingSummary) -> ViewAccessibility.Words {
+        .kit(LocalizedStringResource(
+            "Rated \(summary.average, format: averageStyle) out of \(summary.maximum, format: .number)",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of a rating: its average, then the highest on the scale: Rated 4.3 out of 5."
+        ))
+    }
+
+    /// "1,204 ratings": how many rated it, in the form the count needs.
+    static func countWords(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count) ratings",
+            bundle: #bundle,
+            comment: "VoiceOver's reading of how many people rated something, after its average: 1,204 ratings."
+        )
+    }
+
+    /// "No ratings yet".
+    static var noRatingsWords: LocalizedStringResource {
+        LocalizedStringResource(
+            "No ratings yet",
+            bundle: #bundle,
+            comment: "Shown, and read by VoiceOver, in place of a rating before anyone has rated something."
+        )
+    }
+}
+
+/// A rating indicator's symbol, its tone and its spacing where it's drawn: its tokens over the theme's.
+struct RatingIndicatorMetrics: Hashable {
+    /// The symbol each rating is drawn with.
+    let systemImage: String
+    /// The tone of each symbol's filled part.
+    let symbolTone: Tone
+    /// The space between the symbols, the average and the count.
+    let spacing: CGFloat
+
+    /// The metrics of a rating indicator with `tokens` in `theme`.
+    init(_ tokens: RatingIndicatorTokens, in theme: ResolvedTheme) {
+        systemImage = tokens.systemImage ?? "star"
+        symbolTone = tokens.symbolTone ?? .warning
+        spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xSmall)
+    }
+}
+
+#Preview("Rating indicator") {
+    ThemesPreview {
+        VStack(alignment: .leading, spacing: 12) {
+            RatingIndicator(RatingSummary(average: 4.3, count: 1_204))
+            RatingIndicator(RatingSummary(average: 3.5, count: 12), style: .compact)
+            RatingIndicator(RatingSummary(average: 0, count: 0))
+        }
+    }
+}
