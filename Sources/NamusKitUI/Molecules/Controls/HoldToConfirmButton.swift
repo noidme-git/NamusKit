@@ -34,8 +34,9 @@ import SwiftUI
 /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake. Don't
 /// put a second question after it in the app: it has already asked.
 ///
-/// - Made of: `holdAction(duration:progress:label:perform:)`, a progress view with ``RingProgressViewStyle``, the title
-///   in a text role, and the kit's button colours, edge and focus ring; and the system's confirmation dialog.
+/// - Made of: `holdAction(duration:progress:label:perform:)`, a progress view with ``RingProgressViewStyle``, an
+///   ``Icon`` of the tokens' symbol inside the ring where they give one, the title in a text role, and the kit's button
+///   colours, edge and focus ring; and the system's confirmation dialog.
 /// - Used by: an app's SOS, account deletion and other actions that are hard to undo.
 public struct HoldToConfirmButton: View {
     private let title: Text
@@ -132,10 +133,8 @@ public struct HoldToConfirmButton: View {
         self.action = action
     }
 
-    @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
     @EnvironmentLog private var log
-    @TextScale(relativeTo: .caption) private var ringTextScale
     @FocusState private var isFocused: Bool
     /// How far the hold has gone, from 0 to 1, which the ring shows.
     @State private var held = 0.0
@@ -144,11 +143,71 @@ public struct HoldToConfirmButton: View {
 
     /// The button.
     public var body: some View {
+        let accessibility = HoldToConfirmLook.accessibility(title: title, isEnabled: isEnabled)
+        HoldToConfirmButtonFace(title: title, tone: tone, held: held, isFocused: isFocused)
+        .holdAction(
+            duration: duration,
+            progress: $held,
+            label: title,
+            accessibility: .ownedByControl,
+            report: { HoldToConfirmLook.report($0, events: HoldToConfirmButtonEvents(log: log)) },
+            perform: { _ in
+                HoldToConfirmLook.confirm(source: .hold, events: HoldToConfirmButtonEvents(log: log), action: action)
+            }
+        )
+        .focusable(isEnabled)
+        .focused($isFocused)
+        .onKeyPress(keys: HoldToConfirmLook.askingKeys) { press in
+            HoldToConfirmLook.keyPress(press.key, isEnabled: isEnabled, ask: ask)
+        }
+        .viewAccessibility(accessibility) { (_: HoldToConfirmLook.Ask) in
+            ask()
+        }
+        .confirmationDialog(confirmationTitle, isPresented: $isAsking, titleVisibility: .visible) {
+            Button(role: tone == .danger ? .destructive : nil) {
+                HoldToConfirmLook.confirm(
+                    source: .accessibility,
+                    events: HoldToConfirmButtonEvents(log: log),
+                    action: action
+                )
+            } label: {
+                title
+            }
+            Button(role: .cancel) {} label: {
+                Text(KitWords.cancel)
+            }
+        }
+    }
+
+    /// Asks before acting, for everyone who activates the button rather than holding it. Disabled, nothing asks: the
+    /// button offers VoiceOver no activation, and ``HoldToConfirmLook/keyPress(_:isEnabled:ask:)`` no key.
+    private func ask() {
+        isAsking = true
+    }
+}
+
+/// What a hold-to-confirm button draws: the ring that fills as it's held, at its leading edge, and its title, on its
+/// tone's quiet surface in the theme's button shape, with the theme's edge, and the theme's focus ring while it has the
+/// keyboard's focus. Disabled, it's neutral.
+struct HoldToConfirmButtonFace: View {
+    /// What the button does.
+    let title: Text
+    /// The tone it's drawn in.
+    let tone: Tone
+    /// How far a hold has gone, from 0 to 1.
+    let held: Double
+    /// Whether the button has the keyboard's focus.
+    let isFocused: Bool
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @TextScale(relativeTo: .caption) private var ringTextScale
+
+    var body: some View {
         let tokens = theme.components.holdToConfirmButton
         let metrics = ButtonMetrics(tokens.controlSize ?? .large, sizes: theme.sizes)
         let shape = theme.corners.button
         let colors = ButtonColors.colors(.tinted, tone: tone, isEnabled: isEnabled, in: theme.palette)
-        let accessibility = HoldToConfirmLook.accessibility(title: title, isEnabled: isEnabled)
         let ringSide = RingMetrics.side(HoldToConfirmLook.ringSize, sizes: theme.sizes, textScale: ringTextScale)
         HStack(spacing: TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.small)) {
             ZStack {
@@ -175,45 +234,6 @@ public struct HoldToConfirmButton: View {
         .contentShape(shape)
         .focusRing(isFocused: isFocused, in: shape)
         .pressResponse(isPressed: held > 0, settles: false)
-        .holdAction(
-            duration: duration,
-            progress: $held,
-            label: title,
-            accessibility: .ownedByControl,
-            report: { HoldToConfirmLook.report($0, events: HoldToConfirmButtonEvents(log: log)) },
-            perform: { _ in
-                HoldToConfirmLook.confirm(source: .hold, events: HoldToConfirmButtonEvents(log: log), action: action)
-            }
-        )
-        .focusable(isEnabled)
-        .focused($isFocused)
-        .onKeyPress(keys: [.return, .space]) { _ in
-            ask()
-            return .handled
-        }
-        .viewAccessibility(accessibility) { (_: HoldToConfirmLook.Ask) in
-            ask()
-        }
-        .confirmationDialog(confirmationTitle, isPresented: $isAsking, titleVisibility: .visible) {
-            Button(role: tone == .danger ? .destructive : nil) {
-                HoldToConfirmLook.confirm(
-                    source: .accessibility,
-                    events: HoldToConfirmButtonEvents(log: log),
-                    action: action
-                )
-            } label: {
-                title
-            }
-            Button(role: .cancel) {} label: {
-                Text(KitWords.cancel)
-            }
-        }
-    }
-
-    /// Asks before acting, for everyone who activates the button rather than holding it; nothing while it's disabled.
-    private func ask() {
-        guard isEnabled else { return }
-        isAsking = true
     }
 }
 
@@ -221,6 +241,16 @@ public struct HoldToConfirmButton: View {
 enum HoldToConfirmLook {
     /// The size of the ring at the button's leading edge: the smallest, which sits on the title's line.
     static let ringSize = ControlSize.mini
+    /// The keys that activate the button from the keyboard, as they activate any button: Return and Space.
+    static let askingKeys: Set<KeyEquivalent> = [.return, .space]
+
+    /// What pressing `key` does: while the button is enabled, Return or Space asks, through `ask`, and is handled;
+    /// disabled, or for any other key, nothing asks, and the press is left to the views around the button.
+    static func keyPress(_ key: KeyEquivalent, isEnabled: Bool, ask: () -> Void) -> KeyPress.Result {
+        guard isEnabled, askingKeys.contains(key) else { return .ignored }
+        ask()
+        return .handled
+    }
 
     /// The one action activating the button runs: ask first.
     enum Ask: Hashable, Sendable {

@@ -49,6 +49,48 @@ struct HoldToConfirmButtonTests {
         ]
         #expect(Self.written([.pressed(start), .completed, .released(end)]) == confirmed)
         #expect(Self.written([.pressed(start), .released(end), .completed]) == confirmed)
+        // The release told a few milliseconds short of the time, as SwiftUI's report of the press can come late.
+        #expect(Self.written([.pressed(start), .released(end.addingTimeInterval(-0.004)), .completed]) == confirmed)
+    }
+
+    @Test("Return and Space ask, as they activate any button; disabled, or for another key, nothing asks or is handled")
+    func keys() {
+        var asked = 0
+        for key in [KeyEquivalent.return, .space] {
+            let result = HoldToConfirmLook.keyPress(key, isEnabled: true) { asked += 1 }
+            #expect(result == .handled, "\(key)")
+        }
+        #expect(asked == 2)
+        for key in [KeyEquivalent.return, .space] {
+            let result = HoldToConfirmLook.keyPress(key, isEnabled: false) { asked += 1 }
+            #expect(result == .ignored, "\(key)")
+        }
+        let other = HoldToConfirmLook.keyPress("a", isEnabled: true) { asked += 1 }
+        #expect(other == .ignored)
+        #expect(asked == 2)
+        #expect(HoldToConfirmLook.askingKeys == [.return, .space])
+    }
+
+    @Test(
+        "With the keyboard's focus the button draws the theme's ring; without it, none",
+        arguments: Theme.Family.allCases
+    )
+    func focusRing(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        let ring = FocusRingLook.color(in: palette, borders: family.theme.borders)
+        func pixels(isFocused: Bool) throws -> Pixels {
+            let face = HoldToConfirmButtonFace(
+                title: Text(verbatim: "Send SOS"),
+                tone: .danger,
+                held: 0,
+                isFocused: isFocused
+            )
+            return try MoleculeDirection.draw(face, in: family, direction: .leftToRight)
+        }
+        let focused = try pixels(isFocused: true)
+        let unfocused = try pixels(isFocused: false)
+        let ringed = focused.count(of: ring, inColumns: 0..<focused.width)
+        #expect(ringed > unfocused.count(of: ring, inColumns: 0..<unfocused.width), "\(family)")
     }
 
     @Test("Confirming writes where from, never the title, and runs the action once")
@@ -134,6 +176,24 @@ struct HoldToConfirmButtonTests {
             Self.sendSOS,
             width: 220,
             height: try Self.kitButtonHeight(in: family),
+            family: family,
+            direction: direction
+        )
+    }
+
+    @Test(
+        "The ring leads and the title follows, in every theme and both directions",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        let button = HoldToConfirmButton(
+            MoleculeDirection.probe(MoleculeDirection.red),
+            confirmationTitle: Text(verbatim: "Send?")
+        ) {}
+        try MoleculeDirection.expect(
+            MoleculeDirection.red,
+            isLeading: false,
+            in: button,
             family: family,
             direction: direction
         )
