@@ -31,7 +31,7 @@ struct WebsiteGalleryTests {
             "display.priceLabel", "display.priceLabelDiscounted", "display.priceLabelUnavailable",
             "display.ratingIndicator", "display.ratingIndicatorCompact", "display.ratingIndicatorEmpty",
             "display.loadedImage", "display.loadedImageConcealed", "display.emptyStateFailure", "display.actionBar",
-            "display.actionBarLoading"
+            "display.actionBarLoading", "display.actionBarPrimaryDisabled"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
