@@ -27,7 +27,9 @@ import SwiftUI
 /// then the address, in the secondary role. The person's own location shows a location arrow in place of the place's
 /// symbol. A chosen place shows a checkmark at the trailing edge as well as VoiceOver's "Selected", so being chosen
 /// never shows by colour alone. The words wrap rather than being cut short, and at the accessibility text sizes the
-/// symbol goes above them.
+/// symbol goes above them. The row keeps a little room at each edge, as ``TextMarkRoom`` does, so the vowel signs
+/// Devanagari, Tamil and Telugu draw past a line's box stay inside it, at its leading edge too once the words start
+/// there.
 ///
 /// - States: with or without a distance and an address; the person's own location; chosen.
 /// - Interactions: a tap runs `onChoose`.
@@ -41,7 +43,7 @@ import SwiftUI
 /// exact distance the app may not show: the row rounds it down, which hides the figure, not the fact.
 ///
 /// - Made of: an ``Icon`` filled in the tokens' tone, the name and a line of a ``DistanceText`` and the address in
-///   text roles, and an ``Icon`` checkmark once chosen, from ``PlaceRowTokens``.
+///   text roles, and an ``Icon`` checkmark once chosen, inside a ``TextMarkRoom``, from ``PlaceRowTokens``.
 /// - Used by: an app's place and pickup-point pickers, and its search results.
 public struct PlaceRow: View {
     private let place: PlaceRowContent.Place
@@ -50,7 +52,78 @@ public struct PlaceRow: View {
     private let isChosen: Bool
     private let onChoose: () -> Void
 
-    /// Creates a place row.
+    /// Creates a place row named by a localized string from the app's main bundle.
+    public init(
+        _ nameKey: LocalizedStringKey,
+        address: Text? = nil,
+        distance: Measurement<UnitLength>? = nil,
+        systemImage: String? = nil,
+        index: Int,
+        isCurrentLocation: Bool = false,
+        isChosen: Bool = false,
+        onChoose: @escaping () -> Void
+    ) {
+        self.init(
+            Text(nameKey),
+            address: address,
+            distance: distance,
+            systemImage: systemImage,
+            index: index,
+            isCurrentLocation: isCurrentLocation,
+            isChosen: isChosen,
+            onChoose: onChoose
+        )
+    }
+
+    /// Creates a place row named by a localized string resource, such as one from a package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ nameResource: LocalizedStringResource,
+        address: Text? = nil,
+        distance: Measurement<UnitLength>? = nil,
+        systemImage: String? = nil,
+        index: Int,
+        isCurrentLocation: Bool = false,
+        isChosen: Bool = false,
+        onChoose: @escaping () -> Void
+    ) {
+        self.init(
+            Text(nameResource),
+            address: address,
+            distance: distance,
+            systemImage: systemImage,
+            index: index,
+            isCurrentLocation: isCurrentLocation,
+            isChosen: isChosen,
+            onChoose: onChoose
+        )
+    }
+
+    /// Creates a place row named by a string shown as it is, such as a shop's name.
+    @_disfavoredOverload
+    public init<Name: StringProtocol>(
+        _ name: Name,
+        address: Text? = nil,
+        distance: Measurement<UnitLength>? = nil,
+        systemImage: String? = nil,
+        index: Int,
+        isCurrentLocation: Bool = false,
+        isChosen: Bool = false,
+        onChoose: @escaping () -> Void
+    ) {
+        self.init(
+            Text(name),
+            address: address,
+            distance: distance,
+            systemImage: systemImage,
+            index: index,
+            isCurrentLocation: isCurrentLocation,
+            isChosen: isChosen,
+            onChoose: onChoose
+        )
+    }
+
+    /// Creates a place row named by a `Text` you have formatted or styled.
     ///
     /// - Parameters:
     ///   - name: What the place is called.
@@ -138,7 +211,7 @@ private struct PlaceRowContent: View {
                     .viewAccessibility(.hidden)
             }
         }
-        .textMarkRoom(.vertical)
+        .textMarkRoom()
         .frame(minHeight: theme.density.minimumRowHeight)
         .contentShape(.rect)
     }

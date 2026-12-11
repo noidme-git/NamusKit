@@ -36,6 +36,21 @@ struct ShareMoleculeTests {
         #expect(applied.contains(.hidden), "the place's symbol and the checkmark are left out")
     }
 
+    @Test("A place may be named by a key, a resource, a string or a Text: Voice Control answers to the name in each")
+    func placeNames() {
+        let rows = [
+            PlaceRow(LocalizedStringKey("Corner Café"), index: 0) {},
+            PlaceRow(LocalizedStringResource("Corner Café"), index: 0) {},
+            PlaceRow(String("Corner Café"), index: 0) {},
+            PlaceRow(Self.cafe, index: 0) {}
+        ]
+        for (index, row) in rows.enumerated() {
+            let applied = AppliedAccessibilityReading.values(in: row)
+            let names = applied.flatMap { $0.inputLabels.map(\.spokenEnglish) }
+            #expect(names == ["Corner Café"], "initialiser \(index)")
+        }
+    }
+
     @Test("The row fills the place's symbol, the kit's pin without one, and a location arrow for the person's own")
     func placeSymbols() {
         #expect(PlaceRowLook.symbol("cup.and.saucer.fill", isCurrentLocation: false) == "cup.and.saucer.fill")
