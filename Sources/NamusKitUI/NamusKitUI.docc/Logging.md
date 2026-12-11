@@ -64,10 +64,10 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.section-header` | ``SectionHeader`` | `actionTapped` when a person taps its action |
 | `ui.expandable-text` | ``ExpandableText`` | `expanded` and `collapsed` when a person shows the words whole or cuts them again; never the words |
 | `ui.phone-field` | ``PhoneField`` | `codeTapped` when a person taps the calling code; `focusChanged`, `invalid` and `valid` as a field's are; never the number or the code |
-| `ui.form-field` | ``FormField`` | `focusChanged` and `valid` at debug; `invalid` at warning, with its reason (`missing`, `format`, `tooShort`, `tooLong`, `mismatch`, `unavailable` or `other`); `overLimit` at warning and `withinLimit` at debug; `revealToggled` when a person shows or hides a secure field; `announced` at debug, with whether it spoke the error; never the label, what's typed, its length or the error's words |
-| `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; `announced` at debug as it turns ready; never its title or the time left |
+| `ui.form-field` | ``FormField`` | `focusChanged` and `valid` at debug; `invalid` at warning, with its reason (`missing`, `format`, `tooShort`, `tooLong`, `mismatch`, `unavailable` or `other`); `overLimit` at warning and `withinLimit` at debug; `revealToggled` when a person shows or hides a secure field; never the label, what's typed, its length or the error's words |
+| `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left |
 | `ui.footnote` | ``Footnote`` | `learnMoreTapped`; `sheetShown` and `sheetDismissed` at notice |
-| `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; `announced` at debug, with the state; never the message or the content |
+| `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; never the message or the content |
 | `ui.sponsored-mark` | ``SponsoredMark`` | `explainTapped` when a person taps its information button |
 | `ui.link-confirmation` | `confirmsOpeningLinks(_:)` | `asked` at notice, with whether the host is in another alphabet and whether the address names a user; `opened`, with whether it asked, and `cancelled` at info; `refused` at warning for a link that isn't a web link; never the address or the host |
 

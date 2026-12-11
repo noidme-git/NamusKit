@@ -55,3 +55,13 @@ extension View {
         environment(\.bannerStyle, style)
     }
 }
+
+#Preview("Banner styles") {
+    ThemesPreview {
+        VStack {
+            Banner(String("Waiting for network"), systemImage: "wifi.exclamationmark", tone: .warning)
+            Banner(String("Waiting for network"), systemImage: "wifi.exclamationmark", tone: .warning)
+                .bannerStyle(.bar)
+        }
+    }
+}

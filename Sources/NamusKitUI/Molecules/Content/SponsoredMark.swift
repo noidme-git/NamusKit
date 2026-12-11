@@ -86,7 +86,10 @@ enum SponsoredMarkLook {
         LocalizedStringResource(
             "Why am I seeing this ad?",
             bundle: #bundle,
-            comment: "The spoken name of the information button beside a Sponsored label; it explains why the advert shows."
+            comment: """
+                The spoken name of the information button beside a \
+                Sponsored label; it explains why the advert shows.
+                """
         )
     }
 

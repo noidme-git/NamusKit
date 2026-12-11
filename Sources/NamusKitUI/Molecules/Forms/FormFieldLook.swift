@@ -1,0 +1,150 @@
+import Accessibility
+import NamusKitCore
+import SwiftUI
+
+/// A form field's words and symbols, what VoiceOver hears of it, and what its button and errors do.
+enum FormFieldLook {
+    /// The fewest lines a field on the vertical axis shows.
+    static let minimumLines = 3
+    /// The mark after a required field's label.
+    static let requiredMark = "*"
+    /// The symbol before an error.
+    static let errorSymbol = "exclamationmark.circle.fill"
+
+    /// Whether `count` characters are more than `limit`; never without one.
+    static func isOverLimit(count: Int, limit: Int?) -> Bool {
+        limit.map { count > $0 } ?? false
+    }
+
+    /// What VoiceOver hears of the input: its label, with "required" after it where it is, and the error as its hint;
+    /// Voice Control answers to the label.
+    static func inputAccessibility(label: Text, isRequired: Bool, error: ValidationMessage?) -> ViewAccessibility {
+        ViewAccessibility(
+            label: .words(.given(isRequired ? required(label) : label)),
+            hint: error.map { .given($0.text) },
+            inputLabels: [.given(label)]
+        )
+    }
+
+    /// "Name, required": a required field's label as VoiceOver reads it.
+    static func required(_ label: Text) -> Text {
+        Text(
+            "\(label), required",
+            bundle: #bundle,
+            comment: "How VoiceOver reads the name of a form field that must be filled in, such as Name, required."
+        )
+    }
+
+    /// "12/50": the characters typed and the most the field takes.
+    static func counter(count: Int, limit: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(count)/\(limit)",
+            bundle: #bundle,
+            comment: "A counter under a text field: the characters typed, then the most it takes, such as 12/50."
+        )
+    }
+
+    /// What VoiceOver hears of the counter: "38 characters left", or "2 characters over the limit".
+    static func counterAccessibility(count: Int, limit: Int) -> ViewAccessibility {
+        .reading(.kit(counterWords(count: count, limit: limit)))
+    }
+
+    /// "38 characters left" or "2 characters over the limit", in the language's form for the number.
+    static func counterWords(count: Int, limit: Int) -> LocalizedStringResource {
+        if count > limit {
+            return LocalizedStringResource(
+                "\(count - limit) characters over the limit",
+                bundle: #bundle,
+                comment: """
+                    What VoiceOver reads for a text field's counter once too much is typed, such as 2 characters over \
+                    the limit. The one form is for a single character.
+                    """
+            )
+        }
+        return LocalizedStringResource(
+            "\(limit - count) characters left",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver reads for a text field's counter: how many more characters it takes, such as 38 \
+                characters left. The one form is for a single character.
+                """
+        )
+    }
+
+    /// "Show password" or "Hide password": the name of the button that shows or hides what's typed.
+    static func revealName(isRevealed: Bool) -> LocalizedStringResource {
+        if isRevealed {
+            return LocalizedStringResource(
+                "Hide password",
+                bundle: #bundle,
+                comment: "The spoken name of the eye button in a password field that hides the password again."
+            )
+        }
+        return LocalizedStringResource(
+            "Show password",
+            bundle: #bundle,
+            comment: "The spoken name of the eye button in a password field that shows the password as it's typed."
+        )
+    }
+
+    /// The show and hide button's symbol: an eye to show, a crossed-out eye to hide.
+    static func revealSymbol(isRevealed: Bool) -> String {
+        isRevealed ? "eye.slash" : "eye"
+    }
+
+    /// What a tap on show or hide does: writes the state it turns to, then turns it.
+    static func toggleReveal(_ isRevealed: Binding<Bool>, events: FormFieldEvents) {
+        events.revealToggled(isOn: !isRevealed.wrappedValue)
+        isRevealed.wrappedValue.toggle()
+    }
+
+    /// Whether an error with `reason` is announced, coming after `previous`: as it appears or changes, never as the
+    /// field appears with it.
+    static func announces(from previous: ValidationMessage.Reason?, to reason: ValidationMessage.Reason?) -> Bool {
+        reason != nil && previous != reason
+    }
+
+    /// Announces `error`: speaks its words in `locale` where the kit can read them, or else runs `moveFocus`, which
+    /// moves VoiceOver to them.
+    static func announce(
+        _ error: ValidationMessage,
+        locale: Locale,
+        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() },
+        moveFocus: () -> Void
+    ) {
+        if let words = error.spoken?.resolved(in: locale) {
+            announce(words)
+        } else {
+            moveFocus()
+        }
+    }
+}
+
+/// What a form field writes to the log, under "ui.form-field": its limit, and show and hide; its
+/// focus and validity go through ``FieldEvents`` under the same category. Never what's typed, its length, the label or
+/// the error's words.
+struct FormFieldEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.form-field"
+
+    /// Events written to `log`, under the form field's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// What's typed went over the field's limit, or came back within it.
+    func limitChanged(isOver: Bool) {
+        if isOver {
+            log.warning("overLimit")
+        } else {
+            log.debug("withinLimit")
+        }
+    }
+
+    /// A person tapped show or hide, turning what's typed shown (`isOn`) or hidden.
+    func revealToggled(isOn: Bool) {
+        log.info("revealToggled isOn=\(isOn)")
+    }
+}
