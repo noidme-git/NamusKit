@@ -24,7 +24,8 @@ import SwiftUI
 /// time in a list ("2 hr. ago"); that's ``TimestampText``.
 ///
 /// - Made of: an ``Icon`` for each flag, the words "Edited" in a text role, a ``TimestampText`` in its time style and a
-///   ``DeliveryMark``, on the theme's surface over media when it's over a photo.
+///   ``DeliveryMark``, on the theme's surface over media when it's over a photo, with ``TextMarkRoom`` above and below
+///   its words on a bubble.
 /// - Used by: an app's bubbles, media and list previews; the message organisms.
 public struct TimestampLine: View {
     /// The marks an item carries beside its time.
@@ -188,8 +189,9 @@ struct TimestampLineLook: Equatable {
     }
 }
 
-/// The shade under a line over media: the theme's surface over media, in its small controls' shape, with the theme's
-/// smallest spaces inside it; nothing on a bubble.
+/// The room around a line's words: over media, the shade, the theme's surface over media in its small controls' shape
+/// with the theme's smallest spaces inside it; on a bubble, ``TextMarkRoom`` above and below, so the vowel signs of
+/// Devanagari, Tamil and Telugu stay inside the line.
 private struct TimestampLineShade: ViewModifier {
     let isShown: Bool
 
@@ -203,6 +205,7 @@ private struct TimestampLineShade: ViewModifier {
                 .surface(.overlayOnMedia, in: theme.corners.smallControl)
         } else {
             content
+                .textMarkRoom(.vertical)
         }
     }
 }

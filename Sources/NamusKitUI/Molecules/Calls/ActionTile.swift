@@ -28,7 +28,7 @@ import SwiftUI
 /// Don't use it for a list's actions, which are rows, or for a symbol without a word: that's an ``IconButton``.
 ///
 /// - Made of: an ``Icon`` on the theme's floating control surface or a tone's fill, a word in the caption text role, a
-///   ``Badge``, and a progress view in ``RingProgressViewStyle``.
+///   ``Badge``, a progress view in ``RingProgressViewStyle``, and ``TextMarkRoom`` around the word.
 /// - Used by: an app's contact pages, attach sheets, call controls and product pages.
 public struct ActionTile: View {
     /// What the symbol sits on.
@@ -284,6 +284,8 @@ private struct ActionTileFace: View {
                 .textRole(.caption)
                 .multilineTextAlignment(.center)
                 .lineLimit(theme.labelLineLimit)
+                // Its marks pass the symbol above it and the tile's other edges.
+                .textMarkRoom()
         }
         .opacity(isEnabled ? 1 : theme.opacities.disabled)
     }
