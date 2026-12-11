@@ -43,14 +43,14 @@ extension ScriptRenderingMoleculeTests {
             CompletenessCard(value: 0.7, nextStep: Text(verbatim: sample.label)) {},
             sample: sample,
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
         // Complete, the kit's "All done" and its checkmark, one part, beside the ring or under it.
         try MoleculeScripts.expectInside(
             CompletenessCard(value: 1, nextStep: Text(verbatim: sample.label)) {},
             textSize: textSize,
             locale: Locale(identifier: sample.language),
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
     }
 
@@ -70,7 +70,7 @@ extension ScriptRenderingMoleculeTests {
         try MoleculeScripts.expectInside(
             table(Text(verbatim: sample.title)),
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
         guard textSize.isAccessibilitySize else { return }
         try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize, make: table)
@@ -94,7 +94,7 @@ extension ScriptRenderingMoleculeTests {
             place,
             sample: sample,
             textSize: textSize,
-            width: Self.narrowWidth
+            width: MoleculeScripts.narrowWidth
         )
     }
 
