@@ -20,26 +20,28 @@ import SwiftUI
 /// The QR code fills the card's width; under it, the code in groups, then the actions: Scan code, where the app can
 /// scan, Copy, which puts the written code on this device's pasteboard for two minutes, and Mark as verified. Once
 /// verified, the card shows the identity-verified mark in place of Mark as verified. When the code has changed since
-/// it was verified, as it does when the other person reinstalls or someone steps in between, a warning in words with a
-/// warning symbol comes first, and Mark as verified comes back. The QR code's own Copy action is off: the written code
+/// it was verified, as it does when the other person reinstalls or someone steps in between, a warning banner comes
+/// first, and Mark as verified comes back. The QR code's own Copy action is off: the written code
 /// is the one people copy.
 ///
 /// - States: ``Status/unverified``, ``Status/verified`` and ``Status/changed``, the warning.
 /// - Interactions: Scan code runs `onScan`; Copy copies the written code; Mark as verified runs `onMarkVerified`.
 ///
-/// VoiceOver reads the card as a group: the warning when there is one, the QR code by its name, "Security code", the
-/// code one group at a time with each character spelled out, the verified mark, then each action as a button. It
-/// announces "Copied" after a copy, and "Marked as verified" when the code becomes verified while it shows. Each button
-/// shows the theme's focus ring, takes taps over at least ``HitArea/minimumSize`` and answers to its words with Voice
-/// Control. It writes to the log under "ui.security-code-card": at info, a tap on Scan code, a copy and a tap on Mark
-/// as verified; at warning, the changed code as it shows. Never the code or what the QR code holds.
+/// VoiceOver reads the card as a group named "Security code": the warning when there is one, the QR code by its name,
+/// "QR code", the code one group at a time with each character spelled out, the verified mark, then each action as a
+/// button. It announces "Copied" after a copy, "Marked as verified" when the code becomes verified while it shows, and
+/// the warning's words when the code changes while it shows; the banner itself stays quiet, so it's said once. Each
+/// button shows the theme's focus ring, takes taps over at least ``HitArea/minimumSize`` and answers to its words with
+/// Voice Control. It writes to the log under "ui.security-code-card": at info, a tap on Scan code, a copy and a tap on
+/// Mark as verified; at warning, the changed code as it shows; the banner writes its own under "ui.banner". Never the
+/// code or what the QR code holds.
 ///
 /// Don't use it for a code people type in: that's a ``CodeField``. Don't show it where others can see it, and don't
 /// put a secret in it: a safety number is meant to be compared aloud.
 ///
-/// - Made of: a ``QRCodeImage``, a ``CodeGroupsText``, a ``VerificationBadge``, an ``Icon`` and words in text roles
-///   for the warning, and buttons in the kit's styles, on the card surface, from ``SecurityCodeCardTokens``. It's an
-///   organism, not the molecule the catalogue first listed, because the QR code is a molecule itself.
+/// - Made of: a ``Banner`` in the warning tone for the warning, a ``QRCodeImage``, a ``CodeGroupsText``, a
+///   ``VerificationBadge``, and buttons in the kit's styles, on the card surface, from ``SecurityCodeCardTokens``. It's
+///   an organism, not the molecule the catalogue first listed, because the banner and the QR code are molecules.
 /// - Used by: an app's contact verification and device pairing screens.
 public struct SecurityCodeCard: View {
     /// Whether the person has compared the code, and whether it has changed since.
@@ -92,9 +94,15 @@ public struct SecurityCodeCard: View {
         let events = SecurityCodeCardEvents(log: log)
         VStack(spacing: tokens.spacing(in: theme)) {
             if status == .changed {
-                SecurityCodeCardWarning()
+                // The card announces the change itself, as it does a code becoming verified.
+                Banner(
+                    SecurityCodeCardLook.changedWords,
+                    systemImage: SecurityCodeCardLook.changedSymbol,
+                    tone: .warning
+                )
+                .bannerAnnounces(.never)
             }
-            QRCodeImage(payload, label: Text(SecurityCodeCardLook.codeName))
+            QRCodeImage(payload, label: Text(SecurityCodeCardLook.qrCodeName))
                 .qrCodeCopyable(false)
                 .aspectRatio(1, contentMode: .fit)
                 .frame(maxWidth: .infinity)
@@ -156,28 +164,11 @@ public struct SecurityCodeCard: View {
     }
 }
 
-/// The warning a changed code shows first: a warning symbol and the kit's words.
-private struct SecurityCodeCardWarning: View {
-    @Environment(\.resolvedTheme) private var theme
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
-            Icon(systemImage: SecurityCodeCardLook.changedSymbol, coloring: .warning)
-                .viewAccessibility(.hidden)
-            Text(SecurityCodeCardLook.changedWords)
-                .textRole(.body)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .textMarkRoom(.vertical)
-    }
-}
-
 /// What a security code card shows, what VoiceOver hears of it, and what its buttons do: pure value code, which writes
 /// only what its caller passes it.
 enum SecurityCodeCardLook {
-    /// What VoiceOver hears of the card: a group whose parts keep their own words.
-    static let accessibility = ViewAccessibility(element: .container)
+    /// What VoiceOver hears of the card: a group named "Security code", whose parts keep their own words.
+    static let accessibility = ViewAccessibility(element: .container, label: .words(.kit(codeName)))
     /// The symbol before a changed code's warning.
     static let changedSymbol = "exclamationmark.triangle.fill"
 
@@ -208,22 +199,43 @@ enum SecurityCodeCardLook {
         announcer.announce(SpokenTitle.resource(CopyableTextLook.copiedWords).resolved(in: locale))
     }
 
-    /// The code's status changed while the card showed: "Marked as verified" announced, in `locale`, as it becomes
-    /// verified. A changed code's warning is read where it shows, first in the card.
+    /// The code's status changed while the card showed: announced, in `locale`, as "Marked as verified" as it becomes
+    /// verified, and as the warning's words as it changes; nothing as it goes back to unverified.
     @MainActor
     static func statusChanged(to status: SecurityCodeCard.Status, locale: Locale, announcer: Announcer) {
-        guard status == .verified else { return }
-        announcer.announce(SpokenTitle.resource(markedVerified).resolved(in: locale))
+        guard let words = announcement(for: status) else { return }
+        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
     }
 
-    /// "Security code": what VoiceOver calls the card's QR code.
+    /// What VoiceOver announces as the code's status becomes `status` while the card shows.
+    static func announcement(for status: SecurityCodeCard.Status) -> LocalizedStringResource? {
+        switch status {
+        case .unverified: nil
+        case .verified: markedVerified
+        case .changed: changedWords
+        }
+    }
+
+    /// "Security code": what VoiceOver calls the card.
     static var codeName: LocalizedStringResource {
         LocalizedStringResource(
             "Security code",
             bundle: #bundle,
             comment: """
-                What VoiceOver calls a QR code two people scan or compare in person, to check that their \
+                What VoiceOver calls a card with a code two people scan or compare in person, to check that their \
                 conversation is with each other and no one in between.
+                """
+        )
+    }
+
+    /// "QR code": what VoiceOver calls the card's QR code, inside the card's group.
+    static var qrCodeName: LocalizedStringResource {
+        LocalizedStringResource(
+            "QR code",
+            bundle: #bundle,
+            comment: """
+                What VoiceOver calls the QR code on a security code two people compare in person, which the other \
+                person scans with their camera.
                 """
         )
     }
@@ -258,7 +270,7 @@ enum SecurityCodeCardLook {
         )
     }
 
-    /// The warning a changed code shows.
+    /// The warning a changed code shows, which VoiceOver announces as the code changes while the card shows.
     static var changedWords: LocalizedStringResource {
         LocalizedStringResource(
             "This code has changed since you verified it. Compare it again.",
