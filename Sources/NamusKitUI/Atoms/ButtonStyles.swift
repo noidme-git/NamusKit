@@ -168,7 +168,7 @@ public struct FloatingButtonStyle: ButtonStyle {
 /// ``SecondaryButtonStyle``'s.
 ///
 /// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
-/// - Used by: ``SectionHeader``, ``ExpandableText``, and an app's actions inside content.
+/// - Used by: ``SectionHeader``, ``ExpandableText``, ``Banner``'s actions, and an app's actions inside content.
 public struct TextButtonStyle: ButtonStyle {
     private let tone: Tone
 

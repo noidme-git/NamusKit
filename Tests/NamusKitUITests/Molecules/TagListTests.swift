@@ -53,4 +53,23 @@ struct TagListTests {
         let merged = TagListTokens(highlightTone: .success).overridden(by: TagListTokens(highlightSymbol: "star"))
         #expect(merged == TagListTokens(highlightTone: .success, highlightSymbol: "star"))
     }
+
+    /// Right to left rested on a check that the list drew; this one finds where the highlighted chip's symbol goes.
+    @Test(
+        "A highlighted tag's symbol leads its words: on the left, or the right right to left, in every theme",
+        arguments: Theme.Family.allCases
+    )
+    func symbolLeads(family: Theme.Family) throws {
+        // One highlighted tag, its words a probe: they fall after the chip's middle where the symbol leads them.
+        let list = TagList([1], highlighted: [1]) { _ in MoleculeDirection.probe(MoleculeDirection.red) }
+        for direction in MoleculeDirection.directions {
+            try MoleculeDirection.expect(
+                MoleculeDirection.red,
+                isLeading: false,
+                in: list,
+                family: family,
+                direction: direction
+            )
+        }
+    }
 }
