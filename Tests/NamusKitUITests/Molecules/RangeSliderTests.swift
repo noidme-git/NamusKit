@@ -74,6 +74,42 @@ struct RangeSliderTests {
         #expect(RangeSliderSelection.single(single.binding).thumb(forDragOf: .value, movedBy: 0, in: scale) == .value)
     }
 
+    @Test("A drag the system cancelled ends: it writes where the thumb settled, and the next drag starts from there")
+    func cancelledDrag() throws {
+        let log = MoleculeLog()
+        let range = HeldValue(2_000.0...8_000.0)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let selection = RangeSliderSelection.range(range.binding)
+        let cancelled = try #require(selection.drag(nil, grabbed: .upper, movedBy: -0.2, in: scale))
+        #expect(cancelled.startShare == 0.8)
+        selection.set(cancelled.thumb, to: scale.value(atShare: cancelled.startShare - 0.2), in: scale)
+        selection.end(cancelled, isCancelled: true, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "cancelled thumb=upper"),
+            LogCoverageTests.Written(.info, "adjusted thumb=upper source=drag"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+        ])
+        // Kept, the cancelled drag would measure the next one from where it began, and the thumb would jump there.
+        #expect(selection.drag(cancelled, grabbed: .upper, movedBy: 0.1, in: scale) == cancelled)
+        // Forgotten, as the slider does once it ends, the next drag starts from where the thumb is now.
+        let next = try #require(selection.drag(nil, grabbed: .upper, movedBy: 0.1, in: scale))
+        #expect(next.startShare == 0.6)
+    }
+
+    @Test("A drag let go of writes where the thumb settled, without a cancellation")
+    func releasedDrag() throws {
+        let log = MoleculeLog()
+        let single = HeldValue(40.0)
+        let scale = SliderScale(bounds: 0...100, step: 1)
+        let selection = RangeSliderSelection.single(single.binding)
+        let drag = try #require(selection.drag(nil, grabbed: .value, movedBy: 0.1, in: scale))
+        selection.end(drag, isCancelled: false, in: scale, events: RangeSliderEvents(log: log.log))
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "adjusted thumb=value source=drag"),
+            LogCoverageTests.Written(.debug, "settled band=2")
+        ])
+    }
+
     @Test(
         "A drag moves a thumb by the share of the track it covers, towards the upper bound along the reading direction",
         arguments: MoleculeDirection.directions
