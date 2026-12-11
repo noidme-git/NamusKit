@@ -31,10 +31,12 @@ import Testing
             registry.add(NativeScreen("scanner", parameters: [Parameter("mode", .named("Mode"))]))
             return registry
         }())
-        #expect(vocabulary.problems.map(\.code).sorted { $0.number < $1.number } == [
+        let expected: [Diagnostic.Code] = [
             .invalidFormat, .invalidFormat, .invalidFormat, .invalidType, .unknownType, .unknownType, .unknownProperty,
             .duplicateName, .duplicateName
-        ].sorted { $0.number < $1.number })
+        ]
+        let found: [String] = vocabulary.problems.map(\.code.number).sorted()
+        #expect(found == expected.map(\.number).sorted())
         #expect(vocabulary.capabilities.isEmpty)
         #expect(vocabulary.nativeScreens.isEmpty)
         #expect(vocabulary.components["Card"] == nil)

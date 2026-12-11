@@ -96,11 +96,11 @@ enum TemporaryBundle {
     /// The error loading `files` throws, or nil when they load.
     static func refusal(_ files: ProjectFiles, loader: AppLoader) async -> LanguageError? {
         do {
-            return try await with(files) { bundle in
+            return try await with(files) { bundle -> LanguageError? in
                 do {
                     _ = try await loader.load(from: bundle)
                     return nil
-                } catch {
+                } catch let error as LanguageError {
                     return error
                 }
             }
