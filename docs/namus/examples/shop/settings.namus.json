@@ -1,0 +1,14 @@
+{
+  "namus": "0.1",
+  "kind": "settings",
+  "id": "settings",
+  "values": {
+    "showsRatings": { "type": "bool", "default": true, "remote": true },
+    "maximumQuantity": { "type": "integer", "default": 10, "range": [1, 20], "remote": true }
+  },
+  "remote": {
+    "endpoint": "shop.settings",
+    "signedBy": "XGHOI0vRkvsO7pRCfAVIkPHCerTFY-i88iyrbYUa7I0",
+    "refresh": "PT6H"
+  }
+}

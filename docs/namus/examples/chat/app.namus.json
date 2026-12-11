@@ -1,0 +1,10 @@
+{
+  "namus": "0.1",
+  "kind": "app",
+  "id": "chat",
+  "minimumRenderer": "0.1",
+  "strings": { "table": "Namus", "locales": ["en", "hi"] },
+  "theme": { "default": "brand" },
+  "navigation": { "stack": { "root": "inbox" } },
+  "capabilities": ["message.send", "conversation.markRead"]
+}

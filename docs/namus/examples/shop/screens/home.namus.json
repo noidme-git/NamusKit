@@ -1,0 +1,70 @@
+{
+  "namus": "0.1",
+  "kind": "screen",
+  "id": "home",
+  "title": { "string": "home.title" },
+  "titleDisplay": "large",
+  "data": { "products": { "source": "shop.products" } },
+  "on": { "refresh": [ { "do": "data.reload", "source": "products" } ] },
+  "toolbar": [
+    {
+      "placement": "primaryAction",
+      "item": {
+        "type": "HStack",
+        "props": { "spacing": "xxSmall" },
+        "a11y": { "combine": true },
+        "children": [
+          { "type": "Icon", "props": { "systemImage": "cart", "name": { "string": "home.cart" } } },
+          { "type": "Badge", "if": { "=": "app.cartCount > 0" }, "props": { "count": { "=": "app.cartCount" } } }
+        ]
+      }
+    }
+  ],
+  "body": {
+    "type": "DataPhase",
+    "props": { "data": "products" },
+    "slots": {
+      "loading": { "type": "ProgressView" },
+      "empty": {
+        "type": "EmptyState",
+        "props": { "title": { "string": "home.empty.title" }, "systemImage": "bag" }
+      },
+      "failed": {
+        "type": "EmptyState",
+        "props": {
+          "title": { "string": "common.loadFailed.title" },
+          "systemImage": "wifi.exclamationmark",
+          "description": { "string": "common.loadFailed.description" }
+        },
+        "slots": {
+          "actions": {
+            "type": "Button",
+            "props": { "title": { "string": "common.retry" }, "style": "secondary" },
+            "on": { "tap": [ { "do": "data.reload", "source": "products" } ] }
+          }
+        }
+      },
+      "loaded": {
+        "type": "List",
+        "children": [
+          {
+            "type": "ForEach",
+            "props": { "items": { "=": "data.products.value" }, "key": { "=": "item.id" } },
+            "slots": {
+              "content": {
+                "type": "ListRow",
+                "props": { "title": { "=": "item.title" } },
+                "slots": {
+                  "trailing": { "type": "PriceText", "props": { "price": { "=": "item.price" } } }
+                },
+                "on": {
+                  "tap": [ { "do": "navigate.push", "screen": "product", "with": { "productID": { "=": "item.id" } } } ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

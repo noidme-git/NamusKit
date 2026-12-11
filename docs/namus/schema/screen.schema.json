@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "actions": {
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/actions"
+      },
+      "maxProperties": 32,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "alerts": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "buttons": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "$comment": {
+                  "$ref": "common.schema.json#/$defs/comment"
+                },
+                "do": {
+                  "$ref": "common.schema.json#/$defs/actions"
+                },
+                "role": {
+                  "enum": ["cancel", "destructive"],
+                  "type": "string"
+                },
+                "title": {
+                  "$ref": "common.schema.json#/$defs/words"
+                }
+              },
+              "required": ["title"],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          },
+          "message": {
+            "$ref": "common.schema.json#/$defs/text"
+          },
+          "style": {
+            "enum": ["alert", "confirmationDialog"],
+            "type": "string"
+          },
+          "title": {
+            "$ref": "common.schema.json#/$defs/text"
+          }
+        },
+        "required": ["title", "buttons"],
+        "type": "object"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "body": {
+      "$ref": "common.schema.json#/$defs/node"
+    },
+    "bottomBar": {
+      "$ref": "common.schema.json#/$defs/node"
+    },
+    "componentTokens": {
+      "$ref": "common.schema.json#/$defs/componentTokens"
+    },
+    "data": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "source": {
+            "$ref": "common.schema.json#/$defs/qualifiedName"
+          },
+          "with": {
+            "$ref": "common.schema.json#/$defs/with"
+          }
+        },
+        "required": ["source"],
+        "type": "object"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "kind": {
+      "const": "screen"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "on": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "appear": {
+          "$ref": "common.schema.json#/$defs/actions"
+        },
+        "disappear": {
+          "$ref": "common.schema.json#/$defs/actions"
+        },
+        "refresh": {
+          "$ref": "common.schema.json#/$defs/actions"
+        }
+      },
+      "type": "object"
+    },
+    "params": {
+      "$ref": "common.schema.json#/$defs/parameters"
+    },
+    "search": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "prompt": {
+          "$ref": "common.schema.json#/$defs/words"
+        },
+        "text": {
+          "$ref": "common.schema.json#/$defs/binding"
+        }
+      },
+      "required": ["text", "prompt"],
+      "type": "object"
+    },
+    "state": {
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/stateDeclaration"
+      },
+      "maxProperties": 64,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "title": {
+      "$ref": "common.schema.json#/$defs/text"
+    },
+    "titleDisplay": {
+      "enum": ["inline", "large"],
+      "type": "string"
+    },
+    "toolbar": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "item": {
+            "$ref": "common.schema.json#/$defs/node"
+          },
+          "placement": {
+            "enum": ["primaryAction", "secondaryAction", "cancellationAction", "confirmationAction", "principal"],
+            "type": "string"
+          }
+        },
+        "required": ["placement", "item"],
+        "type": "object"
+      },
+      "maxItems": 6,
+      "type": "array"
+    }
+  },
+  "required": ["namus", "kind", "id", "body"],
+  "title": "Namus 0.1: a screen file",
+  "type": "object"
+}

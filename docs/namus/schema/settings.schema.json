@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "kind": {
+      "const": "settings"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "remote": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "endpoint": {
+          "$ref": "common.schema.json#/$defs/qualifiedName"
+        },
+        "refresh": {
+          "$ref": "common.schema.json#/$defs/duration"
+        },
+        "signedBy": {
+          "description": "an Ed25519 public key: 43 characters of base64url",
+          "pattern": "^[A-Za-z0-9_-]{43}$",
+          "type": "string"
+        }
+      },
+      "required": ["endpoint", "signedBy", "refresh"],
+      "type": "object"
+    },
+    "values": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "choices": {
+            "items": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            },
+            "maxItems": 16,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "default": {
+            "$ref": "common.schema.json#/$defs/literal"
+          },
+          "maxLength": {
+            "maximum": 1024,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "range": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "remote": {
+            "type": "boolean"
+          },
+          "type": {
+            "enum": ["bool", "integer", "number", "string", "duration", "date"],
+            "type": "string"
+          }
+        },
+        "required": ["type", "default"],
+        "type": "object"
+      },
+      "maxProperties": 256,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    }
+  },
+  "required": ["namus", "kind", "id", "values"],
+  "title": "Namus 0.1: a settings file",
+  "type": "object"
+}

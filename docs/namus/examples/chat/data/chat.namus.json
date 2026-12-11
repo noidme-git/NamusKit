@@ -1,0 +1,9 @@
+{
+  "namus": "0.1",
+  "kind": "data",
+  "id": "chat",
+  "sources": {
+    "conversations": { "provider": "messages.conversations" },
+    "timeline": { "provider": "messages.timeline", "pageSize": 50 }
+  }
+}
