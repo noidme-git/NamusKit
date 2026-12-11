@@ -14,8 +14,7 @@ public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     /// It needs a person's own action, such as a tap, and the list it's in was started by something else, such as a
     /// screen appearing.
     case notUserAction
-    /// An argument has no value, doesn't fit its parameter, or is a sensitive value given to a parameter that doesn't
-    /// take one.
+    /// An argument has no value, doesn't fit its parameter, or names a parameter the capability doesn't have.
     case badArgument
     /// The person declined the system permission it needs.
     case permissionDenied

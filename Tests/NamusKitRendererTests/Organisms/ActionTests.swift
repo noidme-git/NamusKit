@@ -13,7 +13,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct ActionTests {
     static let manifest = #"""
-    "capabilities": ["message.send", "conversation.markRead", "note.save", "link.open"],
+    "capabilities": ["message.send", "note.save", "link.open"],
     "links": {
       "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" },
       "order": { "url": "https://shop.example.com/orders/{orderID}", "params": { "orderID": "id" } }
@@ -62,9 +62,6 @@ struct ActionTests {
       { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
         { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] } },
       { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "note.save", "with": { "text": { "=": "screen.draft" } },
-          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "refused" } ] } ] } },
-      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
         { "do": "run", "actions": "first" } ] } }
     ] }
     """#
@@ -72,7 +69,7 @@ struct ActionTests {
     static let project = MiniProject.home(manifest: manifest, extra: state, body: body)
         .adding(words: ["common.send": "Send", "common.cancel": "Cancel"])
 
-    static let everything: Set<QualifiedName> = ["message.send", "conversation.markRead", "note.save", "link.open"]
+    static let everything: Set<QualifiedName> = ["message.send", "note.save", "link.open"]
 
     /// A run of the project allowing `allowed`, its home screen, and its buttons in order.
     func start(allowing allowed: Set<QualifiedName> = everything, limits: RendererLimits = .standard) async throws
@@ -80,7 +77,7 @@ struct ActionTests {
         let run = try await TestRun.start(Self.project, allowing: allowed, limits: limits)
         let session = try await run.top()
         var buttons: [ResolvedNode] = []
-        for index in 0..<8 {
+        for index in 0..<7 {
             buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0)
         }
         return (run, session, buttons)
@@ -166,12 +163,37 @@ struct ActionTests {
         #expect(await run.recorder.calls.count == 1)
     }
 
-    @Test func aSensitiveValueIsRefusedForAParameterThatDoesntTakeOne() async throws {
-        let (run, session, buttons) = try await start()
-        await run.run("tap", on: buttons[6], in: session)
-        #expect(await run.recorder.calls.isEmpty)
-        #expect(state("outcome", in: session) == .string("refused"))
-        #expect(run.entries("renderer.actions").contains { $0.message == "Refused note.save: badArgument" })
+    // MARK: Sensitive values
+
+    /// The validator proves where sensitive values go, field by field; the renderer's coarser sense of sensitive,
+    /// which marks a whole row of a list with any sensitive field, decides only how values are drawn and never turns
+    /// away an argument the validator accepted.
+    @Test func aRowsIDReachesTheNextScreensCapabilityThoughTheRowHoldsSensitiveFields() async throws {
+        let contents = try ExampleProjects.contents("chat")
+        let run = try await TestRun.start(
+            contents: contents,
+            strings: try ExampleProjects.strings(contents),
+            allowing: ["conversation.markRead"],
+            data: ["chat.conversations": [.loaded(ChatContent.conversations)], "chat.timeline": [.loaded(ChatContent.timeline)]]
+        )
+        let inbox = try await run.top()
+        let list = try #require(try run.resolve(["slots", "loaded", "children", "0"], in: inbox)).0
+        let context = run.context(inbox)
+        let row = try #require(context.rows(of: list).rows.first)
+        #expect(row.locals.sensitiveNames.contains("item"))
+        let content = try #require(list.node.slots["content"])
+        guard case .component(let tapped, _) = context.resolve(content, at: list.path.appending("slots").appending("content"), locals: row.locals) else {
+            Issue.record("The inbox row isn't drawn")
+            return
+        }
+        #expect(await run.run("tap", on: tapped, in: inbox))
+        let conversation = try await run.top()
+        #expect(conversation.instance.screen == "conversation")
+        await run.runtime.runner.start(.appear, of: conversation)?.value
+        #expect(await run.recorder.calls == [
+            CapabilityRecorder.Call(name: "conversation.markRead", arguments: ["conversationID": .string("c-1")])
+        ])
+        #expect(!run.entries("renderer.actions").contains { $0.message.hasPrefix("Refused") })
     }
 
     // MARK: Named lists
@@ -180,7 +202,7 @@ struct ActionTests {
         var limits = RendererLimits.standard
         limits.runDepth = 1
         let (run, session, buttons) = try await start(limits: limits)
-        await run.run("tap", on: buttons[7], in: session)
+        await run.run("tap", on: buttons[6], in: session)
         #expect(state("outcome", in: session) == .string("first"))
         #expect(run.entries("renderer.actions").contains {
             $0.level == .warning && $0.message.hasPrefix("Refused to run second")
@@ -189,7 +211,7 @@ struct ActionTests {
 
     @Test func namedListsWithinTheRunDepthRunInOrder() async throws {
         let (run, session, buttons) = try await start()
-        await run.run("tap", on: buttons[7], in: session)
+        await run.run("tap", on: buttons[6], in: session)
         #expect(state("outcome", in: session) == .string("second"))
     }
 
@@ -302,8 +324,7 @@ struct LinkHostTests {
         unicode.scheme = "https"
         unicode.host = "b\u{FC}cher.example"
         let host = ActionRunner.displayedHost(of: try #require(unicode.url))
-        #expect(host?.allSatisfy(\.isASCII) == true)
-        #expect(host?.hasSuffix("cher.example") == true)
+        #expect(host == "xn--bcher-kva.example")
         #expect(ActionRunner.displayedHost(of: try #require(URL(string: "https://help.example.com/x"))) == "help.example.com")
         #expect(ActionRunner.displayedHost(of: try #require(URL(string: "mailto:someone"))) == nil)
     }
