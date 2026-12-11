@@ -99,6 +99,7 @@ extension Linker {
         case .literal(let literal):
             return (checkLiteral(literal, fits: type, file: file, at: pointer) != nil, false)
         case .formula(let formula):
+            if context.readsRemote(formula) { reportRemoteCarried(file: file, at: pointer.appending("=")) }
             guard
                 let value = check(
                     formula,

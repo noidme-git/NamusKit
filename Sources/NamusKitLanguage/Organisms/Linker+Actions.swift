@@ -50,18 +50,10 @@ extension Linker {
                 at: pointer.appending("if")
             )
             scope.formulas = scope.formulas.adding(FormulaTypeChecker.facts(of: condition.syntax))
-            if readsRemoteSetting(condition) { scope.isGated = true }
+            if scope.formulas.readsRemote(condition) { scope.isGated = true }
         }
         if scope.isGated, containsFeature([action], lists: scope.screen?.actionLists ?? [:], seen: []) {
-            report(
-                .remoteSettingGatesFeature,
-                file: file,
-                at: pointer,
-                """
-                A remotely changed setting can't decide whether a person can navigate, open a link or use a \
-                capability. Show it always, or decide in a new app version.
-                """
-            )
+            reportRemoteGate(file: file, at: pointer)
         }
         if let capability = action.effect.capability {
             useCapability(capability, file: file, at: pointer.appending("do"))

@@ -14,7 +14,7 @@ public enum LanguageError: Error, Hashable, Sendable {
         case indexOutOfRange
         /// Prices in two currencies were added, subtracted or compared.
         case currencyMismatch
-        /// Text given to `date` isn't an RFC 3339 date, or a price's amount or currency isn't valid.
+        /// Text given to `date` isn't an RFC 3339 date, or money's amount or currency isn't valid.
         case invalidArgument
         /// The evaluation used up its step budget.
         case budgetExhausted

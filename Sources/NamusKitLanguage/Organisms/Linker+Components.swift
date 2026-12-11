@@ -27,7 +27,11 @@ extension Linker {
         }
 
         var element = TypedValue(.any)
+        var isRemote = false
         if case .formula(let items)? = node.properties["items"] {
+            // A list a remote value chose decides which rows, and so which of their actions, a person can reach.
+            isRemote = scope.formulas.readsRemote(items)
+            if isRemote { content.isGated = true }
             if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
                 switch list.type {
                 case .list(let type): element = TypedValue(type, isSensitive: list.isSensitive)
@@ -57,8 +61,8 @@ extension Linker {
             )
         }
         content.formulas = scope.formulas
-            .binding(name.rawValue, to: element)
-            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer))
+            .binding(name.rawValue, to: element, isRemote: isRemote)
+            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer), isRemote: isRemote)
 
         if case .formula(let key)? = node.properties["key"] {
             if let keyType = check(key, in: content.formulas, file: file, at: props.appending("key")) {
@@ -145,16 +149,8 @@ extension Linker {
             )
         }
         inserts[scope.owner, default: [:]][id, default: 0] += 1
-        if scope.isGated, !cyclicFragments.contains(id), containsFeature(fragment.value.body, seen: []) {
-            report(
-                .remoteSettingGatesFeature,
-                file: file,
-                at: pointer.appending("if"),
-                """
-                A remotely changed setting can't decide whether a person can navigate, open a link or use a \
-                capability. Show it always, or decide in a new app version.
-                """
-            )
+        if scope.isGated, !cyclicFragments.contains(id), containsFeature(fragment.value.body, lists: [:], seen: []) {
+            reportRemoteGate(file: file, at: pointer.appending("if"))
         }
         var arguments: [Identifier: Argument] = [:]
         for (name, value) in node.properties where name != "fragment" {

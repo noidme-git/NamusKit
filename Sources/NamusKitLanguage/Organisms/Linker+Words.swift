@@ -37,7 +37,7 @@ extension Linker {
                     .typeMismatch,
                     file: file,
                     at: argumentPointer,
-                    "An argument to words is one value: a number, text, a date or a price."
+                    "An argument to words is one value: a number, text, a date or money."
                 )
             case .literal:
                 break
@@ -55,7 +55,7 @@ extension Linker {
                         .typeMismatch,
                         file: file,
                         at: argumentPointer.appending("="),
-                        "An argument to words is one value: a number, text, a date or a price, not \(value.type)."
+                        "An argument to words is one value: a number, text, a date or money, not \(value.type)."
                     )
                 }
             }
@@ -65,7 +65,7 @@ extension Linker {
     /// Whether a format can show a value of `type` as one argument.
     static func isShowable(_ type: CheckedType) -> Bool {
         switch type {
-        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .price, .integerLiteral,
+        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .money, .integerLiteral,
              .numberLiteral, .stringLiteral, .enumeration, .any: true
         default: false
         }

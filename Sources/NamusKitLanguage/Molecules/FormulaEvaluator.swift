@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Evaluation is pure: it reads the scope and nothing else, changes nothing, and always ends. Every failure fails
 /// closed, as ``LanguageError/FormulaFailure`` says: a value missing from the scope, a division by zero, an index out
-/// of range, prices in two currencies, bad text for `date`, overflow, or a used-up step budget. Nothing throws past
+/// of range, money in two currencies, bad text for `date`, overflow, or a used-up step budget. Nothing throws past
 /// the caller and nothing shows raw error text.
 ///
 /// Numbers mix by one rule: an integer meets a decimal as a decimal and a number as a number, and a decimal meets a
@@ -118,7 +118,7 @@ private struct Run {
         case .record(let fields):
             guard let field = fields[name] else { throw .missingValue }
             return field
-        case .price(let amount, let currency):
+        case .money(let amount, let currency):
             switch name {
             case "amount": return .decimal(amount)
             case "currency": return .string(currency)
@@ -167,9 +167,28 @@ private struct Run {
     }
 
     static func isEqual(_ lhs: Value, _ rhs: Value) throws(Failure) -> Bool {
-        if case .price(_, let left) = lhs, case .price(_, let right) = rhs, left != right { return false }
+        if case .money(_, let left) = lhs, case .money(_, let right) = rhs, left != right { return false }
         if let pair = Numbers(lhs, rhs) { return pair.compare() == .orderedSame }
         return lhs == rhs
+    }
+
+    /// `part` as a fraction of `whole`, both numbers or both money in one currency; null when the whole is zero.
+    static func ratio(_ part: Value, of whole: Value) throws(Failure) -> Value {
+        let (numerator, denominator): (Decimal, Decimal)
+        switch (part, whole) {
+        case (.money(let amount, let currency), .money(let total, let totalCurrency)):
+            guard currency == totalCurrency else { throw .currencyMismatch }
+            (numerator, denominator) = (amount, total)
+        default:
+            guard let left = Numbers.decimal(of: part), let right = Numbers.decimal(of: whole) else {
+                throw .typeMismatch
+            }
+            (numerator, denominator) = (left, right)
+        }
+        guard !denominator.isZero else { return .null }
+        let fraction = NSDecimalNumber(decimal: numerator / denominator).doubleValue
+        guard fraction.isFinite else { throw .overflow }
+        return .number(fraction)
     }
 
     static func compare(_ lhs: Value, _ rhs: Value) throws(Failure) -> ComparisonResult {
@@ -179,7 +198,7 @@ private struct Run {
             return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
         case (.duration(let left), .duration(let right)):
             return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
-        case (.price(let left, let leftCurrency), .price(let right, let rightCurrency)):
+        case (.money(let left, let leftCurrency), .money(let right, let rightCurrency)):
             guard leftCurrency == rightCurrency else { throw .currencyMismatch }
             return left == right ? .orderedSame : left < right ? .orderedAscending : .orderedDescending
         default: throw .typeMismatch
@@ -192,17 +211,17 @@ private struct Run {
         _ rhs: Value
     ) throws(Failure) -> Value {
         switch (lhs, rhs) {
-        case (.price(let left, let leftCurrency), .price(let right, let rightCurrency)):
+        case (.money(let left, let leftCurrency), .money(let right, let rightCurrency)):
             guard leftCurrency == rightCurrency else { throw .currencyMismatch }
             switch operation {
-            case .add: return .price(amount: left + right, currencyCode: leftCurrency)
-            case .subtract: return .price(amount: left - right, currencyCode: leftCurrency)
+            case .add: return .money(amount: try Numbers.checked(left + right), currencyCode: leftCurrency)
+            case .subtract: return .money(amount: try Numbers.checked(left - right), currencyCode: leftCurrency)
             default: throw .typeMismatch
             }
-        case (.price(let amount, let currency), .integer(let factor)),
-            (.integer(let factor), .price(let amount, let currency)):
+        case (.money(let amount, let currency), .integer(let factor)),
+            (.integer(let factor), .money(let amount, let currency)):
             guard operation == .multiply else { throw .typeMismatch }
-            return .price(amount: amount * Decimal(factor), currencyCode: currency)
+            return .money(amount: try Numbers.checked(amount * Decimal(factor)), currencyCode: currency)
         case (.date(let date), .duration(let duration)):
             switch operation {
             case .add: return .date(date.addingTimeInterval(duration.seconds))
@@ -328,7 +347,7 @@ extension Run {
             return .bool(haystack.range(of: query, options: options) != nil)
         case .startsWith:
             return .bool(try text(arguments[0]).hasPrefix(try text(arguments[1])))
-        case .price:
+        case .money:
             let amount: Decimal = switch try value(of: arguments[0]) {
             case .integer(let value): Decimal(value)
             case .decimal(let value): value
@@ -336,16 +355,9 @@ extension Run {
             }
             let currency = try text(arguments[1])
             guard currency.utf8.count == 3, currency.utf8.allSatisfy(ASCII.isUppercase) else { throw .invalidArgument }
-            return .price(amount: amount, currencyCode: currency)
-        case .discount:
-            guard case .price(let amount, let currency) = try value(of: arguments[0]),
-                  case .price(let original, let originalCurrency) = try value(of: arguments[1]) else {
-                throw .typeMismatch
-            }
-            guard currency == originalCurrency else { throw .currencyMismatch }
-            guard original > 0, amount < original, amount >= 0 else { return .null }
-            let fraction = (original - amount) / original
-            return .number(NSDecimalNumber(decimal: fraction).doubleValue)
+            return .money(amount: amount, currencyCode: currency)
+        case .ratio:
+            return try Self.ratio(try value(of: arguments[0]), of: try value(of: arguments[1]))
         case .date:
             let text = try text(arguments[0])
             guard let date = DateText.date(from: text) else { throw .invalidArgument }

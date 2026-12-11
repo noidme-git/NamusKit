@@ -13,6 +13,8 @@ enum TestVocabulary {
         var registry = Registry()
         for schema in components { registry.add(schema) }
         for capability in capabilities { registry.add(capability) }
+        registry.add(deliveryStatus)
+        registry.add(availability)
         for provider in providers { registry.add(provider) }
         registry.add(NativeScreen("camera", parameters: [Parameter("purpose", .string)]))
         extra(&registry)
@@ -48,7 +50,7 @@ enum TestVocabulary {
             properties: [.constant("systemImage", .string, isRequired: true), .value("name", .text)],
             accessibleName: .required(property: "name")
         ),
-        ComponentSchema("Badge", properties: [.value("count", .integer), .value("discount", .optional(.number))]),
+        ComponentSchema("Badge", properties: [.value("count", .integer), .value("fraction", .optional(.number))]),
         ComponentSchema("HStack", properties: stack, acceptsChildren: true),
         ComponentSchema("VStack", properties: stack, acceptsChildren: true),
         ComponentSchema("LazyVStack", properties: stack, acceptsChildren: true),
@@ -72,11 +74,11 @@ enum TestVocabulary {
         ),
         ComponentSchema(
             "PriceText",
-            properties: [.value("price", .price, isRequired: true), .constant("emphasis", .string)]
+            properties: [.value("price", .money, isRequired: true), .constant("emphasis", .string)]
         ),
         ComponentSchema(
             "OriginalPriceText",
-            properties: [.value("price", .price, isRequired: true), .value("caption", .text)]
+            properties: [.value("price", .money, isRequired: true), .value("caption", .text)]
         ),
         ComponentSchema(
             "Banner",
@@ -87,7 +89,7 @@ enum TestVocabulary {
         ),
         ComponentSchema("ProductImage", properties: [.value("image", .image, isRequired: true)]),
         ComponentSchema("RatingSymbol", properties: [.constant("fill", .number)]),
-        ComponentSchema("StockStatusText", properties: [.value("status", .stockStatus, isRequired: true)]),
+        ComponentSchema("AvailabilityText", properties: [.value("status", .named("Availability"), isRequired: true)]),
         ComponentSchema(
             "Stepper",
             properties: [
@@ -107,7 +109,7 @@ enum TestVocabulary {
             "TimestampText",
             properties: [.value("date", .date, isRequired: true), .constant("style", .string)]
         ),
-        ComponentSchema("DeliveryMark", properties: [.value("status", .deliveryStatus, isRequired: true)]),
+        ComponentSchema("DeliveryMark", properties: [.value("status", .named("DeliveryStatus"), isRequired: true)]),
         ComponentSchema(
             "TextField",
             properties: [
@@ -152,7 +154,21 @@ enum TestVocabulary {
         ) { _ in .bool(true) }
     ]
 
+    // MARK: Types
+
+    /// Whether a product can be had: a shop's own enumeration, registered with the component that shows it.
+    static let availability = EnumerationType(
+        "Availability",
+        cases: ["inStock", "limited", "outOfStock", "unavailableHere"]
+    )
+
     // MARK: Providers
+
+    /// Where a message is on its way: a messaging kit's own enumeration, registered like any other.
+    static let deliveryStatus = EnumerationType(
+        "DeliveryStatus",
+        cases: ["pending", "sent", "delivered", "read", "failed"]
+    )
 
     static let conversationRow = RecordType("ConversationRow", fields: [
         RecordType.Field("id", .id),
@@ -161,7 +177,7 @@ enum TestVocabulary {
         RecordType.Field("isGroup", .bool),
         RecordType.Field("lastText", .optional(.string), isSensitive: true),
         RecordType.Field("lastDate", .optional(.date)),
-        RecordType.Field("lastStatus", .optional(.deliveryStatus)),
+        RecordType.Field("lastStatus", .optional(.named("DeliveryStatus"))),
         RecordType.Field("unreadCount", .integer),
         RecordType.Field("isMuted", .bool),
         RecordType.Field("isPinned", .bool)
@@ -172,7 +188,7 @@ enum TestVocabulary {
         RecordType.Field("text", .string, isSensitive: true),
         RecordType.Field("isOutgoing", .bool),
         RecordType.Field("sentDate", .date),
-        RecordType.Field("status", .optional(.deliveryStatus)),
+        RecordType.Field("status", .optional(.named("DeliveryStatus"))),
         RecordType.Field("isEdited", .bool)
     ])
 

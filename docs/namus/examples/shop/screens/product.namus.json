@@ -118,7 +118,7 @@
                     "type": "Badge",
                     "if": { "=": "data.product.value.originalPrice != null" },
                     "props": {
-                      "discount": { "=": "discount(data.product.value.price, data.product.value.originalPrice)" }
+                      "fraction": { "=": "1 - (ratio(data.product.value.price, data.product.value.originalPrice) ?? 1)" }
                     }
                   }
                 ]
@@ -145,7 +145,7 @@
                   }
                 ]
               },
-              { "type": "StockStatusText", "props": { "status": { "=": "data.product.value.stock" } } },
+              { "type": "AvailabilityText", "props": { "status": { "=": "data.product.value.stock.status" } } },
               {
                 "type": "Stepper",
                 "props": {

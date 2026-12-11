@@ -159,13 +159,16 @@ struct Linker {
 
     // MARK: Contexts
 
-    /// What every formula may read: app state, settings and the environment.
+    /// What every formula may read: app state, settings and the environment. The remote settings are its remote
+    /// paths.
     var appContext: FormulaContext {
-        FormulaContext(roots: [
+        var context = FormulaContext(roots: [
             "app": TypedValue(.record("#app")),
             "settings": TypedValue(.record("#settings")),
             "env": TypedValue(.record("#env"))
         ])
+        context.remotePaths = Set(remoteSettings.map { "settings.\($0)" })
+        return context
     }
 
     /// What a screen's formulas may read.

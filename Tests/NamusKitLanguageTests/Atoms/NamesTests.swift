@@ -62,8 +62,9 @@ import Testing
     @Test func aTypeIsReadFromItsName() {
         #expect(ValueType(parsing: "list<Product>?") == .optional(.list(.named("Product"))))
         #expect(ValueType(parsing: "decimal") == .decimal)
-        #expect(ValueType(parsing: "deliveryStatus")?.description == "deliveryStatus")
-        for text in ["", "list<list<id>>", "Product??", "product", "list<>", "map<string>"] {
+        #expect(ValueType(parsing: "money")?.description == "money")
+        // Product words are a kit's own enumerations and records, never built-in types.
+        for text in ["", "list<list<id>>", "Product??", "product", "list<>", "map<string>", "price", "deliveryStatus"] {
             #expect(ValueType(parsing: text) == nil, "\(text)")
         }
     }

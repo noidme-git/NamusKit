@@ -54,22 +54,24 @@ enum Numbers {
             guard !overflow else { throw .overflow }
             return .integer(result)
         case .decimals(let left, let right):
+            let result: Decimal
             switch operation {
-            case .add: return .decimal(left + right)
-            case .subtract: return .decimal(left - right)
-            case .multiply: return .decimal(left * right)
+            case .add: result = left + right
+            case .subtract: result = left - right
+            case .multiply: result = left * right
             case .divide:
                 guard right != 0 else { throw .divisionByZero }
-                return .decimal(left / right)
+                result = left / right
             case .remainder:
                 guard right != 0 else { throw .divisionByZero }
                 var quotient = left / right
                 var truncated = Decimal()
                 NSDecimalRound(&truncated, &quotient, 0, .down)
                 if quotient < 0 { NSDecimalRound(&truncated, &quotient, 0, .up) }
-                return .decimal(left - truncated * right)
+                result = left - truncated * right
             default: throw .typeMismatch
             }
+            return .decimal(try Self.checked(result))
         case .numbers(let left, let right):
             let result: Double
             switch operation {
@@ -86,6 +88,25 @@ enum Numbers {
             }
             guard result.isFinite else { throw .overflow }
             return .number(result)
+        }
+    }
+}
+
+extension Numbers {
+    /// `decimal`, or an overflow: Foundation's decimal arithmetic gives NaN where it runs out of digits, and NaN
+    /// is never shown or compared.
+    static func checked(_ decimal: Decimal) throws(LanguageError.FormulaFailure) -> Decimal {
+        guard !decimal.isNaN else { throw .overflow }
+        return decimal
+    }
+
+    /// An integer or a decimal as a decimal, or a finite double as one; nil for any other value.
+    static func decimal(of value: Value) -> Decimal? {
+        switch value {
+        case .integer(let integer): Decimal(integer)
+        case .decimal(let decimal): decimal
+        case .number(let number) where number.isFinite: Decimal(number)
+        default: nil
         }
     }
 }

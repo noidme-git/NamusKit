@@ -2,8 +2,8 @@ import Foundation
 
 /// A value at run time: what a formula reads from state, parameters, content and settings, and what it computes.
 ///
-/// Values are plain data. A ``ValueType`` says how one is read: an `id`, an enumeration's case and a delivery status
-/// are strings; a record, an image, a stock status, a rating summary and a presence are records of their fields.
+/// Values are plain data. A ``ValueType`` says how one is read: an `id` and an enumeration's case are strings; a
+/// record and an image are records of their fields.
 public indirect enum Value: Hashable, Sendable {
     /// No value.
     case null
@@ -22,7 +22,7 @@ public indirect enum Value: Hashable, Sendable {
     /// A length of time.
     case duration(Duration)
     /// An amount of money and its ISO 4217 currency code.
-    case price(amount: Decimal, currencyCode: String)
+    case money(amount: Decimal, currencyCode: String)
     /// A list.
     case list([Value])
     /// A record's fields by name.
