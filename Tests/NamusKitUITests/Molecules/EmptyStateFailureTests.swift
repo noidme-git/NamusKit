@@ -8,45 +8,63 @@ import Testing
 struct EmptyStateFailureTests {
     static let english = Locale(identifier: "en_IN")
 
-    @Test("A retry that works shows a spinner while it runs, writes its tap and run, and announces nothing")
+    @Test("A tap starts the retry at once and writes it; a tap while it runs does nothing and writes nothing")
+    func tap() {
+        let log = MoleculeLog()
+        let events = EmptyStateEvents(log: log.log)
+        #expect(EmptyStateLook.tap(isRetrying: false, events: events))
+        #expect(!EmptyStateLook.tap(isRetrying: true, events: events), "a second quick tap starts no second retry")
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "retryTapped"),
+            LogCoverageTests.Written(.debug, "retrying isOn=true")
+        ])
+    }
+
+    @Test("A retry that works runs once, writes its end, and announces nothing")
     func retryWorks() async {
         let log = MoleculeLog()
         let heard = HeardAnnouncements()
-        var shown: [Bool] = []
         var runs = 0
-        await EmptyStateLook.retry(
+        await EmptyStateLook.run(
             EmptyStateRetry { runs += 1 },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            setRetrying: { shown.append($0) },
             announce: heard.announce
         )
         #expect(runs == 1)
-        #expect(shown == [true, false])
         #expect(heard.words.isEmpty)
-        #expect(log.written == [
-            LogCoverageTests.Written(.info, "retryTapped"),
-            LogCoverageTests.Written(.debug, "retrying isOn=true"),
-            LogCoverageTests.Written(.debug, "retrying isOn=false")
-        ])
+        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
     }
 
     @Test("A retry that fails again is announced as Still couldn't load, and its error written at warning")
     func retryFails() async {
         let log = MoleculeLog()
         let heard = HeardAnnouncements()
-        var shown: [Bool] = []
-        await EmptyStateLook.retry(
+        await EmptyStateLook.run(
             EmptyStateRetry { throw FakeLoadFailure.offline },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            setRetrying: { shown.append($0) },
             announce: heard.announce
         )
-        #expect(shown == [true, false])
         #expect(heard.words == ["Still couldn't load"])
-        #expect(log.written.contains(LogCoverageTests.Written(.warning, "retryFailed error=FakeLoadFailure.offline")))
-        #expect(log.written.last == LogCoverageTests.Written(.debug, "retrying isOn=false"))
+        #expect(log.written == [
+            LogCoverageTests.Written(.warning, "retryFailed error=FakeLoadFailure.offline"),
+            LogCoverageTests.Written(.debug, "retrying isOn=false")
+        ])
+    }
+
+    @Test("A retry cancelled because the button went away is neither announced nor written as a failure")
+    func retryCancelled() async {
+        let log = MoleculeLog()
+        let heard = HeardAnnouncements()
+        await EmptyStateLook.run(
+            EmptyStateRetry { throw CancellationError() },
+            events: EmptyStateEvents(log: log.log),
+            locale: Self.english,
+            announce: heard.announce
+        )
+        #expect(heard.words.isEmpty)
+        #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])
     }
 
     @Test("A failure is an empty state with actions, which its log calls a failure")

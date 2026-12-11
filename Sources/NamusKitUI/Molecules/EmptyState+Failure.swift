@@ -95,6 +95,9 @@ struct EmptyStateRetry {
 }
 
 /// An empty state's "Try Again" button: a spinner while the retry runs, and an announcement if it fails again.
+///
+/// A tap starts the retry at once, so a second tap finds it running and does nothing; the retry runs in the button's
+/// own task, which SwiftUI cancels if the button goes away.
 struct EmptyStateRetryButton: View {
     let retry: EmptyStateRetry
 
@@ -105,13 +108,8 @@ struct EmptyStateRetryButton: View {
 
     var body: some View {
         Button {
-            Task {
-                await EmptyStateLook.retry(
-                    retry,
-                    events: EmptyStateEvents(log: log),
-                    locale: locale,
-                    setRetrying: { isRetrying = $0 }
-                )
+            if EmptyStateLook.tap(isRetrying: isRetrying, events: EmptyStateEvents(log: log)) {
+                isRetrying = true
             }
         } label: {
             ZStack {
@@ -126,6 +124,11 @@ struct EmptyStateRetryButton: View {
         .controlSize(theme.components.emptyState.retryControlSize ?? .regular)
         .disabled(isRetrying)
         .viewAccessibility(EmptyStateLook.retryAccessibility(isRetrying: isRetrying))
+        .task(id: isRetrying) {
+            guard isRetrying else { return }
+            await EmptyStateLook.run(retry, events: EmptyStateEvents(log: log), locale: locale)
+            isRetrying = false
+        }
     }
 }
 
@@ -136,35 +139,41 @@ enum EmptyStateLook {
         tokens.failureSymbol ?? "exclamationmark.triangle"
     }
 
-    /// Runs `retry`, writing to `events` the tap, when it starts and ends, and a failure, which VoiceOver announces in
-    /// `locale`; `setRetrying` shows the spinner while it runs.
+    /// What a tap on "Try Again" does: where a retry is already running, nothing; else writes the tap, and that the
+    /// retry starts, to `events`, and says it starts, so the button turns to its spinner before any work runs.
+    static func tap(isRetrying: Bool, events: EmptyStateEvents) -> Bool {
+        guard !isRetrying else { return false }
+        events.retryTapped()
+        events.retrying(true)
+        return true
+    }
+
+    /// Runs `retry`, then writes to `events` that it ended. A failure is written, and VoiceOver announces it in
+    /// `locale`; a retry cancelled because the button went away is neither.
     @MainActor
-    static func retry(
+    static func run(
         _ retry: EmptyStateRetry,
         events: EmptyStateEvents,
         locale: Locale,
-        setRetrying: (Bool) -> Void,
         announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
     ) async {
-        events.retryTapped()
-        setRetrying(true)
-        events.retrying(true)
         do {
             try await retry.run()
+        } catch is CancellationError {
+            // The button went away; there's no one to tell.
         } catch {
             events.retryFailed(error)
             var words = stillFailedWords
             words.locale = locale
             announce(String(localized: words))
         }
-        setRetrying(false)
         events.retrying(false)
     }
 
     /// What VoiceOver hears of the retry button: its title, as the system reads a button, with "In progress" as its
     /// value while the retry runs.
     static func retryAccessibility(isRetrying: Bool) -> ViewAccessibility {
-        ViewAccessibility(value: isRetrying ? .kit(RingProgressLook.inProgress) : nil)
+        ViewAccessibility(value: isRetrying ? InProgressAnnouncement.value : nil)
     }
 
     /// "Try Again".
@@ -193,5 +202,13 @@ enum EmptyStateLook {
             description: Text(verbatim: "Check your connection.")
         ) {}
             .frame(width: 240, height: 240)
+        // Tap Try Again: this retry takes an hour, so the button shows its spinner.
+        EmptyState(
+            failure: String("Couldn't load your orders"),
+            description: Text(verbatim: "Check your connection.")
+        ) {
+            try await Task.sleep(for: .seconds(3_600))
+        }
+        .frame(width: 240, height: 240)
     }
 }
