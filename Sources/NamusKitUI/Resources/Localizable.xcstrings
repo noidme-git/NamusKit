@@ -550,7 +550,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld times"
+                  "value" : "%lld time"
                 }
               },
               "other" : {
