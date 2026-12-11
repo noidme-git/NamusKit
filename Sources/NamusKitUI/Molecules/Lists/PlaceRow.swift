@@ -6,11 +6,21 @@ import SwiftUI
 ///
 /// ```swift
 /// ForEach(Array(stores.enumerated()), id: \.element.id) { index, store in
-///     PlaceRow(store, index: index, isChosen: store.id == pickup?.id) {
+///     PlaceRow(
+///         Text(store.name),
+///         address: Text(store.address),
+///         distance: store.distance,
+///         systemImage: "bag.fill",
+///         index: index,
+///         isChosen: store.id == pickup?.id
+///     ) {
 ///         pickup = store
 ///     }
 /// }
 /// ```
+///
+/// It takes a place's parts, not a whole ``PlaceSummary``: an organism that lists places from summaries hands each
+/// row the parts it shows.
 ///
 /// The place's symbol, or the kit's pin, is filled in the tokens' tone and shape, and grows with the text; the name is
 /// in the body role, and under it the distance, in whole units of the person's locale and never closer than its floor,
@@ -34,7 +44,7 @@ import SwiftUI
 ///   text roles, and an ``Icon`` checkmark once chosen, from ``PlaceRowTokens``.
 /// - Used by: an app's place and pickup-point pickers, and its search results.
 public struct PlaceRow: View {
-    private let place: PlaceSummary
+    private let place: PlaceRowContent.Place
     private let index: Int
     private let isCurrentLocation: Bool
     private let isChosen: Bool
@@ -43,20 +53,26 @@ public struct PlaceRow: View {
     /// Creates a place row.
     ///
     /// - Parameters:
-    ///   - place: The place the row shows.
+    ///   - name: What the place is called.
+    ///   - address: Its address, as the app writes it; none by default.
+    ///   - distance: How far it is from the person, which the row rounds down; none by default.
+    ///   - systemImage: An SF Symbol for its kind, such as a shop or a station; the kit's pin by default.
     ///   - index: Where the row sits in its list, from 0: what the log writes, in place of the place.
     ///   - isCurrentLocation: Whether the row is the person's own location, which shows a location arrow; false by
     ///     default.
     ///   - isChosen: Whether the place is the one chosen; false by default.
     ///   - onChoose: What a tap does: choose the place.
     public init(
-        _ place: PlaceSummary,
+        _ name: Text,
+        address: Text? = nil,
+        distance: Measurement<UnitLength>? = nil,
+        systemImage: String? = nil,
         index: Int,
         isCurrentLocation: Bool = false,
         isChosen: Bool = false,
         onChoose: @escaping () -> Void
     ) {
-        self.place = place
+        self.place = PlaceRowContent.Place(name: name, address: address, distance: distance, systemImage: systemImage)
         self.index = index
         self.isCurrentLocation = isCurrentLocation
         self.isChosen = isChosen
@@ -80,7 +96,15 @@ public struct PlaceRow: View {
 
 /// The row's symbol, name, distance and address, and its checkmark once chosen.
 private struct PlaceRowContent: View {
-    let place: PlaceSummary
+    /// The parts of a place the row shows.
+    struct Place {
+        let name: Text
+        let address: Text?
+        let distance: Measurement<UnitLength>?
+        let systemImage: String?
+    }
+
+    let place: Place
     let isCurrentLocation: Bool
     let isChosen: Bool
 
@@ -93,7 +117,7 @@ private struct PlaceRowContent: View {
         HStack(spacing: spacing) {
             layout {
                 Icon(
-                    systemImage: PlaceRowLook.symbol(of: place, isCurrentLocation: isCurrentLocation),
+                    systemImage: PlaceRowLook.symbol(place.systemImage, isCurrentLocation: isCurrentLocation),
                     textStyle: .body
                 )
                 .filled(in: tokens.resolvedIconShape, fill: tokens.resolvedIconTone)
@@ -146,9 +170,10 @@ enum PlaceRowLook {
     /// The symbol a chosen place shows at the trailing edge.
     static let chosenSymbol = "checkmark"
 
-    /// The symbol the row fills: the location arrow for the person's own location, else the place's own or the pin.
-    static func symbol(of place: PlaceSummary, isCurrentLocation: Bool) -> String {
-        isCurrentLocation ? currentLocationSymbol : place.systemImage ?? pinSymbol
+    /// The symbol the row fills: the location arrow for the person's own location, else the place's own,
+    /// `systemImage`, or the pin.
+    static func symbol(_ systemImage: String?, isCurrentLocation: Bool) -> String {
+        isCurrentLocation ? currentLocationSymbol : systemImage ?? pinSymbol
     }
 
     /// What VoiceOver hears of the row's button: its words, read as the button's label as a button reads its label,
@@ -187,21 +212,14 @@ struct PlaceRowEvents {
     ThemesPreview {
         VStack(spacing: 0) {
             PlaceRow(
-                PlaceSummary(
-                    id: "1",
-                    name: Text(verbatim: "Corner Café"),
-                    address: Text(verbatim: "12 Market Road"),
-                    distance: Measurement(value: 2.4, unit: .kilometers),
-                    systemImage: "cup.and.saucer.fill"
-                ),
+                Text(verbatim: "Corner Café"),
+                address: Text(verbatim: "12 Market Road"),
+                distance: Measurement(value: 2.4, unit: .kilometers),
+                systemImage: "cup.and.saucer.fill",
                 index: 0,
                 isChosen: true
             ) {}
-            PlaceRow(
-                PlaceSummary(id: "2", name: Text(verbatim: "Current location")),
-                index: 1,
-                isCurrentLocation: true
-            ) {}
+            PlaceRow(Text(verbatim: "Current location"), index: 1, isCurrentLocation: true) {}
         }
         .frame(width: 340)
     }

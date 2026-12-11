@@ -36,12 +36,12 @@ extension AccessibilityCoverageTests {
         switch sample {
         case .placeRow:
             .control(
-                name: PlaceRowLook.accessibility(name: ShareSampleView.place.name, isChosen: true),
+                name: PlaceRowLook.accessibility(name: ShareSampleView.placeName, isChosen: true),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .placeRowCurrentLocation:
             .control(
-                name: PlaceRowLook.accessibility(name: ShareSampleView.here.name, isChosen: false),
+                name: PlaceRowLook.accessibility(name: ShareSampleView.hereName, isChosen: false),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .sharedContactCard:
