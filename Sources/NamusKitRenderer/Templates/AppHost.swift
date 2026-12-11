@@ -102,7 +102,11 @@ private struct RuntimeView: View {
         Group {
             switch runtime.app.manifest.navigation {
             case .stack:
-                StackView(runtime: runtime, stack: NavigationModel.stackID)
+                StackView(
+                    runtime: runtime,
+                    stack: NavigationModel.stackID,
+                    root: runtime.navigation.roots[NavigationModel.stackID]
+                )
             case .tabs(let tabs):
                 TabsView(runtime: runtime, tabs: tabs)
             }
@@ -170,14 +174,16 @@ private struct EnvironmentSnapshot: Equatable {
 }
 
 /// One navigation stack: a tab's, the app's, or a presentation's.
+///
+/// It's given its root rather than looking it up, so a presentation's stack still drawn while it's dismissed, after
+/// navigation let it go, draws the root it had instead of reading past the end of the presentations.
 private struct StackView: View {
     let runtime: AppRuntime
     let stack: Identifier
+    let root: ScreenInstance?
     var presentation: Int?
 
     var body: some View {
-        let navigation = runtime.navigation
-        let root = presentation.map { navigation.presented[$0].root } ?? navigation.roots[stack]
         NavigationStack(path: path) {
             if let root {
                 ScreenHost(instance: root, runtime: runtime)
@@ -223,7 +229,7 @@ private struct TabsView: View {
                     value: tab.id,
                     role: tab.isSearch ? .search : nil
                 ) {
-                    StackView(runtime: runtime, stack: tab.id)
+                    StackView(runtime: runtime, stack: tab.id, root: runtime.navigation.roots[tab.id])
                 }
                 .badge(badge(of: tab, in: context))
             }
@@ -297,7 +303,7 @@ private struct PresentedStack: View {
     let presentation: Presentation
 
     var body: some View {
-        StackView(runtime: runtime, stack: presentation.root.screen, presentation: level)
+        StackView(runtime: runtime, stack: presentation.root.screen, root: presentation.root, presentation: level)
             .modifier(PresentationLayer(runtime: runtime, level: level + 1))
     }
 }

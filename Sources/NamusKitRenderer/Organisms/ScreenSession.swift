@@ -9,19 +9,19 @@ import Observation
 @Observable
 final class SourceCell {
     /// The source's state now.
-    var state: SourceState
+    var state: DataSourceState
     /// What the source was asked for; nil when its arguments had no value, which leaves it failed.
-    @ObservationIgnored var request: SourceRequest?
+    @ObservationIgnored var request: DataSourceRequest?
 
     @ObservationIgnored private var hasReported = false
     @ObservationIgnored private var waiters: [CheckedContinuation<Void, Never>] = []
 
-    init(_ state: SourceState) {
+    init(_ state: DataSourceState) {
         self.state = state
     }
 
     /// Takes the state the loader reported.
-    func report(_ state: SourceState) {
+    func report(_ state: DataSourceState) {
         self.state = state
         markReported()
     }
@@ -64,7 +64,12 @@ struct PendingLink: Identifiable {
 }
 
 /// What one screen instance holds while it's on a stack: its state, its data sources, the alerts it shows, and the
-/// events still running in it.
+/// action lists still running in it.
+///
+/// A session owns the tasks it starts. Its sources listen while the app shows (``startListening(_:)`` and
+/// ``stopListening()``), and ``stop()`` ends it for good when its screen leaves every stack: it stops its sources,
+/// cancels the action lists still running in it, and answers a link still waiting with no, so nothing a gone screen
+/// started can push, present or wait for a person who will never see it.
 @MainActor
 @Observable
 final class ScreenSession {
@@ -86,8 +91,15 @@ final class ScreenSession {
 
     /// The events whose lists still run, so a second tap waits for none.
     @ObservationIgnored var runningEvents: Set<String> = []
+    /// Whether the session ended: its screen left every stack.
+    @ObservationIgnored private(set) var isStopped = false
+    /// Whether its sources are listening.
+    var isListening: Bool { !listeners.isEmpty }
     /// The tasks that listen to the data sources.
     @ObservationIgnored private var listeners: [Task<Void, Never>] = []
+    /// The action lists running in the screen, by a number of their own.
+    @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored private var nextTask = 0
 
     init(instance: ScreenInstance, definition: ScreenDefinition?, store: StateStore) {
         self.instance = instance
@@ -101,8 +113,8 @@ final class ScreenSession {
     }
 
     /// Starts listening to `request`'s source through `loader`, reporting each state into its cell.
-    func listen(to request: SourceRequest, through loader: any DataSourceLoader, log: Log) {
-        guard let cell = sources[request.name] else { return }
+    func listen(to request: DataSourceRequest, through loader: any DataSourceLoader, log: Log) {
+        guard !isStopped, let cell = sources[request.name] else { return }
         cell.request = request
         let task = Task { [weak cell] in
             for await state in loader.states(of: request) {
@@ -121,6 +133,7 @@ final class ScreenSession {
     /// Marks the source `name` failed because its arguments had no value.
     func fail(_ name: Identifier, log: Log) {
         sources[name]?.state = .failed(.failed)
+        sources[name]?.markReported()
         log.warning("Source \(public: name) failed: an argument has no value")
     }
 
@@ -131,11 +144,36 @@ final class ScreenSession {
         }
     }
 
-    /// Stops listening to every source, and answers a link still waiting with no.
-    func stop() {
+    /// Runs `work` as one of the screen's own tasks, which ``stop()`` cancels; nil, running nothing, once the session
+    /// has stopped.
+    @discardableResult
+    func run(_ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !isStopped else { return nil }
+        let number = nextTask
+        nextTask += 1
+        let task = Task { [weak self] in
+            await work()
+            self?.tasks[number] = nil
+        }
+        tasks[number] = task
+        return task
+    }
+
+    /// Stops listening to every source, keeping their last states, while the app isn't shown.
+    func stopListening() {
         for listener in listeners { listener.cancel() }
         listeners.removeAll()
         for cell in sources.values { cell.markReported() }
+    }
+
+    /// Ends the session for good: stops its sources, cancels the action lists still running in it, and answers a link
+    /// still waiting with no.
+    func stop() {
+        guard !isStopped else { return }
+        isStopped = true
+        stopListening()
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
         answerPendingLink(false)
     }
 

@@ -51,8 +51,11 @@ public struct ResolvedNode: Sendable {
     }
 
     /// Runs the named action VoiceOver offers at `index` in the node's `a11y` actions: a person's action.
+    ///
+    /// - Returns: The task running its list; nil when the node offers no action at `index`, or the list was dropped.
     @MainActor
-    func performAccessibilityAction(at index: Int) {
+    @discardableResult
+    func performAccessibilityAction(at index: Int) -> Task<Void, Never>? {
         actions.accessibilityAction(index)
     }
 
@@ -72,15 +75,7 @@ struct NodeActions: Sendable {
     let perform: @MainActor @Sendable (Identifier) -> Void
     let slot: @MainActor @Sendable (Identifier) -> AnyView?
     let children: @MainActor @Sendable () -> AnyView
-    let accessibilityAction: @MainActor @Sendable (Int) -> Void
-
-    /// Actions that do and draw nothing, for a node drawn outside a screen, as in a render tree.
-    static let none = NodeActions(
-        perform: { _ in },
-        slot: { _ in nil },
-        children: { AnyView(EmptyView()) },
-        accessibilityAction: { _ in }
-    )
+    let accessibilityAction: @MainActor @Sendable (Int) -> Task<Void, Never>?
 }
 
 /// The names a `ForEach` or a fragment brings into scope for the nodes inside it.
