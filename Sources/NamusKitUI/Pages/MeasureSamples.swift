@@ -19,13 +19,13 @@ struct MeasureSampleView: View {
 
     private static let width: CGFloat = 340
     // The samples' words are shown as they are, so they never reach the kit's String Catalog.
-    private static let columns = ["Size", "Chest", "Waist"].map { Text(verbatim: $0) }
-    private static let rows = [
+    static let columns = ["Size", "Chest", "Waist"].map { Text(verbatim: $0) }
+    static let rows = [
         DataTable.Row(id: "s", header: Text(verbatim: "S"), cells: [Text(verbatim: "91 cm"), Text(verbatim: "76 cm")]),
         DataTable.Row(id: "m", header: Text(verbatim: "M"), cells: [Text(verbatim: "96 cm"), Text(verbatim: "81 cm")]),
         DataTable.Row(id: "l", header: Text(verbatim: "L"), cells: [Text(verbatim: "101 cm"), nil])
     ]
-    private static let units = [Text(verbatim: "cm"), Text(verbatim: "in")]
+    static let units = [Text(verbatim: "cm"), Text(verbatim: "in")]
 
     var body: some View {
         switch sample {

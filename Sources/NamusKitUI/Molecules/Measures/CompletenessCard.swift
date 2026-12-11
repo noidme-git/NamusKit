@@ -165,14 +165,15 @@ enum CompletenessCardLook {
         announcer.announce(String(localized: words))
     }
 
-    /// "Complete": the word under a completeness card's ring.
+    /// "Complete": the word under a completeness card's ring, keyed, since the English is a verb too.
     static var complete: LocalizedStringResource {
         LocalizedStringResource(
-            "Complete",
+            "completeness-card.complete",
+            defaultValue: "Complete",
             bundle: #bundle,
             comment: """
-                The word under a ring that shows how complete something is, such as a profile, with its percentage \
-                inside the ring: read as 60 percent complete.
+                An adjective, not a verb: the word under a ring that shows how complete something is, such as a \
+                profile, with its percentage inside the ring: read as 60 percent complete.
                 """
         )
     }

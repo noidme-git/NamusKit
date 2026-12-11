@@ -378,6 +378,35 @@
         }
       }
     },
+    "%@: %@" : {
+      "comment" : "How VoiceOver reads one cell of a table, such as a size chart: the column's title, then what the cell holds, such as Chest: 96 cm.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
     "%@×" : {
       "comment" : "A voice message's playback speed on its chip, such as 1.5×: the number, then the sign for times.",
       "localizations" : {
@@ -1129,6 +1158,83 @@
         }
       }
     },
+    "%lld rows" : {
+      "comment" : "VoiceOver's value for a table, such as a size chart, read as it reaches it: how many rows of values it has, such as 3 rows. The one form is for a single row.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld row"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld rows"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld पंक्ति"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld पंक्तियाँ"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வரிசை"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld வரிசைகள்"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వరుస"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld వరుసలు"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld times" : {
       "comment" : "VoiceOver's reading of the count in brackets after a name in a calls list: how many calls in a row the line stands for, such as 3 times. The one form is for a single call.",
       "localizations" : {
@@ -1495,6 +1601,35 @@
         }
       }
     },
+    "All done" : {
+      "comment" : "What a card that shows how complete something is, such as a profile, says once it's complete, in place of the next step to take; VoiceOver announces it too as it becomes complete.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All done"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सब पूरा हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அனைத்தும் முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్నీ పూర్తయ్యాయి"
+          }
+        }
+      }
+    },
     "All seen" : {
       "comment" : "VoiceOver's value for a ring of a person's updates or stories once they've seen every one.",
       "localizations" : {
@@ -1520,6 +1655,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "అన్నీ చూసినవి"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "comment" : "The name of the choice in an app's settings between a light look, a dark look and the system's.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appearance"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "दिखावट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தோற்றம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రూపురేఖలు"
           }
         }
       }
@@ -2013,6 +2177,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కోడ్ అంగీకరించబడలేదు"
+          }
+        }
+      }
+    },
+    "Contact, %@" : {
+      "comment" : "What VoiceOver reads of a contact someone shared in a conversation: the word for a contact card, then the contact's name, such as Contact, Asha.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact, %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "संपर्क, %@"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடர்பு, %@"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పరిచయం, %@"
           }
         }
       }
@@ -3235,6 +3428,64 @@
         }
       }
     },
+    "Mark as verified" : {
+      "comment" : "The button under a security code that people tap once they've compared it with the other person's and it matched.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark as verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित के रूप में चिह्नित करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்டதாகக் குறி"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించినట్లు గుర్తించండి"
+          }
+        }
+      }
+    },
+    "Marked as verified" : {
+      "comment" : "What VoiceOver announces once a security code two people compared is marked as verified.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked as verified"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सत्यापित के रूप में चिह्नित किया गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சரிபார்க்கப்பட்டதாகக் குறிக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ధృవీకరించినట్లు గుర్తించబడింది"
+          }
+        }
+      }
+    },
     "Missed video call" : {
       "comment" : "How a call in a calls list went: a video call to the person that nobody answered.",
       "localizations" : {
@@ -4201,6 +4452,35 @@
         }
       }
     },
+    "Reached" : {
+      "comment" : "What VoiceOver announces when a note with a bar, such as one about how much more to add to a cart for free delivery, fills up: the goal it counts towards is reached.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reached"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लक्ष्य पूरा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இலக்கு எட்டப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లక్ష్యం చేరింది"
+          }
+        }
+      }
+    },
     "React with %@" : {
       "comment" : "VoiceOver's name for a quick reaction button: React with, then the emoji's name or the reaction's words.",
       "localizations" : {
@@ -4346,6 +4626,35 @@
         }
       }
     },
+    "Record video" : {
+      "comment" : "An action on a camera's shutter button, offered by VoiceOver and Voice Control in place of holding the button: it starts recording a video, which goes on until the button is activated again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो रिकॉर्ड करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ பதிவு செய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో రికార్డ్ చేయండి"
+          }
+        }
+      }
+    },
     "Record voice message" : {
       "comment" : "The name of the microphone button beside an empty message, which records a voice message.",
       "localizations" : {
@@ -4429,6 +4738,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "రికార్డింగ్ రద్దయింది"
+          }
+        }
+      }
+    },
+    "Recording video" : {
+      "comment" : "What VoiceOver announces as a camera starts recording a video.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording video"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो रिकॉर्ड हो रहा है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ பதிவாகிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో రికార్డ్ అవుతోంది"
           }
         }
       }
@@ -4520,6 +4858,35 @@
         }
       }
     },
+    "Scan code" : {
+      "comment" : "The button under a security code that opens the camera to scan the other person's code.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "कोड स्कैन करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "குறியீட்டை ஸ்கேன் செய்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "కోడ్ స్కాన్ చేయండి"
+          }
+        }
+      }
+    },
     "Scroll to newest" : {
       "comment" : "The name of the floating button that scrolls a conversation or a feed back to its newest item.",
       "localizations" : {
@@ -4545,6 +4912,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "కొత్తదానికి వెళ్లండి"
+          }
+        }
+      }
+    },
+    "Security code" : {
+      "comment" : "What VoiceOver calls a QR code two people scan or compare in person, to check that their conversation is with each other and no one in between.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Security code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सुरक्षा कोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பாதுகாப்புக் குறியீடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "భద్రతా కోడ్"
           }
         }
       }
@@ -5013,6 +5409,35 @@
         }
       }
     },
+    "Stop recording" : {
+      "comment" : "The name of a camera's shutter button while it records a video: activating it stops the video.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop recording"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "रिकॉर्डिंग रोकें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பதிவை நிறுத்து"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "రికార్డింగ్ ఆపండి"
+          }
+        }
+      }
+    },
     "Suggestion" : {
       "comment" : "VoiceOver's value for a row under a search field: a search the app suggests.",
       "localizations" : {
@@ -5038,6 +5463,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సూచన"
+          }
+        }
+      }
+    },
+    "Take photo" : {
+      "comment" : "The name of a camera's shutter button: activating it takes a photo.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take photo"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोटो लें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படம் எடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోటో తీయండి"
           }
         }
       }
@@ -5096,6 +5550,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ఈ చిరునామా వేరే లిపిలో రాయబడింది, కాబట్టి ఇది మీకు తెలిసిన సైట్‌లా కనిపించవచ్చు."
+          }
+        }
+      }
+    },
+    "This code has changed since you verified it. Compare it again." : {
+      "comment" : "A warning over a security code people had compared and marked as verified: the code is now a different one, as it is when the other person reinstalls the app, so they should compare it again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This code has changed since you verified it. Compare it again."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आपके सत्यापित करने के बाद यह कोड बदल गया है। इसे फिर से मिलाएँ।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள் சரிபார்த்த பிறகு இந்தக் குறியீடு மாறியுள்ளது. மீண்டும் ஒப்பிடுங்கள்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు ధృవీకరించిన తర్వాత ఈ కోడ్ మారింది. మళ్లీ పోల్చండి."
           }
         }
       }
@@ -5332,6 +5815,64 @@
         }
       }
     },
+    "Units" : {
+      "comment" : "The name of the choice over a table, such as a size chart, between units such as cm and inches.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Units"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इकाइयाँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அலகுகள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "యూనిట్లు"
+          }
+        }
+      }
+    },
+    "Unlimited" : {
+      "comment" : "VoiceOver's value for a button under a card people swipe through, such as Boost, that people can use as often as they like: there's no limit on it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlimited"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "असीमित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வரம்பற்றது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అపరిమితం"
+          }
+        }
+      }
+    },
     "Verified purchase" : {
       "comment" : "A verification badge's words on a review: the reviewer bought what they reviewed.",
       "localizations" : {
@@ -5386,6 +5927,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ధృవీకరించబడిన విక్రేత"
+          }
+        }
+      }
+    },
+    "Video recording stopped" : {
+      "comment" : "What VoiceOver announces as a camera stops recording a video, whoever stopped it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video recording stopped"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वीडियो रिकॉर्डिंग रुक गई"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வீடியோ பதிவு நிறுத்தப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "వీడియో రికార్డింగ్ ఆగింది"
           }
         }
       }
@@ -5564,6 +6134,35 @@
         }
       }
     },
+    "You" : {
+      "comment" : "Under the name on a contact someone shared in a conversation, when that contact is the person reading it: it's their own contact card.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आप"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நீங்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మీరు"
+          }
+        }
+      }
+    },
     "You can choose up to %lld" : {
       "comment" : "Announced when someone tries to choose more options than a group of chips allows.",
       "localizations" : {
@@ -5641,6 +6240,180 @@
         }
       }
     },
+    "appearance.dark" : {
+      "comment" : "In an app's appearance settings: the app always has dark backgrounds and light text.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "डार्क"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "டார்க்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "డార్క్"
+          }
+        }
+      }
+    },
+    "appearance.light" : {
+      "comment" : "In an app's appearance settings: the app always has light backgrounds and dark text.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लाइट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "லைட்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లైట్"
+          }
+        }
+      }
+    },
+    "appearance.system" : {
+      "comment" : "In an app's appearance settings: the app is light or dark as the phone's own setting is.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "System"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सिस्टम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சிஸ்டம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సిస్టమ్"
+          }
+        }
+      }
+    },
+    "completeness-card.complete" : {
+      "comment" : "An adjective, not a verb: the word under a ring that shows how complete something is, such as a profile, with its percentage inside the ring: read as 60 percent complete.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complete"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पूर्ण"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நிறைவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పూర్తి"
+          }
+        }
+      }
+    },
+    "contact-card.add" : {
+      "comment" : "A verb: the button under a contact someone shared in a conversation that saves that contact to the person's own contacts.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "जोड़ें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சேர்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "జోడించండి"
+          }
+        }
+      }
+    },
+    "contact-card.message" : {
+      "comment" : "A verb: the button under a contact someone shared in a conversation that starts a conversation with that contact.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मैसेज करें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மெசேஜ் அனுப்பு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మెసేజ్ చేయండి"
+          }
+        }
+      }
+    },
     "countdown.ended" : {
       "comment" : "What VoiceOver says once, when a countdown to a deal or an auction runs out.",
       "localizations" : {
@@ -5666,6 +6439,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ముగిసింది"
+          }
+        }
+      }
+    },
+    "data-table.name" : {
+      "comment" : "A noun: what VoiceOver calls a table of rows and columns, such as a size chart, as it reaches it.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "तालिका"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அட்டவணை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పట్టిక"
           }
         }
       }
@@ -6333,6 +7135,209 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ట్యాగ్‌లు"
+          }
+        }
+      }
+    },
+    "theme-family.elevated" : {
+      "comment" : "The name of a look an app can have: cards and bars raised above the background by shadows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elevated"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "एलिवेटेड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "எலிவேட்டட்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఎలివేటెడ్"
+          }
+        }
+      }
+    },
+    "theme-family.glass" : {
+      "comment" : "The name of a look an app can have: see-through glass bars and buttons over solid content.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glass"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ग्लास"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கிளாஸ்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "గ్లాస్"
+          }
+        }
+      }
+    },
+    "theme-family.high-contrast" : {
+      "comment" : "The name of a look an app can have: strong colours, thick edges and nothing see-through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High contrast"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हाई कंट्रास्ट"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அதிக மாறுபாடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అధిక కాంట్రాస్ట్"
+          }
+        }
+      }
+    },
+    "theme-family.immersive" : {
+      "comment" : "The name of a look an app can have: photos and videos first, very round corners, lively motion.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immersive"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इमर्सिव"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இமர்சிவ்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇమర్సివ్"
+          }
+        }
+      }
+    },
+    "theme-family.outlined" : {
+      "comment" : "The name of a look an app can have: no fills behind content, thin lines round it instead.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outlined"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "आउटलाइन"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "அவுட்லைன்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అవుట్‌లైన్"
+          }
+        }
+      }
+    },
+    "theme-family.solid" : {
+      "comment" : "The name of a look an app can have: opaque surfaces everywhere, nothing see-through.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solid"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "सॉलिड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "சாலிட்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "సాలిడ్"
+          }
+        }
+      }
+    },
+    "theme-picker.theme" : {
+      "comment" : "A noun: the name of a row of samples of how an app can look, such as glass or high contrast, one of which people choose in the app's appearance settings.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Theme"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "थीम"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தீம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "థీమ్"
           }
         }
       }
