@@ -239,9 +239,7 @@ public struct ChipGroup<Accessory: View>: View {
                 )
                 if case .refused(let limit) = outcome {
                     refusals += 1
-                    var words = ChipGroupLook.limitWords(limit)
-                    words.locale = locale
-                    AccessibilityNotification.Announcement(String(localized: words)).post()
+                    ChipGroupLook.announceRefusal(limit: limit, locale: locale)
                 }
             }
         )
@@ -433,6 +431,18 @@ enum ChipGroupLook {
             bundle: #bundle,
             comment: "How many options are chosen of the most that may be, beside a group of chips: 3 of 5."
         )
+    }
+
+    /// Tells VoiceOver that an option wasn't chosen because `limit` are already: "You can choose up to 3", in
+    /// `locale`, through `announce`, which posts an accessibility announcement unless a test gives its own.
+    static func announceRefusal(
+        limit: Int,
+        locale: Locale,
+        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+    ) {
+        var words = limitWords(limit)
+        words.locale = locale
+        announce(String(localized: words))
     }
 
     /// "You can choose up to 5": what VoiceOver announces when a tap past the limit is refused.
