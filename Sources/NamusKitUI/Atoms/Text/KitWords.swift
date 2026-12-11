@@ -124,17 +124,4 @@ enum KitWords {
                 """
         )
     }
-
-    /// "3 of 5 left": how many are left of an allowance that renews at a total.
-    static func left(_ count: Int, of total: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(max(count, 0)) of \(max(total, 0)) left",
-            bundle: #bundle,
-            comment: """
-                How much of an allowance is left, such as 3 of 5 left: likes, contacts a person may view, or boosts, \
-                which renew to the second number. Shown beside a bar and read by VoiceOver. Translators may put the \
-                numbers in the order the language reads them.
-                """
-        )
-    }
 }

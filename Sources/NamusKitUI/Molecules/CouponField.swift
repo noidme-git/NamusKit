@@ -245,11 +245,10 @@ private struct CouponFieldOutcome: View {
                     systemImage: outcome.isSuccess
                         ? tokens.appliedSymbol ?? CouponFieldLook.appliedSymbol
                         : tokens.rejectedSymbol ?? CouponFieldLook.rejectedSymbol,
-                    coloring: outcome.isSuccess ? .success : .danger
+                    coloring: .tone(outcome.tone)
                 )
                 outcome.words
-                    .foregroundStyle(outcome.isSuccess ? theme.palette.success.text : theme.palette.danger.text)
-                    .textRole(.footnote)
+                    .textLook(outcome.look)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .textMarkRoom(.vertical)
