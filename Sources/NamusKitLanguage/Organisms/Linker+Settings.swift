@@ -74,7 +74,8 @@ extension Linker {
         guard let endpoint = endpoint(named: remote.endpoint) else {
             let message = "No data file has the endpoint \(remote.endpoint)."
             return report(
-                .unknownEndpoint, file: file, at: pointer, message, naming: remote.endpoint.rawValue, among: endpointNames
+                .unknownEndpoint, file: file, at: pointer, message,
+                naming: remote.endpoint.rawValue, among: endpointNames
             )
         }
         if endpoint.method != .get {
