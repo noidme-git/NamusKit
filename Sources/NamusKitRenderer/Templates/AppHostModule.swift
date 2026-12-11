@@ -130,10 +130,16 @@ public final class HostedApp {
     }
 
     /// Loads the app again, after it failed.
-    public func retry() {
-        guard case .failed = phase else { return }
+    ///
+    /// - Returns: The task loading it, to await where that matters; nil, doing nothing, unless loading failed.
+    @discardableResult
+    public func retry() -> Task<Void, Never>? {
+        guard case .failed = phase else {
+            log.debug("Didn't load the app again: it hasn't failed")
+            return nil
+        }
         log.info("Loading the app again")
-        Task { await load() }
+        return Task { await load() }
     }
 
     private func load() async {
