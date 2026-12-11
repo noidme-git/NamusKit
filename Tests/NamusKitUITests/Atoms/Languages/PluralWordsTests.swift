@@ -93,7 +93,7 @@ struct PluralWordsTests {
     )
     func newItems(reading: Reading) throws {
         let locale = try #require(BuiltStrings.languages[reading.language])
-        #expect(BuiltStrings.string(SegmentedRingLook.newWords(1), in: locale) == reading.one)
-        #expect(BuiltStrings.string(SegmentedRingLook.newWords(5), in: locale) == reading.five)
+        #expect(BuiltStrings.string(KitWords.newCount(1), in: locale) == reading.one)
+        #expect(BuiltStrings.string(KitWords.newCount(5), in: locale) == reading.five)
     }
 }

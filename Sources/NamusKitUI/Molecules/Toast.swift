@@ -221,7 +221,7 @@ enum ToastLook {
 
     /// "Dismiss": the named action that takes a toast away in place of the swipe.
     private static let dismissAction = ViewAccessibility.NamedAction(
-        .kit(ActionWords.dismiss),
+        .kit(KitWords.dismiss),
         runs: DismissAction.dismiss
     )
 
