@@ -336,11 +336,13 @@ struct ShutterButtonEvents {
 #Preview("Shutter button") {
     @Previewable @State var isRecording = false
     ThemesPreview {
-        HStack {
-            ShutterButton(isRecording: $isRecording) {} onVideoStart: {} onVideoStop: {}
-            ShutterButton(isRecording: .constant(true), recordingProgress: 0.4) {} onVideoStart: {} onVideoStop: {}
-            ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
-                .disabled(true)
+        MediaBackdrop {
+            HStack {
+                ShutterButton(isRecording: $isRecording) {} onVideoStart: {} onVideoStop: {}
+                ShutterButton(isRecording: .constant(true), recordingProgress: 0.4) {} onVideoStart: {} onVideoStop: {}
+                ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}
+                    .disabled(true)
+            }
         }
     }
 }
