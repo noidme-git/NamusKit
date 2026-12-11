@@ -85,15 +85,7 @@ struct FallbackView: View {
                 NeutralPlaceholder()
             }
         }
-        .onAppear(perform: report)
-    }
-
-    private func report() {
-        var log = context.runtime.configuration.log
-        log.category = "renderer.nodes"
-        let key = "fallback|\(context.session?.instance.id.uuidString ?? "")|\(path)"
-        guard context.runtime.throttle.allows(key) else { return }
-        log.warning("Drew a fallback for \(public: path.description): \(public: reason.kind)")
+        .onAppear { context.reportFallback(reason, at: path) }
     }
 }
 

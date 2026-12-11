@@ -160,6 +160,14 @@ final class AppRuntime {
         }
     }
 
+    /// Writes that `instance` showed or hid: at notice under "renderer.screens", by the screen's identifier, never its
+    /// arguments.
+    func noteScreen(_ instance: ScreenInstance, isShown: Bool) {
+        var log = configuration.log
+        log.category = "renderer.screens"
+        log.notice("\(public: isShown ? "Showed" : "Hid") screen \(public: instance.screen)")
+    }
+
     // MARK: Theme
 
     /// The theme `id` describes, made once: its family in its brand's colours, or the family's own colours when the

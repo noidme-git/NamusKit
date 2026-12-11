@@ -27,14 +27,8 @@ struct ScreenHost: View {
                 )
             }
         }
-        .onAppear { log("Showed") }
-        .onDisappear { log("Hid") }
-    }
-
-    private func log(_ verb: String) {
-        var log = runtime.configuration.log
-        log.category = "renderer.screens"
-        log.notice("\(public: verb) screen \(public: instance.screen)")
+        .onAppear { runtime.noteScreen(instance, isShown: true) }
+        .onDisappear { runtime.noteScreen(instance, isShown: false) }
     }
 }
 
