@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitCore
 import NamusKitLanguage
+import NamusKitUI
 import Observation
 
 /// One data source of a screen, observed on its own, so a view that reads `data.products` draws again when that
@@ -53,14 +54,13 @@ enum Notice: String, Hashable, Sendable, Identifiable {
 
 /// A link that leads out of the app, waiting for the person to confirm it.
 struct PendingLink: Identifiable {
-    /// The link.
-    let url: URL
-    /// The host the person is told it opens.
-    let host: String
+    /// Where the link goes: the address, and the host the person is told it opens, as NamusKitUI decides it for every
+    /// link a person is asked about.
+    let destination: LinkDestination
     /// Takes the person's answer.
     let answer: CheckedContinuation<Bool, Never>
 
-    var id: URL { url }
+    var id: URL { destination.url }
 }
 
 /// One action list as it runs, shared with the lists nested in it: its `then`, `catch` and `finally`, and the named

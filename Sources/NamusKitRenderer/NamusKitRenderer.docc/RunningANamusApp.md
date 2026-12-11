@@ -90,8 +90,9 @@ none, the screen says the action isn't available or didn't work. A node's event 
 tap while the first list still runs is dropped.
 
 `link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (NamusKitApp's `AppModel` is
-one), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the link's host in
-its ASCII form, so an internationalised look-alike can't pass for a trusted name.
+one), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the host the link
+really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an internationalised look-alike can't
+pass for a trusted name, and an IPv4 address written in shorthand as its dotted quad.
 
 ### Words and themes
 

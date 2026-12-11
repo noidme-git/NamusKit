@@ -174,7 +174,7 @@ private struct ScreenAlerts: ViewModifier {
                 Button(RendererStrings.open) { session.answerPendingLink(true) }
                 Button(RendererStrings.cancel, role: .cancel) { session.answerPendingLink(false) }
             } message: { link in
-                Text(RendererStrings.leavesApp(to: link.host))
+                Text(RendererStrings.leavesApp(to: link.destination.host))
             }
     }
 
