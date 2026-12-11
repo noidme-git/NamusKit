@@ -1,0 +1,75 @@
+import SwiftUI
+
+/// The samples of the molecules people fill in forms with: the phone number field, the form field and the cooldown
+/// button.
+enum FormSample: String, CaseIterable {
+    case phoneField
+    case phoneFieldInvalid
+    case formField
+    case formFieldHelp
+    case formFieldError
+    case formFieldOverLimit
+    case formFieldSecure
+    case formFieldMultiline
+    case cooldownButtonCooling
+    case cooldownButtonReady
+}
+
+/// One of the form molecules' samples, drawn with the theme above it.
+struct FormSampleView: View {
+    let sample: FormSample
+
+    /// India's calling code.
+    static let india = CallingCode(region: Locale.Region("IN"), number: 91)
+    /// How long the cooling sample waits.
+    static let wait: TimeInterval = 28
+    private static let fieldWidth: CGFloat = 340
+
+    var body: some View {
+        // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+        switch sample {
+        case .phoneField:
+            PhoneField(code: Self.india, number: .constant("98765 43210")) {}
+                .frame(width: Self.fieldWidth)
+        case .phoneFieldInvalid:
+            PhoneField(code: Self.india, number: .constant("98765"), isValid: false) {}
+                .frame(width: Self.fieldWidth)
+        case .formField:
+            FormField(Text(verbatim: "Name"), text: .constant("Asha"), limit: 50, isRequired: true)
+                .frame(width: Self.fieldWidth)
+        case .formFieldHelp:
+            FormField(
+                Text(verbatim: "Email"),
+                text: .constant(""),
+                prompt: Text(verbatim: "name@example.com"),
+                help: Text(verbatim: "We'll send a code to check it.")
+            )
+            .frame(width: Self.fieldWidth)
+        case .formFieldError:
+            FormField(
+                Text(verbatim: "Email"),
+                text: .constant("asha@"),
+                error: ValidationMessage(String("Enter an email address like name@example.com"), reason: .format)
+            )
+            .frame(width: Self.fieldWidth)
+        case .formFieldOverLimit:
+            FormField(Text(verbatim: "Nickname"), text: .constant("Ashalatha R"), limit: 8)
+                .frame(width: Self.fieldWidth)
+        case .formFieldSecure:
+            FormField(Text(verbatim: "Password"), text: .constant("correct horse"), isSecure: true)
+                .frame(width: Self.fieldWidth)
+        case .formFieldMultiline:
+            FormField(
+                Text(verbatim: "About me"),
+                text: .constant("I teach music and love long walks."),
+                limit: 500,
+                axis: .vertical
+            )
+            .frame(width: Self.fieldWidth)
+        case .cooldownButtonCooling:
+            CooldownButton(Text(verbatim: "Resend code"), availableAt: .now.addingTimeInterval(Self.wait)) {}
+        case .cooldownButtonReady:
+            CooldownButton(Text(verbatim: "Resend code"), availableAt: .distantPast) {}
+        }
+    }
+}

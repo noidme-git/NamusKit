@@ -81,9 +81,16 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
 | `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
 | `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |
+| `ui.phone-field` | ``PhoneField`` | `codeTapped` when a person taps the calling code; `focusChanged`, `invalid` and `valid` as a field's are; never the number or the code |
+| `ui.form-field` | ``FormField`` | `focusChanged` and `valid` at debug; `invalid` at warning, with its reason (`missing`, `format`, `tooShort`, `tooLong`, `mismatch`, `unavailable` or `other`); `overLimit` at warning and `withinLimit` at debug; `revealToggled` when a person shows or hides a secure field; never the label, what's typed, its length or the error's words |
+| `ui.cooldown-button` | ``CooldownButton`` | `phaseChanged` at debug, with `cooling`, `ready` or `working`; `tapped`; never its title or the time left. While it cools down, its ``CountdownText`` writes `appeared` under `ui.countdown` too, each time the button appears |
+| `ui.footnote` | ``Footnote`` | `learnMoreTapped`; `sheetShown` and `sheetDismissed` at notice |
+| `ui.gated-content` | ``GatedContent`` | `appeared`, `changed` and `disappeared` at notice, with its state and reason; `actionTapped`, with the reason; never the message or the content |
+| `ui.sponsored-mark` | ``SponsoredMark`` | `explainTapped` when a person taps its information button |
+| `ui.link-confirmation` | `confirmsOpeningLinks(_:)` | `asked` at notice, with whether the host is in another alphabet and whether the address names a user; `opened`, with whether it asked, and `cancelled` at info; `refused` at warning for a link that isn't a web link; never the address or the host |
 
 Views that only draw what they're given write nothing: ``Avatar`` and its presence dot and ring (its edit button is an
-``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, the button styles
+``IconButton``, which writes its taps), ``Badge``, ``Chip``, ``TagList``, ``ListRow``, ``FeatureRow``, the button styles
 (``CardSurfaceButtonStyle`` too), surfaces, text styles, motion and haptics, ``Icon``, ``Separator``, text roles, the
 views that format a price, a count, a time or a stock status, the marks (``RatingSymbol``,
 ``IndicatorDot``, ``SelectionMark``, ``StepMarker``, ``StepConnector``, ``SwipeStamp``) and the placeholders

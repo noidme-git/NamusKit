@@ -1,0 +1,122 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the form molecules' samples.
+    static func formReading(of sample: FormSample) -> Reading {
+        switch sample {
+        case .phoneField, .phoneFieldInvalid:
+            .control(
+                name: PhoneFieldLook.codeAccessibility(FormSampleView.india),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .formField:
+            formField("Name", isRequired: true)
+        case .formFieldHelp:
+            formField("Email")
+        case .formFieldError:
+            formField(
+                "Email",
+                error: ValidationMessage(String("Enter an email address like name@example.com"), reason: .format)
+            )
+        case .formFieldOverLimit:
+            formField("Nickname")
+        case .formFieldSecure:
+            formField("Password")
+        case .formFieldMultiline:
+            formField("About me")
+        case .cooldownButtonCooling:
+            .control(
+                name: CooldownButtonLook.accessibility(
+                    phase: .cooling,
+                    secondsLeft: Int(FormSampleView.wait),
+                    locale: Locale(identifier: "en_IN")
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .cooldownButtonReady:
+            .control(
+                name: CooldownButtonLook.accessibility(
+                    phase: .ready,
+                    secondsLeft: 0,
+                    locale: Locale(identifier: "en_IN")
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        }
+    }
+
+    /// A form field labelled `label`: its input, read by the label, "required" where it is, and the error as its hint.
+    static func formField(_ label: String, isRequired: Bool = false, error: ValidationMessage? = nil) -> Reading {
+        .element(FormFieldLook.inputAccessibility(label: Text(verbatim: label), isRequired: isRequired, error: error))
+    }
+
+    /// What VoiceOver gets from one of the common molecules' samples.
+    static func commonReading(of sample: CommonSample) -> Reading {
+        switch sample {
+        case .footnote:
+            .system("A footnote's words read themselves, as the system reads text")
+        case .footnoteLearnMore:
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
+        case .featureRow, .featureRowPlain:
+            .element(FeatureRowLook.accessibility)
+        case .gatedContentLocked:
+            .element(GatedContentLook.messageAccessibility(Text(verbatim: "Contact details show once she accepts")))
+        case .gatedContentRequested:
+            .element(GatedContentLook.messageAccessibility(Text(verbatim: "Photos show once Asha accepts")))
+        case .gatedContentUnlocked:
+            .element(GatedContentLook.accessibility)
+        case .sponsoredMark:
+            .control(
+                name: IconButton(
+                    title: Text(SponsoredMarkLook.explain),
+                    otherNames: [Text(SponsoredMarkLook.explainShort)],
+                    systemImage: SponsoredMarkLook.explainSymbol,
+                    style: .borderless,
+                    role: nil
+                ) {}.accessibility,
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .sponsoredMarkPlain:
+            .element(CaptionLabelStyle.accessibility)
+        case .bannerBar:
+            .element(Banner<EmptyView>.accessibility)
+        case .linkConfirmation:
+            .addsNothing("It only decides what a tapped link does; the words and link read as the system reads them")
+        }
+    }
+}
+
+extension LogCoverageTests {
+    /// What one of the form molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// `FormSampleView`.
+    static func formDuty(of sample: FormSample) -> Duty {
+        switch sample {
+        case .phoneField, .phoneFieldInvalid:
+            .writes(.phoneField)
+        case .formField, .formFieldHelp, .formFieldError, .formFieldOverLimit, .formFieldSecure, .formFieldMultiline:
+            .writes(.formField)
+        case .cooldownButtonCooling, .cooldownButtonReady:
+            .writes(.cooldownButton)
+        }
+    }
+
+    /// What one of the common molecules' samples writes, as ``duty(of:)`` asks; the gallery draws these samples with
+    /// `CommonSampleView`.
+    static func commonDuty(of sample: CommonSample) -> Duty {
+        switch sample {
+        case .footnote, .footnoteLearnMore:
+            .writes(.footnote)
+        case .featureRow, .featureRowPlain:
+            .silent(.featureRow)
+        case .gatedContentLocked, .gatedContentRequested, .gatedContentUnlocked:
+            .writes(.gatedContent)
+        case .sponsoredMark, .sponsoredMarkPlain:
+            .writes(.sponsoredMark)
+        case .bannerBar:
+            .writes(.banner)
+        case .linkConfirmation:
+            .writes(.linkConfirmation)
+        }
+    }
+}

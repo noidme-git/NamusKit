@@ -48,7 +48,7 @@ public struct Countdown: View {
 
     /// The countdown.
     public var body: some View {
-        TimelineView(CountdownSchedule(end: end, warning: warning)) { context in
+        TimelineView(CountdownSchedule(end: end, step: .minute, warning: warning)) { context in
             CountdownLine(now: context.date, end: end, warning: warning, endedText: endedText)
         }
     }

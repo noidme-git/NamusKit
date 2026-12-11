@@ -1,15 +1,28 @@
 import Foundation
 
-/// The kit's words that more than one of its views says: the names of shared actions ("Copy", "Delete", "Dismiss",
-/// "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the views that
-/// share a word share its one entry in the kit's catalogue, its one comment to translators and its one set of
-/// translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
+/// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
+/// "Dismiss", "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the
+/// views that share a word share its one entry in the kit's catalogue, its one comment to translators and its one
+/// set of translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
+    /// "Cancel": the action that stops something without doing it, such as a recording thrown away or a link left
+    /// unopened.
+    static var cancel: LocalizedStringResource {
+        LocalizedStringResource(
+            "Cancel",
+            bundle: #bundle,
+            comment: """
+                VoiceOver's action on the Send button that throws away the voice message being recorded. Also the \
+                button that closes a question asked before a link opens, leaving the link unopened.
+                """
+        )
+    }
+
     /// "Copy": the action that copies what a view shows, such as what a QR code holds, or a coupon code or an ID.
     static var copy: LocalizedStringResource {
         LocalizedStringResource(

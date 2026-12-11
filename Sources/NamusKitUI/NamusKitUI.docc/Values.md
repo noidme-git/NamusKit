@@ -168,3 +168,10 @@ A ``FilterSelection`` keeps only choices that fit the facets the app shows, and 
 - ``LinkSummary``
 - ``PlaceSummary``
 - ``PermissionStatus``
+
+### Forms and held-back content
+
+- ``CallingCode``
+- ``ValidationMessage``
+- ``GateState``
+- ``GateReason``
