@@ -6,7 +6,8 @@ import NamusKitCore
 /// and counts, never a document's text or a value.
 public enum LanguageError: Error, Hashable, Sendable {
     /// Why a formula has no value at run time. Each makes the formula unavailable, which fails closed: an optional
-    /// property gets nothing, a required one shows its node's fallback, and an `if` counts as false.
+    /// property gets nothing, a required one of any type replaces its node with the node's fallback, or with the
+    /// renderer's neutral placeholder when there's none, and an `if` counts as false.
     public enum FormulaFailure: String, Error, Hashable, Sendable {
         /// A number was divided by zero, or its remainder taken.
         case divisionByZero

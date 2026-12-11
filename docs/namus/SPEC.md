@@ -180,7 +180,8 @@ values, not the choices that pick them.
 
 **At run time a formula fails closed.** Division by zero, an index out of range, two currencies in one sum, a value
 missing where one is needed or an exhausted budget makes the formula unavailable: an `if` counts as false, an optional
-property gets nothing, and a required one shows the node's `fallback`.
+property gets nothing, and a required one, of any type including text, replaces the node with its `fallback`, or with
+the renderer's neutral placeholder when it has none. An unavailable required value never draws the node.
 
 ## 5. The manifest
 
@@ -244,7 +245,7 @@ named lists or toolbar of its own: a screen passes what it needs as parameters.
 | `on` | action lists for the component's events |
 | `modifiers` | `padding` (a theme spacing), `surface` (a theme role or a formula choosing one), `frame` (`fill`/`fit` and an alignment), `disabled`, `concealed`, `skeleton`, `privacySensitive`, `legibilityScrim`, `componentTokens` |
 | `a11y` | `label`, `hint`, `value`, `hidden`, `isHeader`, `combine`, `sortPriority`, named `actions` |
-| `fallback` | what's drawn when a required property has no value |
+| `fallback` | what's drawn instead of the node when a required property has no value or its formula is unavailable at run time; with no fallback, the renderer draws its neutral placeholder |
 
 There are no sizes, colours, fonts or radii: those come from the theme and the components.
 
@@ -353,10 +354,14 @@ follows it through every formula that reads it, and through a `ForEach` element 
 decides, for every kind of node, whether a remote value gates the node: it does when the value reaches
 
 - the node's `if`, `disabled`, `concealed` or `skeleton`;
-- any of the node's properties, of any type, when the node has a `fallback`, since a required property with no
-  value, or whose formula fails, draws the fallback instead of the node;
-- one of the component's own non-text values, such as whether it's visible, a `ForEach`'s items, or a limit such as
-  a `Stepper`'s `maximum` (words only show).
+- any of the node's properties, of any type, when the node has a `fallback`;
+- a required property, of any type including text and whether or not the node has a `fallback`, through a formula
+  that can be unavailable at run time: anything but reading a value that's always there, such as an index, arithmetic,
+  a function, a conditional or a value that may be missing. An unavailable required value replaces the node with its
+  fallback or the renderer's placeholder, so a remote value there decides whether the node is there;
+- one of the component's own non-text values, such as whether it's visible, a `ForEach`'s items, or a limit such as a
+  `Stepper`'s `maximum`. Words that read a remote value as it is, such as `{"string": "cart.limit", "args": [{"=":
+  "settings.maximumQuantity"}]}`, only show.
 
 A gated node, and everything it holds (children, slots, fallback, events, accessibility actions and inserted
 fragments), may not navigate, open a link, use a capability or write state (a `state.set`, a `state.reset` or a
