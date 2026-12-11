@@ -304,6 +304,9 @@ enum ExampleProjects {
     }
 
     /// The example's words, read from its String Catalog, in every locale it translates into.
+    ///
+    /// An in-memory table holds one format a key, with no plural rules, so a key that varies (by plural, by device)
+    /// is read in its `other` form, the one every variation has.
     static func strings(_ contents: [String: Data]) throws -> InMemoryStringTable {
         let catalog = try #require(contents["Namus.xcstrings"])
         let object = try #require(try JSONSerialization.jsonObject(with: catalog) as? [String: Any])
@@ -312,11 +315,21 @@ enum ExampleProjects {
         for (key, entry) in strings {
             let localizations = (entry as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
             for (locale, localization) in localizations {
-                let unit = (localization as? [String: Any])?["stringUnit"] as? [String: Any]
-                if let value = unit?["value"] as? String { formats[locale, default: [:]][key] = value }
+                if let value = format(of: localization) { formats[locale, default: [:]][key] = value }
             }
         }
         return InMemoryStringTable(formats)
+    }
+
+    /// The format a localization (or one of its variations) holds: its string unit, or its variations' `other` form.
+    private static func format(of localization: Any) -> String? {
+        guard let members = localization as? [String: Any] else { return nil }
+        if let unit = members["stringUnit"] as? [String: Any], let value = unit["value"] as? String { return value }
+        let variations = members["variations"] as? [String: Any] ?? [:]
+        for kind in variations.keys.sorted() {
+            if let other = (variations[kind] as? [String: Any])?["other"], let value = format(of: other) { return value }
+        }
+        return nil
     }
 }
 
