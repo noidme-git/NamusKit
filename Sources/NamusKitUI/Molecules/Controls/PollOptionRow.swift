@@ -9,7 +9,9 @@ import SwiftUI
 /// words sit over a bar filled to the option's share of `total`, with its votes and its percentage beside them: the
 /// app counts and decides when to show; the kit only divides. A closed poll still shows its results, and no longer
 /// takes taps. The bars' tones and the spacing come from ``PollOptionRowTokens``. Each change of the person's choice
-/// plays the theme's selection haptic.
+/// plays the theme's selection haptic. The words start, and end, the theme's smallest spacing in from their side of
+/// the row, grown with the text, as ``TextMarkRoom`` keeps, with or without the results, so they don't move when the
+/// results show.
 ///
 /// ```swift
 /// ForEach(Array(poll.options.enumerated()), id: \.element.id) { index, option in
@@ -92,9 +94,10 @@ public struct PollOptionRow: View {
                         option.title
                             .textRole(.body)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .textMarkRoom(CapacityGaugeStyle.textMarkEdges)
                     }
                 }
-                .textMarkRoom(.vertical)
+                .textMarkRoom(.bottom)
             }
             .frame(minHeight: theme.density.minimumRowHeight)
             .contentShape(Rectangle())

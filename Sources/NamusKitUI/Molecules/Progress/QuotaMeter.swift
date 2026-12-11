@@ -11,7 +11,7 @@ import SwiftUI
 /// allowance by itself, never makes up a shortage, and shows a renewal only at the date the app gives. The bar's
 /// tones come from ``QuotaMeterTokens``. The noun starts, and the count ends, the theme's smallest spacing in from the
 /// meter's sides, grown with the text, as ``TextMarkRoom`` keeps: a Devanagari word's headline can reach past the
-/// start of its line.
+/// start of its line. The bar's gauge keeps that room itself; the meter keeps it around the words it draws on its own.
 ///
 /// ```swift
 /// QuotaMeter(.limited(remaining: 3, total: 5, renewalDate: likes.renewal), noun: Text("Super Likes"))
@@ -97,14 +97,16 @@ public struct QuotaMeter: View {
                         QuotaMeterLook.countText(quota, tone: band == .none ? tone : nil)
                             .textLook(TextLook(.footnote, usesMonospacedDigits: true))
                     }
+                    .textMarkRoom(CapacityGaugeStyle.textMarkEdges)
                 }
             }
             .viewAccessibility(QuotaMeterLook.accessibility(quota, noun: noun))
             if case .limited(_, _, let renewal?) = quota {
                 QuotaMeterRenewal(date: renewal)
+                    .textMarkRoom(.horizontal)
             }
         }
-        .textMarkRoom()
+        .textMarkRoom(.bottom)
         .logsShowing(band, as: QuotaMeterEvents.self)
     }
 }

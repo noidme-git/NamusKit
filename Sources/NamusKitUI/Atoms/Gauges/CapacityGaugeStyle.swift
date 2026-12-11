@@ -8,6 +8,11 @@ import SwiftUI
 /// label, so neither is squeezed. The bar is the kit's filled track, filled to the value
 /// in the style's tone, so it reads as the kit's sliders do. Its value is kept within the gauge's range.
 ///
+/// The words meet the gauge's top and its sides, so it keeps room there for the marks Devanagari, Tamil and Telugu
+/// draw past a line's box, as ``TextMarkRoom`` keeps: the label starts, and the value's label ends, the theme's
+/// smallest spacing in from its sides, grown with the text, and the bar sits as far in. A view that holds the gauge
+/// keeps room only where its own words meet its edges.
+///
 /// ```swift
 /// Gauge(value: claimed) {
 ///     Text("Claimed")
@@ -24,7 +29,8 @@ import SwiftUI
 ///
 /// Don't use it for progress that moves on its own, such as a download: that's a `ProgressView`.
 ///
-/// - Made of: the gauge's labels in text looks, over the kit's filled track.
+/// - Made of: the gauge's labels in text looks, over the kit's filled track, with ``TextMarkRoom`` at its top and
+///   sides.
 /// - Used by: an app's histograms, claimed deals and profile completeness.
 public struct CapacityGaugeStyle: GaugeStyle {
     private let tone: Tone
@@ -40,6 +46,10 @@ public struct CapacityGaugeStyle: GaugeStyle {
     public func makeBody(configuration: Configuration) -> some View {
         CapacityGauge(configuration: configuration, tone: tone)
     }
+
+    /// The edges the gauge's words meet, where it keeps ``TextMarkRoom``: its top and its sides. The bar is at its
+    /// bottom.
+    nonisolated static let textMarkEdges: Edge.Set = [.top, .horizontal]
 }
 
 extension GaugeStyle where Self == CapacityGaugeStyle {
@@ -79,6 +89,7 @@ private struct CapacityGauge: View {
             }
             FilledTrack(filled: 0...GaugeLook.fraction(configuration.value), tone: tone)
         }
+        .textMarkRoom(CapacityGaugeStyle.textMarkEdges)
         .gaugeAccessibility(configuration)
     }
 }
