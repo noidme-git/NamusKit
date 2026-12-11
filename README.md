@@ -33,7 +33,7 @@ Then add the kits you need to your target, for example `NamusKitUI` and `NamusKi
 ## The kits
 
 The first wave: NamusKitCore, NamusKitWire, NamusKitIdentity, NamusKitAPI, NamusKitAI and NamusKitUI.
-The full map of 33 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
+The full map of 35 kits, their layers and the rules they follow are in [docs/KITS.md](docs/KITS.md).
 
 Kits ready on `main`:
 
@@ -238,7 +238,7 @@ Kits ready on `main`:
   refuses it with the reason, and hands it to the module that owns it; a root view installs NamusKitUI's theme and the
   log and shows start-up progress and failures. The log carries module and route names, durations and reasons, never
   a link's text or a parameter's value.
-- **NamusKitLanguage** (Scaffold): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
+- **NamusKitLanguage** (Identity): a small, strict JSON format for an app's screens, with no SwiftUI of its own: an
   app manifest, screens, fragments, themes, data, settings and words in a String Catalog, checked against the
   vocabulary the kits and the app register (components, capabilities, data providers, native screens and types) and
   loaded only from the app's own bundle under a lockfile of SHA-256 digests, so nothing from the network can add a
