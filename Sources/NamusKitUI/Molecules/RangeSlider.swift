@@ -24,7 +24,8 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.range-slider", once a value settles, never while it moves: at info which thumb a
 /// person moved and how (a drag, the keyboard or VoiceOver), and at debug the quarter of the range each value settled
-/// in. Never the values, which can be an amount, an age or a distance.
+/// in, and a drag the system cancelled, as an alert or a scroll does. Never the values, which can be an amount, an
+/// age or a distance.
 ///
 /// Don't use it for a few named choices, such as sizes: that's a ``ChipGroup``. Don't use it for a count people add
 /// one at a time: that's a ``QuantityStepper``.
@@ -164,6 +165,9 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
     @TextScale(relativeTo: .body) private var textScale
     @EnvironmentLog private var log
     @State private var drag: SliderDrag?
+    /// Whether a drag is in progress: it turns false whenever a drag ends, also where the system cancelled it and
+    /// `onEnded` never runs.
+    @GestureState private var isDragging = false
 
     /// The slider.
     public var body: some View {
@@ -202,14 +206,20 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             .frame(height: side)
         }
         .haptic(.selection, trigger: values)
+        .onChange(of: isDragging) { _, isDragging in
+            // A drag the system cancelled ends without `onEnded`: it ends here, so the next one doesn't start from it.
+            guard !isDragging else { return }
+            endDrag(isCancelled: true)
+        }
     }
 
     /// The drag that went down on `thumb` and moves a thumb with the finger, by the share of `travel` it's dragged:
     /// `thumb`, or, where a range's thumbs touch, the one the drag's direction picks. Settled on a step as it goes, and
-    /// written to the log once it ends.
+    /// written to the log once it ends, or once the system cancels it.
     private func dragGesture(for thumb: RangeSliderThumb, travel: CGFloat) -> some Gesture {
         // In global space, so the drag's direction is the screen's, which the scale flips for right-to-left layouts.
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { gesture in
                 let moved = SliderScale.shareMoved(by: gesture.translation.width, along: travel, in: layoutDirection)
                 guard let current = selection.drag(drag, grabbed: thumb, movedBy: moved, in: scale) else { return }
@@ -219,12 +229,16 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                 selection.set(current.thumb, to: scale.value(atShare: current.startShare + moved), in: scale)
             }
             .onEnded { _ in
-                guard let ended = drag, ended.grabbed == thumb else { return }
-                drag = nil
-                let events = RangeSliderEvents(log: log)
-                events.adjusted(ended.thumb, source: .drag)
-                events.settled(selection.values(in: scale), isRange: selection.isRange, in: scale)
+                guard drag?.grabbed == thumb else { return }
+                endDrag(isCancelled: false)
             }
+    }
+
+    /// Ends the drag in progress, if there is one, and forgets it, so the next drag starts from where its thumb is.
+    private func endDrag(isCancelled: Bool) {
+        guard let ended = drag else { return }
+        drag = nil
+        selection.end(ended, isCancelled: isCancelled, in: scale, events: RangeSliderEvents(log: log))
     }
 
     /// Moves `thumb` a step in `direction`, asked for from `source`, and writes where it settled.
@@ -335,6 +349,11 @@ struct RangeSliderEvents {
     /// A person moved `thumb`, from `source`.
     func adjusted(_ thumb: RangeSliderThumb, source: InputSource) {
         log.info("adjusted thumb=\(name: thumb) source=\(name: source)")
+    }
+
+    /// The system cancelled a drag of `thumb`, as it does when an alert or a scroll takes the touch.
+    func cancelled(_ thumb: RangeSliderThumb) {
+        log.debug("cancelled thumb=\(name: thumb)")
     }
 
     /// The values settled at `values`: written as the quarter of `scale` each end of a range is in, or the one value

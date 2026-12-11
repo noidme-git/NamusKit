@@ -76,6 +76,17 @@ enum RangeSliderSelection {
         return SliderDrag(grabbed: grabbed, thumb: thumb, startShare: start)
     }
 
+    /// Ends `drag`, which a person let go of or, where `isCancelled`, the system took over, as it does for an alert
+    /// or a scroll: the thumb stays where the drag left it, and `events` gets which thumb moved and where it settled,
+    /// with the cancellation first. The caller then forgets the drag, so the next one starts from where the thumb is.
+    func end(_ drag: SliderDrag, isCancelled: Bool, in scale: SliderScale, events: RangeSliderEvents) {
+        if isCancelled {
+            events.cancelled(drag.thumb)
+        }
+        events.adjusted(drag.thumb, source: .drag)
+        events.settled(values(in: scale), isRange: isRange, in: scale)
+    }
+
     /// Moves `thumb` by `steps` steps of `scale`, asked for from `source`, and writes to `events` which thumb moved
     /// and where it settled.
     func step(
