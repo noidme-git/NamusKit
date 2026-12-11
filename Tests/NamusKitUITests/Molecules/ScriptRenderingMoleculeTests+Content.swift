@@ -11,7 +11,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func sectionHeader(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             SectionHeader(title, count: 12, actionTitle: Text(verbatim: sample.label)) {}
         }
     }
@@ -21,7 +21,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func expandableText(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             ExpandableText(title, collapsedLines: 2, isExpanded: .constant(true))
         }
     }
@@ -31,10 +31,10 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func factRow(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             FactRow(Fact(id: "fact", label: title, value: .shown(Text(verbatim: sample.label))))
         }
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             FactRow(Fact(id: "fact", label: title, value: .shown(Text(verbatim: sample.label))), isEmphasized: true)
         }
     }
@@ -46,7 +46,7 @@ extension ScriptRenderingMoleculeTests {
     func tagList(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         func drawn(_ title: String) throws -> ScriptDrawing.Drawn {
             let list = TagList([sample.label, title, sample.name], highlighted: [title])
-            return try ScriptDrawing.draw(list, textSize: textSize, width: Self.narrowWidth)
+            return try ScriptDrawing.draw(list, textSize: textSize, width: MoleculeScripts.narrowWidth)
         }
         // A chip takes one line at the default sizes, so a long tag wraps only at accessibility sizes.
         let tag = textSize.isAccessibilitySize ? sample.title : sample.label
@@ -62,7 +62,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func stepProgress(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             StepProgress(Self.steps(current: title, others: sample.label))
         }
     }
@@ -72,7 +72,7 @@ extension ScriptRenderingMoleculeTests {
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )
     func statusTimeline(sample: ScriptSample, textSize: DynamicTypeSize) throws {
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             StatusTimeline(Self.steps(current: title, others: sample.label), expandsDetails: false)
         }
     }
@@ -83,7 +83,7 @@ extension ScriptRenderingMoleculeTests {
     )
     func countdown(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let now = CountdownTests.now
-        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
             CountdownLine(now: now, end: now.addingTimeInterval(-60), warning: 3_600, endedText: title)
         }
     }

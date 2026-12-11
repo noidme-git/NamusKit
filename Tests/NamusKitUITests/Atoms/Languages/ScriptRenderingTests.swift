@@ -22,6 +22,9 @@ struct ScriptRenderingTests {
     nonisolated static let latinDigits = Locale(identifier: "en_IN")
     /// A narrow space for a chip's or a badge's words, in points: less than a several-word title needs on one line.
     static let labelWidth: CGFloat = 160
+    /// A narrow phone's width less its margins, in points: where the atoms' and molecules' script tests draw a view
+    /// that holds a title.
+    static let narrowWidth: CGFloat = 288
 
     @Test("The cut-short check finds text that ends in an ellipsis, and passes text drawn whole")
     func cutShortCheck() throws {

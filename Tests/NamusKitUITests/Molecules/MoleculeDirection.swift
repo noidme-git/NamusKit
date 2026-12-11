@@ -129,8 +129,8 @@ enum MoleculeDirection {
 /// How the molecule tests check a molecule holding words in Hindi, Tamil and Telugu: drawn whole, inside its frame.
 @MainActor
 enum MoleculeScripts {
-    /// A narrow phone's width less its margins, in points.
-    static let narrowWidth = ScriptRenderingMoleculeTests.narrowWidth
+    /// A narrow phone's width less its margins, in points: the atoms' fixture, ``ScriptRenderingTests/narrowWidth``.
+    static let narrowWidth = ScriptRenderingTests.narrowWidth
 
     /// Checks, as ``ScriptRenderingTests/checkTitle(_:textSize:width:make:)`` does, that `title` shows whole in the
     /// view `make` builds around it, on a narrow phone at `textSize`.
