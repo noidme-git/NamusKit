@@ -146,44 +146,6 @@ public struct FloatingButtonStyle: ButtonStyle {
     }
 }
 
-/// A button drawn as its words alone, in a tone: an action inside content, such as "See all" beside a section's title
-/// or "Read more" under a description.
-///
-/// ```swift
-/// Button("See All") { showAll() }
-///     .buttonStyle(TextButtonStyle())
-/// Button("Report a Problem") { report() }
-///     .buttonStyle(TextButtonStyle(tone: .danger))
-/// ```
-///
-/// The words are in the control-label look at the subheadline size, in the tone's text colour, which reads on every
-/// surface; a destructive role draws them in danger. Disabled, they turn to the secondary text colour, as every
-/// borderless kit button does. Pressed, they dim without settling. The button shows the theme's focus ring in its small
-/// controls' shape, takes taps over at least ``HitArea/minimumSize`` in each direction, and wraps its words rather than
-/// cutting them short.
-///
-/// VoiceOver reads the button as the system does, by its words, as a button, and Voice Control answers to them. The
-/// style only draws, and writes nothing to the log: the button's action writes what it does. Don't use it for a
-/// screen's main action, which is ``PrimaryButtonStyle``'s, or for an action that needs a shape to be found, which is
-/// ``SecondaryButtonStyle``'s.
-///
-/// - Made of: the label in the control-label text look and the tone's text colour, the theme's focus ring and press.
-/// - Used by: ``SectionHeader``, ``ExpandableText``, ``Banner``'s actions, ``CompletenessCard``'s next step,
-///   ``SharedContactCard``'s actions, and an app's actions inside content.
-public struct TextButtonStyle: ButtonStyle {
-    private let tone: Tone
-
-    /// Creates the style in `tone`: the accent by default.
-    public init(tone: Tone = .accent) {
-        self.tone = tone
-    }
-
-    /// Draws the button.
-    public func makeBody(configuration: Configuration) -> some View {
-        TextButtonChrome(configuration: configuration, tone: tone)
-    }
-}
-
 extension ButtonStyle where Self == PrimaryButtonStyle {
     /// A button filled with the accent: the main action of a screen. A destructive role fills it with danger.
     public static var primary: PrimaryButtonStyle {
@@ -213,6 +175,76 @@ extension ButtonStyle where Self == FloatingButtonStyle {
     }
 }
 
+/// A button filled with a solid colour: a tone's fill (prominent) or its surface (tinted), in the theme's button
+/// shape unless the style gives one, with the theme's edge for controls.
+struct SolidButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+    let emphasis: ButtonEmphasis
+    let tone: Tone
+    let shape: ButtonBorderShape?
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.controlSize) private var controlSize
+
+    var body: some View {
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
+        let shape = shape ?? theme.corners.button
+        let tone = ButtonColors.tone(tone, role: configuration.role)
+        let colors = ButtonColors.colors(emphasis, tone: tone, isEnabled: isEnabled, in: theme.palette)
+        configuration.label
+            .textLook(.controlLabel(metrics.textStyle))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(colors.label)
+            .padding(.vertical, metrics.padding.vertical)
+            .padding(.horizontal, metrics.horizontalPadding(in: shape))
+            .background(colors.fill ?? .clear, in: shape)
+            .controlEdge(in: shape)
+            .focusRing(isFocused: isFocused, in: shape)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
+            .pressResponse(isPressed: configuration.isPressed)
+    }
+}
+
+/// A button on a floating surface: the surface the theme gives its backdrop's role, interactive, in the theme's button
+/// shape unless the style gives one. The surface colours the label for what it draws, from the button's role and
+/// state. Pressed, it dims, and settles as a solid button does unless the surface is Liquid Glass, which answers the
+/// press itself.
+struct FloatingButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+    let backdrop: FloatingButtonStyle.Backdrop
+    let tint: Tone?
+    let shape: ButtonBorderShape?
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.controlSize) private var controlSize
+
+    var body: some View {
+        let metrics = ButtonMetrics(controlSize, sizes: theme.sizes)
+        let shape = shape ?? theme.corners.button
+        configuration.label
+            .textLook(.controlLabel(metrics.textStyle))
+            .multilineTextAlignment(.center)
+            .padding(.vertical, metrics.padding.vertical)
+            .padding(.horizontal, metrics.horizontalPadding(in: shape))
+            .surface(
+                SurfaceRequest(
+                    role: backdrop.role,
+                    tint: tint,
+                    isInteractive: true,
+                    content: SurfaceContent(role: configuration.role, isEnabled: isEnabled)
+                ),
+                in: shape
+            )
+            .focusRing(isFocused: isFocused, in: shape)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
+            .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: backdrop.role))
+    }
+}
+
 #Preview("Button styles") {
     ThemesPreview {
         VStack(alignment: .leading) {
@@ -233,13 +265,6 @@ extension ButtonStyle where Self == FloatingButtonStyle {
                 .buttonStyle(.floating(tint: .accent))
             Button(String("Done")) {}
                 .buttonStyle(.floating)
-                .disabled(true)
-        }
-        VStack(alignment: .leading) {
-            Button(String("See all")) {}
-                .buttonStyle(TextButtonStyle())
-            Button(String("See all")) {}
-                .buttonStyle(TextButtonStyle())
                 .disabled(true)
         }
     }
