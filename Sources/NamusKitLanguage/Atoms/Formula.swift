@@ -28,7 +28,7 @@ public struct Formula: Hashable, Sendable, CustomStringConvertible {
     /// Hashes the formula as written.
     public func hash(into hasher: inout Hasher) { hasher.combine(source) }
 
-    /// The paths the formula reads, such as `screen.quantity` or `data.product.value.price`, longest first; a renderer
+    /// The paths the formula reads, such as `screen.quantity` or `data.product.value.money`, longest first; a renderer
     /// redraws what shows the formula only when one of them changes. Paths read inside a list function's predicate
     /// through `it` aren't listed: the list they come from is.
     public var paths: [String] {
@@ -134,7 +134,7 @@ enum FormulaFunction: String, Hashable, Sendable, CaseIterable {
     // Strings, never for display
     case length, isBlank, search, startsWith
     // Money
-    case price, discount
+    case money, ratio
     // Dates
     case date, isBefore
 
@@ -143,7 +143,7 @@ enum FormulaFunction: String, Hashable, Sendable, CaseIterable {
         switch self {
         case .count: 1...2
         case .isEmpty, .first, .last, .abs, .round, .floor, .ceil, .length, .isBlank, .date: 1...1
-        case .contains, .take, .filter, .any, .all, .sum, .min, .max, .search, .startsWith, .price, .discount,
+        case .contains, .take, .filter, .any, .all, .sum, .min, .max, .search, .startsWith, .money, .ratio,
              .isBefore: 2...2
         case .clamp: 3...3
         }

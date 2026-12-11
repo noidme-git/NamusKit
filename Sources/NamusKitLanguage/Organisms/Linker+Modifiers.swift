@@ -91,11 +91,37 @@ extension Linker {
 
     // MARK: Remote settings
 
-    /// Whether a formula reads a setting that can change remotely.
-    func readsRemoteSetting(_ formula: Formula) -> Bool {
-        formula.paths.contains { path in
-            remoteSettings.contains { key in path == "settings.\(key)" || path.hasPrefix("settings.\(key).") }
-        }
+    // A remote value is only ever shown. The validator follows it by the paths a formula reads (see
+    // `FormulaContext.remotePaths`) and refuses it in every place that could decide what a person can reach: a
+    // guard (`if`, `disabled`, `concealed`, `skeleton`) over a feature, a `ForEach` whose rows hold one, a
+    // component's own value in a node that holds one, and, wherever it is, a state write or an argument to a
+    // parameter, so it can't be carried somewhere else and decide there.
+
+    /// Reports a remote value in a place where it could decide whether a person can reach a feature.
+    mutating func reportRemoteGate(file: String, at pointer: JSONPointer) {
+        report(
+            .remoteSettingGatesFeature,
+            file: file,
+            at: pointer,
+            """
+            A remotely changed setting can't decide whether a person can navigate, open a link or use a \
+            capability. Show it always, or decide in a new app version.
+            """
+        )
+    }
+
+    /// Reports a remote value written to state or passed to a parameter, where it would leave the places it's
+    /// followed in.
+    mutating func reportRemoteCarried(file: String, at pointer: JSONPointer) {
+        report(
+            .remoteSettingGatesFeature,
+            file: file,
+            at: pointer,
+            """
+            A remotely changed setting is only shown: it can't be written to state or passed as an argument, where \
+            it could decide later what a person can reach. Read it from settings where it's shown.
+            """
+        )
     }
 
     /// Whether an action list, or a list it runs, navigates, opens a link or uses a capability.
@@ -115,17 +141,18 @@ extension Linker {
         }
     }
 
-    /// Whether a node, or a fragment it inserts, runs an action that navigates, opens a link or uses a capability.
-    func containsFeature(_ node: Node, seen: Set<Identifier>) -> Bool {
-        if node.events.values.contains(where: { containsFeature($0, lists: [:], seen: []) })
-            || node.accessibility.actions.contains(where: { containsFeature($0.actions, lists: [:], seen: []) }) {
+    /// Whether a node, or a fragment it inserts, runs an action that navigates, opens a link or uses a capability,
+    /// following the screen's named `lists`. A fragment's own nodes run no named lists.
+    func containsFeature(_ node: Node, lists: [Identifier: [Action]], seen: Set<Identifier>) -> Bool {
+        if node.events.values.contains(where: { containsFeature($0, lists: lists, seen: []) })
+            || node.accessibility.actions.contains(where: { containsFeature($0.actions, lists: lists, seen: []) }) {
             return true
         }
         if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
            let id = Identifier(rawValue: name), !seen.contains(id), let fragment = project.fragments[id],
-           containsFeature(fragment.value.body, seen: seen.union([id])) {
+           containsFeature(fragment.value.body, lists: [:], seen: seen.union([id])) {
             return true
         }
-        return node.containedNodes.contains { containsFeature($0, seen: seen) }
+        return node.containedNodes.contains { containsFeature($0, lists: lists, seen: seen) }
     }
 }

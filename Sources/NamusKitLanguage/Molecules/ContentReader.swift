@@ -88,19 +88,10 @@ struct ContentReader {
         case .duration:
             guard case .string(let text) = json else { return nil }
             return DurationText.duration(from: text).map(Value.duration)
-        case .price:
-            return price(json)
+        case .money:
+            return money(json)
         case .image:
             return image(json)
-        case .stockStatus:
-            return stockStatus(json)
-        case .deliveryStatus:
-            guard case .string(let text) = json, ValueType.deliveryStatuses.contains(text) else { return nil }
-            return .string(text)
-        case .ratingSummary:
-            return ratingSummary(json)
-        case .presence:
-            return presence(json)
         case .text:
             // Words are never content.
             return nil
@@ -162,11 +153,11 @@ struct ContentReader {
         return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    private func price(_ json: JSONValue) -> Value? {
+    private func money(_ json: JSONValue) -> Value? {
         guard case .object(let members) = json,
               case .string(let amountText)? = members["amount"], let amount = Self.decimal(from: amountText),
               case .string(let currency)? = members["currency"], Self.isCurrencyCode(currency) else { return nil }
-        return .price(amount: amount, currencyCode: currency)
+        return .money(amount: amount, currencyCode: currency)
     }
 
     static func isCurrencyCode(_ text: String) -> Bool {
@@ -195,47 +186,21 @@ struct ContentReader {
         return imageHosts.contains(host)
     }
 
-    private func stockStatus(_ json: JSONValue) -> Value? {
-        guard case .object(let members) = json, case .string(let status)? = members["status"],
-              ValueType.stockStatuses.contains(status) else { return nil }
-        var remaining = Value.null
-        if status == "limited" {
-            guard let count = members["remaining"].flatMap({ integer($0, allowsText: false) }), count >= 0 else {
-                return nil
-            }
-            remaining = .integer(count)
-        }
-        let isAvailable = status == "inStock" || status == "limited"
-        return .record(["status": .string(status), "remaining": remaining, "isAvailable": .bool(isAvailable)])
-    }
-
-    private func ratingSummary(_ json: JSONValue) -> Value? {
-        guard case .object(let members) = json, case .number(let average)? = members["average"],
-              (0...5).contains(average),
-              let count = members["count"].flatMap({ integer($0, allowsText: false) }), count >= 0 else { return nil }
-        return .record(["average": .number(average), "count": .integer(count)])
-    }
-
-    private func presence(_ json: JSONValue) -> Value? {
-        switch json {
-        case .string(let text) where ValueType.presences.contains(text):
-            return .record(["status": .string(text), "isOnline": .bool(text == "online"), "lastSeen": .null])
-        case .object(let members):
-            guard case .string(let text)? = members["lastSeen"], let date = DateText.date(from: text) else {
-                return nil
-            }
-            return .record(["status": .string("lastSeen"), "isOnline": .bool(false), "lastSeen": .date(date)])
-        default:
-            return nil
-        }
-    }
-
     // MARK: Strings
 
-    /// Text from content: at most the limit, with no control character but a line feed, and no DEL.
+    /// Text from content: at most the limit, with no control character but a line feed, no DEL, and no bidi
+    /// embedding, override or isolate, so a name from a server can't reorder what's drawn beside it. The left-to-right
+    /// and right-to-left marks stay: right-to-left text needs them.
     private func isContentString(_ text: String) -> Bool {
         text.unicodeScalars.count <= limits.contentStringLength
-            && !text.unicodeScalars.contains { ($0.value < 0x20 && $0 != "\n") || (0x7F...0x9F).contains($0.value) }
+            && !text.unicodeScalars.contains {
+                ($0.value < 0x20 && $0 != "\n") || (0x7F...0x9F).contains($0.value) || Self.isBidiControl($0)
+            }
+    }
+
+    /// Whether `scalar` embeds, overrides or isolates a direction: U+202A to U+202E, and U+2066 to U+2069.
+    static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
+        (0x202A...0x202E).contains(scalar.value) || (0x2066...0x2069).contains(scalar.value)
     }
 
     /// An identifier from content: 1 to 128 characters, with no control character, space or bidi override.

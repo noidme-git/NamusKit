@@ -34,8 +34,8 @@ extension FormulaTypeChecker {
                 if function == .filter { return TypedValue(first.type.unwrapped, isSensitive: first.isSensitive) }
                 return TypedValue(function == .count ? .integer : .bool, isSensitive: isSensitive)
             case .sum:
-                guard let term = second, term.type.isNumeric || term.type == .price || term.type == .any else {
-                    throw mismatch("sum adds numbers or prices, one for each element.")
+                guard let term = second, term.type.isNumeric || term.type == .money || term.type == .any else {
+                    throw mismatch("sum adds numbers or amounts of money, one for each element.")
                 }
                 return TypedValue(table.concrete(term.type), isSensitive: isSensitive)
             case .contains:
@@ -75,7 +75,7 @@ extension FormulaTypeChecker {
                 shared = next
             }
             guard isOrdered(shared) else {
-                throw mismatch("\(function.rawValue) compares numbers, dates, durations or prices.")
+                throw mismatch("\(function.rawValue) compares numbers, dates, durations or amounts of money.")
             }
             return TypedValue(shared, isSensitive: isSensitive)
         case .abs, .round, .floor, .ceil:
@@ -90,15 +90,23 @@ extension FormulaTypeChecker {
             try expectText(first, function)
             try expectText(rest[0], function)
             return TypedValue(.bool, isSensitive: isSensitive)
-        case .price:
-            try expect(first, .decimal, "price's amount")
+        case .money:
+            try expect(first, .decimal, "money's amount")
             guard rest[0].type.isText || rest[0].type == .any else {
-                throw mismatch("price's currency is text, such as 'INR'.")
+                throw mismatch("money's currency is text, such as 'EUR'.")
             }
-            return TypedValue(.price, isSensitive: isSensitive)
-        case .discount:
-            try expect(first, .price, "discount")
-            try expect(rest[0], .price, "discount")
+            return TypedValue(.money, isSensitive: isSensitive)
+        case .ratio:
+            // A part of a whole: two numbers, or two amounts of money, whose currencies are checked when it runs.
+            let isMoney = first.type == .money || rest[0].type == .money
+            if isMoney {
+                try expect(first, .money, "ratio's part")
+                try expect(rest[0], .money, "ratio's whole")
+            } else {
+                guard first.type.isNumeric || first.type == .any, rest[0].type.isNumeric || rest[0].type == .any else {
+                    throw mismatch("ratio divides a number by a number, or money by money in one currency.")
+                }
+            }
             return TypedValue(.optional(.number), isSensitive: isSensitive)
         case .date:
             try expectText(first, function)

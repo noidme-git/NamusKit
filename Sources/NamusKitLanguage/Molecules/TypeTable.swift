@@ -2,7 +2,7 @@
 /// as Swift's literals do, and `any` after an error, so one mistake isn't reported again by everything that uses it.
 indirect enum CheckedType: Hashable, Sendable, CustomStringConvertible {
     case null
-    case bool, integer, number, decimal, string, id, date, duration, price, image, stockStatus, ratingSummary, presence
+    case bool, integer, number, decimal, string, id, date, duration, money, image
     case integerLiteral
     case numberLiteral
     case stringLiteral(Set<String>)
@@ -23,11 +23,8 @@ indirect enum CheckedType: Hashable, Sendable, CustomStringConvertible {
         case .id: "id"
         case .date: "date"
         case .duration: "duration"
-        case .price: "price"
+        case .money: "money"
         case .image: "image"
-        case .stockStatus: "stockStatus"
-        case .ratingSummary: "ratingSummary"
-        case .presence: "presence"
         case .integerLiteral: "an integer literal"
         case .numberLiteral: "a number literal"
         case .stringLiteral(let values): values.count == 1 ? "the string '\(values.first ?? "")'" : "a string literal"
@@ -88,8 +85,6 @@ struct TypeTable: Sendable {
 
     var records: [String: [String: Field]] = [:]
     var enumerations: [String: Set<String>] = [
-        "deliveryStatus": Set(ValueType.deliveryStatuses),
-        "#stockStatus": Set(ValueType.stockStatuses),
         "#phase": ["loading", "loaded", "empty", "failed"],
         "#errorKind": ["refused", "cancelled", "failed", "offline", "permissionDenied"],
         "#layoutDirection": ["leftToRight", "rightToLeft"],
@@ -109,12 +104,8 @@ struct TypeTable: Sendable {
         case .id: .id
         case .date: .date
         case .duration: .duration
-        case .price: .price
+        case .money: .money
         case .image: .image
-        case .stockStatus: .stockStatus
-        case .deliveryStatus: .enumeration("deliveryStatus")
-        case .ratingSummary: .ratingSummary
-        case .presence: .presence
         case .named(let name):
             if records[name] != nil {
                 .record(name)
@@ -132,27 +123,12 @@ struct TypeTable: Sendable {
     func fields(of type: CheckedType) -> [String: Field]? {
         switch type {
         case .record(let name): return records[name]
-        case .price:
+        case .money:
             return [
                 "amount": Field(type: .decimal, isSensitive: false),
                 "currency": Field(type: .string, isSensitive: false)
             ]
         case .image: return ["label": Field(type: .optional(.string), isSensitive: false)]
-        case .stockStatus:
-            return [
-                "status": Field(type: .enumeration("#stockStatus"), isSensitive: false),
-                "remaining": Field(type: .optional(.integer), isSensitive: false),
-                "isAvailable": Field(type: .bool, isSensitive: false)
-            ]
-        case .ratingSummary:
-            return [
-                "average": Field(type: .number, isSensitive: false), "count": Field(type: .integer, isSensitive: false)
-            ]
-        case .presence:
-            return [
-                "isOnline": Field(type: .bool, isSensitive: false),
-                "lastSeen": Field(type: .optional(.date), isSensitive: false)
-            ]
         default: return nil
         }
     }
@@ -216,6 +192,19 @@ struct FormulaContext: Sendable {
     var roots: [String: TypedValue]
     /// Paths proven not null where the formula is, by an enclosing `if` or a data phase's `loaded` slot.
     var facts: Set<String> = []
+    /// The paths whose values a remote payload can change: each remote setting, as `settings.<key>`, and each name
+    /// bound to a value read from one, such as a `ForEach`'s element over a list a remote setting chose.
+    var remotePaths: Set<String> = []
+
+    /// Whether `formula` reads a value a remote payload can change, anywhere in it: a formula that reads one is
+    /// remote as a whole, whatever else it reads.
+    func readsRemote(_ formula: Formula) -> Bool {
+        formula.paths.contains { path in
+            remotePaths.contains { remote in
+                path == remote || path.hasPrefix(remote + ".") || path.hasPrefix(remote + "[")
+            }
+        }
+    }
 
     func adding(_ facts: Set<String>) -> FormulaContext {
         var context = self
@@ -223,9 +212,15 @@ struct FormulaContext: Sendable {
         return context
     }
 
-    func binding(_ name: String, to value: TypedValue) -> FormulaContext {
+    /// The context with `name` bound to `value`, remote when `isRemote`; a binding hides an outer one of its name.
+    func binding(_ name: String, to value: TypedValue, isRemote: Bool = false) -> FormulaContext {
         var context = self
         context.roots[name] = value
+        if isRemote {
+            context.remotePaths.insert(name)
+        } else {
+            context.remotePaths.remove(name)
+        }
         return context
     }
 }

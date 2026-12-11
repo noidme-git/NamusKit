@@ -1,6 +1,6 @@
 /// The type of a value: of state, a parameter, a field of content, a formula's result or a component's property.
 ///
-/// Written in definitions as `integer`, `Product`, `list<Product>`, `price?` and the like. There's deliberately no
+/// Written in definitions as `integer`, `Product`, `list<Product>`, `money?` and the like. There's deliberately no
 /// type for a node, a formula, an action, a URL or a string key, so no value from the network can ever be used as one.
 public indirect enum ValueType: Hashable, Sendable, CustomStringConvertible {
     /// `true` or `false`.
@@ -20,20 +20,11 @@ public indirect enum ValueType: Hashable, Sendable, CustomStringConvertible {
     case date
     /// A length of time, written as ISO 8601's `PnD` or `PTnHnMnS`.
     case duration
-    /// An amount of money in one currency: `{"amount": "499.00", "currency": "INR"}`.
-    case price
+    /// An amount of money in one currency: `{"amount": "499.00", "currency": "EUR"}`.
+    case money
     /// An image on one of the manifest's image hosts: `{"url": "https://…", "label": "…"}`. Formulas can read its
     /// label, never its URL.
     case image
-    /// Whether something can be had: `{"status": "limited", "remaining": 3}`, the status one of `inStock`,
-    /// `limited` (with `remaining`), `outOfStock` and `unavailableHere`.
-    case stockStatus
-    /// Where a message is on its way: `"pending"`, `"sent"`, `"delivered"`, `"read"` or `"failed"`.
-    case deliveryStatus
-    /// An average rating and how many gave it: `{"average": 4.3, "count": 1204}`.
-    case ratingSummary
-    /// Whether someone is reachable: `"hidden"`, `"online"`, `"recentlyActive"` or `{"lastSeen": "<date>"}`.
-    case presence
     /// Words for a person to read: localised words, untranslated words, or a formula of type `string` shown as it
     /// is. Only components' properties have it; content and state never do.
     case text
@@ -85,8 +76,7 @@ public indirect enum ValueType: Hashable, Sendable, CustomStringConvertible {
     /// The built-in types by the names definitions write them with.
     static let builtInNames: [String: ValueType] = [
         "bool": .bool, "integer": .integer, "number": .number, "decimal": .decimal, "string": .string, "id": .id,
-        "date": .date, "duration": .duration, "price": .price, "image": .image, "stockStatus": .stockStatus,
-        "deliveryStatus": .deliveryStatus, "ratingSummary": .ratingSummary, "presence": .presence
+        "date": .date, "duration": .duration, "money": .money, "image": .image
     ]
 
     /// A type that isn't a list or optional: a built-in name or a declared one.
@@ -98,11 +88,4 @@ public indirect enum ValueType: Hashable, Sendable, CustomStringConvertible {
 
     /// The JSON Schema pattern of the written form; the parser holds it to the closed list of built-in names.
     static let pattern = "^(list<)?([a-z][A-Za-z]*|[A-Z][A-Za-z0-9]{0,47})(>)?\\??$"
-
-    /// The cases of `deliveryStatus`.
-    static let deliveryStatuses = ["pending", "sent", "delivered", "read", "failed"]
-    /// The statuses of `stockStatus`.
-    static let stockStatuses = ["inStock", "limited", "outOfStock", "unavailableHere"]
-    /// The plain cases of `presence`; the last-seen case is an object.
-    static let presences = ["hidden", "online", "recentlyActive"]
 }

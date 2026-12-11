@@ -102,13 +102,13 @@ import Testing
         (#""PT5M""#, .duration, true), (#""5 minutes""#, .duration, false),
         (#""small""#, .named("Size"), true), (#""medium""#, .named("Size"), false),
         (#""a1""#, .id, true), (#""has space""#, .id, false), ("\"\"", .id, false),
-        (#"{"amount":"10.00","currency":"INR"}"#, .price, true),
-        (#"{"amount":"10.00","currency":"inr"}"#, .price, false),
+        (#"{"amount":"10.00","currency":"EUR"}"#, .money, true),
+        (#"{"amount":"10.00","currency":"eur"}"#, .money, false),
         (#"{"url":"https://img.example.com/a.jpg"}"#, .image, true),
         (#"{"url":"http://img.example.com/a.jpg"}"#, .image, false),
         (#"{"url":"https://evil.example.com/a.jpg"}"#, .image, false),
-        (#"{"status":"limited","remaining":2}"#, .stockStatus, true), (#"{"status":"plenty"}"#, .stockStatus, false),
-        (#""delivered""#, .deliveryStatus, true), (#""seen""#, .deliveryStatus, false),
+        (#""shalom \u200F""#, .string, true), (#""name\u202Etxt.exe""#, .string, false),
+        (#""a\u2066b\u2069""#, .string, false), (#""a\u202Ab""#, .string, false),
         (#""line one\nline two""#, .string, true), (#""bell\u0007""#, .string, false),
         (#""words""#, .text, false), ("null", .optional(.integer), true), ("null", .integer, false)
     ])

@@ -3,16 +3,18 @@
   "kind": "data",
   "id": "shop",
   "types": {
-    "ProductRow": { "id": "id", "title": "string", "price": "price" },
+    "ProductRow": { "id": "id", "title": "string", "price": "money" },
+    "Rating": { "average": "number", "count": "integer" },
+    "Stock": { "status": "Availability", "remaining": "integer?", "isAvailable": "bool" },
     "Product": {
       "id": "id",
       "title": "string",
       "brand": "string?",
       "image": "image?",
-      "price": "price",
-      "originalPrice": "price?",
-      "rating": "ratingSummary?",
-      "stock": "stockStatus"
+      "price": "money",
+      "originalPrice": "money?",
+      "rating": "Rating?",
+      "stock": "Stock"
     },
     "CartSummary": { "lineCount": "integer" },
     "SignedSettings": { "values": "string", "signature": "string" }

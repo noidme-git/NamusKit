@@ -15,7 +15,7 @@ import Testing
 
     @Test(arguments: [
         "screen.quantity + 1", "a.b[0].c", "!x && (y || z)", "x ?? 'none'", "x > 1 ? 'big' : \"small\"",
-        "count(list, it.isDone)", "min(1, 2)", "-x", "price(1.50, 'INR')", "a == null", "1.25 * 4 % 3"
+        "count(list, it.isDone)", "min(1, 2)", "-x", "money(1.50, 'EUR')", "ratio(1, 4)", "a == null", "1.25 * 4 % 3"
     ])
     func theGrammarReads(source: String) {
         #expect(code(source) == nil)
@@ -86,13 +86,24 @@ import Testing
         #expect(try evaluate("screen.items[2]") == .integer(3))
     }
 
+    /// A product of decimals past the largest exponent Foundation's decimal holds, where its arithmetic gives NaN.
+    static let decimalPastItsExponent = Array(repeating: "99999999999999999.9", count: 12).joined(separator: " * ")
+
+    @Test func ratioIsAPartOfAWhole() throws {
+        #expect(try evaluate("ratio(1, 4)") == .number(0.25))
+        #expect(try evaluate("ratio(money(25.00, 'EUR'), money(100.00, 'EUR'))") == .number(0.25))
+        #expect(try evaluate("ratio(screen.quantity, 0)") == .null)
+    }
+
     @Test(arguments: [
         ("screen.quantity / 0", LanguageError.FormulaFailure.divisionByZero),
         ("screen.items[9]", .indexOutOfRange),
         ("window.size", .missingValue),
         ("screen.missing + 1", .missingValue),
-        ("price(1.00, 'INR') + price(1.00, 'USD')", .currencyMismatch),
-        ("9007199254740991 * 9007199254740991", .overflow)
+        ("money(1.00, 'EUR') + money(1.00, 'USD')", .currencyMismatch),
+        ("ratio(money(1.00, 'EUR'), money(4.00, 'USD'))", .currencyMismatch),
+        ("9007199254740991 * 9007199254740991", .overflow),
+        (Self.decimalPastItsExponent, .overflow)
     ])
     func aFailureMakesTheFormulaUnavailable(source: String, failure: LanguageError.FormulaFailure) {
         #expect(throws: LanguageError.formulaUnavailable(failure)) { try evaluate(source) }

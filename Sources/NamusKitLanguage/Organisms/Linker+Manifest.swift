@@ -216,7 +216,7 @@ extension Linker {
     /// Whether a value of `type` can be written as one path segment, query value or URL part.
     static func isScalar(_ type: ValueType) -> Bool {
         switch type.unwrapped {
-        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .deliveryStatus, .named: true
+        case .bool, .integer, .number, .decimal, .string, .id, .date, .duration, .named: true
         default: false
         }
     }

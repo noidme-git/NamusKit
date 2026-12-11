@@ -228,7 +228,7 @@ extension FormulaTypeChecker {
                 }
                 throw mismatch(
                     """
-                    '\(operation.rawValue)' compares numbers, dates, durations or prices of one type; these are \
+                    '\(operation.rawValue)' compares numbers, dates, durations or amounts of money of one type; these are \
                     \(left.type) and \(right.type).
                     """
                 )
@@ -244,11 +244,11 @@ extension FormulaTypeChecker {
                 )
             }
             switch (left.type, right.type, operation) {
-            case (.price, .price, .add), (.price, .price, .subtract):
-                return TypedValue(.price, isSensitive: isSensitive)
-            case (.price, .integer, .multiply), (.price, .integerLiteral, .multiply), (.integer, .price, .multiply),
-                 (.integerLiteral, .price, .multiply):
-                return TypedValue(.price, isSensitive: isSensitive)
+            case (.money, .money, .add), (.money, .money, .subtract):
+                return TypedValue(.money, isSensitive: isSensitive)
+            case (.money, .integer, .multiply), (.money, .integerLiteral, .multiply), (.integer, .money, .multiply),
+                 (.integerLiteral, .money, .multiply):
+                return TypedValue(.money, isSensitive: isSensitive)
             case (.date, .duration, .add), (.date, .duration, .subtract):
                 return TypedValue(.date, isSensitive: isSensitive)
             case (.duration, .duration, .add), (.duration, .duration, .subtract):
@@ -288,7 +288,7 @@ extension FormulaTypeChecker {
 
     func isOrdered(_ type: CheckedType) -> Bool {
         switch type {
-        case .integer, .number, .decimal, .integerLiteral, .numberLiteral, .date, .duration, .price, .any: true
+        case .integer, .number, .decimal, .integerLiteral, .numberLiteral, .date, .duration, .money, .any: true
         default: false
         }
     }

@@ -24,7 +24,7 @@ extension Linker {
                 at: pointer.appending("if")
             )
             scope.formulas = scope.formulas.adding(FormulaTypeChecker.facts(of: condition.syntax))
-            if readsRemoteSetting(condition) { scope.isGated = true }
+            if scope.formulas.readsRemote(condition) { scope.isGated = true }
         }
         guard let schema = vocabulary.components[node.type] else {
             return report(
@@ -36,9 +36,10 @@ extension Linker {
         }
 
         checkModifiers(node.modifiers, in: scope, at: pointer.appending("modifiers"))
+        // Disabling, concealing or drawing a node as a skeleton decides whether a person can use its events.
         var eventScope = scope
-        if case .formula(let disabled)? = node.modifiers.disabled, readsRemoteSetting(disabled) {
-            eventScope.isGated = true
+        for flag in [node.modifiers.disabled, node.modifiers.concealed, node.modifiers.skeleton] {
+            if case .formula(let formula)? = flag, scope.formulas.readsRemote(formula) { eventScope.isGated = true }
         }
         checkAccessibility(node, schema: schema, in: eventScope, at: pointer)
 
@@ -143,6 +144,12 @@ extension Linker {
             // A node with a fallback draws it when a required property has no value.
             let isRequired = property.isRequired && node.fallback == nil
             checkProperty(value, property, isRequired: isRequired, in: scope, at: propertyPointer)
+            // A component's own value, such as whether it's visible or which rows it lists, can decide whether a
+            // person reaches what it holds; words only show.
+            if case .formula(let formula) = value, property.type.unwrapped != .text, scope.formulas.readsRemote(formula),
+               containsFeature(node, lists: scope.screen?.actionLists ?? [:], seen: []) {
+                reportRemoteGate(file: file, at: propertyPointer)
+            }
         }
         let missing = schema.properties.filter { $0.isRequired && node.properties[$0.name] == nil }.map(\.name.rawValue)
         if !missing.isEmpty {

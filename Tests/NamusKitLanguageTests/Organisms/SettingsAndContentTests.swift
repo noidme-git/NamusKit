@@ -121,14 +121,14 @@ import Testing
             .manifest(adding: #""images": { "hosts": ["img.example.com"] }"#)
             .with("data/shop.namus.json", #"""
             { "namus": "0.1", "kind": "data", "id": "shop",
-              "types": { "Item": { "id": "id", "title": "string", "price": "price", "image": "image?" } } }
+              "types": { "Item": { "id": "id", "title": "string", "price": "money", "image": "image?" } } }
             """#)
             .validate()
     }
 
     @Test func contentIsRebuiltFromItsType() throws {
         let json =
-            #"[{"id":"a1","title":"Mug","price":{"amount":"499.00","currency":"INR"},"image":{"url":"https://img.example.com/a.jpg"},"secret":"x"}]"#
+            #"[{"id":"a1","title":"Mug","price":{"amount":"499.00","currency":"EUR"},"image":{"url":"https://img.example.com/a.jpg"},"secret":"x"}]"#
         let value = try ContentDecoder(app: app()).decode(Data(json.utf8), as: .list(.named("Item")))
         guard case .list(let items) = value, case .record(let fields) = items.first else {
             Issue.record("Not a list of records: \(value)")
@@ -136,12 +136,12 @@ import Testing
         }
         #expect(fields["secret"] == nil)
         #expect(fields["title"] == .string("Mug"))
-        #expect(fields["price"] == .price(amount: Decimal(string: "499.00")!, currencyCode: "INR"))
+        #expect(fields["price"] == .money(amount: Decimal(string: "499.00")!, currencyCode: "EUR"))
     }
 
     @Test func itemsThatDontFitAreDropped() throws {
         let json =
-            #"[{"id":"a1","title":"Mug","price":{"amount":"1","currency":"INR"}},{"id":"a2"},{"id":"a3","title":"Cup","price":{"amount":"2","currency":"INR"},"image":{"url":"https://elsewhere.example.com/b.jpg"}}]"#
+            #"[{"id":"a1","title":"Mug","price":{"amount":"1","currency":"EUR"}},{"id":"a2"},{"id":"a3","title":"Cup","price":{"amount":"2","currency":"EUR"},"image":{"url":"https://elsewhere.example.com/b.jpg"}}]"#
         let value = try ContentDecoder(app: app()).decode(Data(json.utf8), as: .list(.named("Item")))
         guard case .list(let items) = value else {
             Issue.record("Not a list")
