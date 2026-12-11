@@ -40,22 +40,28 @@ extension ActionRunner {
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
         }
-        if let permission = capability.permission, let refusal = await ask(for: permission, from: origin) {
-            return refuse(name, refusal)
+        if let permission = capability.permission, let ended = await ask(for: permission, by: name, from: origin) {
+            return ended
+        }
+        guard let limits = runtime?.configuration.limits, let stopwatch = runtime?.configuration.stopwatch else {
+            return .failed(.cancelled)
         }
         let isExclusive = capability.exclusivity == .exclusive
         if isExclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
-        defer { if isExclusive { runningExclusive.remove(name) } }
-        guard let limits = runtime?.configuration.limits, let stopwatch = runtime?.configuration.stopwatch else {
-            return .failed(.cancelled)
-        }
-        let deadline = limits.deadline(of: name)
+        let timeout = limits.timeout(for: name)
         let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
-            let result = try await Deadline.run(within: deadline, on: stopwatch) {
-                try await capability.perform(invocation)
+            let result = try await Deadline.run(
+                within: timeout,
+                on: stopwatch,
+                onLateEnd: Self.noteLateEnd(of: name, in: log)
+            ) { @MainActor [weak self] in
+                // The slot is held until the call really ends, in time or not, so a call that outlives its timeout
+                // still keeps a second one from running beside it.
+                defer { if isExclusive { self?.runningExclusive.remove(name) } }
+                return try await capability.perform(invocation)
             }
             let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
             guard let fitted else {
@@ -65,7 +71,7 @@ extension ActionRunner {
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
         } catch is Deadline.Passed {
-            log.error("\(public: name) failed: it didn't end within \(deadline)")
+            log.error("\(public: name) failed: it didn't end within \(timeout)")
             return .failed(failure())
         } catch is CancellationError {
             log.info("\(public: name) was cancelled")
@@ -73,6 +79,16 @@ extension ActionRunner {
         } catch {
             log.error("\(public: name) failed: \(error)")
             return .failed(failure())
+        }
+    }
+
+    /// Notes, at warning in `log`, how the capability `name` ended after its timeout; its result is dropped.
+    static func noteLateEnd(of name: QualifiedName, in log: Log) -> @Sendable (Result<Value, any Error>) -> Void {
+        { late in
+            switch late {
+            case .success: log.warning("\(public: name) succeeded after its timeout: its result was dropped")
+            case .failure(let error): log.warning("\(public: name) ended after its timeout: \(error)")
+            }
         }
     }
 

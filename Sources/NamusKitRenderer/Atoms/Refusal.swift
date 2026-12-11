@@ -1,9 +1,15 @@
 /// Why the renderer refused to run a capability: something that reaches outside the app, such as opening a link or
 /// sending a message.
 ///
-/// The checks run in the order the cases are listed, and the first that fails refuses the call. A refusal runs the
-/// action's `catch` with `error.kind` `refused`, or shows the renderer's own "This action isn't available" when the
-/// action has none. The log writes the capability's name and the refusal, never its arguments.
+/// The checks before a call run in the order the cases from `undeclared` to `busy` are listed, and the first that
+/// fails refuses it. `unavailable` isn't one step in that order: it refuses a call wherever the renderer finds it can't
+/// make it, such as a renderer's own capability whose seam the app didn't give, found before its arguments or its
+/// permission are checked, or a permission with no requester to ask.
+///
+/// A refusal runs the action's `catch` with `error.kind` `refused`, except `permissionDenied`, which reads
+/// `permissionDenied` so a definition can tell the person declined. With no `catch`, the renderer shows its own "This
+/// action isn't available", except for `permissionDenied`: the person chose it, so nothing is shown. The log writes
+/// the capability's name and the refusal, never its arguments.
 public enum Refusal: String, Error, Hashable, Sendable, CaseIterable {
     /// The app's manifest doesn't declare the capability.
     case undeclared

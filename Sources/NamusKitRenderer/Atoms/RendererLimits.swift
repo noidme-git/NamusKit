@@ -23,13 +23,21 @@ public struct RendererLimits: Hashable, Sendable {
     /// named lists it runs. The language bounds one list's length and the run depth bounds how deeply lists nest, but
     /// lists that each run many others could still multiply; the run ends, logged, when it has taken this many.
     public var actionsPerRun = 1_000
-    /// How long the renderer waits for a capability, or for a source to reload or load more, before it gives up on it
-    /// as failed: so a call that never returns can't keep its node's next tap waiting, or hold a capability that runs
-    /// one call at a time. A request to an endpoint that declares its own `timeout` waits that long instead.
-    public var actionDeadline: Duration = .seconds(60)
-    /// The deadlines of single capabilities, by name, in place of ``actionDeadline``: longer for one that waits on the
-    /// person, such as a purchase whose system sheet they're reading, shorter for one that should be quick.
-    public var capabilityDeadlines: [QualifiedName: Duration] = [:]
+    /// How long a capability may run before the renderer gives up on it as failed, so a call that never returns can't
+    /// keep its node's next tap waiting. A capability that runs one call at a time still holds its slot until the call
+    /// really ends. `api.send` to an endpoint that declares its own `timeout` waits that long instead.
+    public var capabilityTimeout: Duration = .seconds(60)
+    /// The timeouts of single capabilities, by name, in place of ``capabilityTimeout``: longer for one that waits on
+    /// the person, such as a purchase whose system sheet they're reading, shorter for one that should be quick. A name
+    /// the app's manifest doesn't declare is noted at warning when the app starts, so a misspelt one doesn't go unseen.
+    public var capabilityTimeouts: [QualifiedName: Duration] = [:]
+    /// How long a source's reload or load of more, and the fetch of the app's remote settings, may take before the
+    /// renderer gives up on it as failed. A source or settings read from an endpoint that declares its own `timeout`
+    /// waits that long instead.
+    public var loadTimeout: Duration = .seconds(60)
+    /// The shortest time between two fetches of the app's remote settings, whatever their `refresh` says, so settings
+    /// that ask to be fetched again at once can't send every device to the backend without pause.
+    public var minimumSettingsRefresh: Duration = .seconds(15 * 60)
     /// How long a source waits after what its arguments read last changed before it asks again, so typing into a search
     /// field asks once the person pauses, not once a keystroke.
     public var sourceArgumentsDelay: Duration = .milliseconds(300)
@@ -41,8 +49,9 @@ public struct RendererLimits: Hashable, Sendable {
     /// The widest field and the most digits after the point a format in the app's words may ask for, such as the
     /// `12` of `%12d`. A format asking for more is refused before anything is placed.
     public var formatWidth = 64
-    /// How long a write to app state declared `persist` waits before it's saved, so a run of writes, such as typing
-    /// into a field, is saved once. The renderer saves what's waiting at once when the app stops showing.
+    /// How long a write to app state declared `persist` waits before it's saved: the first write starts the wait, and
+    /// every write within it is saved with it, so kept state is saved at most once per this time, however fast a person
+    /// types. The renderer saves what's waiting at once when the app stops showing.
     public var keptStateDelay: Duration = .seconds(1)
     /// The most bytes app state declared `persist` may take when saved. A save past it is refused and logged, and what
     /// was kept before stays.
@@ -57,9 +66,15 @@ public struct RendererLimits: Hashable, Sendable {
     /// The standard limits; change single bounds on a copy.
     public init() {}
 
-    /// How long the renderer waits for the capability `name`: its own deadline if the limits give one, or else
-    /// ``actionDeadline``.
-    public func deadline(of name: QualifiedName) -> Duration {
-        capabilityDeadlines[name] ?? actionDeadline
+    /// How long the capability `name` may run: its own timeout if the limits give one, or else
+    /// ``capabilityTimeout``.
+    public func timeout(for name: QualifiedName) -> Duration {
+        capabilityTimeouts[name] ?? capabilityTimeout
+    }
+
+    /// How long a request to the endpoint `name` of `app` may take: the endpoint's own `timeout` when it declares one,
+    /// or else `fallback`.
+    func timeout(forEndpoint name: QualifiedName, in app: ValidatedApp, otherwise fallback: Duration) -> Duration {
+        app.endpoint(named: name)?.timeout ?? fallback
     }
 }
