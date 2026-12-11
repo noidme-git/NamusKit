@@ -1,0 +1,151 @@
+import Foundation
+import NamusKitCore
+import NamusKitLanguage
+import NamusKitUI
+import Synchronization
+import Testing
+@testable import NamusKitRenderer
+
+// Fixtures stay on one line each, so a case reads as the file or value it stands for.
+// swiftlint:disable line_length
+
+/// A home screen whose buttons send a message, save a note, open a link in the browser and one in the app, show an
+/// alert, send without a `catch`, and run named lists: the capabilities and confirmations most suites drive.
+@MainActor
+enum ActionsFixture {
+    static let manifest = #"""
+    "capabilities": ["message.send", "note.save", "link.open"],
+    "links": {
+      "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" },
+      "order": { "url": "https://shop.example.com/orders/{orderID}", "params": { "orderID": "id" } }
+    }
+    """#
+
+    static let state = #"""
+    "state": {
+      "draft": { "type": "string", "initial": "Hello", "sensitive": true },
+      "saved": { "type": "integer", "initial": 0 },
+      "outcome": { "type": "string", "initial": "" }
+    },
+    "actions": {
+      "first": [ { "do": "state.set", "path": "screen.outcome", "value": "first" }, { "do": "run", "actions": "second" } ],
+      "second": [ { "do": "state.set", "path": "screen.outcome", "value": "second" } ]
+    },
+    "alerts": {
+      "confirmSend": {
+        "title": { "string": "home.title" },
+        "buttons": [
+          { "title": { "string": "common.send" },
+            "do": [ { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] },
+          { "title": { "string": "common.cancel" }, "role": "cancel" }
+        ]
+      }
+    },
+    """#
+
+    static let body = #"""
+    { "type": "VStack", "children": [
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } },
+          "then": [ { "do": "state.set", "path": "screen.outcome", "value": "sent" } ],
+          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "caught" } ] } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "note.save", "with": { "text": "note" },
+          "then": [ { "do": "state.set", "path": "screen.saved", "value": { "=": "result" } } ] } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "link.open", "link": "help", "with": { "articleID": "a-1" },
+          "then": [ { "do": "state.set", "path": "screen.outcome", "value": "opened" } ],
+          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "declined" } ] } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "link.open", "link": "order", "with": { "orderID": "o-1" } } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "alert.show", "alert": "confirmSend" } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "run", "actions": "first" } ] } }
+    ] }
+    """#
+
+    static let project = MiniProject.home(manifest: manifest, extra: state, body: body)
+        .adding(words: ["common.send": "Send", "common.cancel": "Cancel"])
+
+    static let everything: Set<QualifiedName> = ["message.send", "note.save", "link.open"]
+
+    /// A run of the project allowing `allowed`, its home screen, and its buttons in order.
+    static func start(allowing allowed: Set<QualifiedName> = everything, limits: RendererLimits = .standard) async throws
+        -> (TestRun, ScreenSession, [ResolvedNode]) {
+        let run = try await TestRun.start(project, allowing: allowed, limits: limits)
+        let session = try await run.top()
+        var buttons: [ResolvedNode] = []
+        for index in 0..<7 {
+            buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0)
+        }
+        return (run, session, buttons)
+    }
+}
+
+/// A home screen whose buttons call a capability that needs the camera, ask for a permission, and share words and a
+/// link; and the shop example's product screen, whose add button sends to its backend.
+@MainActor
+enum SystemFixture {
+    /// `error.kind` by name, as a string the outcome state holds.
+    static let kind = ["refused", "cancelled", "permissionDenied", "offline"].map { "error.kind == '\($0)' ? '\($0)' : " }.joined() + "'failed'"
+
+    static let project = MiniProject.home(
+        manifest: #"""
+        "capabilities": ["camera.scan", "permission.request", "share.show"],
+        "links": { "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" } }
+        """#,
+        extra: #""state": { "outcome": { "type": "string", "initial": "" } },"#,
+        body: #"""
+        { "type": "VStack", "children": [
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "camera.scan", "then": [ { "do": "state.set", "path": "screen.outcome", "value": "scanned" } ],
+              "catch": [ { "do": "state.set", "path": "screen.outcome", "value": { "=": "\#(kind)" } } ] } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "permission.request", "permission": "camera", "then": [ { "do": "state.set", "path": "screen.outcome", "value": "granted" } ],
+              "catch": [ { "do": "state.set", "path": "screen.outcome", "value": { "=": "\#(kind)" } } ] } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "share.show", "text": { "string": "home.title" }, "then": [ { "do": "state.set", "path": "screen.outcome", "value": "shared" } ],
+              "catch": [ { "do": "state.set", "path": "screen.outcome", "value": { "=": "\#(kind)" } } ] } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "share.show", "link": "help", "with": { "articleID": "a-1" } } ] } }
+        ] }
+        """#
+    )
+
+    /// A run of ``project`` with `configure` changing its configuration, its screen and its buttons.
+    static func screen(configure: (inout RendererConfiguration) -> Void) async throws -> (TestRun, ScreenSession, [ResolvedNode]) {
+        let run = try await TestRun.start(project, allowing: ["camera.scan", "permission.request", "share.show"], configure: configure) { registry in
+            registry.add(NamusKitLanguage.Capability("camera.scan", effects: [.camera], permission: .camera) { _ in .null })
+        }
+        let session = try await run.top()
+        var buttons: [ResolvedNode] = []
+        for index in 0..<4 { buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0) }
+        return (run, session, buttons)
+    }
+
+    /// A run of the shop example on its product screen, with `backends` answering, and its add button.
+    static func productScreen(
+        backends: ScriptedBackends?,
+        limits: RendererLimits = .standard
+    ) async throws -> (TestRun, ScreenSession, ResolvedNode) {
+        let contents = try ExampleProjects.contents("shop")
+        let run = try await TestRun.start(
+            contents: contents,
+            strings: try ExampleProjects.strings(contents),
+            allowing: ["api.send"],
+            data: ["shop.product": [.loaded(ShopContent.product())], "shop.products": [.loaded(ShopContent.rows)]],
+            limits: limits
+        ) { $0.backends = backends }
+        let product = ScreenInstance(screen: "product", arguments: ["productID": .string("p-1")])
+        #expect(run.runtime.navigation.push(product))
+        let session = try await run.top()
+        let bar = try #require(session.definition?.bottomBar)
+        guard case .component(let button, _) = run.context(session).resolve(bar, at: JSONPointer(tokens: ["bottomBar"]), locals: LocalScope()) else {
+            throw BuiltInFailure.notDrawn
+        }
+        return (run, session, button)
+    }
+}

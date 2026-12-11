@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitLanguage
+import NamusKitTesting
 import Testing
 @testable import NamusKitRenderer
 
@@ -41,17 +42,48 @@ struct ValueCoercionTests {
         #expect(ValueCoercion.coerce(.list([.integer(1), .integer(bound + 1)]), to: .list(.integer), in: types) == nil)
     }
 
-    /// A decimal is read with a point, whatever the locale: the one helper every decimal read goes through.
-    @Test func aDecimalIsReadTheSameInEveryLocale() {
-        #expect(ValueCoercion.decimal(writtenAs: "12.50") == Decimal(1_250) / 100)
-        #expect(ValueCoercion.decimal(writtenAs: "1e-7") == Decimal(1) / 10_000_000)
+    /// A decimal is read with a point, whatever the locale: the one helper every decimal read goes through. Read as a
+    /// German locale reads it, `12.50` would be twelve and `1,5` one and a half; here the point is the separator.
+    @Test(arguments: [
+        ("12.50", Decimal(1_250) / 100),
+        ("1e-7", Decimal(1) / 10_000_000),
+        ("-0.5", Decimal(-5) / 10),
+        ("1E+3", Decimal(1_000)),
+        ("7", Decimal(7))
+    ])
+    func aDecimalIsReadTheSameInEveryLocale(_ text: String, _ expected: Decimal) {
+        #expect(ValueCoercion.decimal(writtenAs: text) == expected)
+    }
+
+    /// Only the whole text is a decimal: Foundation's parser reads a prefix (`12abc` as 12, `1,5` as 1), which kept
+    /// state, read back as untrusted, must never pass.
+    @Test(arguments: ["12abc", "1,5", "  7", "7 ", "", "-", ".5", "5.", "1e", "1e+", "+1", "0x10", "1.2.3", "١٢"])
+    func textThatIsntAWholeDecimalIsRefused(_ text: String) {
+        #expect(ValueCoercion.decimal(writtenAs: text) == nil)
+    }
+
+    /// Every decimal reads back as itself from the text it writes, and every finite double from Swift's text of it.
+    @Test func decimalsAndNumbersReadBackFromTheTextTheyWrite() throws {
+        var generator = SeededRandomNumberGenerator(seed: 0x5EED)
+        for _ in 0..<500 {
+            let digits = Int.random(in: 0...999_999_999_999, using: &generator)
+            let scale = Int.random(in: 0...8, using: &generator)
+            var decimal = Decimal(digits)
+            for _ in 0..<scale { decimal /= 10 }
+            if Bool.random(using: &generator) { decimal.negate() }
+            #expect(ValueCoercion.decimal(writtenAs: decimal.description) == decimal, "\(decimal)")
+            let number = Double.random(in: -1e15...1e15, using: &generator) * (Bool.random(using: &generator) ? 1 : 1e-20)
+            let read = try #require(ValueCoercion.decimal(writtenAs: String(number)), "\(number)")
+            #expect(abs(NSDecimalNumber(decimal: read).doubleValue - number) <= abs(number) * 1e-12, "\(number)")
+        }
         #expect(ValueCoercion.read(.number(2.5), as: .decimal, in: types) == .decimal(Decimal(25) / 10))
     }
 
     @Test func textMustBeCleanAndIdentifiersPlain() {
         #expect(ValueCoercion.coerce(.string("Hello"), to: .string, in: types) == .string("Hello"))
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .string, in: types) == .string("One\nTwo"))
-        #expect(ValueCoercion.coerce(.string("One\tTwo"), to: .string, in: types) == nil)
+        #expect(ValueCoercion.coerce(.string("One\tTwo\r\n"), to: .string, in: types) == .string("One\tTwo\r\n"))
+        #expect(ValueCoercion.coerce(.string("One\u{7}Two"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .id, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("Hel\u{202E}lo"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("a b"), to: .id, in: types) == nil)
