@@ -189,7 +189,8 @@ extension LogCoverageTests {
     }
 
     /// Draws a ``ShutterButton``, which writes nothing as it shows, then takes a photo, records a video from a hold
-    /// and another from the named action, through the seam its touch and button call, and returns what it writes.
+    /// and another from the named action, through the seam its touch and button call, then has the app stop a video
+    /// through the seam its change of `isRecording` calls, and returns what it writes.
     static func driveShutterButton(_ log: Log) -> [Written] {
         _ = Stage(ShutterButton(isRecording: .constant(false)) {} onVideoStart: {} onVideoStop: {}.log(log))
         let isRecording = HeldValue(false)
@@ -201,12 +202,14 @@ extension LogCoverageTests {
         for (output, source) in steps {
             ShutterButtonLook.perform(output, source: source, isRecording: isRecording.binding, events: events) { _ in }
         }
+        ShutterButtonLook.recordingChanged(to: false, setByButton: nil, events: events)
         return [
             Written(.info, "photoTapped"),
             Written(.info, "videoStarted source=gesture"),
             Written(.info, "videoStopped"),
             Written(.info, "videoStarted source=accessibilityAction"),
-            Written(.info, "videoStopped")
+            Written(.info, "videoStopped"),
+            Written(.info, "videoStopped source=app")
         ]
     }
 
