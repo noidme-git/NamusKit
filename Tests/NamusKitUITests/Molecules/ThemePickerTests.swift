@@ -93,6 +93,25 @@ struct ThemePickerTests {
         try MoleculeDirection.expectDraws(picker, width: 340, height: 360, family: family, direction: direction)
     }
 
+    /// The glass sample's outgoing bubble is in the accent's quiet colour, which the outlined sample, whose bubbles
+    /// have no fill, doesn't draw; the chosen family's selection mark, under the outlined sample, is filled in the
+    /// picker's own accent.
+    @Test(
+        "The families' samples follow their order from the leading edge, mirrored right to left, in every theme",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func samplesRightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        let picker = ThemePicker(
+            families: [.glass, .outlined],
+            selection: .constant(.outlined),
+            appearance: .constant(.system)
+        )
+        .frame(width: 340)
+        let glassBubble = Theme.Family.glass.theme.palette(for: .light)[.accent].surface
+        let chosenMark = family.theme.palette(for: .light)[.accent].text
+        try MoleculeDirection.expect(glassBubble, before: chosenMark, in: picker, family: family, direction: direction)
+    }
+
     @Test(
         "It draws inside its frame on a narrow phone, at the largest text size too",
         arguments: ScriptRenderingTests.textSizes
