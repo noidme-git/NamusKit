@@ -57,6 +57,7 @@ extension LogCoverageTests {
         case avatarPresence, avatarRing
         case avatarStack, receiptRow
         case timestampLine, callHeader
+        case scaleIndicator
 
         /// Why it writes nothing.
         var reason: String {
@@ -163,6 +164,9 @@ extension LogCoverageTests {
             case .callHeader:
                 "CallHeader only draws who a call is with and how it's going; the call's screen writes the call, and a "
                     + "name is never logged."
+            case .scaleIndicator:
+                "ScaleIndicator only shows where the app's value sits between two ends; nothing in it can be tapped, "
+                    + "and the app writes the change that moves it."
             }
         }
     }
@@ -189,6 +193,10 @@ extension LogCoverageTests {
         case .people(let sample): peopleDuty(of: sample)
         case .chat(let sample): chatDuty(of: sample)
         case .call(let sample): callDuty(of: sample)
+        case .measure(let sample): measureDuty(of: sample)
+        case .share(let sample): shareDuty(of: sample)
+        case .media(let sample): mediaDuty(of: sample)
+        case .setting(let sample): settingDuty(of: sample)
         }
     }
     // swiftlint:enable cyclomatic_complexity

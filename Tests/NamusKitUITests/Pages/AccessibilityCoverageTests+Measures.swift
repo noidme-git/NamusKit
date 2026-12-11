@@ -1,0 +1,105 @@
+import SwiftUI
+@testable import NamusKitUI
+
+extension AccessibilityCoverageTests {
+    /// What VoiceOver gets from one of the measuring molecules' samples.
+    static func measureReading(of sample: MeasureSample) -> Reading {
+        switch sample {
+        case .scaleIndicator:
+            .element(ScaleIndicatorLook.accessibility(Text(verbatim: "Fit: slightly large")))
+        case .scaleIndicatorEnds:
+            .element(ScaleIndicatorLook.accessibility(Text(verbatim: "Spice: mild")))
+        case .thresholdNote:
+            .element(GaugeLook.accessibility(value: 0.7))
+        case .thresholdNoteReached:
+            .element(GaugeLook.accessibility(value: 1))
+        case .completenessCard, .completenessCardComplete:
+            // A group: the ring reads as a gauge, and the next step as a button by its words.
+            .element(CompletenessCardLook.accessibility)
+        case .dataTable:
+            .element(DataTableLook.accessibility(rows: MeasureSampleView.rows.count))
+        case .dataTableUnits:
+            .control(
+                name: DataTableLook.rowAccessibility(
+                    MeasureSampleView.rows[0],
+                    columns: MeasureSampleView.columns,
+                    highlightedColumn: 1,
+                    isHighlighted: false,
+                    isTappable: true
+                ),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        }
+    }
+
+    /// What VoiceOver gets from one of the sharing samples.
+    static func shareReading(of sample: ShareSample) -> Reading {
+        switch sample {
+        case .placeRow:
+            .control(
+                name: PlaceRowLook.accessibility(name: ShareSampleView.placeName, isChosen: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .placeRowCurrentLocation:
+            .control(
+                name: PlaceRowLook.accessibility(name: ShareSampleView.hereName, isChosen: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .sharedContactCard:
+            contact("Asha Rao", subtitle: Text(verbatim: "+91 98765 43210"), relation: .unknown)
+        case .sharedContactCardKnown:
+            contact("Ravi Kumar", subtitle: nil, relation: .known)
+        case .sharedContactCardYou:
+            contact("Ada Lovelace", subtitle: nil, relation: .you)
+        case .securityCodeCard, .securityCodeCardVerified, .securityCodeCardChanged:
+            // A group named Security code: the warning banner, the QR code, the code's groups, the mark, the buttons.
+            .element(SecurityCodeCardLook.accessibility)
+        }
+    }
+
+    /// What VoiceOver gets from one of the media molecules' samples.
+    static func mediaReading(of sample: MediaSample) -> Reading {
+        switch sample {
+        case .shutterButton:
+            .control(
+                name: ShutterButtonLook.accessibility(isRecording: false, isEnabled: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .shutterButtonDisabled:
+            // Disabled, it offers no Record video.
+            .control(
+                name: ShutterButtonLook.accessibility(isRecording: false, isEnabled: false),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .shutterButtonRecording:
+            .control(
+                name: ShutterButtonLook.accessibility(isRecording: true, isEnabled: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        }
+    }
+
+    /// What VoiceOver gets from one of the settings molecules' samples.
+    static func settingReading(of sample: SettingSample) -> Reading {
+        switch sample {
+        case .themePicker:
+            .control(
+                name: ThemePickerLook.choiceAccessibility(.glass, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .themePickerDark:
+            .control(
+                name: ThemePickerLook.choiceAccessibility(.highContrast, isSelected: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        }
+    }
+
+    /// A shared contact's card button, named by the name with the line under it, in its "Contact, …" group.
+    private static func contact(_ name: String, subtitle: Text?, relation: SharedContactCard.Relation) -> Reading {
+        .control(
+            name: SharedContactCardLook.openAccessibility(name: name, subtitle: subtitle, relation: relation),
+            target: ButtonChromeLook.labelAccessibility
+        )
+    }
+}

@@ -139,6 +139,10 @@ enum WebsiteGallery {
         case .people(let sample): PeopleSampleView(sample: sample).body
         case .chat(let sample): ChatSampleView(sample: sample).body
         case .call(let sample): CallSampleView(sample: sample).body
+        case .measure(let sample): MeasureSampleView(sample: sample).body
+        case .share(let sample): ShareSampleView(sample: sample).body
+        case .media(let sample): MediaSampleView(sample: sample).body
+        case .setting(let sample): SettingSampleView(sample: sample).body
         }
         var words: [String] = []
         collectTexts(in: view, into: &words, depth: 0)

@@ -36,12 +36,20 @@ extension View {
     /// - Made of: the environment's theme, tint, font design and body font.
     /// - Used by: every kit view, through `\.resolvedTheme`.
     public func theme(_ theme: Theme) -> some View {
-        modifier(ThemeModifier(theme: theme))
+        modifier(ThemeModifier(theme: theme, isInstalled: true))
+    }
+
+    /// Draws this view in `theme`, as `theme(_:)` does, without installing it: for a sample of a theme people may
+    /// choose, such as a theme picker's preview of each family, which changes no setting, so writes nothing to the log.
+    func sampledTheme(_ theme: Theme) -> some View {
+        modifier(ThemeModifier(theme: theme, isInstalled: false))
     }
 }
 
 private struct ThemeModifier: ViewModifier {
     let theme: Theme
+    /// Whether the theme is installed, as an app's setting, which the log writes, or only drawn as a sample.
+    let isInstalled: Bool
 
     @EnvironmentLog private var log
 
@@ -52,9 +60,11 @@ private struct ThemeModifier: ViewModifier {
             .fontDesign(theme.typography.design)
             .font(theme.bodyFont)
             .onAppear {
+                guard isInstalled else { return }
                 ThemeEvents(log: log).installed(theme)
             }
             .onChange(of: theme) { _, theme in
+                guard isInstalled else { return }
                 ThemeEvents(log: log).changed(to: theme)
             }
     }

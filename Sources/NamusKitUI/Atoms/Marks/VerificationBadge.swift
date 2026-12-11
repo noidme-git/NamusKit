@@ -29,7 +29,7 @@ import SwiftUI
 ///
 /// - Made of: an ``Icon`` of the kind's symbol in the accent, its words in the footnote style, and a `Button` when it
 ///   explains.
-/// - Used by: an app's profiles, reviews and sellers.
+/// - Used by: ``SecurityCodeCard``, once its code is verified, and an app's profiles, reviews and sellers.
 public struct VerificationBadge: View {
     private let kind: VerificationKind
     private let showsCaption: Bool

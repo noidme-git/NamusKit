@@ -26,7 +26,7 @@ import SwiftUI
 /// - Used by: ``ListRow``, ``SectionHeader``, ``ExpandableText``, ``FactRow``, ``Countdown``, ``StepProgress``,
 ///   ``StatusTimeline``, ``PriceLabel``, ``SortMenu``, ``RatingIndicator``, ``RangeSlider``, ``ChipGroup``,
 ///   ``SearchSuggestionRow``, ``TimestampLine``, ``CallHeader``, ``ActionTile``, ``CapacityGaugeStyle``,
-///   ``QuotaMeter`` and ``PollOptionRow``.
+///   ``QuotaMeter``, ``PollOptionRow``, ``ScaleIndicator``, ``PlaceRow``, ``DataTable`` and ``ThemePicker``.
 struct TextMarkRoom: ViewModifier {
     /// The edges words may meet.
     let edges: Edge.Set
@@ -52,5 +52,43 @@ extension View {
     /// draw past a line's box. See ``TextMarkRoom``.
     func textMarkRoom(_ edges: Edge.Set = .all) -> some View {
         modifier(TextMarkRoom(edges: edges))
+    }
+}
+
+/// The room between the lines of words that wrap, for the same marks: as much as two lines drawn one under the other as
+/// views keep between them, each with ``TextMarkRoom`` above and below, so the marks under one line never meet those
+/// over the next.
+///
+/// ```swift
+/// Text("\(title): \(value)")
+///     .textMarkLineSpacing()
+/// ```
+///
+/// A text's own lines are spaced for its script, which is enough while one part runs on; where one text holds parts
+/// that mustn't touch, such as a column's title and a cell's value, the marks of one part's line meet the next line's
+/// other part. A view whose words are of one part doesn't need it. It only lays out, and writes nothing to the log.
+///
+/// - Made of: line spacing of twice ``TextMarkRoom``'s room, grown as it does.
+/// - Used by: ``DataTable``, for its rows' lines at the accessibility text sizes.
+struct TextMarkLineSpacing: ViewModifier {
+    @Environment(\.resolvedTheme) private var theme
+    @TextScale private var textScale
+
+    func body(content: Content) -> some View {
+        content.lineSpacing(Self.spacing(spacing: theme.spacing, textScale: textScale))
+    }
+
+    /// The space between lines in `spacing`, while text is drawn at `textScale` times its default size, in points:
+    /// twice the room ``TextMarkRoom`` keeps at an edge.
+    nonisolated static func spacing(spacing: Spacing, textScale: CGFloat) -> CGFloat {
+        2 * TextMarkRoom.room(spacing: spacing, textScale: textScale)
+    }
+}
+
+extension View {
+    /// Keeps room between the lines of this view's words that wrap, for the marks Devanagari, Tamil and Telugu draw
+    /// past a line's box. See ``TextMarkLineSpacing``.
+    func textMarkLineSpacing() -> some View {
+        modifier(TextMarkLineSpacing())
     }
 }

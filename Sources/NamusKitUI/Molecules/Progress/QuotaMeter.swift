@@ -73,7 +73,7 @@ public struct QuotaMeter: View {
     /// The meter.
     public var body: some View {
         let tokens = theme.components.quotaMeter
-        let band = QuotaMeterBand(quota)
+        let band = quota.band
         let tone = QuotaMeterLook.tone(band, tokens: tokens)
         VStack(alignment: .leading, spacing: theme.spacing.xSmall) {
             Group {
@@ -127,30 +127,11 @@ private struct QuotaMeterRenewal: View {
     }
 }
 
-/// Which part of its range an allowance shows: what the log writes, never the counts.
-enum QuotaMeterBand: Hashable, Sendable, CaseIterable {
-    /// Some are left.
-    case some
-    /// None are left.
-    case none
-    /// As many as the person likes.
-    case unlimited
-
-    /// The band of `quota`.
-    init(_ quota: Quota) {
-        if case .unlimited = quota {
-            self = .unlimited
-        } else {
-            self = quota.isExhausted ? .none : .some
-        }
-    }
-}
-
 /// What a quota meter says, in which tone, and what VoiceOver hears of it.
 enum QuotaMeterLook {
     /// The tone of the bar, and of the words once none are left: the tokens' exhausted tone, warning unless they say,
     /// once none are left; else their tone, the accent unless they say.
-    static func tone(_ band: QuotaMeterBand, tokens: QuotaMeterTokens) -> Tone {
+    static func tone(_ band: Quota.Band, tokens: QuotaMeterTokens) -> Tone {
         band == .none ? tokens.exhaustedTone ?? .warning : tokens.tone ?? .accent
     }
 
@@ -158,7 +139,7 @@ enum QuotaMeterLook {
     static func countWords(_ quota: Quota) -> LocalizedStringResource {
         switch quota {
         case .unlimited:
-            return unlimitedWords
+            return KitWords.unlimited
         case .limited(_, let total, _):
             guard let remaining = quota.shownRemaining, remaining > 0 else { return noneLeftWords }
             if let total, total > 0 {
@@ -170,13 +151,13 @@ enum QuotaMeterLook {
 
     /// How what's left looks in `band`: a footnote with digits of one width, in the secondary text colour; once none
     /// are left, in `tone`'s, as the bar is, so the words say it with the bar.
-    static func countLook(_ band: QuotaMeterBand, tone: Tone) -> TextLook {
+    static func countLook(_ band: Quota.Band, tone: Tone) -> TextLook {
         TextLook(.footnote, usesMonospacedDigits: true, coloring: band == .none ? .tone(tone) : .secondary)
     }
 
     /// What's left of `quota` as the meter shows it, in its look for `band` and `tone`.
     @MainActor
-    static func countText(_ quota: Quota, band: QuotaMeterBand, tone: Tone) -> some View {
+    static func countText(_ quota: Quota, band: Quota.Band, tone: Tone) -> some View {
         Text(countWords(quota))
             .textLook(countLook(band, tone: tone))
     }
@@ -201,18 +182,6 @@ enum QuotaMeterLook {
                 How much of an allowance is left, such as 3 of 5 left: likes, contacts a person may view, or boosts, \
                 which renew to the second number. Shown beside a bar and read by VoiceOver. Translators may put the \
                 numbers in the order the language reads them. The one form is for a single one left.
-                """
-        )
-    }
-
-    /// "Unlimited".
-    static var unlimitedWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Unlimited",
-            bundle: #bundle,
-            comment: """
-                Beside an allowance such as likes or contacts a person may view, and read by VoiceOver: there's no \
-                limit on it.
                 """
         )
     }
@@ -268,12 +237,12 @@ struct QuotaMeterEvents: ShowingEvents {
     }
 
     /// The meter appeared, showing `band`.
-    func appeared(_ band: QuotaMeterBand) {
+    func appeared(_ band: Quota.Band) {
         shown(band)
     }
 
     /// The band the meter shows changed to `band`.
-    func changed(_ band: QuotaMeterBand) {
+    func changed(_ band: Quota.Band) {
         shown(band)
     }
 
@@ -281,7 +250,7 @@ struct QuotaMeterEvents: ShowingEvents {
     func disappeared() {}
 
     /// Writes `band`, and warns when it's none left.
-    private func shown(_ band: QuotaMeterBand) {
+    private func shown(_ band: Quota.Band) {
         log.debug("shown band=\(name: band)")
         if band == .none {
             log.warning("exhaustedShown")

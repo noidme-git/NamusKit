@@ -46,6 +46,18 @@ struct QuotaTests {
         #expect(Quota.limited(remaining: 0, total: 0).fractionRemaining == nil)
     }
 
+    @Test("An allowance's band, all a log writes of it: some left, none left, or unlimited", arguments: [
+        (Quota.limited(remaining: 3, total: 5), Quota.Band.some),
+        (.limited(remaining: 1), .some),
+        (.limited(remaining: 0), .none),
+        (.limited(remaining: -2, total: 5), .none),
+        (.limited(remaining: 4, total: 0), .none),
+        (.unlimited, .unlimited)
+    ])
+    func band(quota: Quota, band: Quota.Band) {
+        #expect(quota.band == band)
+    }
+
     @Test("An allowance renewing at another date has changed")
     func renewal() {
         let date = Date(timeIntervalSince1970: 1_000)

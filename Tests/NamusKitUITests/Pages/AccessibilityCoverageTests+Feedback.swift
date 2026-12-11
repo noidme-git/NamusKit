@@ -24,13 +24,15 @@ extension AccessibilityCoverageTests {
                 target: ButtonChromeLook.labelAccessibility
             )
         case .swipeActionBarCounted:
-            .element(SwipeActionBarLook.buttonAccessibility(count: 3))
+            .element(SwipeActionBarLook.buttonAccessibility(quota: .limited(remaining: 3), effectProgress: nil))
         case .histogramRow:
             histogram("5 ★", fraction: 0.67, count: 812, isSelected: false, isInteractive: true)
         case .histogramRowSelected:
             histogram("4 ★", fraction: 0.21, count: 254, isSelected: true, isInteractive: true)
         case .histogramRowEmpty:
             histogram("1 ★", fraction: 0, count: 0, isSelected: false, isInteractive: false)
+        case .swipeActionBarBoosted:
+            .element(SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: 0.4))
         }
     }
 
