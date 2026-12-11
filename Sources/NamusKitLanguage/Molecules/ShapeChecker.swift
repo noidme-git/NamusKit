@@ -25,121 +25,172 @@ struct ShapeChecker {
 
     // MARK: Checking
 
-    static func problems(_ value: JSONValue, _ shape: Shape, _ pointer: JSONPointer, _ file: String) -> [Diagnostic] {
-        func problem(_ code: Diagnostic.Code, _ message: String, at where: JSONPointer = pointer) -> [Diagnostic] {
-            [Diagnostic(code, file: file, at: `where`, message)]
+    /// Where a value is checked: the file, and the JSON Pointer to the value.
+    private struct Site {
+        let file: String
+        let pointer: JSONPointer
+
+        func problem(_ code: Diagnostic.Code, _ message: String, at place: JSONPointer? = nil) -> [Diagnostic] {
+            [Diagnostic(code, file: file, at: place ?? pointer, message)]
         }
+    }
+
+    static func problems(_ value: JSONValue, _ shape: Shape, _ pointer: JSONPointer, _ file: String) -> [Diagnostic] {
+        let site = Site(file: file, pointer: pointer)
         switch shape {
         case .reference(let name):
             guard let resolved = Grammar.definitions[name] else {
-                return problem(.wrongKind, "The grammar has no \(name).")
+                return site.problem(.wrongKind, "The grammar has no \(name).")
             }
             return problems(value, resolved, pointer, file)
-
         case .boolean:
             guard case .bool = value else {
-                return problem(.wrongKind, "Expected true or false, found \(describe(value)).")
+                return site.problem(.wrongKind, "Expected true or false, found \(describe(value)).")
             }
             return []
-
         case .null:
-            guard case .null = value else { return problem(.wrongKind, "Expected null, found \(describe(value)).") }
+            guard case .null = value else {
+                return site.problem(.wrongKind, "Expected null, found \(describe(value)).")
+            }
             return []
-
         case .integer(let minimum, let maximum):
-            guard case .number(let number) = value, number.rounded() == number,
-                Swift.abs(number) <= 9_007_199_254_740_992
-            else {
-                return problem(.wrongKind, "Expected a whole number, found \(describe(value)).")
-            }
-            if let minimum, number < Double(minimum) {
-                return problem(.outOfRange, "The number is at least \(minimum).")
-            }
-            if let maximum, number > Double(maximum) {
-                return problem(.outOfRange, "The number is at most \(maximum).")
-            }
-            return []
-
+            return integerProblems(value, minimum, maximum, site)
         case .number(let minimum, let maximum, let exclusive):
-            guard case .number(let number) = value else {
-                return problem(.wrongKind, "Expected a number, found \(describe(value)).")
-            }
-            if let minimum, exclusive ? number <= minimum : number < minimum {
-                return problem(.outOfRange, "The number is \(exclusive ? "above" : "at least") \(minimum).")
-            }
-            if let maximum, number > maximum { return problem(.outOfRange, "The number is at most \(maximum).") }
-            return []
-
+            return numberProblems(value, minimum, maximum, exclusive: exclusive, site)
         case .string(let rule):
             guard case .string(let text) = value else {
-                return problem(.wrongKind, "Expected \(rule.explanation), found \(describe(value)).")
+                return site.problem(.wrongKind, "Expected \(rule.explanation), found \(describe(value)).")
             }
             return check(text, rule, pointer, file)
-
         case .choice(let choices):
             guard case .string(let text) = value, choices.contains(text) else {
-                return problem(.notOneOf, "Expected one of: \(choices.joined(separator: ", ")).")
+                return site.problem(.notOneOf, "Expected one of: \(choices.joined(separator: ", ")).")
             }
             return []
-
         case .constant(let expected):
-            guard case .string(expected) = value else { return problem(.notOneOf, "Expected \"\(expected)\".") }
+            guard case .string(expected) = value else { return site.problem(.notOneOf, "Expected \"\(expected)\".") }
             return []
-
         case .array(let element, let minimum, let maximum, let isUnique):
-            guard case .array(let elements) = value else {
-                return problem(.wrongKind, "Expected an array, found \(describe(value)).")
-            }
-            if elements.count < minimum { return problem(.outOfRange, "The array has at least \(minimum) elements.") }
-            if elements.count > maximum { return problem(.outOfRange, "The array has at most \(maximum) elements.") }
-            if isUnique, Set(elements).count != elements.count {
-                return problem(.invalidFormat, "The array repeats an element; each must be different.")
-            }
-            return elements.enumerated().flatMap { problems($0.element, element, pointer.appending($0.offset), file) }
-
+            return arrayProblems(value, of: element, minimum...maximum, isUnique: isUnique, site)
         case .map(let keys, let values, let minimum, let maximum):
-            guard case .object(let members) = value else {
-                return problem(.wrongKind, "Expected an object, found \(describe(value)).")
-            }
-            if members.count < minimum { return problem(.outOfRange, "The object has at least \(minimum) keys.") }
-            if members.count > maximum { return problem(.outOfRange, "The object has at most \(maximum) keys.") }
-            return members.sorted { $0.key < $1.key }.flatMap { name, member in
-                let memberPointer = pointer.appending(name)
-                guard keys.matches(name), fitsLength(name, keys) else {
-                    return problem(.invalidFormat, "The key isn't \(keys.explanation).", at: memberPointer)
-                }
-                return problems(member, values, memberPointer, file)
-            }
-
+            return mapProblems(value, keys: keys, values: values, minimum...maximum, site)
         case .object(let object):
             guard case .object(let members) = value else {
-                return problem(.wrongKind, "Expected an object, found \(describe(value)).")
+                return site.problem(.wrongKind, "Expected an object, found \(describe(value)).")
             }
             return check(members, object, pointer, file)
-
         case .oneOf(let alternatives):
             return checkOneOf(value, alternatives, pointer, file)
-
         case .tagged(let tagged):
-            guard case .object(let members) = value else {
-                return problem(.wrongKind, "Expected an object, found \(describe(value)).")
-            }
-            guard case .string(let tag)? = members[tagged.tag] else {
-                return problem(.missingKey, "The object needs \"\(tagged.tag)\".")
-            }
-            if let match = tagged.cases.first(where: { $0.value == tag }) {
-                return check(members, match.shape, pointer, file)
-            }
-            if let otherwise = tagged.otherwise, otherwise.rule.matches(tag) {
-                return check(members, otherwise.shape, pointer, file)
-            }
-            return problem(
-                .notOneOf,
-                "\"\(tagged.tag)\" is one of \(tagged.cases.map(\.value).joined(separator: ", ")), or a capability's "
-                    + "qualified name.",
-                at: pointer.appending(tagged.tag)
-            )
+            return taggedProblems(value, tagged, site)
         }
+    }
+
+    private static func integerProblems(
+        _ value: JSONValue,
+        _ minimum: Int?,
+        _ maximum: Int?,
+        _ site: Site
+    ) -> [Diagnostic] {
+        guard case .number(let number) = value, number.rounded() == number,
+            Swift.abs(number) <= 9_007_199_254_740_992
+        else {
+            return site.problem(.wrongKind, "Expected a whole number, found \(describe(value)).")
+        }
+        if let minimum, number < Double(minimum) {
+            return site.problem(.outOfRange, "The number is at least \(minimum).")
+        }
+        if let maximum, number > Double(maximum) {
+            return site.problem(.outOfRange, "The number is at most \(maximum).")
+        }
+        return []
+    }
+
+    private static func numberProblems(
+        _ value: JSONValue,
+        _ minimum: Double?,
+        _ maximum: Double?,
+        exclusive: Bool,
+        _ site: Site
+    ) -> [Diagnostic] {
+        guard case .number(let number) = value else {
+            return site.problem(.wrongKind, "Expected a number, found \(describe(value)).")
+        }
+        if let minimum, exclusive ? number <= minimum : number < minimum {
+            return site.problem(.outOfRange, "The number is \(exclusive ? "above" : "at least") \(minimum).")
+        }
+        if let maximum, number > maximum { return site.problem(.outOfRange, "The number is at most \(maximum).") }
+        return []
+    }
+
+    private static func arrayProblems(
+        _ value: JSONValue,
+        of element: Shape,
+        _ counts: ClosedRange<Int>,
+        isUnique: Bool,
+        _ site: Site
+    ) -> [Diagnostic] {
+        guard case .array(let elements) = value else {
+            return site.problem(.wrongKind, "Expected an array, found \(describe(value)).")
+        }
+        if elements.count < counts.lowerBound {
+            return site.problem(.outOfRange, "The array has at least \(counts.lowerBound) elements.")
+        }
+        if elements.count > counts.upperBound {
+            return site.problem(.outOfRange, "The array has at most \(counts.upperBound) elements.")
+        }
+        if isUnique, Set(elements).count != elements.count {
+            return site.problem(.invalidFormat, "The array repeats an element; each must be different.")
+        }
+        return elements.enumerated().flatMap {
+            problems($0.element, element, site.pointer.appending($0.offset), site.file)
+        }
+    }
+
+    private static func mapProblems(
+        _ value: JSONValue,
+        keys: StringRule,
+        values: Shape,
+        _ counts: ClosedRange<Int>,
+        _ site: Site
+    ) -> [Diagnostic] {
+        guard case .object(let members) = value else {
+            return site.problem(.wrongKind, "Expected an object, found \(describe(value)).")
+        }
+        if members.count < counts.lowerBound {
+            return site.problem(.outOfRange, "The object has at least \(counts.lowerBound) keys.")
+        }
+        if members.count > counts.upperBound {
+            return site.problem(.outOfRange, "The object has at most \(counts.upperBound) keys.")
+        }
+        return members.sorted { $0.key < $1.key }.flatMap { name, member in
+            let memberPointer = site.pointer.appending(name)
+            guard keys.matches(name), fitsLength(name, keys) else {
+                return site.problem(.invalidFormat, "The key isn't \(keys.explanation).", at: memberPointer)
+            }
+            return problems(member, values, memberPointer, site.file)
+        }
+    }
+
+    private static func taggedProblems(_ value: JSONValue, _ tagged: TaggedShape, _ site: Site) -> [Diagnostic] {
+        guard case .object(let members) = value else {
+            return site.problem(.wrongKind, "Expected an object, found \(describe(value)).")
+        }
+        guard case .string(let tag)? = members[tagged.tag] else {
+            return site.problem(.missingKey, "The object needs \"\(tagged.tag)\".")
+        }
+        if let match = tagged.cases.first(where: { $0.value == tag }) {
+            return check(members, match.shape, site.pointer, site.file)
+        }
+        if let otherwise = tagged.otherwise, otherwise.rule.matches(tag) {
+            return check(members, otherwise.shape, site.pointer, site.file)
+        }
+        return site.problem(
+            .notOneOf,
+            "\"\(tagged.tag)\" is one of \(tagged.cases.map(\.value).joined(separator: ", ")), or a capability's "
+                + "qualified name.",
+            at: site.pointer.appending(tagged.tag)
+        )
     }
 
     private static func check(

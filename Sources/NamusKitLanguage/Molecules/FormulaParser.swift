@@ -244,11 +244,11 @@ struct FormulaParser {
         case .name("null"): return try node(.null)
         case .name(let name):
             guard take("(") else { return try node(.name(name)) }
-            guard let function = FormulaFunction(rawValue: name) else {
+            guard let function = FormulaFunction(name: name) else {
                 throw FormulaSyntaxError(
                     kind: .unknownFunction,
                     message: "'\(name)' isn't a function. The functions are: "
-                        + FormulaFunction.allCases.map(\.rawValue).joined(separator: ", ") + "."
+                        + FormulaFunction.allCases.map(\.name).joined(separator: ", ") + "."
                 )
             }
             var arguments: [FormulaSyntax] = []
