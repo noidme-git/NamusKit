@@ -69,7 +69,7 @@ struct StringCatalogTests {
         "quantity-stepper.remove": "Remove",
         // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
-        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open", "link-confirmation.cancel": "Cancel",
+        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
         // A badge on a voice message still arriving: "Live" is also a verb.
         "voice-clip.live": "Live"
     ]

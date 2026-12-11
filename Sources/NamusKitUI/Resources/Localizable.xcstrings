@@ -1612,7 +1612,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "VoiceOver's action on the Send button that throws away the voice message being recorded.",
+      "comment" : "VoiceOver's action on the Send button that throws away the voice message being recorded. Also the button that closes a question asked before a link opens, leaving the link unopened.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6043,35 +6043,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చివరిగా చూసినది నిన్న %@కి"
-          }
-        }
-      }
-    },
-    "link-confirmation.cancel" : {
-      "comment" : "The button that closes a question asked before a link opens, leaving the link unopened.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "रद्द करें"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ரத்துசெய்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "రద్దు చేయి"
           }
         }
       }

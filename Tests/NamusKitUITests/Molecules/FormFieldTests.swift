@@ -149,7 +149,23 @@ struct FormFieldTests {
         let applied = AppliedAccessibilityReading.values(in: field)
         let input = FormFieldLook.inputAccessibility(label: Text(verbatim: "Password"), isRequired: true, error: nil)
         #expect(applied.filter { $0 == input }.count == 1, "one input read: the one show and hide chose")
-        #expect(applied.filter { $0 == .hidden }.count == 2, "the label, read with the input, and the input not shown")
+        func hidden(_ values: [ViewAccessibility]) -> Int {
+            values.filter { $0 == .hidden }.count
+        }
+        let plain = AppliedAccessibilityReading.values(
+            in: FormField(Text(verbatim: "Password"), text: .constant("secret"), limit: 20, isRequired: true)
+                .frame(width: 340)
+        )
+        let reveal = AppliedAccessibilityReading.values(
+            in: IconButton(
+                title: Text(FormFieldLook.revealName(isRevealed: false)),
+                systemImage: FormFieldLook.revealSymbol(isRevealed: false),
+                style: .borderless,
+                role: nil
+            ) {}
+        )
+        #expect(hidden(plain) >= 1, "the label, read with the input")
+        #expect(hidden(applied) == hidden(plain) + hidden(reveal) + 1, "and the input show and hide didn't choose")
         #expect(applied.contains(FormFieldLook.counterAccessibility(count: 6, limit: 20)))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "show and hide")
         let names = applied.flatMap(\.inputLabels).compactMap(\.spokenEnglish)

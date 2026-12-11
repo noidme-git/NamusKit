@@ -144,6 +144,7 @@ private struct CooldownFace: View {
                         .controlSize(.small)
                 }
             }
+            .textMarkRoom()
         }
         .buttonStyle(TextButtonStyle(tone: tokens.resolvedTone))
         .disabled(phase != .ready)
