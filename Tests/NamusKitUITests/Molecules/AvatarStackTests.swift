@@ -80,6 +80,29 @@ struct AvatarStackTests {
         )
     }
 
+    @Test(
+        "The first face sits at the leading edge, drawn over the next, in every theme and both directions",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func firstFaceLeads(family: Theme.Family, direction: LayoutDirection) throws {
+        let stack = AvatarStack([
+            Avatar("Ada Lovelace", image: try MoleculeDirection.probeImage(MoleculeDirection.red), size: .small),
+            Avatar("Grace Hopper", image: try MoleculeDirection.probeImage(MoleculeDirection.blue), size: .small)
+        ])
+        try MoleculeDirection.expect(
+            MoleculeDirection.red,
+            before: MoleculeDirection.blue,
+            in: stack,
+            family: family,
+            direction: direction
+        )
+        // Two faces of one size: the one drawn over the other shows whole, and covers part of the other.
+        let pixels = try MoleculeDirection.draw(stack, in: family, direction: direction)
+        let first = pixels.count(of: MoleculeDirection.red, inColumns: 0..<pixels.width)
+        let second = pixels.count(of: MoleculeDirection.blue, inColumns: 0..<pixels.width)
+        #expect(first > second, "\(family), \(direction): \(first) and \(second)")
+    }
+
     @Test("Faces with initials in each script fit a narrow phone at the largest text size", arguments: ScriptSample.all)
     func scripts(sample: ScriptSample) throws {
         try MoleculeScripts.expectInside(

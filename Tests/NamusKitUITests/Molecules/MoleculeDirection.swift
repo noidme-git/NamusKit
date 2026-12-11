@@ -20,6 +20,28 @@ enum MoleculeDirection {
         Text(verbatim: "■■■").foregroundStyle(Color(colour))
     }
 
+    /// A photo all in `colour`, where a molecule shows the app's image, such as a face.
+    static func probeImage(_ colour: SRGBColor) throws -> Image {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 4,
+            height: 4,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(
+            srgbRed: CGFloat(colour.red) / 255,
+            green: CGFloat(colour.green) / 255,
+            blue: CGFloat(colour.blue) / 255,
+            alpha: 1
+        ))
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        return Image(decorative: try #require(context.makeImage()), scale: 1)
+    }
+
     /// Both directions, left to right first.
     nonisolated static let directions: [LayoutDirection] = [.leftToRight, .rightToLeft]
 
