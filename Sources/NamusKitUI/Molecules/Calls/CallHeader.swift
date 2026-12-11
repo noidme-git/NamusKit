@@ -26,7 +26,7 @@ import SwiftUI
 /// Don't use it for a video call's tiles, where each person has their own: that's a participant's tile.
 ///
 /// - Made of: an ``Avatar`` at its extra large size, the name in the display text role, the status in the secondary
-///   role, a ``DurationText``, and the note in ``CaptionLabelStyle``.
+///   role, a ``DurationText``, and the note in ``CaptionLabelStyle``, with ``TextMarkRoom`` at its sides and bottom.
 /// - Used by: an app's voice call and incoming call screens.
 public struct CallHeader: View {
     private let name: String
@@ -86,6 +86,8 @@ public struct CallHeader: View {
                     .multilineTextAlignment(.center)
             }
         }
+        // The name's heavy weight passes the sides, and the last line's marks the bottom.
+        .textMarkRoom([.horizontal, .bottom])
         .viewAccessibility(CallHeaderLook.accessibility)
     }
 }
