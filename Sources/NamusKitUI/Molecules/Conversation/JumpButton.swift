@@ -51,7 +51,7 @@ public struct JumpButton: View {
             if newCount > 0 {
                 Badge(count: newCount, tone: tokens.resolvedBadgeTone)
                     .alignmentGuide(.top) { dimensions in dimensions[VerticalAlignment.center] }
-                    .accessibilityHidden(true)
+                    .viewAccessibility(.hidden)
             }
         }
         .viewAccessibility(JumpButtonLook.accessibility(newCount: newCount))
