@@ -4,8 +4,9 @@ import SwiftUI
 /// A menu that chooses how results are ordered: "Sort: Price: low to high".
 ///
 /// Its button shows the sort symbol and the order chosen, in the accent's text colour, and opens the system's menu,
-/// where the orders are listed with a checkmark on the chosen one. The orders and their words are the app's; the kit
-/// does no sorting.
+/// where the orders are listed with a checkmark on the chosen one. The button's words keep room for the marks
+/// Devanagari, Tamil and Telugu draw past their lines. The orders and their words are the app's; the kit does no
+/// sorting.
 ///
 /// ```swift
 /// SortMenu(
@@ -123,6 +124,7 @@ struct SortMenuLabel: View {
         }
         .textRole(tokens.textRole ?? .label)
         .foregroundStyle(theme.palette.accent.text)
+        .textInkRoom()
     }
 }
 

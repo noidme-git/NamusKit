@@ -7,7 +7,8 @@ import SwiftUI
 /// Each thumb runs along the theme's track, filled between the two thumbs (or from the start to the one), and snaps to
 /// `step` from the lower bound; the lower thumb never passes the upper. Where the two touch, even at a bound, a drag
 /// moves the one its direction points to, so they always part. Its title and its values, written by `format` in the
-/// locale, show above the track. The track fills from the leading edge and a drag follows the finger, so the slider
+/// locale, show above the track, with room above and beside them for the marks Devanagari, Tamil and Telugu draw past
+/// their lines. The track fills from the leading edge and a drag follows the finger, so the slider
 /// mirrors in right-to-left languages. Each change of a value plays the theme's selection haptic.
 ///
 /// ```swift
@@ -170,7 +171,9 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         let side = SliderMetrics.growth.scaled(theme.sizes.controlSide(controlSize), textScale: textScale)
         VStack(alignment: .leading, spacing: metrics.spacing) {
             if metrics.showsValues {
+                // Its top and sides are the slider's; the spacing under it already holds its marks.
                 RangeSliderHeader(title: title, values: values, format: format, isRange: selection.isRange)
+                    .textInkRoom([.top, .horizontal])
             }
             GeometryReader { proxy in
                 let travel = max(proxy.size.width - side, 1)

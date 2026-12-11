@@ -15,6 +15,9 @@ struct DynamicTypeGrowth: Hashable, Sendable {
     /// Up to twice the size: icon buttons and indicator dots.
     static let twice = DynamicTypeGrowth(maximum: 2)
 
+    /// As far as the text grows: what text itself draws, such as the room its marks need.
+    static let withText = DynamicTypeGrowth(maximum: .greatestFiniteMagnitude)
+
     /// `length` while text is drawn at `textScale` times its default size, in whole points: grown with larger text,
     /// up to ``maximum``, and kept for smaller text or a scale that isn't a finite number.
     func scaled(_ length: CGFloat, textScale: CGFloat) -> CGFloat {
