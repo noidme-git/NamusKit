@@ -12,10 +12,13 @@ enum StepDirection: Hashable, Sendable, CaseIterable {
 /// a step into a position: the one place it's worked out, so every such control answers alike, in both layout
 /// directions. Pure value code: it writes nothing to the log; the control that calls it does.
 enum PositionInput {
-    /// The position, from 0, under a touch `x` points from the row's left edge, in a row `width` points wide of
-    /// `count` equal positions laid out in `layoutDirection`: the first position is at the leading edge, the right in
-    /// a right-to-left layout, where a touch's place is still measured from the left. A touch past either end takes
-    /// the position at that end; a row with no width or no positions gives 0.
+    /// The position, from 0, under a touch `x` points from the row's left edge as the screen shows it, in a row
+    /// `width` points wide of `count` equal positions laid out in `layoutDirection`: the first position is at the
+    /// leading edge, the right in a right-to-left layout. A touch past either end takes the position at that end; a
+    /// row with no width or no positions gives 0.
+    ///
+    /// `x` comes from ``PositionInputLook/touchSpace``, where SwiftUI measures frames and touches as the screen shows
+    /// them in either direction, so the left is the left in right-to-left layouts too.
     static func position(atX x: CGFloat, width: CGFloat, count: Int, layoutDirection: LayoutDirection) -> Int {
         guard count > 0, width > 0, x.isFinite else { return 0 }
         let fromLeading = layoutDirection == .rightToLeft ? width - x : x
@@ -43,8 +46,9 @@ enum PositionInput {
     }
 }
 
-/// A row of equal positions as it's drawn: how wide it is, which positions it shows, from its leading edge, and its
-/// layout direction. What a touch on it lands on; pure value code.
+/// A row of equal positions as it's drawn: how wide it is, which positions it shows, from its leading edge, its
+/// layout direction, and where its left edge is in ``PositionInputLook/touchSpace``. What a touch on it lands on;
+/// pure value code.
 struct PositionRow: Equatable {
     /// The drawn row's width, in points: the positions, not the wider area it takes taps in.
     var width: CGFloat
@@ -52,12 +56,19 @@ struct PositionRow: Equatable {
     var positions: ClosedRange<Int>
     /// The direction it's laid out in.
     var layoutDirection: LayoutDirection
+    /// The drawn row's left edge as the screen shows it, in points from the left of the area it takes taps in: more
+    /// than 0 where that area is wider than the row.
+    var left: CGFloat = 0
 
-    /// The position under a touch `x` points from the row's left edge. A touch in the area the row takes taps in
-    /// beyond either end, or past it, takes the position at that end.
+    /// The position under a touch at `x` in ``PositionInputLook/touchSpace``. A touch in the area the row takes taps
+    /// in beyond either end, or past it, takes the position at that end.
     func position(atX x: CGFloat) -> Int {
-        positions.lowerBound
-            + PositionInput.position(atX: x, width: width, count: positions.count, layoutDirection: layoutDirection)
+        positions.lowerBound + PositionInput.position(
+            atX: x - left,
+            width: width,
+            count: positions.count,
+            layoutDirection: layoutDirection
+        )
     }
 }
 
@@ -149,15 +160,34 @@ struct PositionScrub: Equatable {
     }
 }
 
+/// The moves a person makes on a control of positions, counted for its selection haptic: the haptic plays for each
+/// position a person moves the control to, never for a change the app makes to its selection, as the system's page
+/// control and slider give no feedback for those. Pure value code; the control keeps it and plays the haptic on it.
+struct PositionMoves: Equatable {
+    /// How many moves a person has made.
+    private(set) var count = 0
+
+    /// A person moves the control to `value`: sets `selection` to it, and counts a move where that changes it.
+    mutating func move(_ selection: Binding<Int>, to value: Int) {
+        let old = selection.wrappedValue
+        selection.wrappedValue = value
+        if old != value {
+            count += 1
+        }
+    }
+}
+
 extension View {
     /// Lets this row of equal positions take a tap on a position and a sideways drag across them, over at least
     /// ``HitArea/minimumSize`` in each direction, the extra area at either end taking the position at that end: the
     /// one place a rating's stars and a page indicator's dots take touches.
     ///
-    /// `positions` are the positions the row shows now, first at the leading edge. A tap hands `tapped` the position
-    /// under it. A drag that moves sideways first hands `scrubbed` each position it passes over, among the positions
-    /// shown as it began, then `ended` where it began and ended; one that moves up or down first is left to the scroll
-    /// view around the row, and sets nothing. Disabled, the row takes no touches.
+    /// `positions` are the positions the row shows now, first at the leading edge. The row and each touch are measured
+    /// in ``PositionInputLook/touchSpace``, so a touch lands on the position drawn under it in either layout
+    /// direction. A tap hands `tapped` the position under it. A drag that moves sideways first hands `scrubbed` each
+    /// position it passes over, among the positions shown as it began, then `ended` where it began and ended; one that
+    /// moves up or down first is left to the scroll view around the row, and sets nothing. Disabled, the row takes no
+    /// touches.
     ///
     /// It draws nothing, and writes nothing to the log: the control's closures do.
     func takesPositionTouches(
@@ -182,6 +212,12 @@ enum PositionInputLook {
     /// The view the gestures are attached to takes taps over at least ``HitArea/minimumSize``; nothing VoiceOver reads
     /// of its own, since the control around it is the element.
     static let target = ViewAccessibility.control
+
+    /// The space a row's frame and the touches on it are both measured in: the area that takes the taps, named, so
+    /// the two always agree, and measured as the screen shows it in either layout direction.
+    static var touchSpace: NamedCoordinateSpace {
+        .named("namuskit.position-input")
+    }
 }
 
 /// The taps and drags on a row of positions, in its measured width, over the minimum tap area.
@@ -194,33 +230,36 @@ private struct PositionTouches: ViewModifier {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var width: CGFloat = 0
+    @State private var frame = CGRect.zero
     @State private var scrub = PositionScrub()
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // The drawn row, in the space the touches are measured in, so a touch and the row agree on where the
+            // left is, whatever the layout direction.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: PositionInputLook.touchSpace) } action: { frame = $0 }
             // The minimum area goes on the view the gestures are attached to: an area added further out takes no
             // touches for them.
             .viewAccessibility(PositionInputLook.target)
             .gesture(tap, including: isEnabled ? .all : .subviews)
             // Beside the scroll view's own pan, so a drag that starts on the row and goes up or down still scrolls.
             .simultaneousGesture(drag, including: isEnabled ? .all : .subviews)
+            .coordinateSpace(PositionInputLook.touchSpace)
     }
 
     private var row: PositionRow {
-        PositionRow(width: width, positions: positions, layoutDirection: layoutDirection)
+        PositionRow(width: frame.width, positions: positions, layoutDirection: layoutDirection, left: frame.minX)
     }
 
     private var tap: some Gesture {
-        SpatialTapGesture().onEnded { value in
+        SpatialTapGesture(coordinateSpace: PositionInputLook.touchSpace).onEnded { value in
             guard isEnabled else { return }
             tapped(row.position(atX: value.location.x))
         }
     }
 
     private var drag: some Gesture {
-        DragGesture(minimumDistance: HitArea.dragDistance)
+        DragGesture(minimumDistance: HitArea.dragDistance, coordinateSpace: PositionInputLook.touchSpace)
             .onChanged { value in
                 guard isEnabled else { return }
                 let position = scrub.moved(
