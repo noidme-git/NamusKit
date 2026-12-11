@@ -92,7 +92,11 @@ struct ChipGroupTests {
     @Test("A refusal at the limit is announced in the kit's words, in the app's language")
     func announcement() {
         let heard = HeardAnnouncements()
-        ChipGroupLook.announceRefusal(limit: 3, locale: Locale(identifier: "en_IN"), announce: heard.announce)
+        ChipGroupLook.announceRefusal(
+            limit: 3,
+            locale: Locale(identifier: "en_IN"),
+            announcer: Announcer { heard.announce($0) }
+        )
         #expect(heard.words == ["You can choose up to 3"])
     }
 

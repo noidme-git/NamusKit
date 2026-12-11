@@ -28,8 +28,18 @@ struct ActionBarTests {
         let log = MoleculeLog()
         let heard = HeardAnnouncements()
         let events = ActionBarEvents(log: log.log)
-        ActionBarLook.loadingChanged(true, events: events, locale: Self.english, announce: heard.announce)
-        ActionBarLook.loadingChanged(false, events: events, locale: Self.english, announce: heard.announce)
+        ActionBarLook.loadingChanged(
+            true,
+            events: events,
+            locale: Self.english,
+            announcer: Announcer { heard.announce($0) }
+        )
+        ActionBarLook.loadingChanged(
+            false,
+            events: events,
+            locale: Self.english,
+            announcer: Announcer { heard.announce($0) }
+        )
         #expect(heard.words == ["In progress"])
         #expect(log.written == [
             LogCoverageTests.Written(.debug, "loading isOn=true"),

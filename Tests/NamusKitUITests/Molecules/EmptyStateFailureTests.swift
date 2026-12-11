@@ -29,7 +29,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { runs += 1 },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(runs == 1)
         #expect(heard.words.isEmpty)
@@ -44,7 +44,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { throw FakeLoadFailure.offline },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words == ["Still couldn't load"])
         #expect(log.written == [
@@ -61,7 +61,7 @@ struct EmptyStateFailureTests {
             EmptyStateRetry { throw CancellationError() },
             events: EmptyStateEvents(log: log.log),
             locale: Self.english,
-            announce: heard.announce
+            announcer: Announcer { heard.announce($0) }
         )
         #expect(heard.words.isEmpty)
         #expect(log.written == [LogCoverageTests.Written(.debug, "retrying isOn=false")])

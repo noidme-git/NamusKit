@@ -28,6 +28,7 @@ struct CountdownTests {
     func announcesPhaseChanges() {
         let sink = InMemoryLogSink()
         let log = Log(category: "app", sink: sink, minimumLevel: .debug)
+        let heard = HeardAnnouncements()
         func line(secondsLeft: TimeInterval) -> some View {
             CountdownLine(
                 now: Self.now,
@@ -35,6 +36,8 @@ struct CountdownTests {
                 warning: 3_600,
                 endedText: Text(verbatim: LogCoverageTests.appText)
             )
+            .environment(\.announcer, Announcer { heard.announce($0) })
+            .environment(\.locale, Locale(identifier: "en"))
             .log(log)
         }
         let stage = Stage(line(secondsLeft: 3 * 60 * 60))
@@ -42,6 +45,7 @@ struct CountdownTests {
         stage.show(line(secondsLeft: -60))
         let announced = sink.entries.filter { $0.message.hasPrefix("announced") }
         #expect(announced.map(\.message) == ["announced phase=endingSoon", "announced phase=ended"])
+        #expect(heard.words == ["Ending soon", "Ended"], "announced through the environment's announcer")
         #expect(announced.allSatisfy { $0.level == .debug && $0.category == CountdownEvents.category })
         #expect(sink.entries.contains { $0.message == "appeared phase=running" })
         #expect(!sink.entries.contains { $0.message.contains(LogCoverageTests.appText) })

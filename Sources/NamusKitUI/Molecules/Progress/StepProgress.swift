@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -48,6 +47,7 @@ public struct StepProgress: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The bar.
@@ -71,7 +71,13 @@ public struct StepProgress: View {
         .viewAccessibility(StepProgressLook.accessibility)
         .onChange(of: focus) { _, focus in
             guard let focus else { return }
-            StepProgressLook.announce(focus, count: steps.count, in: locale, events: StepProgressEvents(log: log))
+            StepProgressLook.announce(
+                focus,
+                count: steps.count,
+                in: locale,
+                announcer: announcer,
+                events: StepProgressEvents(log: log)
+            )
         }
     }
 
@@ -154,7 +160,7 @@ extension Array {
     }
 }
 
-/// A step bar's rules and what VoiceOver hears of it: pure value code, except ``announce(_:count:in:events:)``, which
+/// A step bar's rules and what VoiceOver hears of it: pure value code, except ``announce(_:count:in:announcer:events:)``, which
 /// posts the announcement and writes it.
 enum StepProgressLook {
     /// The step the task is at: its place, from 0, and its status.
@@ -243,13 +249,19 @@ enum StepProgressLook {
     }
 
     /// Has VoiceOver say the place and status of the step the task is now at, `focus` among `count` steps, in
-    /// `locale`, and writes the change to `events`.
+    /// `locale`, through `announcer`, and writes the change to `events`.
     @MainActor
-    static func announce(_ focus: Focus, count: Int, in locale: Locale, events: StepProgressEvents) {
+    static func announce(
+        _ focus: Focus,
+        count: Int,
+        in locale: Locale,
+        announcer: Announcer,
+        events: StepProgressEvents
+    ) {
         events.focusChanged(to: focus)
         var words = place(focus.index + 1, of: count, status: focus.status)
         words.locale = locale
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 }
 
