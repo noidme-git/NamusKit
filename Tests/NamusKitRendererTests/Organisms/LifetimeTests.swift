@@ -37,17 +37,19 @@ struct LifetimeTests {
             { "do": "navigate.push", "screen": "home" }, { "do": "alert.show", "alert": "bye" } ] } },
           { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
             { "do": "note.save", "with": { "text": "note" }, "then": [ { "do": "navigate.back" } ],
-              "finally": [ { "do": "state.set", "path": "app.after", "value": true } ] } ] } }
+              "finally": [ { "do": "state.set", "path": "app.after", "value": true } ] } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "navigate.back" }, { "do": "note.save", "with": { "text": "note" } } ] } }
         ] }
         """#)
     ])
 
-    /// A run on the screen `next`, pushed over home, with its session and its four buttons.
+    /// A run on the screen `next`, pushed over home, with its session and its five buttons.
     func startOnNext(_ run: TestRun) async throws -> (ScreenSession, [ResolvedNode]) {
         let next = ScreenInstance(screen: "next")
         #expect(run.runtime.navigation.push(next))
         let session = try await run.top()
-        let buttons = try (0..<4).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
+        let buttons = try (0..<5).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
         return (session, buttons)
     }
 
@@ -181,6 +183,49 @@ struct LifetimeTests {
         await recorder.release()
         await task.value
         #expect(await recorder.calls.map(\.name) == ["note.save"])
+    }
+
+    /// Starts, in a run of its own, what `start` starts on the screen `next` once its session is made, holds it on
+    /// `note.save` as it runs as its screen leaves, then lets the run go: expects the runtime to go, and the list's task
+    /// to be cancelled with it.
+    func expectLettingGoCancelsALeavingList(
+        sourceLocation: SourceLocation = #_sourceLocation,
+        _ start: (TestRun, ScreenSession) throws -> Task<Void, Never>?
+    ) async throws {
+        let recorder: CapabilityRecorder
+        weak var released: AppRuntime?
+        let task: Task<Void, Never>
+        do {
+            let run = try await TestRun.start(Self.project, allowing: ["note.save", "link.open"])
+            let next = ScreenInstance(screen: "next")
+            run.runtime.navigation.push(next)
+            let session = try #require(run.runtime.prepare(next))
+            recorder = run.recorder
+            await recorder.hold("note.save")
+            task = try #require(try start(run, session))
+            await recorder.waitUntilHeld(1)
+            #expect(session.isStopped, sourceLocation: sourceLocation)
+            run.runtime.stop()
+            released = run.runtime
+        }
+        #expect(released == nil, sourceLocation: sourceLocation)
+        #expect(task.isCancelled, sourceLocation: sourceLocation)
+        await recorder.release()
+        await task.value
+    }
+
+    @Test func lettingTheRuntimeGoCancelsAListStillRunningAfterItTookItsOwnScreenAway() async throws {
+        try await expectLettingGoCancelsALeavingList { run, session in
+            let list = try #require(session.definition?.body.children[4].events["tap"])
+            return run.runtime.runner.perform(list, event: "tap", at: "/body/children/4", locals: LocalScope(), in: session, isUserAction: true)
+        }
+    }
+
+    @Test func lettingTheRuntimeGoCancelsTheDisappearListOfAGoneScreen() async throws {
+        try await expectLettingGoCancelsALeavingList { run, session in
+            goBack(run)
+            return run.runtime.runner.start(.disappear, of: session)
+        }
     }
 
     // MARK: Data while the host hides and shows

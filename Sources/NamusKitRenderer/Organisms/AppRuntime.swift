@@ -13,7 +13,8 @@ import Observation
 /// ahead: values, a person's taps and the device's state.
 ///
 /// It runs while its host shows (``start()``) and pauses while it doesn't (``stop()``): its clock and its screens'
-/// sources stop, and their state stays. Letting the runtime go ends everything it started.
+/// sources stop, and their state stays. Letting the runtime go ends everything it started: its clock, the lists a tab
+/// started, and every list its screens started, a list still running as its screen leaves too.
 ///
 /// It writes under "renderer": at debug its start and stop, its clock, and each screen's session made or let go, by
 /// the screen's identifier; at notice each theme chosen; at warning a theme refused or made with fallback colours.
@@ -53,6 +54,9 @@ final class AppRuntime {
     /// Each screen instance's session, observed, so a screen draws once its session is made and draws nothing once
     /// it's let go.
     private var sessions: [UUID: ScreenSession] = [:]
+    /// The sessions let go of, held without keeping them: a list leaving with its screen, or the screen's view, keeps
+    /// one alive, and letting the runtime go ends the lists still running in it.
+    @ObservationIgnored private var releasedSessions: [WeakSession] = []
     @ObservationIgnored private var themes: [Identifier: Theme] = [:]
     @ObservationIgnored private var clockTask: Task<Void, Never>?
     /// Whether the host shows the app: sources listen only then.
@@ -102,6 +106,7 @@ final class AppRuntime {
         clockTask?.cancel()
         for task in tasks.values { task.cancel() }
         for session in sessions.values { session.stop(includingLeavingLists: true) }
+        for released in releasedSessions { released.session?.stop(includingLeavingLists: true) }
     }
 
     // MARK: Sessions
@@ -136,12 +141,14 @@ final class AppRuntime {
     }
 
     /// Lets go of the sessions of screens no longer on any stack: their state ends with them, and the lists still
-    /// running in them stop, except a list leaving with its screen.
+    /// running in them stop, except a list leaving with its screen, which runs on until it ends or the runtime goes.
     func releaseSessions() {
         let live = navigation.liveInstances
+        releasedSessions.removeAll { $0.session == nil }
         for (id, session) in sessions where !live.contains(id) {
             session.stop()
             sessions[id] = nil
+            releasedSessions.append(WeakSession(session: session))
             log.debug("Let go of the session of screen \(public: session.instance.screen)")
         }
     }
@@ -264,6 +271,12 @@ final class AppRuntime {
         for session in sessions.values { session.stopListening() }
         log.debug("Stopped: the clock and \(sessions.count) screen(s)' sources")
     }
+}
+
+/// A session let go of, held without keeping it.
+@MainActor
+private struct WeakSession {
+    weak var session: ScreenSession?
 }
 
 extension Date {

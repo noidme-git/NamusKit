@@ -30,7 +30,8 @@ import NamusKitUI
 /// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask about a link. A
 /// screen's `disappear` list is one from its start, whether the screen left every stack or is only covered. A list
 /// becomes one when its own navigation takes its screen off every stack: the actions after its `navigate.back` or
-/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule.
+/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule. Its session's stopping spares it,
+/// and letting the runtime go cancels it, as it does every other list.
 ///
 /// It writes under "renderer.actions": at info each list run, by event and node, and each capability that succeeded
 /// or was cancelled; at debug each second tap dropped, each list that ended because its screen went, and each list

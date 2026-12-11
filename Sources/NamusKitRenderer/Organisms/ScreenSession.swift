@@ -87,7 +87,8 @@ final class RunningList {
 /// ``stopListening()``), and ``stop(includingLeavingLists:)`` ends it for good when its screen leaves every stack: it
 /// stops its sources, cancels the action lists still running in it, and answers a link still waiting with no, so
 /// nothing a gone screen started can push, present or wait for a person who will never see it. Only a list leaving
-/// with its screen (``RunningList``) runs on, held to what a leaving list may do.
+/// with its screen (``RunningList``) runs on, held to what a leaving list may do, until it ends or the runtime that
+/// let the session go is let go itself.
 @MainActor
 @Observable
 final class ScreenSession {
