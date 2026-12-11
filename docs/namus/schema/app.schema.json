@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "backends": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "allowsSensitive": {
+            "type": "boolean"
+          },
+          "baseURL": {
+            "description": "an https URL with a host, an optional port and path, ending in /, such as https://api.example.com/v1/",
+            "maxLength": 512,
+            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/$",
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "route": {
+            "enum": ["direct", "private", "switchable"],
+            "type": "string"
+          },
+          "writes": {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "common.schema.json#/$defs/comment"
+              },
+              "burst": {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "perSecond": {
+                "exclusiveMinimum": 0,
+                "maximum": 100,
+                "type": "number"
+              }
+            },
+            "required": ["burst", "perSecond"],
+            "type": "object"
+          }
+        },
+        "required": ["baseURL", "route"],
+        "type": "object"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "capabilities": {
+      "items": {
+        "$ref": "common.schema.json#/$defs/qualifiedName"
+      },
+      "maxItems": 128,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "deepLinks": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "confirm": {
+            "$ref": "common.schema.json#/$defs/words"
+          },
+          "pattern": {
+            "description": "a URL pattern: a scheme, ://, and a path with {parameters}, such as shop://product/{productID}",
+            "maxLength": 200,
+            "pattern": "^[a-z][a-z0-9+.-]{0,31}://[A-Za-z0-9/{}._-]+$",
+            "type": "string"
+          },
+          "screen": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          }
+        },
+        "required": ["pattern", "screen"],
+        "type": "object"
+      },
+      "maxItems": 64,
+      "type": "array"
+    },
+    "id": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "images": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "hosts": {
+          "items": {
+            "description": "a host name in lowercase, such as img.example.com",
+            "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+            "type": "string"
+          },
+          "maxItems": 16,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object"
+    },
+    "kind": {
+      "const": "app"
+    },
+    "links": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "$comment": {
+            "$ref": "common.schema.json#/$defs/comment"
+          },
+          "opens": {
+            "enum": ["inApp", "browser"],
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "enum": ["id", "string"],
+              "type": "string"
+            },
+            "maxProperties": 4,
+            "propertyNames": {
+              "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+              "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "url": {
+            "description": "an https URL with a host and a path whose segments are fixed or a whole {parameter}, with no query, user or port, such as https://help.example.com/articles/{articleID}",
+            "maxLength": 512,
+            "pattern": "^https://[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+(/([A-Za-z0-9._~-]+|\\{[a-z][A-Za-z0-9]{0,47}\\}))*/?$",
+            "type": "string"
+          }
+        },
+        "required": ["url"],
+        "type": "object"
+      },
+      "maxProperties": 64,
+      "propertyNames": {
+        "description": "an identifier: lower camel case ASCII letters and digits, 1 to 48 characters, such as productID",
+        "pattern": "^[a-z][A-Za-z0-9]{0,47}$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "minimumRenderer": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "navigation": {
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": ["stack"]
+        },
+        {
+          "required": ["tabs"]
+        }
+      ],
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "stack": {
+          "additionalProperties": false,
+          "properties": {
+            "$comment": {
+              "$ref": "common.schema.json#/$defs/comment"
+            },
+            "root": {
+              "$ref": "common.schema.json#/$defs/identifier"
+            }
+          },
+          "required": ["root"],
+          "type": "object"
+        },
+        "tabs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "$comment": {
+                "$ref": "common.schema.json#/$defs/comment"
+              },
+              "badge": {
+                "$ref": "common.schema.json#/$defs/formula"
+              },
+              "id": {
+                "$ref": "common.schema.json#/$defs/identifier"
+              },
+              "role": {
+                "enum": ["search"],
+                "type": "string"
+              },
+              "root": {
+                "$ref": "common.schema.json#/$defs/identifier"
+              },
+              "systemImage": {
+                "description": "an SF Symbol name, such as checkmark.circle",
+                "pattern": "^[a-z0-9]+(\\.[a-z0-9]+){0,5}$",
+                "type": "string"
+              },
+              "title": {
+                "$ref": "common.schema.json#/$defs/words"
+              }
+            },
+            "required": ["id", "title", "systemImage", "root"],
+            "type": "object"
+          },
+          "maxItems": 6,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "settings": {
+      "$ref": "common.schema.json#/$defs/identifier"
+    },
+    "state": {
+      "$ref": "common.schema.json#/$defs/state"
+    },
+    "strings": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "locales": {
+          "items": {
+            "description": "a locale: a language, optionally a script and a region, such as en, hi or pt-BR",
+            "pattern": "^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2})?$",
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "table": {
+          "description": "a String Catalog table: upper camel case, such as Namus",
+          "pattern": "^[A-Z][A-Za-z0-9]{0,31}$",
+          "type": "string"
+        }
+      },
+      "required": ["table", "locales"],
+      "type": "object"
+    },
+    "theme": {
+      "additionalProperties": false,
+      "properties": {
+        "$comment": {
+          "$ref": "common.schema.json#/$defs/comment"
+        },
+        "choices": {
+          "items": {
+            "$ref": "common.schema.json#/$defs/identifier"
+          },
+          "maxItems": 8,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "default": {
+          "$ref": "common.schema.json#/$defs/identifier"
+        }
+      },
+      "required": ["default"],
+      "type": "object"
+    }
+  },
+  "required": ["namus", "kind", "id", "minimumRenderer", "strings", "theme", "navigation"],
+  "title": "Namus 0.1: a app file",
+  "type": "object"
+}
