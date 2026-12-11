@@ -6,7 +6,7 @@ extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the conversation molecules' samples.
     static func chatReading(of sample: ChatSample) -> Reading {
         switch sample {
-        case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia:
+        case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia, .timestampLineRightToLeft:
             .element(TimestampLineLook.accessibility)
         case .inlineNotice, .inlineNoticeBand, .inlineNoticeAction:
             .element(InlineNoticeLook.wordsAccessibility(isDay: false))
@@ -34,12 +34,20 @@ extension AccessibilityCoverageTests {
                 name: ReactionPickerLook.accessibility(of: .emoji("❤️"), isChosen: true),
                 target: ButtonChromeLook.labelAccessibility
             )
-        case .voiceClipPlayer, .voiceClipPlayerFailed:
-            voiceClip(state: sample == .voiceClipPlayer ? .idle : .failed)
-        case .voiceClipPlayerPlaying, .voiceClipPlayerLive:
+        case .voiceClipPlayer:
+            voiceClip(state: .idle)
+        case .voiceClipPlayerFailed:
+            voiceClip(state: .failed)
+        case .voiceClipPlayerLoading:
+            voiceClip(state: .loading)
+        case .voiceClipPlayerPlaying, .voiceClipPlayerLive, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
             voiceClip(state: .playing)
         case .transferOverlay:
             transfer(.notStarted(byteCount: 2_400_000), direction: .download)
+        case .transferOverlayUpload:
+            transfer(.notStarted(byteCount: 2_400_000), direction: .upload)
+        case .transferOverlayCancelled:
+            transfer(.cancelled, direction: .download)
         case .transferOverlayMoving:
             transfer(.transferring(progress: 0.4), direction: .download)
         case .transferOverlayFailed:

@@ -7,7 +7,7 @@ extension LogCoverageTests {
     /// with `ChatSampleView`.
     static func chatDuty(of sample: ChatSample) -> Duty {
         switch sample {
-        case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia:
+        case .timestampLine, .timestampLineFlagged, .timestampLineOnMedia, .timestampLineRightToLeft:
             .silent(.timestampLine)
         case .inlineNotice, .inlineNoticeBand, .inlineNoticeDay, .inlineNoticeAction:
             .writes(.inlineNotice)
@@ -17,9 +17,11 @@ extension LogCoverageTests {
             .writes(.reactionStrip)
         case .reactionPicker, .reactionPickerChosen:
             .writes(.reactionPicker)
-        case .voiceClipPlayer, .voiceClipPlayerPlaying, .voiceClipPlayerFailed, .voiceClipPlayerLive:
+        case .voiceClipPlayer, .voiceClipPlayerPlaying, .voiceClipPlayerFailed, .voiceClipPlayerLive,
+             .voiceClipPlayerLoading, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
             .writes(.voiceClipPlayer)
-        case .transferOverlay, .transferOverlayMoving, .transferOverlayFailed:
+        case .transferOverlay, .transferOverlayUpload, .transferOverlayMoving, .transferOverlayFailed,
+             .transferOverlayCancelled:
             .writes(.transferOverlay)
         case .sendButton, .sendButtonRecord, .sendButtonSave, .sendButtonDisabled:
             .writes(.sendButton)
@@ -126,7 +128,7 @@ extension LogCoverageTests {
         VoiceClipPlayer.play(state: .failed, source: .tap, events: events) {}
         VoiceClipPlayer.play(state: .paused, source: .accessibility, events: events) {}
         VoiceClipPlayer.seek(HeldValue(Duration.zero).binding, to: 30, events: events)
-        VoiceClipPlayer.changeRate(HeldValue(1.0).binding, events: events)
+        VoiceClipPlayer.changeRate(HeldValue(1.0).binding, among: [1, 1.5, 2], events: events)
         return [
             Written(.debug, "stateChanged state=loading"),
             Written(.debug, "stateChanged state=failed"),
