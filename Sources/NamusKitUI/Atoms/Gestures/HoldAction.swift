@@ -42,8 +42,8 @@ extension View {
     /// Don't use it for everyday actions, which should take a tap, or to slow people down where nothing is at stake.
     ///
     /// - Made of: a long press that reports its pressing, the view's clock, and the theme's impact haptic.
-    /// - Used by: hold to confirm, beside a progress view with ``RingProgressViewStyle``, and an app's actions that are
-    ///   hard to undo, such as an alert for help.
+    /// - Used by: ``HoldToConfirmButton``, beside a progress view with ``RingProgressViewStyle``, and an app's actions
+    ///   that are hard to undo, such as an alert for help.
     ///
     /// - Parameters:
     ///   - duration: How long people hold before it acts.

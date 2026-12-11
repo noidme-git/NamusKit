@@ -412,6 +412,7 @@ ends with what it's made of and what uses it.
 - ``SponsoredMark``
 - ``LinkConfirmation``
 - ``SwiftUI/View/confirmsOpeningLinks(_:)``
+
 ### Molecules: entry, feedback and people
 
 - ``HistogramRow``
@@ -428,20 +429,21 @@ ends with what it's made of and what uses it.
 - ``AvatarRing``
 - ``Avatar/ring(_:)``
 - ``DecoratedAvatar``
+- ``AvatarStack``
 
 ### Molecules: codes, choices, confirming and allowances
 
-- ``AvatarStack``
-- ``ReceiptRow``
 - ``CouponField``
 - ``NumberPad``
 - ``PollOptionRow``
 - ``SuggestionChips``
 - ``HoldToConfirmButton``
 - ``QuotaMeter``
+
 ### Molecules: conversation
 
 - ``TimestampLine``
+- ``ReceiptRow``
 - ``InlineNotice``
 - ``TypingIndicator``
 - ``ReactionStrip``
