@@ -42,9 +42,9 @@ extension Grammar {
             .key("baseURL", .string(baseURL)),
             .optionalKey("credential", .reference("identifier")),
             .key("route", .choice(AppManifest.Route.allCases.map(\.rawValue))),
-            .optionalKey("writes", .object(ObjectShape([
+            .optionalKey("writeBudget", .object(ObjectShape([
                 .key("burst", .integer(minimum: 1, maximum: 1_000)),
-                .key("perSecond", .number(minimum: 0, maximum: 100, exclusiveMinimum: true))
+                .key("refillPerSecond", .number(minimum: 0, maximum: 100, exclusiveMinimum: true))
             ]))),
             .optionalKey("allowsSensitive", .boolean)
         ])), minimum: 0, maximum: Limits.standard.backends)),

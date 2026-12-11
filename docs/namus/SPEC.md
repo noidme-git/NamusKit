@@ -194,7 +194,7 @@ property gets nothing, and a required one shows the node's `fallback`.
 | `navigation` | `{"stack": {"root": "home"}}`, or `{"tabs": [...]}` with 2–6 tabs, each `id`, `title` (words), `systemImage`, `root`, optional `badge` formula and at most one `"role": "search"` |
 | `state` | app state declarations (section 6) |
 | `capabilities` | every capability the project uses, by name (section 13) |
-| `backends` | each with an `https` `baseURL` ending in `/`, a `route`, an optional `credential` the app's Swift supplies, an optional `writes` budget, and `allowsSensitive` |
+| `backends` | each with an `https` `baseURL` ending in `/`, a `route`, an optional `credential` the app's Swift supplies, an optional `writeBudget` (`burst`, then `refillPerSecond`), and `allowsSensitive` |
 | `images` | `hosts` images may load from |
 | `links` | addresses the app may open, `https` with `{parameter}` path segments, each parameter `id` or `string` |
 | `deepLinks` | URL patterns with `{parameter}`s, each naming a screen and optionally words to confirm with |

@@ -40,7 +40,7 @@ public struct ScreenDefinition: Hashable, Sendable {
         /// The source, as `<data file>.<source>`.
         public let source: QualifiedName
         /// The source's parameters.
-        public let arguments: [Identifier: Argument]
+        public let arguments: [Identifier: ArgumentValue]
     }
 
     /// An alert or confirmation dialog the screen may show with `alert.show`.
@@ -51,12 +51,12 @@ public struct ScreenDefinition: Hashable, Sendable {
         public let message: PropertyValue?
         /// How it's shown.
         public let style: Style
-        /// The buttons, one to four.
-        public let buttons: [Button]
+        /// The options, each drawn as one of its buttons: one to four.
+        public let options: [Option]
     }
 
     /// One item of the navigation bar.
-    public struct ToolbarItem: Hashable, Sendable {
+    public struct ToolbarEntry: Hashable, Sendable {
         /// Where it sits.
         public let placement: ToolbarPlacement
         /// What it shows.
@@ -90,7 +90,7 @@ public struct ScreenDefinition: Hashable, Sendable {
     /// Alerts, for `alert.show`.
     public let alerts: [Identifier: Alert]
     /// The navigation bar's items.
-    public let toolbar: [ToolbarItem]
+    public let toolbar: [ToolbarEntry]
     /// The search field; nil for none.
     public let search: Search?
     /// The action lists the screen's own events run.
@@ -133,8 +133,8 @@ extension ScreenDefinition.Alert {
         case destructive
     }
 
-    /// One of an alert's buttons.
-    public struct Button: Hashable, Sendable {
+    /// One choice an alert offers, drawn as one of its buttons.
+    public struct Option: Hashable, Sendable {
         /// The button's title.
         public let title: LocalizedText
         /// Its role; nil for none.

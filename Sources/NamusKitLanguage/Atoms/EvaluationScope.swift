@@ -25,14 +25,15 @@ public struct EvaluationScope: Sendable {
         public static let app = Root("app")
         /// The screen's state.
         public static let screen = Root("screen")
-        /// The screen's or fragment's parameters.
-        public static let params = Root("params")
+        /// The screen's or fragment's parameters, written `params` in formulas.
+        public static let parameters = Root("params")
         /// The screen's data sources: each a record of `phase`, `value`, `error`, `isRefreshing` and `hasMore`.
         public static let data = Root("data")
         /// The settings.
         public static let settings = Root("settings")
-        /// Read-only context: locale, layout direction, text size, whether the device is online, the time.
-        public static let env = Root("env")
+        /// Read-only context, written `env` in formulas: locale, layout direction, text size, whether the device is
+        /// online, the time.
+        public static let environment = Root("env")
         /// A finished action's result, inside `then`.
         public static let result = Root("result")
         /// A failed action's error, inside `catch`: a record with `kind`.

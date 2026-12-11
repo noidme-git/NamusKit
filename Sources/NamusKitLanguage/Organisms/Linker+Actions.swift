@@ -195,7 +195,7 @@ extension Linker {
 
     private mutating func checkWrite(
         _ path: StatePath,
-        _ argument: Argument,
+        _ argument: ArgumentValue,
         in scope: NodeScope,
         at pointer: JSONPointer
     ) {
@@ -233,7 +233,7 @@ extension Linker {
 
     private mutating func checkNavigation(
         to screen: Identifier,
-        _ arguments: [Identifier: Argument],
+        _ arguments: [Identifier: ArgumentValue],
         in scope: NodeScope,
         at pointer: JSONPointer
     ) {
@@ -241,7 +241,7 @@ extension Linker {
         guard let parameters = parameters(ofScreen: screen) else {
             return checkScreenExists(screen, file: scope.file, at: pointer.appending("screen"))
         }
-        let list = parameters.map { Parameter($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive) }
+        let list = parameters.map { ParameterDeclaration($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive) }
         let isNative = project.screens[screen] == nil
         let sensitive = checkArguments(
             arguments, against: list, in: scope.formulas, file: scope.file, at: pointer.appending("with"),
@@ -285,7 +285,7 @@ extension Linker {
 
     private mutating func checkSend(
         _ name: QualifiedName,
-        _ arguments: [Identifier: Argument],
+        _ arguments: [Identifier: ArgumentValue],
         in scope: NodeScope,
         at pointer: JSONPointer
     ) -> TypedValue? {
@@ -299,7 +299,7 @@ extension Linker {
             return nil
         }
         let allowsSensitive = manifest.value.backends[endpoint.backend]?.allowsSensitive ?? false
-        let parameters = endpoint.parameters.map { Parameter($0.key, $0.value, isSensitive: allowsSensitive) }
+        let parameters = endpoint.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive) }
         checkArguments(
             arguments,
             against: parameters,
@@ -313,7 +313,7 @@ extension Linker {
 
     private mutating func checkLink(
         _ name: Identifier,
-        _ arguments: [Identifier: Argument],
+        _ arguments: [Identifier: ArgumentValue],
         in scope: NodeScope,
         at pointer: JSONPointer
     ) {
@@ -326,7 +326,7 @@ extension Linker {
             )
         }
         let parameters = link.parameters.map { name, kind in
-            Parameter(name, kind == .id ? .id : .string, isSensitive: false)
+            ParameterDeclaration(name, kind == .id ? .id : .string, isSensitive: false)
         }
         checkArguments(
             arguments,
@@ -340,7 +340,7 @@ extension Linker {
 
     private mutating func checkCapability(
         _ name: QualifiedName,
-        _ arguments: [Identifier: Argument],
+        _ arguments: [Identifier: ArgumentValue],
         in scope: NodeScope,
         at pointer: JSONPointer
     ) -> TypedValue? {

@@ -267,7 +267,7 @@ enum LogCoverage {
     static let silentTypes: [String: String] = [
         "Action": "A value read from a definition; the validator logs the codes of what's wrong with it.",
         "AppManifest": "A value read from a definition.",
-        "Argument": "A value: a literal or a formula.",
+        "ArgumentValue": "A value: a literal or a formula.",
         "BuildConfiguration": "A value naming a build's configuration.",
         "Capability": "A registration; its owning kit logs what it does when called.",
         "ComponentSchema": "A registration, logged by the vocabulary by count.",
@@ -293,7 +293,7 @@ enum LogCoverage {
         "Migrator": "Pure rewriting the reader runs and logs by version.",
         "NativeScreen": "A registration, logged by the vocabulary by count.",
         "Node": "A value read from a definition.",
-        "Parameter": "A value in a registration.",
+        "ParameterDeclaration": "A value in a registration.",
         "PropertyValue": "A value read from a definition.",
         "QualifiedName": "A name.",
         "RecordType": "A registration or a declared type, logged by count.",

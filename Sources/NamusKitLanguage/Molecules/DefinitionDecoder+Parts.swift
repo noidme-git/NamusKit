@@ -28,7 +28,7 @@ extension DefinitionDecoder {
             if case .string(let name) = padding.json, let spacing = Node.Modifiers.Spacing(rawValue: name) {
                 modifiers.padding = .all(spacing)
             } else {
-                let edges = Set(padding.member("edges").strings.compactMap(Node.Modifiers.Edge.init(rawValue:)))
+                let edges = Set(padding.member("edges").strings.compactMap(Node.Modifiers.PaddingEdge.init(rawValue:)))
                 let amount = parse(padding.member("amount"), "spacing", placeholder: .medium, Node.Modifiers.Spacing.init(rawValue:))
                 modifiers.padding = .edges(edges, amount)
             }
@@ -38,13 +38,13 @@ extension DefinitionDecoder {
             modifiers.frame = Node.Modifiers.Frame(
                 width: frame.optionalString("width").flatMap(Node.Modifiers.Sizing.init(rawValue:)),
                 height: frame.optionalString("height").flatMap(Node.Modifiers.Sizing.init(rawValue:)),
-                alignment: frame.optionalString("alignment").flatMap(Node.Modifiers.Alignment.init(rawValue:))
+                alignment: frame.optionalString("alignment").flatMap(Node.Modifiers.ContentAlignment.init(rawValue:))
             )
         }
         modifiers.disabled = value.optional("disabled").flatMap { propertyValue($0) }
         modifiers.concealed = value.optional("concealed").flatMap { propertyValue($0) }
         modifiers.skeleton = value.optional("skeleton").flatMap { propertyValue($0) }
-        modifiers.privacySensitive = value.optionalBool("privacySensitive")
+        modifiers.isPrivacySensitive = value.optionalBool("privacySensitive")
         modifiers.legibilityScrim = value.optionalString("legibilityScrim").flatMap(
             Node.Modifiers.ScrimEdge.init(rawValue:)
         )
@@ -145,7 +145,7 @@ extension DefinitionDecoder {
         value?.identifierMap { valueType($0) }.compactMapValues { $0 } ?? [:]
     }
 
-    mutating func arguments(_ value: Object?) -> [Identifier: Argument] {
+    mutating func arguments(_ value: Object?) -> [Identifier: ArgumentValue] {
         value?.identifierMap { argument($0) }.compactMapValues { $0 } ?? [:]
     }
 
@@ -207,8 +207,8 @@ extension DefinitionDecoder {
         }
     }
 
-    mutating func argument(_ value: Object) -> Argument? {
-        if case .object = value.json { return formula(value).map(Argument.formula) }
+    mutating func argument(_ value: Object) -> ArgumentValue? {
+        if case .object = value.json { return formula(value).map(ArgumentValue.formula) }
         return .literal(literal(value))
     }
 

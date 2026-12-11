@@ -36,7 +36,7 @@ extension Linker {
             }
             for (event, actions) in screen.events { visit(actions, isUserAction: event.isUserAction, from: nil) }
             for alert in screen.alerts.values {
-                for button in alert.buttons { visit(button.actions, isUserAction: true, from: nil) }
+                for button in alert.options { visit(button.actions, isUserAction: true, from: nil) }
             }
             for (name, actions) in screen.actionLists { visit(actions, isUserAction: true, from: name) }
             for item in screen.toolbar { visit(item.item) }

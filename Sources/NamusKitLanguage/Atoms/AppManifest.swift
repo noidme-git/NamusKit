@@ -64,7 +64,7 @@ public struct AppManifest: Hashable, Sendable {
         /// The network path requests take.
         public let route: Route
         /// How fast writes may go; nil for no pacing.
-        public let writes: Writes?
+        public let writeBudget: WriteBudget?
         /// Whether the backend may be sent sensitive values.
         public let allowsSensitive: Bool
     }
@@ -125,12 +125,13 @@ public struct AppManifest: Hashable, Sendable {
 }
 
 extension AppManifest.Backend {
-    /// How fast writes may go: a burst, then a steady rate.
-    public struct Writes: Hashable, Sendable {
+    /// How fast writes may go: a burst, then a steady refill, as a token bucket paces them. Written in the manifest
+    /// as `"writeBudget": {"burst": 20, "refillPerSecond": 2}`.
+    public struct WriteBudget: Hashable, Sendable {
         /// How many writes may go at once.
         public let burst: Int
         /// How many writes per second may follow.
-        public let perSecond: Double
+        public let refillPerSecond: Double
     }
 }
 

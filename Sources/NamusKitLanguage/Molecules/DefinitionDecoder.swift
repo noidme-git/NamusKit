@@ -99,13 +99,13 @@ extension DefinitionDecoder {
             state: stateDeclarations(root.optionalObject("state")),
             capabilities: root.optional("capabilities")?.strings.compactMap(QualifiedName.init(rawValue:)) ?? [],
             backends: root.optionalObject("backends")?.identifierMap { backend in
-                let writes = backend.optionalObject("writes")
+                let budget = backend.optionalObject("writeBudget")
                 return AppManifest.Backend(
                     baseURL: parse(backend.member("baseURL"), "URL", placeholder: URL.homeDirectory) { URL(string: $0) },
                     credential: backend.optionalIdentifier("credential"),
                     route: parse(backend.member("route"), "route", placeholder: .direct, AppManifest.Route.init(rawValue:)),
-                    writes: writes.map {
-                        AppManifest.Backend.Writes(burst: $0.integer("burst"), perSecond: $0.number("perSecond"))
+                    writeBudget: budget.map {
+                        AppManifest.Backend.WriteBudget(burst: $0.integer("burst"), refillPerSecond: $0.number("refillPerSecond"))
                     },
                     allowsSensitive: backend.bool("allowsSensitive")
                 )
@@ -156,8 +156,8 @@ extension DefinitionDecoder {
                     title: propertyValue(alert.member("title")) ?? .verbatim(""),
                     message: alert.optional("message").flatMap { propertyValue($0) },
                     style: parse(alert.optional("style"), "alert style", absent: .alert, ScreenDefinition.Alert.Style.init(rawValue:)),
-                    buttons: alert.array("buttons").map { button in
-                        ScreenDefinition.Alert.Button(
+                    options: alert.array("buttons").map { button in
+                        ScreenDefinition.Alert.Option(
                             title: localizedText(button.member("title")),
                             role: button.optionalString("role").flatMap(ScreenDefinition.Alert.Role.init(rawValue:)),
                             actions: button.optional("do").map { actions($0) } ?? []
@@ -166,7 +166,7 @@ extension DefinitionDecoder {
                 )
             } ?? [:],
             toolbar: root.optional("toolbar")?.elements.map { item in
-                ScreenDefinition.ToolbarItem(
+                ScreenDefinition.ToolbarEntry(
                     placement: parse(
                         item.member("placement"), "placement", placeholder: .primaryAction, ScreenDefinition.ToolbarPlacement.init
                     ),

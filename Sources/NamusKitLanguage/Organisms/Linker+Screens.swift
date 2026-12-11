@@ -76,7 +76,7 @@ extension Linker {
             if let message = alert.message {
                 checkText(message, isRequired: false, in: scope, at: pointer.appending("message"))
             }
-            for (index, button) in alert.buttons.enumerated() {
+            for (index, button) in alert.options.enumerated() {
                 let buttonPointer = pointer.appending("buttons").appending(index)
                 checkWords(button.title, in: scope.formulas, file: file, at: buttonPointer.appending("title"))
                 check(button.actions, isUserAction: true, depth: 1, in: scope, at: buttonPointer.appending("do"))
@@ -139,12 +139,12 @@ extension Linker {
     // MARK: Data requests
 
     /// The parameters of a source, with whether each accepts a sensitive value.
-    private func parameters(of source: DataDefinition.Source, in file: DataDefinition) -> [Parameter] {
+    private func parameters(of source: DataDefinition.Source, in file: DataDefinition) -> [ParameterDeclaration] {
         switch source.origin {
         case .endpoint(let name):
             guard let endpoint = file.endpoints[name] else { return [] }
             let allowsSensitive = manifest.value.backends[endpoint.backend]?.allowsSensitive ?? false
-            return endpoint.parameters.map { Parameter($0.key, $0.value, isSensitive: allowsSensitive) }
+            return endpoint.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive) }
         case .provider(let name):
             return vocabulary.providers[name]?.parameters ?? []
         case .socket, .bundled:
@@ -183,8 +183,8 @@ extension Linker {
     /// - Returns: The names of the arguments whose values are sensitive.
     @discardableResult
     mutating func checkArguments(
-        _ arguments: [Identifier: Argument],
-        against parameters: [Parameter],
+        _ arguments: [Identifier: ArgumentValue],
+        against parameters: [ParameterDeclaration],
         in context: FormulaContext,
         file: String,
         at pointer: JSONPointer,

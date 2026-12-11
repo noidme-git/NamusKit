@@ -85,7 +85,7 @@ extension Node {
         /// Whether the node is drawn as a loading skeleton: a literal or a formula.
         public var skeleton: PropertyValue?
         /// Whether the node is redacted in the app switcher's snapshot and in widgets.
-        public var privacySensitive: Bool?
+        public var isPrivacySensitive: Bool?
         /// The edge a legibility scrim darkens.
         public var legibilityScrim: ScrimEdge?
         /// Per-component token overrides for this part of the tree, by component and token.
@@ -143,7 +143,7 @@ extension Node.Modifiers {
     }
 
     /// An edge padding applies to. Leading and trailing follow the reading direction.
-    public enum Edge: String, Hashable, Sendable, CaseIterable {
+    public enum PaddingEdge: String, Hashable, Sendable, CaseIterable {
         /// The top edge.
         case top
         /// The bottom edge.
@@ -163,7 +163,7 @@ extension Node.Modifiers {
         /// The same spacing on every edge.
         case all(Spacing)
         /// Spacing on the given edges.
-        case edges(Set<Edge>, Spacing)
+        case edges(Set<PaddingEdge>, Spacing)
     }
 
     /// How a frame sizes along one axis.
@@ -175,7 +175,7 @@ extension Node.Modifiers {
     }
 
     /// Where content sits in a larger frame.
-    public enum Alignment: String, Hashable, Sendable, CaseIterable {
+    public enum ContentAlignment: String, Hashable, Sendable, CaseIterable {
         /// At the leading edge.
         case leading
         /// In the middle.
@@ -195,7 +195,7 @@ extension Node.Modifiers {
         /// How the height sizes; nil to leave it to the component.
         public let height: Sizing?
         /// Where the content sits; nil for the centre.
-        public let alignment: Alignment?
+        public let alignment: ContentAlignment?
     }
 
     /// The edge a legibility scrim darkens behind text over media.
