@@ -431,9 +431,17 @@ struct DefinitionDecoder {
         return tokens
     }
 
-    private func range(_ value: Object?) -> ClosedRange<Double>? {
-        guard let bounds = value?.elements.map(\.numberValue), bounds.count == 2 else { return nil }
-        return bounds[0] <= bounds[1] ? bounds[0]...bounds[1] : nil
+    private mutating func range(_ value: Object?) -> ClosedRange<Double>? {
+        guard let value else { return nil }
+        let bounds = value.elements.map(\.numberValue)
+        guard bounds.count == 2, bounds[0] <= bounds[1] else {
+            diagnostics.append(Diagnostic(
+                .outOfRange, file: file, at: value.pointer,
+                "A range is [lowest, highest], with the lowest first."
+            ))
+            return nil
+        }
+        return bounds[0]...bounds[1]
     }
 
     private func part(_ value: Object) -> DataDefinition.Part {
