@@ -2,14 +2,14 @@ import SwiftUI
 
 extension Avatar {
     /// Marks the avatar with a dot while the person is online: an ``IndicatorDot`` at the circle's bottom trailing
-    /// edge, cut out of the picture by a ring in the colour of the surface the avatar sits on.
+    /// edge, cut out of the picture in the colour of the surface the avatar sits on.
     ///
     /// The dot shows for ``Presence/online`` and while the person is composing something, which means they're online
     /// too; every other state, "Active today" or a time last seen, is said in words, such as a row's subtitle, so the
     /// dot never stands for a time. The dot is sized by the avatar's named size, small beside a line of text and large
     /// on a profile, and grows with Dynamic Type as the dot does; its centre sits where the circle's edge, or the
     /// ring's with ``DecoratedAvatar/ring(_:)``, crosses the diagonal, inside the avatar's frame. Its tone, success
-    /// unless the tokens say otherwise, and the surface the ring is drawn in, the screen's background unless the
+    /// unless the tokens say otherwise, and the surface of the cut-out around it, the screen's background unless the
     /// avatar sits on another, come from ``AvatarPresenceTokens``. It sits at the trailing edge in every layout
     /// direction, so on the left in right-to-left languages.
     ///
@@ -17,10 +17,10 @@ extension Avatar {
     /// Avatar(contact.name, image: contact.photo)
     ///     .presence(contact.presence)
     ///
-    /// // On a card, the ring takes the card's colour.
+    /// // On a card, the cut-out around the dot takes the card's colour.
     /// Avatar(profile.name, size: .large)
     ///     .presence(.online)
-    ///     .componentTokens(\.avatarPresence, AvatarPresenceTokens(ring: .card))
+    ///     .componentTokens(\.avatarPresence, AvatarPresenceTokens(cutOutSurface: .card))
     /// ```
     ///
     /// VoiceOver reads the avatar and its dot as one element: the name, then "Online" while the dot shows; an avatar
@@ -31,7 +31,7 @@ extension Avatar {
     ///
     /// It returns a ``DecoratedAvatar``, so a ring and an edit button can be added to the same avatar.
     ///
-    /// - Made of: an ``Avatar``, an ``IndicatorDot`` and a ring in the colour of the surface around it.
+    /// - Made of: an ``Avatar``, an ``IndicatorDot`` and a cut-out in the colour of the surface around it.
     /// - Used by: an app's conversation rows, contact lists, profile cards and chat headers.
     ///
     /// - Parameter presence: Whether the person is around, as the app may show it.
@@ -65,8 +65,9 @@ enum AvatarPresenceLook {
         dotLength / 2 + max(centreInset, dotLength / 2)
     }
 
-    /// The width of the ring that cuts the dot out of the picture: the theme's emphasized edge, which is at least thin.
-    static func ringWidth(_ borders: Theme.Borders) -> Theme.BorderWidth {
+    /// The width of the cut-out that parts the dot from the picture: the theme's emphasized edge, which is at least
+    /// thin.
+    static func cutOutWidth(_ borders: Theme.Borders) -> Theme.BorderWidth {
         borders.emphasized
     }
 

@@ -56,14 +56,29 @@ enum AvatarRingLook {
         fraction.shownFraction ?? 0
     }
 
-    /// What VoiceOver hears of `ring` after the avatar's name: for progress, its share as a whole percentage; for
-    /// updates nothing here, since the segmented ring's own value is joined in.
+    /// What VoiceOver hears of `ring` after the avatar's name: for updates, the segmented ring's words, such as "3 new"
+    /// or "All seen", and nothing for no updates; for progress, its share as a whole percentage.
     static func value(_ ring: AvatarRing) -> Text? {
         switch ring {
-        case .segments:
-            nil
+        case .segments(let seen):
+            SegmentedRingLook.valueWords(seen: seen).map { Text($0) }
         case .progress(let fraction, _):
             PercentReading.spokenText(shownFraction(fraction))
+        }
+    }
+
+    /// How thick `ring` draws at its widest with `borders`: the room the avatar leaves for it outside its gap. A ring
+    /// of updates thickens its new arcs with Differentiate Without Color; progress is the emphasized edge.
+    static func widestThickness(
+        of ring: AvatarRing,
+        borders: Theme.Borders,
+        differentiatesWithoutColor: Bool
+    ) -> Theme.BorderWidth {
+        switch ring {
+        case .segments:
+            SegmentedRingLook.widestThickness(borders: borders, differentiatesWithoutColor: differentiatesWithoutColor)
+        case .progress:
+            borders.emphasized
         }
     }
 }
