@@ -107,6 +107,18 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aReleaseBuildLogsThatItIgnoresTheDebugConfiguration() async throws {
+        try await TemporaryBundle.with(project.lockedFiles) { bundle in
+            let loader = AppLoader(
+                vocabulary: TestVocabulary.standard, configuration: .debug, compiledAs: .release, clock: ManualClock(),
+                log: log
+            )
+            _ = try await loader.load(from: bundle)
+        }
+        expectEntry(.notice, "language.loader", "Checking as a release build: a release build ignores the debug configuration")
+        expectNothingPersonal()
+    }
+
     @Test func loadingLogsAProjectTheLockRefuses() async throws {
         await TemporaryBundle.expectRefusal(project.projectFiles, log: log)
         expectEntry(.error, "language.lock", "Refused a project with no lock")
