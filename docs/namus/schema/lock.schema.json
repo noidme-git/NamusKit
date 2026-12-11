@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "$comment": {
+      "$ref": "common.schema.json#/$defs/comment"
+    },
+    "files": {
+      "additionalProperties": {
+        "description": "a file hash: sha256- and 43 characters of base64url",
+        "pattern": "^sha256-[A-Za-z0-9_-]{43}$",
+        "type": "string"
+      },
+      "maxProperties": 500,
+      "minProperties": 1,
+      "propertyNames": {
+        "description": "a path in the project: names of letters, digits, _ and -, with dots only between them, joined by /",
+        "maxLength": 128,
+        "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*(/[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z0-9_-]+)*)*$",
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "kind": {
+      "const": "lock"
+    },
+    "namus": {
+      "$ref": "common.schema.json#/$defs/version"
+    }
+  },
+  "required": ["namus", "kind", "files"],
+  "title": "Namus 0.1: a lock file",
+  "type": "object"
+}

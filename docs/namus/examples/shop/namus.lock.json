@@ -1,0 +1,13 @@
+{
+  "files": {
+    "Namus.xcstrings": "sha256-I9sSsdogpoO8jeUBq9Jn1Pw2VJ4IdBwKVrQw-2ginFA",
+    "app.namus.json": "sha256-b1_FZgqAAZo06XwV8ooGgqZxb4FvtclWE0rJvslmwfc",
+    "data/shop.namus.json": "sha256-CItUmWKUm6VPQmYFBKkyIdfuv24aFbUKajUpb3SLy28",
+    "screens/home.namus.json": "sha256-fKp6RdDUEP78n217P261u-R9SKPmGep9ZLSWCgFn898",
+    "screens/product.namus.json": "sha256-fvIa15LLeSUxN-2DK5XBtbjHN4DjqRk24YPnHpuMxDw",
+    "settings.namus.json": "sha256-PExCHCNbw074UkJRyTgJLFR22RuUuRHL_5d3jQZb55w",
+    "themes/brand.namus.json": "sha256-qVZNyiSttg08TA4NMHStneh3BfssiD066ZBLn-M2MD4"
+  },
+  "kind": "lock",
+  "namus": "0.1"
+}

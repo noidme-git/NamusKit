@@ -31,7 +31,9 @@ public struct Avatar: View {
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    private let size: Size
+    /// How large the circle is: what the molecules that add to an avatar, such as its presence dot, size their parts
+    /// by.
+    let size: Size
 
     /// Creates an avatar showing `image`, or the initials of `name` until there is one.
     ///
@@ -142,6 +144,14 @@ extension Avatar {
             case .extraLarge: 88
             case .custom(let diameter): max(diameter, 0)
             }
+        }
+
+        /// The named size this one draws as: itself, or for a custom diameter the named size nearest it, so what sits
+        /// on an avatar, such as a presence dot, is sized by the four named sizes alone.
+        var named: Size {
+            guard case .custom(let diameter) = self else { return self }
+            let named: [Size] = [.small, .medium, .large, .extraLarge]
+            return named.min { abs($0.standardDiameter - diameter) < abs($1.standardDiameter - diameter) } ?? .medium
         }
 
         /// The circle's diameter at `density` while text is drawn at `textScale` times its default size: a named

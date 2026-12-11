@@ -1,4 +1,5 @@
 import NamusKitCore
+import NamusKitTesting
 import Synchronization
 import SwiftUI
 import Testing
@@ -13,7 +14,7 @@ struct LoadedImageTests {
     static func run(
         _ reference: ImageReference?,
         loader: (any ImageLoader)?,
-        clock: AdvancingClock = AdvancingClock(),
+        clock: ManualClock = ManualClock(),
         log: MoleculeLog
     ) async -> LoadedImagePhase {
         await LoadedImageLook.run(
@@ -28,7 +29,7 @@ struct LoadedImageTests {
     @Test("A load writes its start, with the reference redacted, and how long it took on the injected clock")
     func loads() async throws {
         let log = MoleculeLog()
-        let clock = AdvancingClock()
+        let clock = ManualClock()
         let loader = FakeImageLoader(.image, clock: clock, takes: .milliseconds(120))
         let phase = await Self.run(Self.reference, loader: loader, clock: clock, log: log)
         guard case .loaded = phase else {
@@ -75,7 +76,7 @@ struct LoadedImageTests {
                 Self.reference,
                 loader: loader,
                 pixelSize: Self.size,
-                stopwatch: Stopwatch(AdvancingClock()),
+                stopwatch: Stopwatch(ManualClock()),
                 events: events
             )
         }
@@ -270,11 +271,11 @@ final class FakeImageLoader: ImageLoader {
     }
 
     private let outcome: Outcome
-    private let clock: AdvancingClock
+    private let clock: ManualClock
     private let takes: Duration
     private let asked = Mutex<[CGSize]>([])
 
-    init(_ outcome: Outcome, clock: AdvancingClock = AdvancingClock(), takes: Duration = .zero) {
+    init(_ outcome: Outcome, clock: ManualClock = ManualClock(), takes: Duration = .zero) {
         self.outcome = outcome
         self.clock = clock
         self.takes = takes
@@ -294,45 +295,5 @@ final class FakeImageLoader: ImageLoader {
         case .cancelled: throw CancellationError()
         case .urlCancelled: throw URLError(.cancelled)
         }
-    }
-}
-
-/// A clock that moves only when a test moves it: what a ``Stopwatch`` reads in a test.
-final class AdvancingClock: Clock, Sendable {
-    /// A reading of the clock: how far it has moved.
-    struct Instant: InstantProtocol {
-        let offset: Duration
-
-        func advanced(by duration: Duration) -> Instant {
-            Instant(offset: offset + duration)
-        }
-
-        func duration(to other: Instant) -> Duration {
-            other.offset - offset
-        }
-
-        static func < (lhs: Instant, rhs: Instant) -> Bool {
-            lhs.offset < rhs.offset
-        }
-    }
-
-    private let moved = Mutex(Duration.zero)
-
-    var now: Instant {
-        Instant(offset: moved.withLock { $0 })
-    }
-
-    var minimumResolution: Duration {
-        .zero
-    }
-
-    /// Moves the clock on by `duration`.
-    func advance(by duration: Duration) {
-        moved.withLock { $0 += duration }
-    }
-
-    /// Nothing in these tests waits on the clock.
-    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
-        throw CancellationError()
     }
 }
