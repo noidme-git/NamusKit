@@ -21,7 +21,8 @@ import SwiftUI
 /// focus and a danger edge while it has an error or is over its limit. Under it, the error, with its symbol, in the
 /// danger tone, or else the help, in the help role, and, given a limit, a counter such as "12/50", in danger once it's
 /// over. At accessibility text sizes the counter goes under the help, so neither is squeezed. A secure field has a
-/// button that shows and hides what's typed. A field on the vertical axis grows from three lines as the words do. The
+/// button that shows and hides what's typed, keeping the input's focus and the keyboard as it does. A field on the
+/// vertical axis grows from three lines as the words do. The
 /// roles and space come from the ``FormFieldTokens``.
 ///
 /// VoiceOver reads the input by its label, with "required" after it when it is, its value as the system reads it, and
@@ -33,7 +34,7 @@ import SwiftUI
 ///
 /// It writes to the log under "ui.form-field": at debug as it gains and loses focus, as it turns valid again and as it
 /// comes back within its limit; at warning as an error appears or changes, with its
-/// reason, and as it goes over its limit; at info each tap on show or hide. Never the label, what's typed, its length
+/// reason, and as it goes over its limit or shows up over it; at info each tap on show or hide. Never the label, what's typed, its length
 /// or the error's words.
 ///
 /// Don't use it for a phone number, which takes a ``PhoneField``, or for a search, which takes a search field. Don't
@@ -168,13 +169,14 @@ public struct FormField: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @EnvironmentLog private var log
-    @FocusState private var isFocused: Bool
+    @FocusState private var focus: FormFieldInput?
     @State private var isRevealed = false
     @AccessibilityFocusState private var isReadingError: Bool
 
     /// The field.
     public var body: some View {
         let tokens = theme.components.formField
+        let isFocused = focus != nil
         let count = text.wrappedValue.count
         let isOverLimit = FormFieldLook.isOverLimit(count: count, limit: limit)
         let isInvalid = error != nil || isOverLimit
@@ -187,10 +189,6 @@ public struct FormField: View {
             HStack(alignment: axis == .vertical ? .firstTextBaseline : .center, spacing: theme.spacing.small) {
                 input
                     .textFieldStyle(.plain)
-                    .focused($isFocused)
-                    .viewAccessibility(
-                        FormFieldLook.inputAccessibility(label: label, isRequired: isRequired, error: error)
-                    )
                 if isSecure {
                     IconButton(
                         title: Text(FormFieldLook.revealName(isRevealed: isRevealed)),
@@ -199,6 +197,7 @@ public struct FormField: View {
                         role: nil
                     ) {
                         FormFieldLook.toggleReveal($isRevealed, events: FormFieldEvents(log: log))
+                        focus = FormFieldLook.focus(after: focus, isRevealed: isRevealed)
                     }
                     .controlSize(.small)
                 }
@@ -216,7 +215,7 @@ public struct FormField: View {
                 isReadingError: $isReadingError
             )
         }
-        .onChange(of: isFocused) { _, isFocused in
+        .onChange(of: focus != nil) { _, isFocused in
             FieldEvents(log: log, category: FormFieldEvents.category).focusChanged(isFocused: isFocused)
         }
         .onChange(of: error?.reason, initial: true) { previous, reason in
@@ -226,22 +225,44 @@ public struct FormField: View {
                 isReadingError = true
             }
         }
-        .onChange(of: isOverLimit) { _, isOverLimit in
-            FormFieldEvents(log: log).limitChanged(isOver: isOverLimit)
+        .onChange(of: isOverLimit, initial: true) { wasOverLimit, isOverLimit in
+            FormFieldEvents(log: log).limitChanged(from: wasOverLimit, to: isOverLimit)
         }
     }
 
-    /// The input: a secure field while it's hidden, a text field that grows from three lines on the vertical axis, or
-    /// a text field of one line.
+    /// The input: a secure field and a text field kept side by side, one shown, so show and hide moves the focus from
+    /// one to the other and the keyboard stays; a text field that grows from three lines on the vertical axis; or a
+    /// text field of one line.
     @ViewBuilder private var input: some View {
-        if isSecure && !isRevealed {
-            SecureField(text: text, prompt: prompt) { label }
-        } else if axis == .vertical && !isSecure {
-            TextField(text: text, prompt: prompt, axis: .vertical) { label }
-                .lineLimit(FormFieldLook.minimumLines...)
+        if isSecure {
+            ZStack(alignment: .leading) {
+                field(.hidden) { SecureField(text: text, prompt: prompt) { label } }
+                field(.shown) { TextField(text: text, prompt: prompt) { label } }
+            }
+        } else if axis == .vertical {
+            field(.shown) {
+                TextField(text: text, prompt: prompt, axis: .vertical) { label }
+                    .lineLimit(FormFieldLook.minimumLines...)
+            }
         } else {
-            TextField(text: text, prompt: prompt) { label }
+            field(.shown) { TextField(text: text, prompt: prompt) { label } }
         }
+    }
+
+    /// One of the inputs, as `kind`: focused through the field's focus, and, while show and hide hasn't chosen it, out
+    /// of sight, taps, focus and VoiceOver's reach.
+    private func field(_ kind: FormFieldInput, @ViewBuilder input: () -> some View) -> some View {
+        let isShown = FormFieldLook.input(isRevealed: isRevealed || !isSecure) == kind
+        return input()
+            .focused($focus, equals: kind)
+            .opacity(isShown ? 1 : 0)
+            .allowsHitTesting(isShown)
+            .disabled(!isShown)
+            .viewAccessibility(
+                isShown
+                    ? FormFieldLook.inputAccessibility(label: label, isRequired: isRequired, error: error)
+                    : .hidden
+            )
     }
 }
 

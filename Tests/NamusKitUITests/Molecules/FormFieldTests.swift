@@ -51,6 +51,31 @@ struct FormFieldTests {
         #expect(!FormFieldLook.isOverLimit(count: 5_000, limit: nil))
     }
 
+    @Test("Over the limit is written as the field shows up over it or goes over, within it only after it was over")
+    func limitWritten() {
+        let log = MoleculeLog()
+        let events = FormFieldEvents(log: log.log)
+        events.limitChanged(from: false, to: false)
+        events.limitChanged(from: true, to: true)
+        events.limitChanged(from: true, to: false)
+        events.limitChanged(from: false, to: true)
+        #expect(log.written == [
+            LogCoverageTests.Written(.warning, "overLimit"),
+            LogCoverageTests.Written(.debug, "withinLimit"),
+            LogCoverageTests.Written(.warning, "overLimit")
+        ])
+    }
+
+    @Test("Show and hide moves the focus to the input it shows, keeping it where an input had it, and none otherwise")
+    func focusAcrossReveal() {
+        #expect(FormFieldLook.input(isRevealed: false) == .hidden)
+        #expect(FormFieldLook.input(isRevealed: true) == .shown)
+        #expect(FormFieldLook.focus(after: .hidden, isRevealed: true) == .shown)
+        #expect(FormFieldLook.focus(after: .shown, isRevealed: false) == .hidden)
+        #expect(FormFieldLook.focus(after: nil, isRevealed: true) == nil)
+        #expect(FormFieldLook.focus(after: nil, isRevealed: false) == nil)
+    }
+
     @Test("An error is announced as it appears or changes, never as the field shows up with it or as it goes")
     func announces() {
         #expect(FormFieldLook.announces(from: nil, to: .format))
@@ -122,12 +147,9 @@ struct FormFieldTests {
         )
         .frame(width: 340)
         let applied = AppliedAccessibilityReading.values(in: field)
-        #expect(applied.contains(FormFieldLook.inputAccessibility(
-            label: Text(verbatim: "Password"),
-            isRequired: true,
-            error: nil
-        )))
-        #expect(applied.contains(.hidden), "the label, read with the input")
+        let input = FormFieldLook.inputAccessibility(label: Text(verbatim: "Password"), isRequired: true, error: nil)
+        #expect(applied.filter { $0 == input }.count == 1, "one input read: the one show and hide chose")
+        #expect(applied.filter { $0 == .hidden }.count == 2, "the label, read with the input, and the input not shown")
         #expect(applied.contains(FormFieldLook.counterAccessibility(count: 6, limit: 20)))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility), "show and hide")
         let names = applied.flatMap(\.inputLabels).compactMap(\.spokenEnglish)
