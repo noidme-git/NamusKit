@@ -46,6 +46,15 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case chat(ChatSample)
     /// A sample of a molecule a call or a contact's page is made of: an action tile, a call's header, a call row.
     case call(CallSample)
+    /// A sample of a molecule that measures or sets out values: a scale, a threshold, how complete something is, a
+    /// table.
+    case measure(MeasureSample)
+    /// A sample of what people share or check with each other: a place, a shared contact, a security code.
+    case share(ShareSample)
+    /// A sample of a molecule a camera screen is made of: the shutter.
+    case media(MediaSample)
+    /// A sample of a molecule an app's settings are made of: the theme picker.
+    case setting(SettingSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -60,6 +69,10 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + PeopleSample.allCases.map(Self.people)
             + ChatSample.allCases.map(Self.chat)
             + CallSample.allCases.map(Self.call)
+            + MeasureSample.allCases.map(Self.measure)
+            + ShareSample.allCases.map(Self.share)
+            + MediaSample.allCases.map(Self.media)
+            + SettingSample.allCases.map(Self.setting)
     }
 
     var id: Self {
@@ -86,6 +99,10 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .people(let sample): sample.rawValue
         case .chat(let sample): sample.rawValue
         case .call(let sample): sample.rawValue
+        case .measure(let sample): sample.rawValue
+        case .share(let sample): sample.rawValue
+        case .media(let sample): sample.rawValue
+        case .setting(let sample): sample.rawValue
         }
     }
 }
@@ -113,6 +130,10 @@ struct ComponentSampleView: View {
         case .people(let sample): PeopleSampleView(sample: sample)
         case .chat(let sample): ChatSampleView(sample: sample)
         case .call(let sample): CallSampleView(sample: sample)
+        case .measure(let sample): MeasureSampleView(sample: sample)
+        case .share(let sample): ShareSampleView(sample: sample)
+        case .media(let sample): MediaSampleView(sample: sample)
+        case .setting(let sample): SettingSampleView(sample: sample)
         }
     }
 }

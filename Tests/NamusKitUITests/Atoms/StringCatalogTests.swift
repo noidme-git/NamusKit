@@ -49,16 +49,21 @@ struct StringCatalogTests {
         "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
         "Info",
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
-        "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
-        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
-        "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
+        "%@, %@", "%lld left", "%@ left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear",
+        "Recent search", "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@",
+        "Code not accepted", "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
         "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
         "Suggestions", "Asks you to confirm", "Coupon code", "Apply", "Applied", "Code applied",
         "Couldn't apply the code", "This code isn't valid", "This code has expired",
         "This code doesn't apply to this order", "This code has already been used", "Passcode",
         "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
-        "Passcode not accepted", "Too many attempts", "Try again in", "Try again now"
+        "Passcode not accepted", "Too many attempts", "Try again in", "Try again now",
+        // Molecules, batch P2b: measures, sharing, the shutter, the theme picker and allowances.
+        "Reached", "All done", "Contact, %@", "Take photo", "Record video", "Stop recording",
+        "Recording video", "Video recording stopped", "Appearance", "Units", "%lld rows", "%@, highlighted",
+        "Security code", "QR code", "Scan code", "Mark as verified", "Marked as verified",
+        "This code has changed since you verified it. Compare it again."
     ])
 
     /// Words whose English alone is ambiguous, such as "Read", also a verb, keyed by where they're used, with their
@@ -80,7 +85,18 @@ struct StringCatalogTests {
         "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
         "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
         // A badge on a voice message still arriving: "Live" is also a verb.
-        "voice-clip.live": "Live"
+        "voice-clip.live": "Live",
+        // A ring's "Complete", an adjective; a shared contact's verbs, and its "You", which another "You", such as a
+        // sender's, may translate otherwise; and the names of looks and appearances, which are nouns here.
+        "completeness-card.complete": "Complete", "shared-contact-card.message": "Message",
+        "shared-contact-card.add": "Add", "shared-contact-card.you": "You",
+        "theme-picker.theme": "Theme", "appearance.system": "System", "appearance.light": "Light",
+        "appearance.dark": "Dark", "theme-family.glass": "Glass", "theme-family.solid": "Solid",
+        "theme-family.elevated": "Elevated", "theme-family.outlined": "Outlined",
+        "theme-family.immersive": "Immersive", "theme-family.high-contrast": "High contrast",
+        // A table's name, as VoiceOver reaches it: "Table" is also a verb; and a cell under its column's title,
+        // whose punctuation another title and value pair may want otherwise.
+        "data-table.name": "Table", "data-table.cell %@ %@": "%@: %@"
     ]
 
     let catalog: StringCatalog

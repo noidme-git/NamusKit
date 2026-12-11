@@ -542,9 +542,16 @@
             "do": {
               "description": "a capability's qualified name, such as message.send, outside the language's own areas (alert, api, data, link, navigate, permission, share, state, theme)",
               "not": {
-                "enum": ["state.set", "state.reset", "navigate.push", "navigate.present", "navigate.back", "navigate.dismiss", "navigate.tab", "alert.show", "data.reload", "data.loadMore", "theme.choose", "run", "api.send", "link.open", "share.show", "permission.request"]
+                "anyOf": [
+                  {
+                    "pattern": "^(alert|api|data|link|navigate|permission|share|state|theme)\\."
+                  },
+                  {
+                    "enum": ["state.set", "state.reset", "navigate.push", "navigate.present", "navigate.back", "navigate.dismiss", "navigate.tab", "alert.show", "data.reload", "data.loadMore", "theme.choose", "run", "api.send", "link.open", "share.show", "permission.request"]
+                  }
+                ]
               },
-              "pattern": "^(?!(alert|api|data|link|navigate|permission|share|state|theme)\\.)[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){1,3}$",
+              "pattern": "^[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){1,3}$",
               "type": "string"
             },
             "finally": {

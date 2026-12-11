@@ -240,7 +240,7 @@ extension DefinitionDecoder {
         do {
             return Formula(source: source, syntax: try parser.parse(source))
         } catch {
-            reject(error.diagnostic(file: file, at: value.pointer.appending("=")))
+            reject(error.diagnostic(in: source, file: file, at: value.pointer.appending("=")))
             return nil
         }
     }

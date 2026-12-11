@@ -123,6 +123,22 @@ enum LoggedComponent: String, CaseIterable {
     case actionTile
     /// ``CallRow``: a call back, and Info.
     case callRow
+    /// ``ThresholdNote``: its threshold reached, and no longer reached.
+    case thresholdNote
+    /// ``CompletenessCard``: the quarter it shows, and its next step tapped.
+    case completenessCard
+    /// ``DataTable``: its shape shown and changed, a row tapped and a unit chosen.
+    case dataTable
+    /// ``PlaceRow``: a place chosen, by its index.
+    case placeRow
+    /// ``SharedContactCard``: the contact opened, and each action.
+    case sharedContactCard
+    /// ``SecurityCodeCard``: a changed code shown, a scan, a copy and the code marked verified.
+    case securityCodeCard
+    /// ``ShutterButton``: photos, and videos started and stopped.
+    case shutterButton
+    /// ``ThemePicker``: a family and an appearance chosen.
+    case themePicker
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -184,6 +200,14 @@ enum LoggedComponent: String, CaseIterable {
         case .jumpButton: JumpButtonEvents.category
         case .actionTile: ActionTileEvents.category
         case .callRow: CallRowEvents.category
+        case .thresholdNote: ThresholdNoteEvents.category
+        case .completenessCard: CompletenessCardEvents.category
+        case .dataTable: DataTableEvents.category
+        case .placeRow: PlaceRowEvents.category
+        case .sharedContactCard: SharedContactCardEvents.category
+        case .securityCodeCard: SecurityCodeCardEvents.category
+        case .shutterButton: ShutterButtonEvents.category
+        case .themePicker: ThemePickerEvents.category
         }
     }
 

@@ -8,29 +8,44 @@ import Testing
     /// Scotland's flag: a waving black flag, the tags `gbsct`, and a cancel tag.
     static let subdivisionFlag = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"
 
-    @Test func aStringKeepsWhatWritingNeeds() {
-        let kept = [
-            "Hello", "One\nTwo", "Mark\u{200F}ok", "", "\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}", "Tab\there",
-            "Windows\r\nline", "Family \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "\u{6A9}\u{200C}\u{647}",
-            "Go " + Self.subdivisionFlag + "!"
-        ]
-        for text in kept {
-            #expect(ContentRules.isValidString(text), "\(text.debugDescription)")
-        }
+    @Test(arguments: [
+        "Hello", "One\nTwo", "Mark\u{200F}ok", "\u{200F}\u{5E9}\u{5DC}\u{5D5}\u{5DD}", "",
+        "\u{928}\u{92E}\u{938}\u{94D}\u{924}\u{947}", "Tab\there", "Windows\r\nline",
+        "Family \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}", "\u{6A9}\u{200C}\u{647}",
+        "Go " + ContentRulesTests.subdivisionFlag + "!",
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+        // A heart with its emoji presentation selector, then a joiner: two invisibles, the one pair writing needs.
+        "\u{1F468}\u{200D}\u{2764}\u{FE0F}\u{200D}\u{1F468}", "1\u{FE0F}\u{20E3}",
+        // An ideographic variation sequence: one selector after the ideograph it varies.
+        "\u{845B}\u{E0100}"
+    ])
+    func aStringKeepsWhatWritingNeeds(_ text: String) {
+        #expect(ContentRules.isValidString(text))
     }
 
-    @Test func aStringHoldsNoControlDirectionOverrideOrHiddenText() {
-        let refused = [
-            "Bell\u{7}", "Del\u{7F}", "C1\u{85}", "Hel\u{202E}lo", "Iso\u{2066}late", "Up\u{2069}",
-            "Hidden\u{FFF9}note\u{FFFA}shown\u{FFFB}", "Shape\u{206E}digits",
-            // Tags that spell "ignore" with no flag to draw: text a person never sees.
-            "Hi\u{E0069}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}",
-            // A flag's tags with no cancel tag, or the language tag.
-            "\u{1F3F4}\u{E0067}\u{E0062}", "\u{E0001}\u{E0065}\u{E006E}"
-        ]
-        for text in refused {
-            #expect(!ContentRules.isValidString(text), "\(text.debugDescription)")
-        }
+    @Test(arguments: [
+        "Bell\u{7}", "Del\u{7F}", "C1\u{85}", "Hel\u{202E}lo", "Iso\u{2066}late", "Up\u{2069}",
+        "Hidden\u{FFF9}note\u{FFFA}shown\u{FFFB}", "Shape\u{206E}digits",
+        // Tags that spell "ignore" with no flag to draw: text a person never sees.
+        "Hi\u{E0069}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}",
+        // The same word behind a black flag: no subdivision's flag, so it draws as a plain flag and hides the word.
+        "Hi\u{1F3F4}\u{E0069}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}\u{E007F}",
+        // Eight tags, one more than any subdivision's flag holds.
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E0061}\u{E0062}\u{E0063}\u{E007F}",
+        // A tag below the letters and digits inside a flag, and a flag with no tags.
+        "\u{1F3F4}\u{E0067}\u{E0002}\u{E0073}\u{E007F}", "\u{1F3F4}\u{E007F}",
+        // A flag's tags with no cancel tag, or the language tag.
+        "\u{1F3F4}\u{E0067}\u{E0062}", "\u{E0001}\u{E0065}\u{E006E}",
+        // A run of variation selectors, one hidden byte each, and selectors with nothing drawn before them.
+        "a\u{E0100}\u{E0100}\u{E0100}", "a\u{FE0F}\u{FE0F}", "\u{FE0F}a", "a \u{FE0F}", "a\u{200D}\u{FE0F}",
+        // Invisible characters that carry nothing writing needs.
+        "Zero\u{200B}width", "Word\u{2060}joiner", "Bom\u{FEFF}", "Mongolian\u{180E}", "Filler\u{3164}",
+        "Half\u{FFA0}filler", "\u{115F}Lead", "Soft\u{AD}hyphen",
+        // Joiners and marks in a run, which can spell bits a person never sees.
+        "a\u{200D}\u{200C}\u{200D}b", "a\u{200E}\u{200F}\u{200E}b", "a\u{200C}\u{200C}b"
+    ])
+    func aStringHoldsNoControlDirectionOverrideOrHiddenText(_ text: String) {
+        #expect(!ContentRules.isValidString(text))
     }
 
     @Test func anIdentifierIsOneToTheMostScalarsWithNoSpaceControlOrMark() {

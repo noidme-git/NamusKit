@@ -19,8 +19,8 @@ enum Grammar {
     static let capabilityName = StringRule(
         "a capability's qualified name, such as message.send, outside the language's own areas ("
             + Action.builtInAreas.sorted().joined(separator: ", ") + ")",
-        pattern: "^(?!(" + Action.builtInAreas.sorted().joined(separator: "|") + ")\\.)"
-            + "[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){1,3}$",
+        pattern: "^[a-z][A-Za-z0-9]{0,47}(\\.[a-z][A-Za-z0-9]{0,47}){1,3}$",
+        excludedPattern: "^(" + Action.builtInAreas.sorted().joined(separator: "|") + ")\\.",
         matches: { QualifiedName.isValid($0) && $0.contains(".") && Action.isCapabilityName($0) }
     )
     static let componentType = StringRule(

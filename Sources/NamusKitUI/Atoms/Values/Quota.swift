@@ -35,3 +35,23 @@ public enum Quota: Sendable, Hashable {
         return Double(shownRemaining) / Double(total)
     }
 }
+
+extension Quota {
+    /// Which part of its range an allowance is in: what the kit's logs write of it, never the counts.
+    enum Band: Hashable, Sendable, CaseIterable {
+        /// Some are left.
+        case some
+        /// None are left.
+        case none
+        /// As many as the person likes.
+        case unlimited
+    }
+
+    /// The band this allowance is in.
+    var band: Band {
+        if case .unlimited = self {
+            return .unlimited
+        }
+        return isExhausted ? .none : .some
+    }
+}

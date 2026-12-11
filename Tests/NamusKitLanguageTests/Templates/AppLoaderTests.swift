@@ -67,12 +67,32 @@ import Testing
         #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
     }
 
-    @Test func onlyADebugBuildChecksAsDebug() {
-        // A debug build checks as it's asked; a release build checks as release whatever it's asked.
-        #expect(BuildConfiguration.debug.checked(in: .debug) == .debug)
-        #expect(BuildConfiguration.release.checked(in: .debug) == .release)
-        #expect(BuildConfiguration.debug.checked(in: .release) == .release)
-        #expect(BuildConfiguration.release.checked(in: .release) == .release)
+    /// A debug build checks as it's asked; a release build checks as release whatever it's asked.
+    @Test(arguments: zip(
+        [
+            (BuildConfiguration.debug, BuildConfiguration.debug), (.release, .debug), (.debug, .release),
+            (.release, .release)
+        ],
+        [BuildConfiguration.debug, .release, .release, .release]
+    ))
+    func onlyADebugBuildChecksAsDebug(
+        askedAndBuilt: (BuildConfiguration, BuildConfiguration),
+        expected: BuildConfiguration
+    ) {
+        let (asked, built) = askedAndBuilt
+        #expect(asked.checked(in: built) == expected)
+    }
+
+    @Test func aReleaseBuildOfTheKitRefusesAScreenNothingReachesWhateverItsAsked() async throws {
+        let files = TestProject.minimal
+            .with("screens/draft.namus.json", TestProject.screen("draft", body: #"{ "type": "Spacer" }"#))
+            .lockedFiles
+        let release = AppLoader(
+            vocabulary: TestVocabulary.standard, configuration: .debug, compiledAs: .release, clock: ManualClock()
+        )
+        let error = await TemporaryBundle.refusal(files, loader: release)
+        #expect(error?.diagnostics.map(\.code) == [.unreachableScreen])
+        #expect(error?.diagnostics.first?.severity == .error)
     }
 
     @Test func aLinkInTheProjectIsRefusedNotFollowed() async throws {

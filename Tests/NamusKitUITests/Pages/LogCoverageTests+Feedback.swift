@@ -8,7 +8,7 @@ extension LogCoverageTests {
         switch sample {
         case .toast, .toastWithAction, .toastWithLeading:
             .writes(.toast)
-        case .swipeActionBar, .swipeActionBarCounted:
+        case .swipeActionBar, .swipeActionBarCounted, .swipeActionBarBoosted:
             .writes(.swipeActionBar)
         case .histogramRow, .histogramRowSelected, .histogramRowEmpty:
             .writes(.histogramRow)
@@ -31,24 +31,28 @@ extension LogCoverageTests {
 
     static func driveSwipeActionBar(_ log: Log) -> [Written] {
         let custom = SwipeActionBar.Kind.custom(id: appText, systemImage: appText, title: Text(verbatim: appText))
-        func bar(isEnabled: Bool) -> some View {
+        func bar(isEnabled: Bool, highlightsLeft: Int, customQuota: Quota?) -> some View {
             SwipeActionBar(
                 actions: [
                     SwipeActionBar.Action(.pass),
-                    SwipeActionBar.Action(.highlight, count: 3, isEnabled: isEnabled),
-                    SwipeActionBar.Action(custom, isEnabled: isEnabled)
+                    SwipeActionBar.Action(.highlight, quota: .limited(remaining: highlightsLeft), isEnabled: isEnabled),
+                    SwipeActionBar.Action(custom, quota: customQuota, effectProgress: 0.5, isEnabled: isEnabled)
                 ]
             ) { _ in }
             .log(log)
         }
-        let stage = Stage(bar(isEnabled: true))
-        stage.show(bar(isEnabled: false))
+        let stage = Stage(bar(isEnabled: true, highlightsLeft: 3, customQuota: nil))
+        stage.show(bar(isEnabled: false, highlightsLeft: 3, customQuota: nil))
+        stage.show(bar(isEnabled: false, highlightsLeft: 2, customQuota: nil))
+        stage.show(bar(isEnabled: false, highlightsLeft: 0, customQuota: .unlimited))
         let events = SwipeActionBarEvents(log: log)
         SwipeActionBarLook.tap(.like, events: events) { _ in }
         SwipeActionBarLook.tap(custom, events: events) { _ in }
         return [
             Written(.debug, "enabled kind=highlight isEnabled=false"),
             Written(.debug, "enabled kind=custom id=<redacted> isEnabled=false"),
+            Written(.debug, "quota kind=highlight band=none"),
+            Written(.debug, "quota kind=custom id=<redacted> band=unlimited"),
             Written(.info, "actionTapped kind=like"),
             Written(.info, "actionTapped kind=custom id=<redacted>")
         ]

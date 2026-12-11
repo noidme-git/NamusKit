@@ -3,7 +3,8 @@ extension Linker {
     /// go, and what `then` and `catch` may read.
     ///
     /// An element a sensitive value chose is sensitive in a list a person's own action doesn't run (see
-    /// `FormulaContext.chosenElements`).
+    /// `FormulaContext.chosenElements`), and in a row a sensitive value decides, only a person's own action runs a
+    /// list at all (see `NodeScope.isInSensitiveRow`).
     ///
     /// - Parameters:
     ///   - isUserAction: Whether a person's own action runs the list, which capabilities that need one require.
@@ -16,7 +17,14 @@ extension Linker {
         at pointer: JSONPointer
     ) {
         var scope = outer
-        if !isUserAction { scope.formulas = outer.formulas.revealingChoices() }
+        if !isUserAction {
+            scope.formulas = outer.formulas.revealingChoices()
+            if outer.isInSensitiveRow, !actions.isEmpty {
+                reportUnpromptedActions(file: scope.file, at: pointer)
+                // Reported once for the list, not again for each list in its then, catch and finally.
+                scope.isInSensitiveRow = false
+            }
+        }
         if depth > limits.actionDepth {
             return report(
                 .actionsTooDeep,

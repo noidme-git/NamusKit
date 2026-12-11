@@ -298,7 +298,7 @@ extension LimitsBoundaryTests {
             let envelope = try suite.envelope(#"{"limit":15}"#)
             let verify = { (limit: Int) throws in
                 try SettingsVerifier(app: suite.app(limits: limits(\.remoteSettingsBytes, limit)))
-                    .verify(envelope, at: SettingsVerifierTests.now)
+                    .verify(envelope, at: SettingsVerifierTests.now, lastSequence: nil)
             }
             #expect(try verify(envelope.count).values == ["limit": .integer(15)])
             #expect(throws: LanguageError.settingsRejected(.tooLarge)) { try verify(envelope.count - 1) }
@@ -309,10 +309,10 @@ extension LimitsBoundaryTests {
             #expect(throws: LanguageError.self) { try suite.app(limits: limits(\.remoteSettingsKeys, 2)) }
             let verifier = try SettingsVerifier(app: suite.app(limits: limits(\.remoteSettingsKeys, 3)))
             let three = try suite.envelope(#"{"limit":15,"note":"hi","style":"bold"}"#)
-            #expect(try verifier.verify(three, at: SettingsVerifierTests.now).values.count == 3)
+            #expect(try verifier.verify(three, at: SettingsVerifierTests.now, lastSequence: nil).values.count == 3)
             let four = try suite.envelope(#"{"limit":15,"note":"hi","other":1,"style":"bold"}"#)
             #expect(throws: LanguageError.settingsRejected(.tooLarge)) {
-                try verifier.verify(four, at: SettingsVerifierTests.now)
+                try verifier.verify(four, at: SettingsVerifierTests.now, lastSequence: nil)
             }
         },
         Bound(name: "remoteSettingsLifetime") {
@@ -322,7 +322,7 @@ extension LimitsBoundaryTests {
             let verify = { (lifetime: Duration) throws in
                 var limits = Limits.standard
                 limits.remoteSettingsLifetime = lifetime
-                return try SettingsVerifier(app: suite.app(limits: limits)).verify(envelope, at: SettingsVerifierTests.now)
+                return try SettingsVerifier(app: suite.app(limits: limits)).verify(envelope, at: SettingsVerifierTests.now, lastSequence: nil)
             }
             #expect(try verify(.seconds(86_400)).values == ["limit": .integer(15)])
             #expect(throws: LanguageError.settingsRejected(.expiresTooLate)) { try verify(.seconds(86_399)) }
