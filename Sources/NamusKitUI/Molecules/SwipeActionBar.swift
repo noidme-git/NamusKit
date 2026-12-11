@@ -190,7 +190,7 @@ enum SwipeActionBarLook {
     /// neither. A long press at the largest text sizes shows the button large, since the bar may stop it growing with
     /// the text.
     static func buttonAccessibility(quota: Quota?, effectProgress: Double?) -> ViewAccessibility {
-        let allowance = quota.map { quota in quota.shownRemaining.map { KitWords.left($0) } ?? unlimitedWords }
+        let allowance = quota.map { quota in quota.shownRemaining.map { KitWords.left($0) } ?? KitWords.unlimited }
         let effect = effectProgress.map(effectLeftWords)
         let value: ViewAccessibility.Words? = switch (allowance, effect) {
         case (let allowance?, let effect?):

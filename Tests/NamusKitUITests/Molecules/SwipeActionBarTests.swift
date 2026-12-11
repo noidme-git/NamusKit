@@ -70,6 +70,8 @@ struct SwipeActionBarTests {
         let unlimited = SwipeActionBarLook.buttonAccessibility(quota: .unlimited, effectProgress: nil)
         #expect(unlimited.element == .combined)
         #expect(unlimited.englishValue == "Unlimited")
+        // The kit's one "Unlimited", the quota meter's too, so the catalogue keeps one comment for it.
+        #expect(unlimited.value == .kit(KitWords.unlimited))
         #expect(SwipeActionBarLook.unlimitedSymbol == "infinity")
     }
 

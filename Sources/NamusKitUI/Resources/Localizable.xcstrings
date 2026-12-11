@@ -6842,7 +6842,7 @@
       }
     },
     "Unlimited" : {
-      "comment" : "Beside an allowance such as likes or contacts a person may view, and read by VoiceOver: there's no limit on it.",
+      "comment" : "An allowance with no limit, such as likes or contacts a person may view: shown beside the allowance, and VoiceOver's value for a button under a card people swipe through, such as Boost, that people can use as often as they like.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
