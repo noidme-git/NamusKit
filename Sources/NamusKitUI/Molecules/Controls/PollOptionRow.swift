@@ -1,0 +1,202 @@
+import NamusKitCore
+import SwiftUI
+
+/// One choice in a poll: a row people tap to vote, and, once the results show, a bar of its share of the votes.
+///
+/// A ``SelectionMark`` leads the row, round where people choose one option and square where they may choose several,
+/// filled for the option the person chose, so the choice shows by its shape as well as its colour. While the app hides
+/// the results, as many polls do until the person has voted, the row is the option's words alone. Once they show, the
+/// words sit over a bar filled to the option's share of `total`, with its votes and its percentage beside them: the
+/// app counts and decides when to show; the kit only divides. A closed poll still shows its results, and no longer
+/// takes taps. The bars' tones and the spacing come from ``PollOptionRowTokens``. Each change of the person's choice
+/// plays the theme's selection haptic.
+///
+/// ```swift
+/// ForEach(Array(poll.options.enumerated()), id: \.element.id) { index, option in
+///     PollOptionRow(option, total: poll.voterCount, index: index, style: poll.allowsSeveral ? .multiple : .single) {
+///         poll.vote(for: option.id)
+///     }
+/// }
+/// ```
+///
+/// VoiceOver reads each row as one button: the option's words, selected where it's the person's choice, then, once
+/// the results show, its votes and its share, "Tea, selected, 4 votes, 40 percent". Voice Control answers to its words,
+/// and it takes the keyboard's focus ring. A closed poll's rows are dimmed.
+///
+/// It writes to the log under "ui.poll-option-row": at info a tap, with the option's place; at debug each change of
+/// whether the person chose it. Never the words, the votes or who voted.
+///
+/// Don't use it to show results the app hasn't decided to show: pass no counts until then. Don't make up a total.
+///
+/// - Made of: a ``SelectionMark``, the option's words in a text role, and a `Gauge` with ``CapacityGaugeStyle`` whose
+///   value's label is the option's count of votes and its percentage.
+/// - Used by: an app's polls in conversations, groups and communities.
+public struct PollOptionRow: View {
+    private let option: PollOption
+    private let total: Int
+    private let index: Int
+    private let style: SelectionMark.Style
+    private let isClosed: Bool
+    private let onTap: () -> Void
+
+    /// Creates a poll option's row.
+    ///
+    /// - Parameters:
+    ///   - option: The option, with its votes once the results show.
+    ///   - total: What its share is of, as the app counts it: every vote, or every voter where people may choose
+    ///     several options.
+    ///   - index: Its place in the poll, from 0: what the log writes.
+    ///   - style: Whether people choose one option or several; one by default.
+    ///   - isClosed: Whether the poll has closed: the row shows its results and takes no taps. False by default.
+    ///   - onTap: What a tap does: vote for the option, or change the vote.
+    public init(
+        _ option: PollOption,
+        total: Int,
+        index: Int,
+        style: SelectionMark.Style = .single,
+        isClosed: Bool = false,
+        onTap: @escaping () -> Void
+    ) {
+        self.option = option
+        self.total = total
+        self.index = index
+        self.style = style
+        self.isClosed = isClosed
+        self.onTap = onTap
+    }
+
+    @Environment(\.resolvedTheme) private var theme
+    @EnvironmentLog private var log
+
+    /// The row.
+    public var body: some View {
+        let tokens = theme.components.pollOptionRow
+        let share = option.share(of: total)
+        let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.medium)
+        Button {
+            PollOptionRowLook.tap(index: index, events: PollOptionRowEvents(log: log), onTap: onTap)
+        } label: {
+            HStack(spacing: spacing) {
+                SelectionMark(isSelected: option.isChosen, style: style)
+                Group {
+                    if let share, let votes = option.voteCount {
+                        Gauge(value: share) {
+                            option.title
+                        } currentValueLabel: {
+                            PollOptionRowLook.result(votes: votes, share: share)
+                        }
+                        .gaugeStyle(.capacity(tone: PollOptionRowLook.tone(isChosen: option.isChosen, tokens: tokens)))
+                    } else {
+                        option.title
+                            .textRole(.body)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .textMarkRoom(.vertical)
+            }
+            .frame(minHeight: theme.density.minimumRowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MarkButtonStyle(focusShape: SurfaceShape.roundedRectangle(radius: theme.corners.small)))
+        .disabled(isClosed)
+        .viewAccessibility(PollOptionRowLook.accessibility(option: option, share: share))
+        .haptic(.selection, trigger: option.isChosen)
+        .onChange(of: option.isChosen) { _, isChosen in
+            PollOptionRowEvents(log: log).chosen(isChosen, index: index)
+        }
+    }
+}
+
+/// What a poll option's row shows of its result, what VoiceOver hears of it, and what a tap does.
+enum PollOptionRowLook {
+    /// The tone of the bar: the tokens' chosen tone for the person's choice, else their tone; the accent unless they
+    /// say.
+    static func tone(isChosen: Bool, tokens: PollOptionRowTokens) -> Tone {
+        (isChosen ? tokens.chosenTone : tokens.tone) ?? .accent
+    }
+
+    /// The option's votes and share, "4 votes, 40%", in the reader's locale: the share rounded down, as VoiceOver reads
+    /// it, so the two never differ.
+    static func result(votes: Int, share: Double) -> Text {
+        SpokenList.joined([Text(votesWords(votes)), PercentReading.spokenText(share)]) ?? Text(votesWords(votes))
+    }
+
+    /// What VoiceOver hears of the row: one button, the option's words, selected where the person chose it, with its
+    /// votes and share as its value once the results show; Voice Control answers to its words.
+    static func accessibility(option: PollOption, share: Double?) -> ViewAccessibility {
+        let value: ViewAccessibility.Words? = if let share, let votes = option.voteCount {
+            .given(result(votes: votes, share: share))
+        } else {
+            nil
+        }
+        return ViewAccessibility(
+            label: .words(.given(option.title)),
+            value: value,
+            traits: option.isChosen ? .isSelected : [],
+            inputLabels: [.given(option.title)]
+        )
+    }
+
+    /// Writes the tap on the option at `index` to `events`, then votes.
+    static func tap(index: Int, events: PollOptionRowEvents, onTap: () -> Void) {
+        events.tapped(index: index)
+        onTap()
+    }
+
+    /// "4 votes": an option's votes.
+    static func votesWords(_ votes: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(max(votes, 0)) votes",
+            bundle: #bundle,
+            comment: """
+                How many votes one option in a poll has, shown beside its bar and read by VoiceOver, such as 4 votes. \
+                The one form is for a single vote.
+                """
+        )
+    }
+}
+
+/// What a poll option's row writes to the log, under "ui.poll-option-row": a tap and each change of the person's
+/// choice, with the option's place. Never its words, its votes or who voted.
+struct PollOptionRowEvents {
+    private let log: Log
+
+    /// The category its entries carry.
+    static let category = "ui.poll-option-row"
+
+    /// Events written to `log`, under the row's category.
+    init(log: Log) {
+        self.log = log.component(Self.category)
+    }
+
+    /// A person tapped the option at `index`.
+    func tapped(index: Int) {
+        log.info("tapped index=\(index)")
+    }
+
+    /// The person's choice of the option at `index` changed, by them or by the app.
+    func chosen(_ isChosen: Bool, index: Int) {
+        log.debug("chosen isOn=\(isChosen) index=\(index)")
+    }
+}
+
+#Preview("Poll option row") {
+    ThemesPreview {
+        VStack(spacing: 0) {
+            PollOptionRow(PollOption(id: "tea", title: Text(verbatim: "Tea")), total: 0, index: 0) {}
+            PollOptionRow(
+                PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 4, isChosen: true),
+                total: 10,
+                index: 0
+            ) {}
+            PollOptionRow(
+                PollOption(id: "coffee", title: Text(verbatim: "Coffee"), voteCount: 6),
+                total: 10,
+                index: 1,
+                style: .multiple,
+                isClosed: true
+            ) {}
+        }
+        .frame(width: 280)
+    }
+}
