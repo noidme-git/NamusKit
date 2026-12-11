@@ -234,8 +234,14 @@ public struct ChipGroup<Accessory: View>: View {
     public var body: some View {
         let metrics = ChipGroupMetrics(theme.components.chipGroup, in: theme)
         let chosen = selection.chosen
+        // The title and the count side by side, or stacked at accessibility text sizes, as every such header is.
+        let header = theme.sideBySideLayout(
+            alignment: .firstTextBaseline,
+            spacing: metrics.spacing,
+            stackedSpacing: theme.spacing.xxSmall
+        )
         VStack(alignment: .leading, spacing: metrics.spacing) {
-            HStack(alignment: .firstTextBaseline, spacing: metrics.spacing) {
+            header {
                 title
                     .textRole(.label)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -277,7 +283,7 @@ public struct ChipGroup<Accessory: View>: View {
                 option.title
             }
             .toggleStyle(.chip)
-            .disabled(!option.isEnabled)
+            .disabled(!ChipGroupLook.isTakingTaps(option, chosen: chosen))
         }
         accessory
     }
@@ -308,6 +314,13 @@ enum ChipGroupLook {
     /// What VoiceOver hears of the group: a container named by its title, whose chips keep their own elements.
     static func accessibility(title: Text) -> ViewAccessibility {
         ViewAccessibility(element: .container, label: .words(.given(title)))
+    }
+
+    /// Whether the chip for `option` takes taps: an enabled option's always does, and a disabled one's only while it's
+    /// chosen, so a person can clear it, though not choose it again
+    /// (``FilterFacet/Option/chosen(afterToggling:in:options:allowsMultiple:)``).
+    static func isTakingTaps(_ option: FilterFacet.Option, chosen: Set<String>) -> Bool {
+        option.isEnabled || chosen.contains(option.id)
     }
 
     /// "3 of 5": how many are chosen of the most that may be.
