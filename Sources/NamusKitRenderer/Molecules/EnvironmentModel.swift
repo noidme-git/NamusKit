@@ -24,13 +24,13 @@ final class EnvironmentModel {
     var reduceMotion: Bool
     /// `compact` or `regular`.
     var horizontalSizeClass: String
-    /// Whether the device is online.
-    var isOnline: Bool
+    /// Whether the device is online; nil while it isn't known, which a formula reads as no value.
+    var isOnline: Bool?
     /// The time, moved on each tick of the app's clock.
     var now: Date
 
     /// The context before the host has read SwiftUI's environment: English, left to right, light, the default text
-    /// size, online, at `now`.
+    /// size, the network not known, at `now`.
     init(now: Date) {
         locale = "en"
         layoutDirection = "leftToRight"
@@ -39,7 +39,7 @@ final class EnvironmentModel {
         isAccessibilitySize = false
         reduceMotion = false
         horizontalSizeClass = "compact"
-        isOnline = true
+        isOnline = nil
         self.now = now
     }
 
@@ -61,7 +61,7 @@ final class EnvironmentModel {
             case "isAccessibilitySize": fields[key] = .bool(isAccessibilitySize)
             case "reduceMotion": fields[key] = .bool(reduceMotion)
             case "horizontalSizeClass": fields[key] = .string(horizontalSizeClass)
-            case "isOnline": fields[key] = .bool(isOnline)
+            case "isOnline": if let isOnline { fields[key] = .bool(isOnline) }
             case "now": fields[key] = .date(now)
             default: break
             }

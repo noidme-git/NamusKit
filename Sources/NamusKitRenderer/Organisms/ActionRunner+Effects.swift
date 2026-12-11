@@ -98,24 +98,43 @@ extension ActionRunner {
 
     // MARK: Data
 
+    /// Reloads `source`, or loads its next page, through the app's loader, for at most the source's deadline: its
+    /// endpoint's `timeout` when it declares one, or else the limits' `actionDeadline`.
     func load(_ source: Identifier, more: Bool, from origin: Origin) async -> Outcome {
-        guard let configuration = runtime?.configuration else { return .failed(.cancelled) }
+        guard let runtime else { return .failed(.cancelled) }
+        let configuration = runtime.configuration
         var dataLog = configuration.log
         dataLog.category = "renderer.data"
+        let verb = more ? "load more" : "reload"
         guard let request = origin.session?.sources[source]?.request else {
-            let verb = more ? "load more" : "reload"
             dataLog.warning("Source \(public: source) can't \(public: verb): it isn't listening")
             return .failed(.failed)
         }
         let loader = configuration.data
+        let deadline = Self.deadline(of: request, in: runtime)
         do {
-            if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
+            try await Deadline.run(within: deadline, on: configuration.stopwatch) {
+                if more { try await loader.loadMore(request) } else { try await loader.reload(request) }
+            }
             return .succeeded(.null)
+        } catch is Deadline.Passed {
+            dataLog.error("Source \(public: source) failed to \(public: verb): it didn't end within \(deadline)")
+            return .failed(failure())
         } catch is CancellationError {
             return .failed(.cancelled)
         } catch {
-            dataLog.error("Source \(public: source) failed to \(public: more ? "load more" : "reload"): \(error)")
-            return .failed(.failed)
+            dataLog.error("Source \(public: source) failed to \(public: verb): \(error)")
+            return .failed(failure())
         }
+    }
+
+    /// How long a reload or a load of more of `request`'s source may take: its endpoint's `timeout` when it declares
+    /// one, or else the limits' `actionDeadline`.
+    static func deadline(of request: DataSourceRequest, in runtime: AppRuntime) -> Duration {
+        guard case .endpoint(let name) = request.definition.origin,
+              let timeout = runtime.app.dataFiles[request.source.namespace]?.endpoints[name]?.timeout else {
+            return runtime.configuration.limits.actionDeadline
+        }
+        return timeout
     }
 }
