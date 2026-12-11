@@ -120,6 +120,14 @@ import Testing
         #expect(throws: LanguageError.settingsRejected(.expired)) { try verify(envelope) }
     }
 
+    @Test func aPayloadIsValidForAtMostTheLongestLifetime() throws {
+        // Thirty days after now, then a second more.
+        let longest = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:00Z"))
+        #expect(try verify(longest).values == ["limit": .integer(15)])
+        let later = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:01Z"))
+        #expect(throws: LanguageError.settingsRejected(.expiresTooLate)) { try verify(later) }
+    }
+
     @Test func anOlderPayloadCantRollASettingBack() throws {
         let older = try envelope(payload: payload(#"{"limit":2}"#, sequence: 6))
         #expect(throws: LanguageError.settingsRejected(.replayed)) { try verify(older, lastSequence: 7) }
