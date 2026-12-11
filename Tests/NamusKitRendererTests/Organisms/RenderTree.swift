@@ -90,52 +90,56 @@ struct RenderTree {
         case .hidden:
             return
         case .fallback(let reason, let fallback):
-            self.fallback(reason, fallback, at: path, locals: locals, context: context, depth: depth, into: &lines)
+            lines += fallbackLines((reason, fallback), at: path, locals: locals, context: context, depth: depth)
         case .component(let resolved, let modifiers):
             lines.append(indent + Self.describe(resolved, modifiers))
             contents(of: resolved, context: context, depth: depth + 1, into: &lines)
         }
     }
 
-    /// A node's fallback, as ``FallbackView`` draws it: the node's own, or the neutral placeholder.
-    private func fallback(
-        _ reason: FallbackReason,
-        _ fallback: Node?,
+    /// The lines of a node's fallback, as ``FallbackView`` draws it: the node's own, or the neutral placeholder.
+    private func fallbackLines(
+        _ fallback: (reason: FallbackReason, node: Node?),
         at path: JSONPointer,
         locals: LocalScope,
         context: ScreenContext,
-        depth: Int,
-        into lines: inout [String]
-    ) {
+        depth: Int
+    ) -> [String] {
         let indent = String(repeating: "  ", count: depth)
-        lines.append(indent + "fallback(\(reason.kind)) \(path)")
-        if let fallback {
-            walk(fallback, at: path.appending("fallback"), locals: locals, context: context, depth: depth + 1,
-                 into: &lines)
+        var lines = [indent + "fallback(\(fallback.reason.kind)) \(path)"]
+        if let node = fallback.node {
+            walk(node, at: path.appending("fallback"), locals: locals, context: context, depth: depth + 1, into: &lines)
         } else {
             lines.append(indent + "  ImagePlaceholder reason=failed label=\(Self.quoted("Couldn't show this"))")
         }
+        return lines
+    }
+
+    /// The lines of a `ForEach`'s rows, or of its fallback when it dropped every item, as ``ForEachView`` draws them.
+    private func forEachLines(of node: ResolvedNode, context: ScreenContext, depth: Int) -> [String] {
+        let indent = String(repeating: "  ", count: depth)
+        guard let content = node.node.slots["content"] else { return [] }
+        let result = context.forEachContent(of: node)
+        var lines = result.dropped > 0 ? [indent + "dropped \(result.dropped)"] : []
+        switch result {
+        case .fallback:
+            let fallback = (FallbackReason.propertyUnavailable("key"), node.node.fallback)
+            lines += fallbackLines(fallback, at: node.path, locals: node.locals, context: context, depth: depth)
+        case .rows(let rows, _):
+            for row in rows {
+                lines.append(indent + "row")
+                walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
+                     context: context, depth: depth + 1, into: &lines)
+            }
+        }
+        return lines
     }
 
     private func contents(of node: ResolvedNode, context: ScreenContext, depth: Int, into lines: inout [String]) {
         let indent = String(repeating: "  ", count: depth)
         switch node.type {
         case .forEach:
-            guard let content = node.node.slots["content"] else { return }
-            let result = context.forEachContent(of: node)
-            if result.dropped > 0 { lines.append(indent + "dropped \(result.dropped)") }
-            switch result {
-            case .fallback:
-                let reason = FallbackReason.propertyUnavailable("key")
-                fallback(reason, node.node.fallback, at: node.path, locals: node.locals, context: context,
-                         depth: depth, into: &lines)
-            case .rows(let rows, _):
-                for row in rows {
-                    lines.append(indent + "row")
-                    walk(content, at: node.path.appending("slots").appending("content"), locals: row.locals,
-                         context: context, depth: depth + 1, into: &lines)
-                }
-            }
+            lines += forEachLines(of: node, context: context, depth: depth)
         case .dataPhase:
             guard let source = context.source(of: node.node) else {
                 lines.append(indent + "fallback(\(FallbackReason.propertyUnavailable("data").kind)) \(node.path)")
