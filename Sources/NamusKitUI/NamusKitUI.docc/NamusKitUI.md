@@ -225,6 +225,7 @@ ends with what it's made of and what uses it.
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
+- ``TextButtonStyle``
 - ``CardSurfaceButtonStyle``
 - ``IconButton``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``

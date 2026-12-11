@@ -62,8 +62,8 @@ struct ButtonMetrics: Hashable {
     }
 }
 
-/// What a kit button's label gives VoiceOver and touch, whichever chrome draws it: the solid and floating buttons',
-/// the icon button's, the chip toggle's and the mark button's.
+/// What a kit button's label gives VoiceOver and touch, whichever chrome draws it: the solid, floating and text
+/// buttons', the icon button's, the chip toggle's and the mark button's.
 enum ButtonChromeLook {
     /// Nothing VoiceOver reads of its own, so it reads the button as the system does, by its label, as a button; and
     /// taps over at least ``HitArea/minimumSize``. It's given to the label a `Button` shows, where SwiftUI looks for
@@ -120,6 +120,29 @@ private struct PressResponse: ViewModifier {
             .opacity(isPressed ? theme.opacities.pressed : 1)
             .scaleEffect(theme.pressedScale(isPressed: isPressed, settles: settles))
             .animation(theme.motion.animation(.quick), value: isPressed)
+    }
+}
+
+/// A button drawn as its words alone, in the tone's text colour by its role and state: the borderless colours every
+/// kit button shares, the theme's focus ring in its small controls' shape, and a press that dims without settling.
+struct TextButtonChrome: View {
+    let configuration: ButtonStyleConfiguration
+    let tone: Tone
+
+    @Environment(\.resolvedTheme) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isFocused) private var isFocused
+
+    var body: some View {
+        let tone = ButtonColors.tone(tone, role: configuration.role)
+        let colors = ButtonColors.colors(.borderless, tone: tone, isEnabled: isEnabled, in: theme.palette)
+        configuration.label
+            .textLook(.controlLabel(.subheadline))
+            .foregroundStyle(colors.label)
+            .fixedSize(horizontal: false, vertical: true)
+            .focusRing(isFocused: isFocused, in: theme.corners.smallControl)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
+            .pressResponse(isPressed: configuration.isPressed, settles: false)
     }
 }
 
