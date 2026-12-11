@@ -75,6 +75,20 @@ extension Theme {
         public var emptyState: EmptyStateTokens
         /// How action bars look: ``ActionBar``.
         public var actionBar: ActionBarTokens
+        /// How phone number fields look: ``PhoneField``.
+        public var phoneField: PhoneFieldTokens
+        /// How form fields look: ``FormField``.
+        public var formField: FormFieldTokens
+        /// How cooldown buttons look: ``CooldownButton``.
+        public var cooldownButton: CooldownButtonTokens
+        /// How footnotes look: ``Footnote``.
+        public var footnote: FootnoteTokens
+        /// How feature rows look: ``FeatureRow``.
+        public var featureRow: FeatureRowTokens
+        /// How gated content looks: ``GatedContent``.
+        public var gatedContent: GatedContentTokens
+        /// How sponsored marks look: ``SponsoredMark``.
+        public var sponsoredMark: SponsoredMarkTokens
         /// How timestamp lines look: ``TimestampLine``.
         public var timestampLine: TimestampLineTokens
         /// How inline notices look: ``InlineNotice``.
@@ -147,6 +161,13 @@ extension Theme {
         ///   - loadedImage: How loaded images look.
         ///   - emptyState: How empty states look when something failed.
         ///   - actionBar: How action bars look.
+        ///   - phoneField: How phone number fields look.
+        ///   - formField: How form fields look.
+        ///   - cooldownButton: How cooldown buttons look.
+        ///   - footnote: How footnotes look.
+        ///   - featureRow: How feature rows look.
+        ///   - gatedContent: How gated content looks.
+        ///   - sponsoredMark: How sponsored marks look.
         ///   - timestampLine: How timestamp lines look.
         ///   - inlineNotice: How inline notices look.
         ///   - typingIndicator: How typing indicators look.
@@ -193,6 +214,13 @@ extension Theme {
             loadedImage: LoadedImageTokens = LoadedImageTokens(),
             emptyState: EmptyStateTokens = EmptyStateTokens(),
             actionBar: ActionBarTokens = ActionBarTokens(),
+            phoneField: PhoneFieldTokens = PhoneFieldTokens(),
+            formField: FormFieldTokens = FormFieldTokens(),
+            cooldownButton: CooldownButtonTokens = CooldownButtonTokens(),
+            footnote: FootnoteTokens = FootnoteTokens(),
+            featureRow: FeatureRowTokens = FeatureRowTokens(),
+            gatedContent: GatedContentTokens = GatedContentTokens(),
+            sponsoredMark: SponsoredMarkTokens = SponsoredMarkTokens(),
             timestampLine: TimestampLineTokens = TimestampLineTokens(),
             inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
             typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
@@ -239,6 +267,13 @@ extension Theme {
             self.loadedImage = loadedImage
             self.emptyState = emptyState
             self.actionBar = actionBar
+            self.phoneField = phoneField
+            self.formField = formField
+            self.cooldownButton = cooldownButton
+            self.footnote = footnote
+            self.featureRow = featureRow
+            self.gatedContent = gatedContent
+            self.sponsoredMark = sponsoredMark
             self.timestampLine = timestampLine
             self.inlineNotice = inlineNotice
             self.typingIndicator = typingIndicator
@@ -289,6 +324,13 @@ extension Theme {
                 loadedImage: loadedImage.overridden(by: overrides.loadedImage),
                 emptyState: emptyState.overridden(by: overrides.emptyState),
                 actionBar: actionBar.overridden(by: overrides.actionBar),
+                phoneField: phoneField.overridden(by: overrides.phoneField),
+                formField: formField.overridden(by: overrides.formField),
+                cooldownButton: cooldownButton.overridden(by: overrides.cooldownButton),
+                footnote: footnote.overridden(by: overrides.footnote),
+                featureRow: featureRow.overridden(by: overrides.featureRow),
+                gatedContent: gatedContent.overridden(by: overrides.gatedContent),
+                sponsoredMark: sponsoredMark.overridden(by: overrides.sponsoredMark),
                 timestampLine: timestampLine.overridden(by: overrides.timestampLine),
                 inlineNotice: inlineNotice.overridden(by: overrides.inlineNotice),
                 typingIndicator: typingIndicator.overridden(by: overrides.typingIndicator),
@@ -346,6 +388,13 @@ extension Theme {
                 ("loadedImage", loadedImage != other.loadedImage),
                 ("emptyState", emptyState != other.emptyState),
                 ("actionBar", actionBar != other.actionBar),
+                ("phoneField", phoneField != other.phoneField),
+                ("formField", formField != other.formField),
+                ("cooldownButton", cooldownButton != other.cooldownButton),
+                ("footnote", footnote != other.footnote),
+                ("featureRow", featureRow != other.featureRow),
+                ("gatedContent", gatedContent != other.gatedContent),
+                ("sponsoredMark", sponsoredMark != other.sponsoredMark),
                 ("timestampLine", timestampLine != other.timestampLine),
                 ("inlineNotice", inlineNotice != other.inlineNotice),
                 ("typingIndicator", typingIndicator != other.typingIndicator),
