@@ -349,17 +349,30 @@ declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLeng
 rest apply.
 
 **What a setting can't do.** A setting is a value, never behaviour. A remote value is only shown: the validator
-follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose, and
-refuses it
+follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose. One rule
+decides, for every kind of node, whether a remote value gates the node: it does when the value reaches
 
-- in an `if`, `disabled`, `concealed` or `skeleton` over anything that navigates, opens a link, uses a capability or
-  writes state (a `state.set`, a `state.reset` or a binding, which a later `if` could read), directly, through a
-  named list, through an alert's options, or through a fragment. `disabled`, `concealed` and `skeleton` cover
-  everything the node holds, as its `if` does;
-- as a `ForEach`'s items when its rows hold such an effect, and as a component's own non-text value in a node that
-  holds one, other than the node's own binding, which a limit such as a `Stepper`'s `maximum` only bounds;
-- anywhere as an argument to a parameter (of a screen, a fragment, an endpoint, a source, a link or a capability) and
-  in every state write, so it can't be carried somewhere else and decide there.
+- the node's `if`, `disabled`, `concealed` or `skeleton`;
+- any of the node's properties, of any type, when the node has a `fallback`, since a required property with no
+  value, or whose formula fails, draws the fallback instead of the node;
+- one of the component's own non-text values, such as whether it's visible, a `ForEach`'s items, or a limit such as
+  a `Stepper`'s `maximum` (words only show).
+
+A gated node, and everything it holds (children, slots, fallback, events, accessibility actions and inserted
+fragments), may not navigate, open a link, use a capability or write state (a `state.set`, a `state.reset` or a
+binding, which a later `if` could read), directly, through a named list, through an alert's options, or through a
+fragment. An action's own `if` gates the action the same way.
+
+Only the node's own binding stays when the gate is its own non-text value: a remote limit bounds what a person can
+pick, so the bound state is then followed as bounded by a remote value, and so is every piece of state written from
+it and every screen or fragment parameter given it. A guard, a `ForEach`'s items or a fallback choice that reads
+bounded state gates its node as a remote value does, so a remote limit can't decide through the state it bounds
+whether a person can reach anything. A bounded value may still be sent to an endpoint, a source, a link, a capability
+or a native screen: it's a person's own choice, and what comes back is data.
+
+A remote value itself, or an element of a list one chose, is refused anywhere as an argument to a parameter (of a
+screen, a fragment, an endpoint, a source, a link or a capability) and in every state write, so it can't be carried
+somewhere else and decide there.
 
 Remote settings can change a limit or a wording choice, never what the app can do, so what was reviewed is
 everything there is.

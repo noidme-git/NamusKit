@@ -99,7 +99,10 @@ extension Linker {
         case .literal(let literal):
             return (checkLiteral(literal, fits: type, file: file, at: pointer) != nil, false)
         case .formula(let formula):
-            if context.readsRemote(formula) { reportRemoteCarried(file: file, at: pointer.appending("=")) }
+            // A value a remote value chose is only shown; one it only bounds is followed where it's carried.
+            if context.remoteReach(of: formula) == .chosen {
+                reportRemoteCarried(file: file, at: pointer.appending("="))
+            }
             guard
                 let value = check(
                     formula,

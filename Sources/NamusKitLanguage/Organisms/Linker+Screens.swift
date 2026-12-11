@@ -6,9 +6,13 @@ struct NodeScope {
     let screen: ScreenDefinition?
     let file: String
     var formulas: FormulaContext
-    /// Whether a guard above (an `if`, `disabled`, `concealed` or `skeleton`), or the list of a `ForEach` above, reads
-    /// a setting that can change remotely. A gated scope holds no guarded effect (see `containsGuardedEffect`).
+    /// Whether a remote value decides whether what's in the scope is there (see `Linker.remoteGate(of:in:)`). A
+    /// gated scope holds no guarded effect (see `containsGuardedEffect`).
     var isGated = false
+    /// Whether the node being checked may still bind state in its gated scope: true only when the gate is a remote
+    /// value in the node's own component value, such as a limit, which bounds what its binding holds. The bound
+    /// state is then followed as bounded by a remote value instead of refused.
+    var bindsUnderRemoteLimit = false
 }
 
 extension Linker {
@@ -202,7 +206,7 @@ extension Linker {
     /// Checks arguments against parameters: every argument names one, every required one is given, each value fits,
     /// and a sensitive value goes only to a parameter that accepts one.
     ///
-    /// - Returns: The names of the arguments whose values are sensitive.
+    /// - Returns: The names of the arguments whose values are sensitive, and of those a remote value bounds.
     @discardableResult
     mutating func checkArguments(
         _ arguments: [Identifier: ArgumentValue],
@@ -211,9 +215,12 @@ extension Linker {
         file: String,
         at pointer: JSONPointer,
         sink: String?
-    ) -> Set<Identifier> {
+    ) -> (sensitive: Set<Identifier>, bounded: Set<Identifier>) {
         let byName = Dictionary(parameters.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         var sensitive: Set<Identifier> = []
+        let bounded = Set(arguments.compactMap { name, argument in
+            if case .formula(let formula) = argument, context.remoteReach(of: formula) == .bounded { name } else { nil }
+        })
         for name in arguments.keys.sorted() {
             guard let argument = arguments[name] else { continue }
             let argumentPointer = pointer.appending(name.rawValue)
@@ -259,7 +266,7 @@ extension Linker {
                 "These parameters need a value: \(missing.sorted().joined(separator: ", "))."
             )
         }
-        return sensitive
+        return (sensitive, bounded)
     }
 
     // MARK: State

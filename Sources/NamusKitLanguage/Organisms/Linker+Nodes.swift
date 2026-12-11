@@ -6,8 +6,9 @@ extension Linker {
     mutating func check(_ node: Node, in outer: NodeScope, at pointer: JSONPointer) {
         ownNodes[outer.owner, default: 0] += 1
         checkIdentity(of: node, file: outer.file, at: pointer)
-        let scope = checkGuards(of: node, in: outer, at: pointer)
-        guard let schema = vocabulary.components[node.type] else {
+        let schema = vocabulary.components[node.type]
+        let scope = checkGuards(of: node, schema: schema, in: outer, at: pointer)
+        guard let schema else {
             return report(
                 .unknownComponent,
                 file: scope.file,
@@ -39,10 +40,14 @@ extension Linker {
         if node.accessibility.isHeader { foundHeader = true }
     }
 
-    /// The node's `if`, whose facts hold in the node, and the scope the node and everything it holds are checked in.
-    /// The scope is gated when the `if`, or a `disabled`, `concealed` or `skeleton`, reads a remote value: each of
-    /// them decides whether a person can use the node and every node it holds.
-    private mutating func checkGuards(of node: Node, in outer: NodeScope, at pointer: JSONPointer) -> NodeScope {
+    /// The node's `if`, whose facts hold in the node, and the scope the node and everything it holds are checked in,
+    /// gated as `remoteGate(of:schema:in:)` decides.
+    private mutating func checkGuards(
+        of node: Node,
+        schema: ComponentSchema?,
+        in outer: NodeScope,
+        at pointer: JSONPointer
+    ) -> NodeScope {
         var scope = outer
         if let condition = node.condition {
             check(
@@ -54,10 +59,42 @@ extension Linker {
                 at: pointer.appending("if")
             )
             scope.formulas = scope.formulas.adding(FormulaTypeChecker.facts(of: condition.syntax))
-            if scope.formulas.readsRemote(condition) { scope.isGated = true }
         }
-        for flag in [node.modifiers.disabled, node.modifiers.concealed, node.modifiers.skeleton] {
-            if case .formula(let formula)? = flag, scope.formulas.readsRemote(formula) { scope.isGated = true }
+        return remoteGate(of: node, schema: schema, in: scope)
+    }
+
+    /// The one place that decides whether a remote value gates a node, so every kind of node is held to the same
+    /// rule. A gated node holds no guarded effect: not in its events, its accessibility actions, its children, its
+    /// slots, its fallback or a fragment it inserts, and it binds no state. The node is gated when a remote value
+    /// reaches:
+    ///
+    /// - its `if`, `disabled`, `concealed` or `skeleton`, which decide whether a person can use the node and all it
+    ///   holds;
+    /// - any of its properties, of any type, when it has a fallback: a required property with no value, or whose
+    ///   formula fails, draws the fallback instead of the node, so the remote value picks between the two;
+    /// - one of its component's own non-text values, such as whether it's visible, which rows it lists or a limit.
+    ///   Words only show. A limit only bounds the node's own binding, so that binding stays, and its state is then
+    ///   followed as bounded by a remote value (`RemoteReach.bounded`), which a later guard can't read.
+    ///
+    /// A Fragment's other properties are arguments, followed into its parameters instead.
+    private func remoteGate(of node: Node, schema: ComponentSchema?, in outer: NodeScope) -> NodeScope {
+        var scope = outer
+        scope.bindsUnderRemoteLimit = false
+        guard !scope.isGated else { return scope }
+        let readsRemote = { (formula: Formula) in scope.formulas.readsRemote(formula) }
+        let guards = [node.modifiers.disabled, node.modifiers.concealed, node.modifiers.skeleton]
+            .flatMap { $0?.formulas ?? [] } + (node.condition.map { [$0] } ?? [])
+        if guards.contains(where: readsRemote) {
+            scope.isGated = true
+        } else if node.fallback != nil,
+                  node.properties.values.contains(where: { $0.formulas.contains(where: readsRemote) }) {
+            scope.isGated = true
+        } else if node.properties.contains(where: { name, value in
+            guard let property = schema?.property(named: name), property.type.unwrapped != .text else { return false }
+            return value.formulas.contains(where: readsRemote)
+        }) {
+            scope.isGated = true
+            scope.bindsUnderRemoteLimit = true
         }
         return scope
     }
@@ -190,13 +227,6 @@ extension Linker {
             // A node with a fallback draws it when a required property has no value.
             let isRequired = property.isRequired && node.fallback == nil
             checkProperty(value, property, isRequired: isRequired, in: scope, at: propertyPointer)
-            // A component's own value, such as whether it's visible or which rows it lists, can decide whether a
-            // person reaches what it holds; words only show, and a limit only bounds the node's own binding.
-            if case .formula(let formula) = value, property.type.unwrapped != .text,
-               scope.formulas.readsRemote(formula),
-               containsGuardedEffect(node, in: scope.screen, countsOwnBindings: false) {
-                reportRemoteGate(file: file, at: propertyPointer)
-            }
         }
         let missing = schema.properties.filter { $0.isRequired && node.properties[$0.name] == nil }.map(\.name.rawValue)
         if !missing.isEmpty {
@@ -241,8 +271,13 @@ extension Linker {
                 )
             }
             guard let declaration = stateDeclaration(path, in: scope, at: pointer.appending("bind")) else { return }
-            // A binding writes state, which a later guard could read, so a remote value can't decide it's there.
-            if scope.isGated { reportRemoteGate(file: file, at: pointer.appending("bind")) }
+            // A binding writes state, which a later guard could read, so a remote value can't decide it's there; a
+            // remote limit on the node only bounds it, and the state is followed from then on.
+            if scope.bindsUnderRemoteLimit {
+                discoveredBoundedState.insert(StateKey(path, in: scope))
+            } else if scope.isGated {
+                reportRemoteGate(file: file, at: pointer.appending("bind"))
+            }
             if table.checked(declaration.type) != table.checked(property.type) {
                 report(
                     .typeMismatch,

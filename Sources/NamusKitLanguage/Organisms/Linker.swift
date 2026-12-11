@@ -20,11 +20,26 @@ struct ParameterKey: Hashable, Sendable {
     let name: Identifier
 }
 
+/// One piece of state, for tracking which ones a remote value bounds: app state by its path alone, screen state by
+/// its screen and path.
+struct StateKey: Hashable, Sendable {
+    /// The screen whose state it is; nil for app state.
+    let screen: Identifier?
+    let path: StatePath
+
+    /// The state `path` names where `scope` is.
+    init(_ path: StatePath, in scope: NodeScope) {
+        screen = path.scope == .screen ? scope.screen?.id : nil
+        self.path = path
+    }
+}
+
 /// The validator's whole-app pass: it resolves every reference, type-checks every formula and node, follows
 /// sensitive values, and computes navigation, against the vocabulary.
 ///
-/// Parameters receiving a sensitive value are found by repeating the pass until nothing new is found, since a
-/// sensitive value can travel through several screens' parameters; only the last pass records diagnostics.
+/// Parameters receiving a sensitive value, and the state and parameters a remote value bounds, are found by repeating
+/// the pass until nothing new is found, since such a value can travel through several screens' parameters and
+/// pieces of state; only the last pass records diagnostics.
 struct Linker {
     let project: ReadProject
     let manifest: Located<AppManifest>
@@ -58,6 +73,13 @@ struct Linker {
     /// The parameters known to receive sensitive values, and those this pass found.
     var sensitiveParameters: Set<ParameterKey> = []
     var discoveredSensitive: Set<ParameterKey> = []
+    /// The state known to be bounded by a remote value, and the state this pass found: state a control binds under a
+    /// remote limit, and state written from such a value.
+    var boundedState: Set<StateKey> = []
+    var discoveredBoundedState: Set<StateKey> = []
+    /// The parameters known to receive a value a remote value bounds, and those this pass found.
+    var boundedParameters: Set<ParameterKey> = []
+    var discoveredBoundedParameters: Set<ParameterKey> = []
     /// The named action lists of each screen that run from an event that isn't a person's own.
     var nonUserLists: [Identifier: Set<Identifier>] = [:]
     /// The fragments that insert themselves, directly or through others.
@@ -94,13 +116,21 @@ struct Linker {
         collectRuns()
         checkFragmentGraph()
 
-        // Find the parameters that receive sensitive values, then check once more, recording.
+        // Find the parameters that receive sensitive values, and the state and parameters a remote value bounds,
+        // then check once more, recording. Each pass only adds to finite sets, so the search ends; stopping it
+        // early would leave a value unfollowed.
         isRecording = false
-        for _ in 0..<16 {
+        while true {
             discoveredSensitive = []
+            discoveredBoundedState = []
+            discoveredBoundedParameters = []
             checkScreensAndFragments()
-            guard !discoveredSensitive.isSubset(of: sensitiveParameters) else { break }
+            guard !discoveredSensitive.isSubset(of: sensitiveParameters)
+                || !discoveredBoundedState.isSubset(of: boundedState)
+                || !discoveredBoundedParameters.isSubset(of: boundedParameters) else { break }
             sensitiveParameters.formUnion(discoveredSensitive)
+            boundedState.formUnion(discoveredBoundedState)
+            boundedParameters.formUnion(discoveredBoundedParameters)
         }
         isRecording = true
         checkScreensAndFragments()
@@ -160,24 +190,31 @@ struct Linker {
 
     // MARK: Contexts
 
-    /// What every formula may read: app state, settings and the environment. The remote settings are its remote
-    /// paths.
+    /// What every formula may read: app state, settings and the environment. Its remote paths are the remote
+    /// settings, which a remote value sets, and the app state a remote value bounds.
     var appContext: FormulaContext {
         var context = FormulaContext(roots: [
             "app": TypedValue(.record("#app")),
             "settings": TypedValue(.record("#settings")),
             "env": TypedValue(.record("#env"))
         ])
-        context.remotePaths = Set(remoteSettings.map { "settings.\($0)" })
+        for key in remoteSettings { context.remotePaths["settings.\(key)"] = .chosen }
+        for state in boundedState where state.path.scope == .app {
+            context.remotePaths[state.path.description] = .bounded
+        }
         return context
     }
 
-    /// What a screen's formulas may read.
+    /// What a screen's formulas may read, with the screen state and parameters a remote value bounds.
     func context(of screen: ScreenDefinition, includesData: Bool = true) -> FormulaContext {
         var context = appContext
         context.roots["screen"] = TypedValue(.record("#screen.\(screen.id)"))
         context.roots["params"] = TypedValue(.record(Owner.screen(screen.id).parametersRecord))
         if includesData { context.roots["data"] = TypedValue(.record("#data.\(screen.id)")) }
+        for state in boundedState where state.path.scope == .screen && state.screen == screen.id {
+            context.remotePaths[state.path.description] = .bounded
+        }
+        addBoundedParameters(of: .screen(screen.id), to: &context)
         return context
     }
 
@@ -185,6 +222,14 @@ struct Linker {
     func context(of fragment: FragmentDefinition) -> FormulaContext {
         var context = appContext
         context.roots["params"] = TypedValue(.record(Owner.fragment(fragment.id).parametersRecord))
+        addBoundedParameters(of: .fragment(fragment.id), to: &context)
         return context
+    }
+
+    /// Marks the parameters of `owner` that receive a value a remote value bounds.
+    private func addBoundedParameters(of owner: Owner, to context: inout FormulaContext) {
+        for parameter in boundedParameters where parameter.owner == owner {
+            context.remotePaths["params.\(parameter.name)"] = .bounded
+        }
     }
 }

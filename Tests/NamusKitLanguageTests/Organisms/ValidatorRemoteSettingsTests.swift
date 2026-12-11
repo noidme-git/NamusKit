@@ -218,6 +218,102 @@ extension ValidatorActionTests {
         try withSettings.home(body: local).validate()
     }
 
+    // MARK: A node and its fallback
+
+    @Test func aRemoteTextDoesntHideAFeatureBehindItsFallback() {
+        let extra = #""state": { "label": { "type": "string", "initial": "" } },"#
+        let button = #"""
+            { "type": "Button", "props": { "title": { "=": "settings.isEnabled ? screen.label : null" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] },
+              "fallback": { "type": "Text", "props": { "text": { "string": "home.title" } } } }
+            """#
+        #expect(remoteErrors(extra: extra, body: button) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteTextDoesntRevealAFeatureInItsFallback() {
+        let extra = #""state": { "label": { "type": "string", "initial": "" } },"#
+        let text = #"""
+            { "type": "Text", "props": { "text": { "=": "settings.isEnabled ? null : screen.label" } },
+              "fallback": \#(navigatingButton()) }
+            """#
+        #expect(remoteErrors(extra: extra, body: text) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteTextWithAFallbackThatOnlyShowsIsFine() throws {
+        let extra = #""state": { "label": { "type": "string", "initial": "" } },"#
+        let text = #"""
+            { "type": "Text", "props": { "text": { "=": "settings.isEnabled ? null : screen.label" } },
+              "fallback": { "type": "Text", "props": { "text": { "string": "home.title" } } } }
+            """#
+        try withSettings.home(extra: extra, body: text).validate()
+    }
+
+    // MARK: State a remote limit bounds
+
+    /// Screen state with an integer `quantity` and a bool `flag`, and `extra` screen keys after it.
+    func quantityState(_ extra: String = "") -> String {
+        #"""
+            "state": { "quantity": { "type": "integer", "initial": 1 }, "flag": { "type": "bool", "initial": false },
+              "ids": { "type": "list<id>", "initial": [] } }, \#(extra)
+            """#
+    }
+
+    /// A stepper bound to `screen.quantity`, up to the remote `limit`.
+    var remoteStepper: String {
+        #"""
+            { "type": "Stepper", "props": { "label": { "string": "home.title" }, "value": { "bind": "screen.quantity" },
+              "minimum": 1, "maximum": { "=": "settings.limit" } } }
+            """#
+    }
+
+    /// The errors of the home screen holding the remote stepper and `other`.
+    func boundedErrors(extra: String = "", other: String) -> [Diagnostic.Code] {
+        remoteErrors(
+            extra: quantityState(extra),
+            body: #"{ "type": "VStack", "children": [ \#(remoteStepper), \#(other) ] }"#
+        )
+    }
+
+    @Test func aRemoteLimitDoesntDecideThroughTheStateItBounds() {
+        #expect(boundedErrors(other: navigatingButton(if: "screen.quantity > 5")) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func stateWrittenFromBoundedStateIsBoundedToo() {
+        let write = #"{ "do": "state.set", "path": "screen.flag", "value": { "=": "screen.quantity > 5" } }"#
+        let writer = button("[ \(write) ]")
+        let body = #"{ "type": "VStack", "children": [ \#(writer), \#(navigatingButton(if: "screen.flag")) ] }"#
+        #expect(boundedErrors(other: body) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aParameterGivenBoundedStateIsBoundedToo() {
+        let detail = TestProject.screen(
+            "detail",
+            extra: #""params": { "count": "integer" },"#,
+            body: navigatingButton(if: "params.count > 5")
+        )
+        let push = button(
+            #"[ { "do": "navigate.push", "screen": "detail", "with": { "count": { "=": "screen.quantity" } } } ]"#
+        )
+        let errors = withSettings.with("screens/detail.namus.json", detail)
+            .home(extra: quantityState(), body: #"{ "type": "VStack", "children": [ \#(remoteStepper), \#(push) ] }"#)
+            .errors()
+        #expect(errors == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aListBoundedStateChoseDoesntHoldAFeature() {
+        let rows = forEach("take(screen.ids, screen.quantity)", row: navigatingButton())
+        #expect(boundedErrors(other: rows) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteLimitMayBoundStateThatIsOnlyShownAndSent() throws {
+        let send = button(save(#"{ "=": "screen.quantity > 5 ? 'many' : 'few'" }"#))
+        let shown = #"""
+            { "type": "Text", "props": { "text": { "string": "home.title" } }, "if": { "=": "screen.quantity > 0" } }
+            """#
+        let body = #"{ "type": "VStack", "children": [ \#(remoteStepper), \#(send), \#(shown) ] }"#
+        try withSettings.home(extra: quantityState(), body: body).validate()
+    }
+
     @Test func aRemoteLimitBoundsANodesOwnBinding() throws {
         let extra = #""state": { "quantity": { "type": "integer", "initial": 1 } },"#
         let stepper = #"""
