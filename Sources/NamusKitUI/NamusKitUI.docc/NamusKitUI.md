@@ -337,7 +337,6 @@ ends with what it's made of and what uses it.
 - ``SwiftUI/View/bannerAnnounces(_:)``
 - ``EmptyState``
 - ``QRCodeImage``
-- ``QRCodeCopy``
 - ``SwiftUI/View/qrCodeCopyable(_:)``
 - ``RatingPicker``
 - ``PageIndicator``

@@ -191,11 +191,6 @@ struct QRCodeImageTests {
         #expect(sink.entries.map(\.message) == ["copied"])
     }
 
-    @Test("What a code copies leaves the pasteboard after a short while on iOS")
-    func copyLifetime() {
-        #expect(QRCodeCopy.lifetime > .zero && QRCodeCopy.lifetime <= .seconds(300))
-    }
-
     @Test("Copying writes that someone copied the code, at info, never what it holds")
     func copyLogs() {
         let sink = InMemoryLogSink()

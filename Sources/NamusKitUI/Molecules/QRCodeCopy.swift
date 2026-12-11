@@ -1,13 +1,5 @@
 import SwiftUI
 
-/// How long a string a code's Copy action puts on the pasteboard stays there.
-public enum QRCodeCopy {
-    /// Two minutes: long enough to paste it into a message, short enough that it doesn't linger for other apps. iOS
-    /// takes it off the pasteboard after that; the Mac's pasteboard has no such limit and keeps it until something
-    /// else is copied. It's how long anything the kit copies stays there.
-    public static let lifetime: Duration = Pasteboard.lifetime
-}
-
 extension EnvironmentValues {
     /// Whether the QR codes below offer a Copy action; they do unless `.qrCodeCopyable(false)` turns it off.
     @Entry var qrCodeCopyable = true
