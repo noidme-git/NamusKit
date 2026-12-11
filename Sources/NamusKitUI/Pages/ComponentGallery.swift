@@ -30,6 +30,11 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     /// A sample of a molecule that shows something: a price label, a rating, a loaded image, a failed empty state, an
     /// action bar.
     case display(DisplaySample)
+    /// A sample of a molecule people fill in forms with: a phone number field, a form field, a cooldown button.
+    case form(FormSample)
+    /// A sample of a molecule every kind of app shows: a footnote, a feature row, gated content, a sponsored mark, a
+    /// banner's bar, links that ask before they open.
+    case common(CommonSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
@@ -38,6 +43,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
             + ContentSample.allCases.map(Self.content)
             + InputSample.allCases.map(Self.input)
             + DisplaySample.allCases.map(Self.display)
+            + FormSample.allCases.map(Self.form)
+            + CommonSample.allCases.map(Self.common)
     }
 
     var id: Self {
@@ -57,6 +64,8 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .content(let sample): sample.rawValue
         case .input(let sample): sample.rawValue
         case .display(let sample): sample.rawValue
+        case .form(let sample): sample.rawValue
+        case .common(let sample): sample.rawValue
         }
     }
 }
@@ -77,6 +86,8 @@ struct ComponentSampleView: View {
         case .content(let sample): ContentSampleView(sample: sample)
         case .input(let sample): InputSampleView(sample: sample)
         case .display(let sample): DisplaySampleView(sample: sample)
+        case .form(let sample): FormSampleView(sample: sample)
+        case .common(let sample): CommonSampleView(sample: sample)
         }
     }
 }
