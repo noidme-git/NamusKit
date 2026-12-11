@@ -124,7 +124,8 @@ public struct CodeField: View {
         .viewAccessibility(CodeFieldLook.accessibility(
             label: label,
             typedCount: code.wrappedValue.count,
-            length: length
+            length: length,
+            locale: locale
         ))
     }
 
@@ -209,12 +210,13 @@ enum CodeFieldLook {
     }
 
     /// What VoiceOver hears of the field: a text field named by `label`, or "Code", with how much is typed of how many
-    /// as its value, never the characters; Voice Control answers to its name.
-    static func accessibility(label: Text?, typedCount: Int, length: Int) -> ViewAccessibility {
+    /// as its value, the length written as `locale` writes numbers, never the characters; Voice Control answers to its
+    /// name.
+    static func accessibility(label: Text?, typedCount: Int, length: Int, locale: Locale) -> ViewAccessibility {
         let name: ViewAccessibility.Words = label.map(ViewAccessibility.Words.given) ?? .kit(codeWords)
         return ViewAccessibility(
             label: .words(name),
-            value: .kit(progressWords(typedCount, of: length)),
+            value: .kit(progressWords(typedCount, of: length, locale: locale)),
             inputLabels: [name]
         )
     }
@@ -228,10 +230,11 @@ enum CodeFieldLook {
         )
     }
 
-    /// "4 of 6": how many characters of a code are typed, of how many.
-    static func progressWords(_ typedCount: Int, of length: Int) -> LocalizedStringResource {
+    /// "4 of 6": how many characters of a code are typed, of how many, the length written as `locale` writes numbers.
+    /// The typed count alone picks the words' plural form, so the length goes in already written.
+    static func progressWords(_ typedCount: Int, of length: Int, locale: Locale) -> LocalizedStringResource {
         LocalizedStringResource(
-            "\(typedCount) of \(length)",
+            "\(typedCount) of \(length.formatted(.number.locale(locale)))",
             bundle: #bundle,
             comment: """
                 VoiceOver's value for a code field: how many characters are typed, then how many the code has, such \

@@ -24,7 +24,7 @@ struct StringCatalogTests {
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
-        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %lld", "Code not accepted",
+        "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
         "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo"
     ])
 

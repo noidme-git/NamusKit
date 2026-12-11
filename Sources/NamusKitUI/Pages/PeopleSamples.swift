@@ -1,0 +1,74 @@
+import SwiftUI
+
+/// The samples of the molecules about a person and where they live: an avatar's presence dot, edit button and ring,
+/// and a saved address on a card.
+enum PeopleSample: String, CaseIterable {
+    case avatarPresence
+    case avatarPresenceLarge
+    case avatarEditable
+    case avatarRingSegments
+    case avatarRingProgress
+    case addressCard
+    case addressCardSelectable
+    case addressCardUnavailable
+}
+
+/// One of the people molecules' samples, drawn with the theme above it.
+struct PeopleSampleView: View {
+    let sample: PeopleSample
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let name = "Ada Lovelace"
+    private static let other = "Grace Hopper"
+    private static var unavailable: Text { Text(verbatim: "Doesn't deliver here") }
+    private static let width: CGFloat = 320
+
+    private static let home = PostalAddress(
+        id: "home",
+        label: "Home",
+        recipientName: name,
+        phoneNumber: "+91 90000 00000",
+        lines: ["Flat 4B", "2nd Cross Road"],
+        landmark: "Near the post office",
+        city: "Bengaluru",
+        region: "Karnataka",
+        postalCode: "560001",
+        countryCode: "IN",
+        isDefault: true
+    )
+
+    private static let work = PostalAddress(
+        id: "work",
+        label: "Work",
+        recipientName: other,
+        lines: ["12 Park Street"],
+        city: "Kolkata",
+        region: "West Bengal",
+        postalCode: "700016",
+        countryCode: "IN"
+    )
+
+    var body: some View {
+        switch sample {
+        case .avatarPresence:
+            Avatar(Self.name).presence(.online)
+        case .avatarPresenceLarge:
+            Avatar(Self.other, size: .large).presence(.composing(.text))
+        case .avatarEditable:
+            Avatar(Self.name, size: .extraLarge).editable {}
+        case .avatarRingSegments:
+            Avatar(Self.name).ring(AvatarRing.segments(seen: [true, false, false]))
+        case .avatarRingProgress:
+            Avatar(Self.other, size: .large).ring(AvatarRing.progress(0.4, tone: .warning))
+        case .addressCard:
+            AddressCard(Self.home, onEdit: {}, onDelete: {})
+                .frame(width: Self.width)
+        case .addressCardSelectable:
+            AddressCard(Self.home, isSelected: true, onSelect: {}, onEdit: {}, onDelete: {})
+                .frame(width: Self.width)
+        case .addressCardUnavailable:
+            AddressCard(Self.work, note: Self.unavailable, isAvailable: false, onSelect: {})
+                .frame(width: Self.width)
+        }
+    }
+}

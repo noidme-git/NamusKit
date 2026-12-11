@@ -13,6 +13,17 @@ buttons in a toolbar. For that, each component with tokens has a tokens type, wh
 | ``Chip``, ``ChipToggleStyle`` | ``ChipTokens`` | Padding, spacing, the title's weight and size, shape, material, edge, selected tone |
 | ``IconButton`` | ``IconButtonTokens`` | Width at each control size, the symbol's share and weight, shape |
 | ``BubbleShape`` | ``BubbleTokens`` | Whether a run's first bubble has a tail |
+| ``HistogramRow`` | ``HistogramRowTokens`` | The bar's tone, the selected surface's tone, padding |
+| ``SwipeActionBar`` | ``SwipeActionBarTokens`` | Spacing, the buttons' control sizes |
+| ``SearchField`` | ``SearchFieldTokens`` | The search and clear symbols |
+| ``SearchSuggestionRow`` | ``SearchSuggestionRowTokens`` | Each kind's symbol, the fill symbol, spacing |
+| ``Toast`` | ``ToastTokens`` | Padding, the margin from the edge, the action's tone |
+| ``CodeField`` | ``CodeFieldTokens`` | The space between the boxes |
+| ``CopyableText`` | ``CopyableTextTokens`` | The text style, the copy and copied symbols, the copied tone |
+| ``AddressCard`` | ``AddressCardTokens`` | Padding, spacing, the badges' and the note's tones |
+| `presence(_:)` on ``Avatar`` | ``AvatarPresenceTokens`` | The dot's tone, the surface its ring is cut in |
+| `editable(action:)` on ``Avatar`` | ``AvatarEditableTokens`` | The edit button's symbol and tone |
+| `ring(_:)` on ``Avatar`` | ``AvatarRingTokens`` | The gap between the ring and the picture |
 
 A value you leave out keeps the theme's, worked out where the component is drawn. Lengths are in points at the
 regular density, as the theme's own sizes are, so the theme's ``Theme/Density`` still scales them, and components that
