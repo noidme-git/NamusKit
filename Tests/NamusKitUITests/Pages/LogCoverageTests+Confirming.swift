@@ -51,15 +51,15 @@ extension LogCoverageTests {
     }
 
     static func driveNumberPad(_ log: Log) -> [Written] {
-        func pad(_ code: String, isRejected: Bool = false) -> some View {
-            NumberPad(code: .constant(code), length: 4, isRejected: isRejected) {}
+        func pad(_ code: String, rejections: Int = 0) -> some View {
+            NumberPad(code: .constant(code), length: 4, rejections: rejections) {}
                 .environment(\.announcer, Announcer { _ in })
                 .log(log)
         }
         let stage = Stage(pad(""))
         stage.show(pad("1"))
         stage.show(pad("1234"))
-        stage.show(pad("1234", isRejected: true))
+        stage.show(pad("1234", rejections: 1))
         let events = NumberPadEvents(log: log)
         let code = HeldValue("12")
         // A digit changes only the code, which the pad writes as its count changes.

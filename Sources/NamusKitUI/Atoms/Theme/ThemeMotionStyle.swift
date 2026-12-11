@@ -27,17 +27,37 @@ extension Theme {
 
         /// How `motion` moves in this style.
         public func animation(_ motion: Motion) -> Animation {
+            switch self {
+            case .reduced: .easeInOut(duration: duration(motion))
+            case .calm, .standard, .expressive: .spring(duration: duration(motion), bounce: bounce(motion))
+            }
+        }
+
+        /// How long `motion` takes in this style, in seconds: the duration of its ``animation(_:)``, for a view that
+        /// moves in steps of its own, such as a shake, at the theme's pace.
+        func duration(_ motion: Motion) -> TimeInterval {
             switch (self, motion) {
-            case (.reduced, _): .easeInOut(duration: 0.15)
-            case (.calm, .standard): .spring(duration: 0.3, bounce: 0)
-            case (.calm, .quick): .spring(duration: 0.18, bounce: 0)
-            case (.calm, .emphasized): .spring(duration: 0.4, bounce: 0)
-            case (.standard, .standard): .spring(duration: 0.35, bounce: 0)
-            case (.standard, .quick): .spring(duration: 0.2, bounce: 0)
-            case (.standard, .emphasized): .spring(duration: 0.5, bounce: 0.15)
-            case (.expressive, .standard): .spring(duration: 0.4, bounce: 0.15)
-            case (.expressive, .quick): .spring(duration: 0.25, bounce: 0.1)
-            case (.expressive, .emphasized): .spring(duration: 0.6, bounce: 0.3)
+            case (.reduced, _): 0.15
+            case (.calm, .quick): 0.18
+            case (.calm, .standard): 0.3
+            case (.calm, .emphasized): 0.4
+            case (.standard, .quick): 0.2
+            case (.standard, .standard): 0.35
+            case (.standard, .emphasized): 0.5
+            case (.expressive, .quick): 0.25
+            case (.expressive, .standard): 0.4
+            case (.expressive, .emphasized): 0.6
+            }
+        }
+
+        /// How far `motion` overshoots in this style, as a spring's bounce: none where it's calm, or reduced, which
+        /// doesn't spring.
+        private func bounce(_ motion: Motion) -> Double {
+            switch (self, motion) {
+            case (.reduced, _), (.calm, _), (.standard, .quick), (.standard, .standard): 0
+            case (.standard, .emphasized), (.expressive, .standard): 0.15
+            case (.expressive, .quick): 0.1
+            case (.expressive, .emphasized): 0.3
             }
         }
 
