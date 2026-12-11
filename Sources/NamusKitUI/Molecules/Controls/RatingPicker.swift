@@ -20,9 +20,10 @@ import SwiftUI
 /// VoiceOver reads it as one adjustable element, "Rating, 3 of 5", or "Rating, No rating", and a swipe up or down
 /// moves the rating a star; a double tap does nothing, so it never sets a rating by chance. Given a title, it reads
 /// the title in place of "Rating", and Voice Control answers to that name. A hardware keyboard and Full Keyboard Access
-/// reach it, showing the theme's focus ring, and the arrow keys move it, mirrored in right-to-left languages; it takes
-/// taps over at least ``HitArea/minimumSize``. The symbols fill from the leading edge, the right in right-to-left
-/// languages.
+/// reach it, showing the theme's focus ring, and the arrow keys move it, mirrored in right-to-left languages. Each
+/// symbol takes taps over at least ``HitArea/minimumSize`` across, and the row at least as high; a drag that starts on
+/// the stars and goes up or down scrolls the screen and leaves the rating alone. The symbols fill from the leading
+/// edge, the right in right-to-left languages.
 ///
 /// It writes to the log under "ui.rating-picker": at debug, each change of the rating, by a person or by the app; at
 /// info, each rating a person gives or clears, with how they gave it (a tap, a drag, VoiceOver, the keyboard). It
@@ -31,7 +32,7 @@ import SwiftUI
 /// Don't use it to show a rating people can't change, such as a product's average: that's a row of
 /// ``RatingSymbol``s with the average in words.
 ///
-/// - Made of: a ``RatingSymbol`` for each position, in a row the theme spaces.
+/// - Made of: a ``RatingSymbol`` for each position, each as wide as the minimum tap area, in a row the theme spaces.
 /// - Used by: an app's review forms and feedback prompts.
 public struct RatingPicker: View {
     private let title: ViewAccessibility.Words
@@ -107,10 +108,7 @@ public struct RatingPicker: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentLog private var log
-    @State private var width: CGFloat = 0
-    @State private var touch: PositionTouch?
 
     /// The rating shown: the selection, kept from 0 to the maximum.
     private var rating: Int {
@@ -128,12 +126,11 @@ public struct RatingPicker: View {
                     tone: tokens.resolvedTone,
                     size: tokens.resolvedSymbolSize
                 )
+                .frame(minWidth: HitArea.minimumSize)
             }
         }
         .opacity(isEnabled ? 1 : theme.opacities.disabled)
-        .contentShape(Rectangle())
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .gesture(DragGesture(minimumDistance: 0).onChanged(touched).onEnded(released))
+        .takesPositionTouches(1...maximum, current: rating, tapped: tapped, scrubbed: scrubbed, ended: scrubEnded)
         .steppedByArrowKeys(isEnabled: isEnabled, in: RatingPickerLook.focusShape(in: theme)) { direction in
             step(direction, source: .keyboard)
         }
@@ -154,33 +151,20 @@ public struct RatingPicker: View {
         RatingPickerLook.accessibility(title: title, rating: rating, maximum: maximum)
     }
 
-    /// The position under a touch at `x`, from 1.
-    private func position(atX x: CGFloat) -> Int {
-        PositionInput.position(atX: x, width: width, count: maximum, layoutDirection: layoutDirection) + 1
+    /// A tap on the star at `position`: that many stars, or none if it's the star already chosen.
+    private func tapped(_ position: Int) {
+        let next = RatingPickerLook.ratingAfterTap(on: position, current: rating)
+        Self.rate(selection, to: next, from: rating, source: .tap, events: RatingPickerEvents(log: log))
     }
 
-    /// A finger went down or moved: the first touch remembers the rating it started from, and a move sets the star
-    /// under the finger.
-    private func touched(_ value: DragGesture.Value) {
-        guard isEnabled else { return }
-        var current = touch ?? PositionTouch(startingPosition: rating)
-        current.moved(by: value.translation)
-        touch = current
-        if current.isDrag {
-            selection.wrappedValue = position(atX: value.location.x)
-        }
+    /// A drag across the stars passed over the star at `position`: the rating follows the finger.
+    private func scrubbed(_ position: Int) {
+        selection.wrappedValue = position
     }
 
-    /// The finger lifted: a tap sets the star under it, or clears the rating if it's the star already chosen; a drag
-    /// keeps where it ended. Either is written as the person's rating.
-    private func released(_ value: DragGesture.Value) {
-        defer { touch = nil }
-        guard isEnabled, let touch else { return }
-        let position = position(atX: value.location.x)
-        let start = touch.startingPosition
-        let rating = touch.isDrag ? position : RatingPickerLook.ratingAfterTap(on: position, current: start)
-        let source: RatingPickerEvents.Source = touch.isDrag ? .drag : .tap
-        Self.rate(selection, to: rating, from: start, source: source, events: RatingPickerEvents(log: log))
+    /// A drag across the stars ended: the rating it ended on is the person's, against the one before it began.
+    private func scrubEnded(_ scrub: PositionScrub.Ended) {
+        Self.rate(selection, to: scrub.to, from: scrub.from, source: .drag, events: RatingPickerEvents(log: log))
     }
 
     /// Moves the rating a star in `direction`, from VoiceOver or the keyboard.
@@ -247,7 +231,7 @@ enum RatingPickerLook {
 
     /// What VoiceOver hears of a picker named `title` at `rating` of `maximum`: one adjustable element, its title,
     /// then "3 of 5" or "No rating"; a swipe moves it, a double tap does nothing, and Voice Control answers to its
-    /// title. It takes taps over at least the minimum area.
+    /// title. The stars inside it take the taps, over at least the minimum area (``PositionInputLook/target``).
     static func accessibility(title: ViewAccessibility.Words, rating: Int, maximum: Int) -> ViewAccessibility {
         ViewAccessibility(
             element: .ignoringParts,
@@ -258,8 +242,7 @@ enum RatingPickerLook {
                 increment: Action.step(.increment),
                 decrement: Action.step(.decrement)
             ),
-            inputLabels: [title],
-            minimumHitSide: HitArea.minimumSize
+            inputLabels: [title]
         )
     }
 

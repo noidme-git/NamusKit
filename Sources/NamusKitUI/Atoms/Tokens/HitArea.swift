@@ -17,6 +17,10 @@ public enum HitArea {
         #endif
     }()
 
+    /// How far a finger moves before a touch is a drag rather than a tap: a quarter of the minimum tap area, so a
+    /// tap's natural wobble stays a tap. The one threshold every kit gesture that tells the two apart uses.
+    static let dragDistance = minimumSize / 4
+
     /// `rect` grown about its centre to at least `minimum` in each direction; a side already that long is kept.
     static func area(around rect: CGRect, minimum: CGFloat) -> CGRect {
         rect.insetBy(dx: min(0, (rect.width - minimum) / 2), dy: min(0, (rect.height - minimum) / 2))
