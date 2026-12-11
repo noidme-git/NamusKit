@@ -31,8 +31,9 @@ struct TypeCatalog: Sendable {
 ///
 /// Its rules for text are NamusKitLanguage's rules for content, rule for rule: what a content string, an identifier,
 /// a currency code, an image's address, a decimal, a moment and a length of time may be written as. The language
-/// keeps those rules to itself for now, so they're repeated here, and `ValueCoercionTests` holds the two to the same
-/// cases through the language's public `ContentDecoder`. When the language makes them public, this calls them instead.
+/// keeps those rules to itself for now, so they're repeated here, and `ContentRuleAgreementTests` holds the two to the
+/// same cases through the language's public `ContentDecoder`. When the language makes them public, this calls them
+/// instead.
 enum ValueCoercion {
     /// The most characters, as Unicode scalars, an identifier from content holds.
     static let identifierLength = 128
