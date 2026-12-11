@@ -19,6 +19,7 @@ action started it.
 ### Essentials
 
 - <doc:RunningANamusApp>
+- <doc:VerifyingAccessibility>
 - ``AppHost``
 - ``AppHostModule``
 - ``HostedApp``
