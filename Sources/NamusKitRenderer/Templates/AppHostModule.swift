@@ -2,7 +2,6 @@ import Foundation
 import NamusKitApp
 import NamusKitCore
 import NamusKitLanguage
-import Observation
 
 /// Loads a Namus app from the app's bundle as the app starts, as one of its NamusKitApp modules.
 ///
@@ -20,9 +19,9 @@ import Observation
 /// ```
 ///
 /// A project that doesn't validate doesn't stop the app: the host shows that it couldn't start, with Try Again. The
-/// module also adds a data wipe step that erases the app state it kept, under a key made from its own identifier and
-/// folder, so a wipe erases it whether or not the project has loaded, and puts the kept values of the app while it
-/// runs back to their initial ones, so a write after the wipe can't save them again.
+/// module also adds its ``HostedApp``'s data wipe step (``HostedApp/register(into:)``), which erases the app state its
+/// runs keep, under a key made from the module's identifier and folder unless the configuration names one, so a wipe
+/// erases it whether or not the project has loaded.
 public struct AppHostModule: Module {
     /// The module's identifier.
     public let id: ModuleID
@@ -62,24 +61,18 @@ public struct AppHostModule: Module {
         makeLoader = { vocabulary, log in
             AppLoader(vocabulary: vocabulary, limits: limits, configuration: build, clock: clock, log: log)
         }
-        var configuration = configuration
-        if configuration.keptStateKey == nil {
-            configuration.keptStateKey = PersistedState.key(forModule: id.rawValue, folder: folder)
-        }
-        app = HostedApp(configuration: configuration)
+        app = HostedApp(
+            configuration: configuration,
+            defaultKeptStateKey: PersistedState.key(forModule: id.rawValue, folder: folder)
+        )
     }
 
-    /// Adds the renderer's components, the configuration's adapters and native screens, and the wipe of kept state,
-    /// as a step named after the module, so an app with several renderer modules has one step for each.
+    /// Adds the renderer's components, the configuration's adapters and native screens, and the hosted app's step
+    /// that wipes its kept state, named after the key it's kept under, so an app with several renderer modules has one
+    /// step for each.
     public func register(into registry: inout Registry) {
         adapters.register(into: &registry)
-        let app = app
-        registry.add(DataWipe.Step(Self.wipeStepID(forModule: id)) { await app.eraseKeptState() })
-    }
-
-    /// The name of the wipe step of the module `id`, unique among the app's renderer modules.
-    static func wipeStepID(forModule id: ModuleID) -> String {
-        "renderer.state:\(id.rawValue)"
+        app.register(into: &registry)
     }
 
     /// Validates the project against everything the app's modules registered, and hands it to the host.
@@ -91,117 +84,4 @@ public struct AppHostModule: Module {
             try await loader.load(from: bundle, folder: folder)
         })
     }
-}
-
-/// A Namus app an ``AppHostModule`` loads: loading, ready, or failed with a way to try again.
-@MainActor
-@Observable
-public final class HostedApp {
-    /// How far loading got.
-    public enum Phase: Sendable {
-        /// The project is being read and validated.
-        case loading
-        /// The app is ready to run; `attempt` counts the loads, so a reload starts a fresh run.
-        case ready(ValidatedApp, attempt: Int)
-        /// The project didn't validate, or couldn't be read.
-        case failed
-    }
-
-    /// How far loading got.
-    public private(set) var phase: Phase = .loading
-    /// What the renderer needs from the app.
-    @ObservationIgnored public private(set) var configuration: RendererConfiguration
-
-    /// What opens links that lead inside the app, such as a ``RouteLinkOpener`` over NamusKitApp's `AppModel`, which
-    /// usually exists only after its modules are made: set it before the app first loads. A run already going keeps
-    /// the opener it started with.
-    public var inAppLinks: (any InAppLinkOpener)? {
-        get { configuration.inAppLinks }
-        set { configuration.inAppLinks = newValue }
-    }
-
-    @ObservationIgnored private var loader: (@Sendable () async throws(LanguageError) -> ValidatedApp)?
-    @ObservationIgnored private var attempts = 0
-    /// The runs made for the hosts drawing the app, held weakly: a host lets its run go when it goes.
-    @ObservationIgnored private var runs: [WeakRuntime] = []
-    @ObservationIgnored private let log: Log
-
-    init(configuration: RendererConfiguration) {
-        self.configuration = configuration
-        var log = configuration.log
-        log.category = "renderer.host"
-        self.log = log
-    }
-
-    /// Loads the app with `loader`, which ``retry()`` calls again.
-    func load(with loader: @escaping @Sendable () async throws(LanguageError) -> ValidatedApp) async {
-        self.loader = loader
-        await load()
-    }
-
-    /// Loads the app again, after it failed.
-    ///
-    /// - Returns: The task loading it, to await where that matters; nil, doing nothing, unless loading failed.
-    @discardableResult
-    public func retry() -> Task<Void, Never>? {
-        guard case .failed = phase else {
-            log.debug("Didn't load the app again: it hasn't failed")
-            return nil
-        }
-        log.info("Loading the app again")
-        return Task { await load() }
-    }
-
-    private func load() async {
-        guard let loader else { return }
-        phase = .loading
-        do {
-            let app = try await loader()
-            attempts += 1
-            phase = .ready(app, attempt: attempts)
-            log.notice("Loaded the app \(public: app.manifest.id): \(app.screens.count) screen(s)")
-        } catch {
-            phase = .failed
-            log.error("The app couldn't start: \(error)")
-        }
-    }
-
-    /// A run of `app` for a host to draw, which a data wipe reaches while it lasts.
-    func runtime(for app: ValidatedApp) -> AppRuntime {
-        let runtime = AppRuntime(app: app, configuration: configuration)
-        runs.removeAll { $0.runtime == nil }
-        runs.append(WeakRuntime(runtime: runtime))
-        return runtime
-    }
-
-    /// Erases the app state the renderer kept, for a data wipe: under the configuration's key, known before the app
-    /// loads, or the loaded app's own. Each run still drawn first puts its kept values back to their initial ones
-    /// without saving, so its next write can't keep what the wipe erased.
-    func eraseKeptState() {
-        guard let store = configuration.keptState else {
-            log.debug("Nothing to erase: no app state is kept")
-            return
-        }
-        let key: String
-        if let chosen = configuration.keptStateKey {
-            key = chosen
-        } else if case .ready(let app, _) = phase {
-            key = PersistedState.key(forApp: app.manifest.id)
-        } else {
-            log.warning("Couldn't erase the kept app state: its key waits for the app to load")
-            return
-        }
-        let running = runs.compactMap(\.runtime)
-        for runtime in running {
-            runtime.appState.forgetKept()
-        }
-        PersistedState(key: key, store: store).remove()
-        log.info("Erased the kept app state, and reset it in \(running.count) running app(s)")
-    }
-}
-
-/// A run a host draws, held without keeping it.
-@MainActor
-private struct WeakRuntime {
-    weak var runtime: AppRuntime?
 }

@@ -32,16 +32,20 @@ renderer.app.inAppLinks = RouteLinkOpener(model)
 Then draw it with `AppHost(renderer.app)`. While the project loads the host shows progress; when it can't be loaded it
 says the app couldn't start and offers Try Again.
 
-Without NamusKitApp, register into a `Registry` yourself, load with `AppLoader`, and pass the result to
-``AppHost/init(app:configuration:)``:
+Without NamusKitApp, register into a `Registry` yourself, load with `AppLoader`, and give the result to a
+``HostedApp``, which owns its runs and the state they keep. Add its data wipe step to the same registry, and draw it
+with ``AppHost``:
 
 ```swift
 var registry = Registry()
 adapters.register(into: &registry)
 let vocabulary = Vocabulary(registry: registry)
 let app = try await AppLoader(vocabulary: vocabulary).load(from: .main)
-// In a view:
-AppHost(app: app, configuration: configuration)
+let hosted = HostedApp(app: app, configuration: configuration)
+hosted.register(into: &registry)
+let wipe = DataWipe(steps: registry.entries(of: DataWipe.Step.self), journal: settings)
+// In the scene:
+AppHost(hosted)
 ```
 
 ### State
@@ -49,10 +53,18 @@ AppHost(app: app, configuration: configuration)
 Each piece of state lives in its own observed cell, so a view that reads `screen.quantity` draws again when the
 quantity changes and at no other time. Every write, from an action or a control's binding, is held to its declaration:
 its type, its range and its length. A write that doesn't fit is refused and logged, and the state keeps its value.
-App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app (an
-``AppHostModule`` keys it by its own identifier and folder), and the module adds a data wipe step that erases it,
-whether or not the project has loaded. While the app runs, the wipe also puts its kept values back to their initial
-ones, so a later write keeps only what was written after the wipe.
+App state declared `persist` is kept in the `KeyValueStore` you pass as `keptState`, under one key per app, and
+the ``HostedApp`` running it owns that key and its data wipe step on both paths:
+
+- An ``AppHostModule`` keys the state by its own identifier and folder, and adds its hosted app's step when the app
+  model collects the modules' registrations, so a wipe erases the state whether or not the project has loaded.
+- A ``HostedApp`` you make from an app you loaded keys it by the app's identifier, and you add its step with
+  ``HostedApp/register(into:)``.
+
+Either way, a `keptStateKey` in the configuration chooses the key instead. While the app runs, the wipe also puts
+its kept values back to their initial ones, so a later write keeps only what was written after the wipe. Erase kept
+state only through the step: removing its key from the store yourself leaves the running app's values in place, and
+its next write keeps them again.
 
 ### Data
 

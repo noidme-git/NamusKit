@@ -5,57 +5,36 @@ import SwiftUI
 
 /// Runs a validated app: its navigation, screens, state, actions and theme, drawn with NamusKitUI.
 ///
-/// Give it the app a `AppLoader` validated, and what the renderer needs from the app around it:
+/// Give it the ``HostedApp`` that owns the app's runs and the state they keep: one made from an app an `AppLoader`
+/// validated, with what the renderer needs from the app around it, or the one an ``AppHostModule`` loads as the app
+/// starts:
 ///
 /// ```swift
-/// AppHost(app: app, configuration: RendererConfiguration(
+/// let hosted = HostedApp(app: app, configuration: RendererConfiguration(
 ///     adapters: adapters,
 ///     capabilities: CapabilityPolicy(allowing: ["message.send"]),
 ///     data: messages,
 ///     inAppLinks: RouteLinkOpener(appModel),
 ///     keptState: settingsStore
 /// ))
+/// hosted.register(into: &registry)
+/// // In the scene:
+/// AppHost(hosted)
 /// ```
 ///
-/// Or let an ``AppHostModule`` load the app as the app starts, and draw it with ``init(_:)``.
-///
-/// The host follows SwiftUI's environment into what formulas read under `env` (locale, layout direction, colour
-/// scheme, Dynamic Type), wears the app's theme, and hands links that leave the app to SwiftUI's `openURL` once the
-/// person confirms them.
+/// While a module loads the app the host shows progress, and when it couldn't load it, the renderer's own words with
+/// Try Again. The host follows SwiftUI's environment into what formulas read under `env` (locale, layout direction,
+/// colour scheme, Dynamic Type), wears the app's theme, and hands links that leave the app to SwiftUI's `openURL` once
+/// the person confirms them.
 public struct AppHost: View {
-    private enum Source {
-        case app(ValidatedApp, RendererConfiguration)
-        case hosted(HostedApp)
-    }
+    private let hosted: HostedApp
 
-    private let source: Source
-
-    /// A host running `app`, configured by `configuration`.
-    public init(app: ValidatedApp, configuration: RendererConfiguration) {
-        source = .app(app, configuration)
-    }
-
-    /// A host running the app `hosted` loads: a progress view while it loads, the renderer's own words with Try Again
-    /// when it couldn't.
+    /// A host running the app `hosted` holds, or loads.
     public init(_ hosted: HostedApp) {
-        source = .hosted(hosted)
+        self.hosted = hosted
     }
 
     public var body: some View {
-        switch source {
-        case .app(let app, let configuration):
-            RuntimeHost { AppRuntime(app: app, configuration: configuration) }
-        case .hosted(let hosted):
-            HostedAppView(hosted: hosted)
-        }
-    }
-}
-
-/// Draws what a hosted app's loading reached.
-private struct HostedAppView: View {
-    let hosted: HostedApp
-
-    var body: some View {
         switch hosted.phase {
         case .loading:
             ProgressView()
@@ -72,8 +51,7 @@ private struct HostedAppView: View {
 
 /// Makes the app's runtime once, when the host first appears, and draws it.
 private struct RuntimeHost: View {
-    /// Makes the run: directly for an app given to the host, through its ``HostedApp`` for one a module loads, so a
-    /// data wipe reaches its state.
+    /// Makes the run, through its ``HostedApp``, so a data wipe reaches its state.
     let makeRuntime: @MainActor () -> AppRuntime
 
     @State private var runtime: AppRuntime?

@@ -166,7 +166,7 @@ struct LogCoverageTests {
     @Test func theHostLogsLoadingAndFailing() async throws {
         let sink = InMemoryLogSink()
         let configuration = RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink))
-        let hosted = HostedApp(configuration: configuration)
+        let hosted = HostedApp(configuration: configuration, defaultKeptStateKey: "renderer.state.test")
         await hosted.load { () async throws(LanguageError) -> ValidatedApp in
             throw LanguageError.invalid([])
         }
@@ -184,6 +184,10 @@ struct LogCoverageTests {
         #expect(attempt == 1)
         #expect(sink.entries.contains {
             $0.level == .notice && $0.category == "renderer.host" && $0.message == "Loaded the app test: 1 screen(s)"
+        })
+        _ = HostedApp(app: app, configuration: configuration)
+        #expect(sink.entries.contains {
+            $0.level == .notice && $0.category == "renderer.host" && $0.message == "Ready to run the app test: 1 screen(s)"
         })
     }
 
@@ -255,13 +259,13 @@ struct LogCoverageTests {
         let contents = try ExampleProjects.contents("shop")
         let app = try await TestLoader.load(contents, adapters: try TestRegistrations.adapters())
         let sink = InMemoryLogSink()
-        let runtime = AppRuntime(app: app, configuration: RendererConfiguration(
+        let runtime = HostedApp(app: app, configuration: RendererConfiguration(
             adapters: try TestRegistrations.adapters(),
             strings: try ExampleProjects.strings(contents),
             data: FailingDataSources(),
             clock: ManualClock(startDate: TestRun.startDate),
             log: TestRun.log(sink)
-        ))
+        )).runtime(for: app)
         runtime.start()
         let top = try #require(runtime.navigation.top)
         let session = try #require(runtime.prepare(top))
@@ -280,7 +284,7 @@ struct LogCoverageTests {
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
         module.app.eraseKeptState()
-        let nothing = HostedApp(configuration: RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink)))
+        let nothing = HostedApp(app: app, configuration: RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink)))
         nothing.eraseKeptState()
         #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state, and reset it in 1 running app(s)" })
         #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.state" && $0.message == "Forgot the kept app state: 1 value(s) back to their initial ones" })
