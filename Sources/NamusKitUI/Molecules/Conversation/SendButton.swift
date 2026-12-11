@@ -26,10 +26,13 @@ import SwiftUI
 /// - States: its ``Mode``, send, record or save; while recording, held, locked or slid away; disabled, as
 ///   `.disabled(true)` makes it. Held, it shows a waveform in danger's colours, a symbol as well as a colour; locked,
 ///   Send, which sends the recording.
-/// - Interactions: a tap sends or saves. Held for half a second and let go, Send asks to send later, where the app
-///   gives `onSchedule`. In record mode a press starts a recording at once: let go to send it, slide twice the
-///   minimum tap size towards the leading edge to cancel it, or slide up to lock it, then tap to send it. A recording
-///   under half a second is too short: it's cancelled, with the theme's warning haptic.
+/// - Interactions: a tap sends or saves; a press that slides off the button and lifts away from it does nothing, as a
+///   system button does. Held for half a second and let go, Send asks to send later, where the app gives
+///   `onSchedule`. In record mode a press starts a recording at once: let go to send it, slide twice the minimum tap
+///   size towards the leading edge to cancel it, or slide up to lock it and let go, then tap to send it. A recording
+///   under half a second is too short: it's cancelled, with the theme's warning haptic. Where the system takes the
+///   touch, as an alert, a call or Control Centre does, a held recording is cancelled and announced, so nothing
+///   records without a finger or a lock holding it. ``SendButtonTokens`` change both half seconds.
 ///
 /// VoiceOver and Voice Control call it "Send", "Record voice message" or "Save"; it never names the gesture. With
 /// VoiceOver, activating the microphone starts a locked recording, announced as "Recording", with "Send" and "Cancel"
@@ -37,8 +40,9 @@ import SwiftUI
 /// the theme's focus ring, as it does any button. It takes taps over at least ``HitArea/minimumSize``.
 ///
 /// It writes to the log under "ui.send-button", at info: send, save and send later; a recording started, with how
-/// (`gesture` or `accessibilityAction`), locked, sent, or cancelled, with why (`slid`, `cancelled` or
-/// `tooShort`); at warning, a recording too short to keep. Never what's being sent.
+/// (`gesture` or `accessibilityAction`), locked, sent, or cancelled, with why (`slid`, `dismissed`, `tooShort` or
+/// `system`); at warning, a recording too short to keep, and one whose touch the system took; at debug, a press that
+/// ended without doing anything. Never what's being sent.
 ///
 /// Don't put it outside a composer: it's the one main action beside a draft.
 ///
@@ -72,10 +76,12 @@ public struct SendButton: View {
     public enum CancelReason: Sendable, Hashable, CaseIterable {
         /// The person slid towards the leading edge.
         case slid
-        /// The person chose Cancel, with VoiceOver or a keyboard.
-        case cancelled
+        /// The person dismissed it with the Cancel action, with VoiceOver or a keyboard.
+        case dismissed
         /// It was too short to keep.
         case tooShort
+        /// The system took the touch that held it, as an alert, a call or Control Centre does.
+        case system
     }
 
     private let mode: Mode
@@ -107,6 +113,10 @@ public struct SendButton: View {
     @Environment(\.locale) private var locale
     @EnvironmentLog private var log
     @State private var gesture = SendButtonGesture()
+    @State private var size = CGSize.zero
+    /// Whether a touch is down: it turns false whenever a touch ends, also where the system took it and `onEnded`
+    /// never runs.
+    @GestureState private var touchIsDown = false
 
     /// The button.
     public var body: some View {
@@ -117,20 +127,28 @@ public struct SendButton: View {
         }
         .controlSize(tokens.resolvedControlSize)
         .pressResponse(isPressed: gesture.isPressed)
-        .highPriorityGesture(touches)
+        .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+        .highPriorityGesture(touches(tokens: tokens))
         .viewAccessibility(look.accessibility(canSchedule: onSchedule != nil)) { (output: SendButtonGesture.Output) in
             run([output], source: .accessibilityAction)
         }
         .haptic(.impact, trigger: gesture.recordingCount)
         .haptic(.warning, trigger: gesture.cancelCount)
         .motion(.quick, value: look.systemImage)
+        .onChange(of: touchIsDown) { _, isDown in
+            // A touch the system took ends without `onEnded`: it ends here, so nothing records without a finger and
+            // the next touch starts afresh.
+            guard !isDown else { return }
+            run(gesture.touchCancelled(), source: .gesture)
+        }
     }
 
-    /// The press and slide: what each touch asks for, from the gesture's rules.
-    private var touches: some Gesture {
+    /// The press and slide: what each touch asks for, from the gesture's rules, with the hold times in `tokens`.
+    private func touches(tokens: SendButtonTokens) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($touchIsDown) { _, isDown, _ in isDown = true }
             .onChanged { value in
-                let outputs: [SendButtonGesture.Output] = if gesture.isPressed {
+                let outputs: [SendButtonGesture.Output] = if gesture.isTouching {
                     gesture.moved(by: value.translation, layoutDirection: layoutDirection)
                 } else {
                     gesture.pressed(at: value.time, mode: mode)
@@ -138,7 +156,14 @@ public struct SendButton: View {
                 run(outputs, source: .gesture)
             }
             .onEnded { value in
-                run(gesture.released(at: value.time, mode: mode, canSchedule: onSchedule != nil), source: .gesture)
+                let outputs = gesture.released(
+                    at: value.time,
+                    isInside: SendButtonGesture.isInside(value.location, size: size),
+                    mode: mode,
+                    canSchedule: onSchedule != nil,
+                    tokens: tokens
+                )
+                run(outputs, source: .gesture)
             }
     }
 
@@ -173,12 +198,15 @@ public struct SendButton: View {
         case .send: events.sendTapped()
         case .save: events.saveTapped()
         case .schedule: events.scheduleRequested()
+        case .pressAbandoned: events.pressAbandoned()
         case .recordStarted: events.recordStarted(source: source)
         case .recordLocked: events.recordLocked()
         case .recordFinished: events.recordSent()
         case .recordCancelled(let reason):
-            if reason == .tooShort {
-                events.tooShort()
+            switch reason {
+            case .tooShort: events.tooShort()
+            case .system: events.touchCancelled()
+            case .slid, .dismissed: break
             }
             events.recordCancelled(reason: reason)
         }

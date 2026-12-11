@@ -172,16 +172,21 @@ extension LogCoverageTests {
         outputs += gesture.released(at: start.addingTimeInterval(0.2), mode: .record, canSchedule: true)
         outputs += gesture.pressed(at: start, mode: .record)
         outputs += gesture.moved(by: CGSize(width: 0, height: -200), layoutDirection: .leftToRight)
+        outputs += gesture.released(at: start.addingTimeInterval(1), mode: .record, canSchedule: true)
         outputs += gesture.pressed(at: start.addingTimeInterval(5), mode: .record)
         outputs += gesture.released(at: start.addingTimeInterval(5.1), mode: .record, canSchedule: true)
         outputs += gesture.pressed(at: start, mode: .send)
         outputs += gesture.released(at: start.addingTimeInterval(1), mode: .send, canSchedule: true)
+        outputs += gesture.pressed(at: start, mode: .send)
+        outputs += gesture.released(at: start.addingTimeInterval(0.1), isInside: false, mode: .send, canSchedule: true)
+        outputs += gesture.pressed(at: start, mode: .record)
+        outputs += gesture.touchCancelled()
         for output in outputs {
             SendButton.perform(output, source: .gesture, events: events) { _ in }
         }
         SendButton.perform(.save, source: .accessibilityAction, events: events) { _ in }
         SendButton.perform(.recordStarted, source: .accessibilityAction, events: events) { _ in }
-        SendButton.perform(.recordCancelled(.cancelled), source: .accessibilityAction, events: events) { _ in }
+        SendButton.perform(.recordCancelled(.dismissed), source: .accessibilityAction, events: events) { _ in }
         return [
             Written(.info, "recordStarted source=gesture"),
             Written(.warning, "tooShort"),
@@ -190,9 +195,13 @@ extension LogCoverageTests {
             Written(.info, "recordLocked"),
             Written(.info, "recordSent"),
             Written(.info, "scheduleRequested"),
+            Written(.debug, "pressAbandoned"),
+            Written(.info, "recordStarted source=gesture"),
+            Written(.warning, "touchCancelled"),
+            Written(.info, "recordCancelled reason=system"),
             Written(.info, "saveTapped"),
             Written(.info, "recordStarted source=accessibilityAction"),
-            Written(.info, "recordCancelled reason=cancelled")
+            Written(.info, "recordCancelled reason=dismissed")
         ]
     }
 
