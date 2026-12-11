@@ -40,18 +40,45 @@ struct DataTableTests {
         #expect(second.element == .ignoringParts, "the cells as drawn aren't read twice")
     }
 
+    /// Heights measured for the size chart's rows "s" and "m" and its titles, in three columns.
+    static var measured: DataTableLook.CellHeights {
+        var heights = DataTableLook.CellHeights()
+        heights.measured(20, at: DataTableLook.Cell(row: "s", column: 0))
+        heights.measured(34, at: DataTableLook.Cell(row: "s", column: 2))
+        heights.measured(22, at: DataTableLook.Cell(row: "m", column: 1))
+        heights.measured(40, at: DataTableLook.Cell(row: nil, column: 1))
+        return heights
+    }
+
     @Test("A missing cell is empty, and each row is as tall as its tallest cell on either side")
     func cellsAndHeights() {
         #expect(DataTableLook.cell(of: Self.rows[1], column: 2) == nil)
         #expect(DataTableLook.cell(of: Self.rows[1], column: 9) == nil)
         #expect(DataTableLook.cell(of: Self.rows[0], column: 1) == Text(verbatim: "91 cm"))
-        let heights: [DataTableLook.Cell: CGFloat] = [
-            DataTableLook.Cell(row: 0, column: 0): 20, DataTableLook.Cell(row: 0, column: 2): 34,
-            DataTableLook.Cell(row: nil, column: 1): 40
-        ]
-        #expect(DataTableLook.rowHeight(0, in: heights) == 34)
-        #expect(DataTableLook.rowHeight(nil, in: heights) == 40)
-        #expect(DataTableLook.rowHeight(5, in: heights) == nil)
+        let tallest = Self.measured.tallest
+        #expect(tallest["s"] == 34)
+        #expect(tallest["m"] == 22)
+        #expect(tallest[String?.none] == 40)
+        #expect(tallest["l"] == nil, "a row not yet measured")
+        var remeasured = Self.measured
+        remeasured.measured(18, at: DataTableLook.Cell(row: "s", column: 2))
+        #expect(remeasured.tallest["s"] == 20, "a cell measured again replaces its height")
+    }
+
+    @Test("A column or a row gone takes its cells' heights with it; the cells still drawn keep theirs")
+    func heightsFollowTheLayout() {
+        let sameLayout = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columns: 3))
+        #expect(sameLayout == Self.measured)
+        // The tall cell was in the third column: without it, row "s" is as tall as its name.
+        let columnGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["s", "m"], columns: 2)).tallest
+        #expect(columnGone["s"] == 20)
+        #expect(columnGone["m"] == 22)
+        #expect(columnGone[String?.none] == 40, "the titles' row stays")
+        let rowGone = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m"], columns: 3)).tallest
+        #expect(rowGone["s"] == nil)
+        #expect(rowGone["m"] == 22)
+        let moved = Self.measured.kept(in: DataTableLook.Layout(rowIDs: ["m", "s"], columns: 3))
+        #expect(moved == Self.measured, "a row that moves keeps its heights, by its identity")
     }
 
     @Test("Titles are headlines; a highlighted cell is emphasized; the rest in the tokens' role")
@@ -96,6 +123,39 @@ struct DataTableTests {
                 isTappable: false
             )
             #expect(applied.contains(reading))
+        }
+    }
+
+    /// The rows, top first, with a pixel that shows `colour`.
+    static func rows(of colour: SRGBColor, in pixels: Pixels) throws -> ClosedRange<Int> {
+        let rows = (0..<pixels.height).filter { row in
+            (0..<pixels.width).contains { column in pixels.shows(colour, column: column, row: row) }
+        }
+        let first = try #require(rows.first, "the part draws")
+        let last = try #require(rows.last)
+        return first...last
+    }
+
+    @Test(
+        "A cell sits beside its row's name below the accessibility sizes, and under it, as its own line, at them",
+        arguments: [DynamicTypeSize.large, .accessibility3]
+    )
+    func stacksAtAccessibilitySizes(textSize: DynamicTypeSize) throws {
+        let row = DataTable.Row(
+            id: "probe",
+            header: MoleculeDirection.probe(MoleculeDirection.red),
+            cells: [MoleculeDirection.probe(MoleculeDirection.blue)]
+        )
+        let table = DataTable(columns: [Text(verbatim: "A"), Text(verbatim: "B")], rows: [row])
+            .frame(width: 320)
+            .environment(\.dynamicTypeSize, textSize)
+        let pixels = try MoleculeDirection.draw(table, in: .solid, direction: .leftToRight)
+        let name = try Self.rows(of: MoleculeDirection.red, in: pixels)
+        let cell = try Self.rows(of: MoleculeDirection.blue, in: pixels)
+        if textSize.isAccessibilitySize {
+            #expect(cell.lowerBound > name.upperBound, "the cell's line is under the name's: \(name), \(cell)")
+        } else {
+            #expect(name.overlaps(cell), "the cell is on the name's row: \(name), \(cell)")
         }
     }
 
