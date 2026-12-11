@@ -34,7 +34,9 @@ struct RenderTree {
         guard let definition = runtime.app.screens[screen] else {
             return header(settings) + "\nfallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)\n"
         }
-        let session = runtime.session(for: instance)
+        guard let session = runtime.prepare(instance) else {
+            return header(settings) + "\nfallback(\(FallbackReason.screenUnavailable.kind)) /screens/\(screen)\n"
+        }
         await session.settled()
         let context = ScreenContext(runtime: runtime, session: session)
         var lines = [header(settings)]

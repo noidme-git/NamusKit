@@ -22,9 +22,10 @@ public struct RendererLimits: Hashable, Sendable {
     /// The most characters a person's words may hold once their arguments are placed. Longer words are refused, so
     /// content placed in a sentence can't grow it without end.
     public var wordsLength = 8_192
-    /// How long a node waits before it logs again that one of its formulas has no value, so a list of failing rows
-    /// writes a line now and then, not one for every row it draws.
-    public var unavailableFormulaLogInterval: Duration = .seconds(60)
+    /// How long the renderer waits before it writes the same line again for the same node of a screen, such as a
+    /// fallback drawn or rows dropped, so a list of failing rows writes a line now and then, not one for every row it
+    /// draws.
+    public var repeatedLogInterval: Duration = .seconds(60)
     /// How often `env.now` moves on.
     public var clockTick: Duration = .seconds(60)
 
