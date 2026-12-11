@@ -11,11 +11,11 @@ import SwiftUI
 /// for the second wrong code as for the first; the app then clears the code. Where the app locks the pad after too
 /// many tries, until `lockedUntil`, the keys wait, the pad says "Too many attempts" and counts down to the end, and
 /// VoiceOver announces it, as it locks or as a pad that's already locked appears; the keys come back at that time, as
-/// the app gives it. The keys are as large as the theme asks where there's room, and smaller where the space offered is
-/// narrower or shorter, so four rows of three fit a narrow phone in every theme, never below ``HitArea/minimumSize``;
-/// their digits stop growing with the text at a size that fits, and at the largest text sizes a long press shows a key
-/// large. The keys' size, the spacing, the letters and how far the dots shake come from ``NumberPadTokens``. Each key
-/// plays the theme's selection haptic.
+/// the app gives it, the lockout's lines go, and VoiceOver announces "Try again now". The keys are as large as the
+/// theme asks where there's room, and smaller where the space offered is narrower or shorter, so four rows of three
+/// fit a narrow phone in every theme, never below ``HitArea/minimumSize``; their digits stop growing with the text at
+/// a size that fits, and at the largest text sizes a long press shows a key large. The keys' size, the spacing, the
+/// letters and how far the dots shake come from ``NumberPadTokens``. Each key plays the theme's selection haptic.
 ///
 /// ```swift
 /// NumberPad(
@@ -35,8 +35,9 @@ import SwiftUI
 /// never the digits; each key as a button named by its digit, and the others as "Delete digit" and "Use Face ID". Voice
 /// Control answers to the same names, and each key takes the keyboard's focus ring.
 ///
-/// It writes to the log under "ui.number-pad": at debug how many digits are entered, as it changes; at info a delete,
-/// a tap on the biometrics key, and the code completed; at warning a code the app refused. Never the digits.
+/// It writes to the log under "ui.number-pad": at debug how many digits are entered, as it changes, and the keys
+/// locking and coming back; at info a delete, a tap on the biometrics key, and the code completed; at warning a code
+/// the app refused. Never the digits.
 ///
 /// Don't use it for a one-time code that arrives by message: that's a ``CodeField``, which the keyboard can fill.
 /// Don't check the code inside it: the app checks it and counts each refusal in `rejections`.
@@ -115,6 +116,17 @@ public struct NumberPad: View {
                 )
                 .disabled(isLocked)
             }
+            // The timeline draws again at the lockout's end, so its running out is a change here, as the app's
+            // locking and lifting it are.
+            .onChange(of: isLocked, initial: true) { wasLocked, isLocked in
+                NumberPadLook.lockChanged(
+                    from: wasLocked,
+                    to: isLocked,
+                    events: NumberPadEvents(log: log),
+                    locale: locale,
+                    announcer: announcer
+                )
+            }
         }
         .haptic(.selection, trigger: presses)
         .haptic(.warning, trigger: refusalsShown)
@@ -125,9 +137,6 @@ public struct NumberPad: View {
             guard NumberPadLook.isRefusal(from: previous, to: current) else { return }
             refusalsShown += 1
             NumberPadLook.rejected(events: NumberPadEvents(log: log), locale: locale, announcer: announcer)
-        }
-        .onChange(of: lockedUntil, initial: true) { _, lockedUntil in
-            NumberPadLook.lockoutChanged(to: lockedUntil, at: .now, locale: locale, announcer: announcer)
         }
     }
 
@@ -206,7 +215,8 @@ struct NumberPadShake {
     var opacity: Double = 1
 }
 
-/// The lines a locked pad shows: that there were too many attempts, and the time left until the keys come back.
+/// The lines a locked pad shows: that there were too many attempts, and the time left until the keys come back. They
+/// go as the lockout ends, so the countdown never shows an end of its own; VoiceOver hears "Try again now" then.
 private struct NumberPadLockout: View {
     let end: Date
 
@@ -215,14 +225,13 @@ private struct NumberPadLockout: View {
     var body: some View {
         VStack(spacing: theme.spacing.xxSmall) {
             Text(NumberPadLook.tooManyAttemptsWords)
-                .textRole(.footnote)
-                .foregroundStyle(theme.palette.warning.text)
+                .textLook(NumberPadLook.tooManyAttemptsLook)
                 .multilineTextAlignment(.center)
             HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xxSmall) {
                 Text(NumberPadLook.tryAgainInWords)
                     .textRole(.footnote)
                     .viewAccessibility(.hidden)
-                CountdownText(until: end, endedText: Text(NumberPadLook.tryAgainNowWords), warningBelow: .zero)
+                CountdownText(until: end, endedText: Text(verbatim: ""), warningBelow: .zero)
                     .viewAccessibility(NumberPadLook.lockoutAccessibility)
             }
         }
@@ -250,6 +259,8 @@ enum NumberPadLook {
     static let rowDigits = Array(1...9)
     /// The symbol of the delete key.
     static let deleteSymbol = "delete.backward"
+    /// How "Too many attempts" looks: a footnote in the warning's text colour.
+    static let tooManyAttemptsLook = TextLook(.footnote, coloring: .tone(.warning))
     /// The largest text size a key's digit draws at: the keys don't grow with the text, so a row of three fits a
     /// phone, and a long press shows a key large past it.
     static let largestKeyTextSize = DynamicTypeSize.xxxLarge
@@ -324,12 +335,22 @@ enum NumberPadLook {
         current > previous
     }
 
-    /// The lockout became `end`, or the pad appeared with it, at `date`: "Too many attempts" is announced in `locale`
-    /// through `announcer` while it runs; nothing for none, or one already over.
+    /// The keys went from waiting, `wasLocked`, to `isLocked`, or the pad appeared with them so, when the two are the
+    /// same. As they lock, or as a locked pad appears, "Too many attempts" is announced; as they come back, at the
+    /// lockout's end or as the app lifts it, "Try again now". Each change is written to `events` and announced in
+    /// `locale` through `announcer`; a pad that appears unlocked says nothing.
     @MainActor
-    static func lockoutChanged(to end: Date?, at date: Date, locale: Locale, announcer: Announcer) {
-        guard isLocked(until: end, at: date) else { return }
-        announcer.announce(SpokenTitle.resource(tooManyAttemptsWords).resolved(in: locale))
+    static func lockChanged(
+        from wasLocked: Bool,
+        to isLocked: Bool,
+        events: NumberPadEvents,
+        locale: Locale,
+        announcer: Announcer
+    ) {
+        guard isLocked || wasLocked else { return }
+        events.lockChanged(isLocked: isLocked)
+        let words = isLocked ? tooManyAttemptsWords : tryAgainNowWords
+        announcer.announce(SpokenTitle.resource(words).resolved(in: locale))
     }
 
     /// The app refused the code: written to `events`, and announced in `locale` through `announcer`.

@@ -2,7 +2,7 @@ import NamusKitCore
 import SwiftUI
 
 /// What a number pad writes to the log, under "ui.number-pad": how many digits are entered, a delete, a tap on the
-/// biometrics key, the code completed, and a refused code. Never the digits.
+/// biometrics key, the code completed, a refused code, and the keys locking and coming back. Never the digits.
 struct NumberPadEvents {
     private let log: Log
 
@@ -37,5 +37,10 @@ struct NumberPadEvents {
     /// The app refused the code.
     func rejected() {
         log.warning("rejected")
+    }
+
+    /// The keys locked after too many attempts, or came back, as `isLocked` says.
+    func lockChanged(isLocked: Bool) {
+        log.debug("lockChanged isLocked=\(isLocked)")
     }
 }

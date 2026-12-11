@@ -51,8 +51,8 @@ extension LogCoverageTests {
     }
 
     static func driveNumberPad(_ log: Log) -> [Written] {
-        func pad(_ code: String, rejections: Int = 0) -> some View {
-            NumberPad(code: .constant(code), length: 4, rejections: rejections) {}
+        func pad(_ code: String, rejections: Int = 0, lockedUntil: Date? = nil) -> some View {
+            NumberPad(code: .constant(code), length: 4, rejections: rejections, lockedUntil: lockedUntil) {}
                 .environment(\.announcer, Announcer { _ in })
                 .log(log)
         }
@@ -60,6 +60,9 @@ extension LogCoverageTests {
         stage.show(pad("1"))
         stage.show(pad("1234"))
         stage.show(pad("1234", rejections: 1))
+        // Locked after too many attempts, then drawn past the lockout's end.
+        stage.show(pad("1234", rejections: 1, lockedUntil: Date.now.addingTimeInterval(300)))
+        stage.show(pad("1234", rejections: 1, lockedUntil: Date.now.addingTimeInterval(-60)))
         let events = NumberPadEvents(log: log)
         let code = HeldValue("12")
         // A digit changes only the code, which the pad writes as its count changes.
@@ -71,6 +74,8 @@ extension LogCoverageTests {
             Written(.debug, "entered count=4"),
             Written(.info, "completed"),
             Written(.warning, "rejected"),
+            Written(.debug, "lockChanged isLocked=true"),
+            Written(.debug, "lockChanged isLocked=false"),
             Written(.info, "deleteTapped"),
             Written(.info, "biometricsTapped")
         ]

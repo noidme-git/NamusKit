@@ -96,16 +96,10 @@ struct NumberPadTests {
         let heard = HeardAnnouncements()
         _ = Stage(Self.pad(rejections: 0, lockedUntil: Date.now.addingTimeInterval(300), heard: heard))
         #expect(heard.words == ["Too many attempts"])
-        let date = Date(timeIntervalSince1970: 1_000)
-        let later = HeardAnnouncements()
-        let announcer = Announcer { later.announce($0) }
-        NumberPadLook.lockoutChanged(to: date.addingTimeInterval(-1), at: date, locale: Self.english,
-                                     announcer: announcer)
-        NumberPadLook.lockoutChanged(to: nil, at: date, locale: Self.english, announcer: announcer)
-        #expect(later.words.isEmpty)
-        NumberPadLook.lockoutChanged(to: date.addingTimeInterval(60), at: date, locale: Self.english,
-                                     announcer: announcer)
-        #expect(later.words == ["Too many attempts"])
+        let unlocked = HeardAnnouncements()
+        _ = Stage(Self.pad(rejections: 0, lockedUntil: Date.now.addingTimeInterval(-60), heard: unlocked))
+        _ = Stage(Self.pad(rejections: 0, lockedUntil: nil, heard: unlocked))
+        #expect(unlocked.words.isEmpty)
     }
 
     @Test("The keys wait until the lockout's end and come back at it")
@@ -113,8 +107,50 @@ struct NumberPadTests {
         let end = Date(timeIntervalSince1970: 1_000)
         #expect(NumberPadLook.isLocked(until: end, at: Date(timeIntervalSince1970: 999)))
         #expect(!NumberPadLook.isLocked(until: end, at: end))
+        #expect(!NumberPadLook.isLocked(until: end, at: end.addingTimeInterval(1)))
         #expect(!NumberPadLook.isLocked(until: nil, at: end))
         #expect(NumberPadLook.lockoutAccessibility.englishLabel == "Try again in")
+    }
+
+    /// The end of a five-minute lockout went by in silence: its words left with the lines, and only the app's own
+    /// change of the lockout was announced.
+    @Test("As drawn, a pad whose lockout has run out says \"Try again now\" once, and shows no lockout")
+    func lockoutEnds() {
+        let heard = HeardAnnouncements()
+        let stage = Stage(Self.pad(rejections: 0, lockedUntil: Date.now.addingTimeInterval(300), heard: heard))
+        // Drawn again at a time past the end, as its timeline draws it there, then once more.
+        let ended = Date.now.addingTimeInterval(-60)
+        stage.show(Self.pad(rejections: 0, lockedUntil: ended, heard: heard))
+        stage.show(Self.pad(rejections: 0, lockedUntil: ended, heard: heard))
+        #expect(heard.words == ["Too many attempts", "Try again now"])
+        let pad = NumberPad(code: .constant(""), lockedUntil: ended)
+        #expect(!AppliedAccessibilityReading.values(in: pad).contains(NumberPadLook.lockoutAccessibility))
+    }
+
+    @Test("The keys locking and coming back are each written and announced; a pad that appears unlocked says nothing")
+    func lockChanges() {
+        let log = MoleculeLog()
+        let heard = HeardAnnouncements()
+        func change(from wasLocked: Bool, to isLocked: Bool) {
+            NumberPadLook.lockChanged(
+                from: wasLocked,
+                to: isLocked,
+                events: NumberPadEvents(log: log.log),
+                locale: Self.english,
+                announcer: Announcer { heard.announce($0) }
+            )
+        }
+        // Appears unlocked, appears locked, runs out at its end, locks again.
+        change(from: false, to: false)
+        change(from: true, to: true)
+        change(from: true, to: false)
+        change(from: false, to: true)
+        #expect(heard.words == ["Too many attempts", "Try again now", "Too many attempts"])
+        #expect(log.written == [
+            LogCoverageTests.Written(.debug, "lockChanged isLocked=true"),
+            LogCoverageTests.Written(.debug, "lockChanged isLocked=false"),
+            LogCoverageTests.Written(.debug, "lockChanged isLocked=true")
+        ])
     }
 
     @Test("A locked pad redraws as it appears and at the lockout's end; an unlocked one only as it appears")

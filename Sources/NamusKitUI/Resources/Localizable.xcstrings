@@ -5980,7 +5980,7 @@
       }
     },
     "Try again now" : {
-      "comment" : "Shown in place of the countdown on a passcode pad once its lockout has ended.",
+      "comment" : "Announced by VoiceOver when a passcode pad's lockout after too many wrong passcodes ends: people may enter a passcode again.",
       "localizations" : {
         "en" : {
           "stringUnit" : {

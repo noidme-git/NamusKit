@@ -72,7 +72,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.copyable-text` | ``CopyableText`` | `copied`; never the string |
 | `ui.address-card` | ``AddressCard`` | `selected`, with the redacted identifier, `editTapped` and `deleteTapped`; never the address |
 | `ui.coupon-field` | ``CouponField`` | `applyTapped` and `removeTapped`; `status`, `checking` or `applied`, at debug; `rejected` at warning, with the kit's reason; `applyFailed` at error, with the error's summary; never the code or the app's message |
-| `ui.number-pad` | ``NumberPad`` | `entered` at debug, with how many digits; `deleteTapped`, `biometricsTapped` and `completed`; `rejected` at warning; never the digits |
+| `ui.number-pad` | ``NumberPad`` | `entered` at debug, with how many digits; `lockChanged` at debug, as the keys lock and come back; `deleteTapped`, `biometricsTapped` and `completed`; `rejected` at warning; never the digits |
 | `ui.poll-option-row` | ``PollOptionRow`` | `tapped`, with the option's place; `chosen` at debug as the person's choice changes; never the words or the votes |
 | `ui.suggestion-chips` | ``SuggestionChips`` | `shown` at debug, with how many; `chosen`, with its place; never the words |
 | `ui.hold-to-confirm-button` | ``HoldToConfirmButton`` | `holdBegan` and `holdCancelled`, with how far in quarters, at debug; `confirmed`, with `hold` or `accessibility`; never its title |
