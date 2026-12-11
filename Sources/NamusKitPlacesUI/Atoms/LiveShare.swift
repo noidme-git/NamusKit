@@ -100,12 +100,14 @@ public struct LiveShare: Sendable, Hashable, Identifiable {
         /// The person stopped it.
         case stopped
         /// The person stopped letting the app have their location.
-        case permissionRevoked
+        case authorizationRevoked
         /// The system stopped giving locations.
         case locationUnavailable
-        /// The model stopped it as Low Power Mode came on, as its stop policy says.
+        /// The model stopped it as Low Power Mode came on, or found Low Power Mode on as it carried the share on after
+        /// a relaunch, as its stop policy says.
         case lowPowerMode
-        /// Extending it failed, so it ended; the error says why.
+        /// It couldn't carry on, as when an extension or a relaunch couldn't send its first update; the error says
+        /// why.
         case failed(PlacesUIError)
 
         /// The end as a share's own words have it.
@@ -113,8 +115,32 @@ public struct LiveShare: Sendable, Hashable, Identifiable {
             switch reason {
             case .expired: self = .expired
             case .stopped: self = .stopped
-            case .authorizationRevoked: self = .permissionRevoked
+            case .authorizationRevoked: self = .authorizationRevoked
             case .locationUnavailable: self = .locationUnavailable
+            }
+        }
+
+        /// The end of a share that couldn't carry on for `failure`: the person's permission or the device's location
+        /// when that's the cause, so the screen says which; stopped when the person or the app stopped it meanwhile;
+        /// and failed otherwise.
+        init(failure: PlacesUIError) {
+            switch failure {
+            case .notAuthorized: self = .authorizationRevoked
+            case .locationUnavailable: self = .locationUnavailable
+            case .cancelled: self = .stopped
+            case .lowPowerMode: self = .lowPowerMode
+            default: self = .failed(failure)
+            }
+        }
+
+        /// The reason the recipient is told, in the words a share's update has: Low Power Mode and a failure are the
+        /// app stopping the share.
+        var sharedReason: LocationShare.EndReason {
+            switch self {
+            case .expired: .expired
+            case .stopped, .lowPowerMode, .failed: .stopped
+            case .authorizationRevoked: .authorizationRevoked
+            case .locationUnavailable: .locationUnavailable
             }
         }
 
@@ -128,7 +154,7 @@ public struct LiveShare: Sendable, Hashable, Identifiable {
             switch self {
             case .expired: "expired"
             case .stopped: "stopped"
-            case .permissionRevoked: "permissionRevoked"
+            case .authorizationRevoked: "authorizationRevoked"
             case .locationUnavailable: "locationUnavailable"
             case .lowPowerMode: "lowPowerMode"
             case .failed(let error): "failed (\(error.logDescription))"

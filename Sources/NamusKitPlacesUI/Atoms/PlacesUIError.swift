@@ -4,7 +4,7 @@ import NamusKitPlaces
 /// What went wrong with something a location screen was asked to do, in terms the person can be told.
 ///
 /// The kit's three models share one error, as they fail in the same ways: the person's permission, the device's
-/// location, and the app's search or delivery. They write the underlying error to their log; these cases say what to
+/// location, and the app's search or sender. They write the underlying error to their log; these cases say what to
 /// tell the person.
 public enum PlacesUIError: Error, Sendable, Hashable {
     /// The person doesn't let the app have their location: the access says how, so the screen can say what to change
@@ -29,6 +29,8 @@ public enum PlacesUIError: Error, Sendable, Hashable {
     case durationNotOffered
     /// The person or the app stopped it, or its task was cancelled, before it was done.
     case cancelled
+    /// Low Power Mode is on, and the stop policy stops shares while it is.
+    case lowPowerMode
 
     /// The case that says what a NamusKitPlaces error means for the person.
     init(_ error: PlacesError) {
@@ -48,7 +50,7 @@ public enum PlacesUIError: Error, Sendable, Hashable {
     var isRefusal: Bool {
         switch self {
         case .notAuthorized, .alreadySharing, .notSharing, .noRecipients, .tooManyRecipients, .durationNotOffered,
-             .cancelled:
+             .cancelled, .lowPowerMode:
             true
         case .locationUnavailable, .searchFailed, .sendFailed:
             false
@@ -70,6 +72,7 @@ extension PlacesUIError: LoggableError {
         case .tooManyRecipients(let limit): "PlacesUIError.tooManyRecipients \(limit)"
         case .durationNotOffered: "PlacesUIError.durationNotOffered"
         case .cancelled: "PlacesUIError.cancelled"
+        case .lowPowerMode: "PlacesUIError.lowPowerMode"
         }
     }
 }

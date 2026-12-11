@@ -34,7 +34,7 @@ enum Words {
             Text("Live location ended", bundle: #bundle, comment: "A live location share whose time ran out.")
         case .stopped:
             Text("You stopped sharing", bundle: #bundle, comment: "A live location share the person stopped.")
-        case .permissionRevoked:
+        case .authorizationRevoked:
             Text(
                 "Stopped: location access is off",
                 bundle: #bundle,
@@ -54,9 +54,9 @@ enum Words {
             )
         case .failed:
             Text(
-                "Couldn't extend, so sharing stopped",
+                "Sharing stopped: it couldn't carry on",
                 bundle: #bundle,
-                comment: "A live location share that ended because giving it more time failed."
+                comment: "A live location share that ended because it couldn't go on, after more time or a restart."
             )
         }
     }

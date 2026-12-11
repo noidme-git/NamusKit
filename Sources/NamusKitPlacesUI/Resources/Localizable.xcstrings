@@ -13,18 +13,6 @@
         }
       }
     },
-    "Couldn't extend, so sharing stopped": {
-      "comment": "A live location share that ended because giving it more time failed.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't extend, so sharing stopped"
-          }
-        }
-      }
-    },
     "District": {
       "comment": "A location precision: to a district of a town, about 5 km.",
       "extractionState": "manual",
@@ -141,6 +129,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sharing live location"
+          }
+        }
+      }
+    },
+    "Sharing stopped: it couldn't carry on": {
+      "comment": "A live location share that ended because it couldn't go on, after more time or a restart.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing stopped: it couldn't carry on"
           }
         }
       }

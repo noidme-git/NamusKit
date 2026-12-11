@@ -11,17 +11,22 @@ Three `@Observable` models, each made once with a NamusKitPlaces `LocationSource
 - ``PlacePickerModel``: where the person is, at the precision the app or the person chooses, and the places the app's
   ``PlaceSearch`` finds near them, as NamusKitUI `PlaceSummary` values with honestly rounded distances. The person picks
   one, or their own location, as a ``PlaceChoice``.
-- ``LiveLocationModel``: the share sheet's choices, from ``SharingDurations`` and a ``RecipientPolicy``, and one
-  NamusKitPlaces `LocationShare` for each recipient, handed to the app's ``LocationShareDelivery``. Shares can be
+- ``LiveLocationModel``: the share sheet's choices, from ``SharingDurations`` and a ``SharingRecipientPolicy``, and one
+  NamusKitPlaces `LocationShare` for each recipient, handed to the app's ``LiveShareSender``. Shares can be
   extended without the recipient seeing them end, stopped one by one or all at once, and carried on after a relaunch.
   Each is a ``LiveShare`` with its phase, its time left and who viewed it. A ``SharingStopPolicy`` adds the app's stop
   rules.
 - ``NearbyChannelsModel``: the geohash cells around the person for a radius, as ``NearbyChannel`` values: the cell they
   are in, to post to, and the eight around it, to listen to.
 
-The atoms turn NamusKitPlaces' values into what NamusKitUI shows: ``DistanceDisplay`` for `DistanceText`, a
-`PermissionStatus` from a `LocationAuthorization`, a `PlaceSummary` from a ``Place``, and words for a precision, a
-share's phase and time left, and a channel's direction, from the kit's String Catalog.
+The picker's and the channels' `start()` and `stop()` follow the screen, from SwiftUI's `task` and `onDisappear`. The
+sharing model has no screen lifecycle: it lives as long as the app, ``LiveLocationModel/restore()`` is its launch
+step, and its actions say what they do, such as ``LiveLocationModel/startSharing()``.
+
+The atoms turn NamusKitPlaces' values into what NamusKitUI shows: ``ApproximateDistance`` for `DistanceText`, a
+`PlaceSummary` from a ``Place``, and words for a precision, a share's phase and time left, and a channel's direction,
+from the kit's String Catalog. The models show permission as NamusKitUI's `PermissionStatus`, mapped as
+NamusKitOnboardingUI maps it.
 
 ### Private by default
 
@@ -48,7 +53,7 @@ let picker = PlacePickerModel(source: SystemLocationSource(log: log), search: Ma
 ```swift
 let sharing = LiveLocationModel(
     source: SystemLocationSource(activity: .fitness, updatesInBackground: true, log: log),
-    delivery: ChatDelivery(messenger: messenger),
+    sender: ChatSender(messenger: messenger),
     store: settings,
     log: log
 )
@@ -56,13 +61,13 @@ await sharing.restore()            // early at launch: carries on the shares fro
 
 sharing.toggleRecipient(chat.id)
 sharing.selectDuration(.seconds(60 * 60))
-try await sharing.start()
+try await sharing.startSharing()
 
 for share in sharing.activeShares {
     // CountdownText(until: share.endDate, endedText: …), share.viewers, share.phase.title
 }
-try await sharing.extend(share.id, by: .seconds(15 * 60))
-await sharing.stop(share.id)
+try await sharing.extendSharing(share.id, by: .seconds(15 * 60))
+await sharing.stopSharing(share.id)
 ```
 
 ### Join the channels nearby
@@ -77,7 +82,7 @@ post(to: nearby.currentChannel)
 ### Test without a device
 
 Pass NamusKitPlaces' `ScriptedLocationSource`, NamusKitTesting's `ManualClock` and its date, an in-memory key-value
-store, and a delivery or search of the test's own.
+store, and a sender or search of the test's own.
 
 ## Logging
 
@@ -97,12 +102,12 @@ or address, or what the person typed. The NamusKitPlaces services they run write
 ### The app's parts
 
 - ``PlaceSearch``
-- ``LocationShareDelivery``
+- ``LiveShareSender``
 
 ### Policies
 
 - ``SharingDurations``
-- ``RecipientPolicy``
+- ``SharingRecipientPolicy``
 - ``SharingStopPolicy``
 
 ### Values
@@ -111,5 +116,5 @@ or address, or what the person typed. The NamusKitPlaces services they run write
 - ``PlaceChoice``
 - ``LiveShare``
 - ``NearbyChannel``
-- ``DistanceDisplay``
+- ``ApproximateDistance``
 - ``PlacesUIError``
