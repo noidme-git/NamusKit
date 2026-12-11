@@ -20,7 +20,7 @@ struct ControlComponentView: View {
         case .button:
             button
         case .toggle:
-            if let isOn = Bindings.bool(properties.binding("isOn")) {
+            if let isOn = properties.binding("isOn", as: Bool.self) {
                 let toggle = Toggle(properties.text("title") ?? "", isOn: isOn)
                 if properties.string("style") == "chip" {
                     toggle.toggleStyle(.chip)
@@ -29,7 +29,7 @@ struct ControlComponentView: View {
                 }
             }
         case .stepper:
-            if let value = Bindings.integer(properties.binding("value")) {
+            if let value = properties.binding("value", as: Int.self) {
                 let minimum = properties.integer("minimum") ?? Int.min
                 let maximum = max(properties.integer("maximum") ?? Int.max, minimum)
                 Stepper(
@@ -82,7 +82,7 @@ struct ControlComponentView: View {
 
     @ViewBuilder private var textField: some View {
         let properties = node.properties
-        if let text = Bindings.string(properties.binding("text")) {
+        if let text = properties.binding("text", as: String.self) {
             let prompt = properties.text("prompt").map { Text($0) }
             let lines = properties.list("lineLimit")?.compactMap { value -> Int? in
                 if case .integer(let whole) = value { return whole }
@@ -106,7 +106,7 @@ struct ControlComponentView: View {
 
     @ViewBuilder private var picker: some View {
         let properties = node.properties
-        if let selection = Bindings.string(properties.binding("selection")) {
+        if let selection = properties.binding("selection", as: String.self) {
             let values = (properties.list("values") ?? []).compactMap { value -> String? in
                 if case .string(let text) = value { return text }
                 return nil
@@ -176,35 +176,5 @@ private struct RingProgress: ViewModifier {
 
     func body(content: Content) -> some View {
         if isRing { content.progressViewStyle(.ring) } else { content }
-    }
-}
-
-/// Typed bindings over a state binding: a write of the wrong kind can't be made.
-enum Bindings {
-    @MainActor
-    static func bool(_ binding: Binding<Value>?) -> Binding<Bool>? {
-        guard let binding else { return nil }
-        return Binding(
-            get: { if case .bool(let flag) = binding.wrappedValue { flag } else { false } },
-            set: { binding.wrappedValue = .bool($0) }
-        )
-    }
-
-    @MainActor
-    static func integer(_ binding: Binding<Value>?) -> Binding<Int>? {
-        guard let binding else { return nil }
-        return Binding(
-            get: { if case .integer(let whole) = binding.wrappedValue { whole } else { 0 } },
-            set: { binding.wrappedValue = .integer($0) }
-        )
-    }
-
-    @MainActor
-    static func string(_ binding: Binding<Value>?) -> Binding<String>? {
-        guard let binding else { return nil }
-        return Binding(
-            get: { if case .string(let text) = binding.wrappedValue { text } else { "" } },
-            set: { binding.wrappedValue = .string($0) }
-        )
     }
 }

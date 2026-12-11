@@ -13,6 +13,17 @@ enum NodeResolution {
     case fallback(FallbackReason, Node?)
 }
 
+/// Whether a node makes an accessibility element of its own, and how its parts join it.
+enum AccessibilityElement: Hashable {
+    /// None: the node's label, hint, value, traits and actions go on what its component draws, so a control or a
+    /// text keeps being the element VoiceOver focuses.
+    case own
+    /// One element of the node's parts, read together, as `a11y.combine` asks.
+    case combined
+    /// A group VoiceOver reads the parts inside: a layout node, such as a stack or a list, that carries a label.
+    case contained
+}
+
 /// A node's modifiers and accessibility, resolved: every formula computed, every word looked up.
 struct ResolvedModifiers: Hashable {
     var padding: Node.Modifiers.Padding?
@@ -29,12 +40,11 @@ struct ResolvedModifiers: Hashable {
     var isHidden = false
     var isHeader = false
     var combinesChildren = false
+    /// The element the node's accessibility is applied to.
+    var element = AccessibilityElement.own
     var sortPriority: Int?
     /// The named actions VoiceOver offers, by their words, with the index of the action in the node's list.
     var actionNames: [String] = []
-
-    /// No modifiers.
-    static let none = ResolvedModifiers()
 }
 
 /// The fragment a `Fragment` node inserts, or why it can't.
@@ -93,9 +103,12 @@ extension ScreenContext {
         var modifiers = resolveModifiers(of: node, locals: locals)
         modifiers.isPrivacySensitive = modifiers.isPrivacySensitive || isSensitive
         let context = self
-        let properties = ResolvedProperties(entries: entries) { path, value in
-            context.write(value, at: path)
-            if let change = node.events["change"] {
+        let properties = ResolvedProperties(
+            entries: entries,
+            read: { context.boundState(at: $0) },
+            write: { path, value in
+                // `change` follows only a write the state kept: a refused one changed nothing.
+                guard context.write(value, at: path), let change = node.events["change"] else { return }
                 context.runtime.runner.perform(
                     change,
                     event: "change",
@@ -105,7 +118,7 @@ extension ScreenContext {
                     isUserAction: false
                 )
             }
-        }
+        )
         let resolved = ResolvedNode(
             type: node.type,
             properties: properties,
@@ -185,8 +198,8 @@ extension ScreenContext {
                 AnyView(ChildrenView(nodes: node.children, path: path, locals: locals, context: context))
             },
             accessibilityAction: { index in
-                guard node.accessibility.actions.indices.contains(index) else { return }
-                context.runtime.runner.perform(
+                guard node.accessibility.actions.indices.contains(index) else { return nil }
+                return context.runtime.runner.perform(
                     node.accessibility.actions[index].actions,
                     event: "a11y.\(index)",
                     at: path.description,
@@ -226,6 +239,13 @@ extension ScreenContext {
         modifiers.isHidden = accessibility.isHidden
         modifiers.isHeader = accessibility.isHeader
         modifiers.combinesChildren = accessibility.combinesChildren
+        modifiers.element = if accessibility.combinesChildren {
+            .combined
+        } else if StandardComponent(node.type)?.isLayout == true, modifiers.label != nil {
+            .contained
+        } else {
+            .own
+        }
         modifiers.sortPriority = accessibility.sortPriority
         modifiers.actionNames = accessibility.actions.map { text($0.name, locals: locals) ?? "" }
         return modifiers
