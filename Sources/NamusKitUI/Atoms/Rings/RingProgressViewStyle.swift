@@ -36,21 +36,32 @@ import SwiftUI
 ///
 /// - Made of: the kit's ring renderer, in the track's colours, the current value's label inside, and the label below
 ///   in a text role.
-/// - Used by: how long is left of a hold, beside `holdAction(duration:progress:label:perform:)`, and an app's photo
-///   and file transfers.
+/// - Used by: ``ShutterButton``'s recording, round the button; ``SwipeActionBar``'s timed effects, round their
+///   buttons; how long is left of a hold, beside `holdAction(duration:progress:label:perform:)`; and an app's photo and
+///   file transfers.
 public struct RingProgressViewStyle: ProgressViewStyle {
     private let tone: Tone
+    /// The ring's width where the kit's control it rings gives it, so it fits that control at every text size; nil
+    /// takes the width from the control size, the theme's density and the text size.
+    let side: CGFloat?
 
     /// Creates the style.
     ///
     /// - Parameter tone: The colour of the arc: the accent by default.
     public init(tone: Tone = .accent) {
+        self.init(tone: tone, side: nil)
+    }
+
+    /// A ring in `tone` exactly `side` wide, where it's drawn round one of the kit's controls, which works out that
+    /// width from its own size; nil, from the control size, as the public style does.
+    init(tone: Tone, side: CGFloat?) {
         self.tone = tone
+        self.side = side
     }
 
     /// Draws the progress view.
     public func makeBody(configuration: Configuration) -> some View {
-        RingProgress(configuration: configuration, tone: tone)
+        RingProgress(configuration: configuration, tone: tone, fixedSide: side)
     }
 }
 
@@ -70,6 +81,7 @@ extension ProgressViewStyle where Self == RingProgressViewStyle {
 private struct RingProgress: View {
     let configuration: ProgressViewStyleConfiguration
     let tone: Tone
+    let fixedSide: CGFloat?
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.isEnabled) private var isEnabled
@@ -77,7 +89,7 @@ private struct RingProgress: View {
     @TextScale(relativeTo: .caption) private var textScale
 
     var body: some View {
-        let side = RingMetrics.side(controlSize, sizes: theme.sizes, textScale: textScale)
+        let side = RingProgressLook.side(fixedSide, controlSize: controlSize, sizes: theme.sizes, textScale: textScale)
         let fraction = configuration.fractionCompleted
         let motion = theme.motion
         let color = TrackLook.fill(tone: tone, isEnabled: isEnabled, in: theme.palette)
@@ -153,6 +165,17 @@ enum RingProgressLook {
         }
         let start = turn(at: date)
         return [start...(start + indeterminateShare)]
+    }
+
+    /// The ring's width: `fixedSide` where the control it rings gives one, never below zero; else a ring's of
+    /// `controlSize` in `sizes`, while text is drawn at `textScale` times its default size.
+    static func side(
+        _ fixedSide: CGFloat?,
+        controlSize: ControlSize,
+        sizes: Theme.Sizes,
+        textScale: CGFloat
+    ) -> CGFloat {
+        fixedSide.map(TokenSafety.length) ?? RingMetrics.side(controlSize, sizes: sizes, textScale: textScale)
     }
 
     /// How far round an indeterminate arc has turned at `date`, from 0 at the top to just under 1.

@@ -59,14 +59,20 @@ extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the media molecules' samples.
     static func mediaReading(of sample: MediaSample) -> Reading {
         switch sample {
-        case .shutterButton, .shutterButtonDisabled:
+        case .shutterButton:
             .control(
-                name: ShutterButtonLook.accessibility(isRecording: false),
+                name: ShutterButtonLook.accessibility(isRecording: false, isEnabled: true),
+                target: ButtonChromeLook.labelAccessibility
+            )
+        case .shutterButtonDisabled:
+            // Disabled, it offers no Record video.
+            .control(
+                name: ShutterButtonLook.accessibility(isRecording: false, isEnabled: false),
                 target: ButtonChromeLook.labelAccessibility
             )
         case .shutterButtonRecording:
             .control(
-                name: ShutterButtonLook.accessibility(isRecording: true),
+                name: ShutterButtonLook.accessibility(isRecording: true, isEnabled: true),
                 target: ButtonChromeLook.labelAccessibility
             )
         }

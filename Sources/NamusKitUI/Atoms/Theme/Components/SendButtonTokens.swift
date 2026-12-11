@@ -18,9 +18,10 @@ public struct SendButtonTokens: Sendable, Hashable {
     public var tone: Tone?
     /// The button's size. Nil: large, the size of a composer's main button.
     public var controlSize: ControlSize?
-    /// How long Send is held before letting go asks to send later. Nil: half a second.
+    /// How long Send is held before letting go asks to send later. Nil: the kit's long press, half a second.
     public var scheduleHold: Duration?
-    /// The shortest recording kept; a shorter one is cancelled as too short. Nil: half a second.
+    /// The shortest recording kept; a shorter one is cancelled as too short. Nil: the kit's long press, half a second,
+    /// since a press shorter than a hold is a tap.
     public var shortestRecording: Duration?
 
     /// Creates send button tokens; each value left out keeps the theme's.
@@ -64,11 +65,11 @@ public struct SendButtonTokens: Sendable, Hashable {
 
     /// How long Send is held to send later, in seconds.
     var resolvedScheduleHold: TimeInterval {
-        TokenSafety.seconds(scheduleHold ?? .milliseconds(500))
+        TokenSafety.seconds(scheduleHold ?? LongPress.duration)
     }
 
     /// The shortest recording kept, in seconds.
     var resolvedShortestRecording: TimeInterval {
-        TokenSafety.seconds(shortestRecording ?? .milliseconds(500))
+        TokenSafety.seconds(shortestRecording ?? LongPress.duration)
     }
 }
