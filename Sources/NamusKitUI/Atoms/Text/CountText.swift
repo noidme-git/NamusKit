@@ -20,7 +20,7 @@ import SwiftUI
 /// Don't use it for an amount of money: that's ``PriceText``.
 ///
 /// - Made of: `Text` formatting the count, with the app's noun after it.
-/// - Used by: a ``Chip``'s accessory, and an app's ratings, bids and results.
+/// - Used by: a ``Chip``'s accessory, ``SectionHeader``, and an app's ratings, bids and results.
 public struct CountText: View {
     /// How a count's number is written.
     public enum Notation: Sendable, Hashable, CaseIterable {

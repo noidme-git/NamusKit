@@ -182,6 +182,15 @@ ends with what it's made of and what uses it.
 - ``ChipTokens``
 - ``IconButtonTokens``
 - ``BubbleTokens``
+- ``RatingPickerTokens``
+- ``PageIndicatorTokens``
+- ``TagListTokens``
+- ``CountdownTokens``
+- ``StepProgressTokens``
+- ``StatusTimelineTokens``
+- ``SectionHeaderTokens``
+- ``ExpandableTextTokens``
+- ``FactRowTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -216,6 +225,7 @@ ends with what it's made of and what uses it.
 - ``PrimaryButtonStyle``
 - ``SecondaryButtonStyle``
 - ``FloatingButtonStyle``
+- ``TextButtonStyle``
 - ``CardSurfaceButtonStyle``
 - ``IconButton``
 - ``SwiftUI/View/fieldSurface(isFocused:isInvalid:)``
@@ -305,3 +315,12 @@ ends with what it's made of and what uses it.
 - ``QRCodeImage``
 - ``QRCodeCopy``
 - ``SwiftUI/View/qrCodeCopyable(_:)``
+- ``RatingPicker``
+- ``PageIndicator``
+- ``TagList``
+- ``Countdown``
+- ``StepProgress``
+- ``StatusTimeline``
+- ``SectionHeader``
+- ``ExpandableText``
+- ``FactRow``

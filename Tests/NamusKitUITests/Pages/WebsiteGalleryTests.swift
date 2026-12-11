@@ -17,7 +17,14 @@ struct WebsiteGalleryTests {
         #expect(molecules == [
             "base.listRow", "base.listRowPlain", "base.banner", "base.bannerPlain", "base.emptyState",
             "conversation.qrCode", "gesture.selectableRow", "gesture.selectableRowSelecting",
-            "gesture.selectableRowTicked"
+            "gesture.selectableRowTicked",
+            "progress.pageIndicator", "progress.pageIndicatorWindowed", "progress.pageIndicatorSegments",
+            "progress.countdown", "progress.countdownEndingSoon", "progress.countdownEnded", "progress.stepProgress",
+            "progress.stepProgressFailed", "progress.statusTimeline", "progress.statusTimelineExpandable",
+            "content.ratingPicker", "content.ratingPickerUnset", "content.ratingPickerDisabled", "content.tagList",
+            "content.tagListPlain", "content.sectionHeader", "content.sectionHeaderPlain", "content.expandableText",
+            "content.expandableTextExpanded", "content.factRow", "content.factRowConcealed",
+            "content.factRowEmphasized"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
