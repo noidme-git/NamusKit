@@ -74,7 +74,7 @@ extension Theme {
         /// How empty states look when something failed: ``EmptyState``.
         public var emptyState: EmptyStateTokens
         /// How action bars look: ``ActionBar``.
-        public var actionBar: ActionBarTokens,
+        public var actionBar: ActionBarTokens
         /// How timestamp lines look: ``TimestampLine``.
         public var timestampLine: TimestampLineTokens
         /// How inline notices look: ``InlineNotice``.
@@ -124,7 +124,7 @@ extension Theme {
         ///   - sortMenu: How sort menus look.
         ///   - loadedImage: How loaded images look.
         ///   - emptyState: How empty states look when something failed.
-        ///   - actionBar: How action bars look.,
+        ///   - actionBar: How action bars look.
         ///   - timestampLine: How timestamp lines look.
         ///   - inlineNotice: How inline notices look.
         ///   - typingIndicator: How typing indicators look.
@@ -194,7 +194,7 @@ extension Theme {
             self.sortMenu = sortMenu
             self.loadedImage = loadedImage
             self.emptyState = emptyState
-            self.actionBar = actionBar,
+            self.actionBar = actionBar
             self.timestampLine = timestampLine
             self.inlineNotice = inlineNotice
             self.typingIndicator = typingIndicator
