@@ -48,11 +48,27 @@ import SwiftUI
 /// change and when it goes, at info when people close it, and at debug when it announces itself and how. It writes its
 /// tone, which parts it has and when it announces itself, never its words or symbol.
 ///
+/// Under a navigation bar, a banner about the whole screen, such as "You're offline" or "Not in your contacts", takes
+/// the bar style, `.bannerStyle(.bar)`: the screen's full width, with no corners, on the theme's ``SurfaceRole/bar``
+/// surface rather than a card in the tone, its symbol, actions and close button still in the tone. It reads, logs and
+/// announces itself as the card does.
+///
+/// ```swift
+/// ConversationScreen()
+///     .safeAreaInset(edge: .top) {
+///         Banner("Not in your contacts", systemImage: "person.crop.circle.badge.questionmark", tone: .warning) {
+///             Button("Block") { block() }
+///             Button("Report") { report() }
+///         }
+///         .bannerStyle(.bar)
+///     }
+/// ```
+///
 /// Don't use it for a message people must answer before going on: that's an alert.
 ///
 /// - Made of: an ``Icon`` in the tone, the title and message, the actions in ``TextButtonStyle``, and an
-///   ``IconButton`` to close it, on the theme's card surface in the tone.
-/// - Used by: an app's screens, above their content.
+///   ``IconButton`` to close it, on the theme's card surface in the tone, or its bar surface in the bar style.
+/// - Used by: an app's screens, above their content, or docked under their navigation bar.
 public struct Banner<Actions: View>: View {
     private let title: Text
     private let message: Text?
@@ -175,6 +191,7 @@ public struct Banner<Actions: View>: View {
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
     @Environment(\.bannerAnnouncement) private var announcement
+    @Environment(\.bannerStyle) private var style
     @EnvironmentLog private var log
     @State private var presentation: BannerPresentation
     @AccessibilityFocusState private var isReadingWords: Bool
@@ -220,10 +237,7 @@ public struct Banner<Actions: View>: View {
                 }
             }
             .padding(theme.spacing.medium)
-            .surface(
-                SurfaceRequest(role: .card, tint: tone),
-                in: SurfaceShape.roundedRectangle(radius: theme.corners.medium)
-            )
+            .surface(style.surface(tone: tone), in: style.shape(corners: theme.corners))
             .viewAccessibility(Self.accessibility)
             .logsShowing(summary(announces: announcement), as: BannerEvents.self)
             .onAppear(perform: appeared)

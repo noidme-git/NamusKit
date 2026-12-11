@@ -117,7 +117,8 @@ enum FieldLook {
 }
 
 /// What a field writes to the log, under "ui.field": its focus and validity, as `fieldSurface(isFocused:isInvalid:)`
-/// sees them change.
+/// sees them change. The kit's own inputs, such as a phone number field, write the same events under their own
+/// category, so every input says its state one way.
 struct FieldEvents {
     private let log: Log
 
@@ -126,7 +127,12 @@ struct FieldEvents {
 
     /// Events written to `log`, under the field's category.
     init(log: Log) {
-        self.log = log.component(Self.category)
+        self.init(log: log, category: Self.category)
+    }
+
+    /// Events written to `log`, under `category`: an input's own, such as the phone number field's.
+    init(log: Log, category: String) {
+        self.log = log.component(category)
     }
 
     /// The field gained or lost focus.
@@ -140,6 +146,17 @@ struct FieldEvents {
         if isInvalid {
             log.warning("invalid")
         } else if wasInvalid {
+            log.debug("valid")
+        }
+    }
+
+    /// The reason the input is invalid went from `previous` to `reason`, or, when the two are the same, the input
+    /// appeared with it: a reason is a warning that names it, a field valid again a debug entry, and a valid field
+    /// nothing. Never the app's words for it.
+    func validationChanged(from previous: ValidationMessage.Reason?, to reason: ValidationMessage.Reason?) {
+        if let reason {
+            log.warning("invalid reason=\(name: reason)")
+        } else if previous != nil {
             log.debug("valid")
         }
     }
