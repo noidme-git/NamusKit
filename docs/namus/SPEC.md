@@ -126,12 +126,20 @@ screen or a URL to open, so no content can become one.
   dropped.
 - **An integer** is a JSON number within ±2⁵³, which every JSON reader carries exactly, or, for the rest of the
   64-bit range, a string of digits with an optional `-` and no leading zero.
-- **A string** keeps what writing needs: tabs, line feeds and carriage returns, the zero-width joiner and non-joiner,
-  and the tag characters of an emoji tag sequence (a subdivision's flag, after U+1F3F4 and ended by U+E007F). It's
-  refused when it holds any other control character (C0, DEL or C1), a bidi embedding, override or isolate (the marks
-  stay), an interlinear annotation character (U+FFF9–U+FFFB), a deprecated format character (U+206A–U+206F) or a tag
-  character outside a flag, so text can't reorder what's drawn beside it or carry ASCII nothing draws. A string has at
-  most 4,096 characters and an `id` at most 128.
+- **A string** keeps what writing needs and nothing that hides or reorders it. It's refused when it holds a control
+  character other than tab, line feed and carriage return (C0, DEL or C1), a bidi embedding, override or isolate, an
+  interlinear annotation character (U+FFF9–U+FFFB), or a default-ignorable code point (Unicode's invisible
+  characters: the zero-width space, the word joiner, U+FEFF, the soft hyphen, the Hangul fillers, the tag characters
+  and the rest) other than these, which writing needs and each of which sits beside a character that's drawn:
+  - one variation selector, directly after a character that's drawn and isn't whitespace;
+  - a zero-width joiner or non-joiner, or a left-to-right, right-to-left or Arabic letter mark (U+200C, U+200D,
+    U+200E, U+200F, U+061C), at the start, after a character that's drawn or after such a variation selector, and
+    never directly after another of these five;
+  - the tags of one of the subdivision flags Unicode recommends for general interchange: U+1F3F4, then the tags of
+    `gbeng`, `gbsct` or `gbwls`, then U+E007F. Any other run of tags draws as nothing, so it's refused.
+
+  So invisible characters come at most two together, beside a drawn one, and no run of them can spell hidden text. A
+  string has at most 4,096 characters and an `id` at most 128.
 
 **Literals are held tighter than content.** In a definition, an integer is a JSON number, never a string of digits,
 and a decimal or a date is written in the string form above.
