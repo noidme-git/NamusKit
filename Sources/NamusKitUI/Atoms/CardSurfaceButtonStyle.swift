@@ -106,6 +106,7 @@ private struct CardSurfaceButtonChrome: View {
                 in: shape
             )
             .focusRing(isFocused: isFocused, in: shape)
+            .viewAccessibility(ButtonChromeLook.labelAccessibility)
             .pressResponse(isPressed: configuration.isPressed, settles: !theme.drawsGlass(for: .card))
             .animation(theme.motion.animation(.quick), value: isHovered)
             .onHover { isHovered = $0 }

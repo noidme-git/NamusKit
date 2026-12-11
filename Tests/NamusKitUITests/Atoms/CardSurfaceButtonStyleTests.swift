@@ -31,6 +31,17 @@ struct CardSurfaceButtonStyleTests {
         }
     }
 
+    /// The card was the one kit button whose label didn't apply it, so nothing proved it took the focus ring and taps.
+    @Test("A card's label is a kit button's: read as the system reads a button, taking taps over the minimum area")
+    @MainActor
+    func label() {
+        let card = Button {} label: {
+            Text(verbatim: "Open")
+        }
+        .buttonStyle(.cardSurface)
+        #expect(AppliedAccessibilityReading.values(in: card).contains(ButtonChromeLook.labelAccessibility))
+    }
+
     @Test("A selected card takes the theme's selected look: the accent, and the edge where it outlines selection",
           arguments: Theme.Family.allCases)
     func selected(family: Theme.Family) {

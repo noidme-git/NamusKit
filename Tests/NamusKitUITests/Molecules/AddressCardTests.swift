@@ -49,8 +49,8 @@ struct AddressCardTests {
             Self.home,
             parts: AddressCardLook.parts(of: Self.home),
             note: Text(verbatim: "Delivers tomorrow"),
-            isSelected: true,
-            offers: [.select, .edit, .delete]
+            choice: .available(isSelected: true),
+            offers: [.edit, .delete]
         )
         #expect(accessibility.element == .ignoringParts)
         let label = try #require(accessibility.spokenGivenLabel)
@@ -71,7 +71,7 @@ struct AddressCardTests {
             address,
             parts: AddressCardLook.parts(of: address),
             note: nil,
-            isSelected: false,
+            choice: .notChosen,
             offers: []
         )
         #expect(!accessibility.traits.contains(.isButton))
@@ -79,6 +79,61 @@ struct AddressCardTests {
         #expect(accessibility.actions.isEmpty)
         #expect(accessibility.value == nil)
         #expect(accessibility.inputLabels.map(\.spokenEnglish) == ["Grace Hopper"])
+    }
+
+    /// A disabled card's "dimmed" was lost under the card's own words, so nothing said it couldn't be chosen.
+    @Test("A card people would choose but can't use here reads \"Unavailable\", with or without a note, and no button")
+    func unavailable() {
+        let address = PostalAddress(id: "w", label: "Work", city: "Kolkata", isDefault: true)
+        func reading(note: Text?) -> ViewAccessibility {
+            AddressCardLook.accessibility(
+                address,
+                parts: AddressCardLook.parts(of: address),
+                note: note,
+                choice: .unavailable(isSelected: false),
+                offers: [.edit]
+            )
+        }
+        #expect(reading(note: nil).value?.spokenEnglish == "Default, Unavailable")
+        let noted = reading(note: Text(verbatim: "Doesn't deliver here"))
+        #expect(noted.value?.spokenEnglish == "Default, Unavailable, Doesn't deliver here")
+        #expect(!noted.traits.contains(.isButton))
+        #expect(noted.activation == nil, "nothing to choose")
+        #expect(noted.actions.map { $0.name.english } == ["Edit"], "it can still be edited")
+        let available = AddressCardLook.Choice(isSelectable: true, isAvailable: true, isSelected: false)
+        #expect(AddressCardLook.Choice(isSelectable: true, isAvailable: false, isSelected: false) == .unavailable(
+            isSelected: false
+        ))
+        #expect(available == .available(isSelected: false))
+    }
+
+    /// A card with no `onSelect` heard as selected showed nothing selected: VoiceOver and sight disagreed.
+    @Test("A card people don't choose is never selected, drawn or heard, whatever the app passes")
+    func notChosenIsNeverSelected() {
+        let choice = AddressCardLook.Choice(isSelectable: false, isAvailable: true, isSelected: true)
+        #expect(choice == .notChosen)
+        #expect(!choice.isSelected)
+        let accessibility = AddressCardLook.accessibility(
+            Self.home,
+            parts: AddressCardLook.parts(of: Self.home),
+            note: nil,
+            choice: choice,
+            offers: []
+        )
+        #expect(!accessibility.traits.contains(.isSelected))
+        #expect(AddressCardLook.Choice(isSelectable: true, isAvailable: false, isSelected: true).isSelected)
+    }
+
+    /// The card's button and its menu each take the keyboard's focus ring and taps over the minimum area, as every kit
+    /// button's label does (``ButtonChromeLook/labelAccessibility``).
+    @Test("A card people choose and its menu are both controls; a card people don't choose keeps its menu one")
+    func controls() {
+        let chosen = AddressCard(Self.home, onSelect: {}, onEdit: {})
+        let applied = AppliedAccessibilityReading.values(in: chosen)
+        #expect(applied.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 2, "the card and its menu")
+        let shown = AddressCard(Self.home, onEdit: {}, onDelete: {})
+        let menuOnly = AppliedAccessibilityReading.values(in: shown)
+        #expect(menuOnly.filter { $0 == ButtonChromeLook.labelAccessibility }.count >= 1, "the menu")
     }
 
     @Test("An address that can't be used here has its note in the warning tone, unless the tokens give another")

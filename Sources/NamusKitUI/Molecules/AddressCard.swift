@@ -30,8 +30,10 @@ import SwiftUI
 /// ```
 ///
 /// VoiceOver reads the card as one element: the address, its parts in the order shown, then "Default" and the note;
-/// a card people choose is a button, heard as selected while it is, and "Edit" and "Delete" are among its actions, so
-/// no one needs the menu. Voice Control answers to the address's name, or the recipient's where it has none.
+/// a card people choose is a button, heard as selected while it is, and one that can't be used here is heard as
+/// "Unavailable", as it's dimmed. "Edit" and "Delete" are among its actions, so no one needs the menu. Voice Control
+/// answers to the address's name, or the recipient's where it has none. A card people don't choose is never drawn or
+/// heard as selected, whatever `isSelected` says.
 ///
 /// It writes to the log under "ui.address-card": at info when a person chooses it, with its identifier redacted, and
 /// when they ask to edit or delete it. Never the address.
@@ -46,7 +48,7 @@ public struct AddressCard: View {
     private let address: PostalAddress
     /// The address's lines, worked out once from the address, a value, rather than on each drawing.
     private let parts: [AddressCardLook.Part]
-    private let isSelected: Bool
+    private let choice: AddressCardLook.Choice
     private let note: Text?
     private let isAvailable: Bool
     private let onSelect: (() -> Void)?
@@ -57,7 +59,8 @@ public struct AddressCard: View {
     ///
     /// - Parameters:
     ///   - address: The address to show.
-    ///   - isSelected: Whether it's the address chosen among others; false by default.
+    ///   - isSelected: Whether it's the address chosen among others; false by default. Only a card people choose,
+    ///     given `onSelect`, is drawn and heard as selected.
     ///   - note: A short note under it, such as why it can't be used here; none by default.
     ///   - isAvailable: Whether it can be used here; false keeps it from being chosen and draws its note in the
     ///     warning tone. True by default.
@@ -75,7 +78,7 @@ public struct AddressCard: View {
     ) {
         self.address = address
         parts = AddressCardLook.parts(of: address)
-        self.isSelected = isSelected
+        choice = AddressCardLook.Choice(isSelectable: onSelect != nil, isAvailable: isAvailable, isSelected: isSelected)
         self.note = note
         self.isAvailable = isAvailable
         self.onSelect = onSelect
@@ -97,7 +100,7 @@ public struct AddressCard: View {
                 }
             }
             .viewAccessibility(
-                AddressCardLook.accessibility(address, parts: parts, note: note, isSelected: isSelected, offers: offers)
+                AddressCardLook.accessibility(address, parts: parts, note: note, choice: choice, offers: offers)
             ) { (action: AddressCardLook.Action) in
                 run(action)
             }
@@ -112,7 +115,7 @@ public struct AddressCard: View {
             } label: {
                 content(tokens: tokens)
             }
-            .buttonStyle(.cardSurface(isSelected: isSelected))
+            .buttonStyle(.cardSurface(isSelected: choice.isSelected))
             .disabled(!isAvailable)
         } else {
             content(tokens: tokens)
@@ -126,7 +129,7 @@ public struct AddressCard: View {
         let spacing = TokenSafety.spacing(tokens.spacing, in: theme, standard: theme.spacing.xxSmall)
         return HStack(alignment: .firstTextBaseline, spacing: theme.spacing.small) {
             if onSelect != nil {
-                SelectionMark(isSelected: isSelected)
+                SelectionMark(isSelected: choice.isSelected)
             }
             VStack(alignment: .leading, spacing: spacing) {
                 badges(tone: tokens.badgeTone ?? .accent)
@@ -193,11 +196,10 @@ public struct AddressCard: View {
         .menuIndicator(.hidden)
     }
 
-    /// What people can do to the card: choose it, where the app offers it and the address can be used here, edit it
-    /// and delete it, where the app offers them.
+    /// What people can do to the card besides choosing it, which its ``AddressCardLook/Choice`` says: edit it and
+    /// delete it, where the app offers them.
     private var offers: Set<AddressCardLook.Action> {
         var offers: Set<AddressCardLook.Action> = []
-        if onSelect != nil, isAvailable { offers.insert(.select) }
         if onEdit != nil { offers.insert(.edit) }
         if onDelete != nil { offers.insert(.delete) }
         return offers
@@ -269,32 +271,35 @@ enum AddressCardLook {
         postal.state = address.region
         postal.postalCode = address.postalCode
         postal.isoCountryCode = address.countryCode
-        return CNPostalAddressFormatter()
-            .string(from: postal)
+        return CNPostalAddressFormatter.string(from: postal, style: .mailingAddress)
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }
 
     /// What VoiceOver hears of a card: one element read by the address's name and `parts`, its lines as ``parts(of:)``
-    /// gives them, with "Default" and the note as its value; a button heard as selected while it is, where people can
-    /// choose it; "Edit" and "Delete" among its actions where it `offers` them. Voice Control answers to the address's
-    /// name, or the recipient's.
+    /// gives them, with "Default", "Unavailable" where it's a `choice` that can't be used here, and the note as its
+    /// value; a button where people can choose it now, heard as selected where its `choice` is; "Edit" and "Delete"
+    /// among its actions where it `offers` them. Voice Control answers to the address's name, or the recipient's.
     @MainActor
     static func accessibility(
         _ address: PostalAddress,
         parts: [Part],
         note: Text?,
-        isSelected: Bool,
+        choice: Choice,
         offers: Set<Action>
     ) -> ViewAccessibility {
         let name = [address.label].filter { !$0.isEmpty }.map { Text(verbatim: $0) }
         let label = SpokenList.joined(name + parts.map { Text(verbatim: $0.text) })
-        let value = SpokenList.joined((address.isDefault ? [Text(defaultWords)] : []) + (note.map { [$0] } ?? []))
+        var states: [Text] = address.isDefault ? [Text(defaultWords)] : []
+        if case .unavailable = choice {
+            states.append(Text(UnavailableWords.resource))
+        }
+        let value = SpokenList.joined(states + (note.map { [$0] } ?? []))
         let spokenName = [address.label, address.recipientName].first { !$0.isEmpty }
-        let isSelectable = offers.contains(.select)
+        let isSelectable = if case .available = choice { true } else { false }
         var traits: AccessibilityTraits = isSelectable ? .isButton : []
-        if isSelected {
+        if choice.isSelected {
             traits.formUnion(.isSelected)
         }
         var actions: [ViewAccessibility.NamedAction] = []
