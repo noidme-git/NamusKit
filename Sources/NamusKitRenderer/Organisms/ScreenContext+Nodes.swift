@@ -157,7 +157,8 @@ extension ScreenContext {
         return .component(resolved, modifiers)
     }
 
-    /// The entry `value` gives for a property of `type`; nil when it has none.
+    /// The entry `value` gives for a property of `type`; nil when it has none. Text a formula computes holds to the
+    /// content rules, as every string value does, so no control character or bidi override reaches a view.
     func entry(_ value: PropertyValue, as type: ValueType, locals: LocalScope) -> ResolvedProperties.Entry? {
         let types = runtime.types
         switch value {
@@ -169,7 +170,7 @@ extension ScreenContext {
         case .formula(let formula):
             guard let computed = evaluate(formula, locals: locals) else { return nil }
             if type == .text {
-                if case .string(let text) = computed { return .text(text) }
+                if case .string(let text) = computed, ContentRules.isValidString(text) { return .text(text) }
                 return nil
             }
             guard let fitted = ValueCoercion.coerce(computed, to: type, in: types), fitted != .null else { return nil }
