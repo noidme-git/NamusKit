@@ -1,0 +1,318 @@
+/// Where a node or an action is: whose tree, which file, what its formulas may read, and whether a remotely changed
+/// setting decides whether it's there.
+struct NodeScope {
+    let owner: Owner
+    /// The screen, when the owner is one; a fragment has no state, data, alerts or named lists of its own.
+    let screen: ScreenDefinition?
+    let file: String
+    var formulas: FormulaContext
+    /// Whether an `if` or `disabled` above reads a setting that can change remotely.
+    var isGated = false
+}
+
+extension Linker {
+    // MARK: Screens and fragments
+
+    mutating func check(_ located: Located<ScreenDefinition>) {
+        let screen = located.value
+        let file = located.path
+        let root = JSONPointer.root
+        nodeIDs = []
+        foundHeader = screen.title != nil
+        ownNodes[.screen(screen.id)] = 0
+
+        for name in screen.parameters.keys.sorted() {
+            if let type = screen.parameters[name] {
+                checkDeclaredType(type, file: file, at: root.appending("params").appending(name.rawValue))
+            }
+        }
+        if screen.state.count > limits.screenState {
+            report(
+                .outOfRange,
+                file: file,
+                at: root.appending("state"),
+                "A screen declares at most \(limits.screenState) pieces of state."
+            )
+        }
+        for key in screen.state.keys.sorted() {
+            if let declaration = screen.state[key] {
+                checkStateDeclaration(
+                    declaration,
+                    scope: .screen,
+                    file: file,
+                    at: root.appending("state").appending(key.rawValue)
+                )
+            }
+        }
+
+        let dataContext = context(of: screen, includesData: false)
+        for name in screen.data.keys.sorted() {
+            guard let request = screen.data[name] else { continue }
+            checkDataRequest(request, in: dataContext, file: file, at: root.appending("data").appending(name.rawValue))
+        }
+
+        let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
+        if let title = screen.title {
+            checkText(title, isRequired: false, in: scope, at: root.appending("title"))
+        }
+        if let search = screen.search {
+            let pointer = root.appending("search")
+            let bindPointer = pointer.appending("text").appending("bind")
+            let declaration = stateDeclaration(search.text, in: scope, at: bindPointer)
+            if let declaration, declaration.type != .string {
+                report(
+                    .typeMismatch,
+                    file: file,
+                    at: bindPointer,
+                    "Search text is kept in state of type string."
+                )
+            }
+            checkWords(search.prompt, in: scope.formulas, file: file, at: pointer.appending("prompt"))
+        }
+        for name in screen.alerts.keys.sorted() {
+            guard let alert = screen.alerts[name] else { continue }
+            let pointer = root.appending("alerts").appending(name.rawValue)
+            checkText(alert.title, isRequired: true, in: scope, at: pointer.appending("title"))
+            if let message = alert.message {
+                checkText(message, isRequired: false, in: scope, at: pointer.appending("message"))
+            }
+            for (index, button) in alert.buttons.enumerated() {
+                let buttonPointer = pointer.appending("buttons").appending(index)
+                checkWords(button.title, in: scope.formulas, file: file, at: buttonPointer.appending("title"))
+                check(button.actions, isUserAction: true, depth: 1, in: scope, at: buttonPointer.appending("do"))
+            }
+        }
+        let nonUser = nonUserLists[screen.id] ?? []
+        for name in screen.actionLists.keys.sorted() {
+            guard let actions = screen.actionLists[name] else { continue }
+            check(
+                actions,
+                isUserAction: !nonUser.contains(name),
+                depth: 1,
+                in: scope,
+                at: root.appending("actions").appending(name.rawValue)
+            )
+        }
+        for event in ScreenDefinition.Event.allCases {
+            guard let actions = screen.events[event] else { continue }
+            check(
+                actions,
+                isUserAction: event.isUserAction,
+                depth: 1,
+                in: scope,
+                at: root.appending("on").appending(event.rawValue)
+            )
+        }
+        for (index, item) in screen.toolbar.enumerated() {
+            check(item.item, in: scope, at: root.appending("toolbar").appending(index).appending("item"))
+        }
+        check(screen.body, in: scope, at: root.appending("body"))
+        if let bottomBar = screen.bottomBar {
+            check(bottomBar, in: scope, at: root.appending("bottomBar"))
+        }
+        if !foundHeader {
+            report(
+                .missingHeader,
+                .warning,
+                file: file,
+                at: root,
+                "The screen has no title and no node marked isHeader, so VoiceOver has no heading to jump to."
+            )
+        }
+    }
+
+    mutating func check(_ located: Located<FragmentDefinition>) {
+        let fragment = located.value
+        let file = located.path
+        nodeIDs = []
+        ownNodes[.fragment(fragment.id)] = 0
+        for name in fragment.parameters.keys.sorted() {
+            if let type = fragment.parameters[name] {
+                checkDeclaredType(type, file: file, at: JSONPointer.root.appending("params").appending(name.rawValue))
+            }
+        }
+        // A fragment that inserts itself is reported once; checking its tree again would only repeat that.
+        let scope = NodeScope(owner: .fragment(fragment.id), screen: nil, file: file, formulas: context(of: fragment))
+        check(fragment.body, in: scope, at: JSONPointer.root.appending("body"))
+    }
+
+    // MARK: Data requests
+
+    /// The parameters of a source, with whether each accepts a sensitive value.
+    private func parameters(of source: DataDefinition.Source, in file: DataDefinition) -> [Parameter] {
+        switch source.origin {
+        case .endpoint(let name):
+            guard let endpoint = file.endpoints[name] else { return [] }
+            let allowsSensitive = manifest.value.backends[endpoint.backend]?.allowsSensitive ?? false
+            return endpoint.parameters.map { Parameter($0.key, $0.value, isSensitive: allowsSensitive) }
+        case .provider(let name):
+            return vocabulary.providers[name]?.parameters ?? []
+        case .socket, .bundled:
+            return []
+        }
+    }
+
+    private mutating func checkDataRequest(
+        _ request: ScreenDefinition.DataRequest,
+        in context: FormulaContext,
+        file: String,
+        at pointer: JSONPointer
+    ) {
+        guard let (source, dataFile) = source(named: request.source) else {
+            return report(
+                .unknownSource,
+                file: file,
+                at: pointer.appending("source"),
+                "No data file has the source \(request.source), written as <data file>.<source>."
+            )
+        }
+        let parameters = parameters(of: source, in: dataFile.value)
+        checkArguments(
+            request.arguments,
+            against: parameters,
+            in: context,
+            file: file,
+            at: pointer.appending("with"),
+            sink: "the source \(request.source)"
+        )
+    }
+
+    /// Checks arguments against parameters: every argument names one, every required one is given, each value fits,
+    /// and a sensitive value goes only to a parameter that accepts one.
+    ///
+    /// - Returns: The names of the arguments whose values are sensitive.
+    @discardableResult
+    mutating func checkArguments(
+        _ arguments: [Identifier: Argument],
+        against parameters: [Parameter],
+        in context: FormulaContext,
+        file: String,
+        at pointer: JSONPointer,
+        sink: String?
+    ) -> Set<Identifier> {
+        let byName = Dictionary(parameters.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        var sensitive: Set<Identifier> = []
+        for name in arguments.keys.sorted() {
+            guard let argument = arguments[name] else { continue }
+            let argumentPointer = pointer.appending(name.rawValue)
+            guard let parameter = byName[name] else {
+                report(
+                    .parameterMismatch,
+                    file: file,
+                    at: argumentPointer,
+                    """
+                    There's no parameter named \(name). The parameters are: \
+                    \(byName.keys.map(\.rawValue).sorted().joined(separator: ", ")).
+                    """
+                )
+                continue
+            }
+            let (isValid, isSensitive) = checkArgument(
+                argument,
+                fits: parameter.type,
+                in: context,
+                file: file,
+                at: argumentPointer
+            )
+            guard isValid, isSensitive else { continue }
+            sensitive.insert(name)
+            if let sink, !parameter.isSensitive {
+                report(
+                    .sensitiveFlow,
+                    file: file,
+                    at: argumentPointer,
+                    """
+                    This value is sensitive, and \(sink) doesn't accept sensitive values for \(name). Pass a value \
+                    that isn't personal data, or use a parameter or backend that accepts it.
+                    """
+                )
+            }
+        }
+        let missing = parameters.filter { !$0.type.isOptional && arguments[$0.name] == nil }.map(\.name.rawValue)
+        if !missing.isEmpty {
+            report(
+                .parameterMismatch,
+                file: file,
+                at: pointer,
+                "These parameters need a value: \(missing.sorted().joined(separator: ", "))."
+            )
+        }
+        return sensitive
+    }
+
+    // MARK: State
+
+    /// The declaration of the state a path names, reporting it when there's none.
+    func declaration(of path: StatePath, in scope: NodeScope) -> StateDeclaration? {
+        switch path.scope {
+        case .app: manifest.value.state[path.key]
+        case .screen: scope.screen?.state[path.key]
+        }
+    }
+
+    @discardableResult
+    mutating func stateDeclaration(
+        _ path: StatePath,
+        in scope: NodeScope,
+        at pointer: JSONPointer
+    ) -> StateDeclaration? {
+        if let declaration = declaration(of: path, in: scope) { return declaration }
+        let message = path.scope == .screen && scope.screen == nil
+            ? "A fragment has no screen state. Pass the value in as a parameter, or use app state."
+            : "No state is declared as \(path)."
+        report(.unknownState, file: scope.file, at: pointer, message)
+        return nil
+    }
+
+    // MARK: Text
+
+    /// Checks a value a person reads: words, untranslated words, or a formula of type `string`, never a literal or a
+    /// formula that's only a constant string, which no translation would reach.
+    mutating func checkText(_ value: PropertyValue, isRequired: Bool, in scope: NodeScope, at pointer: JSONPointer) {
+        switch value {
+        case .localized(let text):
+            checkWords(text, in: scope.formulas, file: scope.file, at: pointer)
+        case .verbatim:
+            break
+        case .formula(let formula):
+            guard
+                let typed = check(
+                    formula,
+                    fits: .string,
+                    isRequired: isRequired,
+                    in: scope.formulas,
+                    file: scope.file,
+                    at: pointer
+                )
+            else { return }
+            if case .stringLiteral = typed.type.unwrapped {
+                report(
+                    .textNeedsWords,
+                    file: scope.file,
+                    at: pointer.appending("="),
+                    """
+                    This formula only gives fixed text, which no translation reaches. Use {\"string\": \"…\"} for \
+                    words, or {\"verbatim\": \"…\"} for a name that's the same in every language.
+                    """
+                )
+            }
+        case .literal(.string):
+            report(
+                .textNeedsWords,
+                file: scope.file,
+                at: pointer,
+                """
+                Text takes words: use {\"string\": \"…\"} for words, or {\"verbatim\": \"…\"} for a name that's the \
+                same in every language.
+                """
+            )
+        case .literal, .binding:
+            report(
+                .typeMismatch,
+                file: scope.file,
+                at: pointer,
+                "Text takes words, untranslated words, or a formula of type string."
+            )
+        }
+    }
+}

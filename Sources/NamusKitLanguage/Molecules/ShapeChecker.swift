@@ -230,9 +230,11 @@ struct ShapeChecker {
         let forms = alternatives.map(describe).joined(separator: ", or ")
         return [Diagnostic(.notOneOf, file: file, at: pointer, "Expected \(forms); found \(describe(value)).")]
     }
+}
 
-    // MARK: Descriptions
+// MARK: Descriptions
 
+extension ShapeChecker {
     private static func resolve(_ shape: Shape) -> Shape {
         if case .reference(let name) = shape, let resolved = Grammar.definitions[name] { return resolve(resolved) }
         return shape
