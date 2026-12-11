@@ -1,0 +1,229 @@
+import Foundation
+import Testing
+@testable import NamusKitLanguage
+
+// MARK: Remote settings
+
+/// What a remotely changed setting may decide: only what's shown. It's followed through data (state writes and
+/// arguments) and through control flow (guards over effects, the rows of a list it chose, named lists and alerts).
+extension ValidatorActionTests {
+    /// A project whose settings has a remote `isEnabled` and `limit`, and a bundled-only `isLocal`.
+    var withSettings: TestProject {
+        project()
+            .manifest(
+                adding: #"""
+                    "capabilities": ["api.send"],
+                    "backends": { "api": { "baseURL": "https://api.example.com/v1/", "route": "direct" } },
+                    "settings": "settings"
+                    """#
+            )
+            .with(
+                "settings.namus.json",
+                #"""
+                { "namus": "0.1", "kind": "settings", "id": "settings",
+                  "values": {
+                    "isEnabled": { "type": "bool", "default": false, "remote": true },
+                    "limit": { "type": "integer", "default": 5, "range": [1, 9], "remote": true },
+                    "isLocal": { "type": "bool", "default": false } },
+                  "remote": {
+                    "endpoint": "notes.list", "signedBy": "XGHOI0vRkvsO7pRCfAVIkPHCerTFY-i88iyrbYUa7I0",
+                    "refresh": "PT6H" } }
+                """#
+            )
+    }
+
+    /// A button that navigates, shown when `condition` holds, or always when it's nil.
+    func navigatingButton(if condition: String? = nil) -> String {
+        let guardText = condition.map { #""if": { "=": "\#($0)" }, "# } ?? ""
+        return #"""
+            { "type": "Button", \#(guardText)"props": { "title": { "string": "home.title" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+    }
+
+    /// Screen state with a bool `flag`, and `extra` screen keys after it (each ending in a comma).
+    func flagState(_ extra: String = "") -> String {
+        #""state": { "flag": { "type": "bool", "initial": false } }, \#(extra)"#
+    }
+
+    /// A list of `items`, each row drawn as `row`.
+    func forEach(_ items: String, row: String) -> String {
+        #"""
+            { "type": "VStack", "children": [ { "type": "ForEach",
+              "props": { "items": { "=": "\#(items)" }, "key": { "=": "item" } },
+              "slots": { "content": \#(row) } } ] }
+            """#
+    }
+
+    /// The errors of the home screen with `extra` keys and `body`, in the project with remote settings.
+    func remoteErrors(extra: String = "", body: String) -> [Diagnostic.Code] {
+        withSettings.home(extra: extra, body: body).errors()
+    }
+
+    // MARK: Guards over features
+
+    @Test func aRemoteSettingDoesntDecideWhetherAFeatureIsThere() {
+        let gated = #"""
+            { "type": "Button", "if": { "=": "settings.isEnabled" }, "props": { "title": { "string": "home.title" } },
+              "on": { "tap": \#(save(#""x""#)) } }
+            """#
+        #expect(remoteErrors(body: gated) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingDoesntDisableAFeature() {
+        let gated = #"""
+            { "type": "Button", "props": { "title": { "string": "home.title" } },
+              "modifiers": { "disabled": { "=": "!settings.isEnabled" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        #expect(remoteErrors(body: gated) == [.remoteSettingGatesFeature])
+    }
+
+    @Test(arguments: ["disabled", "concealed", "skeleton"])
+    func aRemoteSettingOnAContainerCoversWhatItHolds(modifier: String) {
+        let gated = #"""
+            { "type": "VStack", "modifiers": { "\#(modifier)": { "=": "!settings.isEnabled" } },
+              "children": [ \#(navigatingButton()) ] }
+            """#
+        #expect(remoteErrors(body: gated) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingDoesntGateANamedListThatSends() {
+        let extra = #""actions": { "send": \#(save(#""x""#)) },"#
+        let gated = button(#"[ { "do": "run", "actions": "send", "if": { "=": "settings.isEnabled" } } ]"#)
+        #expect(remoteErrors(extra: extra, body: gated) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingDoesntGateAnAlertWhoseOptionNavigates() {
+        let extra = #"""
+            "alerts": { "promo": { "title": { "string": "home.title" }, "buttons": [
+              { "title": { "string": "home.title" }, "do": [ { "do": "navigate.push", "screen": "home" } ] } ] } },
+            """#
+        let gated = button(#"[ { "if": { "=": "settings.isEnabled" }, "do": "alert.show", "alert": "promo" } ]"#)
+        #expect(remoteErrors(extra: extra, body: gated) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingMayShowAnAlertThatOnlyCloses() throws {
+        // The option shows the same alert again: the search for a guarded effect ends at the cycle.
+        let extra = #"""
+            "alerts": { "notice": { "title": { "string": "home.title" }, "buttons": [
+              { "title": { "string": "home.title" }, "do": [ { "do": "alert.show", "alert": "notice" } ] },
+              { "title": { "string": "home.title" }, "role": "cancel" } ] } },
+            """#
+        let gated = button(#"[ { "if": { "=": "settings.isEnabled" }, "do": "alert.show", "alert": "notice" } ]"#)
+        try withSettings.home(extra: extra, body: gated).validate()
+    }
+
+    @Test func aListARemoteSettingChoseDoesntHoldAFeature() {
+        let extra = #""state": { "ids": { "type": "list<id>", "initial": [] } },"#
+        let body = forEach("filter(screen.ids, settings.isEnabled)", row: navigatingButton())
+        #expect(remoteErrors(extra: extra, body: body) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aComponentsOwnValueFromARemoteSettingDoesntGateItsFeature() {
+        let vocabulary = TestVocabulary.vocabulary { registry in
+            registry.add(ComponentSchema("Card", properties: [.value("isVisible", .bool)], events: [.tap]))
+        }
+        let body = #"""
+            { "type": "Card", "props": { "isVisible": { "=": "settings.isEnabled" } },
+              "on": { "tap": [ { "do": "navigate.push", "screen": "home" } ] } }
+            """#
+        #expect(withSettings.home(body: body).errors(vocabulary: vocabulary) == [.remoteSettingGatesFeature])
+    }
+
+    // MARK: Writes that a later guard could read
+
+    @Test(arguments: [
+        #"{ "if": { "=": "settings.isEnabled" }, "do": "state.set", "path": "screen.flag", "value": true }"#,
+        #"{ "if": { "=": "settings.isEnabled" }, "do": "state.reset", "path": "screen.flag" }"#
+    ])
+    func aRemoteSettingDoesntDecideAWrite(write: String) {
+        let extra = flagState(#""on": { "appear": [ \#(write) ] },"#)
+        #expect(remoteErrors(extra: extra, body: navigatingButton(if: "screen.flag")) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingOnANodeDoesntDecideAWrite() {
+        let writer = #"""
+            { "type": "Button", "if": { "=": "settings.isEnabled" }, "props": { "title": { "string": "home.title" } },
+              "on": { "tap": [ { "do": "state.set", "path": "screen.flag", "value": true } ] } }
+            """#
+        let body = #"{ "type": "VStack", "children": [ \#(writer), \#(navigatingButton(if: "screen.flag")) ] }"#
+        #expect(remoteErrors(extra: flagState(), body: body) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRowOfARemoteListDoesntWrite() {
+        let extra = #"""
+            "state": { "flag": { "type": "bool", "initial": false }, "ids": { "type": "list<id>", "initial": [] } },
+            """#
+        let row = #"""
+            { "type": "Button", "props": { "title": { "string": "home.title" } },
+              "on": { "tap": [ { "do": "state.set", "path": "screen.flag", "value": true } ] } }
+            """#
+        let body = forEach("filter(screen.ids, settings.isEnabled)", row: row)
+        #expect(remoteErrors(extra: extra, body: body) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingDoesntDecideABinding() {
+        let toggle = #"""
+            { "type": "Toggle", "if": { "=": "settings.isEnabled" },
+              "props": { "title": { "string": "home.title" }, "isOn": { "bind": "screen.flag" } } }
+            """#
+        #expect(remoteErrors(extra: flagState(), body: toggle) == [.remoteSettingGatesFeature])
+    }
+
+    // MARK: Values carried away
+
+    @Test func aRemoteSettingCantBeLaunderedThroughState() {
+        let write = #"{ "do": "state.set", "path": "screen.flag", "value": { "=": "settings.isEnabled" } }"#
+        let extra = flagState(#""on": { "appear": [ \#(write) ] },"#)
+        #expect(remoteErrors(extra: extra, body: navigatingButton(if: "screen.flag")) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func anElementOfARemoteListCantBeCarriedAway() {
+        let extra = #"""
+            "state": { "ids": { "type": "list<id>", "initial": [] }, "last": { "type": "id?", "initial": null } },
+            """#
+        let row = #"""
+            { "type": "Button", "props": { "title": { "string": "home.title" } },
+              "on": { "tap": [ { "do": "state.set", "path": "screen.last", "value": { "=": "item" } } ] } }
+            """#
+        let body = forEach("filter(screen.ids, settings.isEnabled)", row: row)
+        #expect(remoteErrors(extra: extra, body: body) == [.remoteSettingGatesFeature])
+    }
+
+    @Test func aRemoteSettingIsntPassedToAFragment() {
+        let fragment = #"""
+            { "namus": "0.1", "kind": "fragment", "id": "gate", "params": { "flag": "bool" },
+              "body": \#(navigatingButton(if: "params.flag")) }
+            """#
+        let body = #"{ "type": "Fragment", "props": { "fragment": "gate", "flag": { "=": "settings.isEnabled" } } }"#
+        #expect(
+            withSettings.with("fragments/gate.namus.json", fragment).home(body: body).errors()
+                == [.remoteSettingGatesFeature]
+        )
+    }
+
+    // MARK: What a remote setting may do
+
+    @Test func aBundledSettingOrAValueChangeIsFine() throws {
+        let local = #"""
+            { "type": "VStack", "children": [
+              { "type": "Button", "if": { "=": "settings.isLocal" }, "props": { "title": { "string": "home.title" } },
+                "on": { "tap": \#(save(#""x""#)) } },
+              { "type": "VStack", "modifiers": { "disabled": { "=": "!settings.isLocal" } },
+                "children": [ \#(navigatingButton()) ] },
+              { "type": "Text", "if": { "=": "settings.isEnabled" }, "props": { "text": { "string": "home.title" } } }
+            ] }
+            """#
+        try withSettings.home(body: local).validate()
+    }
+
+    @Test func aRemoteLimitBoundsANodesOwnBinding() throws {
+        let extra = #""state": { "quantity": { "type": "integer", "initial": 1 } },"#
+        let stepper = #"""
+            { "type": "Stepper", "props": { "label": { "string": "home.title" }, "value": { "bind": "screen.quantity" },
+              "minimum": 1, "maximum": { "=": "settings.limit" } } }
+            """#
+        try withSettings.home(extra: extra, body: stepper).validate()
+    }
+}

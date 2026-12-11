@@ -352,13 +352,17 @@ rest apply.
 follows it through every formula that reads it, and through a `ForEach` element taken from a list it chose, and
 refuses it
 
-- in an `if`, `disabled`, `concealed` or `skeleton` over anything that navigates, opens a link or uses a capability,
-  directly, through a named list, or through a fragment;
-- as a `ForEach`'s items when its rows hold such a feature, and as a component's own non-text value in a node that
-  holds one;
+- in an `if`, `disabled`, `concealed` or `skeleton` over anything that navigates, opens a link, uses a capability or
+  writes state (a `state.set`, a `state.reset` or a binding, which a later `if` could read), directly, through a
+  named list, through an alert's options, or through a fragment. `disabled`, `concealed` and `skeleton` cover
+  everything the node holds, as its `if` does;
+- as a `ForEach`'s items when its rows hold such an effect, and as a component's own non-text value in a node that
+  holds one, other than the node's own binding, which a limit such as a `Stepper`'s `maximum` only bounds;
 - anywhere as an argument to a parameter (of a screen, a fragment, an endpoint, a source, a link or a capability) and
-  in every state write, so it can't be carried somewhere else and decide there. Remote settings can change a limit or a wording choice, never what the
-app can do, so what was reviewed is everything there is.
+  in every state write, so it can't be carried somewhere else and decide there.
+
+Remote settings can change a limit or a wording choice, never what the app can do, so what was reviewed is
+everything there is.
 
 ## 11. Words
 

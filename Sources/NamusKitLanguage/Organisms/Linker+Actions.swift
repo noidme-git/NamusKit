@@ -46,6 +46,7 @@ extension Linker {
     }
 
     /// The action's `if`: a test whose facts hold in the action, and which gates it when it reads a remote value.
+    /// A gated action has no guarded effect: it doesn't navigate, open a link, use a capability or write state.
     private mutating func checkCondition(of action: Action, in scope: inout NodeScope, at pointer: JSONPointer) {
         if let condition = action.condition {
             check(
@@ -59,7 +60,7 @@ extension Linker {
             scope.formulas = scope.formulas.adding(FormulaTypeChecker.facts(of: condition.syntax))
             if scope.formulas.readsRemote(condition) { scope.isGated = true }
         }
-        if scope.isGated, containsFeature([action], lists: scope.screen?.actionLists ?? [:], seen: []) {
+        if scope.isGated, containsGuardedEffect([action], in: scope.screen) {
             reportRemoteGate(file: scope.file, at: pointer)
         }
     }
@@ -221,190 +222,5 @@ extension Linker {
     private func requiresUserAction(_ name: QualifiedName) -> Bool {
         if Capability.builtInNames.contains(name) { return true }
         return vocabulary.capabilities[name]?.trigger != .anyEvent
-    }
-
-    // MARK: Effects
-
-    private mutating func checkWrite(
-        _ path: StatePath,
-        _ argument: ArgumentValue,
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) {
-        guard let declaration = stateDeclaration(path, in: scope, at: pointer.appending("path")) else { return }
-        let valuePointer = pointer.appending("value")
-        let (isValid, isSensitive) = checkArgument(
-            argument,
-            fits: declaration.type,
-            in: scope.formulas,
-            file: scope.file,
-            at: valuePointer
-        )
-        guard isValid else { return }
-        if isSensitive && !declaration.isSensitive {
-            report(
-                .sensitiveFlow,
-                file: scope.file,
-                at: valuePointer,
-                """
-                This value is sensitive, and \(path) isn't declared sensitive, so it could be kept or logged. Declare \
-                the state sensitive.
-                """
-            )
-        }
-        guard case .literal(let literal) = argument, let value = contentReader.readOnce(literal, as: declaration.type)
-        else { return }
-        if let range = declaration.range, let number = Self.number(of: value), !range.contains(number) {
-            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The value is outside \(path)'s range.")
-        }
-        if let maximum = declaration.maximumLength, case .string(let text) = value,
-           text.unicodeScalars.count > maximum {
-            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The text is longer than \(path)'s maxLength.")
-        }
-    }
-
-    private mutating func checkNavigation(
-        to screen: Identifier,
-        _ arguments: [Identifier: ArgumentValue],
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) {
-        targets[scope.owner, default: []].insert(screen)
-        guard let parameters = parameters(ofScreen: screen) else {
-            return checkScreenExists(screen, file: scope.file, at: pointer.appending("screen"))
-        }
-        let list = parameters.map {
-            ParameterDeclaration($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive)
-        }
-        let isNative = project.screens[screen] == nil
-        let sensitive = checkArguments(
-            arguments, against: list, in: scope.formulas, file: scope.file, at: pointer.appending("with"),
-            sink: isNative ? "the native screen \(screen)" : nil
-        )
-        if !isNative {
-            for name in sensitive { discoveredSensitive.insert(ParameterKey(owner: .screen(screen), name: name)) }
-        }
-    }
-
-    private mutating func checkScreenSource(
-        _ name: Identifier,
-        isPaged: Bool,
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) {
-        let sourcePointer = pointer.appending("source")
-        guard let screen = scope.screen, let request = screen.data[name] else {
-            return report(
-                .unknownSource,
-                file: scope.file,
-                at: sourcePointer,
-                scope.screen == nil ? "A fragment has no data of its own." : "The screen has no data named \(name)."
-            )
-        }
-        guard isPaged, let (source, _) = source(named: request.source) else { return }
-        let pages = switch source.origin {
-        case .endpoint: source.pageSize != nil
-        case .provider(let provider): vocabulary.providers[provider]?.isPaged ?? false
-        case .socket, .bundled: false
-        }
-        if !pages {
-            report(
-                .notOneOf,
-                file: scope.file,
-                at: sourcePointer,
-                "\(request.source) doesn't page, so it has no more to load."
-            )
-        }
-    }
-
-    private mutating func checkSend(
-        _ name: QualifiedName,
-        _ arguments: [Identifier: ArgumentValue],
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) -> TypedValue? {
-        guard let endpoint = endpoint(named: name) else {
-            report(
-                .unknownEndpoint,
-                file: scope.file,
-                at: pointer.appending("endpoint"),
-                "No data file has the endpoint \(name), written as <data file>.<endpoint>."
-            )
-            return nil
-        }
-        let allowsSensitive = manifest.value.backends[endpoint.backend]?.allowsSensitive ?? false
-        let parameters = endpoint.parameters.map {
-            ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive)
-        }
-        checkArguments(
-            arguments,
-            against: parameters,
-            in: scope.formulas,
-            file: scope.file,
-            at: pointer.appending("with"),
-            sink: "the backend \(endpoint.backend)"
-        )
-        return TypedValue(table.checked(endpoint.response))
-    }
-
-    private mutating func checkLink(
-        _ name: Identifier,
-        _ arguments: [Identifier: ArgumentValue],
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) {
-        guard let link = manifest.value.links[name] else {
-            return report(
-                .unknownLink,
-                file: scope.file,
-                at: pointer.appending("link"),
-                "The manifest has no link named \(name)."
-            )
-        }
-        let parameters = link.parameters.map { name, kind in
-            ParameterDeclaration(name, kind == .id ? .id : .string, isSensitive: false)
-        }
-        checkArguments(
-            arguments,
-            against: parameters,
-            in: scope.formulas,
-            file: scope.file,
-            at: pointer.appending("with"),
-            sink: "a link, which leaves the app,"
-        )
-    }
-
-    private mutating func checkCapability(
-        _ name: QualifiedName,
-        _ arguments: [Identifier: ArgumentValue],
-        in scope: NodeScope,
-        at pointer: JSONPointer
-    ) -> TypedValue? {
-        guard let capability = vocabulary.capabilities[name] else {
-            report(
-                .capabilityNotRegistered,
-                file: scope.file,
-                at: pointer.appending("do"),
-                "No kit and nothing in the app's Swift registers \(name)."
-            )
-            return nil
-        }
-        checkArguments(
-            arguments,
-            against: capability.parameters,
-            in: scope.formulas,
-            file: scope.file,
-            at: pointer.appending("with"),
-            sink: name.rawValue
-        )
-        return capability.result.map { TypedValue(table.checked($0)) }
-    }
-}
-
-extension ContentReader {
-    /// The value a literal gives for `type`, from a copy of the reader, or nil.
-    func readOnce(_ literal: Literal, as type: ValueType) -> Value? {
-        var reader = self
-        return reader.read(literal, as: type)
     }
 }

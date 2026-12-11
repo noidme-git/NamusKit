@@ -6,21 +6,49 @@ struct NodeScope {
     let screen: ScreenDefinition?
     let file: String
     var formulas: FormulaContext
-    /// Whether an `if` or `disabled` above reads a setting that can change remotely.
+    /// Whether a guard above (an `if`, `disabled`, `concealed` or `skeleton`), or the list of a `ForEach` above, reads
+    /// a setting that can change remotely. A gated scope holds no guarded effect (see `containsGuardedEffect`).
     var isGated = false
 }
 
 extension Linker {
     // MARK: Screens and fragments
 
+    /// Checks a screen: its parameters and state, its data, its title and search, its alerts, its named lists and
+    /// events, and its body and bars.
     mutating func check(_ located: Located<ScreenDefinition>) {
         let screen = located.value
         let file = located.path
-        let root = JSONPointer.root
         nodeIDs = []
         foundHeader = screen.title != nil
         ownNodes[.screen(screen.id)] = 0
 
+        checkDeclarations(of: screen, file: file)
+        let dataContext = context(of: screen, includesData: false)
+        for name in screen.data.keys.sorted() {
+            guard let request = screen.data[name] else { continue }
+            let pointer = JSONPointer.root.appending("data").appending(name.rawValue)
+            checkDataRequest(request, in: dataContext, file: file, at: pointer)
+        }
+        let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
+        checkTitleAndSearch(of: screen, in: scope)
+        checkAlerts(of: screen, in: scope)
+        checkActions(of: screen, in: scope)
+        checkBodyAndBars(of: screen, in: scope)
+        if !foundHeader {
+            report(
+                .missingHeader,
+                .warning,
+                file: file,
+                at: .root,
+                "The screen has no title and no node marked isHeader, so VoiceOver has no heading to jump to."
+            )
+        }
+    }
+
+    /// The screen's parameter types, and its state: at most the limit, each declaration checked.
+    private mutating func checkDeclarations(of screen: ScreenDefinition, file: String) {
+        let root = JSONPointer.root
         for name in screen.parameters.keys.sorted() {
             if let type = screen.parameters[name] {
                 checkDeclaredType(type, file: file, at: root.appending("params").appending(name.rawValue))
@@ -44,44 +72,42 @@ extension Linker {
                 )
             }
         }
+    }
 
-        let dataContext = context(of: screen, includesData: false)
-        for name in screen.data.keys.sorted() {
-            guard let request = screen.data[name] else { continue }
-            checkDataRequest(request, in: dataContext, file: file, at: root.appending("data").appending(name.rawValue))
-        }
-
-        let scope = NodeScope(owner: .screen(screen.id), screen: screen, file: file, formulas: context(of: screen))
+    /// The screen's title, and its search: text kept in string state, and a prompt in words.
+    private mutating func checkTitleAndSearch(of screen: ScreenDefinition, in scope: NodeScope) {
         if let title = screen.title {
-            checkText(title, isRequired: false, in: scope, at: root.appending("title"))
+            checkText(title, isRequired: false, in: scope, at: JSONPointer.root.appending("title"))
         }
-        if let search = screen.search {
-            let pointer = root.appending("search")
-            let bindPointer = pointer.appending("text").appending("bind")
-            let declaration = stateDeclaration(search.text, in: scope, at: bindPointer)
-            if let declaration, declaration.type != .string {
-                report(
-                    .typeMismatch,
-                    file: file,
-                    at: bindPointer,
-                    "Search text is kept in state of type string."
-                )
-            }
-            checkWords(search.prompt, in: scope.formulas, file: file, at: pointer.appending("prompt"))
+        guard let search = screen.search else { return }
+        let pointer = JSONPointer.root.appending("search")
+        let bindPointer = pointer.appending("text").appending("bind")
+        if let declaration = stateDeclaration(search.text, in: scope, at: bindPointer), declaration.type != .string {
+            report(.typeMismatch, file: scope.file, at: bindPointer, "Search text is kept in state of type string.")
         }
+        checkWords(search.prompt, in: scope.formulas, file: scope.file, at: pointer.appending("prompt"))
+    }
+
+    /// The screen's alerts: each title and message, and each option's words and actions.
+    private mutating func checkAlerts(of screen: ScreenDefinition, in scope: NodeScope) {
         for name in screen.alerts.keys.sorted() {
             guard let alert = screen.alerts[name] else { continue }
-            let pointer = root.appending("alerts").appending(name.rawValue)
+            let pointer = JSONPointer.root.appending("alerts").appending(name.rawValue)
             checkText(alert.title, isRequired: true, in: scope, at: pointer.appending("title"))
             if let message = alert.message {
                 checkText(message, isRequired: false, in: scope, at: pointer.appending("message"))
             }
             for (index, button) in alert.options.enumerated() {
                 let buttonPointer = pointer.appending("buttons").appending(index)
-                checkWords(button.title, in: scope.formulas, file: file, at: buttonPointer.appending("title"))
+                checkWords(button.title, in: scope.formulas, file: scope.file, at: buttonPointer.appending("title"))
                 check(button.actions, isUserAction: true, depth: 1, in: scope, at: buttonPointer.appending("do"))
             }
         }
+    }
+
+    /// The screen's named lists, each run by a person's action unless an event runs it, and its own events.
+    private mutating func checkActions(of screen: ScreenDefinition, in scope: NodeScope) {
+        let root = JSONPointer.root
         let nonUser = nonUserLists[screen.id] ?? []
         for name in screen.actionLists.keys.sorted() {
             guard let actions = screen.actionLists[name] else { continue }
@@ -103,21 +129,17 @@ extension Linker {
                 at: root.appending("on").appending(event.rawValue)
             )
         }
+    }
+
+    /// The screen's toolbar items, body and bottom bar.
+    private mutating func checkBodyAndBars(of screen: ScreenDefinition, in scope: NodeScope) {
+        let root = JSONPointer.root
         for (index, item) in screen.toolbar.enumerated() {
             check(item.item, in: scope, at: root.appending("toolbar").appending(index).appending("item"))
         }
         check(screen.body, in: scope, at: root.appending("body"))
         if let bottomBar = screen.bottomBar {
             check(bottomBar, in: scope, at: root.appending("bottomBar"))
-        }
-        if !foundHeader {
-            report(
-                .missingHeader,
-                .warning,
-                file: file,
-                at: root,
-                "The screen has no title and no node marked isHeader, so VoiceOver has no heading to jump to."
-            )
         }
     }
 
