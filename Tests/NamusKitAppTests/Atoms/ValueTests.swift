@@ -18,13 +18,13 @@ struct ValueTests {
 
     @Test("A dependency names a module or a capability, and can be made optional")
     func dependencies() {
-        let module = Dependency.module("catalog")
+        let module = ModuleDependency.module("catalog")
         #expect(module.target == .module("catalog"))
         #expect(module.isOptional == false)
         #expect(module.optional.isOptional)
         #expect(module.optional.target == module.target)
         let number = AnyCapability(Capability<Int>.number)
-        #expect(Dependency.capability(Capability<Int>.number).target == .capability(number))
+        #expect(ModuleDependency.capability(Capability<Int>.number).target == .capability(number))
     }
 
     @Test("Scene activity is ordered from background to active")
@@ -79,8 +79,8 @@ struct ValueTests {
         let two = ModuleFailure(module: "a", reason: .threw, error: CancellationError())
         #expect(one == two)
         #expect(one != ModuleFailure(module: "b", reason: .threw))
-        #expect(ModuleFailure(module: "a", reason: .dependencyUnavailable("b")).isUnavailable)
-        #expect(one.isUnavailable == false)
+        #expect(ModuleFailure(module: "a", reason: .dependencyUnavailable("b")).isDependencyFailure)
+        #expect(one.isDependencyFailure == false)
         #expect(ModuleStatus.started(duration: .zero).isStarted)
         #expect(ModuleStatus.stopped.isStarted == false)
     }

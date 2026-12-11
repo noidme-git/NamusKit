@@ -14,7 +14,7 @@ protocol ModuleTesting {
 extension ModuleTesting {
     func module(
         _ id: ModuleID,
-        needs dependencies: [Dependency] = [],
+        needs dependencies: [ModuleDependency] = [],
         provides capabilities: [AnyCapability] = [],
         body: @escaping @Sendable (any ModuleContext) async throws -> Void = { _ in },
         stopBody: @escaping @Sendable () async -> Void = {}

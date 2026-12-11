@@ -1,7 +1,7 @@
 /// Something a module needs before it can start: another module, or a capability whoever provides it.
 ///
 /// ```swift
-/// var dependencies: [Dependency] {
+/// var dependencies: [ModuleDependency] {
 ///     [.module(.catalog), .capability(.payments), .capability(.analytics).optional]
 /// }
 /// ```
@@ -10,7 +10,7 @@
 /// the app's set of modules, reported before anything starts; one that fails to start leaves the module unavailable.
 /// An optional one only orders the start-up: the module starts after it when it's there, and without it when it's
 /// missing or fails.
-public struct Dependency: Sendable, Hashable {
+public struct ModuleDependency: Sendable, Hashable {
     /// What a dependency names.
     public enum Target: Sendable, Hashable {
         /// A module, by its identifier.
@@ -31,18 +31,18 @@ public struct Dependency: Sendable, Hashable {
     }
 
     /// A required dependency on the module `id`.
-    public static func module(_ id: ModuleID) -> Dependency {
-        Dependency(.module(id))
+    public static func module(_ id: ModuleID) -> ModuleDependency {
+        ModuleDependency(.module(id))
     }
 
     /// A required dependency on `capability`. For a capability with many providers, the module starts after all of
     /// them, and needs at least one of them to have started.
-    public static func capability<Value>(_ capability: Capability<Value>) -> Dependency {
-        Dependency(.capability(AnyCapability(capability)))
+    public static func capability<Value>(_ capability: Capability<Value>) -> ModuleDependency {
+        ModuleDependency(.capability(AnyCapability(capability)))
     }
 
     /// The same dependency, made optional: the module starts after it when it's there, and without it otherwise.
-    public var optional: Dependency {
-        Dependency(target, isOptional: true)
+    public var optional: ModuleDependency {
+        ModuleDependency(target, isOptional: true)
     }
 }

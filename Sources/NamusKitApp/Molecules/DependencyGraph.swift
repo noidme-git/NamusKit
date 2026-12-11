@@ -5,25 +5,20 @@ import NamusKitCore
 ///
 /// A module comes after every module it depends on, and after every provider of each capability it depends on. Among
 /// modules that could come next, the one listed first in the app's modules does, so the same modules always start in
-/// the same order.
-///
-/// ```swift
-/// let graph = try DependencyGraph([catalog, payments, checkout])
-/// graph.order // ["catalog", "payments", "checkout"]
-/// ```
+/// the same order. An ``AppModel`` makes one when it's made, and reports its order and its mistakes.
 ///
 /// The graph writes to the log under "app.graph": at debug the order it worked out and the optional dependencies it
 /// found missing, and at error the mistake that stopped it.
-public struct DependencyGraph: Sendable {
+struct DependencyGraph: Sendable {
     /// One dependency of a module, with the modules that satisfy it: the module it names, or the providers of the
     /// capability it names, in the app's order, leaving out the module itself.
     struct Requirement: Sendable {
-        let dependency: Dependency
+        let dependency: ModuleDependency
         let providers: [ModuleID]
     }
 
     /// The modules, in the order they start.
-    public let order: [ModuleID]
+    let order: [ModuleID]
     /// Each module's dependencies, resolved to the modules that satisfy them.
     let requirements: [ModuleID: [Requirement]]
 
@@ -35,7 +30,7 @@ public struct DependencyGraph: Sendable {
     /// - Throws: ``AppError/duplicateModule(_:)``, ``AppError/missingModule(_:requiredBy:)``,
     ///   ``AppError/missingProvider(capability:requiredBy:)``, ``AppError/duplicateProvider(capability:modules:)``,
     ///   ``AppError/conflictingCapability(_:)`` or ``AppError/dependencyCycle(_:)``, naming the modules involved.
-    public init(_ modules: [any Module], log: Log = .disabled) throws(AppError) {
+    init(_ modules: [any Module], log: Log = .disabled) throws(AppError) {
         var log = log
         log.category = "app.graph"
         do throws(AppError) {
@@ -48,21 +43,6 @@ public struct DependencyGraph: Sendable {
         }
         let edges = requirements.values.reduce(0) { $0 + $1.reduce(0) { $0 + $1.providers.count } }
         log.debug("ordered \(order.count) modules over \(edges) dependencies")
-    }
-
-    /// The modules that depend on `module`, directly or through others, in start-up order.
-    public func dependents(of module: ModuleID) -> [ModuleID] {
-        var found: Set<ModuleID> = [module]
-        // In start-up order, every dependent comes after what it depends on, so one pass finds them all.
-        for id in order where !found.contains(id) {
-            let needsFound = requirements[id, default: []].contains { requirement in
-                requirement.providers.contains(where: found.contains)
-            }
-            if needsFound {
-                found.insert(id)
-            }
-        }
-        return order.filter { $0 != module && found.contains($0) }
     }
 
     // MARK: Working it out
@@ -97,7 +77,7 @@ public struct DependencyGraph: Sendable {
 
     /// One dependency of `module`, resolved; nil for an optional dependency on a module the app doesn't have.
     private static func requirement(
-        for dependency: Dependency,
+        for dependency: ModuleDependency,
         of module: ModuleID,
         in declarations: Declarations,
         log: Log

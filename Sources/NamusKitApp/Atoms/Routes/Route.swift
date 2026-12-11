@@ -4,7 +4,8 @@ import Foundation
 /// scene it belongs in, and where the link came from.
 ///
 /// A route is what the app passes around instead of a URL or its text: its parameters are already checked against
-/// the route's rules, and typed.
+/// the route's rules, and typed. Only a ``RouteTable`` makes one, from a link or a path it has checked, so a handler
+/// never gets a route that skipped the checks; the app opens its own places with ``AppModel/open(path:query:from:)``.
 ///
 /// ```swift
 /// RouteHandler("product", path: "products/{id}", parameters: ["id": .integer(in: 1...)]) { route in
@@ -22,8 +23,8 @@ public struct Route: Sendable, Hashable {
     /// Where the link came from.
     public let source: LinkSource
 
-    /// Creates a route, such as for the app to open a place of its own the way a link would.
-    public init(
+    /// Creates a route from values a route table has checked against the route's pattern.
+    init(
         name: String,
         parameters: [String: RouteValue] = [:],
         scene: SceneRole = .main,

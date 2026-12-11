@@ -1,7 +1,7 @@
 /// The name a module is known by, such as "payments" or "catalog".
 ///
-/// Other modules name it in their ``Dependency`` values, the app names it among its required modules, and the logs
-/// write it as it is, so it must be a constant written in code: never a person's name, an account or anything a
+/// Other modules name it in their ``ModuleDependency`` values, the app names it among its required modules, and the
+/// logs write it as it is, so it must be a constant written in code: never a person's name, an account or anything a
 /// person typed.
 ///
 /// ```swift

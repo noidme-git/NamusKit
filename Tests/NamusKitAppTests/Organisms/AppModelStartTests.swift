@@ -240,17 +240,17 @@ struct AppModelStartTests: ModuleTesting {
         let sink = InMemoryLogSink()
         let model = model(
             [
-                TestModule(id: "routes", routes: [RouteHandler("home", path: "") { _ in }], journal: journal),
+                module("writer"),
                 module("reader") { context in
-                    let routes = context.registry.entries(of: RouteHandler.self).map(\.id)
-                    seen.set("\(context.module) \(routes) \(context.sceneActivity) \(context.stopwatch.elapsed)")
+                    let notes = context.registry.entries(of: Note.self).map(\.id)
+                    seen.set("\(context.module) \(notes) \(context.sceneActivity) \(context.stopwatch.elapsed)")
                     context.log.info("hello")
                 }
             ],
             log: testLog(sink)
         )
         await model.start()
-        #expect(seen.current == "reader [\"home\"] background 0.0 seconds")
+        #expect(seen.current == "reader [\"writer\", \"reader\"] background 0.0 seconds")
         #expect(sink.entries.contains { $0.category == "test" && $0.message == "hello" })
     }
 }

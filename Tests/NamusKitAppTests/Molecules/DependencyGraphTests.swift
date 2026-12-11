@@ -9,7 +9,7 @@ struct DependencyGraphTests {
 
     func module(
         _ id: ModuleID,
-        needs dependencies: [Dependency] = [],
+        needs dependencies: [ModuleDependency] = [],
         provides capabilities: [AnyCapability] = []
     ) -> TestModule {
         TestModule(id: id, dependencies: dependencies, capabilities: capabilities, journal: journal)
@@ -54,7 +54,7 @@ struct DependencyGraphTests {
 
     @Test("A missing optional dependency is left out; a present one still orders the start-up")
     func optional() throws {
-        let optional = [Dependency.module("ghost").optional, .capability(Capability<Int>.number).optional]
+        let optional = [ModuleDependency.module("ghost").optional, .capability(Capability<Int>.number).optional]
         #expect(try order([module("a", needs: optional)])
             == ["a"])
         #expect(try order([module("a", needs: [.module("b").optional]), module("b")]) == ["b", "a"])
@@ -72,20 +72,6 @@ struct DependencyGraphTests {
         ])
         #expect(graph.order == ["b", "a"])
         #expect(graph.requirements["a"]?.first?.providers == ["b"])
-    }
-
-    @Test("Dependents are found through other modules, in start-up order")
-    func dependents() throws {
-        let graph = try DependencyGraph([
-            module("a"),
-            module("b", needs: [.module("a")]),
-            module("c", needs: [.capability(Capability<Int>.number)]),
-            module("d", provides: [AnyCapability(Capability<Int>.number)]),
-            module("e", needs: [.module("b")])
-        ])
-        #expect(graph.dependents(of: "a") == ["b", "e"])
-        #expect(graph.dependents(of: "d") == ["c"])
-        #expect(graph.dependents(of: "e") == [])
     }
 
     @Test("No modules is an empty order")

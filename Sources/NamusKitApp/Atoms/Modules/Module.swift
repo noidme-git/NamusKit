@@ -9,12 +9,15 @@ import NamusKitCore
 /// ```swift
 /// struct CheckoutModule: Module {
 ///     let id: ModuleID = "checkout"
-///     var dependencies: [Dependency] { [.module("catalog"), .capability(.payments)] }
+///     let navigator: Navigator
+///     let checkout: Checkout
 ///
-///     func register(into registry: inout Registry) {
-///         registry.add(RouteHandler("order", path: "orders/{number}", parameters: ["number": .integer(in: 1...)]) {
-///             route in await navigator.showOrder(route.integer("number"))
-///         })
+///     var dependencies: [ModuleDependency] { [.module("catalog"), .capability(.payments)] }
+///
+///     var routes: [RouteHandler] {
+///         [RouteHandler("order", path: "orders/{number}", parameters: ["number": .integer(in: 1...)]) { route in
+///             await navigator.showOrder(route.integer("number"))
+///         }]
 ///     }
 ///
 ///     func start(with context: any ModuleContext) async throws {
@@ -35,15 +38,18 @@ public protocol Module: Sendable {
     var id: ModuleID { get }
 
     /// What the module needs started before it starts. None by default.
-    var dependencies: [Dependency] { get }
+    var dependencies: [ModuleDependency] { get }
 
     /// The capabilities the module provides, each handed over with ``ModuleContext/provide(_:for:)`` while it
     /// starts. A module that starts without providing one of them is marked failed. None by default.
     var capabilities: [AnyCapability] { get }
 
-    /// Adds what the module contributes to the app, before anything starts: routes (``RouteHandler``), and entries
-    /// that other kits read, such as wipe steps or settings sections. Called once, in start-up order. Adds nothing by
-    /// default.
+    /// The places in the app the module's links lead to. Each opens only while the module runs, and no two routes in
+    /// the app may share a name or the links they match. Read once, when the app model is made. None by default.
+    var routes: [RouteHandler] { get }
+
+    /// Adds what the module contributes for other kits to read, before anything starts, such as wipe steps or
+    /// settings sections. Called once, in start-up order. Adds nothing by default.
     func register(into registry: inout Registry)
 
     /// Starts the module, after everything it depends on has started.
@@ -64,7 +70,12 @@ public protocol Module: Sendable {
 
 extension Module {
     /// No dependencies.
-    public var dependencies: [Dependency] {
+    public var dependencies: [ModuleDependency] {
+        []
+    }
+
+    /// No routes.
+    public var routes: [RouteHandler] {
         []
     }
 

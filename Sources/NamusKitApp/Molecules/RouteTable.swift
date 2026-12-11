@@ -17,6 +17,7 @@ import NamusKitCore
 /// A link is refused when it is longer than 2,048 bytes, has more than 16 path segments or 32 query items, has a user,
 /// password or port, an empty, `.` or `..` path segment, an encoded slash in a segment, a repeated query item, bad
 /// percent-encoding, or a control or invisible formatting character anywhere. Query items no route reads are ignored.
+/// A query is read as a URL's, not as a web form's: `+` stays a plus sign, and a space is written `%20`.
 ///
 /// The table writes to the log under "app.routes": at debug each route added and each link matched, by route name;
 /// at warning each link refused, with the reason; at error each pattern refused. Never a link's text or a parameter's
@@ -195,7 +196,7 @@ public struct RouteTable: Sendable {
         for (segment, text) in zip(entry.segments, path) {
             switch segment {
             case .literal(let literal):
-                guard text.lowercased() == literal else { return nil }
+                guard asciiLowercased(text) == literal else { return nil }
             case .parameter(let parameter):
                 if let value = entry.pattern.parameters[parameter]?.value(from: text) {
                     values[parameter] = value
@@ -218,6 +219,14 @@ public struct RouteTable: Sendable {
             values[parameter] = value
         }
         return .success(values)
+    }
+
+    /// `text` with only ASCII A to Z lowered, so a literal has one spelling but for its case: a letter outside ASCII
+    /// that lowers to an ASCII one, such as the Kelvin sign to `k`, never matches.
+    private static func asciiLowercased(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { scalar in
+            ("A"..."Z").contains(scalar) ? Unicode.Scalar(UInt8(scalar.value) + 32) : scalar
+        }))
     }
 
     /// Logs a refused link and hands its error back.
@@ -310,7 +319,7 @@ public struct RouteTable: Sendable {
                 guard !part.isEmpty, part != ".", part != "..", part.unicodeScalars.allSatisfy(isLiteralScalar) else {
                     throw invalid
                 }
-                segments.append(.literal(part.lowercased()))
+                segments.append(.literal(asciiLowercased(String(part))))
             }
         }
         for name in pattern.parameters.keys where !pathParameters.contains(name) {

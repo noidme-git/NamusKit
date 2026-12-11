@@ -31,7 +31,11 @@ extension AppModel {
             }
         }
 
-        /// Asks each module for its registrations, in `order`, and adds every route to the table.
+        /// Asks each module for its registrations, in `order`, then adds each module's routes, and the app's, to
+        /// the table, each with the module it belongs to.
+        ///
+        /// - Throws: ``AppError/invalidRoute(_:)`` for a pattern the table can't use, and
+        ///   ``AppError/duplicateRoute(_:)`` for a route with another's name or links, whoever added them.
         private mutating func collect(
             _ modules: [any Module],
             in order: [ModuleID],
@@ -40,16 +44,22 @@ extension AppModel {
             let byID = Dictionary(modules.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             for id in order {
                 byID[id]?.register(into: &registry)
-                // A route a module adds is that module's; one of the same name added later replaces it in place, as
-                // any entry in a registry does.
-                for handler in registry.entries(of: RouteHandler.self) where owners[handler.id] == nil {
-                    owners[handler.id] = id
+            }
+            for id in order {
+                for handler in byID[id]?.routes ?? [] {
+                    try add(handler, ownedBy: id)
                 }
             }
-            for handler in registry.entries(of: RouteHandler.self) + routes {
-                try table.add(handler.pattern)
-                handlers[handler.id] = handler
+            for handler in routes {
+                try add(handler, ownedBy: nil)
             }
+        }
+
+        /// Adds one route to the table, with its handler and the module it belongs to.
+        private mutating func add(_ handler: RouteHandler, ownedBy owner: ModuleID?) throws(AppError) {
+            try table.add(handler.pattern)
+            handlers[handler.pattern.name] = handler
+            owners[handler.pattern.name] = owner
         }
     }
 }

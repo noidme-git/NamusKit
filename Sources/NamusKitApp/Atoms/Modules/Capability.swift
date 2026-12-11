@@ -3,8 +3,8 @@
 ///
 /// A capability is a key. The module that provides it declares it in ``Module/capabilities`` and hands over its
 /// value while it starts, with ``ModuleContext/provide(_:for:)``; the modules that need it declare a
-/// ``Dependency/capability(_:)`` and read the value with ``ModuleContext/value(for:)``. Declare each capability once,
-/// as a static constant, so every module uses the same name and type:
+/// ``ModuleDependency/capability(_:)`` and read the value with ``ModuleContext/value(for:)``. Declare each capability
+/// once, as a static constant, so every module uses the same name and type:
 ///
 /// ```swift
 /// extension Capability where Value == any PaymentService {

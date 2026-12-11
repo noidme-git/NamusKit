@@ -27,17 +27,6 @@ struct LogCoverageTests {
         "app.lifecycle", "app.graph", "app.capabilities", "app.routes", "app.scenes", "app.root"
     ]
 
-    /// The kit's types that write nothing, and why.
-    static let silent: [String: String] = [
-        "ModuleID, SceneRole, SceneActivity, LinkSource, LinkOrigins": "values",
-        "Capability, AnyCapability, Dependency": "values a module declares",
-        "ModuleStatus, ModuleFailure, LifecyclePhase, StartupProgress, ModuleTimeouts, LinkOutcome":
-            "values the model reports",
-        "Route, RouteValue, RoutePattern, RouteParameter, RouteHandler": "values; the table and the model log matches",
-        "AppError": "an error; whoever throws or catches it logs it",
-        "TimeLimit": "a race; the model logs each outcome"
-    ]
-
     func expectEntry(
         _ level: LogLevel,
         _ category: String,
@@ -64,7 +53,7 @@ struct LogCoverageTests {
 
     func module(
         _ id: ModuleID,
-        needs: [Dependency] = [],
+        needs: [ModuleDependency] = [],
         provides: [AnyCapability] = [],
         routes: [RouteHandler] = [],
         body: @escaping @Sendable (any ModuleContext) async throws -> Void = { _ in },
@@ -165,23 +154,30 @@ struct LogCoverageTests {
     @Test("Scene changes write each scene at debug, the app's activity at info, and slow modules at warning")
     func scenes() async {
         let model = AppModel(
-            modules: [module("slow", sceneBody: { _ in await Gate().waitIgnoringCancellation() }), module("quick")],
+            modules: [
+                module("slow", sceneBody: { activity in
+                    if activity == .active { await Gate().waitIgnoringCancellation() }
+                }),
+                module("quick")
+            ],
             timeouts: ModuleTimeouts(sceneChange: .seconds(2)),
             clock: clock,
             log: log
         )
         await model.start()
-        let change = Task { await model.setActivity(.active, ofScene: scene, role: SceneRole("compose")) }
+        model.setActivity(.active, ofScene: scene, role: SceneRole("compose"))
         await clock.waitForSleepers(count: 1)
         clock.advance(by: .seconds(2))
-        await change.value
-        await model.removeScene(scene)
+        await model.activityDeliveries()
+        model.removeScene(scene)
+        await model.activityDeliveries()
         expectEntry(.debug, "app.scenes", "a compose scene is active")
         expectEntry(.info, "app.scenes", "the app is active")
         expectEntry(.warning, "app.scenes", "slow took longer than 2.0 seconds over active")
-        expectEntry(.debug, "app.scenes", "told quick the app is active")
         expectEntry(.debug, "app.scenes", "a scene closed, 0 open")
         expectEntry(.info, "app.scenes", "the app is background")
+        expectEntry(.debug, "app.scenes", "told slow the app is background")
+        expectEntry(.debug, "app.scenes", "told quick the app is background")
         expectNothingPersonal()
     }
 
@@ -204,8 +200,7 @@ struct LogCoverageTests {
         await model.start()
         _ = await model.open(try #require(URL(string: "shop://search?q=zebra")))
         _ = await model.open(try #require(URL(string: "shop://zebra/zebra?zebra=zebra")))
-        _ = await model.open(Route(name: "zebra"))
-        _ = await model.open(Route(name: "home"))
+        _ = await model.open(path: "", from: .app)
         expectEntry(.debug, "app.routes", "added the route product")
         expectEntry(.debug, "app.routes", "matched the route product from url")
         expectEntry(.info, "app.routes", "the route product of catalog waits for start-up")
@@ -214,7 +209,6 @@ struct LogCoverageTests {
         expectEntry(.info, "app.routes", "opened the route product of catalog from notification")
         expectEntry(.warning, "app.routes", "refused the route search: broken isn't running")
         expectEntry(.warning, "app.routes", "refused a link from url: AppError.unknownRoute")
-        expectEntry(.warning, "app.routes", "refused a route from app: no route has its name")
         expectEntry(.info, "app.routes", "opened the route home of app from app")
         expectNothingPersonal()
     }
@@ -232,10 +226,10 @@ struct LogCoverageTests {
         )
         let startup = Task { await model.start() }
         try await began.wait()
-        _ = await model.open(Route(name: "home"))
+        _ = await model.open(path: "", from: .app)
         await model.stop()
         await startup.value
-        _ = await model.open(Route(name: "home"))
+        _ = await model.open(path: "", from: .app)
         expectEntry(.notice, "app.routes", "dropped the route waiting for start-up: the app stopped")
         expectEntry(.warning, "app.routes", "refused the route home of slow: the app isn't running")
         expectNothingPersonal()
@@ -255,11 +249,5 @@ struct LogCoverageTests {
         expectEntry(.warning, "app.capabilities", "a read number without declaring it")
         expectEntry(.warning, "app.capabilities", "a provided number without declaring it")
         expectNothingPersonal()
-    }
-
-    @Test("The kit's silent types are listed, with why they write nothing")
-    func silentTypes() {
-        #expect(Self.silent.count == 6)
-        #expect(Self.silent.values.allSatisfy { !$0.isEmpty })
     }
 }

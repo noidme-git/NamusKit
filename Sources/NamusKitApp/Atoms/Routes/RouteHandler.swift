@@ -1,17 +1,17 @@
-/// A route and what opens it: the entry a module adds to the registry, or the app passes to its ``AppModel``, for each
-/// place a link can lead.
+/// A route and what opens it: what a module lists in ``Module/routes``, or the app passes to its ``AppModel``, for
+/// each place a link can lead.
 ///
 /// ```swift
-/// func register(into registry: inout Registry) {
-///     registry.add(RouteHandler("order", path: "orders/{number}", parameters: ["number": .integer(in: 1...)]) {
-///         route in await navigator.showOrder(route.integer("number"))
-///     })
+/// var routes: [RouteHandler] {
+///     [RouteHandler("order", path: "orders/{number}", parameters: ["number": .integer(in: 1...)]) { route in
+///         await navigator.showOrder(route.integer("number"))
+///     }]
 /// }
 /// ```
 ///
-/// A route added by a module opens only while that module runs: a link to it while the module is failed or stopped
-/// is refused.
-public struct RouteHandler: Identifiable, Sendable {
+/// A module's route opens only while that module runs: a link to it while the module is failed or stopped is
+/// refused. A route the app passes opens whenever the app runs.
+public struct RouteHandler: Sendable {
     /// The links the route matches.
     public let pattern: RoutePattern
     /// Opens a matched route, on the main actor.
@@ -32,10 +32,5 @@ public struct RouteHandler: Identifiable, Sendable {
         open: @escaping @MainActor @Sendable (Route) async -> Void
     ) {
         self.init(RoutePattern(name, path: path, parameters: parameters, scene: scene), open: open)
-    }
-
-    /// The route's name, which identifies it in the registry.
-    public var id: String {
-        pattern.name
     }
 }
