@@ -39,7 +39,7 @@ struct TextMarkRoomTests {
     )
     func keepsMarksInsideAtEverySize(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let label = Text(verbatim: sample.title).textRole(.label)
-        let width = ScriptRenderingMoleculeTests.narrowWidth
+        let width = ScriptRenderingTests.narrowWidth
         let bare = try ScriptDrawing.draw(label, textSize: textSize, width: width)
         #expect(bare.overflows, "the script's marks reach past a text's lines")
         let roomy = try ScriptDrawing.draw(label.textMarkRoom(), textSize: textSize, width: width)

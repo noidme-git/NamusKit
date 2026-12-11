@@ -14,11 +14,17 @@ from pathlib import Path
 
 
 def units(localization: dict) -> dict[str, dict]:
-    """A language's forms of one word, by plural category, or "" for one string."""
+    """A language's forms of one word, by plural category, or "" for one string. A string with one of its numbers
+    varied by that number's plural, through a substitution, adds each of that number's forms, named by the
+    substitution and the category, such as "count one"."""
     plural = localization.get("variations", {}).get("plural")
     if plural is not None:
         return {category: form.get("stringUnit", {}) for category, form in plural.items()}
-    return {"": localization.get("stringUnit", {})}
+    found = {"": localization.get("stringUnit", {})}
+    for name, substitution in localization.get("substitutions", {}).items():
+        for category, form in substitution.get("variations", {}).get("plural", {}).items():
+            found[f"{name} {category}"] = form.get("stringUnit", {})
+    return found
 
 
 def problems(catalog: Path) -> list[str]:

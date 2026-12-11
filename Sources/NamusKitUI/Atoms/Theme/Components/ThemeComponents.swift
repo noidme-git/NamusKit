@@ -135,6 +135,22 @@ extension Theme {
         public var avatarEditable: AvatarEditableTokens
         /// How the ring around an avatar looks: `ring(_:)` on ``Avatar``.
         public var avatarRing: AvatarRingTokens
+        /// How avatar stacks look: ``AvatarStack``.
+        public var avatarStack: AvatarStackTokens
+        /// How coupon fields look: ``CouponField``.
+        public var couponField: CouponFieldTokens
+        /// How poll option rows look: ``PollOptionRow``.
+        public var pollOptionRow: PollOptionRowTokens
+        /// How receipt rows look: ``ReceiptRow``.
+        public var receiptRow: ReceiptRowTokens
+        /// How hold-to-confirm buttons look: ``HoldToConfirmButton``.
+        public var holdToConfirmButton: HoldToConfirmButtonTokens
+        /// How number pads look: ``NumberPad``.
+        public var numberPad: NumberPadTokens
+        /// How suggestion chips look: ``SuggestionChips``.
+        public var suggestionChips: SuggestionChipsTokens
+        /// How quota meters look: ``QuotaMeter``.
+        public var quotaMeter: QuotaMeterTokens
 
         /// Creates the overrides of each component; none by default, which keeps the theme's own look.
         ///
@@ -191,6 +207,14 @@ extension Theme {
         ///   - avatarPresence: How an avatar's presence dot looks.
         ///   - avatarEditable: How an avatar's edit button looks.
         ///   - avatarRing: How the ring around an avatar looks.
+        ///   - avatarStack: How avatar stacks look.
+        ///   - couponField: How coupon fields look.
+        ///   - pollOptionRow: How poll option rows look.
+        ///   - receiptRow: How receipt rows look.
+        ///   - holdToConfirmButton: How hold-to-confirm buttons look.
+        ///   - numberPad: How number pads look.
+        ///   - suggestionChips: How suggestion chips look.
+        ///   - quotaMeter: How quota meters look.
         public init(
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
@@ -243,7 +267,15 @@ extension Theme {
             addressCard: AddressCardTokens = AddressCardTokens(),
             avatarPresence: AvatarPresenceTokens = AvatarPresenceTokens(),
             avatarEditable: AvatarEditableTokens = AvatarEditableTokens(),
-            avatarRing: AvatarRingTokens = AvatarRingTokens()
+            avatarRing: AvatarRingTokens = AvatarRingTokens(),
+            avatarStack: AvatarStackTokens = AvatarStackTokens(),
+            couponField: CouponFieldTokens = CouponFieldTokens(),
+            pollOptionRow: PollOptionRowTokens = PollOptionRowTokens(),
+            receiptRow: ReceiptRowTokens = ReceiptRowTokens(),
+            holdToConfirmButton: HoldToConfirmButtonTokens = HoldToConfirmButtonTokens(),
+            numberPad: NumberPadTokens = NumberPadTokens(),
+            suggestionChips: SuggestionChipsTokens = SuggestionChipsTokens(),
+            quotaMeter: QuotaMeterTokens = QuotaMeterTokens()
         ) {
             self.chip = chip
             self.iconButton = iconButton
@@ -297,6 +329,14 @@ extension Theme {
             self.avatarPresence = avatarPresence
             self.avatarEditable = avatarEditable
             self.avatarRing = avatarRing
+            self.avatarStack = avatarStack
+            self.couponField = couponField
+            self.pollOptionRow = pollOptionRow
+            self.receiptRow = receiptRow
+            self.holdToConfirmButton = holdToConfirmButton
+            self.numberPad = numberPad
+            self.suggestionChips = suggestionChips
+            self.quotaMeter = quotaMeter
         }
 
         /// These components with each value `overrides` sets in place of this one: the layer drawn nearer wins.
@@ -353,7 +393,15 @@ extension Theme {
                 addressCard: addressCard.overridden(by: overrides.addressCard),
                 avatarPresence: avatarPresence.overridden(by: overrides.avatarPresence),
                 avatarEditable: avatarEditable.overridden(by: overrides.avatarEditable),
-                avatarRing: avatarRing.overridden(by: overrides.avatarRing)
+                avatarRing: avatarRing.overridden(by: overrides.avatarRing),
+                avatarStack: avatarStack.overridden(by: overrides.avatarStack),
+                couponField: couponField.overridden(by: overrides.couponField),
+                pollOptionRow: pollOptionRow.overridden(by: overrides.pollOptionRow),
+                receiptRow: receiptRow.overridden(by: overrides.receiptRow),
+                holdToConfirmButton: holdToConfirmButton.overridden(by: overrides.holdToConfirmButton),
+                numberPad: numberPad.overridden(by: overrides.numberPad),
+                suggestionChips: suggestionChips.overridden(by: overrides.suggestionChips),
+                quotaMeter: quotaMeter.overridden(by: overrides.quotaMeter)
             )
         }
 
@@ -417,7 +465,15 @@ extension Theme {
                 ("addressCard", addressCard != other.addressCard),
                 ("avatarPresence", avatarPresence != other.avatarPresence),
                 ("avatarEditable", avatarEditable != other.avatarEditable),
-                ("avatarRing", avatarRing != other.avatarRing)
+                ("avatarRing", avatarRing != other.avatarRing),
+                ("avatarStack", avatarStack != other.avatarStack),
+                ("couponField", couponField != other.couponField),
+                ("pollOptionRow", pollOptionRow != other.pollOptionRow),
+                ("receiptRow", receiptRow != other.receiptRow),
+                ("holdToConfirmButton", holdToConfirmButton != other.holdToConfirmButton),
+                ("numberPad", numberPad != other.numberPad),
+                ("suggestionChips", suggestionChips != other.suggestionChips),
+                ("quotaMeter", quotaMeter != other.quotaMeter)
             ]
             .filter { $0.1 }
             .map { $0.0 }

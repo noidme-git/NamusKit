@@ -15,6 +15,8 @@ extension LogCoverageTests {
             .silent(.avatarRing)
         case .addressCard, .addressCardSelectable, .addressCardUnavailable:
             .writes(.addressCard)
+        case .avatarStack, .avatarStackOverflow:
+            .silent(.avatarStack)
         }
     }
 
@@ -43,6 +45,8 @@ extension LogCoverageTests.SilentComponent {
             "presence(_:) only draws whether the person is online, which the app gives; the app writes what changes it."
         case .avatarRing:
             "ring(_:) only draws the updates seen or the share it's given; the view that opens them writes it."
+        case .avatarStack:
+            "AvatarStack only draws the faces and count it's given; nothing in it can be tapped or changes by itself."
         default:
             ""
         }

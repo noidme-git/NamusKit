@@ -39,7 +39,7 @@ import SwiftUI
 /// Don't make a chip a button by tapping it: use ``ChipToggleStyle`` for a choice, and a button for an action.
 ///
 /// - Made of: the theme's chip surface and an ``Icon`` before the title; the accessory is the caller's.
-/// - Used by: ``ChipToggleStyle``, ``TagList``, and an app's tags, filters and reactions.
+/// - Used by: ``ChipToggleStyle``, ``TagList``, ``SuggestionChips``, and an app's tags, filters and reactions.
 public struct Chip<Accessory: View>: View {
     private let title: Text
     private let systemImage: String?
@@ -189,6 +189,25 @@ extension Chip where Accessory == EmptyView {
     /// Creates a chip titled by a `Text` you have formatted or styled.
     public init(_ title: Text, systemImage: String? = nil, isSelected: Bool = false, tone: Tone? = nil) {
         self.init(title, systemImage: systemImage, isSelected: isSelected, tone: tone) { EmptyView() }
+    }
+}
+
+/// A chip drawn as the label of a button that acts, such as a suggestion people tap to send: the chip's chrome, as
+/// something people act on, so it takes the theme's edge for controls where the theme draws one. The button around it
+/// reads it, writes its taps and draws the focus ring; the chip only draws. Internal: a molecule that offers actions as
+/// chips draws them with it, and an app uses a button or ``ChipToggleStyle``.
+struct ChipButtonLabel: View {
+    /// The chip's words.
+    let title: Text
+    /// An SF Symbol before the words; none for most.
+    var systemImage: String?
+
+    var body: some View {
+        ChipChrome(isSelected: false, tone: nil, isInteractive: true, systemImage: systemImage) {
+            title
+        } accessory: {
+            EmptyView()
+        }
     }
 }
 

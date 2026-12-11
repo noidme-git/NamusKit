@@ -1,24 +1,27 @@
 import Foundation
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the
-/// views that share a word share its one entry in the kit's catalogue, its one comment to translators and its one
-/// set of translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
+/// "Dismiss", "Send", "Try Again"), shared states ("Unavailable") and shared counts ("3 new", "3 left"). Each is
+/// declared here once, so the views that share a word share its one entry in the kit's catalogue, its one comment to
+/// translators and its one set of translations, and extracting the strings never merges two comments into one or
+/// rewrites the catalogue's.
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.
 ///
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
-    /// "Cancel": the action that stops something without doing it, such as a recording thrown away or a link left
-    /// unopened.
+    /// "Cancel": the action that leaves things as they were, such as the button in a question asked before an action
+    /// that's hard to undo or before a link opens, or the action that throws away a recording.
     static var cancel: LocalizedStringResource {
         LocalizedStringResource(
             "Cancel",
             bundle: #bundle,
             comment: """
-                VoiceOver's action on the Send button that throws away the voice message being recorded. Also the \
-                button that closes a question asked before a link opens, leaving the link unopened.
+                The name of a button or an action that leaves things as they were: the button in a question asked \
+                before an action that's hard to undo, such as sending an SOS, or before a link opens, which closes \
+                the question; and VoiceOver's action on the Send button that throws away the voice message being \
+                recorded.
                 """
         )
     }
@@ -104,6 +107,20 @@ enum KitWords {
                 VoiceOver's value for a ring of a person's updates or stories, or for the button that scrolls a \
                 conversation back to its newest messages: how many of them are new, such as 3 new. The one form is \
                 for a single item.
+                """
+        )
+    }
+
+    /// "3 left": how many of something limited are left, in the form the language gives that number; below zero reads
+    /// as none.
+    static func left(_ count: Int) -> LocalizedStringResource {
+        LocalizedStringResource(
+            "\(max(count, 0)) left",
+            bundle: #bundle,
+            comment: """
+                How many of something limited are left, such as 3 left: VoiceOver's value for a button under a card \
+                people swipe through, such as Highlight, that people can use a limited number of times; and the words \
+                beside an allowance, such as likes or contacts a person may view. The one form is for a single one.
                 """
         )
     }

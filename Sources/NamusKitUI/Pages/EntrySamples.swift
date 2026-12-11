@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The samples of the molecules people type or copy into: the search field, the suggestion rows under it, the code
-/// field and the copyable text.
+/// field, the copyable text, the coupon field and the passcode pad.
 enum EntrySample: String, CaseIterable {
     case searchField
     case searchFieldWithText
@@ -15,6 +15,11 @@ enum EntrySample: String, CaseIterable {
     case codeFieldAlphanumeric
     case copyableText
     case copyableTextLabelled
+    case couponField
+    case couponFieldApplied
+    case couponFieldRejected
+    case numberPad
+    case numberPadLocked
 }
 
 /// One of the entry molecules' samples, drawn with the theme above it.
@@ -31,6 +36,8 @@ struct EntrySampleView: View {
     private static let reference = "ORD-4821-9930"
     private static var referenceLabel: Text { Text(verbatim: "Order ID") }
     private static let width: CGFloat = 280
+    /// The note under an applied coupon.
+    static var couponMessage: Text { Text(verbatim: "₹100 off") }
 
     var body: some View {
         switch sample {
@@ -64,6 +71,29 @@ struct EntrySampleView: View {
             CopyableText(Self.coupon)
         case .copyableTextLabelled:
             CopyableText(Self.reference, label: Self.referenceLabel)
+        case .couponField:
+            CouponField(code: .constant(""), status: .unapplied) { _ in } remove: {}
+                .frame(width: Self.width)
+        case .couponFieldApplied:
+            CouponField(code: .constant(Self.coupon), status: .applied(message: Self.couponMessage)) { _ in } remove: {}
+                .frame(width: Self.width)
+        case .couponFieldRejected:
+            CouponField(code: .constant("OLD50"), status: .rejected(.expired)) { _ in } remove: {}
+                .frame(width: Self.width)
+        case .numberPad:
+            NumberPad(code: .constant("48"), length: 6) {}
+        case .numberPadLocked:
+            LockedPadSample()
         }
+    }
+}
+
+/// A passcode pad locked for five minutes from when it first appears, so it counts down rather than starting again at
+/// each update.
+private struct LockedPadSample: View {
+    @State private var start = Date.now
+
+    var body: some View {
+        NumberPad(code: .constant(""), length: 6, lockedUntil: start.addingTimeInterval(5 * 60))
     }
 }

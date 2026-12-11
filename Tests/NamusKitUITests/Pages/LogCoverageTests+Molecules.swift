@@ -163,6 +163,12 @@ extension LogCoverageTests {
             .writes(.filterToken)
         case .sortMenu:
             .writes(.sortMenu)
+        case .pollOptionRow, .pollOptionRowResults:
+            .writes(.pollOptionRow)
+        case .suggestionChips:
+            .writes(.suggestionChips)
+        case .holdToConfirmButton:
+            .writes(.holdToConfirmButton)
         }
     }
 
@@ -180,6 +186,10 @@ extension LogCoverageTests {
             .writes(.emptyState)
         case .actionBar, .actionBarLoading, .actionBarPrimaryDisabled:
             .writes(.actionBar)
+        case .quotaMeter, .quotaMeterExhausted, .quotaMeterUnlimited:
+            .writes(.quotaMeter)
+        case .receiptRow, .receiptRowMember:
+            .silent(.receiptRow)
         }
     }
 }

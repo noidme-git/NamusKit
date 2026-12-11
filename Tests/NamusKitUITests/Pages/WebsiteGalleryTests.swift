@@ -49,6 +49,12 @@ struct WebsiteGalleryTests {
             "people.avatarRingSegments", "people.avatarRingProgress", "people.avatarDecorated",
             "people.addressCard",
             "people.addressCardSelectable", "people.addressCardUnavailable",
+            "people.avatarStack", "people.avatarStackOverflow",
+            "entry.couponField", "entry.couponFieldApplied", "entry.couponFieldRejected", "entry.numberPad",
+            "entry.numberPadLocked",
+            "input.pollOptionRow", "input.pollOptionRowResults", "input.suggestionChips", "input.holdToConfirmButton",
+            "display.quotaMeter", "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
+            "display.receiptRowMember",
             "chat.timestampLine", "chat.timestampLineFlagged", "chat.timestampLineOnMedia",
             "chat.timestampLineRightToLeft", "chat.inlineNotice", "chat.inlineNoticeBand", "chat.inlineNoticeDay",
             "chat.inlineNoticeAction", "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.reactionStrip",
@@ -63,6 +69,8 @@ struct WebsiteGalleryTests {
             "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
             "call.callRowRepeated"
         ])
+        // A score is a ring gauge, an atom's style, and no molecule of its own.
+        #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .atoms)
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })
     }

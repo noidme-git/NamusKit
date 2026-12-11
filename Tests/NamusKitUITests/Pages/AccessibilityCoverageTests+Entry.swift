@@ -3,7 +3,7 @@ import SwiftUI
 
 extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the entry molecules' samples.
-    static func entryReading(of sample: EntrySample) -> Reading {
+    static func entryReading(of sample: EntrySample) -> Reading { // swiftlint:disable:this cyclomatic_complexity
         switch sample {
         case .searchField, .searchFieldWithText, .searchFieldSubmitting:
             .element(SearchFieldLook.fieldAccessibility)
@@ -25,6 +25,14 @@ extension AccessibilityCoverageTests {
             .element(CopyableTextLook.accessibility(text: "SAVE10", label: nil))
         case .copyableTextLabelled:
             .element(CopyableTextLook.accessibility(text: "ORD-4821-9930", label: Text(verbatim: "Order ID")))
+        case .couponField, .couponFieldRejected:
+            .element(CouponFieldLook.fieldAccessibility(label: nil))
+        case .couponFieldApplied:
+            .element(CouponFieldLook.appliedAccessibility(code: "SAVE10", label: nil))
+        case .numberPad:
+            .element(NumberPadLook.dotsAccessibility(count: 2, length: 6))
+        case .numberPadLocked:
+            .element(NumberPadLook.lockoutAccessibility)
         }
     }
 
