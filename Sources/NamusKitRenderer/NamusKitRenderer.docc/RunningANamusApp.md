@@ -26,7 +26,7 @@ let renderer = AppHostModule(configuration: RendererConfiguration(
     keptState: preferences
 ))
 let model = AppModel(modules: [messagesModule, renderer])
-renderer.app.inAppLinks = model
+renderer.app.inAppLinks = RouteLinkOpener(model)
 ```
 
 Then draw it with `AppHost(renderer.app)`. While the project loads the host shows progress; when it can't be loaded it
@@ -89,8 +89,8 @@ The first check that fails refuses it, with a ``Refusal``. An action's `catch` r
 none, the screen says the action isn't available or didn't work. A node's event runs one list at a time, so a second
 tap while the first list still runs is dropped.
 
-`link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (NamusKitApp's `AppModel` is
-one), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the host the link
+`link.open` opens a link of the manifest: in the app through your ``InAppLinkOpener`` (``RouteLinkOpener`` goes
+through NamusKitApp's `AppModel`), or, once the person confirms, outside it through SwiftUI's `openURL`. The question names the host the link
 really reaches, as NamusKitUI's `LinkDestination` reads it: in its ASCII form, so an internationalised look-alike can't
 pass for a trusted name, and an IPv4 address written in shorthand as its dotted quad.
 

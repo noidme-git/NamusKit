@@ -555,7 +555,7 @@ final class LinkRecorder: InAppLinkOpener {
     var outside: [URL] = []
     var opensInside = true
 
-    func openInApp(_ url: URL) async -> Bool {
+    func open(_ url: URL) async -> Bool {
         inside.append(url)
         return opensInside
     }

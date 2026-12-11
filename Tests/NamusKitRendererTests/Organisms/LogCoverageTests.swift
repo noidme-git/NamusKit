@@ -26,6 +26,10 @@ import Testing
 ///   `onChange` call the context's and runtime's reports, covered here.
 /// - `RendererLimits`, `CapabilityPolicy` and `RendererConfiguration` are settings; what they decide is logged by the
 ///   runner, the store and the navigation that apply them.
+/// - `ForEachContent` is a value and `RunningList` a flag: the view reports the rows dropped, and the runner each list
+///   that turns leaving and each thing a leaving list may not do.
+/// - `RouteLinkOpener` hands links to NamusKitApp's `AppModel`, which writes each one it opens or refuses under
+///   "app.routes"; the runner writes each in-app link that didn't open.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {

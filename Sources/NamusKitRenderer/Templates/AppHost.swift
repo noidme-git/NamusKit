@@ -12,7 +12,7 @@ import SwiftUI
 ///     adapters: adapters,
 ///     capabilities: CapabilityPolicy(allowing: ["message.send"]),
 ///     data: messages,
-///     inAppLinks: appModel,
+///     inAppLinks: RouteLinkOpener(appModel),
 ///     keptState: settingsStore
 /// ))
 /// ```

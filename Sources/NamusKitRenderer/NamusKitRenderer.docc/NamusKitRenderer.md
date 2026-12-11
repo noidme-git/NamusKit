@@ -50,3 +50,4 @@ action started it.
 - ``RendererLimits``
 - ``RendererError``
 - ``InAppLinkOpener``
+- ``RouteLinkOpener``
