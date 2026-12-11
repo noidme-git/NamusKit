@@ -17,11 +17,11 @@ import SwiftUI
 /// `expandsDetails` is `false`, which shows every detail; the steps shown can be the app's, through `expanded`. The
 /// words take the width the line leaves them and wrap at every text size.
 ///
-/// VoiceOver reads each step as one element, in order: its title, its date and, when shown, its detail, then its
-/// status, "Done", "Current", "Failed" or "Not started"; a step that shows its detail is a button that says it "Shows
-/// the details" or "Hides the details". When the latest step changes while the timeline shows, VoiceOver says "Status
-/// updated". Hardware keyboards and Full Keyboard Access reach the buttons, which show the theme's focus ring and take
-/// taps over at least ``HitArea/minimumSize``.
+/// VoiceOver reads the timeline as a group named "History", and each step in it as one element, in order: its title,
+/// its date and, when shown, its detail, then its status, "Done", "Current", "Failed" or "Not started"; a step that
+/// shows its detail is a button that says it "Shows the details" or "Hides the details". When the latest step changes
+/// while the timeline shows, VoiceOver says "Status updated". Hardware keyboards and Full Keyboard Access reach the
+/// buttons, which show the theme's focus ring and take taps over at least ``HitArea/minimumSize``.
 ///
 /// It writes to the log under "ui.status-timeline": at debug, the latest step as it changes, with its status; at info,
 /// each detail people show or hide. It writes step numbers and statuses, never titles, dates or details.
@@ -185,8 +185,18 @@ enum StatusTimelineLook {
         steps.indices.last { steps[$0].status != .upcoming }.map { Latest(index: $0, status: steps[$0].status) }
     }
 
-    /// What VoiceOver hears of the timeline: a group whose steps keep their own elements, in order.
-    static let accessibility = ViewAccessibility(element: .container)
+    /// What VoiceOver hears of the timeline: a group named "History", whose steps keep their own elements, in order.
+    static var accessibility: ViewAccessibility {
+        ViewAccessibility(
+            element: .container,
+            label: .words(.kit(LocalizedStringResource(
+                "status-timeline.name",
+                defaultValue: "History",
+                bundle: #bundle,
+                comment: "VoiceOver's name for the steps an order or a request went through, such as Placed, Shipped."
+            )))
+        )
+    }
 
     /// What VoiceOver hears of `step`: one element of its title, date and any detail shown, then its status; a step
     /// that shows or hides its detail is the button's own element, with a hint that says which it does.
@@ -198,30 +208,35 @@ enum StatusTimelineLook {
         )
     }
 
-    /// "Done", "Current", "Failed" or "Not started": a step's status, in words.
+    /// "Done", "Current", "Failed" or "Not started": a step's status, in words, keyed by its use, so a "Done" button
+    /// or a "Current" location elsewhere never shares its translations.
     static func statusWords(_ status: ProgressStep.Status) -> LocalizedStringResource {
         switch status {
         case .upcoming:
             LocalizedStringResource(
-                "Not started",
+                "step-status.upcoming",
+                defaultValue: "Not started",
                 bundle: #bundle,
                 comment: "VoiceOver's value for a step of an order's or a request's history that hasn't happened yet."
             )
         case .current:
             LocalizedStringResource(
-                "Current",
+                "step-status.current",
+                defaultValue: "Current",
                 bundle: #bundle,
                 comment: "VoiceOver's value for the step an order or a request is at now, in its history."
             )
         case .complete:
             LocalizedStringResource(
-                "Done",
+                "step-status.done",
+                defaultValue: "Done",
                 bundle: #bundle,
                 comment: "VoiceOver's value for a step of an order's or a request's history that has happened."
             )
         case .failed:
             LocalizedStringResource(
-                "Failed",
+                "step-status.failed",
+                defaultValue: "Failed",
                 bundle: #bundle,
                 comment: "VoiceOver's value for a step of an order's or a request's history that went wrong."
             )

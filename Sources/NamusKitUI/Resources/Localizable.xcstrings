@@ -147,7 +147,7 @@
       }
     },
     "%lld in common" : {
-      "comment" : "VoiceOver's name for a list of tags, such as a profile's interests, saying how many the person reading shares, such as 2 in common. The one form is for a single tag.",
+      "comment" : "VoiceOver's value for a list of tags, such as a profile's interests, saying how many the person reading shares, such as 2 in common. The one form is for a single tag.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -657,35 +657,6 @@
         }
       }
     },
-    "Current" : {
-      "comment" : "VoiceOver's value for the step an order or a request is at now, in its history.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "वर्तमान"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "தற்போதையது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ప్రస్తుతం"
-          }
-        }
-      }
-    },
     "Dismiss" : {
       "comment" : "Another name Voice Control answers to for the X button that closes a banner.",
       "localizations" : {
@@ -711,35 +682,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "తీసివేయి"
-          }
-        }
-      }
-    },
-    "Done" : {
-      "comment" : "VoiceOver's value for a step of an order's or a request's history that has happened.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पूरा हुआ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "முடிந்தது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పూర్తయింది"
           }
         }
       }
@@ -773,35 +715,6 @@
         }
       }
     },
-    "Ended" : {
-      "comment" : "What VoiceOver says once, when a countdown to a deal or an auction runs out.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ended"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "समाप्त हो गया"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "முடிந்தது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ముగిసింది"
-          }
-        }
-      }
-    },
     "Ending soon" : {
       "comment" : "What VoiceOver says once, when a countdown to a deal or an auction has little time left.",
       "localizations" : {
@@ -827,35 +740,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "త్వరలో ముగుస్తుంది"
-          }
-        }
-      }
-    },
-    "Failed" : {
-      "comment" : "VoiceOver's value for a step of an order's or a request's history that went wrong.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Failed"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "विफल"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "தோல்வியடைந்தது"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "విఫలమైంది"
           }
         }
       }
@@ -890,7 +774,7 @@
       }
     },
     "Hidden" : {
-      "comment" : "VoiceOver's reading of an image hidden until the person may see it, after its label; also what a fact row, such as a profile's income, says while its value is hidden.",
+      "comment" : "What VoiceOver reads for anything hidden until the person may see it: after an image's label, or as the value of a detail such as a profile's income.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1401,35 +1285,6 @@
         }
       }
     },
-    "Not started" : {
-      "comment" : "VoiceOver's value for a step of an order's or a request's history that hasn't happened yet.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not started"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "शुरू नहीं हुआ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "தொடங்கவில்லை"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "ప్రారంభం కాలేదు"
-          }
-        }
-      }
-    },
     "Only %lld left" : {
       "comment" : "A product's stock when the shop has only a few left, such as Only 3 left. The one form is for a single item.",
       "localizations" : {
@@ -1561,35 +1416,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "స్టాక్‌లో లేదు"
-          }
-        }
-      }
-    },
-    "Page" : {
-      "comment" : "VoiceOver's name for the dots that show which page of several shows; its value is 2 of 6.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Page"
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "पृष्ठ"
-          }
-        },
-        "ta" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "பக்கம்"
-          }
-        },
-        "te" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "పేజీ"
           }
         }
       }
@@ -2087,6 +1913,35 @@
         }
       }
     },
+    "countdown.ended" : {
+      "comment" : "What VoiceOver says once, when a countdown to a deal or an auction runs out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ended"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "समाप्त हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ముగిసింది"
+          }
+        }
+      }
+    },
     "delivery-status.delivered" : {
       "comment" : "VoiceOver's reading of the mark beside a message that reached the recipient's device.",
       "localizations" : {
@@ -2344,6 +2199,238 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చివరిగా చూసినది నిన్న %@కి"
+          }
+        }
+      }
+    },
+    "page-indicator.name" : {
+      "comment" : "VoiceOver's name for the dots that show which page of several shows; its value is 2 of 6.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पृष्ठ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பக்கம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పేజీ"
+          }
+        }
+      }
+    },
+    "status-timeline.name" : {
+      "comment" : "VoiceOver's name for the steps an order or a request went through, such as Placed, Shipped.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "History"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इतिहास"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "வரலாறு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "చరిత్ర"
+          }
+        }
+      }
+    },
+    "step-progress.name" : {
+      "comment" : "VoiceOver's name for the bar that shows the steps of a task, such as a checkout's.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steps"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "चरण"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "படிகள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దశలు"
+          }
+        }
+      }
+    },
+    "step-status.current" : {
+      "comment" : "VoiceOver's value for the step an order or a request is at now, in its history.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "वर्तमान"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தற்போதையது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రస్తుతం"
+          }
+        }
+      }
+    },
+    "step-status.done" : {
+      "comment" : "VoiceOver's value for a step of an order's or a request's history that has happened.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पूरा हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పూర్తయింది"
+          }
+        }
+      }
+    },
+    "step-status.failed" : {
+      "comment" : "VoiceOver's value for a step of an order's or a request's history that went wrong.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "विफल"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தோல்வியடைந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "విఫలమైంది"
+          }
+        }
+      }
+    },
+    "step-status.upcoming" : {
+      "comment" : "VoiceOver's value for a step of an order's or a request's history that hasn't happened yet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not started"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "शुरू नहीं हुआ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொடங்கவில்லை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ప్రారంభం కాలేదు"
+          }
+        }
+      }
+    },
+    "tag-list.name" : {
+      "comment" : "VoiceOver's name for a list of tags, such as a profile's interests or a product's features.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "टैग"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "குறிச்சொற்கள்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ట్యాగ్‌లు"
           }
         }
       }

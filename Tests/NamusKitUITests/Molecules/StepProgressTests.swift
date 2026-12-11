@@ -22,6 +22,15 @@ struct StepProgressTests {
         #expect(StepProgressLook.focus(of: Self.steps([.upcoming, .upcoming, .upcoming])) == nil)
     }
 
+    /// The bar was an unnamed container, so VoiceOver never said what it had entered.
+    @Test("The bar is a group named \"Steps\"")
+    func groupName() {
+        #expect(StepProgressLook.accessibility.element == .container)
+        #expect(StepProgressLook.accessibility.englishLabel == "Steps")
+        let applied = AppliedAccessibilityReading.values(in: StepProgress(Self.steps([.current, .upcoming, .upcoming])))
+        #expect(applied.contains(StepProgressLook.accessibility))
+    }
+
     @Test(
         "Each step reads its title, then its place and status in words",
         arguments: [
