@@ -171,7 +171,7 @@ struct SendButtonLook: Equatable {
         self.phase = phase
         switch (mode, phase) {
         case (_, .locked), (_, .lockedPressing):
-            name = Self.sendName
+            name = KitWords.send
             systemImage = "paperplane.fill"
             self.tone = tone
         case (_, .recording):
@@ -179,7 +179,7 @@ struct SendButtonLook: Equatable {
             systemImage = "waveform"
             self.tone = .danger
         case (.send, _):
-            name = Self.sendName
+            name = KitWords.send
             systemImage = "paperplane.fill"
             self.tone = tone
         case (.record, _):
@@ -214,7 +214,7 @@ struct SendButtonLook: Equatable {
         var actions: [ViewAccessibility.NamedAction] = []
         if phase.isRecording {
             actions = [
-                ViewAccessibility.NamedAction(.kit(Self.sendName), runs: SendButtonGesture.Output.recordFinished),
+                ViewAccessibility.NamedAction(.kit(KitWords.send), runs: SendButtonGesture.Output.recordFinished),
                 ViewAccessibility.NamedAction(
                     .kit(Self.cancelName),
                     runs: SendButtonGesture.Output.recordCancelled(.cancelled)
@@ -233,15 +233,6 @@ struct SendButtonLook: Equatable {
         case .recordCancelled: recordingCancelled
         default: nil
         }
-    }
-
-    /// "Send".
-    static var sendName: LocalizedStringResource {
-        LocalizedStringResource(
-            "Send",
-            bundle: #bundle,
-            comment: "The name of the button that sends a message, a recording or a file."
-        )
     }
 
     /// "Record voice message".

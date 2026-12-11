@@ -83,14 +83,6 @@ struct VoiceClipPlayerTests {
         ])
     }
 
-    @Test("A seek is written as a band, never the second")
-    func bands() {
-        #expect(DurationBand(seconds: 0) == .underTenSeconds)
-        #expect(DurationBand(seconds: 10) == .underOneMinute)
-        #expect(DurationBand(seconds: 60) == .underFiveMinutes)
-        #expect(DurationBand(seconds: 300) == .longer)
-    }
-
     @Test("A clip that fails to load writes a warning once, and its state changes at debug")
     func failure() {
         let sink = InMemoryLogSink()

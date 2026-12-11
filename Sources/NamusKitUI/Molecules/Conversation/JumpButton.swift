@@ -69,7 +69,7 @@ public struct JumpButton: View {
 enum JumpButtonLook {
     /// What VoiceOver adds to the icon button's name, "Scroll to newest": "3 new" when there's a count.
     static func accessibility(newCount: Int) -> ViewAccessibility {
-        ViewAccessibility(value: newCount > 0 ? .kit(SegmentedRingLook.newWords(newCount)) : nil)
+        ViewAccessibility(value: newCount > 0 ? .kit(KitWords.newCount(newCount)) : nil)
     }
 
     /// "Scroll to newest".

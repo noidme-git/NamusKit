@@ -47,25 +47,6 @@ extension View {
     }
 }
 
-/// A banner's title as VoiceOver can speak it: a string as it is, or a resource resolved in the banner's locale.
-enum BannerSpokenTitle {
-    /// A string shown as it is.
-    case plain(String)
-    /// A localized string resource.
-    case resource(LocalizedStringResource)
-
-    /// The words, in `locale`.
-    func resolved(in locale: Locale) -> String {
-        switch self {
-        case .plain(let words):
-            return words
-        case .resource(var resource):
-            resource.locale = locale
-            return String(localized: resource)
-        }
-    }
-}
-
 /// What a banner remembers between appearing and going, to tell a banner newly shown from one that comes back into
 /// view: whether its `isPresented` turned `false` since it last showed, and whether it has shown at all.
 struct BannerPresentation: Equatable {

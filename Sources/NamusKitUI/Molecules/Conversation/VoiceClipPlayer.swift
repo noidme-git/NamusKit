@@ -24,7 +24,7 @@ import SwiftUI
 /// ```
 ///
 /// - States: the six of ``PlaybackState``: a play button while idle, paused or ended; a pause button while playing; a
-///   turning ring while loading; a "Try again" button once it failed. Played or not: the microphone is filled in the
+///   turning ring while loading; a "Try Again" button once it failed. Played or not: the microphone is filled in the
 ///   accent until the clip is played, and an outline in the colour for marks after, so it shows by shape as well as
 ///   colour. Live, for a clip still arriving: a "Live" badge, and no seeking past what has arrived.
 /// - Interactions: play and pause; a tap or a sideways drag on the waveform moves the position there, by whole seconds;
@@ -275,7 +275,7 @@ private struct VoiceClipControl: View {
             }
         case .failed:
             IconButton(
-                title: Text(VoiceClipPlayerLook.tryAgain),
+                title: Text(KitWords.tryAgain),
                 systemImage: "arrow.clockwise",
                 style: .borderless(.danger),
                 role: nil
