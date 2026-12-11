@@ -255,34 +255,6 @@ struct ActionTests {
         await task.value
         #expect(await run.recorder.calls.map(\.name) == ["message.send"])
     }
-
-    // MARK: The example's endpoint
-
-    @Test func anEndpointCallIsRefusedInThisVersionAndItsCatchShowsTheAlert() async throws {
-        let contents = try ExampleProjects.contents("shop")
-        let run = try await TestRun.start(
-            contents: contents,
-            strings: try ExampleProjects.strings(contents),
-            allowing: ["api.send"],
-            data: ["shop.product": [.loaded(ShopContent.product())], "shop.products": [.loaded(ShopContent.rows)]]
-        )
-        let product = ScreenInstance(screen: "product", arguments: ["productID": .string("p-1")])
-        #expect(run.runtime.navigation.push(product))
-        let session = try await run.top()
-        let bar = try #require(session.definition?.bottomBar)
-        guard case .component(let button, _) = run.context(session).resolve(
-            bar,
-            at: JSONPointer(tokens: ["bottomBar"]),
-            locals: LocalScope()
-        ) else {
-            Issue.record("The add button isn't drawn")
-            return
-        }
-        await run.run("tap", on: button, in: session)
-        #expect(session.alert == "addFailed")
-        #expect(session.store.value(of: "isAdding") == .bool(false))
-        #expect(run.entries("renderer.actions").contains { $0.message == "Refused api.send: unavailable" })
-    }
 }
 
 /// The validator proves where sensitive values go, field by field; the renderer's coarser sense of sensitive,

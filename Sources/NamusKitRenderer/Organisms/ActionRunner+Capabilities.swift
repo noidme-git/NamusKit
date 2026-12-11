@@ -6,17 +6,11 @@ import NamusKitUI
 extension ActionRunner {
     // MARK: Capabilities
 
-    /// Refuses the capability `name` for `refusal`, logging it.
+    /// Refuses the capability `name` for `refusal`, logging it: `error.kind` reads `permissionDenied` when the person
+    /// declined its permission, and `refused` for any other refusal.
     func refuse(_ name: QualifiedName, _ refusal: Refusal) -> Outcome {
         log.warning("Refused \(public: name): \(public: refusal.rawValue)")
-        return .failed(.refused)
-    }
-
-    /// Refuses a capability the renderer doesn't run in this version, after the checks every capability takes, so an
-    /// undeclared or disallowed one is refused for that reason first.
-    func refuse(_ name: QualifiedName, _ refusal: Refusal, after origin: Origin) -> Outcome {
-        if let earlier = check(name, from: origin) { return refuse(name, earlier) }
-        return refuse(name, refusal)
+        return .failed(refusal == .permissionDenied ? .permissionDenied : .refused)
     }
 
     /// The first of the checks before arguments that refuses `name`; nil when it passes them.
@@ -46,13 +40,23 @@ extension ActionRunner {
         guard let values = checkedArguments(arguments, for: capability.parameters, from: origin) else {
             return refuse(name, .badArgument)
         }
+        if let permission = capability.permission, let refusal = await ask(for: permission, from: origin) {
+            return refuse(name, refusal)
+        }
         let isExclusive = capability.exclusivity == .exclusive
         if isExclusive {
             guard runningExclusive.insert(name).inserted else { return refuse(name, .busy) }
         }
         defer { if isExclusive { runningExclusive.remove(name) } }
+        guard let limits = runtime?.configuration.limits, let stopwatch = runtime?.configuration.stopwatch else {
+            return .failed(.cancelled)
+        }
+        let deadline = limits.deadline(of: name)
+        let invocation = NamusKitLanguage.Capability.Invocation(arguments: values)
         do {
-            let result = try await capability.perform(NamusKitLanguage.Capability.Invocation(arguments: values))
+            let result = try await Deadline.run(within: deadline, on: stopwatch) {
+                try await capability.perform(invocation)
+            }
             let fitted = capability.result.map { ValueCoercion.coerce(result, to: $0, in: types) } ?? .null
             guard let fitted else {
                 log.error("\(public: name) failed: its result doesn't fit its declared type")
@@ -60,12 +64,15 @@ extension ActionRunner {
             }
             log.info("\(public: name) succeeded")
             return .succeeded(fitted)
+        } catch is Deadline.Passed {
+            log.error("\(public: name) failed: it didn't end within \(deadline)")
+            return .failed(failure())
         } catch is CancellationError {
             log.info("\(public: name) was cancelled")
             return .failed(.cancelled)
         } catch {
             log.error("\(public: name) failed: \(error)")
-            return .failed(.failed)
+            return .failed(failure())
         }
     }
 
@@ -108,12 +115,8 @@ extension ActionRunner {
         let capability: QualifiedName = "link.open"
         if let refusal = check(capability, from: origin) { return refuse(capability, refusal) }
         guard let app = runtime?.app else { return .failed(.cancelled) }
-        guard let link = app.manifest.links[name] else { return refuse(capability, .badArgument) }
-        let parameters = link.parameters.map { name, kind in
-            ParameterDeclaration(name, kind == .id ? .id : .string)
-        }
-        guard let values = checkedArguments(arguments, for: parameters, from: origin),
-              let url = try? app.url(forLink: name, arguments: values),
+        guard let link = app.manifest.links[name],
+              let url = url(ofLink: name, arguments: arguments, from: origin),
               let destination = LinkDestination(url: url) else {
             return refuse(capability, .badArgument)
         }
