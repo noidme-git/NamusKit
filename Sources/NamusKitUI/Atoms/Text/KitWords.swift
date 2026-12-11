@@ -12,15 +12,16 @@ import Foundation
 /// Pure value code: it writes nothing to the log.
 enum KitWords {
     /// "Cancel": the action that leaves things as they were, such as the button in a question asked before an action
-    /// that's hard to undo, or the action that throws away a recording.
+    /// that's hard to undo or before a link opens, or the action that throws away a recording.
     static var cancel: LocalizedStringResource {
         LocalizedStringResource(
             "Cancel",
             bundle: #bundle,
             comment: """
                 The name of a button or an action that leaves things as they were: the button in a question asked \
-                before an action that's hard to undo, such as sending an SOS, which closes the question; and \
-                VoiceOver's action on the Send button that throws away the voice message being recorded.
+                before an action that's hard to undo, such as sending an SOS, or before a link opens, which closes \
+                the question; and VoiceOver's action on the Send button that throws away the voice message being \
+                recorded.
                 """
         )
     }

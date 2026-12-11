@@ -13,10 +13,27 @@ enum SpokenList {
                 bundle: #bundle,
                 comment: """
                     Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then \
-                    its share, such as 812 ratings, 67 percent; or one line of an address, then the next.
+                    its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, \
+                    then its calling code, such as India, +91.
                     """
             )
         }
         return words
+    }
+
+    /// `first` then `second`, read as one with the language's comma between them, in `locale`: for words the kit puts
+    /// together as a string, such as a format style's. The same words as ``joined(_:)``.
+    static func joined(_ first: String, _ second: String, in locale: Locale) -> String {
+        var words = LocalizedStringResource(
+            "\(first), \(second)",
+            bundle: #bundle,
+            comment: """
+                Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then \
+                its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, \
+                then its calling code, such as India, +91.
+                """
+        )
+        words.locale = locale
+        return String(localized: words)
     }
 }

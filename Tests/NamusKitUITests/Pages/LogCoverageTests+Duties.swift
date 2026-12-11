@@ -53,6 +53,7 @@ extension LogCoverageTests {
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
         case tagList
         case priceLabel, ratingIndicator
+        case featureRow
         case avatarPresence, avatarRing
         case avatarStack, receiptRow
         case timestampLine, callHeader
@@ -150,6 +151,8 @@ extension LogCoverageTests {
                 "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
             case .ratingIndicator:
                 "RatingIndicator only shows the rating it's given; the app writes the change that sets it."
+            case .featureRow:
+                "FeatureRow only shows the feature it's given; nothing in it can be tapped or changes by itself."
             case .avatarPresence, .avatarRing, .avatarStack:
                 peopleReason
             case .receiptRow:
@@ -164,6 +167,7 @@ extension LogCoverageTests {
         }
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// What `sample` writes, through which component: a switch over every sample of every group, so none can be
     /// added without saying what it writes.
     static func duty(of sample: ComponentSample) -> Duty {
@@ -178,6 +182,8 @@ extension LogCoverageTests {
         case .content(let sample): contentDuty(of: sample)
         case .input(let sample): inputDuty(of: sample)
         case .display(let sample): displayDuty(of: sample)
+        case .form(let sample): formDuty(of: sample)
+        case .common(let sample): commonDuty(of: sample)
         case .entry(let sample): entryDuty(of: sample)
         case .feedback(let sample): feedbackDuty(of: sample)
         case .people(let sample): peopleDuty(of: sample)
@@ -185,6 +191,7 @@ extension LogCoverageTests {
         case .call(let sample): callDuty(of: sample)
         }
     }
+    // swiftlint:enable cyclomatic_complexity
 
     /// What one of the base components' samples writes, as ``duty(of:)`` asks.
     static func baseDuty(of sample: BaseSample) -> Duty { // swiftlint:disable:this cyclomatic_complexity

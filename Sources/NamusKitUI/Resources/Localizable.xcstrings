@@ -59,6 +59,35 @@
         }
       }
     },
+    "%@ is available" : {
+      "comment" : "What VoiceOver says once a button that had to wait can be tapped, naming it: Resend code is available.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is available"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ अब उपलब्ध है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ இப்போது கிடைக்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ఇప్పుడు అందుబాటులో ఉంది"
+          }
+        }
+      }
+    },
     "%@ of %@" : {
       "comment" : "How many options are chosen of the most that may be, beside a group of chips: 3 of 5.",
       "localizations" : {
@@ -205,7 +234,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then its share, such as 812 ratings, 67 percent; or one line of an address, then the next.",
+      "comment" : "Two parts of what VoiceOver reads of one element, with a pause between them: a row's count, then its share, such as 812 ratings, 67 percent; one line of an address, then the next; or a country, then its calling code, such as India, +91.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -291,6 +320,35 @@
         }
       }
     },
+    "%@, required" : {
+      "comment" : "How VoiceOver reads the name of a form field that must be filled in, such as Name, required.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, required"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, ज़रूरी"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, அவசியம்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, తప్పనిసరి"
+          }
+        }
+      }
+    },
     "%@/%@" : {
       "comment" : "A unit price shown after a price: one unit's price, a slash, then the unit: ₹99/100 g.",
       "localizations" : {
@@ -345,6 +403,160 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@×"
+          }
+        }
+      }
+    },
+    "%lld characters left" : {
+      "comment" : "What VoiceOver reads for a text field's counter: how many more characters it takes, such as 38 characters left. The one form is for a single character.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld character left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld characters left"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld अक्षर बाकी है"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld अक्षर बाकी हैं"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld எழுத்து மீதமுள்ளது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld எழுத்துகள் மீதமுள்ளன"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అక్షరం మిగిలి ఉంది"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%lld అక్షరాలు మిగిలి ఉన్నాయి"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld characters over the limit" : {
+      "comment" : "What VoiceOver reads for a text field's counter once too much is typed, such as 2 characters over the limit. The one form is for a single character.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld character over the limit"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld characters over the limit"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "सीमा से %lld अक्षर ज़्यादा"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "सीमा से %lld अक्षर ज़्यादा"
+                }
+              }
+            }
+          }
+        },
+        "ta" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "வரம்பை %lld எழுத்து மீறியது"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "வரம்பை %lld எழுத்துகள் மீறின"
+                }
+              }
+            }
+          }
+        },
+        "te" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "పరిమితి కంటే %lld అక్షరం ఎక్కువ"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "పరిమితి కంటే %lld అక్షరాలు ఎక్కువ"
+                }
+              }
+            }
           }
         }
       }
@@ -1360,6 +1572,35 @@
         }
       }
     },
+    "%lld/%lld" : {
+      "comment" : "A counter under a text field: the characters typed, then the most it takes, such as 12/50.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld/%lld"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld/%2$lld"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "(%@)" : {
       "comment" : "A count in parentheses, as shown beside a rating, such as (1.2K).",
       "localizations" : {
@@ -1582,6 +1823,64 @@
         }
       }
     },
+    "Available in %@" : {
+      "comment" : "What VoiceOver reads after the name of a dimmed button, such as Resend code, that can be tapped only after a wait: Available in 28 seconds.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available in %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ में उपलब्ध"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ இல் கிடைக்கும்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ లో అందుబాటులోకి వస్తుంది"
+          }
+        }
+      }
+    },
+    "Available now" : {
+      "comment" : "What VoiceOver says once a button that had to wait, such as Resend code, can be tapped.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Available now"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अब उपलब्ध है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இப்போது கிடைக்கிறது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇప్పుడు అందుబాటులో ఉంది"
+          }
+        }
+      }
+    },
     "Boost" : {
       "comment" : "The name of a button under profile cards: shows the person's own profile to more people.",
       "localizations" : {
@@ -1612,7 +1911,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "The name of a button or an action that leaves things as they were: the button in a question asked before an action that's hard to undo, such as sending an SOS, which closes the question; and VoiceOver's action on the Send button that throws away the voice message being recorded.",
+      "comment" : "The name of a button or an action that leaves things as they were: the button in a question asked before an action that's hard to undo, such as sending an SOS, or before a link opens, which closes the question; and VoiceOver's action on the Send button that throws away the voice message being recorded.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2187,6 +2486,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "ప్లే చేయలేకపోయాము"
+          }
+        }
+      }
+    },
+    "Country code" : {
+      "comment" : "The spoken name of the button before a phone number that shows the country's calling code, such as +91.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Country code"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "देश का कोड"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "நாட்டுக் குறியீடு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "దేశ కోడ్"
           }
         }
       }
@@ -2800,6 +3128,35 @@
         }
       }
     },
+    "Hide password" : {
+      "comment" : "The spoken name of the eye button in a password field that hides the password again.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide password"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पासवर्ड छिपाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடவுச்சொல்லை மறை"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పాస్‌వర్డ్‌ను దాచు"
+          }
+        }
+      }
+    },
     "Hides the details" : {
       "comment" : "VoiceOver's hint for a step of an order's history with its details shown: it hides them.",
       "localizations" : {
@@ -3086,6 +3443,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సమాచారం"
+          }
+        }
+      }
+    },
+    "It goes to %@." : {
+      "comment" : "In a question asked before a link opens: the website it really goes to, such as example.com.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It goes to %@."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह %@ पर जाता है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இது %@ தளத்திற்குச் செல்கிறது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఇది %@ కి వెళ్తుంది."
+          }
+        }
+      }
+    },
+    "Learn more" : {
+      "comment" : "A button after a short note under a setting or a form; it opens a sheet with the full explanation.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn more"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "और जानें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "மேலும் அறிக"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "మరింత తెలుసుకోండి"
           }
         }
       }
@@ -3766,6 +4181,35 @@
         }
       }
     },
+    "Open this link?" : {
+      "comment" : "The title of a question asked before a link someone sent opens in the browser.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open this link?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह लिंक खोलें?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த இணைப்பைத் திறக்கவா?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ లింక్‌ను తెరవాలా?"
+          }
+        }
+      }
+    },
     "Original price %@" : {
       "comment" : "VoiceOver's reading of a struck-through price before a discount: Original price 999 rupees.",
       "localizations" : {
@@ -3994,6 +4438,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "పాజ్ చేయండి"
+          }
+        }
+      }
+    },
+    "Phone number" : {
+      "comment" : "The name of the field where a person types their phone number, after the country calling code.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phone number"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "फ़ोन नंबर"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "தொலைபேசி எண்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఫోన్ నంబర్"
           }
         }
       }
@@ -4752,6 +5225,35 @@
         }
       }
     },
+    "Show password" : {
+      "comment" : "The spoken name of the eye button in a password field that shows the password as it's typed.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show password"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "पासवर्ड दिखाएँ"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கடவுச்சொல்லைக் காட்டு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పాస్‌వర్డ్‌ను చూపించు"
+          }
+        }
+      }
+    },
     "Shows the details" : {
       "comment" : "VoiceOver's hint for a step of an order's history with details: activating it shows them.",
       "localizations" : {
@@ -4835,6 +5337,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "క్రమబద్ధీకరించు"
+          }
+        }
+      }
+    },
+    "Sponsored" : {
+      "comment" : "A small label on a product, banner or post someone paid to show here, as an advert.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sponsored"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "प्रायोजित"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ஸ்பான்சர் செய்யப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "స్పాన్సర్ చేయబడింది"
           }
         }
       }
@@ -5096,6 +5627,64 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "సూచనలు"
+          }
+        }
+      }
+    },
+    "This address has a name before an @, which can hide the site it really goes to." : {
+      "comment" : "A warning before a link opens, when the address has a user name and an @ sign before the website, a trick to make it look like another site.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This address has a name before an @, which can hide the site it really goes to."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "इस पते में @ से पहले एक नाम है, जो असल में खुलने वाली साइट को छिपा सकता है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த முகவரியில் @ க்கு முன் ஒரு பெயர் உள்ளது, அது உண்மையில் செல்லும் தளத்தை மறைக்கலாம்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ చిరునామాలో @ కి ముందు ఒక పేరు ఉంది, ఇది అసలు వెళ్లే సైట్‌ను దాచగలదు."
+          }
+        }
+      }
+    },
+    "This address is written in another alphabet, so it can look like a site you know." : {
+      "comment" : "A warning before a link opens, when the website's name uses letters from another alphabet that can look like familiar ones.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This address is written in another alphabet, so it can look like a site you know."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह पता किसी दूसरी लिपि में लिखा है, इसलिए यह किसी जानी-पहचानी साइट जैसा दिख सकता है।"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த முகவரி வேறொரு எழுத்துமுறையில் எழுதப்பட்டுள்ளது, எனவே உங்களுக்குத் தெரிந்த தளம் போலத் தோன்றலாம்."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ చిరునామా వేరే లిపిలో రాయబడింది, కాబట్టి ఇది మీకు తెలిసిన సైట్‌లా కనిపించవచ్చు."
           }
         }
       }
@@ -5796,6 +6385,64 @@
         }
       }
     },
+    "Why am I seeing this ad?" : {
+      "comment" : "The spoken name of the information button beside a Sponsored label; it explains why the advert shows.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why am I seeing this ad?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "मुझे यह विज्ञापन क्यों दिख रहा है?"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த விளம்பரம் எனக்கு ஏன் காட்டப்படுகிறது?"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ ప్రకటన నాకు ఎందుకు కనిపిస్తోంది?"
+          }
+        }
+      }
+    },
+    "Why this ad" : {
+      "comment" : "A shorter name Voice Control answers to for the information button beside a Sponsored label.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why this ad"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "यह विज्ञापन क्यों"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "இந்த விளம்பரம் ஏன்"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ఈ ప్రకటన ఎందుకు"
+          }
+        }
+      }
+    },
     "Yesterday" : {
       "comment" : "A day notice in a conversation, or a list row's date, for something from yesterday.",
       "localizations" : {
@@ -6105,6 +6752,122 @@
         }
       }
     },
+    "footnote.done" : {
+      "comment" : "The button that closes a sheet explaining a note under a setting or a form: Done, as in finished.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "முடிந்தது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "పూర్తయింది"
+          }
+        }
+      }
+    },
+    "gated-content.locked" : {
+      "comment" : "What VoiceOver says when photos or details are hidden again until the person may see them.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locked"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "लॉक है"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "பூட்டப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "లాక్ చేయబడింది"
+          }
+        }
+      }
+    },
+    "gated-content.requested" : {
+      "comment" : "A dimmed button under hidden photos or details, once the person asked to see them and waits for an answer.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requested"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनुरोध भेजा गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "கோரப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అభ్యర్థించబడింది"
+          }
+        }
+      }
+    },
+    "gated-content.unlocked" : {
+      "comment" : "What VoiceOver says when hidden photos or details become visible, such as after an accepted request.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlocked"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "अनलॉक हो गया"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திறக்கப்பட்டது"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "అన్‌లాక్ అయింది"
+          }
+        }
+      }
+    },
     "last seen %@" : {
       "comment" : "A line under a person's name: when they were last around, more than a week ago. The date is already written as the language writes one, such as 4 Dec.",
       "localizations" : {
@@ -6217,6 +6980,35 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "చివరిగా చూసినది నిన్న %@కి"
+          }
+        }
+      }
+    },
+    "link-confirmation.open" : {
+      "comment" : "The button that opens a link in the browser, in a question asked before it opens: a verb.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "खोलें"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "திற"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "తెరువు"
           }
         }
       }
