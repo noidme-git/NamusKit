@@ -63,6 +63,50 @@ struct NavigationTests {
         #expect(run.entries("renderer.navigation").last?.level == .warning)
     }
 
+    @Test func presentationsGoNoDeeperThanTheirLimit() async throws {
+        var limits = RendererLimits()
+        limits.presentationDepth = 1
+        let run = try await TestRun.start(Self.project, limits: limits)
+        let first = ScreenInstance(screen: "next", arguments: ["name": .string("A")])
+        let second = ScreenInstance(screen: "next", arguments: ["name": .string("B")])
+        #expect(run.runtime.navigation.present(first, style: .sheet))
+        #expect(!run.runtime.navigation.present(second, style: .sheet))
+        #expect(run.runtime.navigation.presented.count == 1)
+        #expect(run.entries("renderer.navigation").last?.message.hasPrefix("Refused a present") == true)
+    }
+
+    @Test func aScreenIsPreparedWhenNavigationReachesItAndLetGoWhenItLeaves() async throws {
+        let run = try await TestRun.start(Self.project)
+        let (push, home) = try await button(0, of: run)
+        await run.run("tap", on: push, in: home)
+        let next = try #require(run.runtime.navigation.top)
+        let session = try #require(run.runtime.existingSession(for: next))
+        #expect(run.runtime.navigation.back())
+        run.runtime.releaseSessions()
+        #expect(run.runtime.existingSession(for: next) == nil)
+        #expect(session.isStopped)
+        #expect(run.entries("renderer").contains {
+            $0.level == .debug && $0.message == "Let go of the session of screen next"
+        })
+    }
+
+    @Test func aContentStringWithALineFeedIsAScreenArgument() async throws {
+        let home = MiniProject.screen(
+            "home",
+            extra: #""state": { "name": { "type": "string", "initial": "" } },"#,
+            body: #"""
+            { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+              { "do": "navigate.push", "screen": "next", "with": { "name": { "=": "screen.name" } } } ] } }
+            """#
+        )
+        let run = try await TestRun.start(Self.project.with("screens/home.namus.json", home))
+        let session = try await run.top()
+        #expect(session.store.set(.string("Two\nlines"), at: "name") == .success(()))
+        let button = try #require(try run.resolve([], in: session)).0
+        await run.run("tap", on: button, in: session)
+        #expect(run.runtime.navigation.top?.arguments["name"] == .string("Two\nlines"))
+    }
+
     @Test func aPresentedScreenHasItsOwnStackAndDismissReturns() async throws {
         let run = try await TestRun.start(Self.project)
         let (present, home) = try await button(1, of: run)

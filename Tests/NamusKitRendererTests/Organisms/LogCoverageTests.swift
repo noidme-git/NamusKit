@@ -2,6 +2,7 @@ import Foundation
 import NamusKitCore
 import NamusKitLanguage
 import NamusKitTesting
+import SwiftUI
 import Testing
 @testable import NamusKitRenderer
 
@@ -16,14 +17,15 @@ import Testing
 ///
 /// Types that don't log, and why:
 /// - `ResolvedProperties`, `ResolvedNode`, `ComponentAdapter`, `NativeScreenAdapter`, `CapabilityPolicy`,
-///   `RendererLimits`, `FallbackReason`, `Refusal`, `SourceState` and `SourceRequest` are values.
-/// - `ValueCoercion`, `WordsFormatter`, `TypeCatalog`, `StandardComponent`, `ThemeBuilder` and `PersistedState` are
-///   pure: their callers log what they decide (`StateStore`, `ScreenContext`, `AppRuntime`).
-/// - `ComponentAdapters` only collects registrations; NamusKitLanguage's `Vocabulary` logs refused ones.
+///   `RendererLimits`, `FallbackReason`, `Refusal`, `DataSourceState` and `DataSourceRequest` are values.
+/// - `ValueCoercion`, `WordsFormatter`, `TypeCatalog`, `StandardComponent`, `ThemeBuilder`, `PersistedState` and
+///   `LogThrottle` are pure: their callers log what they decide (`StateStore`, `ScreenContext`, `AppRuntime`).
 /// - `BundleStringTable`, `InMemoryStringTable` and `InMemoryDataSources` answer lookups; a missing word or source
 ///   shows as the node's fallback, which is logged.
-/// - The views (`NodeView`, `ScreenView`, `AppHost`, the component views) never log from a body: their `onAppear`
-///   calls the context's and runtime's reports, covered here.
+/// - The views (`NodeView`, `ScreenView`, `AppHost`, the component views) never log from a body: their `onAppear` and
+///   `onChange` call the context's and runtime's reports, covered here.
+/// - `RendererLimits`, `CapabilityPolicy` and `RendererConfiguration` are settings; what they decide is logged by the
+///   runner, the store and the navigation that apply them.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LogCoverageTests {
@@ -179,4 +181,109 @@ struct LogCoverageTests {
             $0.level == .notice && $0.category == "renderer.host" && $0.message == "Loaded the app test: 1 screen(s)"
         })
     }
+
+    @Test func linkAndCapabilityRefusalsAreLoggedByReason() async throws {
+        let run = try await TestRun.start(ActionTests.project, allowing: ActionTests.everything)
+        let session = try await run.top()
+        let buttons = try (0..<6).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
+        await run.run("tap", on: buttons[2], in: session, isUserAction: false)
+        await run.run("tap", on: buttons[0], in: session, isUserAction: false)
+        await run.recorder.hold("message.send")
+        let held = try #require(run.start("tap", on: buttons[0], in: session))
+        await run.recorder.waitUntilHeld(1)
+        await run.run("tap", on: buttons[5], in: session)
+        await run.recorder.release()
+        await held.value
+        run.links.opensInside = false
+        await run.run("tap", on: buttons[3], in: session)
+        expectEntry(run, .warning, "renderer.actions", "Refused link.open: notUserAction")
+        expectEntry(run, .warning, "renderer.actions", "Refused message.send: notUserAction")
+        expectEntry(run, .warning, "renderer.actions", "Refused message.send: busy")
+        expectEntry(run, .error, "renderer.actions", "link.open failed: no route opened the link order")
+        expectClean(run)
+    }
+
+    @Test func keptStateThatNoLongerFitsOrCantBeReadIsLogged() async throws {
+        let kept = InMemoryKeyValueStore()
+        let key = "renderer.state.test"
+        kept.save(Data(#"{"count":99}"#.utf8), to: key)
+        let dropped = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        expectEntry(dropped, .warning, "renderer.state", "Dropped 1 kept value(s)")
+        kept.save(Data("{ broken".utf8), to: key)
+        let unreadable = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        expectEntry(unreadable, .warning, "renderer.state", "Couldn't read the kept app state")
+        expectClean(dropped)
+        expectClean(unreadable)
+    }
+
+    @Test func theRuntimeLogsItsStartStopAndSessions() async throws {
+        let project = Self.project.with("screens/next.namus.json", MiniProject.screen("next", body: #"{ "type": "Spacer" }"#))
+        let run = try await TestRun.start(project)
+        let next = ScreenInstance(screen: "next")
+        run.runtime.navigation.push(next)
+        run.runtime.prepare(next)
+        run.runtime.navigation.back()
+        run.runtime.releaseSessions()
+        run.runtime.stop()
+        expectEntry(run, .debug, "renderer", "Started")
+        expectEntry(run, .debug, "renderer", "Made the session of screen next")
+        expectEntry(run, .debug, "renderer", "Let go of the session of screen next")
+        expectEntry(run, .debug, "renderer", "Stopped")
+        expectClean(run)
+    }
+
+    @Test func dataReloadFailuresAndReloadsWithNoSourceAreLogged() async throws {
+        let contents = try ExampleProjects.contents("shop")
+        let app = try await TestLoader.load(contents, adapters: try TestRegistrations.adapters())
+        let sink = InMemoryLogSink()
+        let runtime = AppRuntime(app: app, configuration: RendererConfiguration(
+            adapters: try TestRegistrations.adapters(),
+            strings: try ExampleProjects.strings(contents),
+            data: FailingDataSources(),
+            clock: ManualClock(startDate: TestRun.startDate),
+            log: TestRun.log(sink)
+        ))
+        runtime.start()
+        let top = try #require(runtime.navigation.top)
+        let session = try #require(runtime.prepare(top))
+        await runtime.runner.retry("products", in: session)?.value
+        await runtime.runner.retry("missing", in: session)?.value
+        #expect(sink.entries.contains { $0.level == .error && $0.category == "renderer.data" && $0.message.hasPrefix("Source products failed to reload") })
+        #expect(sink.entries.contains { $0.level == .warning && $0.category == "renderer.data" && $0.message == "Source missing can't reload: it isn't listening" })
+    }
+
+    @Test func aWipeIsLogged() {
+        let sink = InMemoryLogSink()
+        let kept = InMemoryKeyValueStore()
+        let module = AppHostModule(configuration: RendererConfiguration(keptState: kept, clock: ManualClock(), log: TestRun.log(sink)))
+        module.app.eraseKeptState()
+        let nothing = HostedApp(configuration: RendererConfiguration(clock: ManualClock(), log: TestRun.log(sink)))
+        nothing.eraseKeptState()
+        #expect(sink.entries.contains { $0.level == .info && $0.category == "renderer.host" && $0.message == "Erased the kept app state" })
+        #expect(sink.entries.contains { $0.level == .debug && $0.category == "renderer.host" && $0.message == "Nothing to erase: no app state is kept" })
+    }
+
+    @Test func refusedAdaptersAreLogged() throws {
+        let sink = InMemoryLogSink()
+        var adapters = ComponentAdapters(log: TestRun.log(sink))
+        let tile = ComponentAdapter(ComponentSchema("app.Tile", properties: [])) { _ in Text("Tile") }
+        try adapters.add(tile)
+        #expect(throws: RendererError.self) { try adapters.add(tile) }
+        #expect(throws: RendererError.self) { try adapters.add(ComponentAdapter(ComponentSchema("ForEach", properties: [])) { _ in Text("") }) }
+        #expect(sink.entries.contains { $0.level == .debug && $0.category == "renderer.adapters" && $0.message == "Added an adapter for app.Tile" })
+        #expect(sink.entries.filter { $0.level == .warning && $0.category == "renderer.adapters" }.count == 2)
+    }
+}
+
+/// A loader whose sources report a failure and whose reloads throw, for the error paths.
+final class FailingDataSources: DataSourceLoader, Sendable {
+    struct Failure: Error {}
+
+    func states(of request: DataSourceRequest) -> AsyncStream<DataSourceState> {
+        AsyncStream { $0.yield(.failed()) }
+    }
+
+    func reload(_ request: DataSourceRequest) async throws { throw Failure() }
+
+    func loadMore(_ request: DataSourceRequest) async throws { throw Failure() }
 }

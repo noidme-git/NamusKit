@@ -1,6 +1,7 @@
 import Foundation
 import NamusKitLanguage
 import NamusKitUI
+@testable import NamusKitRenderer
 
 /// A text outline of what a screen draws now: each node the renderer resolves, with its properties, modifiers and
 /// accessibility, in the order it draws them.

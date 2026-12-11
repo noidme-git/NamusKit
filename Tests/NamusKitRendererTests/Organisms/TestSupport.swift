@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import Observation
 import NamusKitLanguage
 import NamusKitTesting
 import NamusKitUI
@@ -154,6 +155,7 @@ actor CapabilityRecorder {
     private var failing: Set<String> = []
     private var holding: Set<String> = []
     private var held: [CheckedContinuation<Void, Never>] = []
+    private var heldWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
     private var result: Value = .null
 
     /// Makes calls of `name` throw.
@@ -176,10 +178,21 @@ actor CapabilityRecorder {
     /// How many calls are held open now.
     var heldCount: Int { held.count }
 
+    /// Returns once `count` calls are held open.
+    func waitUntilHeld(_ count: Int) async {
+        guard held.count < count else { return }
+        await withCheckedContinuation { heldWaiters.append((count, $0)) }
+    }
+
     func call(_ name: String, _ arguments: [Identifier: Value]) async throws -> Value {
         calls.append(Call(name: name, arguments: arguments))
         if holding.contains(name) {
-            await withCheckedContinuation { held.append($0) }
+            await withCheckedContinuation { continuation in
+                held.append(continuation)
+                let ready = heldWaiters.filter { $0.count <= held.count }
+                heldWaiters.removeAll { $0.count <= held.count }
+                for waiter in ready { waiter.continuation.resume() }
+            }
         }
         if failing.contains(name) { throw RecordedFailure() }
         return result
@@ -370,8 +383,9 @@ struct TestRun {
     static func start(
         _ project: MiniProject,
         allowing allowed: Set<QualifiedName> = [],
-        data: [QualifiedName: [SourceState]] = [:],
+        data: [QualifiedName: [DataSourceState]] = [:],
         keptState: (any KeyValueStore)? = nil,
+        keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
@@ -381,6 +395,7 @@ struct TestRun {
             allowing: allowed,
             data: data,
             keptState: keptState,
+            keptStateKey: keptStateKey,
             limits: limits,
             adding: extra
         )
@@ -391,8 +406,9 @@ struct TestRun {
         contents: [String: Data],
         strings: any StringTable,
         allowing allowed: Set<QualifiedName> = [],
-        data: [QualifiedName: [SourceState]] = [:],
+        data: [QualifiedName: [DataSourceState]] = [:],
         keptState: (any KeyValueStore)? = nil,
+        keptStateKey: String? = nil,
         limits: RendererLimits = .standard,
         adding extra: @Sendable (inout Registry) -> Void = { _ in }
     ) async throws -> TestRun {
@@ -408,6 +424,7 @@ struct TestRun {
             data: InMemoryDataSources(states: data),
             inAppLinks: links,
             keptState: keptState,
+            keptStateKey: keptStateKey,
             limits: limits,
             clock: ManualClock(startDate: startDate),
             startDate: startDate,
@@ -418,13 +435,14 @@ struct TestRun {
             links.outside.append(url)
             return true
         }
+        runtime.start()
         return TestRun(runtime: runtime, sink: sink, recorder: recorder, links: links)
     }
 
     /// The session of the screen on top, made and settled.
     func top() async throws -> ScreenSession {
         let instance = try #require(runtime.navigation.top)
-        let session = runtime.session(for: instance)
+        let session = try #require(runtime.prepare(instance))
         await session.settled()
         return session
     }
@@ -492,13 +510,23 @@ struct TestRun {
         return true
     }
 
-    /// Yields until `condition` holds, at most a bounded number of times; whether it held.
-    func until(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<10_000 {
-            if condition() { return true }
-            await Task.yield()
+    /// Returns once `condition` holds, woken by the observed state it reads changing, never by polling. A condition
+    /// that never holds runs into the suite's time limit.
+    func until(_ condition: @escaping @MainActor () -> Bool) async {
+        await TestRun.until(condition)
+    }
+
+    /// Returns once `condition` holds, woken by the observed state it reads changing.
+    static func until(_ condition: @escaping @MainActor () -> Bool) async {
+        while !condition() {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                withObservationTracking {
+                    _ = condition()
+                } onChange: {
+                    continuation.resume()
+                }
+            }
         }
-        return condition()
     }
 
     /// The entries the run wrote under `category`.

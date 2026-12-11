@@ -6,18 +6,33 @@ import Testing
 /// The renderer's values: what a source reports, what the app allows, and how an adapter reads its properties.
 struct AtomTests {
     @Test func aLoadedSourceWithNothingInItIsEmpty() {
-        #expect(SourceState.loaded(.list([])).phase == .empty)
-        #expect(SourceState.loaded(.null).phase == .empty)
-        #expect(SourceState.loaded(.list([.integer(1)]), hasMore: true).phase == .loaded)
-        #expect(SourceState.loaded(.list([.integer(1)]), hasMore: true).hasMore)
-        #expect(SourceState.failed(.offline).error == .offline)
+        #expect(DataSourceState.loaded(.list([])).phase == .empty)
+        #expect(DataSourceState.loaded(.null).phase == .empty)
+        #expect(DataSourceState.loaded(.list([.integer(1)]), hasMore: true).phase == .loaded)
+        #expect(DataSourceState.loaded(.list([.integer(1)]), hasMore: true).hasMore)
+        #expect(DataSourceState.failed(.offline).error == .offline)
+    }
+
+    @Test func aFailedSourceKeepingAValueReadsAsThatValueDoes() {
+        #expect(DataSourceState.failed(.offline).phase == .failed)
+        #expect(DataSourceState.failed(.offline, keeping: .list([])).phase == .empty)
+        #expect(DataSourceState.failed(.offline, keeping: .null).phase == .empty)
+        #expect(DataSourceState.failed(.offline, keeping: .list([.integer(1)])).phase == .loaded)
+        #expect(DataSourceState.failed(.offline, keeping: .list([])).error == .offline)
+    }
+
+    @Test func aDataPhaseFallsBackFromSlotToSlot() {
+        #expect(DataPhaseView.slotNames(for: .loading) == ["loading"])
+        #expect(DataPhaseView.slotNames(for: .loaded) == ["loaded"])
+        #expect(DataPhaseView.slotNames(for: .empty) == ["empty", "loaded"])
+        #expect(DataPhaseView.slotNames(for: .failed) == ["failed"])
     }
 
     @Test func thePolicyAllowsOnlyWhatItNames() {
         let policy = CapabilityPolicy(allowing: ["message.send"])
         #expect(policy.allows("message.send"))
         #expect(!policy.allows("purchase.buy"))
-        #expect(!CapabilityPolicy.none.allows("message.send"))
+        #expect(!CapabilityPolicy.allowingNothing.allows("message.send"))
     }
 
     @Test func propertiesReadAsTheirKindsAndNothingElse() {

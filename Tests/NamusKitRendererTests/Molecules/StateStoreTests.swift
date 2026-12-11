@@ -53,7 +53,7 @@ struct StateStoreTests {
         let first = try await TestRun.start(Self.project, keptState: kept)
         first.runtime.appState.set(.integer(4), at: "count")
         first.runtime.appState.set(.string("1234"), at: "code")
-        let saved = try #require(kept.load(AppRuntime.keptStateKey(for: first.runtime.app)))
+        let saved = try #require(kept.load(PersistedState.key(forApp: first.runtime.app.manifest.id)))
         #expect(String(decoding: saved, as: UTF8.self) == #"{"count":4}"#)
 
         let second = try await TestRun.start(Self.project, keptState: kept)
@@ -64,7 +64,7 @@ struct StateStoreTests {
     @Test func aKeptValueThatNoLongerFitsIsDropped() async throws {
         let kept = InMemoryKeyValueStore()
         let probe = try await TestRun.start(Self.project)
-        kept.save(Data(#"{"count":99}"#.utf8), to: AppRuntime.keptStateKey(for: probe.runtime.app))
+        kept.save(Data(#"{"count":99}"#.utf8), to: PersistedState.key(forApp: probe.runtime.app.manifest.id))
         let run = try await TestRun.start(Self.project, keptState: kept)
         #expect(run.runtime.appState.value(of: "count") == .integer(1))
         #expect(run.entries("renderer.state").contains {
@@ -79,10 +79,12 @@ struct StateStoreTests {
         ))
         let next = ScreenInstance(screen: "next")
         #expect(run.runtime.navigation.push(next))
-        let session = run.runtime.session(for: next)
+        let session = try #require(run.runtime.prepare(next))
         #expect(run.runtime.navigation.back())
         run.runtime.releaseSessions()
-        #expect(run.runtime.session(for: next) !== session)
+        #expect(run.runtime.existingSession(for: next) == nil)
+        #expect(session.isStopped)
+        #expect(run.runtime.prepare(next) !== session)
     }
 }
 

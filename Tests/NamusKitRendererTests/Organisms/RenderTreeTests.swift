@@ -46,7 +46,7 @@ struct RenderTreeTests {
         RenderTree.Settings(dynamicTypeSize: "accessibility5", isAccessibilitySize: true)
     ]
 
-    static let data: [QualifiedName: [SourceState]] = [
+    static let data: [QualifiedName: [DataSourceState]] = [
         "shop.products": [.loaded(ShopContent.rows)],
         "shop.product": [.loaded(ShopContent.product(rating: .record(["average": .number(4.5), "count": .integer(12)])))],
         "chat.conversations": [.loaded(ChatContent.conversations)],
@@ -92,7 +92,7 @@ struct RenderTreeTests {
             arguments: screen.arguments,
             sensitiveArguments: screen.sensitiveArguments
         )
-        let session = run.runtime.session(for: instance)
+        let session = try #require(run.runtime.prepare(instance))
         await session.settled()
         for family in Theme.Family.allCases {
             for (direction, size) in [(LayoutDirection.leftToRight, DynamicTypeSize.large),

@@ -28,7 +28,11 @@ struct AccessibilityTests {
                 "do": [ { "do": "message.send", "with": { "conversationID": "c-1", "text": "Hi" } } ] } ]
             } },
           { "type": "app.Tile", "props": { "title": { "verbatim": "Tile" } }, "a11y": { "label": { "verbatim": "A tile" } } },
-          { "type": "Text", "props": { "text": { "verbatim": "Hidden" } }, "a11y": { "hidden": true } }
+          { "type": "Text", "props": { "text": { "verbatim": "Hidden" } }, "a11y": { "hidden": true } },
+          { "type": "Text", "props": { "text": { "verbatim": "Title" } }, "a11y": { "isHeader": true } },
+          { "type": "VStack", "a11y": { "label": { "verbatim": "Totals" } }, "children": [ { "type": "Spacer" } ] },
+          { "type": "VStack", "children": [ { "type": "Spacer" } ] },
+          { "type": "Button", "props": { "title": { "verbatim": "Pay" } }, "a11y": { "label": { "verbatim": "Pay now" } } }
         ] }
         """#
     ).adding(words: [
@@ -66,21 +70,34 @@ struct AccessibilityTests {
     @Test func aNamedActionRunsAsThePersonsOwnAction() async throws {
         let (run, session) = try await start()
         let icon = try #require(try run.resolve(["children", "0"], in: session)).0
-        icon.performAccessibilityAction(at: 0)
-        var sent = false
-        for _ in 0..<10_000 where !sent {
-            sent = await run.recorder.calls.map(\.name) == ["message.send"]
-            await Task.yield()
-        }
-        #expect(sent)
+        let task = try #require(icon.performAccessibilityAction(at: 0))
+        await task.value
+        #expect(await run.recorder.calls.map(\.name) == ["message.send"])
     }
 
-    @Test func anActionOutOfRangeDoesNothing() async throws {
+    @Test func anActionOutOfRangeStartsNothing() async throws {
         let (run, session) = try await start()
         let icon = try #require(try run.resolve(["children", "0"], in: session)).0
-        icon.performAccessibilityAction(at: 3)
-        await Task.yield()
+        #expect(icon.performAccessibilityAction(at: 3) == nil)
+        #expect(session.runningEvents.isEmpty)
         #expect(await run.recorder.calls.isEmpty)
+    }
+
+    @Test func aNodeMakesAnElementOnlyWhenItCombinesOrIsALabelledGroup() async throws {
+        let (run, session) = try await start()
+        func element(_ index: Int) throws -> AccessibilityElement? {
+            try run.resolve(["children", String(index)], in: session)?.1.element
+        }
+        #expect(try element(0) == .combined)
+        #expect(try element(1) == .own)
+        #expect(try element(3) == .own)
+        #expect(try element(4) == .contained)
+        #expect(try element(5) == .own)
+        #expect(try element(6) == .own)
+        let header = try #require(try run.resolve(["children", "3"], in: session)).1
+        #expect(header.isHeader)
+        let button = try #require(try run.resolve(["children", "6"], in: session)).1
+        #expect(button.label == "Pay now")
     }
 
     @Test func anAddedComponentGetsTheSameAccessibilityAroundIt() async throws {

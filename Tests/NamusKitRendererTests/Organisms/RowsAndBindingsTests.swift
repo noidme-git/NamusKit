@@ -1,0 +1,189 @@
+import Foundation
+import NamusKitCore
+import NamusKitLanguage
+import SwiftUI
+import Synchronization
+import Testing
+@testable import NamusKitRenderer
+
+// Fixtures and expectations stay on one line each, so a case reads as the file or value it stands for.
+// swiftlint:disable line_length
+
+/// The nodes that repeat and the controls that write: a `ForEach`'s rows told apart by key, with the ones it drops
+/// counted; bindings that read the state as it is now; and a `change` list that follows only a write the state kept.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct RowsAndBindingsTests {
+    static let project = MiniProject.home(
+        extra: #"""
+        "state": {
+          "tags": { "type": "list<string>", "initial": ["a", "b", "a"] },
+          "secrets": { "type": "list<string>", "initial": ["x"], "sensitive": true },
+          "name": { "type": "string", "initial": "", "maxLength": 3 },
+          "note": { "type": "string", "initial": "" },
+          "changes": { "type": "integer", "initial": 0 }
+        },
+        """#,
+        body: #"""
+        { "type": "VStack", "children": [
+          { "type": "ForEach", "props": { "items": { "=": "screen.tags" }, "key": { "=": "item" } },
+            "slots": { "content": { "type": "Text", "props": { "text": { "=": "item" } } } } },
+          { "type": "ForEach", "props": { "items": { "=": "screen.secrets" }, "key": { "=": "item" } },
+            "slots": { "content": { "type": "Text", "props": { "text": { "=": "item" } } } } },
+          { "type": "TextField", "props": { "text": { "bind": "screen.name" } }, "a11y": { "label": { "verbatim": "Name" } },
+            "on": { "change": [ { "do": "state.set", "path": "screen.changes", "value": { "=": "screen.changes + 1" } } ] } },
+          { "type": "TextField", "props": { "text": { "bind": "screen.note" }, "axis": "vertical", "lineLimit": [1, 6] },
+            "a11y": { "label": { "verbatim": "Note" } } }
+        ] }
+        """#
+    )
+
+    func start(limits: RendererLimits = .standard) async throws -> (TestRun, ScreenSession) {
+        let run = try await TestRun.start(Self.project, limits: limits)
+        return (run, try await run.top())
+    }
+
+    func node(_ index: Int, _ run: TestRun, _ session: ScreenSession) throws -> ResolvedNode {
+        try #require(try run.resolve(["children", String(index)], in: session)).0
+    }
+
+    // MARK: Rows
+
+    @Test func rowsAreToldApartByKeyAndARepeatedKeyIsDropped() async throws {
+        let (run, session) = try await start()
+        let result = run.context(session).rows(of: try node(0, run, session))
+        #expect(result.rows.map(\.id) == ["s:a", "s:b"])
+        #expect(result.dropped == 1)
+        #expect(result.rows.map(\.locals.index) == [0, 1])
+    }
+
+    @Test func rowsPastTheLimitAreDropped() async throws {
+        var limits = RendererLimits.standard
+        limits.rowsPerList = 1
+        let (run, session) = try await start(limits: limits)
+        let result = run.context(session).rows(of: try node(0, run, session))
+        #expect(result.rows.map(\.id) == ["s:a"])
+        #expect(result.dropped == 2)
+    }
+
+    @Test func aRowOfSensitiveItemsHoldsASensitiveElement() async throws {
+        let (run, session) = try await start()
+        let plain = run.context(session).rows(of: try node(0, run, session))
+        let secret = run.context(session).rows(of: try node(1, run, session))
+        #expect(plain.rows.allSatisfy { !$0.locals.sensitiveNames.contains("item") })
+        #expect(secret.rows.allSatisfy { $0.locals.sensitiveNames.contains("item") })
+    }
+
+    @Test func anEmptyListDropsNothing() async throws {
+        let (run, session) = try await start()
+        session.store.set(.list([]), at: "tags")
+        let result = run.context(session).rows(of: try node(0, run, session))
+        #expect(result.rows.isEmpty)
+        #expect(result.dropped == 0)
+    }
+
+    // MARK: Bindings
+
+    @Test func aBindingReadsTheStateAsItIsNow() async throws {
+        let (run, session) = try await start()
+        let field = try node(2, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        session.store.set(.string("Al"), at: "name")
+        #expect(binding.wrappedValue == "Al")
+    }
+
+    @Test func aRefusedWriteLeavesTheBindingOnTheKeptValueAndRunsNoChange() async throws {
+        let (run, session) = try await start()
+        let field = try node(2, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        let cell = try #require(session.store.boundValue(of: "name"))
+        #expect(cell == .string(""))
+        binding.wrappedValue = "Grace"
+        #expect(binding.wrappedValue == "")
+        #expect(session.runningEvents.isEmpty)
+        #expect(run.entries("renderer.state").contains { $0.message == "Refused a write to screen.name: length" })
+    }
+
+    @Test func aKeptWriteRunsTheChangeList() async throws {
+        let (run, session) = try await start()
+        let field = try node(2, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        binding.wrappedValue = "Al"
+        #expect(session.store.value(of: "name") == .string("Al"))
+        #expect(session.runningEvents.count == 1)
+        await run.until { session.store.value(of: "changes") == .integer(1) }
+    }
+
+    @Test func aRefusedWriteRedrawsWhatReadsTheBinding() async throws {
+        let (_, session) = try await start()
+        let redrawn = Signal()
+        withObservationTracking {
+            _ = session.store.boundValue(of: "name")
+        } onChange: {
+            redrawn.fire()
+        }
+        session.store.set(.string("Grace"), at: "name")
+        #expect(redrawn.hasFired)
+    }
+
+    @Test func aMultilineFieldKeepsItsLineFeeds() async throws {
+        let (run, session) = try await start()
+        let field = try node(3, run, session)
+        let binding = try #require(field.properties.binding("text", as: String.self))
+        binding.wrappedValue = "First line\nSecond line"
+        #expect(session.store.value(of: "note") == .string("First line\nSecond line"))
+    }
+}
+
+/// Notes that an observation fired; the tracking calls it from whichever thread changed the value.
+final class Signal: Sendable {
+    private let fired = Mutex(false)
+
+    func fire() { fired.withLock { $0 = true } }
+
+    var hasFired: Bool { fired.withLock { $0 } }
+}
+
+/// A fragment's tree is drawn in a scope holding only the parameters its node passes, each sensitive when what was
+/// passed is.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct FragmentTests {
+    static let project = MiniProject.home(
+        extra: #"""
+        "state": {
+          "secret": { "type": "string", "initial": "x", "sensitive": true },
+          "plain": { "type": "string", "initial": "y" }
+        },
+        """#,
+        body: #"""
+        { "type": "VStack", "children": [
+          { "type": "Fragment", "props": { "fragment": "caption", "label": { "=": "screen.secret" } } },
+          { "type": "Fragment", "props": { "fragment": "caption", "label": { "=": "screen.plain" } } }
+        ] }
+        """#
+    ).with("fragments/caption.namus.json", #"""
+    { "namus": "0.1", "kind": "fragment", "id": "caption", "params": { "label": "string" }, "body": { "type": "Text", "props": { "text": { "=": "params.label" } } } }
+    """#)
+
+    func scope(_ index: Int) async throws -> LocalScope? {
+        let run = try await TestRun.start(Self.project)
+        let session = try await run.top()
+        let node = try run.node(["children", String(index)], in: session)
+        guard case .fragment(_, let scope) = run.context(session).fragment(of: node, locals: LocalScope()) else { return nil }
+        return scope
+    }
+
+    @Test func aFragmentSeesOnlyTheParametersItsNodePasses() async throws {
+        let scope = try #require(try await scope(1))
+        #expect(scope.fragmentParameters == ["label": .string("y")])
+        #expect(scope.elements.isEmpty)
+        #expect(!scope.sensitiveNames.contains("params.label"))
+    }
+
+    @Test func aParameterGivenASensitiveValueIsSensitiveInside() async throws {
+        let scope = try #require(try await scope(0))
+        #expect(scope.fragmentParameters == ["label": .string("x")])
+        #expect(scope.sensitiveNames.contains("params.label"))
+    }
+}
