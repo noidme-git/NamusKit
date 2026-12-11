@@ -21,13 +21,18 @@ import SwiftUI
 /// and the number as "Phone number"; Voice Control answers to both names, and the code button takes taps over at least
 /// ``HitArea/minimumSize`` and shows the theme's focus ring.
 ///
+/// The code and the number read left to right in every language, so a right-to-left layout shows "+91" and the
+/// number's groups in order, the code still on the leading side. At accessibility text sizes the code goes above the
+/// number, so the number keeps the field's width.
+///
 /// It writes to the log under "ui.phone-field": at info each tap on the code; at debug as it gains and loses focus and
 /// as it turns valid again; at warning as it turns, or shows up, invalid. Never the number or the code.
 ///
 /// Don't check the number inside the view: pass the app's own check as `isValid`. Don't use it for a one-time code
 /// sent by text: that's a code field.
 ///
-/// - Made of: a button in ``TextButtonStyle`` with the code and an ``Icon``, a text field, and the kit's field layout.
+/// - Made of: a button in ``TextButtonStyle`` with the code and an ``Icon``, a text field, and
+///   `fieldSurface(isFocused:isInvalid:)`, writing under its own category.
 /// - Used by: an app's sign-in, sign-up and contact forms.
 public struct PhoneField: View {
     private let code: CallingCode
@@ -56,14 +61,17 @@ public struct PhoneField: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.layoutDirection) private var layoutDirection
     @EnvironmentLog private var log
     @FocusState private var isFocused: Bool
 
     /// The field.
     public var body: some View {
         let tokens = theme.components.phoneField
-        let symbol = FieldLook.symbol(isInvalid: !isValid, differentiatesWithoutColor: theme.differentiatesWithoutColor)
-        HStack(spacing: tokens.spacing(in: theme)) {
+        let spacing = tokens.spacing(in: theme)
+        // At accessibility sizes the code goes above the number, so the number keeps the row's width to be typed in.
+        let layout = theme.sideBySideLayout(spacing: spacing, stackedSpacing: theme.spacing.xSmall)
+        layout {
             Button {
                 PhoneFieldLook.chooseCode(onChooseCode, events: PhoneFieldEvents(log: log))
             } label: {
@@ -81,21 +89,12 @@ public struct PhoneField: View {
                 Text(PhoneFieldLook.phoneNumber)
             }
             .phoneNumberEntry()
-            .textFieldStyle(.plain)
+            .multilineTextAlignment(PhoneFieldLook.numberAlignment(in: layoutDirection))
+            .environment(\.layoutDirection, .leftToRight)
             .focused($isFocused)
             .viewAccessibility(PhoneFieldLook.numberAccessibility)
-            if let symbol {
-                Icon(systemImage: symbol, coloring: .danger)
-            }
         }
-        .fieldLayout(isFocused: isFocused, isInvalid: !isValid)
-        .onChange(of: isFocused) { _, isFocused in
-            FieldEvents(log: log, category: PhoneFieldEvents.category).focusChanged(isFocused: isFocused)
-        }
-        .onChange(of: isValid, initial: true) { wasValid, isValid in
-            FieldEvents(log: log, category: PhoneFieldEvents.category)
-                .validityChanged(from: !wasValid, to: !isValid)
-        }
+        .fieldSurface(isFocused: isFocused, isInvalid: !isValid, category: PhoneFieldEvents.category)
     }
 }
 
@@ -114,6 +113,13 @@ extension View {
 enum PhoneFieldLook {
     /// The symbol after the code, saying it opens a list.
     static let chooseSymbol = "chevron.down"
+
+    /// Where the typed number sits in its input, which always reads left to right so its groups of digits keep
+    /// their order: against the code, on the left in a left-to-right `layoutDirection` and the right in a
+    /// right-to-left one.
+    static func numberAlignment(in layoutDirection: LayoutDirection) -> TextAlignment {
+        layoutDirection == .rightToLeft ? .trailing : .leading
+    }
 
     /// "Country code": the code button's name.
     static var countryCode: LocalizedStringResource {

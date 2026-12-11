@@ -40,6 +40,30 @@ extension ScriptRenderingMoleculeTests {
     }
 
     @Test(
+        "A phone field's code goes above its number at accessibility sizes and beside it otherwise, so the number keeps "
+            + "the field's width",
+        arguments: ScriptRenderingTests.textSizes
+    )
+    func phoneFieldStacks(textSize: DynamicTypeSize) throws {
+        let accent = Theme.solid.palette(for: .light)[.accent].text
+        let drawn = try ScriptDrawing.draw(
+            PhoneField(code: PhoneFieldTests.india, number: .constant("")) {},
+            textSize: textSize,
+            width: Self.narrowWidth
+        )
+        let codeRows = drawn.frame.rows.filter { row in
+            drawn.frame.columns.contains { drawn.pixels.shows(accent, column: $0, row: row) }
+        }
+        let lastCodeRow = try #require(codeRows.last, "the code draws")
+        let middle = drawn.frame.centre.row
+        if textSize.isAccessibilitySize {
+            #expect(lastCodeRow < middle, "the code sits above the number")
+        } else {
+            #expect(lastCodeRow > middle, "the code sits beside the number, across the field's middle")
+        }
+    }
+
+    @Test(
         "A cooldown button's title shows whole, ready and cooling down",
         arguments: ScriptSample.all, ScriptRenderingTests.textSizes
     )

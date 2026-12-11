@@ -15,11 +15,23 @@ struct PhoneFieldTests {
         #expect(CallingCode(region: Locale.Region("001"), number: 0).flag == nil)
     }
 
-    @Test("The code shows as a plus and its digits, never grouped, in the locale's own digits")
-    func shown() {
-        #expect(Self.india.shown(in: Self.english) == "+91")
-        #expect(CallingCode(region: Locale.Region("AI"), number: 1264).shown(in: Self.english) == "+1264")
-        #expect(Self.india.shown(in: Locale(identifier: "hi_IN@numbers=deva")) == "+९१")
+    @Test("The code reads as a plus and its digits, never grouped, in the locale's own digits")
+    func digits() {
+        #expect(Self.india.digits(in: Self.english) == "+91")
+        #expect(CallingCode(region: Locale.Region("AI"), number: 1264).digits(in: Self.english) == "+1264")
+        #expect(Self.india.digits(in: Locale(identifier: "hi_IN@numbers=deva")) == "+९१")
+    }
+
+    @Test("The code is drawn inside a left-to-right isolate, so the plus leads its digits in a right-to-left layout")
+    func shownLeftToRight() {
+        #expect(Self.india.shown(in: Self.english) == "\u{2066}+91\u{2069}")
+        #expect(Self.india.shown(in: Locale(identifier: "ar_EG")).hasPrefix("\u{2066}+"))
+    }
+
+    @Test("The typed number reads left to right, against the code: on the left, or the right in a right-to-left layout")
+    func numberAlignment() {
+        #expect(PhoneFieldLook.numberAlignment(in: .leftToRight) == .leading)
+        #expect(PhoneFieldLook.numberAlignment(in: .rightToLeft) == .trailing)
     }
 
     @Test("VoiceOver reads the code as the region's name then the code, in the reader's language")
@@ -28,6 +40,7 @@ struct PhoneFieldTests {
         #expect(CallingCodeSpokenStyle(locale: Locale(identifier: "hi_IN")).format(Self.india).hasPrefix("भारत, "))
         let world = CallingCode(region: Locale.Region("ZZ"), number: 0)
         #expect(CallingCodeSpokenStyle(locale: Self.english).format(world).hasSuffix(", +0"))
+        #expect(!CallingCodeSpokenStyle(locale: Self.english).format(Self.india).contains("\u{2066}"))
     }
 
     @Test("The code button reads Country code, India, +91, and the number Phone number; Voice Control takes both")
