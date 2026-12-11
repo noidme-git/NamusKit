@@ -28,7 +28,8 @@ import SwiftUI
 /// Don't use it for more steps than fit across a phone, about five: show a ``StatusTimeline`` instead. Don't use it
 /// for pages people swipe between: that's a ``PageIndicator``.
 ///
-/// - Made of: a ``StepMarker`` and ``StepConnector``s for each step, with its title in a text role.
+/// - Made of: a ``StepMarker`` and ``StepConnector``s for each step, with its title in a text role, in columns of one
+///   width, inside room for script marks.
 /// - Used by: an app's checkouts, sign-ups and multi-step forms.
 public struct StepProgress: View {
     private let steps: [ProgressStep]
@@ -54,7 +55,7 @@ public struct StepProgress: View {
         let tokens = theme.components.stepProgress
         let focus = StepProgressLook.focus(of: steps)
         VStack(alignment: .leading, spacing: tokens.spacing(in: theme)) {
-            HStack(alignment: .top, spacing: 0) {
+            EqualColumnsLayout {
                 ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
                     stepView(step, at: index, tokens: tokens)
                 }
@@ -66,6 +67,7 @@ public struct StepProgress: View {
                     .viewAccessibility(.hidden)
             }
         }
+        .textMarkRoom()
         .viewAccessibility(StepProgressLook.accessibility)
         .onChange(of: focus) { _, focus in
             guard let focus else { return }
