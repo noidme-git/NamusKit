@@ -1,0 +1,10 @@
+{
+  "namus": "0.1",
+  "kind": "theme",
+  "id": "brand",
+  "family": "solid",
+  "brand": {
+    "accent": "#1F7A6D",
+    "tintsSurfaces": true
+  }
+}

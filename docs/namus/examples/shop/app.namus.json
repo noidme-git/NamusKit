@@ -1,0 +1,26 @@
+{
+  "namus": "0.1",
+  "kind": "app",
+  "id": "shop",
+  "minimumRenderer": "0.1",
+  "strings": { "table": "Namus", "locales": ["en", "hi"] },
+  "theme": { "default": "brand" },
+  "navigation": { "stack": { "root": "home" } },
+  "state": {
+    "cartCount": { "type": "integer", "initial": 0, "range": [0, 999], "persist": true }
+  },
+  "capabilities": ["api.send"],
+  "backends": {
+    "shop": {
+      "baseURL": "https://api.shop.example/v1/",
+      "credential": "session",
+      "route": "direct",
+      "writes": { "burst": 20, "perSecond": 2 }
+    }
+  },
+  "images": { "hosts": ["img.shop.example"] },
+  "deepLinks": [
+    { "pattern": "shop://product/{productID}", "screen": "product" }
+  ],
+  "settings": "settings"
+}

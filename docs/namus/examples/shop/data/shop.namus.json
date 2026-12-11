@@ -1,0 +1,47 @@
+{
+  "namus": "0.1",
+  "kind": "data",
+  "id": "shop",
+  "types": {
+    "ProductRow": { "id": "id", "title": "string", "price": "price" },
+    "Product": {
+      "id": "id",
+      "title": "string",
+      "brand": "string?",
+      "image": "image?",
+      "price": "price",
+      "originalPrice": "price?",
+      "rating": "ratingSummary?",
+      "stock": "stockStatus"
+    },
+    "CartSummary": { "lineCount": "integer" },
+    "SignedSettings": { "values": "string", "signature": "string" }
+  },
+  "endpoints": {
+    "products": {
+      "backend": "shop", "method": "GET", "path": ["products"],
+      "response": "list<ProductRow>"
+    },
+    "product": {
+      "backend": "shop", "method": "GET", "path": ["products", { "param": "id" }],
+      "params": { "id": "id" },
+      "response": "Product"
+    },
+    "addToCart": {
+      "backend": "shop", "method": "POST", "path": ["cart", "lines"],
+      "params": { "productID": "id", "quantity": "integer" },
+      "body": { "productID": { "param": "productID" }, "quantity": { "param": "quantity" } },
+      "response": "CartSummary",
+      "isIdempotent": false
+    },
+    "settings": {
+      "backend": "shop", "method": "GET", "path": ["app-settings"],
+      "response": "SignedSettings",
+      "maxResponseBytes": 65536
+    }
+  },
+  "sources": {
+    "products": { "endpoint": "products", "cache": { "maxAge": "PT5M", "storage": "memory" } },
+    "product": { "endpoint": "product", "cache": { "maxAge": "PT1M", "storage": "memory" } }
+  }
+}
