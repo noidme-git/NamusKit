@@ -116,7 +116,7 @@ struct LoadedImageTests {
     @Test("A retry writes the tap at info and asks for a new load; a new size or attempt is a new request")
     func retry() {
         let log = MoleculeLog()
-        let attempt = MoleculeValue(0)
+        let attempt = HeldValue(0)
         LoadedImageLook.retry(attempt: attempt.binding, events: LoadedImageEvents(log: log.log))
         #expect(attempt.value == 1)
         #expect(log.written == [LogCoverageTests.Written(.info, "retryTapped")])

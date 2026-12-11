@@ -31,7 +31,7 @@ struct SortMenuTests {
     func choosing() {
         let log = MoleculeLog()
         let events = SortMenuEvents(log: log.log)
-        let selection = MoleculeValue("relevance")
+        let selection = HeldValue("relevance")
         SortMenuLook.choose("newest", in: Self.options, selection: selection.binding, events: events)
         #expect(selection.value == "newest")
         SortMenuLook.choose("rating", in: Self.options, selection: selection.binding, events: events)

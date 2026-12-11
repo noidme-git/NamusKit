@@ -37,6 +37,24 @@ extension Theme {
         public var iconButton: IconButtonTokens
         /// How message bubbles are shaped: ``BubbleShape``.
         public var bubble: BubbleTokens
+        /// How rating pickers look: ``RatingPicker``.
+        public var ratingPicker: RatingPickerTokens
+        /// How page indicators look: ``PageIndicator``.
+        public var pageIndicator: PageIndicatorTokens
+        /// How tag lists mark highlighted tags: ``TagList``.
+        public var tagList: TagListTokens
+        /// How countdowns look: ``Countdown``.
+        public var countdown: CountdownTokens
+        /// How step bars look: ``StepProgress``.
+        public var stepProgress: StepProgressTokens
+        /// How status timelines look: ``StatusTimeline``.
+        public var statusTimeline: StatusTimelineTokens
+        /// How section headers look: ``SectionHeader``.
+        public var sectionHeader: SectionHeaderTokens
+        /// How expandable text looks: ``ExpandableText``.
+        public var expandableText: ExpandableTextTokens
+        /// How fact rows look: ``FactRow``.
+        public var factRow: FactRowTokens
         /// How price labels look: ``PriceLabel``.
         public var priceLabel: PriceLabelTokens
         /// How rating indicators look: ``RatingIndicator``.
@@ -64,6 +82,15 @@ extension Theme {
         ///   - chip: How chips look.
         ///   - iconButton: How icon buttons look.
         ///   - bubble: How message bubbles are shaped.
+        ///   - ratingPicker: How rating pickers look.
+        ///   - pageIndicator: How page indicators look.
+        ///   - tagList: How tag lists mark highlighted tags.
+        ///   - countdown: How countdowns look.
+        ///   - stepProgress: How step bars look.
+        ///   - statusTimeline: How status timelines look.
+        ///   - sectionHeader: How section headers look.
+        ///   - expandableText: How expandable text looks.
+        ///   - factRow: How fact rows look.
         ///   - priceLabel: How price labels look.
         ///   - ratingIndicator: How rating indicators look.
         ///   - quantityStepper: How quantity steppers look.
@@ -78,6 +105,15 @@ extension Theme {
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
             bubble: BubbleTokens = BubbleTokens(),
+            ratingPicker: RatingPickerTokens = RatingPickerTokens(),
+            pageIndicator: PageIndicatorTokens = PageIndicatorTokens(),
+            tagList: TagListTokens = TagListTokens(),
+            countdown: CountdownTokens = CountdownTokens(),
+            stepProgress: StepProgressTokens = StepProgressTokens(),
+            statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
+            sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
+            expandableText: ExpandableTextTokens = ExpandableTextTokens(),
+            factRow: FactRowTokens = FactRowTokens(),
             priceLabel: PriceLabelTokens = PriceLabelTokens(),
             ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
             quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
@@ -92,6 +128,15 @@ extension Theme {
             self.chip = chip
             self.iconButton = iconButton
             self.bubble = bubble
+            self.ratingPicker = ratingPicker
+            self.pageIndicator = pageIndicator
+            self.tagList = tagList
+            self.countdown = countdown
+            self.stepProgress = stepProgress
+            self.statusTimeline = statusTimeline
+            self.sectionHeader = sectionHeader
+            self.expandableText = expandableText
+            self.factRow = factRow
             self.priceLabel = priceLabel
             self.ratingIndicator = ratingIndicator
             self.quantityStepper = quantityStepper
@@ -110,6 +155,15 @@ extension Theme {
                 chip: chip.overridden(by: overrides.chip),
                 iconButton: iconButton.overridden(by: overrides.iconButton),
                 bubble: bubble.overridden(by: overrides.bubble),
+                ratingPicker: ratingPicker.overridden(by: overrides.ratingPicker),
+                pageIndicator: pageIndicator.overridden(by: overrides.pageIndicator),
+                tagList: tagList.overridden(by: overrides.tagList),
+                countdown: countdown.overridden(by: overrides.countdown),
+                stepProgress: stepProgress.overridden(by: overrides.stepProgress),
+                statusTimeline: statusTimeline.overridden(by: overrides.statusTimeline),
+                sectionHeader: sectionHeader.overridden(by: overrides.sectionHeader),
+                expandableText: expandableText.overridden(by: overrides.expandableText),
+                factRow: factRow.overridden(by: overrides.factRow),
                 priceLabel: priceLabel.overridden(by: overrides.priceLabel),
                 ratingIndicator: ratingIndicator.overridden(by: overrides.ratingIndicator),
                 quantityStepper: quantityStepper.overridden(by: overrides.quantityStepper),
@@ -135,6 +189,15 @@ extension Theme {
                 ("chip", chip != other.chip),
                 ("iconButton", iconButton != other.iconButton),
                 ("bubble", bubble != other.bubble),
+                ("ratingPicker", ratingPicker != other.ratingPicker),
+                ("pageIndicator", pageIndicator != other.pageIndicator),
+                ("tagList", tagList != other.tagList),
+                ("countdown", countdown != other.countdown),
+                ("stepProgress", stepProgress != other.stepProgress),
+                ("statusTimeline", statusTimeline != other.statusTimeline),
+                ("sectionHeader", sectionHeader != other.sectionHeader),
+                ("expandableText", expandableText != other.expandableText),
+                ("factRow", factRow != other.factRow),
                 ("priceLabel", priceLabel != other.priceLabel),
                 ("ratingIndicator", ratingIndicator != other.ratingIndicator),
                 ("quantityStepper", quantityStepper != other.quantityStepper),

@@ -29,7 +29,8 @@ import SwiftUI
 /// Don't use it for a few named choices, such as sizes: that's a ``ChipGroup``. Don't use it for a count people add
 /// one at a time: that's a ``QuantityStepper``.
 ///
-/// - Made of: the kit's slider thumb (one or two), its filled track, and the title and values in text roles.
+/// - Made of: the kit's slider thumb (one or two), its filled track, and the title and values in text roles, with
+///   a ``TextMarkRoom`` above and beside them.
 /// - Used by: an app's filters and preferences, and its distance and volume settings.
 public struct RangeSlider<Format: FormatStyle & Sendable>: View
 where Format.FormatInput == Double, Format.FormatOutput == String {
@@ -173,7 +174,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
             if metrics.showsValues {
                 // Its top and sides are the slider's; the spacing under it already holds its marks.
                 RangeSliderHeader(title: title, values: values, format: format, isRange: selection.isRange)
-                    .textInkRoom([.top, .horizontal])
+                    .textMarkRoom([.top, .horizontal])
             }
             GeometryReader { proxy in
                 let travel = max(proxy.size.width - side, 1)

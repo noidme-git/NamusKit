@@ -30,7 +30,8 @@ import SwiftUI
 /// Don't use it to filter results: filters narrow what shows, and are chosen with chips or a filter sheet. Don't use
 /// it for actions: that's a menu of buttons.
 ///
-/// - Made of: a system `Menu` holding an inline `Picker`, and an ``Icon`` with the chosen order in a text role.
+/// - Made of: a system `Menu` holding an inline `Picker`, and an ``Icon`` with the chosen order in a text role,
+///   inside a ``TextMarkRoom``.
 /// - Used by: an app's results and list headers.
 public struct SortMenu: View {
     /// One order results can be sorted in.
@@ -124,7 +125,7 @@ struct SortMenuLabel: View {
         }
         .textRole(tokens.textRole ?? .label)
         .foregroundStyle(theme.palette.accent.text)
-        .textInkRoom()
+        .textMarkRoom()
     }
 }
 

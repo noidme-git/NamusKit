@@ -22,6 +22,11 @@ struct StringCatalogTests {
         // Rings and gestures.
         "In progress", "Move to top left", "Move to top right", "Move to bottom left", "Move to bottom right",
         "Choose it from the actions; a double tap does nothing", "%lld new", "All seen", "Copy", "Dismiss",
+        // Molecules: ratings, pages, tags, countdowns, steps, timelines and long words.
+        "Rating", "No rating", "%lld of %lld", "In common", "%lld in common", "Ending soon",
+        "Step %lld of %lld, not started", "Step %lld of %lld, current", "Step %lld of %lld, done",
+        "Step %lld of %lld, failed", "Shows the details", "Hides the details", "Status updated", "Read more",
+        "Read less",
         // Molecules: prices, ratings, choosing and adjusting, images, failures.
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
@@ -33,6 +38,13 @@ struct StringCatalogTests {
     static let keyedWords: [String: String] = [
         "delivery-status.pending": "Sending", "delivery-status.sent": "Sent",
         "delivery-status.delivered": "Delivered", "delivery-status.read": "Read", "delivery-status.failed": "Not sent",
+        // A step's status: "Done" and "Current" would otherwise share a button's and a location's translations.
+        "step-status.upcoming": "Not started", "step-status.current": "Current", "step-status.done": "Done",
+        "step-status.failed": "Failed",
+        // A countdown's end, a page indicator's name, and the names of the step bar, timeline and tag list groups.
+        "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
+        "status-timeline.name": "History", "tag-list.name": "Tags",
+        // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
         "quantity-stepper.remove": "Remove"
     ]
 
@@ -88,9 +100,9 @@ struct StringCatalogTests {
             for (language, localization) in entry.localizations {
                 for (form, unit) in localization.forms {
                     #expect(unit.value.isEmpty == false, "\(key) in \(language), \(form)")
-                    let placeholders = unit.value.components(separatedBy: "%lld").count - 1
+                    // A translation may number its placeholders, "%2$lld", to put them in its own order.
                     #expect(
-                        placeholders == key.components(separatedBy: "%lld").count - 1,
+                        Self.placeholderCount(in: unit.value) == Self.numberCount(in: key),
                         "\(key) in \(language), \(form)"
                     )
                 }
@@ -98,10 +110,23 @@ struct StringCatalogTests {
         }
     }
 
+    /// How many number placeholders `value` holds, in order ("%lld") or numbered ("%2$lld").
+    static func placeholderCount(in value: String) -> Int {
+        value.matches(of: /%([0-9]+\$)?lld/).count
+    }
+
+    /// How many numbers `key` holds.
+    static func numberCount(in key: String) -> Int {
+        key.components(separatedBy: "%lld").count - 1
+    }
+
     /// "Only %lld left" was one string, so Hindi, Tamil and Telugu said "1" with the verb for many.
+    ///
+    /// A word with two numbers, a position and a total such as "%lld of %lld", counts nothing a noun agrees with, and
+    /// the String Catalog compiler can't vary it by plural without saying which number to follow: it's one string.
     @Test("Every word that holds a count has a form for one and a form for others, in every language")
     func countsArePlural() {
-        for (key, entry) in catalog.strings where key.contains("%lld") {
+        for (key, entry) in catalog.strings where Self.numberCount(in: key) == 1 {
             for (language, localization) in entry.localizations {
                 #expect(localization.stringUnit == nil, "\(key) in \(language) has a form for every count")
                 #expect(Set(localization.plural?.keys ?? [:].keys) == ["one", "other"], "\(key) in \(language)")

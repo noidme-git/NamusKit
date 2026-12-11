@@ -13,8 +13,8 @@ import SwiftUI
 /// ```
 ///
 /// The row is at least ``HitArea/minimumSize`` tall, taller at a comfortable density, with the theme's spacing, and
-/// keeps room above and below its content for the marks Devanagari, Tamil and Telugu draw above and below the line, so
-/// they stay inside the row when its words fill it.
+/// keeps the smallest of it, grown with the text, above and below its content, so the marks Devanagari, Tamil and
+/// Telugu draw above and below the line stay inside the row when its words fill it.
 /// VoiceOver reads it as one element. The row asks for the title, the subtitle and the trailing content first, then
 /// what the leading content says, so the row's name comes first and a state after it, as in "Family, Muted": it gives
 /// the leading content a lower sort priority within the row. That's the intended order, not a proven one: the tests
@@ -119,7 +119,7 @@ public struct ListRow<Leading: View, Trailing: View>: View {
                 trailing
             }
         }
-        .textInkRoom(.vertical)
+        .textMarkRoom(.vertical)
         .frame(minHeight: theme.density.minimumRowHeight)
         .viewAccessibility(Self.accessibility)
     }

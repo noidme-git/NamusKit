@@ -51,6 +51,7 @@ extension LogCoverageTests {
         case segmentedRing, ringProgress, gestureModifiers
         case bubbleShape, deliveryMark, durationText, waveformBars, typingDots
         case captionLabelStyle, distanceText, codeGroupsText, watermark, personColor
+        case tagList
         case priceLabel, ratingIndicator
 
         /// Why it writes nothing.
@@ -140,6 +141,8 @@ extension LogCoverageTests {
             case .bubbleShape, .deliveryMark, .durationText, .waveformBars, .typingDots, .captionLabelStyle,
                  .distanceText, .codeGroupsText, .watermark, .personColor:
                 conversationReason
+            case .tagList:
+                "TagList only draws the tags it's given; nothing in it can be tapped or changes by itself."
             case .priceLabel:
                 "PriceLabel only shows the prices it's given; an amount is never logged, and the app writes the change."
             case .ratingIndicator:
@@ -158,6 +161,8 @@ extension LogCoverageTests {
         case .control(let sample): controlDuty(of: sample)
         case .conversation(let sample): conversationDuty(of: sample)
         case .gesture(let sample): gestureDuty(of: sample)
+        case .progress(let sample): progressDuty(of: sample)
+        case .content(let sample): contentDuty(of: sample)
         case .input(let sample): inputDuty(of: sample)
         case .display(let sample): displayDuty(of: sample)
         }

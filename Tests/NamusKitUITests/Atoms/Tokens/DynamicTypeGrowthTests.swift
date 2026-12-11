@@ -19,7 +19,7 @@ struct DynamicTypeGrowthTests {
     }
 
     @Test("With the text: grows as far as larger text does, keeps its size for smaller text", arguments: [
-        (0.8, 2), (1, 2), (1.5, 3), (3.1, 6), (.nan, 2), (.infinity, 2)
+        (0.8, 2), (1, 2), (2, 4), (3.1, 6), (.nan, 2), (.infinity, 2)
     ] as [(CGFloat, CGFloat)])
     func withText(textScale: CGFloat, length: CGFloat) {
         #expect(DynamicTypeGrowth.withText.scaled(2, textScale: textScale) == length)
@@ -34,5 +34,6 @@ struct DynamicTypeGrowthTests {
         #expect(IconButtonMetrics.growth == .twice)
         #expect(IndicatorDotMetrics.growth == .twice)
         #expect(StepMarkerMetrics.growth == .twice)
+        #expect(TextMarkRoom.growth == .withText)
     }
 }

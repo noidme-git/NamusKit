@@ -30,7 +30,7 @@ struct QuantityStepperTests {
     func steps() {
         let log = MoleculeLog()
         let events = QuantityStepperEvents(log: log.log)
-        let value = MoleculeValue(8)
+        let value = HeldValue(8)
         func perform(_ action: QuantityStepperAction, step: Int = 1, onRemove: (() -> Void)? = nil) {
             QuantityStepperRules(range: 1...10, step: step, onRemove: onRemove)
                 .perform(action, source: .button, value: value.binding, events: events)
@@ -77,7 +77,7 @@ struct QuantityStepperTests {
     @Test("While the app updates it, every action waits, VoiceOver hears In progress, and the start is announced")
     func updating() {
         let log = MoleculeLog()
-        let value = MoleculeValue(4)
+        let value = HeldValue(4)
         var removed = 0
         let rules = QuantityStepperRules(range: 1...10, isUpdating: true) { removed += 1 }
         let events = QuantityStepperEvents(log: log.log)
