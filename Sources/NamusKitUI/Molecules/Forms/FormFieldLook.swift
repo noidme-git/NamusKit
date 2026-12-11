@@ -2,6 +2,14 @@ import Accessibility
 import NamusKitCore
 import SwiftUI
 
+/// Which of a form field's inputs holds the focus: a secure field keeps both, one shown at a time.
+enum FormFieldInput: Hashable {
+    /// The secure field, which hides what's typed.
+    case hidden
+    /// The text field, which shows what's typed.
+    case shown
+}
+
 /// A form field's words and symbols, what VoiceOver hears of it, and what its button and errors do.
 enum FormFieldLook {
     /// The fewest lines a field on the vertical axis shows.
@@ -92,6 +100,18 @@ enum FormFieldLook {
         isRevealed ? "eye.slash" : "eye"
     }
 
+    /// The input that shows: the text field while what's typed is revealed (or the field isn't secure), else the
+    /// secure field.
+    static func input(isRevealed: Bool) -> FormFieldInput {
+        isRevealed ? .shown : .hidden
+    }
+
+    /// Where the focus goes once show and hide turns to `isRevealed`: to the input now shown where an input had it
+    /// (`focus`), so the person keeps typing and the keyboard stays; nowhere where none had it.
+    static func focus(after focus: FormFieldInput?, isRevealed: Bool) -> FormFieldInput? {
+        focus == nil ? nil : input(isRevealed: isRevealed)
+    }
+
     /// What a tap on show or hide does: writes the state it turns to, then turns it.
     static func toggleReveal(_ isRevealed: Binding<Bool>, events: FormFieldEvents) {
         events.revealToggled(isOn: !isRevealed.wrappedValue)
@@ -134,11 +154,13 @@ struct FormFieldEvents {
         self.log = log.component(Self.category)
     }
 
-    /// What's typed went over the field's limit, or came back within it.
-    func limitChanged(isOver: Bool) {
+    /// What's typed went from over the field's limit (`wasOver`) or within it to `isOver`, or, when the two are the
+    /// same, the field appeared with it: over the limit is a warning, back within it a debug entry, and a field that
+    /// appears within its limit nothing.
+    func limitChanged(from wasOver: Bool, to isOver: Bool) {
         if isOver {
             log.warning("overLimit")
-        } else {
+        } else if wasOver {
             log.debug("withinLimit")
         }
     }
