@@ -128,7 +128,7 @@ struct PersistedState: Sendable {
         case (.number(let seconds), .duration): seconds.isFinite ? .duration(.seconds(seconds)) : nil
         case (.string(let text), .decimal): Decimal(string: text).map(Value.decimal)
         case (.string(let text), .string), (.string(let text), .id): .string(text)
-        case (.string(let text), .date): ValueCoercion.date(text).map(Value.date)
+        case (.string(let text), .date): ContentRules.date(from: text).map(Value.date)
         case (.string(let text), .named(let name)): types.enumerations[name] != nil ? .string(text) : nil
         default: nil
         }
