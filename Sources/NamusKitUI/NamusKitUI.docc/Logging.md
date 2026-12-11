@@ -69,7 +69,7 @@ Each view writes on a copy of the log, under a category of its own: "ui." and it
 | `ui.reaction-picker` | ``ReactionPicker`` | `chosen`, with the choice's place, `removed` and `moreTapped`; never the emoji |
 | `ui.voice-clip-player` | ``VoiceClipPlayer`` | `playTapped`, `pauseTapped` and `retryTapped`, with how (`tap` or `accessibility`); `seeked`, with a band of where it went; `rateChanged`, as a percentage; `stateChanged` at debug; `loadFailed` at warning; never the clip or its length |
 | `ui.transfer-overlay` | ``TransferOverlay`` | `downloadTapped`, `sendTapped`, `cancelTapped` and `retryTapped`; `stateChanged` at debug, a moving transfer once for each quarter; never the file or its size |
-| `ui.send-button` | ``SendButton`` | `sendTapped`, `saveTapped` and `scheduleRequested`; `recordStarted`, with how, `recordLocked`, `recordSent` and `recordCancelled`, with why; `tooShort` at warning; never what's sent |
+| `ui.send-button` | ``SendButton`` | `sendTapped`, `saveTapped` and `scheduleRequested`; `recordStarted`, with how, `recordLocked`, `recordSent` and `recordCancelled`, with why (`slid`, `dismissed`, `tooShort` or `system`); `tooShort` and `touchCancelled`, a recording whose touch the system took, at warning; `pressAbandoned`, a press that slid off or was taken, at debug; never what's sent |
 | `ui.jump-button` | ``JumpButton`` | `tapped`, with whether there were new items; never how many |
 | `ui.action-tile` | ``ActionTile`` | `tapped`; for a toggle, `toggled` when a person taps it, `changed` whenever its value changes; never its word |
 | `ui.call-row` | ``CallRow`` | `tapped`, with the call's identifier redacted, and `infoTapped`; never the name, the date or the length |

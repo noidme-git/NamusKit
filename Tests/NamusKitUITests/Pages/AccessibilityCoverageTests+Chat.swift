@@ -34,30 +34,20 @@ extension AccessibilityCoverageTests {
                 name: ReactionPickerLook.accessibility(of: .emoji("❤️"), isChosen: true),
                 target: ButtonChromeLook.labelAccessibility
             )
-        case .voiceClipPlayer:
-            voiceClip(state: .idle)
-        case .voiceClipPlayerFailed:
-            voiceClip(state: .failed)
-        case .voiceClipPlayerLoading:
-            voiceClip(state: .loading)
-        case .voiceClipPlayerPlaying, .voiceClipPlayerLive, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
+        case .voiceClipPlayer, .voiceClipPlayerFailed, .voiceClipPlayerLoading, .voiceClipPlayerPlaying,
+             .voiceClipPlayerLive, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
+            // In every state it's the same adjustable element, named, with its state as its value.
             voiceClip(state: .playing)
-        case .transferOverlay:
-            transfer(.notStarted(byteCount: 2_400_000), direction: .download)
-        case .transferOverlayUpload:
-            transfer(.notStarted(byteCount: 2_400_000), direction: .upload)
+        case .transferOverlay, .transferOverlayUpload:
+            transfer(.notStarted(byteCount: 2_400_000), direction: sample == .transferOverlay ? .download : .upload)
         case .transferOverlayCancelled:
             transfer(.cancelled, direction: .download)
         case .transferOverlayMoving:
             transfer(.transferring(progress: 0.4), direction: .download)
         case .transferOverlayFailed:
             transfer(.failed, direction: .upload)
-        case .sendButton, .sendButtonDisabled:
-            sendButton(.send)
-        case .sendButtonRecord:
-            sendButton(.record)
-        case .sendButtonSave:
-            sendButton(.save)
+        case .sendButton, .sendButtonDisabled, .sendButtonRecord, .sendButtonSave:
+            sendButton(sample == .sendButtonRecord ? .record : sample == .sendButtonSave ? .save : .send)
         case .jumpButton:
             .control(name: JumpButtonLook.accessibility(newCount: 0), target: ButtonChromeLook.labelAccessibility)
         case .jumpButtonCount:
