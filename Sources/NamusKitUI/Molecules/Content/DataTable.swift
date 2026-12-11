@@ -38,10 +38,11 @@ import SwiftUI
 /// VoiceOver reads the table as a "Table" group with how many rows it has, then row by row, each with its headers:
 /// "Size: M", then "Chest: 96 cm, Waist: 81 cm", with "highlighted" after a cell in a highlighted column, and
 /// "Selected" for a highlighted row; the titles and the cells as drawn are left out, so nothing is read twice, and an
-/// empty cell isn't read. A row people can tap is a button, with the theme's focus ring, taking taps over at least
-/// ``HitArea/minimumSize``; Voice Control answers to its name. A press anywhere on the row dims all of it. It
-/// writes to the log under "ui.data-table": at debug, how many rows and columns it shows as it appears and as that
-/// changes; at info, each row tapped and each unit chosen, by index. Never a title or a cell.
+/// empty cell isn't read. A row people can tap is a button, one stop for the keyboard with the theme's focus ring
+/// round its name, taking taps over at least ``HitArea/minimumSize``; Voice Control answers to its name. A press
+/// anywhere on the row dims all of it. It writes to the log under "ui.data-table": at debug, how many rows and columns
+/// it shows as it appears and as that changes; at info, each row tapped and each unit chosen, by index. Never a title
+/// or a cell.
 ///
 /// Don't use it for a list of things people open: those are rows. Don't put more than a few words in a cell: below the
 /// accessibility sizes a cell doesn't wrap, so a long one makes a wide column.
@@ -219,10 +220,10 @@ public struct DataTable: View {
         }
     }
 
-    /// `content`, the part of a row VoiceOver reads it by, read with the row's headers and cells: a button where rows
-    /// can be tapped.
+    /// `content`, the part of a row VoiceOver reads it by, its name or, stacked, the whole row, read with the row's
+    /// headers and cells: a button where rows can be tapped, the row's one stop for the keyboard.
     private func readable(_ content: some View, row: Row, at index: Int, events: DataTableEvents) -> some View {
-        pressable(content, row: index, events: events)
+        pressable(content, row: index, column: 0, events: events)
             .viewAccessibility(DataTableLook.rowAccessibility(
                 row,
                 columns: columns,
@@ -232,18 +233,24 @@ public struct DataTable: View {
             ))
     }
 
-    /// `content`, one part of the row at `index`: where rows can be tapped, a button that taps the row and dims with
-    /// the rest of the row while any part of it is pressed; else just the part.
+    /// `content`, the part in `column` of the row at `index`: where rows can be tapped, a button that taps the row
+    /// and dims with the rest of the row while any part of it is pressed, which takes keyboard focus only where
+    /// ``DataTableLook/isFocusable(column:)`` says so, so the row is one stop; else just the part.
     @ViewBuilder
-    private func pressable(_ content: some View, row index: Int, events: DataTableEvents) -> some View {
+    private func pressable(_ content: some View, row index: Int, column: Int, events: DataTableEvents) -> some View {
         if let onRowTap {
-            Button {
+            let button = Button {
                 DataTableLook.tapRow(index, events: events, onRowTap: onRowTap)
             } label: {
                 content
                     .pressResponse(isPressed: pressedRow == index, settles: false)
             }
             .buttonStyle(DataTableRowButtonStyle(row: index, pressedRow: $pressedRow))
+            if DataTableLook.isFocusable(column: column) {
+                button
+            } else {
+                button.focusable(false)
+            }
         } else {
             content
         }
@@ -265,6 +272,7 @@ public struct DataTable: View {
                         pressable(
                             cell(words, row: index, column: column, tallest: tallest),
                             row: index,
+                            column: column,
                             events: events
                         )
                     }
@@ -317,8 +325,9 @@ extension View {
 }
 
 /// The button on each part of a row people can tap: it tells the table while it's pressed, so the table dims every
-/// part of the row as one, and draws the theme's focus ring round its part and takes taps over at least
-/// ``HitArea/minimumSize``, as ``MarkButtonStyle`` does. It doesn't dim its part itself: the table does.
+/// part of the row as one, and draws the theme's focus ring round its part, where its part takes focus, and takes
+/// taps over at least ``HitArea/minimumSize``, as ``MarkButtonStyle`` does. It doesn't dim its part itself: the table
+/// does.
 private struct DataTableRowButtonStyle: ButtonStyle {
     /// The row's index.
     let row: Int

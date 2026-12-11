@@ -92,6 +92,14 @@ enum DataTableLook {
         return current == row ? nil : current
     }
 
+    /// Whether the button on a tappable row's part in `column`, counted from the first, takes keyboard focus: only
+    /// the row's name, in the first column, or the whole row where rows stack, so each row is one stop as people move
+    /// through the table with the keyboard, with the focus ring round its name. The cells after it stay buttons that
+    /// tap and dim the row, out of the focus order as they are out of what VoiceOver reads.
+    static func isFocusable(column: Int) -> Bool {
+        column == 0
+    }
+
     /// The text role of a cell: the headline for a title or a row's name, else the tokens' cell role; the emphasis
     /// role on a highlighted row or column, so the highlight shows by weight as well as by colour.
     static func textRole(isHeader: Bool, isHighlighted: Bool, tokens: DataTableTokens) -> TextRole {
