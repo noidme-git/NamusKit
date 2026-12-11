@@ -40,6 +40,7 @@ public struct LoadedImage: View {
     private let reference: ImageReference?
     private let preview: ImageReference?
     private let contentMode: ContentMode
+    private let startStopwatch: @Sendable () -> Stopwatch
 
     /// Creates a loaded image.
     ///
@@ -49,9 +50,20 @@ public struct LoadedImage: View {
     ///     hidden; none by default.
     ///   - contentMode: Whether the image fills its frame, cropped, or fits inside it: fills by default.
     public init(_ reference: ImageReference?, preview: ImageReference? = nil, contentMode: ContentMode = .fill) {
+        self.init(reference, preview: preview, contentMode: contentMode, clock: ContinuousClock())
+    }
+
+    /// Creates a loaded image that times its loads on `clock`: what a test gives, to read how long a load took.
+    init(
+        _ reference: ImageReference?,
+        preview: ImageReference?,
+        contentMode: ContentMode,
+        clock: some Clock<Duration>
+    ) {
         self.reference = reference
         self.preview = preview
         self.contentMode = contentMode
+        startStopwatch = { Stopwatch(clock) }
     }
 
     @Environment(\.resolvedTheme) private var theme
@@ -59,7 +71,7 @@ public struct LoadedImage: View {
     @Environment(\.displayScale) private var displayScale
     @EnvironmentLog private var log
     @State private var phase = LoadedImagePhase.loading
-    @State private var previewImage: Image?
+    @State private var loadedPreview: LoadedPreview?
     @State private var attempt = 0
 
     /// The image, or what stands for it.
@@ -84,6 +96,8 @@ public struct LoadedImage: View {
     @ViewBuilder
     private func content(size: CGSize, tokens: LoadedImageTokens) -> some View {
         let shown = LoadedImagePhase.shown(phase, hasReference: reference != nil, hasLoader: loader != nil)
+        // Only the preview of this image: one loaded for another, before this view's preview changed, never shows.
+        let previewImage = LoadedPreview.kept(loadedPreview, for: preview)?.image
         switch shown {
         case .loaded(let image):
             image
@@ -133,15 +147,18 @@ public struct LoadedImage: View {
     private func load(pixelSize: CGSize) async {
         phase = .loading
         let events = LoadedImageEvents(log: log)
-        // The preview first, so it shows while the image loads.
-        if previewImage == nil, let preview, let loader {
-            previewImage = await LoadedImageLook.preview(preview, loader: loader, pixelSize: pixelSize, events: events)
+        // A preview loaded for another image is dropped; then this one's loads first, so it shows while the image does.
+        loadedPreview = LoadedPreview.kept(loadedPreview, for: preview)
+        if loadedPreview == nil, let preview, let loader {
+            let image = await LoadedImageLook.preview(preview, loader: loader, pixelSize: pixelSize, events: events)
+            guard !Task.isCancelled else { return }
+            loadedPreview = image.map { LoadedPreview(id: preview.id, image: $0) }
         }
         let loaded = await LoadedImageLook.run(
             reference,
             loader: loader,
             pixelSize: pixelSize,
-            stopwatch: Stopwatch(ContinuousClock()),
+            stopwatch: startStopwatch(),
             events: events
         )
         guard !Task.isCancelled else { return }
@@ -168,128 +185,6 @@ struct LoadedImageRetryButton: View {
         .buttonStyle(MarkButtonStyle(focusShape: theme.corners.shape(for: .card)))
         .viewAccessibility(LoadedImageLook.retryAccessibility)
     }
-}
-
-/// Where a loaded image is in its load.
-enum LoadedImagePhase: Equatable {
-    /// It's loading, or about to.
-    case loading
-    /// It's loaded.
-    case loaded(Image)
-    /// It failed to load.
-    case failed
-    /// It may not be seen yet.
-    case concealed
-    /// There's no loader to load it with.
-    case empty
-
-    /// What shows: a lock for an image that may not be seen, with or without a loader; else an empty placeholder where
-    /// there's no loader to load it with; else `phase`.
-    static func shown(_ phase: LoadedImagePhase, hasReference: Bool, hasLoader: Bool) -> LoadedImagePhase {
-        guard hasReference else { return .concealed }
-        guard hasLoader else { return .empty }
-        return phase
-    }
-}
-
-/// What a loaded image asks its loader for: loaded again whenever any part changes.
-struct LoadedImageRequest: Hashable {
-    let referenceID: String?
-    let previewID: String?
-    let attempt: Int
-    let pixelSize: CGSize
-
-    /// A frame of `size` points at `scale`, in whole pixels.
-    static func pixelSize(_ size: CGSize, scale: CGFloat) -> CGSize {
-        CGSize(width: (size.width * scale).rounded(.up), height: (size.height * scale).rounded(.up))
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(referenceID)
-        hasher.combine(previewID)
-        hasher.combine(attempt)
-        hasher.combine(pixelSize.width)
-        hasher.combine(pixelSize.height)
-    }
-}
-
-/// How a loaded image loads, and what VoiceOver hears of it.
-enum LoadedImageLook {
-    /// Loads `reference`, if it may be seen, through `loader`, sized for `pixelSize`, writing to `events` what
-    /// happened: without a reference, it stays hidden; without a loader, it falls back to a placeholder.
-    static func run(
-        _ reference: ImageReference?,
-        loader: (any ImageLoader)?,
-        pixelSize: CGSize,
-        stopwatch: Stopwatch,
-        events: LoadedImageEvents
-    ) async -> LoadedImagePhase {
-        guard let reference else { return .concealed }
-        guard let loader else {
-            events.fellBack()
-            return .empty
-        }
-        return await load(reference, loader: loader, pixelSize: pixelSize, stopwatch: stopwatch, events: events)
-    }
-
-    /// Loads `reference` through `loader`, sized for `pixelSize`, writing to `events` the load it starts and how long
-    /// it took on `stopwatch`, or its failure; cancelled, it's still loading.
-    static func load(
-        _ reference: ImageReference,
-        loader: any ImageLoader,
-        pixelSize: CGSize,
-        stopwatch: Stopwatch,
-        events: LoadedImageEvents
-    ) async -> LoadedImagePhase {
-        events.loading(reference)
-        do {
-            let image = try await loader.image(for: reference, pixelSize: pixelSize)
-            events.loaded(after: stopwatch.elapsed)
-            return .loaded(image)
-        } catch is CancellationError {
-            return .loading
-        } catch {
-            events.loadFailed(error)
-            return .failed
-        }
-    }
-
-    /// Loads the preview `reference` through `loader`; nil, written to `events`, where it fails.
-    static func preview(
-        _ reference: ImageReference,
-        loader: any ImageLoader,
-        pixelSize: CGSize,
-        events: LoadedImageEvents
-    ) async -> Image? {
-        do {
-            return try await loader.image(for: reference, pixelSize: pixelSize)
-        } catch is CancellationError {
-            return nil
-        } catch {
-            events.previewFailed()
-            return nil
-        }
-    }
-
-    /// What a tap on the failed placeholder does: writes it to `events`, then counts another `attempt`, which loads the
-    /// image again.
-    static func retry(attempt: Binding<Int>, events: LoadedImageEvents) {
-        events.retryTapped()
-        attempt.wrappedValue += 1
-    }
-
-    /// What VoiceOver hears of a loaded image: one element, an image, read by `label`; nothing without one.
-    static func imageAccessibility(label: Text?) -> ViewAccessibility {
-        guard let label else { return .hidden }
-        return .reading(.given(label), traits: .isImage)
-    }
-
-    /// What VoiceOver hears of the failed placeholder's button: the placeholder's words, then what activating it does.
-    static let retryAccessibility = ViewAccessibility(hint: .kit(LocalizedStringResource(
-        "Tries loading it again",
-        bundle: #bundle,
-        comment: "VoiceOver's hint on an image that failed to load: activating it loads it again."
-    )))
 }
 
 /// What a loaded image writes to the log, under "ui.loaded-image": its loads, how long they took, their failures, a
@@ -338,11 +233,44 @@ struct LoadedImageEvents {
     }
 }
 
+/// The previews' image loader: a symbol for most references, a failure for "failed", and a load that waits an hour
+/// for "slow", so each state shows.
+private final class PreviewImageLoader: ImageLoader {
+    func image(for reference: ImageReference, pixelSize: CGSize) async throws -> Image {
+        switch reference.id {
+        case "failed":
+            throw URLError(.notConnectedToInternet)
+        case "slow":
+            try await Task.sleep(for: .seconds(3_600))
+            return Image(systemName: "photo")
+        case "preview":
+            return Image(systemName: "person.crop.square.fill")
+        default:
+            return Image(systemName: "photo.artframe")
+        }
+    }
+}
+
 #Preview("Loaded image") {
     ThemesPreview {
+        HStack(spacing: 8) {
+            // Loaded, loading, loading over its preview, failed, hidden over its preview, and hidden.
+            LoadedImage(ImageReference(id: "photo"))
+                .frame(width: 72, height: 96)
+            LoadedImage(ImageReference(id: "slow"))
+                .frame(width: 72, height: 96)
+            LoadedImage(ImageReference(id: "slow"), preview: ImageReference(id: "preview"))
+                .frame(width: 72, height: 96)
+            LoadedImage(ImageReference(id: "failed"))
+                .frame(width: 72, height: 96)
+            LoadedImage(nil, preview: ImageReference(id: "preview"))
+                .frame(width: 72, height: 96)
+            LoadedImage(nil)
+                .frame(width: 72, height: 96)
+        }
+        .imageLoader(PreviewImageLoader())
+        // Without a loader: the empty placeholder.
         LoadedImage(ImageReference(id: "photo"))
-            .frame(width: 72, height: 96)
-        LoadedImage(nil)
             .frame(width: 72, height: 96)
     }
 }
