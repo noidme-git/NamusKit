@@ -26,7 +26,7 @@ struct NearbyChannelsModelTests {
         #expect(model.currentChannel?.geohash == Geohash(Spot.home, length: 5))
         #expect(model.channels.first?.isCurrent == true)
         #expect(model.permission == .authorized)
-        #expect(model.error == nil)
+        #expect(model.locationError == nil)
         #expect(world.logged(.info, "places-ui.channels", "at district precision"))
     }
 
@@ -64,7 +64,7 @@ struct NearbyChannelsModelTests {
         let refusing = World(authorization: .notDetermined, answer: LocationAuthorization(access: .restricted))
         let refused = refusing.channels()
         await refused.requestPermission()
-        #expect(refused.error == .notAuthorized(.restricted))
+        #expect(refused.locationError == .notAuthorized(.restricted))
         #expect(refused.permission == .restricted)
     }
 
@@ -73,18 +73,17 @@ struct NearbyChannelsModelTests {
         let model = await started()
         world.source.setAuthorization(LocationAuthorization(access: .servicesOff))
         await waitUntil { model.channels.isEmpty }
-        #expect(model.error == .notAuthorized(.servicesOff))
-        #expect(model.permission == .denied)
+        #expect(model.locationError == .notAuthorized(.servicesOff))
+        #expect(model.permission == .restricted)
     }
 
     @Test("The channels follow the person every refresh interval")
     func refreshes() async {
         let model = await started()
         world.source.report(location(Spot.farAway, at: world.clock.date.addingTimeInterval(300)))
-        await settle()
+        await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(300))
         await waitUntil { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 5) }
-        #expect(world.logged(.info, "places-ui.channels", "the person's cell changed: true"))
     }
 
     @Test("Without a refresh interval, nothing waits on the clock")
@@ -113,14 +112,14 @@ struct NearbyChannelsModelTests {
         await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(15))
         await started.value
-        #expect(model.error == .locationUnavailable)
+        #expect(model.locationError == .locationUnavailable)
         #expect(model.channels.isEmpty)
     }
 
     @Test("Stopping ends the refreshes; the channels stay")
     func stop() async {
         let model = await started()
-        await settle()
+        await world.clock.waitForSleepers(count: 1)
         model.stop()
         #expect(await eventually { world.clock.sleeperCount == 0 })
         #expect(model.channels.count == 9)

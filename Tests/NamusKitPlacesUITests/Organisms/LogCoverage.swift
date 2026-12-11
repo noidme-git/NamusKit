@@ -79,9 +79,10 @@ enum LogCoverage {
     /// The organisms that write under the category of the model that owns them, and why.
     static let ownersCategory: [String: String] = [
         "Organisms/PlacePickerModel+Searching.swift": "The picker's searches, with its log.",
-        "Organisms/LiveLocationModel+Sharing.swift": "The sharing model's starts, stops and views, with its log.",
+        "Organisms/LiveLocationModel+Sharing.swift": "The sharing model's starts, relaunches and views, with its log.",
+        "Organisms/LiveLocationModel+Stopping.swift": "The sharing model's stops and Low Power Mode, with its log.",
         "Organisms/LiveLocationModel+Extending.swift": "The sharing model's extensions, with its log.",
-        "Organisms/ShareRelay.swift": "Each share's relay to the delivery, made with the sharing model's log.",
+        "Organisms/ShareRelay.swift": "Each share's relay to the sender, made with the sharing model's log.",
         "Organisms/ShareJournal.swift": "The sharing model's saved shares, made with its log."
     ]
 
@@ -90,13 +91,13 @@ enum LogCoverage {
         "Place": "A value the app's search gives: the picker logs picking one, by its identifier, redacted.",
         "PlaceChoice": "A value: the picker logs what was picked.",
         "PlaceSearch": "The app's seam: the picker logs each search, its results and its failures.",
-        "LocationShareDelivery": "The app's seam: the sharing model's relays log each update handed over and failures.",
+        "LiveShareSender": "The app's seam: the sharing model's relays log each update handed over and failures.",
         "PlacesUIError": "A value: the error the models throw, after logging the refusal or the failure.",
-        "DistanceDisplay": "Pure rounding: a distance is never logged.",
+        "ApproximateDistance": "Pure rounding: a distance is never logged.",
         "LiveShare": "A value the sharing model makes; it logs each change of phase, by the share's identifier.",
         "NearbyChannel": "A value naming a place: the channels model logs only how many and their length.",
         "SharingDurations": "A policy value: the sharing model logs the choices and refusals it decides.",
-        "RecipientPolicy": "A policy value: the sharing model logs the recipients it refuses.",
+        "SharingRecipientPolicy": "A policy value: the sharing model logs the recipients it refuses.",
         "SharingStopPolicy": "A policy value: the sharing model logs the stops and removals it decides."
     ]
 }

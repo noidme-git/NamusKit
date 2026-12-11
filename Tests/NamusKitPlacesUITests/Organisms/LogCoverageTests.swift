@@ -65,7 +65,7 @@ struct LogCoverageTests {
         let picker = world.picker(search: search, precision: .neighborhood)
         await picker.start()
         picker.searchText = "zebra"
-        await settle()
+        await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .milliseconds(300))
         await waitUntil { !picker.isSearching }
         picker.choosePlace(Place.park.id)
@@ -133,7 +133,7 @@ struct LogCoverageTests {
     @Test("Sharing logs the sheet, starts, views, extensions, stops and ends, and saving")
     func sharing() async throws {
         world.report(Spot.home)
-        let model = world.sharing(recipientPolicy: RecipientPolicy(maximumRecipients: 2))
+        let model = world.sharing(recipientPolicy: SharingRecipientPolicy(maximumRecipients: 2))
         model.selectDuration(.seconds(7))
         model.selectDuration(.seconds(60 * 60))
         model.selectPrecision(.exact)
@@ -141,16 +141,18 @@ struct LogCoverageTests {
         model.toggleRecipient("zebra-other")
         model.toggleRecipient("zebra-third")
         model.toggleRecipient("zebra-other")
-        try await model.start()
+        try await model.startSharing()
         let share = try #require(model.shares.first)
         model.noteViewed(by: "zebra-viewer", in: share.id, at: world.clock.date)
         model.noteViewed(by: "zebra-viewer", in: UUID(), at: world.clock.date)
-        try await model.extend(share.id, by: .seconds(15 * 60))
-        await #expect(throws: PlacesUIError.durationNotOffered) { try await model.extend(share.id, by: .seconds(1)) }
+        try await model.extendSharing(share.id, by: .seconds(15 * 60))
+        await #expect(throws: PlacesUIError.durationNotOffered) {
+            try await model.extendSharing(share.id, by: .seconds(1))
+        }
         await model.setLowPowerMode(true)
-        await model.stop(share.id)
-        await model.stop(share.id)
-        await model.stopAll()
+        await model.stopSharing(share.id)
+        await model.stopSharing(share.id)
+        await model.stopSharingAll()
 
         let category = "places-ui.sharing"
         expectEntry(.warning, category, "Didn't choose a duration the sheet doesn't offer: PlacesUIError.duration")
@@ -185,17 +187,19 @@ struct LogCoverageTests {
     func sharingFailures() async throws {
         world.report(Spot.home)
         let model = world.sharing(stopPolicy: SharingStopPolicy(stopsInLowPowerMode: true, endedShareLifetime: .zero))
-        await #expect(throws: PlacesUIError.noRecipients) { try await model.start() }
-        world.delivery.fail(for: "zebra-failing")
+        await #expect(throws: PlacesUIError.noRecipients) { try await model.startSharing() }
+        world.sender.fail(for: "zebra-failing")
         model.toggleRecipient("zebra-failing")
-        await #expect(throws: PlacesUIError.sendFailed) { try await model.start() }
+        await #expect(throws: PlacesUIError.sendFailed) { try await model.startSharing() }
         model.toggleRecipient("zebra-chat")
-        try await model.start()
+        try await model.startSharing()
         let share = try #require(model.shares.first)
-        world.delivery.failLocations(fromSequence: 2)
-        await #expect(throws: PlacesUIError.sendFailed) { try await model.extend(share.id, by: .seconds(15 * 60)) }
+        world.sender.failLocations(fromSequence: 2)
+        await #expect(throws: PlacesUIError.sendFailed) {
+            try await model.extendSharing(share.id, by: .seconds(15 * 60))
+        }
         model.toggleRecipient("zebra-chat")
-        try await model.start()
+        try await model.startSharing()
         await model.setLowPowerMode(true)
         let restored = world.sharing()
         await restored.restore()
@@ -232,7 +236,7 @@ struct LogCoverageTests {
         let model = world.sharing()
         await model.restore()
         model.toggleRecipient("zebra-chat")
-        await #expect(throws: PlacesUIError.alreadySharing) { try await model.start() }
+        await #expect(throws: PlacesUIError.alreadySharing) { try await model.startSharing() }
 
         let category = "places-ui.sharing"
         expectEntry(.debug, category, "Read 1 saved shares")
@@ -240,5 +244,35 @@ struct LogCoverageTests {
         expectEntry(.warning, category, "Didn't start a share with <id:")
         expectEntry(.debug, category, "Share <id:")
         expectNothingPersonal(shares: [saved.id])
+    }
+
+    @Test("Sharing logs Low Power Mode refusing a start, and saved shares that can't carry on")
+    func sharingRestoreFailures() async throws {
+        let world = World(authorization: LocationAuthorization(access: .denied))
+        let saved = SavedShare(
+            id: UUID(),
+            recipient: "zebra-chat",
+            precision: .exact,
+            startDate: world.clock.date,
+            endDate: world.clock.date.addingTimeInterval(600),
+            nextSequence: 3
+        )
+        world.store.save(try SavedShares.encode([saved]), to: "places-ui.live-shares")
+        let model = world.sharing(stopPolicy: SharingStopPolicy(stopsInLowPowerMode: true))
+        await model.restore()
+        await model.setLowPowerMode(true)
+        model.toggleRecipient("zebra-other")
+        await #expect(throws: PlacesUIError.lowPowerMode) { try await model.startSharing() }
+
+        let category = "places-ui.sharing"
+        let refusal = "didn't carry on after the relaunch: PlacesUIError.notAuthorized denied"
+        #expect(world.logged(.warning, category, refusal))
+        #expect(world.logged(.notice, category, "Sending the end of share <id:"))
+        #expect(world.logged(.info, category, "ended: authorizationRevoked"))
+        #expect(world.logged(.warning, category, "Didn't start sharing: PlacesUIError.lowPowerMode"))
+        for entry in world.sink.entries {
+            #expect(entry.message.localizedCaseInsensitiveContains("zebra") == false, "\(entry.message)")
+            #expect(entry.message.contains(saved.id.uuidString) == false, "\(entry.message)")
+        }
     }
 }

@@ -8,10 +8,10 @@ import Testing
 
 @Suite("Places' values as UI's")
 struct AdapterTests {
-    @Test("A location permission shows as a permission status", arguments: [
+    @Test("A location permission shows as a permission status, as onboarding maps it", arguments: [
         (LocationAuthorization.notDetermined, PermissionStatus.notDetermined),
         (LocationAuthorization(access: .denied), .denied),
-        (LocationAuthorization(access: .servicesOff), .denied),
+        (LocationAuthorization(access: .servicesOff), .restricted),
         (LocationAuthorization(access: .restricted), .restricted),
         (LocationAuthorization(access: .granted(.whileInUse)), .authorized),
         (LocationAuthorization(access: .granted(.always)), .authorized),
@@ -32,7 +32,7 @@ struct AdapterTests {
             systemImage: "cup.and.saucer",
             snapshot: image
         )
-        let summary = PlaceSummary(place, distance: DistanceDisplay(.kilometers(12), precision: .district))
+        let summary = PlaceSummary(place, distance: ApproximateDistance(.kilometers(12), precision: .district))
         #expect(summary.id == "p1")
         #expect(summary.name == Text(verbatim: "Corner Café"))
         #expect(summary.address == Text(verbatim: "1 High Street"))
@@ -40,7 +40,7 @@ struct AdapterTests {
         #expect(summary.snapshot == image)
         #expect(summary.distance?.converted(to: .kilometers).value == 10)
 
-        let near = PlaceSummary(place, distance: DistanceDisplay(.kilometers(2), precision: .district))
+        let near = PlaceSummary(place, distance: ApproximateDistance(.kilometers(2), precision: .district))
         #expect(near.distance == nil)
         #expect(PlaceSummary(place, distance: nil).distance == nil)
         #expect(PlaceSummary(Place(id: "p2", name: "Park", coordinate: Spot.home), distance: nil).address == nil)
@@ -66,6 +66,8 @@ struct AdapterTests {
         #expect(PlacesUIError.notAuthorized(.granted(.always)).logDescription == "PlacesUIError.notAuthorized always")
         #expect(PlacesUIError.searchFailed.isRefusal == false)
         #expect(PlacesUIError.noRecipients.isRefusal)
+        #expect(PlacesUIError.lowPowerMode.isRefusal)
+        #expect(PlacesUIError.lowPowerMode.logDescription == "PlacesUIError.lowPowerMode")
     }
 
     @Test("A channel is current only for the person's own cell, and is identified by it")
@@ -119,11 +121,39 @@ struct LiveShareTests {
     @Test("A share's own reasons map to the summary's", arguments: [
         (LocationShare.EndReason.expired, LiveShare.EndReason.expired),
         (.stopped, .stopped),
-        (.authorizationRevoked, .permissionRevoked),
+        (.authorizationRevoked, .authorizationRevoked),
         (.locationUnavailable, .locationUnavailable)
     ])
     func endReasons(_ reason: LocationShare.EndReason, _ expected: LiveShare.EndReason) {
         #expect(LiveShare.EndReason(reason) == expected)
+    }
+
+    /// A failure, the end it shows as, and the end its recipient is told.
+    struct Failure: Sendable {
+        var error: PlacesUIError
+        var shown: LiveShare.EndReason
+        var told: LocationShare.EndReason
+
+        init(_ error: PlacesUIError, _ shown: LiveShare.EndReason, _ told: LocationShare.EndReason) {
+            self.error = error
+            self.shown = shown
+            self.told = told
+        }
+    }
+
+    static let failures: [Failure] = [
+        Failure(.notAuthorized(.denied), .authorizationRevoked, .authorizationRevoked),
+        Failure(.locationUnavailable, .locationUnavailable, .locationUnavailable),
+        Failure(.cancelled, .stopped, .stopped),
+        Failure(.lowPowerMode, .lowPowerMode, .stopped),
+        Failure(.sendFailed, .failed(.sendFailed), .stopped)
+    ]
+
+    @Test("A failure ends a share for its cause, and the recipient is told it in a share's words", arguments: failures)
+    func failure(_ failure: Failure) {
+        #expect(LiveShare.EndReason(failure: failure.error) == failure.shown)
+        #expect(failure.shown.sharedReason == failure.told)
+        #expect(LiveShare.EndReason.expired.sharedReason == .expired)
     }
 
     @Test("Phases and reasons have names for logs, with errors only by case")

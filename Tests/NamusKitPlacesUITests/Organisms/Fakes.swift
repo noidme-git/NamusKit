@@ -5,8 +5,9 @@ import NamusKitTesting
 import Synchronization
 @testable import NamusKitPlacesUI
 
-/// A delivery that keeps what it's handed, and fails as the test says.
-final class RecordingDelivery: LocationShareDelivery {
+/// A sender that keeps what it's handed, fails as the test says, and can hold an update back until the test lets it
+/// go or its task is cancelled.
+final class RecordingSender: LiveShareSender {
     struct Sent: Sendable, Equatable {
         let update: LocationShare.Update
         let share: UUID
@@ -27,6 +28,10 @@ final class RecordingDelivery: LocationShareDelivery {
         var sent: [Sent] = []
         var failingRecipients: Set<String> = []
         var failsFromSequence: Int?
+        var heldSequences: Set<Int> = []
+        var holding: [UUID: CheckedContinuation<Void, any Error>] = [:]
+        var holdWaiters: [CheckedContinuation<Void, Never>] = []
+        var cancelled: [Int] = []
     }
 
     private let state = Mutex(State())
@@ -34,6 +39,11 @@ final class RecordingDelivery: LocationShareDelivery {
     /// What was handed over and didn't fail, in order.
     var sent: [Sent] {
         state.withLock { $0.sent }
+    }
+
+    /// The sequence numbers of the updates cancelled while held, in order.
+    var cancelled: [Int] {
+        state.withLock { $0.cancelled }
     }
 
     /// What went to `recipient`.
@@ -51,7 +61,39 @@ final class RecordingDelivery: LocationShareDelivery {
         state.withLock { $0.failsFromSequence = sequence }
     }
 
+    /// Holds back the next update numbered `sequence` until ``release()``, or until its task is cancelled, when it
+    /// throws `CancellationError` and isn't kept.
+    func hold(sequence: Int) {
+        state.withLock { _ = $0.heldSequences.insert(sequence) }
+    }
+
+    /// Returns once an update is held back.
+    func waitUntilHolding() async {
+        await withCheckedContinuation { continuation in
+            let isHolding = state.withLock { state in
+                guard state.holding.isEmpty else { return true }
+                state.holdWaiters.append(continuation)
+                return false
+            }
+            if isHolding {
+                continuation.resume()
+            }
+        }
+    }
+
+    /// Lets every update held back go on.
+    func release() {
+        let holding = state.withLock { state in
+            defer { state.holding = [:] }
+            return Array(state.holding.values)
+        }
+        for continuation in holding {
+            continuation.resume()
+        }
+    }
+
     func send(_ update: LocationShare.Update, in share: LiveShare.ID, to recipient: String) async throws {
+        try await waitIfHeld(update.sequence)
         try state.withLock { state in
             let isLocation = if case .location = update.content { true } else { false }
             if state.failingRecipients.contains(recipient) {
@@ -63,9 +105,43 @@ final class RecordingDelivery: LocationShareDelivery {
             state.sent.append(Sent(update: update, share: share, recipient: recipient))
         }
     }
+
+    private func waitIfHeld(_ sequence: Int) async throws {
+        let token = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let (isHeld, waiters) = state.withLock { state -> (Bool?, [CheckedContinuation<Void, Never>]) in
+                    guard state.heldSequences.remove(sequence) != nil else { return (false, []) }
+                    guard !Task.isCancelled else {
+                        state.cancelled.append(sequence)
+                        return (nil, [])
+                    }
+                    state.holding[token] = continuation
+                    defer { state.holdWaiters = [] }
+                    return (true, state.holdWaiters)
+                }
+                waiters.forEach { $0.resume() }
+                switch isHeld {
+                case false?: continuation.resume()
+                case nil: continuation.resume(throwing: CancellationError())
+                case true?: break
+                }
+            }
+        } onCancel: {
+            let continuation = state.withLock { state in
+                let continuation = state.holding.removeValue(forKey: token)
+                if continuation != nil {
+                    state.cancelled.append(sequence)
+                }
+                return continuation
+            }
+            continuation?.resume(throwing: CancellationError())
+        }
+    }
 }
 
-/// A search that answers from a table, and can hold an answer back until the test lets it go.
+/// A search that answers from a table, and can hold an answer back until the test lets it go or its task is
+/// cancelled, as a real search ends early when it is.
 final class ScriptedPlaceSearch: PlaceSearch {
     struct Request: Sendable, Equatable {
         let query: String
@@ -74,12 +150,18 @@ final class ScriptedPlaceSearch: PlaceSearch {
 
     struct Failure: Error {}
 
+    private struct Waiting {
+        let query: String
+        let continuation: CheckedContinuation<Void, any Error>
+    }
+
     private struct State {
         var results: [String: [Place]] = [:]
         var requests: [Request] = []
+        var cancelled: [String] = []
         var isFailing = false
         var held: Set<String> = []
-        var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
+        var waiting: [UUID: Waiting] = [:]
     }
 
     private let state = Mutex(State())
@@ -91,6 +173,11 @@ final class ScriptedPlaceSearch: PlaceSearch {
     /// Every search made, in order.
     var requests: [Request] {
         state.withLock { $0.requests }
+    }
+
+    /// The queries of the searches cancelled while held back, in order.
+    var cancelled: [String] {
+        state.withLock { $0.cancelled }
     }
 
     func setResults(_ places: [Place], for query: String) {
@@ -109,7 +196,11 @@ final class ScriptedPlaceSearch: PlaceSearch {
     func release(_ query: String) {
         let waiting = state.withLock { state in
             state.held.remove(query)
-            return state.waiting.removeValue(forKey: query) ?? []
+            let released = state.waiting.filter { $0.value.query == query }
+            for token in released.keys {
+                state.waiting[token] = nil
+            }
+            return released.values.map(\.continuation)
         }
         for continuation in waiting {
             continuation.resume()
@@ -117,17 +208,34 @@ final class ScriptedPlaceSearch: PlaceSearch {
     }
 
     func places(matching query: String, near location: Location?) async throws -> [Place] {
-        await withCheckedContinuation { continuation in
-            let isHeld = state.withLock { state in
-                state.requests.append(Request(query: query, location: location))
-                guard state.held.contains(query) else { return false }
-                state.waiting[query, default: []].append(continuation)
-                return true
+        let token = UUID()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let isHeld = state.withLock { state in
+                    state.requests.append(Request(query: query, location: location))
+                    guard state.held.contains(query) else { return false }
+                    guard !Task.isCancelled else {
+                        state.cancelled.append(query)
+                        return false
+                    }
+                    state.waiting[token] = Waiting(query: query, continuation: continuation)
+                    return true
+                }
+                if !isHeld {
+                    continuation.resume()
+                }
             }
-            if !isHeld {
-                continuation.resume()
+        } onCancel: {
+            let waiting = state.withLock { state in
+                let waiting = state.waiting.removeValue(forKey: token)
+                if waiting != nil {
+                    state.cancelled.append(query)
+                }
+                return waiting
             }
+            waiting?.continuation.resume(throwing: CancellationError())
         }
+        try Task.checkCancellation()
         return try state.withLock { state in
             if state.isFailing {
                 throw Failure()
@@ -146,7 +254,7 @@ struct World {
     let redactor = Redactor()
     let source: ScriptedLocationSource
     let store = InMemoryKeyValueStore()
-    let delivery = RecordingDelivery()
+    let sender = RecordingSender()
 
     init(authorization: LocationAuthorization = granted, answer: LocationAuthorization = granted) {
         source = ScriptedLocationSource(authorization: authorization, answer: answer)
@@ -185,13 +293,13 @@ struct World {
 
     func sharing(
         durations: SharingDurations = .standard,
-        recipientPolicy: RecipientPolicy = .standard,
+        recipientPolicy: SharingRecipientPolicy = .standard,
         stopPolicy: SharingStopPolicy = .standard,
-        delivery: (any LocationShareDelivery)? = nil
+        sender: (any LiveShareSender)? = nil
     ) -> LiveLocationModel {
         LiveLocationModel(
             source: source,
-            delivery: delivery ?? self.delivery,
+            sender: sender ?? self.sender,
             durations: durations,
             recipientPolicy: recipientPolicy,
             stopPolicy: stopPolicy,

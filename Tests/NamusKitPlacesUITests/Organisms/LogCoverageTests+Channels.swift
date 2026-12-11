@@ -15,7 +15,7 @@ extension LogCoverageTests {
         model.setRadius(.meters(300))
         await waitUntil { model.currentChannel?.geohash.length == 6 }
         world.source.report(location(Spot.farAway, at: world.clock.date.addingTimeInterval(300)))
-        await settle()
+        await world.clock.waitForSleepers(count: 1)
         world.clock.advance(by: .seconds(300))
         await waitUntil { model.currentChannel?.geohash == Geohash(Spot.farAway, length: 6) }
         world.source.setAuthorization(LocationAuthorization(access: .denied))
@@ -25,11 +25,16 @@ extension LogCoverageTests {
         let category = "places-ui.channels"
         expectEntry(.notice, category, "Nearby channels appeared, for a radius of 1000.0 m")
         expectEntry(.info, category, "Finding the channels at district precision")
-        expectEntry(.info, category, "Found 9 channels of 5 characters; the person's cell changed: false")
+        expectEntry(.info, category, "Found 9 channels of 5 characters")
         expectEntry(.warning, category, "Didn't change the radius")
         expectEntry(.notice, category, "The radius changed to 300.0 m")
         expectEntry(.debug, category, "Refreshing the channels after 300.0 seconds")
-        expectEntry(.info, category, "the person's cell changed: true")
+        expectEntry(.info, category, "Found 9 channels of 6 characters")
+        // Whether the person moved is movement data: no entry says it.
+        for entry in world.entries(category) {
+            #expect(entry.message.contains("cell changed") == false, "\(entry.message)")
+            #expect(entry.message.contains("same as before") == false, "\(entry.message)")
+        }
         expectEntry(.notice, category, "Location permission changed to denied")
         expectEntry(.notice, category, "Forgot the channels: permission was taken away")
         expectEntry(.notice, category, "Nearby channels went away")

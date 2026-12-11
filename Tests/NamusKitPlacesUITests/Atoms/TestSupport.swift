@@ -63,22 +63,26 @@ func settle() async {
 }
 
 /// Waits until `condition` holds, without sleeping or polling: it reads the condition again each time an observable
-/// value it reads changes. A suite's time limit ends a wait that never comes.
+/// value it reads changes. A suite's time limit ends a wait that never comes: the wait gives up when its task is
+/// cancelled, and the test's expectations after it fail.
 @MainActor
 func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
-    while true {
-        let holds = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            let once = Once()
-            let holds = withObservationTracking {
-                condition()
-            } onChange: {
-                if once.take() {
-                    continuation.resume(returning: false)
+    while !Task.isCancelled {
+        let wake = Wake()
+        let holds = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                wake.set(continuation)
+                let holds = withObservationTracking {
+                    condition()
+                } onChange: {
+                    wake.resume(returning: false)
+                }
+                if holds {
+                    wake.resume(returning: true)
                 }
             }
-            if holds, once.take() {
-                continuation.resume(returning: true)
-            }
+        } onCancel: {
+            wake.resume(returning: false)
         }
         if holds {
             return
@@ -86,14 +90,35 @@ func waitUntil(_ condition: @escaping @MainActor () -> Bool) async {
     }
 }
 
-/// Lets one of two callers through.
-private final class Once: Sendable {
-    private let isTaken = Mutex(false)
+/// Resumes a wait once, whichever of its callers comes first: a change, the condition holding, or cancellation.
+private final class Wake: Sendable {
+    private struct State {
+        var continuation: CheckedContinuation<Bool, Never>?
+        var isDone = false
+    }
 
-    func take() -> Bool {
-        isTaken.withLock { isTaken in
-            defer { isTaken = true }
-            return !isTaken
+    private let state = Mutex(State())
+
+    func set(_ continuation: CheckedContinuation<Bool, Never>) {
+        let isDone = state.withLock { state in
+            if !state.isDone {
+                state.continuation = continuation
+            }
+            return state.isDone
         }
+        if isDone {
+            continuation.resume(returning: false)
+        }
+    }
+
+    func resume(returning holds: Bool) {
+        let continuation = state.withLock { state in
+            defer {
+                state.continuation = nil
+                state.isDone = true
+            }
+            return state.isDone ? nil : state.continuation
+        }
+        continuation?.resume(returning: holds)
     }
 }

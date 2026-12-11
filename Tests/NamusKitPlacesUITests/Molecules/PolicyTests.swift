@@ -62,19 +62,19 @@ struct SharingDurationsTests {
 }
 
 @Suite("Who a live location is shared with")
-struct RecipientPolicyTests {
+struct SharingRecipientPolicyTests {
     @Test("Nobody chosen is refused")
     func nobody() {
-        #expect(RecipientPolicy.standard.refusal(forSharingWith: [], whileSharingWith: ["a"]) == .noRecipients)
+        #expect(SharingRecipientPolicy.standard.refusal(forSharingWith: [], whileSharingWith: ["a"]) == .noRecipients)
     }
 
     @Test("The limit counts the shares on, and a recipient in both once")
     func limit() {
-        let policy = RecipientPolicy(maximumRecipients: 2)
+        let policy = SharingRecipientPolicy(maximumRecipients: 2)
         #expect(policy.refusal(forSharingWith: ["a", "b"], whileSharingWith: []) == nil)
         #expect(policy.refusal(forSharingWith: ["a", "b"], whileSharingWith: ["a"]) == nil)
         #expect(policy.refusal(forSharingWith: ["b"], whileSharingWith: ["a", "c"]) == .tooManyRecipients(limit: 2))
-        #expect(RecipientPolicy.standard.maximumRecipients == 10)
+        #expect(SharingRecipientPolicy.standard.maximumRecipients == 10)
     }
 }
 

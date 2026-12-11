@@ -1,5 +1,6 @@
 import Foundation
 import NamusKitCore
+import NamusKitPlaces
 import Testing
 @testable import NamusKitPlacesUI
 
@@ -49,5 +50,37 @@ struct ShareJournalTests {
         journal.remove(saved.id)
         #expect(store.load(key) == nil)
         #expect(journal.load().isEmpty)
+    }
+
+    @Test("A share's relay notes the next sequence number every few updates, not at each")
+    func relayNotesSequenceEveryFew() async throws {
+        let saved = share("a")
+        let journal = ShareJournal(store: store, key: key, log: .disabled)
+        journal.save(saved)
+        let relay = ShareRelay(
+            shareID: saved.id,
+            recipient: "a",
+            nextSequence: 0,
+            sender: RecordingSender(),
+            journal: journal,
+            log: .disabled
+        )
+        let reserve = SavedShares.sequenceReserve
+        func send(_ sequence: Int) async throws {
+            let content = LocationShare.Content.location(location(Spot.home, at: saved.startDate))
+            try await relay.send(LocationShare.Update(
+                sequence: sequence,
+                content: content,
+                endDate: saved.endDate,
+                date: saved.startDate
+            ))
+        }
+        for sequence in 0..<(reserve - 1) {
+            try await send(sequence)
+        }
+        #expect(ShareJournal(store: store, key: key, log: .disabled).load().map(\.nextSequence) == [0])
+        try await send(reserve - 1)
+        #expect(ShareJournal(store: store, key: key, log: .disabled).load().map(\.nextSequence) == [reserve])
+        #expect(relay.nextSequence == reserve)
     }
 }
