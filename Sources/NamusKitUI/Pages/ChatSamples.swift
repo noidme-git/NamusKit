@@ -108,20 +108,10 @@ struct ChatSampleView: View {
             ReactionPicker([.emoji("👍"), .emoji("❤️"), .emoji("😂"), .emoji("😮")], selection: .constant(nil)) {}
         case .reactionPickerChosen:
             ReactionPicker([.emoji("👍"), .emoji("❤️"), .emoji("😂")], selection: .constant(.emoji("❤️"))) {}
-        case .voiceClipPlayer:
-            voiceClip(state: .idle, isPlayed: false, speaker: Avatar(Self.author))
-        case .voiceClipPlayerPlaying:
-            voiceClip(state: .playing, isPlayed: true, position: .seconds(12))
-        case .voiceClipPlayerFailed:
-            voiceClip(state: .failed, isPlayed: false)
-        case .voiceClipPlayerLive:
-            voiceClip(state: .playing, isPlayed: false, position: .seconds(30), isLive: true)
-        case .voiceClipPlayerLoading:
-            voiceClip(state: .loading, isPlayed: false)
-        case .voiceClipPlayerPaused:
-            voiceClip(state: .paused, isPlayed: true, position: .seconds(20))
-        case .voiceClipPlayerEnded:
-            voiceClip(state: .ended, isPlayed: true, position: .seconds(42))
+        case .voiceClipPlayer, .voiceClipPlayerPlaying, .voiceClipPlayerFailed, .voiceClipPlayerLive:
+            voiceClip(sample.voiceClip)
+        case .voiceClipPlayerLoading, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
+            voiceClip(sample.voiceClip)
         case .transferOverlay:
             MediaBackdrop {
                 TransferOverlay(.notStarted(byteCount: 2_400_000), onStart: {}, onCancel: {}, onRetry: {})
@@ -164,28 +154,60 @@ struct ChatSampleView: View {
         }
     }
 
-    /// A 42-second voice message in `state`.
-    private func voiceClip(
-        state: PlaybackState,
-        isPlayed: Bool,
-        position: Duration = .zero,
-        isLive: Bool = false,
-        speaker: Avatar? = nil
-    ) -> some View {
-        VoiceClipPlayer(
-            levels: Self.levels,
-            duration: .seconds(42),
-            state: state,
-            position: .constant(position),
-            rate: .constant(1),
-            isPlayed: isPlayed,
-            isLive: isLive,
-            speaker: speaker,
-            onPlay: {},
-            onPause: {}
-        )
-        .frame(width: Self.width)
-        .padding(theme.spacing.small)
-        .surface(.incomingBubble)
+    /// The 42-second voice message `clip` describes, in a bubble.
+    @ViewBuilder private func voiceClip(_ clip: VoiceClipSample?) -> some View {
+        if let clip {
+            VoiceClipPlayer(
+                levels: Self.levels,
+                duration: VoiceClipSample.duration,
+                state: clip.state,
+                position: .constant(clip.position),
+                rate: .constant(1),
+                isPlayed: clip.isPlayed,
+                isLive: clip.isLive,
+                speaker: clip.hasSpeaker ? Avatar(Self.author) : nil,
+                onPlay: {},
+                onPause: {}
+            )
+            .frame(width: Self.width)
+            .padding(theme.spacing.small)
+            .surface(.incomingBubble)
+        }
+    }
+}
+
+/// What a voice message sample shows: where its player is, how far into the clip, whether the person has played it,
+/// whether it's still arriving, and whether its speaker's avatar shows. The one place the gallery and the tests that
+/// read it take each voice sample from.
+struct VoiceClipSample: Equatable {
+    /// Every voice sample's length.
+    static let duration = Duration.seconds(42)
+
+    /// Where the player is.
+    let state: PlaybackState
+    /// How far into the clip it is.
+    var position = Duration.zero
+    /// Whether the person has played it.
+    let isPlayed: Bool
+    /// Whether it's still arriving.
+    var isLive = false
+    /// Whether the speaker's avatar shows beside it.
+    var hasSpeaker = false
+}
+
+extension ChatSample {
+    /// The voice message this sample shows; nil for the samples of other molecules.
+    var voiceClip: VoiceClipSample? {
+        switch self {
+        case .voiceClipPlayer: VoiceClipSample(state: .idle, isPlayed: false, hasSpeaker: true)
+        case .voiceClipPlayerPlaying: VoiceClipSample(state: .playing, position: .seconds(12), isPlayed: true)
+        case .voiceClipPlayerFailed: VoiceClipSample(state: .failed, isPlayed: false)
+        case .voiceClipPlayerLive:
+            VoiceClipSample(state: .playing, position: .seconds(30), isPlayed: false, isLive: true)
+        case .voiceClipPlayerLoading: VoiceClipSample(state: .loading, isPlayed: false)
+        case .voiceClipPlayerPaused: VoiceClipSample(state: .paused, position: .seconds(20), isPlayed: true)
+        case .voiceClipPlayerEnded: VoiceClipSample(state: .ended, position: .seconds(42), isPlayed: true)
+        default: nil
+        }
     }
 }
