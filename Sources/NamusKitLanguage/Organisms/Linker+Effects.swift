@@ -20,7 +20,7 @@ extension Linker {
         )
         guard isValid else { return }
         // State written from a value a remote value bounds is bounded too, so a later guard can't read it.
-        if case .formula(let formula) = argument, scope.formulas.remoteReach(of: formula) == .bounded {
+        if scope.formulas.remoteReach(of: argument) == .bounded {
             discoveredBoundedState.insert(StateKey(path, in: scope))
         }
         if isSensitive && !declaration.isSensitive {
@@ -60,13 +60,13 @@ extension Linker {
             ParameterDeclaration($0.key, $0.value.type, isSensitive: $0.value.acceptsSensitive)
         }
         let isNative = project.screens[screen] == nil
-        let flow = checkArguments(
+        let sensitive = checkArguments(
             arguments, against: list, in: scope.formulas, file: scope.file, at: pointer.appending("with"),
             sink: isNative ? "the native screen \(screen)" : nil
         )
         if !isNative {
-            for name in flow.sensitive { discoveredSensitive.insert(ParameterKey(owner: .screen(screen), name: name)) }
-            for name in flow.bounded {
+            for name in sensitive { discoveredSensitive.insert(ParameterKey(owner: .screen(screen), name: name)) }
+            for name in scope.formulas.boundedArguments(arguments) {
                 discoveredBoundedParameters.insert(ParameterKey(owner: .screen(screen), name: name))
             }
         }

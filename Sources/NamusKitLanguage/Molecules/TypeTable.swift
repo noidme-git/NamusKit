@@ -223,6 +223,17 @@ struct FormulaContext: Sendable {
         return reach
     }
 
+    /// How far a remote payload reaches `argument`: a literal is never reached, a formula as far as it reads.
+    func remoteReach(of argument: ArgumentValue) -> RemoteReach {
+        if case .formula(let formula) = argument { remoteReach(of: formula) } else { .none }
+    }
+
+    /// The names of the `arguments` whose values a remote value only bounds, so the parameters they're given to are
+    /// followed as bounded too.
+    func boundedArguments(_ arguments: [Identifier: ArgumentValue]) -> Set<Identifier> {
+        Set(arguments.compactMap { name, argument in remoteReach(of: argument) == .bounded ? name : nil })
+    }
+
     /// Whether a remote payload reaches `formula` at all, so the formula can't decide what a person can reach.
     func readsRemote(_ formula: Formula) -> Bool {
         remoteReach(of: formula) != .none
