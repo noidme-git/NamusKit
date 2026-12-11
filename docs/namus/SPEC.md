@@ -407,14 +407,16 @@ A value marked `remote` may be replaced by the declared `GET` endpoint's payload
    `{"app": "<manifest id>", "expires": "<RFC 3339>", "sequence": <n>, "values": {…}}`, so the signed bytes have one
    reading.
 4. `app` is the manifest's `id`, so a payload signed for one app can't be used by another that shares the key.
-5. `expires` is later than the time the app checks it at, and at most 30 days after it, so a payload that leaks, or
-   that a clock set back would revive, is good for a bounded time only.
+5. `expires` is later than the time the app checks it at, and at most 30 days after it, so a payload signed to last
+   longer is refused and one that leaks is good for a bounded time by a true clock.
 6. `sequence`, a whole number from 0, is at least the sequence of the last payload the app accepted, which the app
    keeps; so an older payload, cached or replayed, can't roll a setting back.
 
 Two of these rest on the app. It passes the time to check against, and should pass the most trustworthy time it
-has. And it keeps the sequence of the last payload accepted where clearing its caches doesn't reach, since after a
-wipe any payload still within its 30 days is accepted again.
+has: a clock set back makes an expired payload valid again for as long as the clock stays back, and the lifetime
+doesn't stop that. Only the sequence does, so the app keeps the sequence of the last payload accepted where clearing
+its caches doesn't reach, and passes it every time, none only before it has accepted any. After a wipe that loses it,
+any payload the clock calls unexpired is accepted again.
 
 Otherwise the whole payload is refused and every bundled default stays. Each key is then held alone: one that isn't
 declared, isn't `remote`, or is outside its type, `range`, `choices` or `maxLength` is dropped and counted, and the
