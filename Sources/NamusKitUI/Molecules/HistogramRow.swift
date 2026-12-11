@@ -178,9 +178,7 @@ public struct HistogramRow: View {
         let shape = SurfaceShape.roundedRectangle(radius: theme.corners.small)
         let accessibility = HistogramRowLook.accessibility(
             title: title,
-            count: count,
-            noun: noun,
-            fraction: fraction,
+            value: HistogramRowLook.value(count: count, noun: noun, fraction: fraction),
             isSelected: isSelected,
             isInteractive: action != nil
         )
@@ -231,22 +229,19 @@ enum HistogramRowLook {
         fraction.shownFraction ?? 0
     }
 
-    /// What VoiceOver hears of a row: its words, then its count with the app's noun and its share as a whole
-    /// percentage, as one element, selected while it is. A row people act on is the button the system reads; one they
-    /// don't is one element read only by these words.
-    static func accessibility(
-        title: Text,
-        count: Int,
-        noun: ((Int) -> Text)?,
-        fraction: Double,
-        isSelected: Bool,
-        isInteractive: Bool
-    ) -> ViewAccessibility {
-        let value = SpokenList.joined([
+    /// What VoiceOver reads as a row's value: its count with the app's noun, then its share as a whole percentage,
+    /// rounded down, such as "812 ratings, 67 percent".
+    static func value(count: Int, noun: ((Int) -> Text)?, fraction: Double) -> Text? {
+        SpokenList.joined([
             CountText.spokenText(count, noun: noun),
-            PercentReading.spokenText(fraction)
+            PercentReading.spokenText(shownFraction(fraction))
         ])
-        return ViewAccessibility(
+    }
+
+    /// What VoiceOver hears of a row: its words, then `value`, as one element, selected while it is. A row people act
+    /// on is the button the system reads; one they don't is one element read only by these words.
+    static func accessibility(title: Text, value: Text?, isSelected: Bool, isInteractive: Bool) -> ViewAccessibility {
+        ViewAccessibility(
             element: isInteractive ? .asDrawn : .ignoringParts,
             label: .words(.given(title)),
             value: value.map(ViewAccessibility.Words.given),

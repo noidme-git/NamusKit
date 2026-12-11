@@ -164,8 +164,8 @@ enum SearchSuggestionRowLook {
     /// The symbol a swipe to delete uncovers.
     static let deleteSymbol = "trash"
 
-    /// The symbol before a suggestion of `kind`: the tokens', else a clock for a recent search, a magnifying glass for a
-    /// suggestion and a grid for a category.
+    /// The symbol before a suggestion of `kind`: the tokens', else a clock for a recent search, a magnifying glass for
+    /// a suggestion and a grid for a category.
     static func symbol(of kind: SearchSuggestionRow.Kind, tokens: SearchSuggestionRowTokens) -> String {
         switch kind {
         case .recent: tokens.recentSymbol ?? "clock.arrow.circlepath"
@@ -225,7 +225,9 @@ enum SearchSuggestionRowLook {
         Text(
             "Fill in",
             bundle: #bundle,
-            comment: "Another name Voice Control answers to for the arrow button that puts a suggestion in a search field."
+            comment: """
+                Another name Voice Control answers to for the arrow button that puts a suggestion in a search field.
+                """
         )
     }
 

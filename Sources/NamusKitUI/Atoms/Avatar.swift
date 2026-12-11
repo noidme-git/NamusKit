@@ -31,7 +31,9 @@ public struct Avatar: View {
     private let image: Image?
     private let systemImage: String?
     private let colorSeed: String?
-    private let size: Size
+    /// How large the circle is: what the molecules that add to an avatar, such as its presence dot, size their parts
+    /// by.
+    let size: Size
 
     /// Creates an avatar showing `image`, or the initials of `name` until there is one.
     ///
