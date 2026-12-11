@@ -33,13 +33,15 @@ public struct PollOption: Sendable, Equatable, Identifiable {
         self.isChosen = isChosen
     }
 
-    /// The option's share of `total`, from 0 to 1, as its bar shows it: nil while its count is hidden or when there's
-    /// no total, a count below zero as none, and never more than the whole.
+    /// The option's share of `total`, from 0 to 1, as its bar shows it: nil only while its count is hidden; none while
+    /// there's no total, as in a poll no one has voted in yet; a count below zero as none, and never more than the
+    /// whole.
     ///
     /// - Parameter total: What the share is of, as the app counts it: every vote, or every voter where people may
     ///   choose several options.
     func share(of total: Int) -> Double? {
-        guard let voteCount, total > 0 else { return nil }
+        guard let voteCount else { return nil }
+        guard total > 0 else { return 0 }
         return min(Double(max(voteCount, 0)) / Double(total), 1)
     }
 }

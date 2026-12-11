@@ -38,6 +38,36 @@ struct PollOptionRowTests {
         #expect(applied.contains { AccessibilityWords($0) == AccessibilityWords(expected) })
     }
 
+    @Test("Results shown before anyone has voted read as none, \"0 votes, 0%\", not as results hidden")
+    func noVotesYet() {
+        let none = PollOption(id: "tea", title: Text(verbatim: "Tea"), voteCount: 0)
+        let reading = PollOptionRowLook.accessibility(option: none, share: none.share(of: 0))
+        #expect(reading.value?.spokenEnglish == "0 votes, 0%")
+        let applied = AppliedAccessibilityReading.values(in: PollOptionRow(none, total: 0, index: 0) {})
+        #expect(applied.contains { AccessibilityWords($0) == AccessibilityWords(reading) })
+    }
+
+    /// The rows of `family`'s drawing of a row whose words are a probe, top first, where the probe shows.
+    static func titleRows(_ option: PollOption, total: Int, family: Theme.Family) throws -> ClosedRange<Int> {
+        let row = PollOptionRow(option, total: total, index: 0) {}.frame(width: 240)
+        let pixels = try MoleculeDirection.draw(row, in: family, direction: .leftToRight)
+        let rows = (0..<pixels.height).filter { line in
+            (0..<pixels.width).contains { pixels.shows(MoleculeDirection.red, column: $0, row: line) }
+        }
+        let first = try #require(rows.first, "the words draw")
+        let last = try #require(rows.last, "the words draw")
+        return first...last
+    }
+
+    @Test("The words are drawn the same size with the results as without, in every theme",
+          arguments: Theme.Family.allCases)
+    func titleKeepsItsSize(family: Theme.Family) throws {
+        let title = MoleculeDirection.probe(MoleculeDirection.red)
+        let hidden = try Self.titleRows(PollOption(id: "tea", title: title), total: 0, family: family)
+        let shown = try Self.titleRows(PollOption(id: "tea", title: title, voteCount: 4), total: 10, family: family)
+        #expect(hidden.count == shown.count, "\(family): \(hidden) and \(shown)")
+    }
+
     @Test("A tap writes the option's place, never its words or votes, then votes; a change of choice, at debug")
     func logs() {
         let log = MoleculeLog()

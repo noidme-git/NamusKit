@@ -7,11 +7,12 @@ import SwiftUI
 /// filled for the option the person chose, so the choice shows by its shape as well as its colour. While the app hides
 /// the results, as many polls do until the person has voted, the row is the option's words alone. Once they show, the
 /// words sit over a bar filled to the option's share of `total`, with its votes and its percentage beside them: the
-/// app counts and decides when to show; the kit only divides. A closed poll still shows its results, and no longer
-/// takes taps. The bars' tones and the spacing come from ``PollOptionRowTokens``. Each change of the person's choice
-/// plays the theme's selection haptic. The words start, and end, the theme's smallest spacing in from their side of
-/// the row, grown with the text, as ``TextMarkRoom`` keeps, with or without the results, so they don't move when the
-/// results show.
+/// app counts and decides when to show; the kit only divides. Results shown before anyone has voted, a total of 0,
+/// read "0 votes, 0%". A closed poll still shows its results, and no longer takes taps. The bars' tones and the
+/// spacing come from ``PollOptionRowTokens``. Each change of the person's choice plays the theme's selection haptic.
+/// The words are in the body text role, and start, and end, the theme's smallest spacing in from their side of the
+/// row, grown with the text, as ``TextMarkRoom`` keeps, with or without the results, so they don't move or change size
+/// when the results show.
 ///
 /// ```swift
 /// ForEach(Array(poll.options.enumerated()), id: \.element.id) { index, option in
@@ -85,14 +86,16 @@ public struct PollOptionRow: View {
                 Group {
                     if let share, let votes = option.voteCount {
                         Gauge(value: share) {
+                            // The words' own role, over the gauge's footnote, so they keep their size as results show.
                             option.title
+                                .textRole(PollOptionRowLook.titleRole)
                         } currentValueLabel: {
                             PollOptionRowLook.result(votes: votes, share: share)
                         }
                         .gaugeStyle(.capacity(tone: PollOptionRowLook.tone(isChosen: option.isChosen, tokens: tokens)))
                     } else {
                         option.title
-                            .textRole(.body)
+                            .textRole(PollOptionRowLook.titleRole)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .textMarkRoom(CapacityGaugeStyle.textMarkEdges)
                     }
@@ -114,6 +117,9 @@ public struct PollOptionRow: View {
 
 /// What a poll option's row shows of its result, what VoiceOver hears of it, and what a tap does.
 enum PollOptionRowLook {
+    /// The text role of the option's words, with or without the results.
+    static let titleRole = TextRole.body
+
     /// The tone of the bar: the tokens' chosen tone for the person's choice, else their tone; the accent unless they
     /// say.
     static func tone(isChosen: Bool, tokens: PollOptionRowTokens) -> Tone {
