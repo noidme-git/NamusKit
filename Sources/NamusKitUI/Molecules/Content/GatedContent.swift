@@ -18,11 +18,12 @@ import SwiftUI
 /// }
 /// ```
 ///
-/// While it's ``GateState/locked``, the content is blurred past recognition under a lock and the app's message, which
-/// says why it's hidden, and the action follows it as a ``SecondaryButtonStyle`` button. Once the action is taken and
-/// waits on someone else, ``GateState/requested``, the button says "Requested" and takes no taps.
-/// ``GateState/unlocked`` shows the content as it is, with no button. Content and button sit on the theme's
-/// ``SurfaceRole/card``, with the space from the ``GatedContentTokens``.
+/// While it's ``GateState/locked``, the content is blurred past recognition, and under it a lock and the app's message
+/// say why it's hidden, whatever the content's height, even a single line; the action follows as a
+/// ``SecondaryButtonStyle`` button. Once the action is taken and waits on someone else, ``GateState/requested``, the
+/// lock and message stay and the button says "Requested" and takes no taps. ``GateState/unlocked`` shows the content
+/// as it is, with no message or button. Content, message and button sit on the theme's ``SurfaceRole/card``, with the
+/// message's role and the space from the ``GatedContentTokens``.
 ///
 /// The message is the real reason, and the action the real way forward: the ``GateReason`` says which, and the log
 /// writes it. Keep what the person may not see off the device until they may, as `concealed(_:label:)` says: this only
@@ -38,40 +39,59 @@ import SwiftUI
 ///
 /// Don't use it to hurry anyone or to hide a price: the message says what's true, and the action does what it says.
 ///
-/// - Made of: `concealed(_:label:)` over the app's content, and a button in ``SecondaryButtonStyle``, on the theme's
-///   card surface.
+/// - Made of: the concealment of `concealed(_:label:)` over the app's content, an ``Icon`` of a lock and the message in
+///   a text role, and a button in ``SecondaryButtonStyle``, on the theme's card surface.
 /// - Used by: an app's profiles, contact details, likes and photos shown only once allowed.
 public struct GatedContent<Content: View>: View {
     private let state: GateState
     private let reason: GateReason
     private let message: Text
-    private let actionTitle: Text?
-    private let action: (() -> Void)?
+    private let wayForward: (title: Text, action: () -> Void)?
     private let content: Content
 
-    /// Creates content held back until the person may see it.
+    /// Creates content held back until the person may see it, with a way forward: a button while it's hidden.
     ///
     /// - Parameters:
     ///   - state: Whether the content is hidden, asked for or shown.
     ///   - reason: Why it's hidden.
-    ///   - message: The real reason, in a few words, shown over the hidden content and read in its place.
-    ///   - actionTitle: The way forward, such as "Request photos"; with `action`, the content has a button while it's
-    ///     hidden.
+    ///   - message: The real reason, in a few words, shown under the hidden content and read in its place.
+    ///   - actionTitle: The way forward, such as "Request photos".
     ///   - action: What the button does.
     ///   - content: The content, or a placeholder of it while the person may not see it.
     public init(
         state: GateState,
         reason: GateReason,
         message: Text,
-        actionTitle: Text? = nil,
-        action: (() -> Void)? = nil,
+        actionTitle: Text,
+        action: @escaping () -> Void,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(state: state, reason: reason, message: message, wayForward: (actionTitle, action), content: content)
+    }
+
+    /// Creates content held back until the person may see it, with no way forward the person can take, such as
+    /// details shown once someone else accepts.
+    ///
+    /// - Parameters:
+    ///   - state: Whether the content is hidden, asked for or shown.
+    ///   - reason: Why it's hidden.
+    ///   - message: The real reason, in a few words, shown under the hidden content and read in its place.
+    ///   - content: The content, or a placeholder of it while the person may not see it.
+    public init(state: GateState, reason: GateReason, message: Text, @ViewBuilder content: () -> Content) {
+        self.init(state: state, reason: reason, message: message, wayForward: nil, content: content)
+    }
+
+    private init(
+        state: GateState,
+        reason: GateReason,
+        message: Text,
+        wayForward: (title: Text, action: () -> Void)?,
         @ViewBuilder content: () -> Content
     ) {
         self.state = state
         self.reason = reason
         self.message = message
-        self.actionTitle = actionTitle
-        self.action = action
+        self.wayForward = wayForward
         self.content = content()
     }
 
@@ -83,17 +103,21 @@ public struct GatedContent<Content: View>: View {
     public var body: some View {
         let tokens = theme.components.gatedContent
         let padding = tokens.padding(in: theme)
+        let isHidden = GatedContentLook.isHidden(state)
         VStack(spacing: tokens.spacing(in: theme)) {
             content
-                .concealed(state != .unlocked, label: message)
-            if let button = GatedContentLook.button(state: state, hasAction: actionTitle != nil && action != nil) {
+                .concealed(isHidden)
+            if isHidden {
+                GatedContentMessage(message: message, role: tokens.resolvedMessageTextRole)
+            }
+            if let button = GatedContentLook.button(state: state, hasAction: wayForward != nil) {
                 Button {
-                    if let action {
-                        GatedContentLook.tap(action, reason: reason, events: GatedContentEvents(log: log))
+                    if let wayForward {
+                        GatedContentLook.tap(wayForward.action, reason: reason, events: GatedContentEvents(log: log))
                     }
                 } label: {
                     switch button {
-                    case .action: actionTitle
+                    case .action: wayForward?.title
                     case .requested: Text(GatedContentLook.requested)
                     }
                 }
@@ -109,6 +133,28 @@ public struct GatedContent<Content: View>: View {
         .onChange(of: state) { _, state in
             GatedContentLook.stateChanged(to: state, locale: locale)
         }
+    }
+}
+
+/// The lock and the message saying why the content is hidden, under it: one element, which VoiceOver reads in the
+/// hidden content's place.
+private struct GatedContentMessage: View {
+    let message: Text
+    let role: TextRole
+
+    @Environment(\.resolvedTheme) private var theme
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: theme.spacing.xSmall) {
+            Icon(systemImage: ConcealedLook.symbol, coloring: .inherited)
+                .viewAccessibility(.hidden)
+            message
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .textRole(role)
+        .textMarkRoom()
+        .viewAccessibility(GatedContentLook.messageAccessibility(message))
     }
 }
 
@@ -132,6 +178,16 @@ enum GatedContentLook {
 
     /// What VoiceOver hears of gated content: a group whose message and button keep their own elements.
     static let accessibility = ViewAccessibility(element: .container)
+
+    /// Whether the content is hidden in `state`, under its lock and message: while it's locked or asked for.
+    static func isHidden(_ state: GateState) -> Bool {
+        state != .unlocked
+    }
+
+    /// What VoiceOver hears of the lock and the message: one element, the message, in the hidden content's place.
+    static func messageAccessibility(_ message: Text) -> ViewAccessibility {
+        .reading(.given(message))
+    }
 
     /// The button gated content in `state` shows, given whether the app gave an action (`hasAction`): the action while
     /// it's locked, "Requested" while it's asked for, and none once it's shown or where there's no way forward.

@@ -60,23 +60,51 @@ struct GatedContentTests {
         #expect(log.sink.entries.allSatisfy { !$0.message.contains("Photos") && !$0.message.contains("Hidden") })
     }
 
-    @Test("VoiceOver reads the message in place of the hidden content, then the button, which takes taps with its ring")
-    func words() {
+    @Test(
+        "VoiceOver reads the message once in place of the hidden content, then the button; unlocked, the content",
+        arguments: GateState.allCases
+    )
+    func words(state: GateState) {
         let message = Text(verbatim: "Contact details show once she accepts")
-        let locked = GatedContent(
-            state: .locked,
+        let gated = GatedContent(
+            state: state,
             reason: .acceptance,
             message: message,
             actionTitle: Text(verbatim: "Send request"),
             action: {},
             content: { Text(verbatim: "+91 98765 43210") }
         )
-        let applied = AppliedAccessibilityReading.values(in: locked.frame(width: 340))
+        let applied = AppliedAccessibilityReading.values(in: gated.frame(width: 340))
+        let hidesContent = ConcealedLook.contentAccessibility(isConcealed: true)
         #expect(applied.contains(GatedContentLook.accessibility))
-        #expect(applied.contains(ConcealedLook.coverAccessibility(label: message)))
-        #expect(applied.contains(ButtonChromeLook.labelAccessibility))
-        let said = applied.map(AccessibilityWords.init).flatMap { [$0.label, $0.value, $0.hint] }.compactMap(\.self)
-        #expect(!said.contains { $0.contains("98765") }, "never the hidden content")
+        if state == .unlocked {
+            #expect(!applied.contains(hidesContent), "the content reads itself")
+            #expect(!applied.contains(GatedContentLook.messageAccessibility(message)))
+        } else {
+            #expect(applied.contains(hidesContent), "the hidden content is out of VoiceOver's reach")
+            #expect(applied.filter { $0 == GatedContentLook.messageAccessibility(message) }.count == 1)
+            #expect(applied.contains(ButtonChromeLook.labelAccessibility))
+        }
+    }
+
+    @Test("Locked or asked for, a single line of content still shows the message and its lock under it")
+    func messageDrawn() throws {
+        func drawn(_ state: GateState) throws -> Pixels {
+            try MoleculeDirection.draw(
+                GatedContent(
+                    state: state,
+                    reason: .acceptance,
+                    message: MoleculeDirection.probe(MoleculeDirection.red),
+                    content: { Text(verbatim: "+91 98765 43210") }
+                )
+                .frame(width: 300),
+                in: .solid,
+                direction: .leftToRight
+            )
+        }
+        #expect(try drawn(.locked).centreColumn(of: MoleculeDirection.red) != nil, "the message shows locked")
+        #expect(try drawn(.requested).centreColumn(of: MoleculeDirection.red) != nil, "and asked for")
+        #expect(try drawn(.unlocked).centreColumn(of: MoleculeDirection.red) == nil, "and goes once it's unlocked")
     }
 
     @Test(
@@ -104,8 +132,10 @@ struct GatedContentTests {
         #expect(standard.padding(in: theme)
             == Theme.ControlPadding(vertical: theme.spacing.medium, horizontal: theme.spacing.medium))
         #expect(standard.spacing(in: theme) == theme.spacing.medium)
-        let custom = standard.overridden(by: GatedContentTokens(spacing: 20))
+        #expect(standard.resolvedMessageTextRole == .secondary)
+        let custom = standard.overridden(by: GatedContentTokens(messageTextRole: .footnote, spacing: 20))
         #expect(custom.spacing(in: theme) == TokenSafety.length((20 * theme.density.scale).rounded()))
+        #expect(custom.resolvedMessageTextRole == .footnote)
         #expect(Theme.Components().names(differingFrom: Theme.Components(gatedContent: custom)) == ["gatedContent"])
     }
 }
