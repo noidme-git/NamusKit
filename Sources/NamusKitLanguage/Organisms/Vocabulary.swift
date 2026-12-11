@@ -208,7 +208,7 @@ private struct Collector {
         let pointer = ["components", schema.type.rawValue]
         guard !ComponentSchema.builtIn.contains(where: { $0.type == schema.type }) else {
             return problem(
-                .duplicateName,
+                .reservedName,
                 pointer,
                 "\(schema.type) is the language's own component; register another name."
             )
@@ -240,7 +240,7 @@ private struct Collector {
         guard Action.isCapabilityName(capability.name.rawValue) else {
             let areas = Action.builtInAreas.sorted().joined(separator: ", ")
             return problem(
-                .duplicateName,
+                .reservedName,
                 pointer,
                 """
                 \(capability.name) is in an area of the language's own actions (\(areas)), where a name always means \
