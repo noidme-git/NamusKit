@@ -36,12 +36,19 @@ extension View {
     public func concealed(_ isConcealed: Bool, label: Text) -> some View {
         modifier(ConcealedModifier(isConcealed: isConcealed, label: label))
     }
+
+    /// Hides this view as `concealed(_:label:)` does, with nothing over it: for a kit view that draws the lock and
+    /// its words beside the hidden view, where they show at any height, and where VoiceOver reads them in its place.
+    func concealed(_ isConcealed: Bool) -> some View {
+        modifier(ConcealedModifier(isConcealed: isConcealed, label: nil))
+    }
 }
 
-/// The blur over hidden content, the cover with the lock and the label, and what changing them writes.
+/// The blur over hidden content, the cover with the lock and the label where there is one, and what changing them
+/// writes.
 private struct ConcealedModifier: ViewModifier {
     let isConcealed: Bool
-    let label: Text
+    let label: Text?
 
     @EnvironmentLog private var log
 
@@ -53,7 +60,7 @@ private struct ConcealedModifier: ViewModifier {
             .allowsHitTesting(!isConcealed)
             .viewAccessibility(ConcealedLook.contentAccessibility(isConcealed: isConcealed))
             .overlay {
-                if isConcealed {
+                if isConcealed, let label {
                     ConcealedCover(label: label)
                         .motionTransition(.opacity)
                 }
