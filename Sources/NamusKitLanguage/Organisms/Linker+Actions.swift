@@ -39,39 +39,54 @@ extension Linker {
         at pointer: JSONPointer
     ) {
         var scope = outer
-        let file = scope.file
+        checkCondition(of: action, in: &scope, at: pointer)
+        checkTrigger(of: action, isUserAction: isUserAction, file: scope.file, at: pointer)
+        let result = checkEffect(action.effect, in: scope, at: pointer)
+        checkFollowUps(of: action, result: result, isUserAction: isUserAction, depth: depth, in: scope, at: pointer)
+    }
+
+    /// The action's `if`: a test whose facts hold in the action, and which gates it when it reads a remote value.
+    private mutating func checkCondition(of action: Action, in scope: inout NodeScope, at pointer: JSONPointer) {
         if let condition = action.condition {
             check(
                 condition,
                 fits: .bool,
                 isRequired: false,
                 in: scope.formulas,
-                file: file,
+                file: scope.file,
                 at: pointer.appending("if")
             )
             scope.formulas = scope.formulas.adding(FormulaTypeChecker.facts(of: condition.syntax))
             if scope.formulas.readsRemote(condition) { scope.isGated = true }
         }
         if scope.isGated, containsFeature([action], lists: scope.screen?.actionLists ?? [:], seen: []) {
-            reportRemoteGate(file: file, at: pointer)
+            reportRemoteGate(file: scope.file, at: pointer)
         }
-        if let capability = action.effect.capability {
-            useCapability(capability, file: file, at: pointer.appending("do"))
-            if requiresUserAction(capability), !isUserAction {
-                report(
-                    .userActionRequired,
-                    file: file,
-                    at: pointer.appending("do"),
-                    """
-                    \(capability) runs only from a person's own action, such as a tap, so it can't start from an \
-                    event like appear or change.
-                    """
-                )
-            }
-        }
+    }
 
-        var result: TypedValue?
-        switch action.effect {
+    /// A capability the action uses, registered, and run only from a person's own action when it must be.
+    private mutating func checkTrigger(of action: Action, isUserAction: Bool, file: String, at pointer: JSONPointer) {
+        guard let capability = action.effect.capability else { return }
+        useCapability(capability, file: file, at: pointer.appending("do"))
+        guard requiresUserAction(capability), !isUserAction else { return }
+        report(
+            .userActionRequired,
+            file: file,
+            at: pointer.appending("do"),
+            """
+            \(capability) runs only from a person's own action, such as a tap, so it can't start from an \
+            event like appear or change.
+            """
+        )
+    }
+
+    /// The effect's own parts; the type of what it gives to `then`, when it gives something.
+    private mutating func checkEffect(
+        _ effect: Action.Effect,
+        in scope: NodeScope,
+        at pointer: JSONPointer
+    ) -> TypedValue? {
+        switch effect {
         case .setState(let path, let argument):
             checkWrite(path, argument, in: scope, at: pointer)
         case .resetState(let path):
@@ -81,65 +96,46 @@ extension Linker {
         case .back, .dismiss:
             break
         case .selectTab(let tab):
-            guard case .tabs(let tabs) = manifest.value.navigation, tabs.contains(where: { $0.id == tab }) else {
-                report(.unknownTab, file: file, at: pointer.appending("tab"), "The app's navigation has no tab \(tab).")
-                break
-            }
+            checkTab(tab, file: scope.file, at: pointer.appending("tab"))
         case .showAlert(let alert):
-            if scope.screen?.alerts[alert] == nil {
-                report(
-                    .unknownAlert,
-                    file: file,
-                    at: pointer.appending("alert"),
-                    scope.screen == nil
-                        ? "A fragment has no alerts. Show the alert from the screen."
-                        : "The screen has no alert named \(alert)."
-                )
-            }
+            checkAlert(alert, in: scope, at: pointer.appending("alert"))
         case .reload(let source):
             checkScreenSource(source, isPaged: false, in: scope, at: pointer)
         case .loadMore(let source):
             checkScreenSource(source, isPaged: true, in: scope, at: pointer)
         case .chooseTheme(let theme):
-            if !manifest.value.themes.choices.contains(theme) {
-                report(
-                    .unknownTheme,
-                    file: file,
-                    at: pointer.appending("theme"),
-                    "The manifest's theme choices don't include \(theme)."
-                )
-            }
+            checkThemeChoice(theme, file: scope.file, at: pointer.appending("theme"))
         case .run(let name):
-            if scope.screen?.actionLists[name] == nil {
-                report(
-                    .unknownActionList,
-                    file: file,
-                    at: pointer.appending("actions"),
-                    scope.screen == nil
-                        ? "A fragment has no named lists. Run the list from the screen."
-                        : "The screen has no named list \(name)."
-                )
-            }
+            checkActionList(name, in: scope, at: pointer.appending("actions"))
         case .send(let name, let arguments):
-            result = checkSend(name, arguments, in: scope, at: pointer)
-        case .openLink(let link, let arguments):
+            return checkSend(name, arguments, in: scope, at: pointer)
+        case .openLink(let link, let arguments), .share(.link(let link, let arguments)):
             checkLink(link, arguments, in: scope, at: pointer)
         case .share(.text(let text)):
             checkText(text, isRequired: true, in: scope, at: pointer.appending("text"))
-        case .share(.link(let link, let arguments)):
-            checkLink(link, arguments, in: scope, at: pointer)
         case .requestPermission:
-            result = TypedValue(.bool)
+            return TypedValue(.bool)
         case .capability(let name, let arguments):
-            result = checkCapability(name, arguments, in: scope, at: pointer)
+            return checkCapability(name, arguments, in: scope, at: pointer)
         }
+        return nil
+    }
 
+    /// `then`, `catch` and `finally`: only on an effect that finishes later, with the result or the error bound.
+    private mutating func checkFollowUps(
+        of action: Action,
+        result: TypedValue?,
+        isUserAction: Bool,
+        depth: Int,
+        in scope: NodeScope,
+        at pointer: JSONPointer
+    ) {
         let followUps = [("then", action.onSuccess), ("catch", action.onFailure), ("finally", action.onCompletion)]
         guard Self.finishesLater(action.effect) else {
             for (key, actions) in followUps where !actions.isEmpty {
                 report(
                     .unknownKey,
-                    file: file,
+                    file: scope.file,
                     at: pointer.appending(key),
                     "\(action.effect.name) finishes at once, so it has no \(key). Put the actions after it in the list."
                 )
@@ -148,17 +144,17 @@ extension Linker {
         }
         var success = scope
         success.formulas = scope.formulas.binding(EvaluationScope.Root.result.name, to: result ?? TypedValue(.null))
+        var failure = scope
+        failure.formulas = scope.formulas.binding(
+            EvaluationScope.Root.error.name,
+            to: TypedValue(.record(Self.errorRecord))
+        )
         check(
             action.onSuccess,
             isUserAction: isUserAction,
             depth: depth + 1,
             in: success,
             at: pointer.appending("then")
-        )
-        var failure = scope
-        failure.formulas = scope.formulas.binding(
-            EvaluationScope.Root.error.name,
-            to: TypedValue(.record(Self.errorRecord))
         )
         check(
             action.onFailure,
@@ -173,6 +169,42 @@ extension Linker {
             depth: depth + 1,
             in: scope,
             at: pointer.appending("finally")
+        )
+    }
+
+    private mutating func checkTab(_ tab: Identifier, file: String, at pointer: JSONPointer) {
+        guard case .tabs(let tabs) = manifest.value.navigation, tabs.contains(where: { $0.id == tab }) else {
+            report(.unknownTab, file: file, at: pointer, "The app's navigation has no tab \(tab).")
+            return
+        }
+    }
+
+    private mutating func checkAlert(_ alert: Identifier, in scope: NodeScope, at pointer: JSONPointer) {
+        guard scope.screen?.alerts[alert] == nil else { return }
+        report(
+            .unknownAlert,
+            file: scope.file,
+            at: pointer,
+            scope.screen == nil
+                ? "A fragment has no alerts. Show the alert from the screen."
+                : "The screen has no alert named \(alert)."
+        )
+    }
+
+    private mutating func checkThemeChoice(_ theme: Identifier, file: String, at pointer: JSONPointer) {
+        guard !manifest.value.themes.choices.contains(theme) else { return }
+        report(.unknownTheme, file: file, at: pointer, "The manifest's theme choices don't include \(theme).")
+    }
+
+    private mutating func checkActionList(_ name: Identifier, in scope: NodeScope, at pointer: JSONPointer) {
+        guard scope.screen?.actionLists[name] == nil else { return }
+        report(
+            .unknownActionList,
+            file: scope.file,
+            at: pointer,
+            scope.screen == nil
+                ? "A fragment has no named lists. Run the list from the screen."
+                : "The screen has no named list \(name)."
         )
     }
 

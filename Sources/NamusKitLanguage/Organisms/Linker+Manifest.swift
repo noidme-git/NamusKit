@@ -5,6 +5,15 @@ extension Linker {
     // MARK: The manifest
 
     mutating func checkManifest() {
+        checkRendererAndThemes()
+        checkNavigation()
+        checkStateAndCapabilities()
+        checkCountsAndLinks()
+        checkDeepLinksAndSettings()
+    }
+
+    /// The renderer the app needs, its themes, and screen names a native screen also takes.
+    private mutating func checkRendererAndThemes() {
         let app = manifest.value
         let file = manifest.path
         let root = JSONPointer.root
@@ -40,8 +49,13 @@ extension Linker {
                 "The app registers a native screen named \(id) too. Rename one of them."
             )
         }
+    }
 
-        switch app.navigation {
+    /// The navigation stack's root, or each tab.
+    private mutating func checkNavigation() {
+        let file = manifest.path
+        let root = JSONPointer.root
+        switch manifest.value.navigation {
         case .stack(let rootScreen):
             checkScreenExists(
                 rootScreen,
@@ -78,7 +92,13 @@ extension Linker {
                 report(.duplicateName, file: file, at: pointer, "One tab at most has the search role.")
             }
         }
+    }
 
+    /// The app's state and the capabilities it uses.
+    private mutating func checkStateAndCapabilities() {
+        let app = manifest.value
+        let file = manifest.path
+        let root = JSONPointer.root
         if app.state.count > limits.appState {
             report(
                 .outOfRange,
@@ -110,7 +130,13 @@ extension Linker {
                 """
             )
         }
+    }
 
+    /// The limits on backends, image hosts, links and deep links, and each link's address.
+    private mutating func checkCountsAndLinks() {
+        let app = manifest.value
+        let file = manifest.path
+        let root = JSONPointer.root
         let counts: [String: (count: Int, maximum: Int)] = [
             "backends": (app.backends.count, limits.backends),
             "images": (app.imageHosts.count, limits.imageHosts),
@@ -138,7 +164,13 @@ extension Linker {
                 )
             }
         }
+    }
 
+    /// Each deep link, and the settings file the manifest names.
+    private mutating func checkDeepLinksAndSettings() {
+        let app = manifest.value
+        let file = manifest.path
+        let root = JSONPointer.root
         for (index, deepLink) in app.deepLinks.enumerated() {
             checkDeepLink(deepLink, file: file, at: root.appending("deepLinks").appending(index))
         }
