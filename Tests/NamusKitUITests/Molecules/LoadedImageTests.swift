@@ -76,7 +76,7 @@ struct LoadedImageTests {
                 Self.reference,
                 loader: loader,
                 pixelSize: Self.size,
-                stopwatch: Stopwatch(AdvancingClock()),
+                stopwatch: Stopwatch(ManualClock()),
                 events: events
             )
         }
