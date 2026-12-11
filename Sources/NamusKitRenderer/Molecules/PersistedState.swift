@@ -6,38 +6,62 @@ import NamusKitWire
 /// Where app state declared `persist` is kept between runs: one JSON object under one key of the app's
 /// `KeyValueStore`, written in canonical form.
 ///
-/// What's read back is untrusted, as anything from disk is: it's parsed strictly, each value is rebuilt from its
-/// declared type, and the store holds it to its declaration again before using it. Values of a type with no stored
-/// form here (a record, money, an image or a duration) aren't kept.
+/// Every value has a stored form: numbers and flags as JSON, decimals, moments and whole numbers past 2⁵³ as text, a
+/// length of time as its seconds, money as its amount and currency, and records and images as objects. What's read
+/// back is untrusted, as anything from disk is: it's parsed strictly, each value is rebuilt from its declared type, and
+/// the store holds it to its declaration again before using it.
+///
+/// It's pure: ``StateStore`` logs what it decides.
 struct PersistedState: Sendable {
+    /// What a save kept.
+    struct SaveResult: Hashable, Sendable {
+        /// The keys whose value had no stored form, such as a number that isn't finite, and weren't kept.
+        var skippedKeys: [String] = []
+        /// Whether the values were written to the store.
+        var isSaved = true
+    }
+
     /// The key the values are kept under.
     let key: String
     /// The store they're kept in.
     let store: any KeyValueStore
 
-    /// The key the renderer keeps the state of the project in `folder` under.
-    static func key(forProjectIn folder: String) -> String {
-        "renderer.state.\(folder)"
+    /// The key an app's state is kept under when nothing chose one: by the app's identifier.
+    static func key(forApp id: Identifier) -> String {
+        "renderer.state.\(id.rawValue)"
     }
 
-    /// The kept values, by state key, as stored; empty when nothing is kept or the stored bytes don't parse.
-    func load() -> [String: JSONValue] {
-        guard let data = store.load(key), case .object(let values)? = try? JSONValue(parsing: data) else {
-            return [:]
-        }
+    /// The key the state of the project a module loads from `folder` is kept under: known before the project loads,
+    /// so a data wipe never waits for it.
+    static func key(forModule module: String, folder: String) -> String {
+        "renderer.state.\(module).\(folder)"
+    }
+
+    /// The kept values, by state key, as stored: empty when nothing is kept, nil when the stored bytes don't parse.
+    func load() -> [String: JSONValue]? {
+        guard let data = store.load(key) else { return [:] }
+        guard case .object(let values)? = try? JSONValue(parsing: data) else { return nil }
         return values
     }
 
-    /// Keeps `values`, replacing what was kept. Returns false, and keeps nothing, when a value has no stored form.
-    func save(_ values: [String: Value]) -> Bool {
+    /// Keeps `values`, replacing what was kept. A value with no stored form is skipped, and the rest are kept.
+    func save(_ values: [String: Value]) -> SaveResult {
         var object: [String: JSONValue] = [:]
+        var result = SaveResult()
         for (key, value) in values {
-            guard let stored = Self.json(of: value) else { return false }
+            guard let stored = Self.json(of: value) else {
+                result.skippedKeys.append(key)
+                continue
+            }
             object[key] = stored
         }
-        guard let data = try? CanonicalJSONEncoder().encode(JSONValue.object(object)) else { return false }
+        result.skippedKeys.sort()
+        guard let data = try? CanonicalJSONEncoder().encode(JSONValue.object(object)) else {
+            result.isSaved = false
+            return result
+        }
         store.save(data, to: key)
-        return true
+        return result
     }
 
     /// Removes everything kept.
@@ -45,16 +69,25 @@ struct PersistedState: Sendable {
         store.remove(key)
     }
 
-    /// The stored form of `value`; nil for a value with none.
+    /// The largest whole number a JSON number carries exactly.
+    private static let exactWholeNumbers = 9_007_199_254_740_992
+
+    /// The stored form of `value`; nil for a number that isn't finite, or a list or record holding one.
     static func json(of value: Value) -> JSONValue? {
         switch value {
         case .null: return .null
         case .bool(let flag): return .bool(flag)
-        case .integer(let whole): return .number(Double(whole))
+        case .integer(let whole):
+            return whole.magnitude <= exactWholeNumbers ? .number(Double(whole)) : .string(String(whole))
         case .number(let number): return number.isFinite ? .number(number) : nil
         case .decimal(let decimal): return .string(decimal.description)
         case .string(let text): return .string(text)
         case .date(let date): return .string(date.formatted(.iso8601))
+        case .duration(let duration):
+            let (seconds, attoseconds) = duration.components
+            return .number(Double(seconds) + Double(attoseconds) / 1e18)
+        case .money(let amount, let code):
+            return .object(["amount": .string(amount.description), "currency": .string(code)])
         case .list(let items):
             var stored: [JSONValue] = []
             for item in items {
@@ -62,31 +95,75 @@ struct PersistedState: Sendable {
                 stored.append(json)
             }
             return .array(stored)
-        case .duration, .money, .record: return nil
+        case .record(let fields):
+            var stored: [String: JSONValue] = [:]
+            for (name, field) in fields {
+                guard let json = json(of: field) else { return nil }
+                stored[name] = json
+            }
+            return .object(stored)
         }
     }
 
-    /// The value `json` stores for a declaration of `type`; nil when it doesn't hold one.
-    static func value(from json: JSONValue, as type: ValueType) -> Value? {
+    /// The value `json` stores for a declaration of `type`, with records rebuilt from `types`; nil when it doesn't
+    /// hold one.
+    static func value(from json: JSONValue, as type: ValueType, in types: TypeCatalog) -> Value? {
         switch (json, type) {
-        case (.null, .optional): return .null
-        case (_, .optional(let wrapped)): return value(from: json, as: wrapped)
-        case (.bool(let flag), .bool): return .bool(flag)
-        case (.number(let number), .integer):
-            guard number.magnitude <= 9_007_199_254_740_992 else { return nil }
-            return Int(exactly: number).map(Value.integer)
-        case (.number(let number), .number): return .number(number)
-        case (.string(let text), .decimal): return Decimal(string: text).map(Value.decimal)
-        case (.string(let text), .string), (.string(let text), .id), (.string(let text), .named): return .string(text)
-        case (.string(let text), .date): return ValueCoercion.date(text).map(Value.date)
-        case (.array(let items), .list(let element)):
-            var values: [Value] = []
-            for item in items {
-                guard let value = value(from: item, as: element) else { return nil }
-                values.append(value)
-            }
-            return .list(values)
-        default: return nil
+        case (.null, .optional): .null
+        case (_, .optional(let wrapped)): value(from: json, as: wrapped, in: types)
+        case (.array(let items), .list(let element)): list(items, of: element, in: types)
+        case (.object(let members), _): object(members, as: type, in: types)
+        default: scalar(json, as: type, in: types)
         }
+    }
+
+    /// A value stored as a JSON scalar: a flag, a number or text.
+    private static func scalar(_ json: JSONValue, as type: ValueType, in types: TypeCatalog) -> Value? {
+        switch (json, type) {
+        case (.bool(let flag), .bool): .bool(flag)
+        case (.number(let number), .integer):
+            number.magnitude <= Double(exactWholeNumbers) ? Int(exactly: number).map(Value.integer) : nil
+        case (.string(let text), .integer): Int(text).map(Value.integer)
+        case (.number(let number), .number): .number(number)
+        case (.number(let seconds), .duration): seconds.isFinite ? .duration(.seconds(seconds)) : nil
+        case (.string(let text), .decimal): Decimal(string: text).map(Value.decimal)
+        case (.string(let text), .string), (.string(let text), .id): .string(text)
+        case (.string(let text), .date): ValueCoercion.date(text).map(Value.date)
+        case (.string(let text), .named(let name)): types.enumerations[name] != nil ? .string(text) : nil
+        default: nil
+        }
+    }
+
+    /// A value stored as a JSON object: money, an image or a record.
+    private static func object(_ members: [String: JSONValue], as type: ValueType, in types: TypeCatalog) -> Value? {
+        switch type {
+        case .money:
+            guard case .string(let amount)? = members["amount"], let decimal = Decimal(string: amount),
+                  case .string(let code)? = members["currency"] else { return nil }
+            return .money(amount: decimal, currencyCode: code)
+        case .image:
+            return .record(members.compactMapValues { if case .string(let text) = $0 { .string(text) } else { nil } })
+        case .named(let name):
+            guard let record = types.records[name] else { return nil }
+            var fields: [String: Value] = [:]
+            for field in record.fields {
+                guard let value = value(from: members[field.name.rawValue] ?? .null, as: field.type, in: types) else {
+                    return nil
+                }
+                fields[field.name.rawValue] = value
+            }
+            return .record(fields)
+        default:
+            return nil
+        }
+    }
+
+    private static func list(_ items: [JSONValue], of element: ValueType, in types: TypeCatalog) -> Value? {
+        var values: [Value] = []
+        for item in items {
+            guard let value = value(from: item, as: element, in: types) else { return nil }
+            values.append(value)
+        }
+        return .list(values)
     }
 }

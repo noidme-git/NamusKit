@@ -11,14 +11,17 @@ import Observation
 /// it starts, it validates the project with the vocabulary all modules registered into, and the host draws it:
 ///
 /// ```swift
-/// let renderer = AppHostModule(configuration: RendererConfiguration(data: messages, inAppLinks: appModel))
+/// let renderer = AppHostModule(configuration: RendererConfiguration(data: messages, keptState: settingsStore))
 /// let model = AppModel(modules: [messagesModule, renderer])
+/// // Links that lead inside the app go through the model's route table, once the model exists:
+/// renderer.app.inAppLinks = model
 /// // In the scene:
 /// AppRoot(model: model) { AppHost(renderer.app) }
 /// ```
 ///
 /// A project that doesn't validate doesn't stop the app: the host shows that it couldn't start, with Try Again. The
-/// module also adds a data wipe step that erases the app state it kept.
+/// module also adds a data wipe step that erases the app state it kept, under a key made from its own identifier and
+/// folder, so a wipe erases it whether or not the project has loaded.
 public struct AppHostModule: Module {
     /// The module's identifier.
     public let id: ModuleID
@@ -27,6 +30,7 @@ public struct AppHostModule: Module {
 
     private let bundle: Bundle
     private let folder: String
+    private let adapters: ComponentAdapters
     /// Makes the loader once the vocabulary is known, with the build, the limits and the clock given.
     private let makeLoader: @Sendable (Vocabulary, Log) -> AppLoader
 
@@ -53,15 +57,20 @@ public struct AppHostModule: Module {
         self.id = id
         self.bundle = bundle
         self.folder = folder
+        adapters = configuration.adapters
         makeLoader = { vocabulary, log in
             AppLoader(vocabulary: vocabulary, limits: limits, configuration: build, clock: clock, log: log)
+        }
+        var configuration = configuration
+        if configuration.keptStateKey == nil {
+            configuration.keptStateKey = PersistedState.key(forModule: id.rawValue, folder: folder)
         }
         app = HostedApp(configuration: configuration)
     }
 
     /// Adds the renderer's components, the configuration's adapters and native screens, and the wipe of kept state.
     public func register(into registry: inout Registry) {
-        app.configuration.adapters.register(into: &registry)
+        adapters.register(into: &registry)
         let app = app
         registry.add(DataWipe.Step("renderer.state") { await app.eraseKeptState() })
     }
@@ -94,7 +103,14 @@ public final class HostedApp {
     /// How far loading got.
     public private(set) var phase: Phase = .loading
     /// What the renderer needs from the app.
-    @ObservationIgnored public let configuration: RendererConfiguration
+    @ObservationIgnored public private(set) var configuration: RendererConfiguration
+
+    /// What opens links that lead inside the app, such as NamusKitApp's `AppModel`, which usually exists only after
+    /// its modules are made: set it before the app first loads. A run already going keeps the opener it started with.
+    public var inAppLinks: (any InAppLinkOpener)? {
+        get { configuration.inAppLinks }
+        set { configuration.inAppLinks = newValue }
+    }
 
     @ObservationIgnored private var loader: (@Sendable () async throws(LanguageError) -> ValidatedApp)?
     @ObservationIgnored private var attempts = 0
@@ -134,10 +150,23 @@ public final class HostedApp {
         }
     }
 
-    /// Erases the app state the renderer kept, for a data wipe.
+    /// Erases the app state the renderer kept, for a data wipe: under the configuration's key, known before the app
+    /// loads, or the loaded app's own.
     func eraseKeptState() {
-        guard let store = configuration.keptState, case .ready(let app, _) = phase else { return }
-        PersistedState(key: AppRuntime.keptStateKey(for: app), store: store).remove()
+        guard let store = configuration.keptState else {
+            log.debug("Nothing to erase: no app state is kept")
+            return
+        }
+        let key: String
+        if let chosen = configuration.keptStateKey {
+            key = chosen
+        } else if case .ready(let app, _) = phase {
+            key = PersistedState.key(forApp: app.manifest.id)
+        } else {
+            log.warning("Couldn't erase the kept app state: its key waits for the app to load")
+            return
+        }
+        PersistedState(key: key, store: store).remove()
         log.info("Erased the kept app state")
     }
 }

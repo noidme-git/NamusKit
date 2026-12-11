@@ -12,8 +12,8 @@ import NamusKitLanguage
 ///
 /// An app's tests should check that the policy and the manifest's `capabilities` list name the same capabilities.
 public struct CapabilityPolicy: Hashable, Sendable {
-    /// A policy that allows nothing.
-    public static let none = CapabilityPolicy(allowing: [])
+    /// A policy that allows nothing: the default, until an app names what it allows.
+    public static let allowingNothing = CapabilityPolicy(allowing: [])
 
     /// The capabilities allowed, by name.
     public let allowed: Set<QualifiedName>

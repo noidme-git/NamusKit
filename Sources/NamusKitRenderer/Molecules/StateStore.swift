@@ -10,6 +10,8 @@ import Observation
 final class StateCell {
     /// The value now.
     var value: Value
+    /// How many writes were refused, so a control bound to the cell draws again and shows the value it kept.
+    var refusals = 0
 
     init(_ value: Value) {
         self.value = value
@@ -41,7 +43,8 @@ enum StateRejection: String, Error, Hashable, Sendable {
 /// dropped for the initial one.
 ///
 /// It writes under "renderer.state": at debug each write and reset, by path; at warning each refusal, with the path and
-/// the reason. Never a value.
+/// the reason, kept values that no longer fit or can't be read, and, once per key, a value with no stored form; at
+/// error a save that failed. Never a value.
 @MainActor
 final class StateStore {
     /// The scope the store holds.
@@ -55,6 +58,8 @@ final class StateStore {
     private let stringLength: Int
     private let persistence: PersistedState?
     private let log: Log
+    /// The kept keys already noted as having no stored form, so each is noted once.
+    private var unkeptKeys: Set<String> = []
 
     /// A store of `declarations`, each starting at its value in `initialValues`.
     ///
@@ -85,13 +90,17 @@ final class StateStore {
         self.log = log
         let keeps = scope == .app ? persistence : nil
         self.persistence = keeps
-        let kept = keeps?.load() ?? [:]
+        let loaded = keeps?.load()
+        if keeps != nil, loaded == nil {
+            log.warning("Couldn't read the kept app state; starting from the initial values")
+        }
+        let kept = loaded ?? [:]
         var cells: [Identifier: StateCell] = [:]
         var dropped = 0
         for (key, declaration) in declarations {
             var value = initialValues[key] ?? .null
             if declaration.isPersisted, !declaration.isSensitive, let stored = kept[key.rawValue] {
-                if let restored = PersistedState.value(from: stored, as: declaration.type),
+                if let restored = PersistedState.value(from: stored, as: declaration.type, in: types),
                    Self.check(restored, against: declaration, types: types, stringLength: stringLength).isSuccess {
                     value = restored
                 } else {
@@ -110,6 +119,14 @@ final class StateStore {
     /// there.
     func value(of key: Identifier) -> Value? {
         cells[key]?.value
+    }
+
+    /// The value at `key` as a control bound to it reads it: so that the control draws again when the value changes
+    /// and when a write to it is refused, and shows the value kept rather than the one refused.
+    func boundValue(of key: Identifier) -> Value? {
+        guard let cell = cells[key] else { return nil }
+        _ = cell.refusals
+        return cell.value
     }
 
     /// The values at `keys`, as a record a formula reads; keys nothing declares are left out, so a formula reading one
@@ -136,6 +153,7 @@ final class StateStore {
         switch Self.check(value, against: declaration, types: types, stringLength: stringLength) {
         case .failure(let rejection):
             log.warning("Refused a write to \(public: path): \(public: rejection.rawValue)")
+            cell.refusals += 1
             return .failure(rejection)
         case .success(let fitted):
             guard cell.value != fitted else { return .success(()) }
@@ -182,15 +200,21 @@ final class StateStore {
         return .success(fitted)
     }
 
-    /// Saves every kept value under the store's one key.
+    /// Saves every kept value under the store's one key. A value with no stored form is left out, noted once per key,
+    /// and the rest are kept.
     private func keep() {
         guard let persistence else { return }
         var values: [String: Value] = [:]
         for (key, declaration) in declarations where declaration.isPersisted && !declaration.isSensitive {
             values[key.rawValue] = cells[key]?.value
         }
-        if !persistence.save(values) {
-            log.error("Couldn't keep app state: a value has no stored form")
+        let result = persistence.save(values)
+        for key in result.skippedKeys where unkeptKeys.insert(key).inserted {
+            guard let identifier = Identifier(rawValue: key) else { continue }
+            log.warning("Didn't keep \(public: StatePath(scope: scope, key: identifier)): its value has no stored form")
+        }
+        if !result.isSaved {
+            log.error("Couldn't keep app state: its values didn't encode")
         }
     }
 }
