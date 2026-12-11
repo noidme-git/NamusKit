@@ -45,7 +45,8 @@ struct CountdownTextTests {
     @Test("The updates take in the moment an app's own threshold starts warning")
     func customWarningUpdate() {
         let start = Self.end.addingTimeInterval(-200)
-        let dates = Array(CountdownSchedule(end: Self.end, step: .minute, warning: 90).entries(from: start, mode: .normal))
+        let schedule = CountdownSchedule(end: Self.end, step: .minute, warning: 90)
+        let dates = Array(schedule.entries(from: start, mode: .normal))
         #expect(dates == [
             start, Self.end.addingTimeInterval(-180), Self.end.addingTimeInterval(-120),
             Self.end.addingTimeInterval(-90), Self.end.addingTimeInterval(-60), Self.end
@@ -77,20 +78,22 @@ struct CountdownTextTests {
     @Test("The view updates now, at each whole minute counted back from the end, and at the end, then stops")
     func schedule() {
         let start = Self.end.addingTimeInterval(-150)
-        let dates = Array(CountdownSchedule(end: Self.end, step: .minute, warning: Self.hour).entries(from: start, mode: .normal))
+        let schedule = CountdownSchedule(end: Self.end, step: .minute, warning: Self.hour)
+        let dates = Array(schedule.entries(from: start, mode: .normal))
         #expect(dates == [start, Self.end.addingTimeInterval(-120), Self.end.addingTimeInterval(-60), Self.end])
     }
 
     @Test("The updates take in the start of the last hour, so the phase changes on time")
     func lastHour() {
         let start = Self.end.addingTimeInterval(-3_700)
-        let dates = Array(CountdownSchedule(end: Self.end, step: .minute, warning: Self.hour).entries(from: start, mode: .normal))
+        let schedule = CountdownSchedule(end: Self.end, step: .minute, warning: Self.hour)
+        let dates = Array(schedule.entries(from: start, mode: .normal))
         #expect(dates.contains(Self.end.addingTimeInterval(-3_600)))
         #expect(dates.last == Self.end)
         #expect(dates.count == 63)
     }
 
-    @Test("By the second, with no warning, it updates now, at each whole second counted back from the end, and at the end")
+    @Test("By the second, with no warning, it updates now, at each whole second back from the end, and at the end")
     func secondSteps() {
         let start = Self.end.addingTimeInterval(-2.5)
         let dates = Array(CountdownSchedule(end: Self.end, step: .second).entries(from: start, mode: .normal))

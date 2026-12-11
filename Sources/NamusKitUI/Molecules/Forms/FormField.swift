@@ -33,9 +33,9 @@ import SwiftUI
 /// on with Return, give each field `.focused(_:equals:)` and `.onSubmit(_:)`, as you would a text field.
 ///
 /// It writes to the log under "ui.form-field": at debug as it gains and loses focus, as it turns valid again and as it
-/// comes back within its limit; at warning as an error appears or changes, with its
-/// reason, and as it goes over its limit or shows up over it; at info each tap on show or hide. Never the label, what's typed, its length
-/// or the error's words.
+/// comes back within its limit; at warning as an error appears or changes, with its reason, and as it goes over its
+/// limit or shows up over it; at info each tap on show or hide. Never the label, what's typed, its length or the
+/// error's words.
 ///
 /// Don't use it for a phone number, which takes a ``PhoneField``, or for a search, which takes a search field. Don't
 /// put the help in the prompt: the prompt goes as soon as someone types.

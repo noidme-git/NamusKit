@@ -261,6 +261,8 @@ enum CooldownButtonLook {
     /// The button's phase went from `previous` to `phase`, or, when the two are the same, it appeared in it: written
     /// to `events`, and announced in `locale` through `announcer` as it turns ready after cooling down.
     @MainActor
+    // The phases, the words to announce, and where the change is written and announced, each the view's own.
+    // swiftlint:disable:next function_parameter_count
     static func phaseChanged(
         from previous: CooldownPhase,
         to phase: CooldownPhase,
