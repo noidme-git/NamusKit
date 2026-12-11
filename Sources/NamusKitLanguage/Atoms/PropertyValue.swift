@@ -2,7 +2,7 @@
 ///
 /// Written as a JSON literal or as `{"=": "…"}`. The two are told apart by their JSON shape, never by what a string
 /// holds.
-public enum Argument: Hashable, Sendable {
+public enum ArgumentValue: Hashable, Sendable {
     /// A constant.
     case literal(Literal)
     /// A formula.
@@ -17,10 +17,10 @@ public struct LocalizedText: Hashable, Sendable {
     /// The key in the String Catalog.
     public let key: StringKey
     /// The values the words' format places, in order.
-    public let arguments: [Argument]
+    public let arguments: [ArgumentValue]
 
     /// Words with `key` and `arguments`.
-    public init(key: StringKey, arguments: [Argument] = []) {
+    public init(key: StringKey, arguments: [ArgumentValue] = []) {
         self.key = key
         self.arguments = arguments
     }

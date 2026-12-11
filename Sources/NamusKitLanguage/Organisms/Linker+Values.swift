@@ -89,7 +89,7 @@ extension Linker {
 
     /// Whether an argument fits `type`, and whether its value is sensitive.
     mutating func checkArgument(
-        _ argument: Argument,
+        _ argument: ArgumentValue,
         fits type: ValueType,
         in context: FormulaContext,
         file: String,

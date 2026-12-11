@@ -190,7 +190,7 @@ extension Grammar {
                                 .key(
                                     "edges",
                                     .list(
-                                        .choice(Node.Modifiers.Edge.allCases.map(\.rawValue)),
+                                        .choice(Node.Modifiers.PaddingEdge.allCases.map(\.rawValue)),
                                         minimum: 1,
                                         maximum: 6,
                                         isUnique: true
@@ -208,7 +208,7 @@ extension Grammar {
                         ObjectShape([
                             .optionalKey("width", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
                             .optionalKey("height", .choice(Node.Modifiers.Sizing.allCases.map(\.rawValue))),
-                            .optionalKey("alignment", .choice(Node.Modifiers.Alignment.allCases.map(\.rawValue)))
+                            .optionalKey("alignment", .choice(Node.Modifiers.ContentAlignment.allCases.map(\.rawValue)))
                         ])
                     )
                 ),

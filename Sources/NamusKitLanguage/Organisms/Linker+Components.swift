@@ -152,7 +152,7 @@ extension Linker {
         if scope.isGated, !cyclicFragments.contains(id), containsFeature(fragment.value.body, lists: [:], seen: []) {
             reportRemoteGate(file: file, at: pointer.appending("if"))
         }
-        var arguments: [Identifier: Argument] = [:]
+        var arguments: [Identifier: ArgumentValue] = [:]
         for (name, value) in node.properties where name != "fragment" {
             switch value {
             case .literal(let literal): arguments[name] = .literal(literal)
@@ -166,7 +166,7 @@ extension Linker {
                 )
             }
         }
-        let parameters = fragment.value.parameters.map { Parameter($0.key, $0.value, isSensitive: true) }
+        let parameters = fragment.value.parameters.map { ParameterDeclaration($0.key, $0.value, isSensitive: true) }
         let sensitive = checkArguments(
             arguments,
             against: parameters,

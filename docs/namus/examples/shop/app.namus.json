@@ -15,7 +15,7 @@
       "baseURL": "https://api.shop.example/v1/",
       "credential": "session",
       "route": "direct",
-      "writes": { "burst": 20, "perSecond": 2 }
+      "writeBudget": { "burst": 20, "refillPerSecond": 2 }
     }
   },
   "images": { "hosts": ["img.shop.example"] },

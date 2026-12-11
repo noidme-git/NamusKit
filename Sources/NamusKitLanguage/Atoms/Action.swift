@@ -7,13 +7,13 @@ public struct Action: Hashable, Sendable {
     /// What an action does.
     public enum Effect: Hashable, Sendable {
         /// `state.set`: writes a checked value to state.
-        case setState(StatePath, Argument)
+        case setState(StatePath, ArgumentValue)
         /// `state.reset`: puts state back to its initial value.
         case resetState(StatePath)
         /// `navigate.push`: pushes a screen with its parameters.
-        case push(screen: Identifier, arguments: [Identifier: Argument])
+        case push(screen: Identifier, arguments: [Identifier: ArgumentValue])
         /// `navigate.present`: presents a screen with its parameters, as a sheet or over the full screen.
-        case present(screen: Identifier, arguments: [Identifier: Argument], style: PresentationStyle)
+        case present(screen: Identifier, arguments: [Identifier: ArgumentValue], style: PresentationStyle)
         /// `navigate.back`: pops the top screen.
         case back
         /// `navigate.dismiss`: dismisses the presented screen.
@@ -31,15 +31,15 @@ public struct Action: Hashable, Sendable {
         /// `run`: runs one of the screen's named action lists.
         case run(Identifier)
         /// `api.send`: calls a declared endpoint with its parameters.
-        case send(endpoint: QualifiedName, arguments: [Identifier: Argument])
+        case send(endpoint: QualifiedName, arguments: [Identifier: ArgumentValue])
         /// `link.open`: opens a declared link with its parameters, once the person confirms.
-        case openLink(Identifier, arguments: [Identifier: Argument])
+        case openLink(Identifier, arguments: [Identifier: ArgumentValue])
         /// `share.show`: offers words, content or a declared link to the system share sheet.
         case share(ShareContent)
         /// `permission.request`: asks for a system permission through the kit that owns it.
         case requestPermission(SystemPermission)
         /// Any other capability, by name, with its arguments.
-        case capability(QualifiedName, arguments: [Identifier: Argument])
+        case capability(QualifiedName, arguments: [Identifier: ArgumentValue])
 
         /// The `do` name the effect is written with.
         public var name: String {
@@ -87,7 +87,7 @@ public struct Action: Hashable, Sendable {
         /// Words, untranslated words, or a formula of type `string`.
         case text(PropertyValue)
         /// A declared link with its parameters.
-        case link(Identifier, arguments: [Identifier: Argument])
+        case link(Identifier, arguments: [Identifier: ArgumentValue])
     }
 
     /// What the action does.
