@@ -21,35 +21,66 @@ struct AppHostModuleTests {
         #expect(registry.entries(of: DataWipe.Step.self).map(\.id) == ["renderer.state"])
     }
 
-    @Test func aWipeErasesTheKeptState() async throws {
+    /// A module keeping state in `kept`, with the key it keeps it under.
+    func module(keeping kept: InMemoryKeyValueStore) -> (AppHostModule, String) {
+        let module = AppHostModule(
+            id: "shop",
+            folder: "Namus",
+            configuration: RendererConfiguration(keptState: kept, clock: ManualClock())
+        )
+        return (module, PersistedState.key(forModule: "shop", folder: "Namus"))
+    }
+
+    @Test func aWipeErasesTheKeptStateOnceLoaded() async throws {
         let kept = InMemoryKeyValueStore()
-        let configuration = RendererConfiguration(keptState: kept, clock: ManualClock())
-        let hosted = HostedApp(configuration: configuration)
+        let (module, key) = module(keeping: kept)
         let app = try await TestLoader.load(
             StateStoreTests.project.contents,
             adapters: try TestRegistrations.adapters()
         )
-        await hosted.load { () async throws(LanguageError) -> ValidatedApp in app }
-        let key = AppRuntime.keptStateKey(for: app)
+        await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
         kept.save(Data(#"{"count":2}"#.utf8), to: key)
-        hosted.eraseKeptState()
+        module.app.eraseKeptState()
         #expect(kept.load(key) == nil)
+    }
+
+    @Test func aWipeBeforeTheAppLoadsStillErasesTheKeptState() {
+        let kept = InMemoryKeyValueStore()
+        let (module, key) = module(keeping: kept)
+        kept.save(Data(#"{"count":2}"#.utf8), to: key)
+        module.app.eraseKeptState()
+        #expect(kept.load(key) == nil)
+    }
+
+    @Test func aWipeAfterTheAppFailedToLoadStillErasesTheKeptState() async {
+        let kept = InMemoryKeyValueStore()
+        let (module, key) = module(keeping: kept)
+        await module.app.load { () async throws(LanguageError) -> ValidatedApp in throw LanguageError.invalid([]) }
+        kept.save(Data(#"{"count":2}"#.utf8), to: key)
+        module.app.eraseKeptState()
+        #expect(kept.load(key) == nil)
+    }
+
+    @Test func theRuntimeKeepsStateUnderTheModulesKey() async throws {
+        let kept = InMemoryKeyValueStore()
+        let (module, key) = module(keeping: kept)
+        #expect(module.app.configuration.keptStateKey == key)
+        let run = try await TestRun.start(StateStoreTests.project, keptState: kept, keptStateKey: key)
+        run.runtime.appState.set(.integer(4), at: "count")
+        #expect(kept.load(key) != nil)
     }
 
     @Test func tryingAgainOnlyLoadsAfterAFailure() async throws {
         let hosted = HostedApp(configuration: RendererConfiguration(clock: ManualClock()))
         let attempts = Attempts()
+        #expect(hosted.retry() == nil)
         await hosted.load { () async throws(LanguageError) -> ValidatedApp in
             await attempts.add()
             throw LanguageError.invalid([])
         }
-        hosted.retry()
-        var count = 0
-        for _ in 0..<10_000 where count < 2 {
-            count = await attempts.count
-            await Task.yield()
-        }
-        #expect(count == 2)
+        let task = try #require(hosted.retry())
+        await task.value
+        #expect(await attempts.count == 2)
     }
 }
 

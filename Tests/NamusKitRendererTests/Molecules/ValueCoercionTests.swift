@@ -21,8 +21,19 @@ struct ValueCoercionTests {
         #expect(ValueCoercion.coerce(.number(.infinity), to: .number, in: types) == nil)
     }
 
+    @Test func aWholeDecimalPastTwoToThe53IsTheSameWholeNumber() throws {
+        let large = try #require(Decimal(string: "9007199254740993"))
+        #expect(ValueCoercion.coerce(.decimal(large), to: .integer, in: types) == .integer(9_007_199_254_740_993))
+        let tooLarge = try #require(Decimal(string: "92233720368547758080"))
+        #expect(ValueCoercion.coerce(.decimal(tooLarge), to: .integer, in: types) == nil)
+        #expect(ValueCoercion.wholeNumber(of: Decimal(-12)) == -12)
+    }
+
     @Test func textMustBeCleanAndIdentifiersPlain() {
         #expect(ValueCoercion.coerce(.string("Hello"), to: .string, in: types) == .string("Hello"))
+        #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .string, in: types) == .string("One\nTwo"))
+        #expect(ValueCoercion.coerce(.string("One\tTwo"), to: .string, in: types) == nil)
+        #expect(ValueCoercion.coerce(.string("One\nTwo"), to: .id, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("Hel\u{202E}lo"), to: .string, in: types) == nil)
         #expect(ValueCoercion.coerce(.string("a b"), to: .id, in: types) == nil)
         #expect(ValueCoercion.coerce(.string(String(repeating: "a", count: 129)), to: .id, in: types) == nil)
@@ -37,15 +48,20 @@ struct ValueCoercionTests {
         #expect(ValueCoercion.coerce(.null, to: .optional(.string), in: types) == .null)
     }
 
-    @Test func moneyNeedsACurrencyCodeAndImagesASecureURL() {
+    @Test func moneyNeedsACurrencyCodeAndImagesASecureURLOnAnImageHost() {
         let rupees = Value.money(amount: 499, currencyCode: "INR")
         #expect(ValueCoercion.coerce(rupees, to: .money, in: types) == rupees)
         #expect(ValueCoercion.coerce(.money(amount: 1, currencyCode: "inr"), to: .money, in: types) == nil)
+        var hosted = types
+        hosted.imageHosts = ["img.example"]
         let image = Value.record(["url": .string("https://img.example/a.jpg"), "label": .string("A mug"), "x": .integer(1)])
-        #expect(ValueCoercion.coerce(image, to: .image, in: types) == .record([
+        #expect(ValueCoercion.coerce(image, to: .image, in: hosted) == .record([
             "url": .string("https://img.example/a.jpg"), "label": .string("A mug")
         ]))
-        #expect(ValueCoercion.coerce(.record(["url": .string("http://img.example/a.jpg")]), to: .image, in: types) == nil)
+        #expect(ValueCoercion.coerce(image, to: .image, in: types) == nil)
+        #expect(ValueCoercion.coerce(.record(["url": .string("http://img.example/a.jpg")]), to: .image, in: hosted) == nil)
+        #expect(ValueCoercion.coerce(.record(["url": .string("https://img.example/a.jpg")]), to: .image, in: hosted)
+            == .record(["url": .string("https://img.example/a.jpg"), "label": .null]))
     }
 
     @Test func aListFitsOnlyWhenEveryItemDoes() {
@@ -86,9 +102,22 @@ struct WordsFormatterTests {
         #expect(price?.contains("$") == true)
     }
 
-    @Test(arguments: ["%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld"])
+    @Test(arguments: ["%n", "%s", "%*d", "%.*f", "%3$@", "%@ %lld", "%c", "%lc"])
     func unsafeOrMismatchedFormatsAreRefused(format text: String) {
         #expect(format(text, [.string("a")]) == nil)
+    }
+
+    @Test func aPluralVariableTakesOnlyAWholeNumber() {
+        #expect(WordsFormatter.convert(.integer(5), to: .variable, locale: english) as? Int == 5)
+        #expect(WordsFormatter.convert(.number(5), to: .variable, locale: english) as? Int == 5)
+        #expect(WordsFormatter.convert(.number(2.5), to: .variable, locale: english) == nil)
+    }
+
+    @Test func durationsAreWrittenInTheGivenLocale() {
+        let french = WordsFormatter.text(of: .duration(.seconds(3_600)), locale: Locale(identifier: "fr_FR"))
+        let inEnglish = WordsFormatter.text(of: .duration(.seconds(3_600)), locale: english)
+        #expect(french != nil)
+        #expect(french != inEnglish)
     }
 
     @Test func aPercentSignWithNoArgumentsStaysOne() {

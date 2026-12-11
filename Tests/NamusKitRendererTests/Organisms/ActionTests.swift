@@ -26,6 +26,10 @@ struct ActionTests {
       "saved": { "type": "integer", "initial": 0 },
       "outcome": { "type": "string", "initial": "" }
     },
+    "actions": {
+      "first": [ { "do": "state.set", "path": "screen.outcome", "value": "first" }, { "do": "run", "actions": "second" } ],
+      "second": [ { "do": "state.set", "path": "screen.outcome", "value": "second" } ]
+    },
     "alerts": {
       "confirmSend": {
         "title": { "string": "home.title" },
@@ -56,7 +60,12 @@ struct ActionTests {
       { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
         { "do": "alert.show", "alert": "confirmSend" } ] } },
       { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
-        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] } }
+        { "do": "message.send", "with": { "conversationID": "c-1", "text": { "=": "screen.draft" } } } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "note.save", "with": { "text": { "=": "screen.draft" } },
+          "catch": [ { "do": "state.set", "path": "screen.outcome", "value": "refused" } ] } ] } },
+      { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+        { "do": "run", "actions": "first" } ] } }
     ] }
     """#
 
@@ -66,12 +75,12 @@ struct ActionTests {
     static let everything: Set<QualifiedName> = ["message.send", "conversation.markRead", "note.save", "link.open"]
 
     /// A run of the project allowing `allowed`, its home screen, and its buttons in order.
-    func start(allowing allowed: Set<QualifiedName> = everything) async throws
+    func start(allowing allowed: Set<QualifiedName> = everything, limits: RendererLimits = .standard) async throws
         -> (TestRun, ScreenSession, [ResolvedNode]) {
-        let run = try await TestRun.start(Self.project, allowing: allowed)
+        let run = try await TestRun.start(Self.project, allowing: allowed, limits: limits)
         let session = try await run.top()
         var buttons: [ResolvedNode] = []
-        for index in 0..<6 {
+        for index in 0..<8 {
             buttons.append(try #require(try run.resolve(["children", String(index)], in: session)).0)
         }
         return (run, session, buttons)
@@ -148,18 +157,40 @@ struct ActionTests {
         let (run, session, buttons) = try await start()
         await run.recorder.hold("message.send")
         let first = try #require(run.start("tap", on: buttons[0], in: session))
-        var held = false
-        for _ in 0..<10_000 where !held {
-            held = await run.recorder.heldCount == 1
-            await Task.yield()
-        }
-        #expect(held)
+        await run.recorder.waitUntilHeld(1)
         await run.run("tap", on: buttons[5], in: session)
         #expect(session.notice == .unavailable)
         #expect(run.entries("renderer.actions").contains { $0.message == "Refused message.send: busy" })
         await run.recorder.release()
         await first.value
         #expect(await run.recorder.calls.count == 1)
+    }
+
+    @Test func aSensitiveValueIsRefusedForAParameterThatDoesntTakeOne() async throws {
+        let (run, session, buttons) = try await start()
+        await run.run("tap", on: buttons[6], in: session)
+        #expect(await run.recorder.calls.isEmpty)
+        #expect(state("outcome", in: session) == .string("refused"))
+        #expect(run.entries("renderer.actions").contains { $0.message == "Refused note.save: badArgument" })
+    }
+
+    // MARK: Named lists
+
+    @Test func namedListsNestNoDeeperThanTheRunDepth() async throws {
+        var limits = RendererLimits.standard
+        limits.runDepth = 1
+        let (run, session, buttons) = try await start(limits: limits)
+        await run.run("tap", on: buttons[7], in: session)
+        #expect(state("outcome", in: session) == .string("first"))
+        #expect(run.entries("renderer.actions").contains {
+            $0.level == .warning && $0.message.hasPrefix("Refused to run second")
+        })
+    }
+
+    @Test func namedListsWithinTheRunDepthRunInOrder() async throws {
+        let (run, session, buttons) = try await start()
+        await run.run("tap", on: buttons[7], in: session)
+        #expect(state("outcome", in: session) == .string("second"))
     }
 
     // MARK: One list at a time
@@ -181,7 +212,7 @@ struct ActionTests {
     @Test func aLinkOutOfTheAppOpensOnlyOnceThePersonConfirms() async throws {
         let (run, session, buttons) = try await start()
         let task = try #require(run.start("tap", on: buttons[2], in: session))
-        #expect(await run.until { session.pendingLink != nil })
+        await run.until { session.pendingLink != nil }
         #expect(session.pendingLink?.host == "help.example.com")
         #expect(run.links.outside.isEmpty)
         session.answerPendingLink(true)
@@ -193,7 +224,7 @@ struct ActionTests {
     @Test func aLinkThePersonDeclinesStaysClosedAndRunsItsCatch() async throws {
         let (run, session, buttons) = try await start()
         let task = try #require(run.start("tap", on: buttons[2], in: session))
-        #expect(await run.until { session.pendingLink != nil })
+        await run.until { session.pendingLink != nil }
         session.answerPendingLink(false)
         await task.value
         #expect(run.links.outside.isEmpty)
@@ -229,14 +260,10 @@ struct ActionTests {
         await run.run("tap", on: buttons[4], in: session)
         #expect(session.alert == "confirmSend")
         let option = try #require(session.definition?.alerts["confirmSend"]?.options.first)
-        run.runtime.runner.choose(option, in: session)
+        let task = try #require(run.runtime.runner.choose(option, in: session))
         #expect(session.alert == nil)
-        var sent = false
-        for _ in 0..<10_000 where !sent {
-            sent = await run.recorder.calls.map(\.name) == ["message.send"]
-            await Task.yield()
-        }
-        #expect(sent)
+        await task.value
+        #expect(await run.recorder.calls.map(\.name) == ["message.send"])
     }
 
     // MARK: The example's endpoint
@@ -265,5 +292,19 @@ struct ActionTests {
         #expect(session.alert == "addFailed")
         #expect(session.store.value(of: "isAdding") == .bool(false))
         #expect(run.entries("renderer.actions").contains { $0.message == "Refused api.send: unavailable" })
+    }
+}
+
+/// The host a link that leaves the app is shown with: ASCII, so a look-alike name can't pass for a trusted one.
+struct LinkHostTests {
+    @Test func aLinksHostIsShownInItsASCIIForm() throws {
+        var unicode = URLComponents()
+        unicode.scheme = "https"
+        unicode.host = "b\u{FC}cher.example"
+        let host = ActionRunner.displayedHost(of: try #require(unicode.url))
+        #expect(host?.allSatisfy(\.isASCII) == true)
+        #expect(host?.hasSuffix("cher.example") == true)
+        #expect(ActionRunner.displayedHost(of: try #require(URL(string: "https://help.example.com/x"))) == "help.example.com")
+        #expect(ActionRunner.displayedHost(of: try #require(URL(string: "mailto:someone"))) == nil)
     }
 }
