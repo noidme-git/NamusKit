@@ -234,7 +234,7 @@ enum SearchSuggestionRowLook {
 
     /// "Delete": the action that deletes a recent search, offered in place of the swipe; the kit's one word for it.
     static var deleteName: Text {
-        Text(ActionWords.delete)
+        Text(KitWords.delete)
     }
 
     /// What choosing the row does: writes it to `events`, with its kind and place, then runs `onChoose`.

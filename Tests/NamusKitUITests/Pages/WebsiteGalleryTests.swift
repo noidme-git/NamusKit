@@ -42,7 +42,20 @@ struct WebsiteGalleryTests {
             "people.avatarPresence", "people.avatarPresenceLarge", "people.avatarEditable",
             "people.avatarRingSegments", "people.avatarRingProgress", "people.avatarDecorated",
             "people.addressCard",
-            "people.addressCardSelectable", "people.addressCardUnavailable"
+            "people.addressCardSelectable", "people.addressCardUnavailable",
+            "chat.timestampLine", "chat.timestampLineFlagged", "chat.timestampLineOnMedia",
+            "chat.timestampLineRightToLeft", "chat.inlineNotice", "chat.inlineNoticeBand", "chat.inlineNoticeDay",
+            "chat.inlineNoticeAction", "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.reactionStrip",
+            "chat.reactionStripOverflow", "chat.reactionPicker", "chat.reactionPickerChosen", "chat.voiceClipPlayer",
+            "chat.voiceClipPlayerPlaying", "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive",
+            "chat.voiceClipPlayerLoading", "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerEnded",
+            "chat.transferOverlay", "chat.transferOverlayUpload", "chat.transferOverlayMoving",
+            "chat.transferOverlayFailed", "chat.transferOverlayCancelled", "chat.sendButton", "chat.sendButtonRecord",
+            "chat.sendButtonSave", "chat.sendButtonDisabled", "chat.jumpButton", "chat.jumpButtonCount",
+            "call.actionTiles", "call.actionTilesToggled", "call.actionTileSquare", "call.actionTilePlain",
+            "call.actionTileBadged", "call.actionTileProgress", "call.actionTileDisabled", "call.callHeaderRinging",
+            "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
+            "call.callRowRepeated"
         ])
         #expect(entries.first { $0.id == "base.avatar" }?.level == .atoms)
         #expect(entries.contains { $0.id == "control.slider" })

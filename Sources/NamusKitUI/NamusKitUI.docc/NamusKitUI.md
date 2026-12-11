@@ -215,6 +215,18 @@ ends with what it's made of and what uses it.
 - ``AvatarPresenceTokens``
 - ``AvatarEditableTokens``
 - ``AvatarRingTokens``
+- ``TimestampLineTokens``
+- ``InlineNoticeTokens``
+- ``TypingIndicatorTokens``
+- ``ReactionStripTokens``
+- ``ReactionPickerTokens``
+- ``VoiceClipPlayerTokens``
+- ``TransferOverlayTokens``
+- ``SendButtonTokens``
+- ``JumpButtonTokens``
+- ``ActionTileTokens``
+- ``CallHeaderTokens``
+- ``CallRowTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -383,3 +395,21 @@ ends with what it's made of and what uses it.
 - ``AvatarRing``
 - ``Avatar/ring(_:)``
 - ``DecoratedAvatar``
+
+### Molecules: conversation
+
+- ``TimestampLine``
+- ``InlineNotice``
+- ``TypingIndicator``
+- ``ReactionStrip``
+- ``ReactionPicker``
+- ``VoiceClipPlayer``
+- ``TransferOverlay``
+- ``SendButton``
+- ``JumpButton``
+
+### Molecules: calls
+
+- ``ActionTile``
+- ``CallHeader``
+- ``CallRow``

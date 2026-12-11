@@ -37,6 +37,33 @@ struct ScriptRenderingTests {
         #expect(ScriptDrawing.differ(try drawn(digit, width: 40), try drawn(digit + "W", width: 40)))
     }
 
+    /// The background was the colour most of the view is: under a short word, a symbol's shape larger than the empty
+    /// space around the word was taken for it, and the whole word counted as drawn over the shape.
+    @Test("The overlap check reads the background under the title, and finds a part the title draws over")
+    func overlapCheck() throws {
+        func overlapping(_ make: (Text) -> some View) throws -> Int {
+            let title = ScriptSample.hindi.label
+            let shown = try ScriptDrawing.draw(make(Text(verbatim: title)), textSize: .large)
+            let clear = Text(verbatim: title).foregroundStyle(Color.clear)
+            let hidden = try ScriptDrawing.draw(make(clear), textSize: .large)
+            let pixels = ScriptDrawing.titlePixels(shown: shown, hidden: hidden)
+            #expect(pixels.count > 0, "the title draws")
+            return pixels.overlapping
+        }
+        // A large shape above a short word, as an action tile's symbol is: the word is on the empty space below it.
+        #expect(try overlapping { title in
+            VStack(spacing: 4) {
+                Circle().fill(Color.white).frame(width: 120, height: 120)
+                title.font(.caption)
+            }
+        } <= ScriptDrawing.noticeableDifference)
+        // A word drawn across a mark beside it.
+        #expect(try overlapping { title in
+            title.font(.caption)
+                .background(alignment: .leading) { Rectangle().fill(Color.blue).frame(width: 20) }
+        } > ScriptDrawing.noticeableDifference)
+    }
+
     @Test("An avatar's initials stay inside its circle, whole", arguments: ScriptSample.all, textSizes)
     func avatarInitials(sample: ScriptSample, textSize: DynamicTypeSize) throws {
         let initials = AvatarLook.initials(from: sample.name)

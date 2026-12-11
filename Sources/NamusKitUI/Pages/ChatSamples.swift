@@ -1,0 +1,213 @@
+import SwiftUI
+
+/// The samples of the molecules a conversation is made of: a message's time and status, the notices between messages,
+/// someone typing, reactions, a voice message, a photo's transfer, the composer's button and the way back to the
+/// newest message.
+enum ChatSample: String, CaseIterable {
+    case timestampLine
+    case timestampLineFlagged
+    case timestampLineOnMedia
+    case timestampLineRightToLeft
+    case inlineNotice
+    case inlineNoticeBand
+    case inlineNoticeDay
+    case inlineNoticeAction
+    case typingIndicator
+    case typingIndicatorGroup
+    case reactionStrip
+    case reactionStripOverflow
+    case reactionPicker
+    case reactionPickerChosen
+    case voiceClipPlayer
+    case voiceClipPlayerPlaying
+    case voiceClipPlayerFailed
+    case voiceClipPlayerLive
+    case voiceClipPlayerLoading
+    case voiceClipPlayerPaused
+    case voiceClipPlayerEnded
+    case transferOverlay
+    case transferOverlayUpload
+    case transferOverlayMoving
+    case transferOverlayFailed
+    case transferOverlayCancelled
+    case sendButton
+    case sendButtonRecord
+    case sendButtonSave
+    case sendButtonDisabled
+    case jumpButton
+    case jumpButtonCount
+}
+
+/// One of the conversation molecules' samples, drawn with the theme above it.
+struct ChatSampleView: View {
+    let sample: ChatSample
+
+    @Environment(\.resolvedTheme) private var theme
+
+    // The samples' words are shown as they are, so they never reach the kit's String Catalog.
+    private static let author = "Ada Lovelace"
+    /// Monday, 30 November 2026, 00:53 UTC: a fixed moment, so the dated samples draw the same each time.
+    private static let moment = Date(timeIntervalSince1970: 1_796_000_000)
+    private static let levels = (0..<48).map { abs(sin(Double($0) / 3)) }
+    private static let width: CGFloat = 280
+
+    var body: some View {
+        switch sample {
+        case .timestampLine:
+            TimestampLine(Self.moment, status: .read)
+                .padding(theme.spacing.small)
+                .surface(.outgoingBubble)
+        case .timestampLineFlagged:
+            TimestampLine(Self.moment, status: .sent, flags: [.edited, .starred, .pinned, .disappearing, .protected])
+                .padding(theme.spacing.small)
+                .surface(.incomingBubble)
+        case .timestampLineOnMedia:
+            MediaBackdrop {
+                TimestampLine(Self.moment, status: .delivered, flags: [.starred], onMedia: true)
+            }
+        case .timestampLineRightToLeft:
+            TimestampLine(Self.moment, status: .read, flags: [.edited, .starred])
+                .padding(theme.spacing.small)
+                .surface(.outgoingBubble)
+                .environment(\.layoutDirection, .rightToLeft)
+        case .inlineNotice:
+            InlineNotice(String("Messages are end-to-end encrypted"), systemImage: "lock.fill")
+                .frame(width: Self.width)
+        case .inlineNoticeBand:
+            InlineNotice(String("3 unread messages"), style: .band)
+                .frame(width: Self.width)
+        case .inlineNoticeDay:
+            InlineNotice(day: Self.moment)
+        case .inlineNoticeAction:
+            InlineNotice(
+                String("Ada changed their safety number"),
+                systemImage: "shield",
+                action: InlineNotice.Action(String("Verify")) {}
+            )
+            .frame(width: Self.width)
+        case .typingIndicator:
+            TypingIndicator(String("Ada is typing"))
+        case .typingIndicatorGroup:
+            TypingIndicator(String("Ada is typing"), author: Self.author)
+        case .reactionStrip:
+            ReactionStrip(
+                [
+                    ReactionSummary(.emoji("👍"), count: 3, includesYou: true),
+                    ReactionSummary(.emoji("😂"), count: 1),
+                    ReactionSummary(.symbol(systemImage: "heart.fill", title: Text(verbatim: "Love")), count: 12)
+                ],
+                onTap: { _ in }
+            )
+        case .reactionStripOverflow:
+            ReactionStrip(
+                ["👍", "😂", "🎉", "😮", "🙏"].map { ReactionSummary(.emoji($0), count: 2) },
+                onTap: { _ in },
+                onShowAll: {}
+            )
+        case .reactionPicker:
+            ReactionPicker([.emoji("👍"), .emoji("❤️"), .emoji("😂"), .emoji("😮")], selection: .constant(nil)) {}
+        case .reactionPickerChosen:
+            ReactionPicker([.emoji("👍"), .emoji("❤️"), .emoji("😂")], selection: .constant(.emoji("❤️"))) {}
+        case .voiceClipPlayer, .voiceClipPlayerPlaying, .voiceClipPlayerFailed, .voiceClipPlayerLive:
+            voiceClip(sample.voiceClip)
+        case .voiceClipPlayerLoading, .voiceClipPlayerPaused, .voiceClipPlayerEnded:
+            voiceClip(sample.voiceClip)
+        case .transferOverlay:
+            MediaBackdrop {
+                TransferOverlay(.notStarted(byteCount: 2_400_000), onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .transferOverlayUpload:
+            MediaBackdrop {
+                TransferOverlay(
+                    .notStarted(byteCount: 2_400_000),
+                    direction: .upload,
+                    onStart: {},
+                    onCancel: {},
+                    onRetry: {}
+                )
+            }
+        case .transferOverlayMoving:
+            MediaBackdrop {
+                TransferOverlay(.transferring(progress: 0.4), onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .transferOverlayFailed:
+            MediaBackdrop {
+                TransferOverlay(.failed, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .transferOverlayCancelled:
+            MediaBackdrop {
+                TransferOverlay(.cancelled, onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .sendButton:
+            SendButton(mode: .send) {}
+        case .sendButtonRecord:
+            SendButton(mode: .record) {}
+        case .sendButtonSave:
+            SendButton(mode: .save) {}
+        case .sendButtonDisabled:
+            SendButton(mode: .send) {}
+                .disabled(true)
+        case .jumpButton:
+            JumpButton {}
+        case .jumpButtonCount:
+            JumpButton(newCount: 3) {}
+        }
+    }
+
+    /// The 42-second voice message `clip` describes, in a bubble.
+    @ViewBuilder private func voiceClip(_ clip: VoiceClipSample?) -> some View {
+        if let clip {
+            VoiceClipPlayer(
+                levels: Self.levels,
+                duration: VoiceClipSample.duration,
+                state: clip.state,
+                position: .constant(clip.position),
+                rate: .constant(1),
+                isPlayed: clip.isPlayed,
+                isLive: clip.isLive,
+                speaker: clip.hasSpeaker ? Avatar(Self.author) : nil,
+                onPlay: {},
+                onPause: {}
+            )
+            .frame(width: Self.width)
+            .padding(theme.spacing.small)
+            .surface(.incomingBubble)
+        }
+    }
+}
+
+/// What a voice message sample shows: where its player is, how far into the clip, whether the person has played it,
+/// whether it's still arriving, and whether its speaker's avatar shows. The one place the gallery and the tests that
+/// read it take each voice sample from.
+struct VoiceClipSample: Equatable {
+    /// Every voice sample's length.
+    static let duration = Duration.seconds(42)
+
+    /// Where the player is.
+    let state: PlaybackState
+    /// How far into the clip it is.
+    var position = Duration.zero
+    /// Whether the person has played it.
+    let isPlayed: Bool
+    /// Whether it's still arriving.
+    var isLive = false
+    /// Whether the speaker's avatar shows beside it.
+    var hasSpeaker = false
+}
+
+extension ChatSample {
+    /// The voice message this sample shows; nil for the samples of other molecules.
+    var voiceClip: VoiceClipSample? {
+        switch self {
+        case .voiceClipPlayer: VoiceClipSample(state: .idle, isPlayed: false, hasSpeaker: true)
+        case .voiceClipPlayerPlaying: VoiceClipSample(state: .playing, position: .seconds(12), isPlayed: true)
+        case .voiceClipPlayerFailed: VoiceClipSample(state: .failed, isPlayed: false)
+        case .voiceClipPlayerLive:
+            VoiceClipSample(state: .playing, position: .seconds(30), isPlayed: false, isLive: true)
+        case .voiceClipPlayerLoading: VoiceClipSample(state: .loading, isPlayed: false)
+        case .voiceClipPlayerPaused: VoiceClipSample(state: .paused, position: .seconds(20), isPlayed: true)
+        case .voiceClipPlayerEnded: VoiceClipSample(state: .ended, position: .seconds(42), isPlayed: true)
+        default: nil
+        }
+    }
+}

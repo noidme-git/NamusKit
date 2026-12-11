@@ -31,6 +31,17 @@ struct StringCatalogTests {
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
+        "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
+        "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
+        "Play", "Pause", "Change speed", "Couldn't play", "Not played", "Live voice message, %@", "Download",
+        "Cancel download",
+        "Cancel sending", "Waiting", "Download complete", "Download failed", "Sending complete", "Sending failed",
+        "Send", "Record voice message", "Save", "Send later", "Cancel", "Recording", "Recording cancelled",
+        "Scroll to newest", "Missed voice call", "Missed video call", "Declined voice call", "Declined video call",
+        "Unanswered voice call", "Unanswered video call", "Cancelled voice call", "Cancelled video call",
+        "Incoming voice call", "Incoming video call", "Outgoing voice call", "Outgoing video call", "%lld times",
+        "Info",
         // Molecules: spoken lists, swipe actions, search, codes, copying, addresses and avatars.
         "%@, %@", "%lld left", "Pass", "Undo", "Highlight", "Like", "Boost", "Clear text", "Clear", "Recent search",
         "Suggestion", "Category", "Fill in %@", "Fill in", "Delete", "Code", "%lld of %@", "Code not accepted",
@@ -49,7 +60,9 @@ struct StringCatalogTests {
         "countdown.ended": "Ended", "page-indicator.name": "Page", "step-progress.name": "Steps",
         "status-timeline.name": "History", "tag-list.name": "Tags",
         // The stepper's button that takes the last item away, a verb, not a filter's "Remove %@".
-        "quantity-stepper.remove": "Remove"
+        "quantity-stepper.remove": "Remove",
+        // A badge on a voice message still arriving: "Live" is also a verb.
+        "voice-clip.live": "Live"
     ]
 
     let catalog: StringCatalog

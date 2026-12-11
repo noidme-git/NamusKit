@@ -75,6 +75,30 @@ extension Theme {
         public var emptyState: EmptyStateTokens
         /// How action bars look: ``ActionBar``.
         public var actionBar: ActionBarTokens
+        /// How timestamp lines look: ``TimestampLine``.
+        public var timestampLine: TimestampLineTokens
+        /// How inline notices look: ``InlineNotice``.
+        public var inlineNotice: InlineNoticeTokens
+        /// How typing indicators look: ``TypingIndicator``.
+        public var typingIndicator: TypingIndicatorTokens
+        /// How reaction strips look: ``ReactionStrip``.
+        public var reactionStrip: ReactionStripTokens
+        /// How reaction pickers look: ``ReactionPicker``.
+        public var reactionPicker: ReactionPickerTokens
+        /// How voice clip players look: ``VoiceClipPlayer``.
+        public var voiceClipPlayer: VoiceClipPlayerTokens
+        /// How transfer overlays look: ``TransferOverlay``.
+        public var transferOverlay: TransferOverlayTokens
+        /// How send buttons look: ``SendButton``.
+        public var sendButton: SendButtonTokens
+        /// How action tiles look: ``ActionTile``.
+        public var actionTile: ActionTileTokens
+        /// How call headers look: ``CallHeader``.
+        public var callHeader: CallHeaderTokens
+        /// How call rows look: ``CallRow``.
+        public var callRow: CallRowTokens
+        /// How jump buttons look: ``JumpButton``.
+        public var jumpButton: JumpButtonTokens
         /// How histogram rows look: ``HistogramRow``.
         public var histogramRow: HistogramRowTokens
         /// How swipe action bars look: ``SwipeActionBar``.
@@ -123,6 +147,18 @@ extension Theme {
         ///   - loadedImage: How loaded images look.
         ///   - emptyState: How empty states look when something failed.
         ///   - actionBar: How action bars look.
+        ///   - timestampLine: How timestamp lines look.
+        ///   - inlineNotice: How inline notices look.
+        ///   - typingIndicator: How typing indicators look.
+        ///   - reactionStrip: How reaction strips look.
+        ///   - reactionPicker: How reaction pickers look.
+        ///   - voiceClipPlayer: How voice clip players look.
+        ///   - transferOverlay: How transfer overlays look.
+        ///   - sendButton: How send buttons look.
+        ///   - actionTile: How action tiles look.
+        ///   - callHeader: How call headers look.
+        ///   - callRow: How call rows look.
+        ///   - jumpButton: How jump buttons look.
         ///   - histogramRow: How histogram rows look.
         ///   - swipeActionBar: How swipe action bars look.
         ///   - searchField: How search fields look.
@@ -157,6 +193,18 @@ extension Theme {
             loadedImage: LoadedImageTokens = LoadedImageTokens(),
             emptyState: EmptyStateTokens = EmptyStateTokens(),
             actionBar: ActionBarTokens = ActionBarTokens(),
+            timestampLine: TimestampLineTokens = TimestampLineTokens(),
+            inlineNotice: InlineNoticeTokens = InlineNoticeTokens(),
+            typingIndicator: TypingIndicatorTokens = TypingIndicatorTokens(),
+            reactionStrip: ReactionStripTokens = ReactionStripTokens(),
+            reactionPicker: ReactionPickerTokens = ReactionPickerTokens(),
+            voiceClipPlayer: VoiceClipPlayerTokens = VoiceClipPlayerTokens(),
+            transferOverlay: TransferOverlayTokens = TransferOverlayTokens(),
+            sendButton: SendButtonTokens = SendButtonTokens(),
+            actionTile: ActionTileTokens = ActionTileTokens(),
+            callHeader: CallHeaderTokens = CallHeaderTokens(),
+            callRow: CallRowTokens = CallRowTokens(),
+            jumpButton: JumpButtonTokens = JumpButtonTokens(),
             histogramRow: HistogramRowTokens = HistogramRowTokens(),
             swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
             searchField: SearchFieldTokens = SearchFieldTokens(),
@@ -191,6 +239,18 @@ extension Theme {
             self.loadedImage = loadedImage
             self.emptyState = emptyState
             self.actionBar = actionBar
+            self.timestampLine = timestampLine
+            self.inlineNotice = inlineNotice
+            self.typingIndicator = typingIndicator
+            self.reactionStrip = reactionStrip
+            self.reactionPicker = reactionPicker
+            self.voiceClipPlayer = voiceClipPlayer
+            self.transferOverlay = transferOverlay
+            self.sendButton = sendButton
+            self.actionTile = actionTile
+            self.callHeader = callHeader
+            self.callRow = callRow
+            self.jumpButton = jumpButton
             self.histogramRow = histogramRow
             self.swipeActionBar = swipeActionBar
             self.searchField = searchField
@@ -229,6 +289,18 @@ extension Theme {
                 loadedImage: loadedImage.overridden(by: overrides.loadedImage),
                 emptyState: emptyState.overridden(by: overrides.emptyState),
                 actionBar: actionBar.overridden(by: overrides.actionBar),
+                timestampLine: timestampLine.overridden(by: overrides.timestampLine),
+                inlineNotice: inlineNotice.overridden(by: overrides.inlineNotice),
+                typingIndicator: typingIndicator.overridden(by: overrides.typingIndicator),
+                reactionStrip: reactionStrip.overridden(by: overrides.reactionStrip),
+                reactionPicker: reactionPicker.overridden(by: overrides.reactionPicker),
+                voiceClipPlayer: voiceClipPlayer.overridden(by: overrides.voiceClipPlayer),
+                transferOverlay: transferOverlay.overridden(by: overrides.transferOverlay),
+                sendButton: sendButton.overridden(by: overrides.sendButton),
+                actionTile: actionTile.overridden(by: overrides.actionTile),
+                callHeader: callHeader.overridden(by: overrides.callHeader),
+                callRow: callRow.overridden(by: overrides.callRow),
+                jumpButton: jumpButton.overridden(by: overrides.jumpButton),
                 histogramRow: histogramRow.overridden(by: overrides.histogramRow),
                 swipeActionBar: swipeActionBar.overridden(by: overrides.swipeActionBar),
                 searchField: searchField.overridden(by: overrides.searchField),
@@ -274,6 +346,18 @@ extension Theme {
                 ("loadedImage", loadedImage != other.loadedImage),
                 ("emptyState", emptyState != other.emptyState),
                 ("actionBar", actionBar != other.actionBar),
+                ("timestampLine", timestampLine != other.timestampLine),
+                ("inlineNotice", inlineNotice != other.inlineNotice),
+                ("typingIndicator", typingIndicator != other.typingIndicator),
+                ("reactionStrip", reactionStrip != other.reactionStrip),
+                ("reactionPicker", reactionPicker != other.reactionPicker),
+                ("voiceClipPlayer", voiceClipPlayer != other.voiceClipPlayer),
+                ("transferOverlay", transferOverlay != other.transferOverlay),
+                ("sendButton", sendButton != other.sendButton),
+                ("actionTile", actionTile != other.actionTile),
+                ("callHeader", callHeader != other.callHeader),
+                ("callRow", callRow != other.callRow),
+                ("jumpButton", jumpButton != other.jumpButton),
                 ("histogramRow", histogramRow != other.histogramRow),
                 ("swipeActionBar", swipeActionBar != other.swipeActionBar),
                 ("searchField", searchField != other.searchField),
@@ -376,30 +460,5 @@ struct ComponentTokensEvents {
         for name in overrides.names(differingFrom: previous) {
             log.notice("overrideChanged component=\(public: name)")
         }
-    }
-}
-
-/// The floors the kit keeps under every component's tokens, whatever the theme and the overrides say: applied once,
-/// after the last override, where each component works out its values.
-///
-/// Lengths never go below zero and shares stay from 0 to 1. The surface keeps the others where it draws: an edge never
-/// drops below the theme's edge for things people act on (``Theme/Borders/width(for:isInteractive:resting:)``, at
-/// least thin with Increase Contrast), and any material turns solid with Reduce Transparency
-/// (``ResolvedTheme/material(for:)``). A control's label always takes taps over at least ``HitArea/minimumSize``
-/// (``ButtonChromeLook/labelAccessibility``), and motion goes through the theme's resolved ``Theme/MotionStyle``.
-enum TokenSafety {
-    /// `length`, never below zero; zero when it isn't a number.
-    static func length(_ length: CGFloat) -> CGFloat {
-        length.isNaN ? 0 : max(length, 0)
-    }
-
-    /// `padding` with no side below zero.
-    static func padding(_ padding: Theme.ControlPadding) -> Theme.ControlPadding {
-        Theme.ControlPadding(vertical: length(padding.vertical), horizontal: length(padding.horizontal))
-    }
-
-    /// `share` kept from 0 to 1; 1 when it isn't a number.
-    static func share(_ share: CGFloat) -> CGFloat {
-        share.isNaN ? 1 : min(max(share, 0), 1)
     }
 }
