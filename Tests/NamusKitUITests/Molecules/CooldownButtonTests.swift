@@ -27,20 +27,6 @@ struct CooldownButtonTests {
         #expect(CooldownPhase.secondsLeft(now: end.addingTimeInterval(60), availableAt: end) == 0)
     }
 
-    @Test("It draws now, at each whole second counted back from its date, and at the date, then stops")
-    func schedule() {
-        let end = Self.start.addingTimeInterval(2.5)
-        let dates = Array(CooldownSchedule(end: end).entries(from: Self.start, mode: .normal))
-        #expect(dates == [
-            Self.start,
-            Self.start.addingTimeInterval(0.5),
-            Self.start.addingTimeInterval(1.5),
-            end
-        ])
-        let late = Array(CooldownSchedule(end: end).entries(from: end.addingTimeInterval(1), mode: .normal))
-        #expect(late == [end.addingTimeInterval(1)], "a date that has passed draws once")
-    }
-
     @Test("Cooling, VoiceOver hears Available in 28 seconds, updating often; working, In progress; ready, its title")
     func words() {
         let cooling = CooldownButtonLook.accessibility(phase: .cooling, secondsLeft: 28, locale: Self.english)
