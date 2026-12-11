@@ -47,6 +47,17 @@ struct FocusRingTests {
         #expect(!FocusRingLook.replacesSystemEffect(isFocused: false))
     }
 
+    /// Forced keyboard focus drew the ring only on controls the arrow keys step, so a preview or a test of a button
+    /// showed no ring.
+    @Test("The ring shows with the system's focus, or with keyboard focus forced on an enabled control")
+    func shown() {
+        #expect(FocusRingLook.isShown(isFocused: true, forced: [], isEnabled: true))
+        #expect(!FocusRingLook.isShown(isFocused: false, forced: [], isEnabled: true))
+        #expect(FocusRingLook.isShown(isFocused: false, forced: .keyboardFocus, isEnabled: true))
+        #expect(!FocusRingLook.isShown(isFocused: false, forced: .keyboardFocus, isEnabled: false))
+        #expect(!FocusRingLook.isShown(isFocused: false, forced: .reducesMotion, isEnabled: true))
+    }
+
     /// The chip toggle's ring was in the small controls' corners, whatever the chip's own shape.
     @Test(
         "A chip toggle's ring follows the chip's shape, from the theme or its tokens",

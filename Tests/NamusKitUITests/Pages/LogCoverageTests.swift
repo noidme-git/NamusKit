@@ -135,6 +135,16 @@ struct LogCoverageTests {
         case .suggestionChips: driveSuggestionChips(log)
         case .holdToConfirmButton: driveHoldToConfirmButton(log)
         case .quotaMeter: driveQuotaMeter(log)
+        case .inlineNotice: driveInlineNotice(log)
+        case .typingIndicator: driveTypingIndicator(log)
+        case .reactionStrip: driveReactionStrip(log)
+        case .reactionPicker: driveReactionPicker(log)
+        case .voiceClipPlayer: driveVoiceClipPlayer(log)
+        case .transferOverlay: driveTransferOverlay(log)
+        case .sendButton: driveSendButton(log)
+        case .jumpButton: driveJumpButton(log)
+        case .actionTile: driveActionTile(log)
+        case .callRow: driveCallRow(log)
         }
     }
     // swiftlint:enable cyclomatic_complexity

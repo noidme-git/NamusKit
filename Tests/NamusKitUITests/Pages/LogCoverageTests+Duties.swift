@@ -55,6 +55,7 @@ extension LogCoverageTests {
         case priceLabel, ratingIndicator
         case avatarPresence, avatarRing
         case avatarStack, receiptRow
+        case timestampLine, callHeader
 
         /// Why it writes nothing.
         var reason: String {
@@ -153,6 +154,12 @@ extension LogCoverageTests {
                 peopleReason
             case .receiptRow:
                 "ReceiptRow only shows the status or member and the date it's given; the app writes the receipts."
+            case .timestampLine:
+                "TimestampLine only draws a message's time, status and flags; the app writes the change that sets "
+                    + "them, and a message's details are never logged."
+            case .callHeader:
+                "CallHeader only draws who a call is with and how it's going; the call's screen writes the call, and a "
+                    + "name is never logged."
             }
         }
     }
@@ -174,6 +181,8 @@ extension LogCoverageTests {
         case .entry(let sample): entryDuty(of: sample)
         case .feedback(let sample): feedbackDuty(of: sample)
         case .people(let sample): peopleDuty(of: sample)
+        case .chat(let sample): chatDuty(of: sample)
+        case .call(let sample): callDuty(of: sample)
         }
     }
 

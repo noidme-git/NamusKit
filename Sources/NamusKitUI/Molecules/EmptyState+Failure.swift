@@ -113,7 +113,7 @@ struct EmptyStateRetryButton: View {
             }
         } label: {
             ZStack {
-                Text(EmptyStateLook.tryAgainWords)
+                Text(KitWords.tryAgain)
                     .opacity(isRetrying ? 0 : 1)
                 if isRetrying {
                     ProgressView()
@@ -174,15 +174,6 @@ enum EmptyStateLook {
     /// value while the retry runs.
     static func retryAccessibility(isRetrying: Bool) -> ViewAccessibility {
         ViewAccessibility(value: isRetrying ? InProgressAnnouncement.value : nil)
-    }
-
-    /// "Try Again".
-    static var tryAgainWords: LocalizedStringResource {
-        LocalizedStringResource(
-            "Try Again",
-            bundle: #bundle,
-            comment: "The button under a message that something failed to load, which loads it again."
-        )
     }
 
     /// "Still couldn't load": what VoiceOver announces when trying again fails.

@@ -105,7 +105,7 @@ public struct QRCodeImage: View {
         case .modules?, nil: nil
         }
         var accessibility = ViewAccessibility.reading(.given(label), value: failed, traits: .isImage)
-        accessibility.actions = isCopyable ? [.init(.kit(ActionWords.copy), runs: QRCodeAction.copy)] : []
+        accessibility.actions = isCopyable ? [.init(.kit(KitWords.copy), runs: QRCodeAction.copy)] : []
         return accessibility
     }
 

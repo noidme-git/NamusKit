@@ -87,19 +87,7 @@ enum SegmentedRingLook {
     static func valueWords(seen: [Bool]) -> LocalizedStringResource? {
         guard !seen.isEmpty else { return nil }
         let new = seen.count(where: { !$0 })
-        return new > 0 ? newWords(new) : allSeen
-    }
-
-    /// "3 new": how many items the person hasn't seen, in the form the language gives that number.
-    static func newWords(_ count: Int) -> LocalizedStringResource {
-        LocalizedStringResource(
-            "\(count) new",
-            bundle: #bundle,
-            comment: """
-                VoiceOver's value for a ring of a person's updates or stories: how many of them are new, such as \
-                3 new. The one form is for a single item.
-                """
-        )
+        return new > 0 ? KitWords.newCount(new) : allSeen
     }
 
     /// "All seen": a ring whose items the person has all seen.

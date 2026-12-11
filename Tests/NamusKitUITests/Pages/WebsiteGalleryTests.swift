@@ -48,7 +48,20 @@ struct WebsiteGalleryTests {
             "entry.numberPadLocked",
             "input.pollOptionRow", "input.pollOptionRowResults", "input.suggestionChips", "input.holdToConfirmButton",
             "display.quotaMeter", "display.quotaMeterExhausted", "display.quotaMeterUnlimited", "display.receiptRow",
-            "display.receiptRowMember"
+            "display.receiptRowMember",
+            "chat.timestampLine", "chat.timestampLineFlagged", "chat.timestampLineOnMedia",
+            "chat.timestampLineRightToLeft", "chat.inlineNotice", "chat.inlineNoticeBand", "chat.inlineNoticeDay",
+            "chat.inlineNoticeAction", "chat.typingIndicator", "chat.typingIndicatorGroup", "chat.reactionStrip",
+            "chat.reactionStripOverflow", "chat.reactionPicker", "chat.reactionPickerChosen", "chat.voiceClipPlayer",
+            "chat.voiceClipPlayerPlaying", "chat.voiceClipPlayerFailed", "chat.voiceClipPlayerLive",
+            "chat.voiceClipPlayerLoading", "chat.voiceClipPlayerPaused", "chat.voiceClipPlayerEnded",
+            "chat.transferOverlay", "chat.transferOverlayUpload", "chat.transferOverlayMoving",
+            "chat.transferOverlayFailed", "chat.transferOverlayCancelled", "chat.sendButton", "chat.sendButtonRecord",
+            "chat.sendButtonSave", "chat.sendButtonDisabled", "chat.jumpButton", "chat.jumpButtonCount",
+            "call.actionTiles", "call.actionTilesToggled", "call.actionTileSquare", "call.actionTilePlain",
+            "call.actionTileBadged", "call.actionTileProgress", "call.actionTileDisabled", "call.callHeaderRinging",
+            "call.callHeaderConnected", "call.callHeaderEnded", "call.callRowMissed", "call.callRowOutgoing",
+            "call.callRowRepeated"
         ])
         // A score is a ring gauge, an atom's style, and no molecule of its own.
         #expect(entries.first { $0.id == "control.scoreGauge" }?.level == .atoms)

@@ -89,6 +89,26 @@ enum LoggedComponent: String, CaseIterable {
     case holdToConfirmButton
     /// ``QuotaMeter``: the band of the allowance it shows, and none left.
     case quotaMeter
+    /// ``InlineNotice``: a tap on its action.
+    case inlineNotice
+    /// ``TypingIndicator``: shown, announced and hidden.
+    case typingIndicator
+    /// ``ReactionStrip``: a tap on a reaction, and on the rest.
+    case reactionStrip
+    /// ``ReactionPicker``: a reaction chosen or taken back, and "+".
+    case reactionPicker
+    /// ``VoiceClipPlayer``: play, pause, seeks, speeds, and each change of state.
+    case voiceClipPlayer
+    /// ``TransferOverlay``: each tap, and each change of state.
+    case transferOverlay
+    /// ``SendButton``: sends, saves, sending later, and what happens to recordings.
+    case sendButton
+    /// ``JumpButton``: a tap.
+    case jumpButton
+    /// ``ActionTile``: a tap, and a toggle turned on or off.
+    case actionTile
+    /// ``CallRow``: a call back, and Info.
+    case callRow
 
     /// The category its entries carry, as its events declare it.
     var category: String {
@@ -133,6 +153,16 @@ enum LoggedComponent: String, CaseIterable {
         case .suggestionChips: SuggestionChipsEvents.category
         case .holdToConfirmButton: HoldToConfirmButtonEvents.category
         case .quotaMeter: QuotaMeterEvents.category
+        case .inlineNotice: InlineNoticeEvents.category
+        case .typingIndicator: TypingIndicatorEvents.category
+        case .reactionStrip: ReactionStripEvents.category
+        case .reactionPicker: ReactionPickerEvents.category
+        case .voiceClipPlayer: VoiceClipPlayerEvents.category
+        case .transferOverlay: TransferOverlayEvents.category
+        case .sendButton: SendButtonEvents.category
+        case .jumpButton: JumpButtonEvents.category
+        case .actionTile: ActionTileEvents.category
+        case .callRow: CallRowEvents.category
         }
     }
 

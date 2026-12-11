@@ -183,7 +183,7 @@ public struct AddressCard: View {
                 Button(role: .destructive) {
                     run(.delete)
                 } label: {
-                    Text(ActionWords.delete)
+                    Text(KitWords.delete)
                 }
             }
         } label: {
@@ -293,7 +293,7 @@ enum AddressCardLook {
         let label = SpokenList.joined(name + parts.map { Text(verbatim: $0.text) })
         var states: [Text] = address.isDefault ? [Text(defaultWords)] : []
         if case .unavailable = choice {
-            states.append(Text(UnavailableWords.resource))
+            states.append(Text(KitWords.unavailable))
         }
         let value = SpokenList.joined(states + (note.map { [$0] } ?? []))
         let spokenName = [address.label, address.recipientName].first { !$0.isEmpty }
@@ -307,7 +307,7 @@ enum AddressCardLook {
             actions.append(ViewAccessibility.NamedAction(.kit(editWords), runs: Action.edit))
         }
         if offers.contains(.delete) {
-            actions.append(ViewAccessibility.NamedAction(.kit(ActionWords.delete), runs: Action.delete))
+            actions.append(ViewAccessibility.NamedAction(.kit(KitWords.delete), runs: Action.delete))
         }
         return ViewAccessibility(
             element: .ignoringParts,
