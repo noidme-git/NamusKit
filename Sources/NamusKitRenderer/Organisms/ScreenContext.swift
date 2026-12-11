@@ -183,6 +183,12 @@ struct ScreenContext {
         store(for: path)?.value(of: path.key)
     }
 
+    /// The value at `path` as a control bound to it reads it: drawn again when a write to it is refused, so the control
+    /// shows what the state kept.
+    func boundState(at path: StatePath) -> Value? {
+        store(for: path)?.boundValue(of: path.key)
+    }
+
     /// Writes `value` at `path`, held to its declaration. Returns whether it was kept.
     @discardableResult
     func write(_ value: Value, at path: StatePath) -> Bool {

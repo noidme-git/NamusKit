@@ -184,13 +184,27 @@ private struct ScrimModifier: ViewModifier {
 
 /// What VoiceOver reads and offers for a node: its label, hint and value, whether it's hidden or a header, how it
 /// groups, its order, and its named actions.
+///
+/// A node makes an element of its own only when it asks (``AccessibilityElement``): otherwise what it says goes on
+/// what its component draws, so a button's label and actions, and a text's header trait, are on the element VoiceOver
+/// focuses.
 private struct AccessibilityModifier: ViewModifier {
     let modifiers: ResolvedModifiers
     let node: ResolvedNode
 
     func body(content: Content) -> some View {
+        switch modifiers.element {
+        case .own:
+            describe(content)
+        case .combined:
+            describe(content.accessibilityElement(children: .combine))
+        case .contained:
+            describe(content.accessibilityElement(children: .contain))
+        }
+    }
+
+    private func describe(_ content: some View) -> some View {
         content
-            .accessibilityElement(children: modifiers.combinesChildren ? .combine : .contain)
             .modifier(OptionalLabel(label: modifiers.label, hint: modifiers.hint, value: modifiers.value))
             .accessibilityHidden(modifiers.isHidden)
             .accessibilityAddTraits(modifiers.isHeader ? .isHeader : [])

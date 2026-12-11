@@ -53,6 +53,18 @@ enum StandardComponent: String, CaseIterable, Sendable {
     case banner = "Banner"
     case emptyState = "EmptyState"
 
+    /// Whether the component only lays out the nodes it holds, as stacks, grids, lists and sections do: with a label,
+    /// it's a group VoiceOver reads its parts inside.
+    var isLayout: Bool {
+        switch self {
+        case .vStack, .hStack, .zStack, .lazyVStack, .lazyVGrid, .scrollView, .list, .section, .sideBySide,
+             .flowStack:
+            true
+        default:
+            false
+        }
+    }
+
     /// The component type definitions write.
     var type: ComponentType {
         ComponentType(stringLiteral: rawValue)

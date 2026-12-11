@@ -177,7 +177,7 @@ struct MarkComponentView: View {
                 message: properties.text("message").map { Text($0) },
                 systemImage: properties.string("systemImage"),
                 tone: StandardValues.tone(properties.string("tone")) ?? .accent,
-                isPresented: Bindings.bool(properties.binding("isPresented"))
+                isPresented: properties.binding("isPresented", as: Bool.self)
             ) {
                 node.slotView("actions", in: context)
             }

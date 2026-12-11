@@ -6,7 +6,9 @@ import SwiftUI
 /// Draws a `ForEach`: its `content` slot once per row, each row told apart by its key.
 ///
 /// Rows whose key has no value, repeats one already drawn, or falls past the rows a list may draw are dropped; it
-/// writes how many at warning under "renderer.nodes", by the node's path, at most once a minute.
+/// writes how many at warning under "renderer.nodes", by the node's path, at most once per the limits'
+/// `repeatedLogInterval`, each time the count changes. A list whose every row was dropped draws the node's fallback,
+/// so the person sees that something is missing and the drop is still reported.
 struct ForEachView: View {
     let node: ResolvedNode
     let context: ScreenContext
@@ -14,15 +16,45 @@ struct ForEachView: View {
     var body: some View {
         let result = context.rows(of: node)
         if let content = node.node.slots["content"] {
-            ForEach(result.rows) { row in
-                NodeView(
-                    node: content,
-                    path: node.path.appending("slots").appending("content"),
-                    locals: row.locals,
+            if result.rows.isEmpty, result.dropped > 0 {
+                FallbackView(
+                    reason: .propertyUnavailable("key"),
+                    fallback: node.node.fallback,
+                    path: node.path,
+                    locals: node.locals,
                     context: context
                 )
+                .modifier(DroppedRowsReport(count: result.dropped, path: node.path, context: context))
+            } else {
+                let first = result.rows.first?.id
+                ForEach(result.rows) { row in
+                    NodeView(
+                        node: content,
+                        path: node.path.appending("slots").appending("content"),
+                        locals: row.locals,
+                        context: context
+                    )
+                    .modifier(DroppedRowsReport(
+                        count: row.id == first ? result.dropped : 0,
+                        path: node.path,
+                        context: context
+                    ))
+                }
             }
-            .onAppear { context.reportDroppedRows(result.dropped, at: node.path) }
+        }
+    }
+}
+
+/// Reports a `ForEach`'s dropped rows when its view first shows and whenever the count changes, from the one view that
+/// carries the count.
+private struct DroppedRowsReport: ViewModifier {
+    let count: Int
+    let path: JSONPointer
+    let context: ScreenContext
+
+    func body(content: Content) -> some View {
+        content.onChange(of: count, initial: true) { _, count in
+            context.reportDroppedRows(count, at: path)
         }
     }
 }
