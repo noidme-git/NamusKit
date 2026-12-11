@@ -22,15 +22,20 @@ struct DataTableTests {
 
     @Test("A row reads its name under the first title, then each cell under its title, an empty one left out")
     func rowWords() {
-        let first = AccessibilityWords(
-            DataTableLook.rowAccessibility(Self.rows[0], columns: Self.columns, isHighlighted: false, isTappable: false)
-        )
+        let first = AccessibilityWords(DataTableLook.rowAccessibility(
+            Self.rows[0],
+            columns: Self.columns,
+            highlightedColumn: nil,
+            isHighlighted: false,
+            isTappable: false
+        ))
         #expect(first.label == "Size: S")
         #expect(first.value == "Chest: 91 cm, Waist: 76 cm")
         #expect(first.inputLabels.isEmpty, "nothing to say to Voice Control where rows can't be tapped")
         let second = DataTableLook.rowAccessibility(
             Self.rows[1],
             columns: Self.columns,
+            highlightedColumn: nil,
             isHighlighted: true,
             isTappable: true
         )
@@ -100,6 +105,7 @@ struct DataTableTests {
             let reading = DataTableLook.rowAccessibility(
                 row,
                 columns: Self.columns,
+                highlightedColumn: nil,
                 isHighlighted: index == 1,
                 isTappable: true
             )
@@ -119,11 +125,32 @@ struct DataTableTests {
             let reading = DataTableLook.rowAccessibility(
                 row,
                 columns: Self.columns,
+                highlightedColumn: nil,
                 isHighlighted: false,
                 isTappable: false
             )
             #expect(applied.contains(reading))
         }
+    }
+
+    @Test("Each cell of a row people can tap is a button on that row, so a press anywhere dims all of it; none without")
+    func tappableCells() {
+        func buttons(_ table: DataTable) -> Int {
+            AppliedAccessibilityReading.values(in: table.frame(width: 320))
+                .filter { $0 == ButtonChromeLook.labelAccessibility }
+                .count
+        }
+        let cells = Self.rows.count * Self.columns.count
+        #expect(buttons(DataTable(columns: Self.columns, rows: Self.rows) { _ in }) == cells)
+        #expect(buttons(DataTable(columns: Self.columns, rows: Self.rows)) == 0, "nothing to tap without onRowTap")
+    }
+
+    @Test("A row stays pressed while any of its parts is, and is let go only by the part that pressed it last")
+    func pressedRow() {
+        #expect(DataTableLook.pressedRow(after: nil, row: 2, isPressed: true) == 2)
+        #expect(DataTableLook.pressedRow(after: 2, row: 2, isPressed: false) == nil)
+        #expect(DataTableLook.pressedRow(after: 1, row: 2, isPressed: true) == 2, "a new press moves to its row")
+        #expect(DataTableLook.pressedRow(after: 3, row: 2, isPressed: false) == 3, "another row pressed since stays")
     }
 
     /// The rows, top first, with a pixel that shows `colour`.

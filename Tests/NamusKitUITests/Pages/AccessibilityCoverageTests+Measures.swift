@@ -23,6 +23,7 @@ extension AccessibilityCoverageTests {
                 name: DataTableLook.rowAccessibility(
                     MeasureSampleView.rows[0],
                     columns: MeasureSampleView.columns,
+                    highlightedColumn: 1,
                     isHighlighted: false,
                     isTappable: true
                 ),
