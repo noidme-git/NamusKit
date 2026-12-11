@@ -217,5 +217,7 @@ private struct TimestampLineShade: ViewModifier {
         MediaBackdrop {
             TimestampLine(.now, status: .delivered, flags: [.starred], onMedia: true)
         }
+        TimestampLine(.now, status: .read, flags: [.edited, .starred])
+            .environment(\.layoutDirection, .rightToLeft)
     }
 }

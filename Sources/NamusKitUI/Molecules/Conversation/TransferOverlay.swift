@@ -179,6 +179,17 @@ extension Text {
                 TransferOverlay(.transferring(progress: 0.4), onStart: {}, onCancel: {}, onRetry: {})
                 TransferOverlay(.failed, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
             }
+            HStack {
+                TransferOverlay(
+                    .notStarted(byteCount: 2_400_000),
+                    direction: .upload,
+                    onStart: {},
+                    onCancel: {},
+                    onRetry: {}
+                )
+                TransferOverlay(.cancelled, onStart: {}, onCancel: {}, onRetry: {})
+                TransferOverlay(.cancelled, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
+            }
         }
     }
 }

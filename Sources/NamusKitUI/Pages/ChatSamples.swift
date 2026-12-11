@@ -7,6 +7,7 @@ enum ChatSample: String, CaseIterable {
     case timestampLine
     case timestampLineFlagged
     case timestampLineOnMedia
+    case timestampLineRightToLeft
     case inlineNotice
     case inlineNoticeBand
     case inlineNoticeDay
@@ -21,9 +22,14 @@ enum ChatSample: String, CaseIterable {
     case voiceClipPlayerPlaying
     case voiceClipPlayerFailed
     case voiceClipPlayerLive
+    case voiceClipPlayerLoading
+    case voiceClipPlayerPaused
+    case voiceClipPlayerEnded
     case transferOverlay
+    case transferOverlayUpload
     case transferOverlayMoving
     case transferOverlayFailed
+    case transferOverlayCancelled
     case sendButton
     case sendButtonRecord
     case sendButtonSave
@@ -59,6 +65,11 @@ struct ChatSampleView: View {
             MediaBackdrop {
                 TimestampLine(Self.moment, status: .delivered, flags: [.starred], onMedia: true)
             }
+        case .timestampLineRightToLeft:
+            TimestampLine(Self.moment, status: .read, flags: [.edited, .starred])
+                .padding(theme.spacing.small)
+                .surface(.outgoingBubble)
+                .environment(\.layoutDirection, .rightToLeft)
         case .inlineNotice:
             InlineNotice(String("Messages are end-to-end encrypted"), systemImage: "lock.fill")
                 .frame(width: Self.width)
@@ -105,9 +116,25 @@ struct ChatSampleView: View {
             voiceClip(state: .failed, isPlayed: false)
         case .voiceClipPlayerLive:
             voiceClip(state: .playing, isPlayed: false, position: .seconds(30), isLive: true)
+        case .voiceClipPlayerLoading:
+            voiceClip(state: .loading, isPlayed: false)
+        case .voiceClipPlayerPaused:
+            voiceClip(state: .paused, isPlayed: true, position: .seconds(20))
+        case .voiceClipPlayerEnded:
+            voiceClip(state: .ended, isPlayed: true, position: .seconds(42))
         case .transferOverlay:
             MediaBackdrop {
                 TransferOverlay(.notStarted(byteCount: 2_400_000), onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .transferOverlayUpload:
+            MediaBackdrop {
+                TransferOverlay(
+                    .notStarted(byteCount: 2_400_000),
+                    direction: .upload,
+                    onStart: {},
+                    onCancel: {},
+                    onRetry: {}
+                )
             }
         case .transferOverlayMoving:
             MediaBackdrop {
@@ -116,6 +143,10 @@ struct ChatSampleView: View {
         case .transferOverlayFailed:
             MediaBackdrop {
                 TransferOverlay(.failed, direction: .upload, onStart: {}, onCancel: {}, onRetry: {})
+            }
+        case .transferOverlayCancelled:
+            MediaBackdrop {
+                TransferOverlay(.cancelled, onStart: {}, onCancel: {}, onRetry: {})
             }
         case .sendButton:
             SendButton(mode: .send) {}
