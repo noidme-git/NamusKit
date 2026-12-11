@@ -43,6 +43,14 @@ action started it.
 - ``BundleStringTable``
 - ``InMemoryStringTable``
 
+### Reaching outside the app
+
+- ``BackendClient``
+- ``BackendRequest``
+- ``PermissionRequester``
+- ``SharePresenter``
+- ``SharedContent``
+
 ### Policy and limits
 
 - ``CapabilityPolicy``
