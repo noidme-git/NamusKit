@@ -105,7 +105,7 @@ final class AppRuntime {
     isolated deinit {
         clockTask?.cancel()
         for task in tasks.values { task.cancel() }
-        for session in sessions.values { session.stop() }
+        for session in sessions.values { session.stop(includingLeavingLists: true) }
     }
 
     // MARK: Sessions
@@ -140,7 +140,7 @@ final class AppRuntime {
     }
 
     /// Lets go of the sessions of screens no longer on any stack: their state ends with them, and the lists still
-    /// running in them stop.
+    /// running in them stop, except a list leaving with its screen.
     func releaseSessions() {
         let live = navigation.liveInstances
         for (id, session) in sessions where !live.contains(id) {

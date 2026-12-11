@@ -22,27 +22,41 @@ import NamusKitUI
 ///
 /// A list belongs to where it started: a screen's session owns the lists its nodes, alerts and events start, and the
 /// runtime owns the ones a tab starts. Stopping either cancels them, and a list checks before each action that it's
-/// still live, so a list that outlives its screen, or the app's host, ends quietly instead of pushing, presenting or
-/// waiting for a person who will never see the question. The runner holds the runtime weakly: once the host lets the
-/// runtime go, nothing more runs.
+/// still live, so a list whose screen the person left, or whose app's host went, ends quietly instead of pushing,
+/// presenting or waiting for a person who will never see the question. The runner holds the runtime weakly: once the
+/// host lets the runtime go, nothing more runs.
+///
+/// One rule holds for a list that runs as its screen leaves (a ``RunningList`` that is leaving): it may write state
+/// and call capabilities, but never navigate, show an alert or the renderer's own words, or ask about a link. A
+/// screen's `disappear` list is one from its start, whether the screen left every stack or is only covered. A list
+/// becomes one when its own navigation takes its screen off every stack: the actions after its `navigate.back` or
+/// `navigate.dismiss`, and the `finally` around them, still run, held to the rule.
 ///
 /// It writes under "renderer.actions": at info each list run, by event and node, and each capability that succeeded
-/// or was cancelled; at debug each second tap dropped and each list that ended because its screen went; at warning
-/// each refusal, by capability and reason, and each action that names something the screen doesn't hold; at error
-/// each failure, with the error's summary. Never an argument, a value or a word.
+/// or was cancelled; at debug each second tap dropped, each list that ended because its screen went, and each list
+/// whose own navigation took its screen away; at warning each refusal, by capability and reason, each action that
+/// names something the screen doesn't hold, and each navigation or alert a leaving list asked for; at error each
+/// failure, with the error's summary. Never an argument, a value or a word.
 @MainActor
 final class ActionRunner {
     /// Where an action list runs: its screen, the names in scope, whether a person started it, how deeply named lists
-    /// nest, and the result or error a `then` or `catch` reads.
+    /// nest, the result or error a `then` or `catch` reads, and the list as it runs.
+    @MainActor
     struct Origin {
         var session: ScreenSession?
         var locals: LocalScope
         var isUserAction: Bool
         var depth = 0
         var roots = ScreenContext.ActionRoots()
-        /// Whether the list is the screen's own `disappear`, which runs as its screen leaves: it may still write state
-        /// and call capabilities, but never navigate or ask the person anything.
-        var isLeaving = false
+        /// The list as it runs, shared with the lists nested in it, so a navigation deep in a `then` makes the rest of
+        /// the outer list leaving too.
+        var list = RunningList()
+
+        /// Whether the list may move the person or ask them anything: navigate, show an alert or the renderer's own
+        /// words, or ask about a link. Only a list that isn't leaving, on a screen still on a stack or on none, may.
+        var mayInteract: Bool {
+            !list.isLeaving && session?.isStopped != true
+        }
     }
 
     /// How an action that finishes later ended.
@@ -109,21 +123,23 @@ final class ActionRunner {
     }
 
     /// Starts `work` as a task `origin`'s session owns, or the runtime when it has none; nil when the session has
-    /// stopped or the runtime has gone.
+    /// stopped and the list isn't leaving, or the runtime has gone.
     private func own(_ origin: Origin, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
-        if let session = origin.session { return session.run(work) }
+        if let session = origin.session { return session.run(origin.list, work) }
         return runtime?.run(work)
     }
 
     /// Runs the list a screen's own `event` holds, such as `appear` or a pull to `refresh`, and returns when it ends.
     ///
-    /// `disappear` runs even after the screen left every stack, as it does when the person goes back, but only what
-    /// stays out of sight: writing state and calling capabilities, never navigating or asking the person.
-    func run(_ event: ScreenDefinition.Event, of session: ScreenSession) async {
+    /// `disappear` is leaving from its start, whether the screen left every stack or is only covered: it may write
+    /// state and call capabilities, but never navigate or ask the person anything.
+    ///
+    /// - Parameter list: The list as it runs; a new one, leaving for `disappear`, when nil.
+    func run(_ event: ScreenDefinition.Event, of session: ScreenSession, as list: RunningList? = nil) async {
         guard let actions = session.definition?.events[event], !actions.isEmpty else { return }
-        var origin = Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction)
-        origin.isLeaving = event == .disappear
-        guard origin.isLeaving || !session.isStopped else {
+        let list = list ?? RunningList(isLeaving: event == .disappear)
+        let origin = Origin(session: session, locals: LocalScope(), isUserAction: event.isUserAction, list: list)
+        guard list.isLeaving || !session.isStopped else {
             log.debug("Skipped \(public: event.rawValue) on \(public: session.instance.screen): the screen has gone")
             return
         }
@@ -132,14 +148,12 @@ final class ActionRunner {
     }
 
     /// Starts the list a screen's own `event` holds as a task the screen's session owns, as `appear` and `disappear`
-    /// do from the screen's view.
+    /// do from the screen's view. A `disappear` list starts even once the session has stopped, and stopping doesn't
+    /// cancel it.
     @discardableResult
     func start(_ event: ScreenDefinition.Event, of session: ScreenSession) -> Task<Void, Never>? {
-        if event == .disappear, session.isStopped {
-            // The session no longer owns tasks; the list runs on its own, held to what a leaving screen may do.
-            return Task { await run(event, of: session) }
-        }
-        return session.run { [self] in await run(event, of: session) }
+        let list = RunningList(isLeaving: event == .disappear)
+        return session.run(list) { [self] in await run(event, of: session, as: list) }
     }
 
     /// Runs the actions of an alert's option the person chose: a person's action.
@@ -150,7 +164,7 @@ final class ActionRunner {
         session.alert = nil
         guard !option.actions.isEmpty else { return nil }
         let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        let task = session.run { [self] in await run(option.actions, from: origin) }
+        let task = session.run(origin.list) { [self] in await run(option.actions, from: origin) }
         if task != nil {
             log.info("Ran an alert option on \(public: session.instance.screen): \(option.actions.count) action(s)")
         }
@@ -164,7 +178,7 @@ final class ActionRunner {
     @discardableResult
     func retry(_ source: Identifier, in session: ScreenSession) -> Task<Void, Never>? {
         let origin = Origin(session: session, locals: LocalScope(), isUserAction: true)
-        let task = session.run { [self] in _ = await load(source, more: false, from: origin) }
+        let task = session.run(origin.list) { [self] in _ = await load(source, more: false, from: origin) }
         if task != nil { log.info("Ran retry on \(public: source)") }
         return task
     }
@@ -180,10 +194,9 @@ final class ActionRunner {
     }
 
     /// Whether a list started from `origin` may run its next action: its task isn't cancelled, the runtime is still
-    /// there, and its screen is still on a stack, or it's the screen's own `disappear`. Writes at debug when it ends a
-    /// list.
+    /// there, and its screen is still on a stack, or the list is leaving with it. Writes at debug when it ends a list.
     func isLive(_ origin: Origin) -> Bool {
-        let isGone = Task.isCancelled || runtime == nil || (origin.session?.isStopped == true && !origin.isLeaving)
+        let isGone = Task.isCancelled || runtime == nil || (origin.session?.isStopped == true && !origin.list.isLeaving)
         if isGone { log.debug("Ended an action list: its screen or the app has gone") }
         return !isGone
     }
@@ -229,7 +242,10 @@ final class ActionRunner {
                 log.warning("Skipped the alert \(public: alert): the screen doesn't hold it")
                 return nil
             }
-            guard !session.isStopped else { return nil }
+            guard origin.mayInteract else {
+                log.warning("Skipped the alert \(public: alert): its list runs as its screen leaves")
+                return nil
+            }
             session.alert = alert
         case .chooseTheme(let theme):
             runtime.chooseTheme(theme)
@@ -272,8 +288,12 @@ final class ActionRunner {
             await run(action.onSuccess, from: inner)
         case .failed(let kind):
             if action.onFailure.isEmpty {
-                if kind != .cancelled, origin.session?.isStopped == false {
-                    origin.session?.notice = kind == .refused ? .unavailable : .failed
+                if kind != .cancelled, let session = origin.session {
+                    if origin.mayInteract {
+                        session.notice = kind == .refused ? .unavailable : .failed
+                    } else {
+                        log.debug("Didn't say an action failed: its list runs as its screen leaves")
+                    }
                 }
             } else {
                 inner.roots.error = .record(["kind": .string(kind.rawValue)])

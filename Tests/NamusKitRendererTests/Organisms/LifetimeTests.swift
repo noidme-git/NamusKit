@@ -8,7 +8,8 @@ import Testing
 // swiftlint:disable line_length
 
 /// What a screen and the runtime start ends with them: action lists that outlive their screen or the app's host end
-/// quietly, a gone screen never navigates or asks, and a host that hides and shows again listens to its data again.
+/// quietly, a gone screen never navigates or asks, a list leaving with its screen writes but never navigates or asks,
+/// and a host that hides and shows again listens to its data again.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct LifetimeTests {
@@ -16,12 +17,13 @@ struct LifetimeTests {
         "app.namus.json": MiniProject.manifest(#"""
         "capabilities": ["note.save", "link.open"],
         "links": { "help": { "url": "https://help.example.com/articles/{articleID}", "params": { "articleID": "id" }, "opens": "browser" } },
-        "state": { "flag": { "type": "bool", "initial": false }, "left": { "type": "bool", "initial": false } }
+        "state": { "flag": { "type": "bool", "initial": false }, "left": { "type": "bool", "initial": false }, "after": { "type": "bool", "initial": false } }
         """#),
         "themes/brand.namus.json": MiniProject.theme,
         "screens/home.namus.json": MiniProject.screen("home", body: #"{ "type": "Spacer" }"#),
         "screens/next.namus.json": MiniProject.screen("next", extra: #"""
-        "on": { "disappear": [ { "do": "state.set", "path": "app.left", "value": true }, { "do": "navigate.push", "screen": "home" } ] },
+        "alerts": { "bye": { "title": { "string": "home.title" }, "buttons": [ { "title": { "string": "home.title" }, "role": "cancel" } ] } },
+        "on": { "disappear": [ { "do": "state.set", "path": "app.left", "value": true }, { "do": "navigate.push", "screen": "home" }, { "do": "alert.show", "alert": "bye" }, { "do": "note.save", "with": { "text": "note" } } ] },
         """#, body: #"""
         { "type": "VStack", "children": [
           { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
@@ -29,17 +31,23 @@ struct LifetimeTests {
               "then": [ { "do": "state.set", "path": "app.flag", "value": true }, { "do": "navigate.push", "screen": "home" } ] } ] } },
           { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
             { "do": "link.open", "link": "help", "with": { "articleID": "a-1" },
-              "catch": [ { "do": "state.set", "path": "app.flag", "value": true } ] } ] } }
+              "catch": [ { "do": "state.set", "path": "app.flag", "value": true } ] } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "navigate.back" }, { "do": "state.set", "path": "app.after", "value": true },
+            { "do": "navigate.push", "screen": "home" }, { "do": "alert.show", "alert": "bye" } ] } },
+          { "type": "Button", "props": { "title": { "string": "home.title" } }, "on": { "tap": [
+            { "do": "note.save", "with": { "text": "note" }, "then": [ { "do": "navigate.back" } ],
+              "finally": [ { "do": "state.set", "path": "app.after", "value": true } ] } ] } }
         ] }
         """#)
     ])
 
-    /// A run on the screen `next`, pushed over home, with its session and its two buttons.
+    /// A run on the screen `next`, pushed over home, with its session and its four buttons.
     func startOnNext(_ run: TestRun) async throws -> (ScreenSession, [ResolvedNode]) {
         let next = ScreenInstance(screen: "next")
         #expect(run.runtime.navigation.push(next))
         let session = try await run.top()
-        let buttons = try (0..<2).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
+        let buttons = try (0..<4).map { try #require(try run.resolve(["children", String($0)], in: session)).0 }
         return (session, buttons)
     }
 
@@ -93,7 +101,63 @@ struct LifetimeTests {
         await task.value
         #expect(run.runtime.appState.value(of: "left") == .bool(true))
         #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.isEmpty == true)
-        #expect(run.entries("renderer.actions").contains { $0.message == "Skipped navigating from a screen that has gone" })
+        #expect(run.entries("renderer.actions").contains { $0.level == .warning && $0.message == "Skipped navigating: the list runs as its screen leaves" })
+    }
+
+    @Test func theDisappearListOfACoveredScreenWritesStateButNeverNavigatesOrAsks() async throws {
+        let run = try await TestRun.start(Self.project)
+        let (session, _) = try await startOnNext(run)
+        #expect(run.runtime.navigation.push(ScreenInstance(screen: "home")))
+        let task = try #require(run.runtime.runner.start(.disappear, of: session))
+        await task.value
+        #expect(!session.isStopped)
+        #expect(run.runtime.appState.value(of: "left") == .bool(true))
+        #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.map(\.screen) == ["next", "home"])
+        #expect(session.alert == nil)
+        #expect(session.notice == nil)
+        let messages = run.entries("renderer.actions").map(\.message)
+        #expect(messages.contains("Skipped navigating: the list runs as its screen leaves"))
+        #expect(messages.contains("Skipped the alert bye: its list runs as its screen leaves"))
+        #expect(messages.contains("Didn't say an action failed: its list runs as its screen leaves"))
+    }
+
+    @Test func aListThatTakesItsOwnScreenAwayStillWritesButNeverNavigatesOrAsks() async throws {
+        let run = try await TestRun.start(Self.project)
+        let (session, buttons) = try await startOnNext(run)
+        await run.run("tap", on: buttons[2], in: session)
+        #expect(session.isStopped)
+        #expect(run.runtime.appState.value(of: "after") == .bool(true))
+        #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.isEmpty == true)
+        #expect(session.alert == nil)
+        #expect(run.entries("renderer.actions").contains { $0.level == .debug && $0.message.hasPrefix("The list took its own screen away") })
+    }
+
+    @Test func theFinallyAfterAThenThatTookItsScreenAwayStillRuns() async throws {
+        let run = try await TestRun.start(Self.project, allowing: ["note.save"])
+        await run.recorder.returns(.integer(1))
+        let (session, buttons) = try await startOnNext(run)
+        await run.run("tap", on: buttons[3], in: session)
+        #expect(session.isStopped)
+        #expect(run.runtime.navigation.paths[NavigationModel.stackID]?.isEmpty == true)
+        #expect(run.runtime.appState.value(of: "after") == .bool(true))
+    }
+
+    @Test func stoppingASessionSparesAListLeavingWithItUntilEverythingEnds() async throws {
+        let run = try await TestRun.start(Self.project)
+        let (session, _) = try await startOnNext(run)
+        let (leavingStream, leavingEnd) = AsyncStream<Void>.makeStream()
+        let (stayingStream, stayingEnd) = AsyncStream<Void>.makeStream()
+        let leaving = try #require(session.run(RunningList(isLeaving: true)) { for await _ in leavingStream {} })
+        let staying = try #require(session.run(RunningList()) { for await _ in stayingStream {} })
+        session.stop()
+        #expect(staying.isCancelled)
+        #expect(!leaving.isCancelled)
+        session.stop(includingLeavingLists: true)
+        #expect(leaving.isCancelled)
+        leavingEnd.finish()
+        stayingEnd.finish()
+        await leaving.value
+        await staying.value
     }
 
     @Test func aHostLetGoWhileACapabilityRunsEndsTheListQuietly() async throws {

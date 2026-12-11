@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitApp
 import NamusKitCore
 import NamusKitLanguage
 import NamusKitTesting
