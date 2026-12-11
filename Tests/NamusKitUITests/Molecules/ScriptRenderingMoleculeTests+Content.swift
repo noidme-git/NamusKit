@@ -77,6 +77,17 @@ extension ScriptRenderingMoleculeTests {
         }
     }
 
+    @Test(
+        "A countdown's ended words show whole beside its symbol and draw over neither",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func countdown(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        let now = CountdownTests.now
+        try ScriptRenderingTests.checkTitle(sample.title, textSize: textSize, width: Self.narrowWidth) { title in
+            CountdownLine(now: now, end: now.addingTimeInterval(-60), warning: 3_600, endedText: title)
+        }
+    }
+
     /// Four steps, the second current and titled `current`, the others titled `others`.
     private static func steps(current: Text, others: String) -> [ProgressStep] {
         let statuses: [ProgressStep.Status] = [.complete, .current, .upcoming, .upcoming]
