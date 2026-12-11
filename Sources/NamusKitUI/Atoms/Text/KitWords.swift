@@ -1,9 +1,9 @@
 import Foundation
 
 /// The kit's words that more than one of its views says: the names of shared actions ("Cancel", "Copy", "Delete",
-/// "Dismiss", "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the views that
-/// share a word share its one entry in the kit's catalogue, its one comment to translators and its one set of
-/// translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
+/// "Dismiss", "Send", "Try Again") and shared states ("Unavailable", "3 new"). Each is declared here once, so the
+/// views that share a word share its one entry in the kit's catalogue, its one comment to translators and its one
+/// set of translations, and extracting the strings never merges two comments into one or rewrites the catalogue's.
 ///
 /// A view names its button, its menu item, its accessibility action or its value with one of these, or with its own
 /// word where no other view says it.

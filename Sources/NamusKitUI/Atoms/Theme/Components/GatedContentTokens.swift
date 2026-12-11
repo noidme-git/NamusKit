@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Values that change how gated content looks: the role of its message, the space inside its card and between the
-/// content, its message and the way forward. ``GatedContent`` draws with them; its card is the theme's ``SurfaceRole/card``.
+/// content, its message and the way forward. ``GatedContent`` draws with them; its card is the theme's
+/// ``SurfaceRole/card``.
 ///
 /// Every value is optional: nil keeps the theme's own, worked out where it's drawn. Lengths are in points at the
 /// regular density, before the theme's density scales them.
@@ -11,7 +12,8 @@ import SwiftUI
 ///     .componentTokens(\.gatedContent, GatedContentTokens(spacing: 16))
 /// ```
 public struct GatedContentTokens: Sendable, Hashable {
-    /// The role the message saying why the content is hidden is drawn in, its lock with it. Nil: ``TextRole/secondary``.
+    /// The role the message saying why the content is hidden is drawn in, its lock with it. Nil:
+    /// ``TextRole/secondary``.
     public var messageTextRole: TextRole?
     /// The space inside the card, around the content and its action. Nil: the theme's medium space on every side.
     public var padding: Theme.ControlPadding?
