@@ -22,19 +22,8 @@ struct ForEachView: View {
                     context: context
                 )
             }
-            .onAppear { report(dropped: result.dropped) }
+            .onAppear { context.reportDroppedRows(result.dropped, at: node.path) }
         }
-    }
-
-    private func report(dropped: Int) {
-        guard dropped > 0 else { return }
-        let key = "rows|\(context.session?.instance.id.uuidString ?? "")|\(node.path)"
-        guard context.runtime.throttle.allows(key) else { return }
-        var log = context.runtime.configuration.log
-        log.category = "renderer.nodes"
-        log.warning(
-            "Dropped \(dropped) row(s) of \(public: node.path.description): no key, a repeated key, or too many"
-        )
     }
 }
 
