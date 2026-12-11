@@ -29,6 +29,7 @@ public struct CountdownText: View {
     private let end: Date
     private let endedText: Text
     private let warning: TimeInterval
+    private let inheritsColor: Bool
 
     /// Creates a countdown.
     ///
@@ -37,15 +38,28 @@ public struct CountdownText: View {
     ///   - endedText: What shows once it has, in the app's words, such as "Ended".
     ///   - warningBelow: How much time left turns it the warning's colour: an hour by default; zero never warns.
     public init(until end: Date, endedText: Text, warningBelow: Duration = .seconds(3_600)) {
+        self.init(until: end, endedText: endedText, warningBelow: warningBelow, inheritsColor: false)
+    }
+
+    /// Creates a countdown drawn in the colour of what it sits on where `inheritsColor`, such as a button's tone, in
+    /// place of its phase's colour: for a kit view that shows the time left as part of its own words.
+    init(until end: Date, endedText: Text, warningBelow: Duration, inheritsColor: Bool) {
         self.end = end
         self.endedText = endedText
         warning = CountdownPhase.interval(warningBelow)
+        self.inheritsColor = inheritsColor
     }
 
     /// The countdown.
     public var body: some View {
-        TimelineView(CountdownSchedule(end: end, warning: warning)) { context in
-            CountdownFace(now: context.date, end: end, warning: warning, endedText: endedText)
+        TimelineView(CountdownSchedule(end: end, step: .minute, warning: warning)) { context in
+            CountdownFace(
+                now: context.date,
+                end: end,
+                warning: warning,
+                endedText: endedText,
+                inheritsColor: inheritsColor
+            )
         }
     }
 }
@@ -94,44 +108,61 @@ enum CountdownPhase: String, Sendable, Hashable, CaseIterable {
     }
 }
 
-/// When a countdown's view updates: now, then each whole minute before the end, the moment it starts warning, then
-/// the end itself.
+/// When a view counting down to an end updates: now, then each whole step before the end (a minute for a countdown,
+/// a second for a cooldown button), the moment it starts warning where it warns, then the end itself.
 ///
-/// The minutes are counted back from the end, so VoiceOver's minutes left change as the shown time does.
+/// The steps are counted back from the end, so the time left VoiceOver reads changes as the shown time does.
 struct CountdownSchedule: TimelineSchedule {
+    /// How often the view updates before the end.
+    enum Step: TimeInterval, Sendable {
+        /// Each whole minute: a countdown, whose words for VoiceOver are in minutes.
+        case minute = 60
+        /// Each whole second: a cooldown button, whose words for VoiceOver are in seconds.
+        case second = 1
+    }
+
     /// When the time runs out.
     let end: Date
-    /// How many seconds before the end the countdown starts warning.
-    let warning: TimeInterval
+    /// How often the view updates before the end.
+    let step: Step
+    /// How many seconds before the end the view starts warning; nil where it never does.
+    let warning: TimeInterval?
+
+    /// The schedule to `end`, updating each `step`, and at the moment it starts warning, `warning` seconds before the
+    /// end, where there is one.
+    init(end: Date, step: Step, warning: TimeInterval? = nil) {
+        self.end = end
+        self.step = step
+        self.warning = warning
+    }
 
     /// The dates from `startDate`.
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> Entries {
-        Entries(upcoming: startDate, end: end, warning: warning)
+        Entries(upcoming: startDate, schedule: self)
     }
 
-    /// The update after `date`, or nil once the end has passed: the next whole minute before the end, or the moment
-    /// the countdown starts warning, if that comes first.
-    static func update(after date: Date, end: Date, warning: TimeInterval) -> Date? {
+    /// The update after `date`, or nil once the end has passed: the next whole step before the end, or the moment
+    /// the view starts warning, if that comes first.
+    func update(after date: Date) -> Date? {
         let left = end.timeIntervalSince(date)
         guard left > 0 else { return nil }
-        let minutesBeforeEnd = (left / 60).rounded(.up) - 1
-        let nextMinute = end.addingTimeInterval(-minutesBeforeEnd * 60)
+        let stepsBeforeEnd = (left / step.rawValue).rounded(.up) - 1
+        let nextStep = end.addingTimeInterval(-stepsBeforeEnd * step.rawValue)
+        guard let warning else { return nextStep }
         let warningStarts = end.addingTimeInterval(-warning)
-        return warningStarts > date && warningStarts < nextMinute ? warningStarts : nextMinute
+        return warningStarts > date && warningStarts < nextStep ? warningStarts : nextStep
     }
 
-    /// The dates a countdown updates at, from a start to its end.
+    /// The dates a view counting down updates at, from a start to its end.
     struct Entries: Sequence, IteratorProtocol {
         /// The date the next call returns.
         var upcoming: Date?
-        /// When the time runs out.
-        let end: Date
-        /// How many seconds before the end the countdown starts warning.
-        let warning: TimeInterval
+        /// The schedule the dates follow.
+        let schedule: CountdownSchedule
 
         mutating func next() -> Date? {
             guard let date = upcoming else { return nil }
-            upcoming = CountdownSchedule.update(after: date, end: end, warning: warning)
+            upcoming = schedule.update(after: date)
             return date
         }
     }
@@ -209,6 +240,8 @@ struct CountdownFace: View {
     let end: Date
     let warning: TimeInterval
     let endedText: Text
+    /// Whether it's drawn in the colour of what it sits on, in place of its phase's colour.
+    var inheritsColor = false
 
     @Environment(\.resolvedTheme) private var theme
     @EnvironmentLog private var log
@@ -229,8 +262,8 @@ struct CountdownFace: View {
             }
             .viewAccessibility(CountdownSpeech.accessibility(now: now, end: end, endedText: endedText))
         }
-        .foregroundStyle(phase.color(in: theme.palette))
-        .textRole(.emphasis)
+        .foregroundStyle(orInherited: inheritsColor ? nil : phase.color(in: theme.palette))
+        .textLook(CountdownFace.look(inheritsColor: inheritsColor))
         .animation(theme.motion.animation(.standard), value: phase)
         .onAppear {
             CountdownEvents(log: log).appeared(phase)
@@ -238,6 +271,13 @@ struct CountdownFace: View {
         .onChange(of: phase) { _, phase in
             CountdownEvents(log: log).changed(to: phase)
         }
+    }
+}
+
+extension CountdownFace {
+    /// The countdown's type: the emphasis role, in the colour of what it sits on where it `inheritsColor`.
+    static func look(inheritsColor: Bool) -> TextLook {
+        TextLook(.emphasis, coloring: inheritsColor ? .inherited : nil)
     }
 }
 

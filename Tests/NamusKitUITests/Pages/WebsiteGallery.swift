@@ -114,6 +114,7 @@ enum WebsiteGallery {
         return read.isEmpty ? nil : read.map { phrases[$0] }.joined(separator: "; ")
     }
 
+    // swiftlint:disable cyclomatic_complexity
     /// The words the sample puts in `sample`: each `Text` its sample's view builds, in the order its views hold them,
     /// once each.
     ///
@@ -131,6 +132,8 @@ enum WebsiteGallery {
         case .content(let sample): ContentSampleView(sample: sample).body
         case .input(let sample): InputSampleView(sample: sample).body
         case .display(let sample): DisplaySampleView(sample: sample).body
+        case .form(let sample): FormSampleView(sample: sample).body
+        case .common(let sample): CommonSampleView(sample: sample).body
         case .entry(let sample): EntrySampleView(sample: sample).body
         case .feedback(let sample): FeedbackSampleView(sample: sample).body
         case .people(let sample): PeopleSampleView(sample: sample).body
@@ -141,6 +144,7 @@ enum WebsiteGallery {
         collectTexts(in: view, into: &words, depth: 0)
         return words
     }
+    // swiftlint:enable cyclomatic_complexity
 
     /// Adds the words of each `Text` in `value`'s stored values to `words`, depth first; never through a class,
     /// whose references can loop.

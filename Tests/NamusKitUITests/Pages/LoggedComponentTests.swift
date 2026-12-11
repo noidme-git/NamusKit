@@ -61,6 +61,20 @@ enum LoggedComponent: String, CaseIterable {
     case loadedImage
     /// ``ActionBar``: its actions tapped, and its loading.
     case actionBar
+    /// ``PhoneField``: taps on its code, its focus and its validity.
+    case phoneField
+    /// ``FormField``: its focus, validity, limit, show and hide, and announcements.
+    case formField
+    /// ``CooldownButton``: its phase, taps and the announcement that it's ready.
+    case cooldownButton
+    /// ``Footnote``: "Learn more" tapped, and its sheet shown and dismissed.
+    case footnote
+    /// ``GatedContent``: shown, changed, its action tapped, and its state announced.
+    case gatedContent
+    /// ``SponsoredMark``: a tap to explain the placement.
+    case sponsoredMark
+    /// `confirmsOpeningLinks(_:)`: links asked about, opened, cancelled and refused.
+    case linkConfirmation
     /// ``HistogramRow``: a tap, and the app selecting it.
     case histogramRow
     /// ``SwipeActionBar``: a tap, and a button turned on or off.
@@ -139,6 +153,13 @@ enum LoggedComponent: String, CaseIterable {
         case .sortMenu: SortMenuEvents.category
         case .loadedImage: LoadedImageEvents.category
         case .actionBar: ActionBarEvents.category
+        case .phoneField: PhoneFieldEvents.category
+        case .formField: FormFieldEvents.category
+        case .cooldownButton: CooldownButtonEvents.category
+        case .footnote: FootnoteEvents.category
+        case .gatedContent: GatedContentEvents.category
+        case .sponsoredMark: SponsoredMarkEvents.category
+        case .linkConfirmation: LinkConfirmationEvents.category
         case .histogramRow: HistogramRowEvents.category
         case .swipeActionBar: SwipeActionBarEvents.category
         case .searchField: SearchFieldEvents.category

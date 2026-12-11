@@ -31,6 +31,12 @@ struct StringCatalogTests {
         "Unavailable", "Rated %@ out of %@", "%lld ratings", "No ratings yet", "Quantity", "Decrease quantity",
         "Increase quantity", "%@, minimum", "%@, maximum", "%@ – %@", "%@ of %@", "You can choose up to %lld",
         "Remove filter %@", "Remove %@", "Sort", "Tries loading it again", "Try Again", "Still couldn't load",
+        // Molecules: forms and common, batch C2.
+        "Country code", "Phone number", "%@, required", "%lld/%lld", "%lld characters left",
+        "%lld characters over the limit", "Show password", "Hide password", "Available in %@", "%@ is available",
+        "Available now", "Learn more", "Sponsored", "Why am I seeing this ad?", "Why this ad", "Open this link?",
+        "It goes to %@.", "This address is written in another alphabet, so it can look like a site you know.",
+        "This address has a name before an @, which can hide the site it really goes to.",
         // Molecules: a conversation's flags, reactions, voice messages, transfers, composer and calls.
         "Edited", "Starred", "Pinned", "Disappearing", "Protected", "Reactions", "%lld, including you", "+%lld",
         "%lld more", "React with %@", "More reactions", "Voice message, %@", "%@ played", "%@×", "Voice message",
@@ -48,7 +54,7 @@ struct StringCatalogTests {
         "Copied", "Default", "Edit", "Online", "Edit photo", "Change photo",
         // Molecules: stacks of faces, allowances, polls, suggestions, holding to confirm, coupons and passcodes.
         "%lld more people", "%lld of %lld left", "Unlimited", "None left", "Renews in", "Renewing", "%lld votes",
-        "Suggestions", "Asks you to confirm", "Cancel", "Coupon code", "Apply", "Applied", "Code applied",
+        "Suggestions", "Asks you to confirm", "Coupon code", "Apply", "Applied", "Code applied",
         "Couldn't apply the code", "This code isn't valid", "This code has expired",
         "This code doesn't apply to this order", "This code has already been used", "Passcode",
         "%lld of %lld digits entered", "Delete digit", "Use Face ID", "Use Touch ID", "Use Optic ID",
@@ -70,6 +76,9 @@ struct StringCatalogTests {
         "quantity-stepper.remove": "Remove",
         // The coupon field's button that takes an applied code away.
         "coupon-field.remove": "Remove",
+        // A sheet's "Done", a request's "Requested" and its changes, and a link question's verbs.
+        "footnote.done": "Done", "gated-content.requested": "Requested", "gated-content.locked": "Locked",
+        "gated-content.unlocked": "Unlocked", "link-confirmation.open": "Open",
         // A badge on a voice message still arriving: "Live" is also a verb.
         "voice-clip.live": "Live"
     ]
