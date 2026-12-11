@@ -5,7 +5,7 @@ import NamusKitUI
 ///
 /// The app makes these from its own search, such as MapKit's, and hands them to a ``PlacePickerModel`` through its
 /// ``PlaceSearch``. The model shows each as NamusKitUI's `PlaceSummary`, with a distance rounded for the precision of
-/// the person's location (``DistanceDisplay``).
+/// the person's location (``ApproximateDistance``).
 ///
 /// Like NamusKitPlaces' values, a place isn't `CustomStringConvertible`: its name, address and coordinate never go into
 /// a log by accident. The kit's logs write only its ``id``, redacted.

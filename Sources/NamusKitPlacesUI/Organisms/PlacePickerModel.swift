@@ -93,9 +93,10 @@ public final class PlacePickerModel {
         currentLocation.map { Region(center: $0.coordinate, radius: $0.accuracy) }
     }
 
-    /// How far `place` is from the person, rounded for the precision; nil while their location isn't known.
-    public func distance(to place: Place) -> DistanceDisplay? {
-        currentLocation.map { DistanceDisplay(between: $0.coordinate, and: place.coordinate, precision: precision) }
+    /// How far `place` is from the person, rounded for the precision, or more coarsely when their location was
+    /// measured more roughly than that, as with Precise Location off; nil while their location isn't known.
+    public func distance(to place: Place) -> ApproximateDistance? {
+        currentLocation.map { ApproximateDistance(from: $0, to: place.coordinate, precision: precision) }
     }
 
     // MARK: Dependencies
@@ -120,7 +121,7 @@ public final class PlacePickerModel {
     @ObservationIgnored var isStarted = false
     /// Counts searches, so the results of one the person typed past are dropped.
     @ObservationIgnored var searchID = 0
-    /// Counts the times the location is found, so a slower one for an older precision is dropped.
+    /// Counts the times the location is looked for, so one replaced, or one the picker stopped, is dropped.
     @ObservationIgnored var locateID = 0
 
     /// Creates a picker. It reads nothing until ``start()``.
@@ -174,6 +175,8 @@ public final class PlacePickerModel {
         applyPermission(authorization)
         if authorization.allowsUpdates {
             await locate()
+            // Once the location is found, the locating searched near it.
+            guard currentLocation == nil else { return }
         } else {
             log.debug("Not finding the location: permission is \(public: authorization.access.logName)")
         }
@@ -198,6 +201,9 @@ public final class PlacePickerModel {
 
     /// Asks the person to let the app have their location while it's in use, then finds it if they do. Call it from
     /// their tap: the system asks once, and after that only Settings changes the answer.
+    ///
+    /// It's named for the ``permission`` the screen shows, NamusKitUI's word; NamusKitPlaces calls what it asks for
+    /// authorization, and its errors and end reasons keep that word.
     public func requestPermission() async {
         log.info("Asking for location permission")
         let authorization = await locator.requestAuthorization(.whileInUse)
@@ -211,15 +217,46 @@ public final class PlacePickerModel {
 
     /// Finds where the person is, at ``precision``, and searches again near it. Asks for permission first when the
     /// app hasn't asked yet, so call it from the person's tap, such as a "Use my location" button.
+    ///
+    /// It returns once the location is found, and the places near it searched for, or once it can't be found. The
+    /// work runs as the picker's own: ``stop()`` cancels it, and a change of ``precision`` meanwhile is applied to
+    /// what it finds, so the location never shows more precisely than the picker does.
     public func locate() async {
+        var task = startLocating()
+        while true {
+            let current = task
+            await withTaskCancellationHandler {
+                await current.value
+            } onCancel: {
+                current.cancel()
+            }
+            // A finer precision meanwhile looks again: wait for that search too.
+            guard let next = tasks.task(for: .locate), next != current else { return }
+            task = next
+        }
+    }
+
+    /// Looks for the location as the picker's own work, replacing a search under way, which is dropped.
+    @discardableResult
+    func startLocating() -> Task<Void, Never> {
         locateID += 1
         let id = locateID
-        let precision = precision
+        // Set here, not in the task: a task stopped before it runs must not show the picker locating.
         isLocating = true
-        log.info("Finding the location at \(public: precision.rawValue) precision")
+        let task = Task<Void, Never> { [weak self] in await self?.findLocation(id: id) }
+        tasks.run(.locate, task)
+        return task
+    }
+
+    /// Finds the location for the search `id`, and shows it at the precision the picker has once it's found:
+    /// coarsened when the precision got coarser meanwhile, and looked for again when it got finer.
+    private func findLocation(id: Int) async {
+        guard id == locateID else { return }
+        let asked = precision
+        log.info("Finding the location at \(public: asked.rawValue) precision")
         let result: Result<Location, PlacesError>
         do {
-            result = .success(try await locator.currentLocation(precision: precision, timeout: locationTimeout))
+            result = .success(try await locator.currentLocation(precision: asked, timeout: locationTimeout))
         } catch {
             result = .failure(error)
         }
@@ -227,13 +264,24 @@ public final class PlacePickerModel {
             log.debug("Dropped a location found for an earlier request")
             return
         }
+        guard !asked.isCoarser(than: precision) else {
+            log.debug("Looking again: the precision got finer while the location was found")
+            startLocating()
+            return
+        }
         isLocating = false
         switch result {
-        case .success(let location):
-            currentLocation = location
+        case .success(let found):
+            if precision != asked {
+                log.debug("Coarsened the location found: the precision got coarser meanwhile")
+            }
+            currentLocation = found.coarsened(to: precision)
             locationError = nil
             log.info("Found the location")
-            searchAgain(after: .zero)
+            // Searched here rather than as a task of its own, so the locating returns once the places are in.
+            guard isStarted else { return }
+            tasks.cancel(.search)
+            await runSearch(id: nextSearchID(), query: trimmedSearchText, near: currentLocation)
         case .failure(let error):
             let failure = PlacesUIError(error)
             locationError = failure
@@ -269,10 +317,12 @@ public final class PlacePickerModel {
         let couldLocate = permission == .authorized || permission == .limited
         applyPermission(authorization)
         if authorization.allowsUpdates {
-            guard !couldLocate || currentLocation == nil else { return }
-            tasks.run(.locate, Task { [weak self] in await self?.locate() })
+            // A locating under way asked for the permission itself, and carries on with it.
+            guard !isLocating, !couldLocate || currentLocation == nil else { return }
+            startLocating()
         } else {
             locateID += 1
+            tasks.cancel(.locate)
             isLocating = false
             if currentLocation != nil {
                 log.notice("Forgot the location: permission was taken away")
@@ -292,22 +342,30 @@ public final class PlacePickerModel {
         log.debug("Permission shows as \(public: authorization.access.logName)")
     }
 
+    /// Applies a new precision to the location found, and to a search for it under way: a coarser one coarsens it
+    /// at once, and the search coarsens what it finds; a finer one forgets the location and looks again, and a search
+    /// under way looks again too.
     func precisionChanged(from old: LocationPrecision) {
         guard precision != old else { return }
         log.notice("Precision changed to \(public: precision.rawValue)")
         if case .currentLocation = choice {
             choice = nil
         }
-        guard let location = currentLocation else { return }
-        if precision.isCoarser(than: old) {
-            currentLocation = location.coarsened(to: precision)
-            log.debug("Coarsened the location already found")
-            searchAgain(after: .zero)
-        } else {
-            currentLocation = nil
-            guard isStarted else { return }
-            tasks.run(.locate, Task { [weak self] in await self?.locate() })
+        let isFiner = old.isCoarser(than: precision)
+        let hadLocation = currentLocation != nil
+        if let location = currentLocation {
+            if isFiner {
+                currentLocation = nil
+                log.debug("Forgot the location already found: the precision got finer")
+            } else {
+                currentLocation = location.coarsened(to: precision)
+                log.debug("Coarsened the location already found")
+                searchAgain(after: .zero)
+            }
         }
+        // A search under way is replaced, as it looks no more precisely than the old precision.
+        guard isFiner, isLocating || (hadLocation && isStarted) else { return }
+        startLocating()
     }
 
     // MARK: Picking

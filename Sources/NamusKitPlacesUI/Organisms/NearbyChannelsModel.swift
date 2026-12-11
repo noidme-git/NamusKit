@@ -33,8 +33,8 @@ import Observation
 /// }
 /// ```
 ///
-/// The model logs under "places-ui.channels": appearing, permission, the radius, the precision used, how many channels
-/// and whether the person's cell changed; never a location or a geohash.
+/// The model logs under "places-ui.channels": appearing, permission, the radius, the precision used and how many
+/// channels; never a location, a geohash, or whether the person moved.
 @MainActor
 @Observable
 public final class NearbyChannelsModel {
@@ -51,7 +51,7 @@ public final class NearbyChannelsModel {
     public internal(set) var isLocating = false
 
     /// Why the channels couldn't be found the last time; nil once they are.
-    public internal(set) var error: PlacesUIError?
+    public internal(set) var locationError: PlacesUIError?
 
     /// How far around the person the channels reach. Change it with ``setRadius(_:)``.
     public internal(set) var radius: Distance
@@ -154,6 +154,9 @@ public final class NearbyChannelsModel {
 
     /// Asks the person to let the app have their location while it's in use, then finds the channels if they do.
     /// Call it from their tap: the system asks once, and after that only Settings changes the answer.
+    ///
+    /// It's named for the ``permission`` the screen shows, NamusKitUI's word; NamusKitPlaces calls what it asks for
+    /// authorization, and its errors and end reasons keep that word.
     public func requestPermission() async {
         log.info("Asking for location permission")
         let authorization = await locator.requestAuthorization(.whileInUse)
@@ -161,7 +164,7 @@ public final class NearbyChannelsModel {
         if authorization.allowsUpdates {
             await refresh()
         } else {
-            error = .notAuthorized(authorization.access)
+            locationError = .notAuthorized(authorization.access)
             log.warning("Didn't find the channels: \(PlacesUIError.notAuthorized(authorization.access))")
         }
     }
@@ -204,17 +207,12 @@ public final class NearbyChannelsModel {
         case .success(let location):
             let length = ChannelCover.cellLength(for: radius, atLatitude: location.coordinate.latitude)
             let found = ChannelCover.channels(around: location.coordinate, length: length)
-            let hasMoved = !channels.isEmpty && found.first != channels.first
-            let isNew = found != channels
             channels = found
-            error = nil
-            log.info("Found \(found.count) channels of \(length) characters; the person's cell changed: \(hasMoved)")
-            if !isNew {
-                log.debug("The channels are the same as before")
-            }
+            locationError = nil
+            log.info("Found \(found.count) channels of \(length) characters")
         case .failure(let placesError):
             let failure = PlacesUIError(placesError)
-            error = failure
+            locationError = failure
             if failure.isRefusal {
                 log.warning("Didn't find the channels: \(failure)")
             } else {
@@ -274,7 +272,7 @@ public final class NearbyChannelsModel {
                 log.notice("Forgot the channels: permission was taken away")
             }
             channels = []
-            error = .notAuthorized(authorization.access)
+            locationError = .notAuthorized(authorization.access)
         }
     }
 

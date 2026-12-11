@@ -2,14 +2,15 @@ import Foundation
 import NamusKitPlaces
 
 /// What a live location model keeps of a share on, to carry it on after the app relaunches: who it's for, until when,
-/// how precise, and the sequence number its next update takes.
+/// how precise, and the sequence number its next update takes, as last noted.
 struct SavedShare: Sendable, Hashable, Codable {
     var id: UUID
     var recipient: String
     var precision: LocationPrecision
     var startDate: Date
     var endDate: Date
-    /// The sequence number of the next update: one more than the last one handed to the delivery.
+    /// The sequence number of the next update as last noted: the share may have sent up to
+    /// ``SavedShares/sequenceReserve`` updates since, so one carried on after a relaunch starts that many past it.
     var nextSequence: Int
 }
 
@@ -17,6 +18,11 @@ struct SavedShare: Sendable, Hashable, Codable {
 enum SavedShares {
     /// The version written now.
     static let version = 1
+
+    /// How many updates a share sends between notes of its next sequence number, and so how far past the number noted
+    /// a share carried on after a relaunch starts: the numbers may skip ahead, never back, and the store isn't written
+    /// at every update.
+    static let sequenceReserve = 32
 
     private struct Stored: Codable {
         var version: Int

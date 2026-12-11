@@ -11,6 +11,8 @@ final class ShareRun {
     let relay: ShareRelay
     /// The share running now: a new one after each extension.
     var share: LocationShare
+    /// When it ends by itself; later after each extension.
+    var endDate: Date
     /// Counts the shares that ran, so the state of one an extension replaced is ignored.
     var generation = 0
     /// Why the model stopped it, when that's more than the share can say, such as Low Power Mode.
@@ -19,12 +21,15 @@ final class ShareRun {
     var isExtending = false
     /// Whether the person stopped it while an extension was under way.
     var isStopRequested = false
+    /// The stops waiting for it to end, as one asked for during an extension does.
+    var endWaiters: [CheckedContinuation<Void, Never>] = []
 
-    init(id: UUID, recipient: String, relay: ShareRelay, share: LocationShare) {
+    init(id: UUID, recipient: String, relay: ShareRelay, share: LocationShare, endDate: Date) {
         self.id = id
         self.recipient = recipient
         self.relay = relay
         self.share = share
+        self.endDate = endDate
     }
 }
 
@@ -39,14 +44,15 @@ extension LiveLocationModel {
     /// so call it from the person's tap.
     ///
     /// - Throws: ``PlacesUIError/noRecipients`` or ``PlacesUIError/tooManyRecipients(limit:)`` when the choice breaks
-    ///   the recipient policy, and nothing starts; otherwise, after the others have started, the error of the first
-    ///   recipient whose share didn't: ``PlacesUIError/alreadySharing`` when the stop policy doesn't replace a share
-    ///   on, ``PlacesUIError/notAuthorized(_:)``, ``PlacesUIError/locationUnavailable``,
-    ///   ``PlacesUIError/sendFailed`` or ``PlacesUIError/cancelled``.
-    public func start() async throws(PlacesUIError) {
+    ///   the recipient policy, or ``PlacesUIError/lowPowerMode`` when Low Power Mode is on and the stop policy stops
+    ///   shares then, and nothing starts; otherwise, after the others have started, the error of the first recipient
+    ///   whose share didn't: ``PlacesUIError/alreadySharing`` when the stop policy doesn't replace a share on,
+    ///   ``PlacesUIError/notAuthorized(_:)``, ``PlacesUIError/locationUnavailable``, ``PlacesUIError/sendFailed`` or
+    ///   ``PlacesUIError/cancelled``.
+    public func startSharing() async throws(PlacesUIError) {
         let chosen = selectedRecipients
-        if let refusal = recipientPolicy.refusal(forSharingWith: chosen, whileSharingWith: activeRecipients) {
-            lastError = refusal
+        if let refusal = refusalToStart(with: chosen) {
+            sharingError = refusal
             log.warning("Didn't start sharing: \(refusal)")
             throw refusal
         }
@@ -63,7 +69,7 @@ extension LiveLocationModel {
                     continue
                 }
                 log.notice("Replacing share \(redacted: active.id) with \(redacted: recipient), as the policy says")
-                await stop(active.id)
+                await stopSharing(active.id)
             }
             starting.append(makeRun(SavedShare(
                 id: UUID(),
@@ -78,16 +84,23 @@ extension LiveLocationModel {
             let precision = selectedPrecision.rawValue
             log.info("Starting \(starting.count) shares for \(selectedDuration) at \(public: precision) precision")
         }
-        errors += await startAll(starting)
+        let failures = await startAll(starting)
+        for run in starting {
+            if let error = failures[run.id] {
+                errors.append(startFailed(run, error))
+            }
+        }
         if let first = errors.first {
-            lastError = first
+            sharingError = first
             throw first
         }
-        lastError = nil
+        sharingError = nil
     }
 
-    /// Carries on the shares saved before the app relaunched, each until its end date and numbered on from its last
-    /// update. A share whose end date has passed sends only its end. Calling it again does nothing.
+    /// Carries on the shares saved before the app relaunched, each until its end date and numbered on past its last
+    /// update. A share whose end date has passed sends only its end. One that can't carry on, as when the person took
+    /// the permission away while the app was closed, or Low Power Mode is on and the stop policy stops shares then,
+    /// sends its end, saying why, and is listed as ended. Calling it again does nothing.
     ///
     /// Call it early at launch, before the person can start a share.
     public func restore() async {
@@ -102,10 +115,47 @@ extension LiveLocationModel {
             return
         }
         log.notice("Carrying on \(saved.count) shares saved before the app relaunched")
-        let errors = await startAll(saved.map(makeRun))
-        if let first = errors.first {
-            lastError = first
+        let runs = saved.map { spec in
+            var spec = spec
+            // The share may have sent updates since the number was noted: start past any of them.
+            spec.nextSequence += SavedShares.sequenceReserve
+            return makeRun(spec)
         }
+        let isLowPower = stopPolicy.stopsInLowPowerMode && isLowPowerModeOn
+        let date = now()
+        var carrying: [ShareRun] = []
+        for run in runs {
+            if isLowPower, run.endDate > date {
+                await endUnstarted(run, as: .lowPowerMode)
+            } else {
+                carrying.append(run)
+            }
+        }
+        let failures = await startAll(carrying)
+        var errors: [PlacesUIError] = []
+        for run in carrying {
+            if let error = failures[run.id] {
+                let failure = PlacesUIError(error)
+                errors.append(failure)
+                log.warning("Share \(redacted: run.id) didn't carry on after the relaunch: \(failure)")
+                await endUnstarted(run, as: LiveShare.EndReason(failure: failure))
+            }
+        }
+        if let first = errors.first {
+            sharingError = first
+        }
+    }
+
+    /// Ends a share that's listed but didn't start, for `reason`: its recipient, who has its earlier updates, is told
+    /// it's over, and the screen shows why.
+    func endUnstarted(_ run: ShareRun, as reason: LiveShare.EndReason) async {
+        guard runs[run.id] === run else { return }
+        run.localEnd = reason
+        tasks.cancel(.follow(run.id))
+        await run.relay.sendEnd(reason.sharedReason, endDate: run.endDate, at: now())
+        end(run, as: reason)
+        // The share was made and never started: this ends it without sending anything.
+        await run.share.stop()
     }
 
     /// Makes the run of a share as `spec` says, lists it, and saves it.
@@ -114,11 +164,17 @@ extension LiveLocationModel {
             shareID: spec.id,
             recipient: spec.recipient,
             nextSequence: spec.nextSequence,
-            delivery: delivery,
+            sender: sender,
             journal: journal,
             log: log
         )
-        let run = ShareRun(id: spec.id, recipient: spec.recipient, relay: relay, share: makeShare(relay, spec))
+        let run = ShareRun(
+            id: spec.id,
+            recipient: spec.recipient,
+            relay: relay,
+            share: makeShare(relay, spec),
+            endDate: spec.endDate
+        )
         runs[spec.id] = run
         journal.save(spec)
         for ended in shares where ended.recipient == spec.recipient && !ended.isActive {
@@ -138,8 +194,8 @@ extension LiveLocationModel {
         return run
     }
 
-    /// Starts every share in `starting` at once, and returns the errors of those that didn't start, in order.
-    func startAll(_ starting: [ShareRun]) async -> [PlacesUIError] {
+    /// Starts every share in `starting` at once, and returns the errors of those that didn't start, by identifier.
+    func startAll(_ starting: [ShareRun]) async -> [UUID: PlacesError] {
         for run in starting {
             follow(run)
         }
@@ -163,16 +219,11 @@ extension LiveLocationModel {
             }
             return outcomes
         }
-        var errors: [PlacesUIError] = []
-        for run in starting {
-            if let error = outcomes[run.id] {
-                errors.append(startFailed(run, error))
-            } else {
-                log.info("Share \(redacted: run.id) with \(redacted: run.recipient) started")
-                shareChanged(run.id, generation: run.generation, to: run.share.state)
-            }
+        for run in starting where outcomes[run.id] == nil {
+            log.info("Share \(redacted: run.id) with \(redacted: run.recipient) started")
+            shareChanged(run.id, generation: run.generation, to: run.share.state)
         }
-        return errors
+        return outcomes
     }
 
     /// Takes a share that didn't start off the list, and says why it didn't.
@@ -190,20 +241,29 @@ extension LiveLocationModel {
         tasks.cancel(.removal(run.id))
         journal.remove(run.id)
         shares.removeAll { $0.id == run.id }
+        let waiters = run.endWaiters
+        run.endWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
         return failure
     }
 
     // MARK: Following
 
     /// Follows the state of the share `run` has now.
+    ///
+    /// Each update is read as "the state changed", and the share's state is read as it is then: an update delivered
+    /// late, such as its start after the start already returned, never takes the phase back.
     func follow(_ run: ShareRun) {
         let id = run.id
         let generation = run.generation
-        let updates = run.share.stateUpdates()
+        let share = run.share
+        let updates = share.stateUpdates()
         tasks.run(.follow(id), Task { [weak self] in
-            for await state in updates {
+            for await _ in updates {
                 guard let self else { return }
-                self.shareChanged(id, generation: generation, to: state)
+                self.shareChanged(id, generation: generation, to: share.state)
             }
         })
     }
@@ -233,6 +293,11 @@ extension LiveLocationModel {
         log.info("Share \(redacted: run.id) with \(redacted: run.recipient) ended: \(public: reason.logName)")
         setPhase(.ended(reason), of: run.id)
         scheduleRemoval(of: run.id)
+        let waiters = run.endWaiters
+        run.endWaiters = []
+        for waiter in waiters {
+            waiter.resume()
+        }
     }
 
     func setPhase(_ phase: LiveShare.Phase, of id: UUID) {
@@ -263,54 +328,6 @@ extension LiveLocationModel {
         shares.remove(at: index)
         tasks.cancel(.removal(id))
         log.debug("Took ended share \(redacted: id) off the list")
-    }
-
-    // MARK: Stopping
-
-    /// Stops share `id`, and returns once its end has been handed to the delivery. Stopping one that isn't on does
-    /// nothing, but log it.
-    public func stop(_ id: LiveShare.ID) async {
-        guard let run = runs[id] else {
-            log.debug("Didn't stop share \(redacted: id): it isn't on")
-            return
-        }
-        log.info("Stopping share \(redacted: id) with \(redacted: run.recipient)")
-        if run.isExtending {
-            // The extension sees the request, and ends the share once the share it's on has stopped.
-            run.isStopRequested = true
-            await run.share.stop()
-            return
-        }
-        await run.share.stop()
-        shareChanged(id, generation: run.generation, to: run.share.state)
-    }
-
-    /// Stops every share on, and returns once each end has been handed to the delivery.
-    public func stopAll() async {
-        let active = runs.values.map(\.id)
-        guard !active.isEmpty else {
-            log.debug("No shares to stop")
-            return
-        }
-        log.info("Stopping all \(active.count) shares")
-        for id in active {
-            await stop(id)
-        }
-    }
-
-    /// Tells the model whether Low Power Mode is on, as the app reads it from the system. When it comes on and the
-    /// stop policy says so, every share stops, and says why.
-    public func setLowPowerMode(_ isOn: Bool) async {
-        guard isOn != isLowPowerModeOn else { return }
-        isLowPowerModeOn = isOn
-        log.notice("Low Power Mode is \(public: isOn ? "on" : "off")")
-        let active = Array(runs.values)
-        guard stopPolicy.stopsShares(lowPowerModeOn: isOn), !active.isEmpty else { return }
-        log.notice("Stopping \(active.count) shares for Low Power Mode, as the policy says")
-        for run in active {
-            run.localEnd = .lowPowerMode
-            await stop(run.id)
-        }
     }
 
     // MARK: Viewers

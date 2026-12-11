@@ -14,6 +14,11 @@ final class OwnedTasks<Key: Hashable & Sendable>: Sendable {
         replaced?.cancel()
     }
 
+    /// The task running as `key`'s, or the last that ran, until it's replaced or cancelled.
+    func task(for key: Key) -> Task<Void, Never>? {
+        tasks.withLock { $0[key] }
+    }
+
     /// Cancels `key`'s task, if it has one.
     func cancel(_ key: Key) {
         tasks.withLock { $0.removeValue(forKey: key) }?.cancel()
