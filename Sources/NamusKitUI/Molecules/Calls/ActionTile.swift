@@ -12,11 +12,11 @@ import SwiftUI
 /// ActionTile("Mute", systemImage: "mic.slash.fill", isOn: $isMuted)
 /// ```
 ///
-/// - States: in a circle, in a square with the theme's control corners, or plain, the symbol alone; a toggle off, on
-///   the theme's floating control surface, or on, filled in the tokens' tone, which differs by fill as well as colour;
-///   with a count, as a ``Badge``; with a ring that fills with a task's progress; disabled, as `.disabled(true)` makes
-///   it, in the theme's disabled opacity. The symbol's shape grows with Dynamic Type, up to twice its size, and the
-///   word wraps under it.
+/// - States: in a circle, in a square with the theme's medium corners, as tiles have, or plain, the symbol alone; a
+///   toggle off, on the theme's floating control surface, or on, filled in the tokens' tone, which differs by fill as
+///   well as colour; with a count, as a ``Badge``; with a ring that fills with a task's progress; disabled, as
+///   `.disabled(true)` makes it, in the theme's disabled opacity. The symbol's shape grows with Dynamic Type, up to
+///   twice its size, and the word wraps under it.
 /// - Interactions: a tap runs `action`, or flips `isOn`, with the theme's selection haptic.
 ///
 /// VoiceOver reads it as a button named by its word, or as a toggle, selected while it's on, then the count or how far
@@ -35,7 +35,7 @@ public struct ActionTile: View {
     public enum Style: Sendable, Hashable, CaseIterable {
         /// A circle: a call's controls, a contact's actions.
         case circle
-        /// A square with the theme's control corners: an attach sheet's items.
+        /// A square with the theme's medium corners, as tiles have: an attach sheet's items.
         case square
         /// The symbol alone, in the accent: a shop's promises.
         case plain
@@ -86,6 +86,47 @@ public struct ActionTile: View {
         )
     }
 
+    /// Creates an action tile that runs an action, named by a localized string resource, such as one from a package's
+    /// own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        systemImage: String,
+        style: Style = .circle,
+        badgeCount: Int = 0,
+        progress: Double? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(
+            Text(titleResource),
+            systemImage: systemImage,
+            style: style,
+            badgeCount: badgeCount,
+            progress: progress,
+            action: action
+        )
+    }
+
+    /// Creates an action tile that runs an action, named by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        systemImage: String,
+        style: Style = .circle,
+        badgeCount: Int = 0,
+        progress: Double? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(
+            Text(title),
+            systemImage: systemImage,
+            style: style,
+            badgeCount: badgeCount,
+            progress: progress,
+            action: action
+        )
+    }
+
     /// Creates an action tile that runs an action, named by a `Text`, such as a formatted one.
     ///
     /// - Parameters:
@@ -120,6 +161,29 @@ public struct ActionTile: View {
     ///   - style: What the symbol sits on: a circle by default.
     public init(_ titleKey: LocalizedStringKey, systemImage: String, isOn: Binding<Bool>, style: Style = .circle) {
         self.init(Text(titleKey), systemImage: systemImage, isOn: isOn, style: style)
+    }
+
+    /// Creates an action tile that turns something on and off, named by a localized string resource, such as one from a
+    /// package's own bundle.
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource,
+        systemImage: String,
+        isOn: Binding<Bool>,
+        style: Style = .circle
+    ) {
+        self.init(Text(titleResource), systemImage: systemImage, isOn: isOn, style: style)
+    }
+
+    /// Creates an action tile that turns something on and off, named by a string shown as it is.
+    @_disfavoredOverload
+    public init<Title: StringProtocol>(
+        _ title: Title,
+        systemImage: String,
+        isOn: Binding<Bool>,
+        style: Style = .circle
+    ) {
+        self.init(Text(title), systemImage: systemImage, isOn: isOn, style: style)
     }
 
     /// Creates an action tile that turns something on and off, named by a `Text`.
@@ -261,8 +325,8 @@ enum ActionTileLook {
     /// How far the symbol's shape grows with Dynamic Type: up to twice its size.
     static let growth = DynamicTypeGrowth.twice
 
-    /// The shape the symbol sits on in `style`: a circle, or a square with the theme's control corners; the symbol
-    /// alone has none, and takes a circle's for its focus.
+    /// The shape the symbol sits on in `style`: a circle, or a square with the theme's medium corners, which the theme
+    /// gives tiles; the symbol alone has none, and takes a circle's for its focus.
     static func shape(_ style: ActionTile.Style, in theme: ResolvedTheme) -> SurfaceShape {
         switch style {
         case .circle, .plain: .circle
