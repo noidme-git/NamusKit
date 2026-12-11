@@ -1,0 +1,186 @@
+extension Linker {
+    // MARK: The language's own components
+
+    /// Checks a `ForEach` and returns the scope its content is checked in, with the element and its index.
+    mutating func checkForEach(_ node: Node, in scope: NodeScope, at pointer: JSONPointer) -> NodeScope {
+        let file = scope.file
+        let props = pointer.appending("props")
+        var content = scope
+        checkUnknownProperties(node, allowed: ["items", "key", "as"], at: props, file: file)
+
+        var name: Identifier = "item"
+        if let value = node.properties["as"] {
+            if case .literal(.string(let text)) = value, let identifier = Identifier(rawValue: text),
+               !EvaluationScope.Root.reserved.contains(text) {
+                name = identifier
+            } else {
+                report(
+                    .invalidFormat,
+                    file: file,
+                    at: props.appending("as"),
+                    """
+                    as is an identifier that isn't one of the fixed roots (app, screen, params, data, settings, env, \
+                    result, error, index, it).
+                    """
+                )
+            }
+        }
+
+        var element = TypedValue(.any)
+        if case .formula(let items)? = node.properties["items"] {
+            if let list = check(items, in: scope.formulas, file: file, at: props.appending("items")) {
+                switch list.type {
+                case .list(let type): element = TypedValue(type, isSensitive: list.isSensitive)
+                case .any: element = TypedValue(.any, isSensitive: list.isSensitive)
+                case .optional(.list):
+                    report(
+                        .optionalNotProven,
+                        file: file,
+                        at: props.appending("items").appending("="),
+                        "The list may be missing. Put the ForEach in a DataPhase's loaded slot, or check it with an if."
+                    )
+                default:
+                    report(
+                        .typeMismatch,
+                        file: file,
+                        at: props.appending("items").appending("="),
+                        "ForEach's items is a list; this formula gives \(list.type)."
+                    )
+                }
+            }
+        } else {
+            report(
+                node.properties["items"] == nil ? .missingProperty : .typeMismatch,
+                file: file,
+                at: props.appending("items"),
+                "ForEach's items is a formula giving a list."
+            )
+        }
+        content.formulas = scope.formulas
+            .binding(name.rawValue, to: element)
+            .binding(EvaluationScope.Root.index.name, to: TypedValue(.integer))
+
+        if case .formula(let key)? = node.properties["key"] {
+            if let keyType = check(key, in: content.formulas, file: file, at: props.appending("key")) {
+                switch table.concrete(keyType.type) {
+                case .id, .string, .integer, .any: break
+                default:
+                    report(
+                        .typeMismatch,
+                        file: file,
+                        at: props.appending("key").appending("="),
+                        """
+                        A ForEach's key is an element's id, string or integer, never missing, so each row keeps its \
+                        identity; this gives \(keyType.type).
+                        """
+                    )
+                }
+            }
+        } else {
+            report(
+                node.properties["key"] == nil ? .missingProperty : .typeMismatch,
+                file: file,
+                at: props.appending("key"),
+                "ForEach's key is a formula giving each element's id, such as {\"=\": \"item.id\"}."
+            )
+        }
+        return content
+    }
+
+    /// Checks a `DataPhase` and returns the scopes of its slots: `loaded` and `empty` know the value is there, and
+    /// `failed` knows the error is.
+    mutating func checkDataPhase(
+        _ node: Node,
+        in scope: NodeScope,
+        at pointer: JSONPointer
+    ) -> [Identifier: NodeScope] {
+        let file = scope.file
+        let props = pointer.appending("props")
+        checkUnknownProperties(node, allowed: ["data"], at: props, file: file)
+        guard case .literal(.string(let text))? = node.properties["data"] else {
+            report(
+                node.properties["data"] == nil ? .missingProperty : .constantRequired,
+                file: file,
+                at: props.appending("data"),
+                "A DataPhase's data is the name of one of the screen's sources, as a literal."
+            )
+            return [:]
+        }
+        guard let name = Identifier(rawValue: text), let screen = scope.screen, screen.data[name] != nil else {
+            report(
+                .unknownSource,
+                file: file,
+                at: props.appending("data"),
+                scope.screen == nil
+                    ? "A fragment has no data of its own. Put the DataPhase in the screen, and pass the value in."
+                    : "The screen has no data named \(text)."
+            )
+            return [:]
+        }
+        var loaded = scope
+        loaded.formulas = scope.formulas.adding(["data.\(name).value"])
+        var failed = scope
+        failed.formulas = scope.formulas.adding(["data.\(name).error"])
+        return ["loaded": loaded, "empty": loaded, "failed": failed]
+    }
+
+    /// Checks a `Fragment` node: the fragment it names, and its other properties as the fragment's parameters.
+    mutating func checkFragmentNode(_ node: Node, in scope: NodeScope, at pointer: JSONPointer) {
+        let file = scope.file
+        let props = pointer.appending("props")
+        guard case .literal(.string(let text))? = node.properties["fragment"] else {
+            return report(
+                node.properties["fragment"] == nil ? .missingProperty : .constantRequired,
+                file: file,
+                at: props.appending("fragment"),
+                "A Fragment node names its fragment as a literal."
+            )
+        }
+        guard let id = Identifier(rawValue: text), let fragment = project.fragments[id] else {
+            return report(
+                .unknownFragment,
+                file: file,
+                at: props.appending("fragment"),
+                "No fragment in fragments/ is named \(text)."
+            )
+        }
+        inserts[scope.owner, default: [:]][id, default: 0] += 1
+        if scope.isGated, !cyclicFragments.contains(id), containsFeature(fragment.value.body, seen: []) {
+            report(
+                .remoteSettingGatesFeature,
+                file: file,
+                at: pointer.appending("if"),
+                """
+                A remotely changed setting can't decide whether a person can navigate, open a link or use a \
+                capability. Show it always, or decide in a new app version.
+                """
+            )
+        }
+        var arguments: [Identifier: Argument] = [:]
+        for (name, value) in node.properties where name != "fragment" {
+            switch value {
+            case .literal(let literal): arguments[name] = .literal(literal)
+            case .formula(let formula): arguments[name] = .formula(formula)
+            case .localized, .verbatim, .binding:
+                report(
+                    .typeMismatch,
+                    file: file,
+                    at: props.appending(name.rawValue),
+                    "A fragment's parameters take a literal or a formula."
+                )
+            }
+        }
+        let parameters = fragment.value.parameters.map { Parameter($0.key, $0.value, isSensitive: true) }
+        let sensitive = checkArguments(
+            arguments,
+            against: parameters,
+            in: scope.formulas,
+            file: file,
+            at: props,
+            sink: nil
+        )
+        for name in sensitive {
+            discoveredSensitive.insert(ParameterKey(owner: .fragment(id), name: name))
+        }
+    }
+}
