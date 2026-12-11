@@ -59,6 +59,8 @@ links Testing builds those kits too: today they include Nostr, and with it Realt
 | 31 | NamusKitApp | Scaffold | start-up order, collecting the kits' registrations, routing, deep links, scenes | 6 |
 | 32 | NamusKitTesting | Scaffold | test doubles: clocks, stores, network stubs, sample data | 2 |
 | 33 | NamusKitCallsRTC | Domain | wiring: NamusKitCalls' media engine over NamusKitRTC's peer sessions, and the reporter that tells the call center when media connects and drops, so RTC needs nothing from Calls | 3 |
+| 34 | NamusKitLanguage | Base | the Namus language: a JSON app description read strictly, validated, its safe formulas evaluated, versions migrated, the bundle's hash lock checked, and the registries kits fill (components, capabilities, data providers); no UI | 7 |
+| 35 | NamusKitRenderer | Screens | draws a validated Namus app with NamusKitUI's widgets: component adapters, the state store, the action runner, navigation, data sources, remote settings, the app host view and the fallbacks | 7 |
 
 ## Naming and API design
 
