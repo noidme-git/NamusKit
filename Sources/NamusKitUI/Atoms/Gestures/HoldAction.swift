@@ -56,17 +56,25 @@ extension View {
         label: Text,
         perform action: @escaping (ActionSource) -> Void
     ) -> some View {
-        holdAction(duration: duration, progress: progress, label: label, accessibility: .namedAction, perform: action)
+        holdAction(
+            duration: duration,
+            progress: progress,
+            label: label,
+            accessibility: .namedAction,
+            perform: action
+        )
     }
 
     /// Makes people press and hold this view for `duration` to act, with what assistive technologies get from it
     /// decided by `accessibility`: the named action, or nothing beyond the tap area where the control built on it
-    /// gives them its own way in, as a hold-to-confirm button asks before it acts.
+    /// gives them its own way in, as a hold-to-confirm button asks before it acts. `report` hears each hold begin and
+    /// each one let go early, for the control's log.
     func holdAction(
         duration: Duration,
         progress: Binding<Double>?,
         label: Text,
         accessibility: HoldAccessibility,
+        report: ((HoldReport) -> Void)? = nil,
         perform action: @escaping (ActionSource) -> Void
     ) -> some View {
         modifier(
@@ -75,6 +83,7 @@ extension View {
                 progress: progress,
                 label: label,
                 accessibility: accessibility,
+                report: report,
                 action: action
             )
         )
@@ -148,6 +157,7 @@ private struct HoldActionModifier: ViewModifier {
     let progress: Binding<Double>?
     let label: Text
     let accessibility: HoldAccessibility
+    let report: ((HoldReport) -> Void)?
     let action: (ActionSource) -> Void
 
     @Environment(\.resolvedTheme) private var theme
@@ -171,7 +181,7 @@ private struct HoldActionModifier: ViewModifier {
             ) {
                 apply(.completed)
             } onPressingChanged: { isPressing in
-                apply(isPressing ? .pressed(.now) : .released)
+                apply(isPressing ? .pressed(.now) : .released(.now))
             }
             .background {
                 // The view's clock: it ticks only while a hold that shows its progress is under way.
@@ -195,8 +205,11 @@ private struct HoldActionModifier: ViewModifier {
     /// Moves the hold on by `event`, empties `progress` where the new phase says, and acts when it completes.
     private func apply(_ event: HoldPhase.Event) {
         guard isEnabled else { return }
-        let step = hold.next(event)
+        let step = hold.next(event, duration: HoldLook.seconds(duration))
         hold = step.phase
+        if let told = step.report {
+            report?(told)
+        }
         if step.empties {
             withAnimation(theme.motion.animation(.quick)) { progress?.wrappedValue = 0 }
         }
@@ -205,6 +218,15 @@ private struct HoldActionModifier: ViewModifier {
             action(.gesture)
         }
     }
+}
+
+/// What a hold tells the control built on it, for the control's log: a hold began, or one was let go early, with how
+/// far it had got.
+enum HoldReport: Equatable {
+    /// The finger went down, and the time started.
+    case began
+    /// The finger came up, or moved off, before the time ran: `progress`, from 0 to 1, is how far it had got.
+    case letGo(progress: Double)
 }
 
 /// Where a hold has got to, when the finger went down, and what each press, release and completion does to it: a
@@ -221,13 +243,14 @@ enum HoldPhase: Equatable {
     enum Event: Equatable {
         /// The finger went down, at the time it holds.
         case pressed(Date)
-        /// The finger came up, or moved off the view.
-        case released
+        /// The finger came up, or moved off the view, at the time it holds.
+        case released(Date)
         /// The finger stayed down for the whole duration.
         case completed
     }
 
-    /// One step of a hold: where it goes, whether the progress shown empties, and whether the action runs.
+    /// One step of a hold: where it goes, whether the progress shown empties, whether the action runs, and what it
+    /// tells the control built on the hold.
     struct Step: Equatable {
         /// The phase after the step.
         let phase: HoldPhase
@@ -235,6 +258,8 @@ enum HoldPhase: Equatable {
         let empties: Bool
         /// Whether the action runs.
         let acts: Bool
+        /// What the control built on the hold hears of the step, if anything.
+        var report: HoldReport?
     }
 
     /// Whether the finger is down and the time is running.
@@ -242,15 +267,21 @@ enum HoldPhase: Equatable {
         if case .holding = self { true } else { false }
     }
 
-    /// The step `event` takes from this phase. SwiftUI may tell of the release before or after the completion, so a
-    /// release while holding empties the progress, and a completion acts once, whichever comes first. A press while
-    /// holding keeps the time the finger first went down.
-    func next(_ event: Event) -> Step {
+    /// The step `event` takes from this phase, for a hold of `duration` seconds. SwiftUI may tell of the release
+    /// before or after the completion, so a release while holding empties the progress, and a completion acts once,
+    /// whichever comes first; a release after the whole duration is that completion's, not a hold let go early. A
+    /// press while holding keeps the time the finger first went down.
+    func next(_ event: Event, duration: TimeInterval) -> Step {
         switch (self, event) {
         case (.idle, .pressed(let start)), (.completed, .pressed(let start)):
-            Step(phase: .holding(since: start), empties: false, acts: false)
-        case (.holding, .released):
-            Step(phase: .idle, empties: true, acts: false)
+            Step(phase: .holding(since: start), empties: false, acts: false, report: .began)
+        case (.holding(let start), .released(let end)):
+            Step(
+                phase: .idle,
+                empties: true,
+                acts: false,
+                report: Self.release(after: end.timeIntervalSince(start), of: duration)
+            )
         case (.holding, .completed), (.idle, .completed):
             Step(phase: .completed, empties: true, acts: true)
         case (.completed, .released):
@@ -258,6 +289,13 @@ enum HoldPhase: Equatable {
         case (.holding, .pressed), (.idle, .released), (.completed, .completed):
             Step(phase: self, empties: false, acts: false)
         }
+    }
+
+    /// What a release `elapsed` seconds into a hold of `duration` seconds tells: a hold let go early, with how far it
+    /// got; nothing once the whole duration has run, since the completion is on its way.
+    static func release(after elapsed: TimeInterval, of duration: TimeInterval) -> HoldReport? {
+        let share = Self.progress(elapsed: elapsed, duration: duration)
+        return share < 1 ? .letGo(progress: share) : nil
     }
 
     /// How far the hold has gone at `date`, for a hold of `duration` seconds, while the finger is down; nil otherwise.
