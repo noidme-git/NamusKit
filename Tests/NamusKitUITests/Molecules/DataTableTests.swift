@@ -145,6 +145,14 @@ struct DataTableTests {
         #expect(buttons(DataTable(columns: Self.columns, rows: Self.rows)) == 0, "nothing to tap without onRowTap")
     }
 
+    @Test("Only a tappable row's name takes keyboard focus, so each row is one stop; its other cells tap without one")
+    func focusableColumns() {
+        #expect(DataTableLook.isFocusable(column: 0), "the name, the row's one stop")
+        for column in 1..<Self.columns.count {
+            #expect(!DataTableLook.isFocusable(column: column), "column \(column)")
+        }
+    }
+
     @Test("A row stays pressed while any of its parts is, and is let go only by the part that pressed it last")
     func pressedRow() {
         #expect(DataTableLook.pressedRow(after: nil, row: 2, isPressed: true) == 2)
