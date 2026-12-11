@@ -30,7 +30,9 @@ extension Linker {
                 .unknownTheme,
                 file: file,
                 at: root.appending("theme").appending("default"),
-                "No theme in themes/ is named \(app.themes.defaultTheme)."
+                "No theme in themes/ is named \(app.themes.defaultTheme).",
+                naming: app.themes.defaultTheme.rawValue,
+                among: project.themes.keys.map(\.rawValue)
             )
         }
         for (index, choice) in app.themes.choices.enumerated() where project.themes[choice] == nil {
@@ -38,7 +40,9 @@ extension Linker {
                 .unknownTheme,
                 file: file,
                 at: root.appending("theme").appending("choices").appending(index),
-                "No theme in themes/ is named \(choice)."
+                "No theme in themes/ is named \(choice).",
+                naming: choice.rawValue,
+                among: project.themes.keys.map(\.rawValue)
             )
         }
         for id in project.screens.keys.sorted() where vocabulary.nativeScreens[id] != nil {
@@ -127,7 +131,9 @@ extension Linker {
                 """
                 No kit and nothing in the app's Swift registers \(name), so the app can't use it. Register it, or \
                 remove it.
-                """
+                """,
+                naming: name.rawValue,
+                among: vocabulary.capabilities.keys.map(\.rawValue) + Capability.builtInNames.map(\.rawValue)
             )
         }
     }
@@ -197,7 +203,14 @@ extension Linker {
 
     mutating func checkScreenExists(_ id: Identifier, file: String, at pointer: JSONPointer) {
         guard project.screens[id] == nil, vocabulary.nativeScreens[id] == nil else { return }
-        report(.unknownScreen, file: file, at: pointer, "No screen in screens/ and no native screen is named \(id).")
+        report(
+            .unknownScreen,
+            file: file,
+            at: pointer,
+            "No screen in screens/ and no native screen is named \(id).",
+            naming: id.rawValue,
+            among: project.screens.keys.map(\.rawValue) + vocabulary.nativeScreens.keys.map(\.rawValue)
+        )
     }
 
     /// The parameters of a screen or a native screen, by name, with whether each takes a sensitive value; nil when
@@ -255,6 +268,12 @@ extension Linker {
 
     // MARK: State
 
+    /// The most characters text in state of `declaration` holds: its declared `maxLength`, or the limits' bound for
+    /// state, as the app holds it at run time.
+    func maximumLength(of declaration: StateDeclaration) -> Int {
+        declaration.maximumLength ?? limits.stateStringLength
+    }
+
     mutating func checkStateDeclaration(
         _ declaration: StateDeclaration,
         scope: StatePath.Scope,
@@ -283,18 +302,20 @@ extension Linker {
                 report(.invalidFormat, file: file, at: pointer.appending("range"), "Only a number has a range.")
             }
         }
-        if let maximumLength = declaration.maximumLength {
-            switch declaration.type.unwrapped {
-            case .string, .id:
-                if case .string(let text)? = initial, text.unicodeScalars.count > maximumLength {
-                    report(
-                        .valueOutOfRange,
-                        file: file,
-                        at: pointer.appending("initial"),
-                        "The initial text is longer than the declared maxLength."
-                    )
-                }
-            default:
+        switch declaration.type.unwrapped {
+        case .string, .id:
+            if case .string(let text)? = initial, text.unicodeScalars.count > maximumLength(of: declaration) {
+                report(
+                    .valueOutOfRange,
+                    file: file,
+                    at: pointer.appending("initial"),
+                    declaration.maximumLength == nil
+                        ? "The initial text is longer than state holds: at most \(limits.stateStringLength) characters."
+                        : "The initial text is longer than the declared maxLength."
+                )
+            }
+        default:
+            if declaration.maximumLength != nil {
                 report(.invalidFormat, file: file, at: pointer.appending("maxLength"), "Only text has a maxLength.")
             }
         }

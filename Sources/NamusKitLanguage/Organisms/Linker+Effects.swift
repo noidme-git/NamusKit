@@ -39,9 +39,9 @@ extension Linker {
         if let range = declaration.range, let number = Self.number(of: value), !range.contains(number) {
             report(.valueOutOfRange, file: scope.file, at: valuePointer, "The value is outside \(path)'s range.")
         }
-        if let maximum = declaration.maximumLength, case .string(let text) = value,
-           text.unicodeScalars.count > maximum {
-            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The text is longer than \(path)'s maxLength.")
+        if case .string(let text) = value, text.unicodeScalars.count > maximumLength(of: declaration) {
+            let bound = declaration.maximumLength == nil ? "state holds" : "\(path)'s maxLength"
+            report(.valueOutOfRange, file: scope.file, at: valuePointer, "The text is longer than \(bound).")
         }
     }
 
@@ -85,7 +85,9 @@ extension Linker {
                 .unknownSource,
                 file: scope.file,
                 at: sourcePointer,
-                scope.screen == nil ? "A fragment has no data of its own." : "The screen has no data named \(name)."
+                scope.screen == nil ? "A fragment has no data of its own." : "The screen has no data named \(name).",
+                naming: name.rawValue,
+                among: scope.screen?.data.keys.map(\.rawValue) ?? []
             )
         }
         guard isPaged, let (source, _) = source(named: request.source) else { return }
@@ -104,7 +106,9 @@ extension Linker {
         }
     }
 
-    /// An `api.send`: an endpoint that exists, and arguments its backend accepts; gives the endpoint's response.
+    /// An `api.send`: an endpoint that exists, and arguments its backend accepts; gives the endpoint's response, as
+    /// sensitive as what was sent, since a backend may answer with what a person's data told it, and its record
+    /// fields as their types mark them.
     mutating func checkSend(
         _ name: QualifiedName,
         _ arguments: [Identifier: ArgumentValue],
@@ -116,7 +120,9 @@ extension Linker {
                 .unknownEndpoint,
                 file: scope.file,
                 at: pointer.appending("endpoint"),
-                "No data file has the endpoint \(name), written as <data file>.<endpoint>."
+                "No data file has the endpoint \(name), written as <data file>.<endpoint>.",
+                naming: name.rawValue,
+                among: endpointNames
             )
             return nil
         }
@@ -124,7 +130,7 @@ extension Linker {
         let parameters = endpoint.parameters.map {
             ParameterDeclaration($0.key, $0.value, isSensitive: allowsSensitive)
         }
-        checkArguments(
+        let sensitive = checkArguments(
             arguments,
             against: parameters,
             in: scope.formulas,
@@ -132,7 +138,7 @@ extension Linker {
             at: pointer.appending("with"),
             sink: "the backend \(endpoint.backend)"
         )
-        return TypedValue(table.checked(endpoint.response))
+        return TypedValue(table.checked(endpoint.response), isSensitive: !sensitive.isEmpty)
     }
 
     /// A link opened or shared: one the manifest declares, with arguments that fit it and aren't sensitive.
@@ -147,7 +153,9 @@ extension Linker {
                 .unknownLink,
                 file: scope.file,
                 at: pointer.appending("link"),
-                "The manifest has no link named \(name)."
+                "The manifest has no link named \(name).",
+                naming: name.rawValue,
+                among: manifest.value.links.keys.map(\.rawValue)
             )
         }
         let parameters = link.parameters.map { name, kind in
@@ -163,7 +171,8 @@ extension Linker {
         )
     }
 
-    /// A capability: registered, with arguments that fit its parameters; gives its result, when it has one.
+    /// A capability: registered, with arguments that fit its parameters; gives its result, when it has one, as
+    /// sensitive as its registration says.
     mutating func checkCapability(
         _ name: QualifiedName,
         _ arguments: [Identifier: ArgumentValue],
@@ -175,11 +184,13 @@ extension Linker {
                 .capabilityNotRegistered,
                 file: scope.file,
                 at: pointer.appending("do"),
-                "No kit and nothing in the app's Swift registers \(name)."
+                "No kit and nothing in the app's Swift registers \(name).",
+                naming: name.rawValue,
+                among: vocabulary.capabilities.keys.map(\.rawValue)
             )
             return nil
         }
-        checkArguments(
+        let sensitive = checkArguments(
             arguments,
             against: capability.parameters,
             in: scope.formulas,
@@ -187,7 +198,12 @@ extension Linker {
             at: pointer.appending("with"),
             sink: name.rawValue
         )
-        return capability.result.map { TypedValue(table.checked($0)) }
+        let isSensitive = switch capability.resultSensitivity {
+        case .followsArguments: !sensitive.isEmpty
+        case .always: true
+        case .never: false
+        }
+        return capability.result.map { TypedValue(table.checked($0), isSensitive: isSensitive) }
     }
 }
 

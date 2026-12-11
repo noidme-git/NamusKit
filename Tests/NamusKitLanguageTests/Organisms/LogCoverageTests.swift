@@ -107,6 +107,18 @@ struct LogCoverageTests {
         expectNothingPersonal()
     }
 
+    @Test func aReleaseBuildLogsThatItIgnoresTheDebugConfiguration() async throws {
+        try await TemporaryBundle.with(project.lockedFiles) { bundle in
+            let loader = AppLoader(
+                vocabulary: TestVocabulary.standard, configuration: .debug, compiledAs: .release, clock: ManualClock(),
+                log: log
+            )
+            _ = try await loader.load(from: bundle)
+        }
+        expectEntry(.notice, "language.loader", "Checking as a release build: a release build ignores the debug configuration")
+        expectNothingPersonal()
+    }
+
     @Test func loadingLogsAProjectTheLockRefuses() async throws {
         await TemporaryBundle.expectRefusal(project.projectFiles, log: log)
         expectEntry(.error, "language.lock", "Refused a project with no lock")
@@ -167,8 +179,8 @@ struct LogCoverageTests {
     @Test func verifyingSettingsLogsWhatItAppliesDropsAndRefuses() throws {
         let tests = SettingsVerifierTests()
         let verifier = try SettingsVerifier(app: tests.app(), log: log)
-        _ = try verifier.verify(tests.envelope(#"{"limit":15,"note":"Asha's secret note"}"#), at: SettingsVerifierTests.now)
-        _ = try? verifier.verify(Data("Asha".utf8), at: SettingsVerifierTests.now)
+        _ = try verifier.verify(tests.envelope(#"{"limit":15,"note":"Asha's secret note"}"#), at: SettingsVerifierTests.now, lastSequence: nil)
+        _ = try? verifier.verify(Data("Asha".utf8), at: SettingsVerifierTests.now, lastSequence: nil)
         #expect(sink.entries.map(Written.init) == [
             Written(.warning, "language.settings", "Dropped 1 remote setting(s) outside their declaration"),
             Written(.notice, "language.settings", "Applied 1 remote setting(s)"),

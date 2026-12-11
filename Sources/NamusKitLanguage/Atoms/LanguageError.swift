@@ -58,6 +58,8 @@ public enum LanguageError: Error, Hashable, Sendable {
         case wrongApp
         /// The payload's expiry has passed.
         case expired
+        /// The payload's expiry is further off than ``Limits/remoteSettingsLifetime``.
+        case expiresTooLate
         /// The payload's sequence is lower than the last one accepted: an older payload, replayed.
         case replayed
     }

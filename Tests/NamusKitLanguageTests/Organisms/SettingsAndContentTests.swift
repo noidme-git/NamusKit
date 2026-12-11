@@ -17,8 +17,8 @@ import Testing
     /// An expiry a day after ``now``, as RFC 3339.
     static let tomorrow = "2027-01-16T08:00:00Z"
 
-    /// An app whose settings take remote values signed by ``signer``.
-    func app() throws -> ValidatedApp {
+    /// An app whose settings take remote values signed by ``signer``, validated with `limits`.
+    func app(limits: Limits = .standard) throws -> ValidatedApp {
         let publicKey = signer.verifyingKey.base64URLEncodedString()
         return try TestProject.minimal
             .manifest(
@@ -47,7 +47,7 @@ import Testing
                   "remote": { "endpoint": "config.settings", "signedBy": "\#(publicKey)", "refresh": "PT1H" } }
                 """#
             )
-            .validate()
+            .validate(limits: limits)
     }
 
     /// The canonical payload text binding `values` to an app, an expiry and a sequence.
@@ -120,12 +120,31 @@ import Testing
         #expect(throws: LanguageError.settingsRejected(.expired)) { try verify(envelope) }
     }
 
+    @Test func aPayloadIsValidForAtMostTheLongestLifetime() throws {
+        // Thirty days after now, then a second more.
+        let longest = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:00Z"))
+        #expect(try verify(longest).values == ["limit": .integer(15)])
+        let later = try envelope(payload: payload(#"{"limit":15}"#, expires: "2027-02-14T08:00:01Z"))
+        #expect(throws: LanguageError.settingsRejected(.expiresTooLate)) { try verify(later) }
+    }
+
     @Test func anOlderPayloadCantRollASettingBack() throws {
         let older = try envelope(payload: payload(#"{"limit":2}"#, sequence: 6))
         #expect(throws: LanguageError.settingsRejected(.replayed)) { try verify(older, lastSequence: 7) }
         // The same payload again changes nothing, so it's accepted.
         let same = try envelope(payload: payload(#"{"limit":15}"#, sequence: 7))
         #expect(try verify(same, lastSequence: 7).values == ["limit": .integer(15)])
+    }
+
+    @Test func aClockSetBackRevivesAnExpiredPayloadUnlessTheSequenceIsKept() throws {
+        // Expired a day before now; the clock set back two days calls it valid.
+        let expired = try envelope(payload: payload(#"{"limit":2}"#, expires: "2027-01-14T08:00:00Z", sequence: 6))
+        let setBack = Self.now.addingTimeInterval(-2 * 24 * 60 * 60)
+        let verifier = try SettingsVerifier(app: app())
+        #expect(try verifier.verify(expired, at: setBack, lastSequence: nil).values == ["limit": .integer(2)])
+        #expect(throws: LanguageError.settingsRejected(.replayed)) {
+            try verifier.verify(expired, at: setBack, lastSequence: 7)
+        }
     }
 
     @Test(arguments: [
@@ -159,7 +178,7 @@ import Testing
     @Test func anAppWithNoRemoteSettingsTakesNone() throws {
         let app = try TestProject.minimal.validate()
         #expect(throws: LanguageError.settingsRejected(.notDeclared)) {
-            try SettingsVerifier(app: app).verify(Data(#"{"payload":"{}","signature":""}"#.utf8), at: Self.now)
+            try SettingsVerifier(app: app).verify(Data(#"{"payload":"{}","signature":""}"#.utf8), at: Self.now, lastSequence: nil)
         }
     }
 }

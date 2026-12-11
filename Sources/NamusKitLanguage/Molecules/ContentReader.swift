@@ -83,7 +83,7 @@ struct ContentReader {
         return .list(kept)
     }
 
-    private func scalar(_ json: JSONValue, as type: ValueType, isLiteral: Bool) -> Value? {
+    private mutating func scalar(_ json: JSONValue, as type: ValueType, isLiteral: Bool) -> Value? {
         switch (type, json) {
         case (.bool, .bool(let flag)): .bool(flag)
         case (.integer, _): integer(json, allowsText: !isLiteral).map(Value.integer)
@@ -142,15 +142,18 @@ struct ContentReader {
         }
     }
 
-    private func money(_ json: JSONValue) -> Value? {
+    /// An amount of money: its `amount` and `currency`, and any other member dropped and counted, as a record's.
+    private mutating func money(_ json: JSONValue) -> Value? {
         guard case .object(let members) = json,
               case .string(let amountText)? = members["amount"], let amount = ContentRules.decimal(from: amountText),
               case .string(let currency)? = members["currency"], ContentRules.isValidCurrencyCode(currency)
         else { return nil }
+        droppedFields += members.keys.count(where: { !Self.moneyMembers.contains($0) })
         return .money(amount: amount, currencyCode: currency)
     }
 
-    private func image(_ json: JSONValue) -> Value? {
+    /// An image: its `url` and `label`, and any other member dropped and counted, as a record's.
+    private mutating func image(_ json: JSONValue) -> Value? {
         guard case .object(let members) = json, case .string(let address)? = members["url"],
               ContentRules.isValidImageAddress(address, hosts: imageHosts) else { return nil }
         var fields: [String: Value] = ["url": .string(address), "label": .null]
@@ -158,8 +161,14 @@ struct ContentReader {
             guard case .string(let text) = label, isContentString(text) else { return nil }
             fields["label"] = .string(text)
         }
+        droppedFields += members.keys.count(where: { !Self.imageMembers.contains($0) })
         return .record(fields)
     }
+
+    /// The members money is read from.
+    private static let moneyMembers: Set<String> = ["amount", "currency"]
+    /// The members an image is read from.
+    private static let imageMembers: Set<String> = ["url", "label"]
 
     // MARK: Strings
 
