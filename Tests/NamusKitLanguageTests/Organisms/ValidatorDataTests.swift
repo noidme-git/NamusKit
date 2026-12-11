@@ -62,8 +62,9 @@ import Testing
     }
 
     @Test func contentIsNeverText() {
+        // `text` isn't in the grammar's list of types, so the reader refuses the type before the linker sees it.
         let file = data(#""types": { "Item": { "id": "id", "label": "text" } }"#)
-        #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.invalidType])
+        #expect(TestProject.minimal.with("data/shop.namus.json", file).errors() == [.notOneOf])
     }
 
     @Test func aTypeIsDeclaredOnce() {

@@ -90,13 +90,15 @@ struct FormulaParser {
             let scalar = scalars[index]
             if scalar == " " {
                 index += 1
-            } else if scalar == "'" {
+            } else if scalar == "'" || scalar == "\"" {
+                // A string is single- or double-quoted, and closes with the quote it opened with.
+                let quote = scalar
                 var text = ""
                 index += 1
                 var closed = false
                 while index < scalars.count {
                     let next = scalars[index]
-                    if next == "'" {
+                    if next == quote {
                         closed = true
                         index += 1
                         break
@@ -105,7 +107,7 @@ struct FormulaParser {
                         throw fail("A string literal can't hold a control character.")
                     }
                     if next == "\\" {
-                        guard index + 1 < scalars.count, scalars[index + 1] == "'" || scalars[index + 1] == "\\" else {
+                        guard index + 1 < scalars.count, [quote, "\\"].contains(scalars[index + 1]) else {
                             throw fail("In a string literal, a backslash escapes only a quote or a backslash.")
                         }
                         text.unicodeScalars.append(scalars[index + 1])
@@ -115,7 +117,7 @@ struct FormulaParser {
                         index += 1
                     }
                 }
-                guard closed else { throw fail("A string literal isn't closed with '.") }
+                guard closed else { throw fail("A string literal isn't closed with \(Character(quote)).") }
                 tokens.append(.string(text))
             } else if scalar.isASCII, ASCII.isDigit(UInt8(scalar.value)) {
                 var end = index
