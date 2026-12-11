@@ -45,6 +45,11 @@ public struct ActionTile: View {
     private enum Kind {
         case action(() -> Void)
         case toggle(Binding<Bool>)
+
+        /// Whether the tile turns something on and off.
+        var isToggle: Bool {
+            if case .toggle = self { true } else { false }
+        }
     }
 
     private let title: Text
@@ -172,13 +177,6 @@ public struct ActionTile: View {
     static func tap(events: ActionTileEvents, action: () -> Void) {
         events.tapped()
         action()
-    }
-}
-
-extension ActionTile.Kind {
-    /// Whether the tile turns something on and off.
-    fileprivate var isToggle: Bool {
-        if case .toggle = self { true } else { false }
     }
 }
 

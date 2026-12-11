@@ -77,7 +77,7 @@ public struct TimestampLine: View {
         let tokens = theme.components.timestampLine
         let look = TimestampLineLook(textRole: tokens.resolvedTextRole, isOnMedia: isOnMedia)
         HStack(alignment: .firstTextBaseline, spacing: tokens.spacing(in: theme)) {
-            ForEach(TimestampLineLook.symbols(for: flags), id: \.self) { flag in
+            ForEach(TimestampLineLook.symbols(for: flags), id: \.systemImage) { flag in
                 Icon(Text(flag.name), systemImage: flag.systemImage, coloring: look.symbolColoring)
             }
             if flags.contains(.edited) {
@@ -96,9 +96,9 @@ public struct TimestampLine: View {
 }
 
 /// What a timestamp line draws and what VoiceOver hears of it: pure value code, which writes nothing to the log.
-struct TimestampLineLook: Hashable {
+struct TimestampLineLook: Equatable {
     /// One flag's symbol and the name VoiceOver reads for it.
-    struct Symbol: Hashable {
+    struct Symbol: Equatable {
         /// The flag's SF Symbol.
         let systemImage: String
         /// Its name.
