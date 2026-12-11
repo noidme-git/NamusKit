@@ -97,8 +97,18 @@ struct QuantityStepperTests {
         let heard = HeardAnnouncements()
         let changes = MoleculeLog()
         let changeEvents = QuantityStepperEvents(log: changes.log)
-        QuantityStepperLook.updatingChanged(true, events: changeEvents, locale: Self.english, announce: heard.announce)
-        QuantityStepperLook.updatingChanged(false, events: changeEvents, locale: Self.english, announce: heard.announce)
+        QuantityStepperLook.updatingChanged(
+            true,
+            events: changeEvents,
+            locale: Self.english,
+            announcer: Announcer { heard.announce($0) }
+        )
+        QuantityStepperLook.updatingChanged(
+            false,
+            events: changeEvents,
+            locale: Self.english,
+            announcer: Announcer { heard.announce($0) }
+        )
         #expect(heard.words == ["In progress"])
         #expect(changes.written == [
             LogCoverageTests.Written(.debug, "updating isOn=true"),

@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -63,6 +62,7 @@ struct CountdownLine: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     var body: some View {
@@ -73,13 +73,13 @@ struct CountdownLine: View {
             CountdownFace(now: now, end: end, warning: warning, endedText: endedText)
         }
         .onChange(of: phase) { _, phase in
-            CountdownLook.announce(phase, in: locale, events: CountdownEvents(log: log))
+            CountdownLook.announce(phase, in: locale, announcer: announcer, events: CountdownEvents(log: log))
         }
     }
 }
 
 /// What a countdown's symbol shows and what VoiceOver hears as its phase changes: pure value code, except
-/// ``announce(_:in:events:)``, which posts the announcement and writes it.
+/// ``announce(_:in:announcer:events:)``, which posts the announcement and writes it.
 enum CountdownLook {
     /// The symbol's colour in `phase`: the warning's once little is left, the colour for marks otherwise.
     static func iconColoring(_ phase: CountdownPhase) -> Icon.Coloring {
@@ -107,14 +107,19 @@ enum CountdownLook {
         }
     }
 
-    /// Posts the announcement that the countdown moved to `phase`, in `locale`, which VoiceOver says if it's running,
-    /// and writes it to `events`; nothing for a phase that isn't announced.
+    /// Announces through `announcer` that the countdown moved to `phase`, in `locale`, which VoiceOver says if it's
+    /// running, and writes it to `events`; nothing for a phase that isn't announced.
     @MainActor
-    static func announce(_ phase: CountdownPhase, in locale: Locale, events: CountdownEvents) {
+    static func announce(
+        _ phase: CountdownPhase,
+        in locale: Locale,
+        announcer: Announcer,
+        events: CountdownEvents
+    ) {
         guard var words = announcement(for: phase) else { return }
         words.locale = locale
         events.announced(phase)
-        AccessibilityNotification.Announcement(String(localized: words)).post()
+        announcer.announce(String(localized: words))
     }
 }
 

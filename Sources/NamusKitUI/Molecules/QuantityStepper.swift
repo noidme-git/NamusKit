@@ -1,4 +1,3 @@
-import Accessibility
 import NamusKitCore
 import SwiftUI
 
@@ -60,6 +59,7 @@ public struct QuantityStepper: View {
 
     @Environment(\.resolvedTheme) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.announcer) private var announcer
     @EnvironmentLog private var log
 
     /// The stepper.
@@ -124,7 +124,12 @@ public struct QuantityStepper: View {
             QuantityStepperEvents(log: log).changed(quantity)
         }
         .onChange(of: rules.isUpdating) { _, isUpdating in
-            QuantityStepperLook.updatingChanged(isUpdating, events: QuantityStepperEvents(log: log), locale: locale)
+            QuantityStepperLook.updatingChanged(
+                isUpdating,
+                events: QuantityStepperEvents(log: log),
+                locale: locale,
+                announcer: announcer
+            )
         }
     }
 
@@ -202,16 +207,18 @@ enum QuantityStepperLook {
         repeats(action) ? .enabled : .disabled
     }
 
-    /// The app started or stopped updating the quantity: written to `events`, and announced in `locale` as it starts.
+    /// The app started or stopped updating the quantity: written to `events`, and announced in `locale` through
+    /// `announcer` as it starts.
+    @MainActor
     static func updatingChanged(
         _ isUpdating: Bool,
         events: QuantityStepperEvents,
         locale: Locale,
-        announce: (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+        announcer: Announcer
     ) {
         events.updating(isUpdating)
         guard isUpdating else { return }
-        InProgressAnnouncement.announce(in: locale, announce: announce)
+        InProgressAnnouncement.announce(in: locale, through: announcer)
     }
 
     /// VoiceOver's "Remove" action, which removes the line.
