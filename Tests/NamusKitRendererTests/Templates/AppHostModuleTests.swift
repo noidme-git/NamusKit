@@ -19,7 +19,8 @@ struct AppHostModuleTests {
         let types = Set(Vocabulary(registry: registry).components.keys)
         #expect(types.isSuperset(of: StandardComponent.allCases.map(\.type)))
         #expect(types.contains("app.Tile"))
-        #expect(registry.entries(of: DataWipe.Step.self).map(\.id) == ["renderer.state:renderer"])
+        let key = PersistedState.key(forModule: "renderer", folder: AppLoader.defaultFolder)
+        #expect(registry.entries(of: DataWipe.Step.self).map(\.id) == ["renderer:\(key)"])
     }
 
     @Test func eachModuleRegistersAWipeStepOfItsOwn() {
@@ -28,19 +29,20 @@ struct AppHostModuleTests {
             AppHostModule(id: id, configuration: RendererConfiguration(clock: ManualClock())).register(into: &registry)
         }
         let ids = registry.entries(of: DataWipe.Step.self).map(\.id)
-        #expect(ids == ["renderer.state:shop", "renderer.state:chat"])
+        let keys = ["shop", "chat"].map { PersistedState.key(forModule: $0, folder: AppLoader.defaultFolder) }
+        #expect(ids == keys.map { "renderer:\($0)" })
     }
 
-    /// A project keeping two pieces of app state.
-    static let keptProject = MiniProject.home(
-        manifest: #"""
-        "state": {
-          "count": { "type": "integer", "initial": 1, "persist": true },
-          "plan": { "type": "string", "initial": "free", "persist": true }
-        }
-        """#,
-        body: #"{ "type": "Text", "props": { "text": { "string": "home.title" } } }"#
-    )
+    @Test func aKeyTheConfigurationChoosesNamesTheKeptStateAndItsStep() {
+        let module = AppHostModule(
+            id: "shop",
+            configuration: RendererConfiguration(keptStateKey: "preferences.app", clock: ManualClock())
+        )
+        var registry = Registry()
+        module.register(into: &registry)
+        #expect(module.app.configuration.keptStateKey == "preferences.app")
+        #expect(registry.entries(of: DataWipe.Step.self).map(\.id) == ["renderer:preferences.app"])
+    }
 
     /// A module keeping state in `kept`, with the key it keeps it under.
     func module(keeping kept: InMemoryKeyValueStore, log: Log = .disabled) -> (AppHostModule, String) {
@@ -56,7 +58,10 @@ struct AppHostModuleTests {
         let kept = InMemoryKeyValueStore()
         let sink = InMemoryLogSink()
         let (module, key) = module(keeping: kept, log: TestRun.log(sink))
-        let app = try await TestLoader.load(Self.keptProject.contents, adapters: try TestRegistrations.adapters())
+        let app = try await TestLoader.load(
+            HostedAppTests.keptProject.contents,
+            adapters: try TestRegistrations.adapters()
+        )
         await module.app.load { () async throws(LanguageError) -> ValidatedApp in app }
         let runtime = module.app.runtime(for: app)
         runtime.appState.set(.integer(4), at: "count")
@@ -69,7 +74,7 @@ struct AppHostModuleTests {
         #expect(runtime.appState.value(of: "plan") == .string("free"))
 
         runtime.appState.set(.integer(2), at: "count")
-        let nextRun = AppRuntime(app: app, configuration: module.app.configuration)
+        let nextRun = module.app.runtime(for: app)
         #expect(nextRun.appState.value(of: "count") == .integer(2))
         #expect(nextRun.appState.value(of: "plan") == .string("free"))
         let infos = sink.entries.filter { $0.level == .info }.map { "\($0.category): \($0.message)" }
@@ -115,23 +120,4 @@ struct AppHostModuleTests {
         run.runtime.appState.set(.integer(4), at: "count")
         #expect(kept.load(key) != nil)
     }
-
-    @Test func tryingAgainOnlyLoadsAfterAFailure() async throws {
-        let hosted = HostedApp(configuration: RendererConfiguration(clock: ManualClock()))
-        let attempts = Attempts()
-        #expect(hosted.retry() == nil)
-        await hosted.load { () async throws(LanguageError) -> ValidatedApp in
-            await attempts.add()
-            throw LanguageError.invalid([])
-        }
-        let task = try #require(hosted.retry())
-        await task.value
-        #expect(await attempts.count == 2)
-    }
-}
-
-/// Counts load attempts.
-actor Attempts {
-    private(set) var count = 0
-    func add() { count += 1 }
 }

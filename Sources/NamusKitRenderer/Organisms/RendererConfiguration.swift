@@ -29,10 +29,12 @@ public struct RendererConfiguration: Sendable {
     public var data: any DataSourceLoader
     /// What opens a link that leads inside the app, such as a ``RouteLinkOpener``; nil to refuse such links.
     public var inAppLinks: (any InAppLinkOpener)?
-    /// Where app state declared `persist` is kept between runs; nil to keep nothing.
+    /// Where app state declared `persist` is kept between runs; nil to keep nothing. The ``HostedApp`` running the
+    /// app erases it through its data wipe step (``HostedApp/register(into:)``).
     public var keptState: (any KeyValueStore)?
-    /// The key the kept state is kept under in ``keptState``; nil to key it by the app's identifier. An
-    /// ``AppHostModule`` sets one from its own identifier and folder, so a data wipe knows it before the app loads.
+    /// The key the kept state is kept under in ``keptState``; nil to let the ``HostedApp`` choose one: from the
+    /// module's identifier and folder for an ``AppHostModule``, so a data wipe knows it before the app loads, or else
+    /// from the app's identifier.
     public var keptStateKey: String?
     /// The bounds the renderer holds the running app to.
     public var limits: RendererLimits
@@ -52,7 +54,7 @@ public struct RendererConfiguration: Sendable {
     ///   - data: Where screens' data comes from; by default no source has any, and each shows its failed slot.
     ///   - inAppLinks: What opens links that lead inside the app; none by default.
     ///   - keptState: Where app state declared `persist` is kept; nowhere by default.
-    ///   - keptStateKey: The key it's kept under; by the app's identifier by default.
+    ///   - keptStateKey: The key it's kept under; one the ``HostedApp`` chooses by default.
     ///   - limits: The run-time bounds.
     ///   - clock: The app's clock. Tests pass one they move by hand.
     ///   - startDate: The moment the clock starts at, which `env.now` counts from.

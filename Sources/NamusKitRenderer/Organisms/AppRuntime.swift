@@ -61,8 +61,9 @@ final class AppRuntime {
     @ObservationIgnored private var tasks: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var nextTask = 0
 
-    /// A runtime of `app`, configured by `configuration`.
-    init(app: ValidatedApp, configuration: RendererConfiguration) {
+    /// A runtime of `app`, configured by `configuration`, keeping the app state declared `persist` in `keptState`, as
+    /// the ``HostedApp`` that owns it chose; nil keeps nothing.
+    init(app: ValidatedApp, configuration: RendererConfiguration, keptState: PersistedState?) {
         var log = configuration.log
         log.category = "renderer"
         self.app = app
@@ -78,12 +79,7 @@ final class AppRuntime {
             initialValues: initial,
             types: types,
             stringLength: app.limits.stateStringLength,
-            persistence: configuration.keptState.map { store in
-                PersistedState(
-                    key: configuration.keptStateKey ?? PersistedState.key(forApp: app.manifest.id),
-                    store: store
-                )
-            },
+            persistence: keptState,
             log: configuration.log
         )
         var settings: [String: Value] = [:]

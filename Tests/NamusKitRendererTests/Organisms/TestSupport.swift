@@ -370,9 +370,11 @@ enum TestLoader {
 
 // MARK: Running
 
-/// A running app for a test: the runtime, its log, its recorder and the links it opened.
+/// A running app for a test: the hosted app and its runtime, its log, its recorder and the links it opened.
 @MainActor
 struct TestRun {
+    /// The hosted app the run was made through, as a host makes it, with its data wipe step.
+    let hosted: HostedApp
     let runtime: AppRuntime
     let sink: InMemoryLogSink
     let recorder: CapabilityRecorder
@@ -443,13 +445,14 @@ struct TestRun {
             startDate: startDate,
             log: log(sink)
         )
-        let runtime = AppRuntime(app: app, configuration: configuration)
+        let hosted = HostedApp(app: app, configuration: configuration)
+        let runtime = hosted.runtime(for: app)
         runtime.openOutside = { url in
             links.outside.append(url)
             return true
         }
         runtime.start()
-        return TestRun(runtime: runtime, sink: sink, recorder: recorder, links: links)
+        return TestRun(hosted: hosted, runtime: runtime, sink: sink, recorder: recorder, links: links)
     }
 
     /// The session of the screen on top, made and settled.
