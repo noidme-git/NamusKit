@@ -57,26 +57,33 @@ extension LogCoverageTests {
     // MARK: - Driving the molecules, as ``drive(_:into:)`` asks
 
     static func driveQuantityStepper(_ log: Log) -> [Written] {
-        func stepper(_ value: Int) -> some View {
-            QuantityStepper(value: .constant(value), in: 1...10) {}.log(log)
+        func stepper(_ value: Int, isUpdating: Bool = false) -> some View {
+            QuantityStepper(value: .constant(value), in: 1...10, isUpdating: isUpdating) {}.log(log)
         }
+        // The app changing the quantity, then updating it.
         let stage = Stage(stepper(2))
         stage.show(stepper(3))
-        let events = QuantityStepperEvents(log: log)
-        func perform(_ action: QuantityStepperAction, at value: Int, source: InputSource) {
-            QuantityStepperRules(range: 1...10, onRemove: {})
-                .perform(action, source: source, value: MoleculeValue(value).binding, events: events)
-        }
-        perform(.increment, at: 3, source: .button)
-        perform(.increment, at: 10, source: .accessibility)
-        perform(.decrement, at: 5, source: .button)
-        perform(.decrement, at: 1, source: .accessibility)
+        stage.show(stepper(3, isUpdating: true))
+        stage.show(stepper(3))
+        // VoiceOver's swipes and its Remove action, run on the drawn number as VoiceOver runs them. The minus, plus
+        // and trash can are system buttons, which nothing off screen can tap; they call the same rules, with
+        // `source: .button`, which QuantityStepperTests checks.
+        try? DrawnAccessibility(stepper(3)).adjust(.increment)
+        try? DrawnAccessibility(stepper(10)).adjust(.increment)
+        try? DrawnAccessibility(stepper(5)).adjust(.decrement)
+        try? DrawnAccessibility(stepper(1)).adjust(.decrement)
+        try? DrawnAccessibility(stepper(1)).performAction(named: "Remove")
+        try? DrawnAccessibility(stepper(4, isUpdating: true)).adjust(.increment)
         return [
-            Written(.debug, "changed value=3"),
-            Written(.info, "incremented source=button"),
+            Written(.debug, "value n=3"),
+            Written(.debug, "updating isOn=true"),
+            Written(.debug, "updating isOn=false"),
+            Written(.info, "incremented source=accessibility"),
             Written(.warning, "atMaximum"),
-            Written(.info, "decremented source=button"),
-            Written(.info, "removeTapped source=accessibility")
+            Written(.info, "decremented source=accessibility"),
+            Written(.warning, "atMinimum"),
+            Written(.info, "removeTapped source=accessibility"),
+            Written(.warning, "refused reason=updating")
         ]
     }
 
@@ -87,16 +94,18 @@ extension LogCoverageTests {
         // Drawing it, and the app changing its range, writes nothing: only a person moving a thumb.
         let stage = Stage(slider(1_000...5_000))
         stage.show(slider(2_000...5_000))
-        let events = RangeSliderEvents(log: log)
-        let range = MoleculeValue(1_000.0...5_000.0)
-        RangeSliderSelection.range(range.binding)
-            .step(.lower, by: 1, source: .accessibility, in: SliderScale(bounds: 0...10_000, step: 100), events: events)
-        RangeSliderSelection.single(MoleculeValue(25.0).binding)
-            .step(.value, by: -1, source: .keyboard, in: SliderScale(bounds: 1...100, step: 1), events: events)
+        // VoiceOver's swipes, run on the drawn thumbs as VoiceOver runs them. A drag and the arrow keys need a screen;
+        // RangeSliderTests checks the pure steps they take, the drag's in both directions.
+        try? DrawnAccessibility(slider(1_000...5_000)).adjust(.increment) {
+            AccessibilityWords($0).label?.hasSuffix("minimum") == true
+        }
+        try? DrawnAccessibility(
+            RangeSlider(appText, value: .constant(25.0), in: 1...100, format: .number).log(log)
+        ).adjust(.decrement)
         return [
             Written(.info, "adjusted thumb=lower source=accessibility"),
             Written(.debug, "settled lowerBand=1 upperBand=3"),
-            Written(.info, "adjusted thumb=value source=keyboard"),
+            Written(.info, "adjusted thumb=value source=accessibility"),
             Written(.debug, "settled band=1")
         ]
     }
@@ -108,20 +117,24 @@ extension LogCoverageTests {
         }
         let stage = Stage(group(["Jazz"]))
         stage.show(group(["Jazz", "Travel"]))
+        // Each chip is a system toggle, which nothing off screen can toggle: its binding sets the selection through
+        // ChipGroupSelection, run here as the binding runs it.
         let chosen = MoleculeValue<Set<String>>(["Jazz", "Travel"])
         let selection = ChipGroupSelection.multiple(chosen.binding, limit: 2)
         let events = ChipGroupEvents(log: log)
         selection.set("Hiking", isOn: true, options: options, events: events, index: 0)
         selection.set("Jazz", isOn: false, options: options, events: events, index: 1)
         return [
-            Written(.debug, "selection count=2"),
+            Written(.debug, "selectionCount count=2"),
             Written(.warning, "limitReached limit=2"),
-            Written(.info, "toggled index=1 isOn=false")
+            Written(.info, "chipToggled index=1 isOn=false")
         ]
     }
 
     static func driveFilterToken(_ log: Log) -> [Written] {
         _ = Stage(FilterToken(appText, id: appText) {}.log(log))
+        // Its remove button is a system button, which nothing off screen can tap: it removes through
+        // FilterTokenLook, run here as the button runs it.
         let events = FilterTokenEvents(log: log)
         FilterTokenLook.remove(id: appText, events: events) {}
         FilterTokenLook.remove(id: nil, events: events) {}
@@ -138,20 +151,27 @@ extension LogCoverageTests {
         }
         let stage = Stage(menu("relevance"))
         stage.show(menu("newest"))
-        let events = SortMenuEvents(log: log)
-        // The menu writes its opening as the platform builds it, which a drawing off screen never does.
-        events.opened()
-        SortMenuLook.choose("relevance", in: options, selection: MoleculeValue("newest").binding, events: events)
+        // Its `opened` entry is written as the platform builds the open menu, which a drawing off screen never does:
+        // no test here can open it, so `opened` goes untested off screen. Its picker is a system control, which
+        // nothing off screen can choose in: its binding chooses through SortMenuLook, run here as the binding runs it.
+        SortMenuLook.choose(
+            "relevance",
+            in: options,
+            selection: MoleculeValue("newest").binding,
+            events: SortMenuEvents(log: log)
+        )
         return [
-            Written(.debug, "changed index=1"),
-            Written(.info, "opened"),
+            Written(.debug, "selection index=1"),
             Written(.info, "chosen index=0")
         ]
     }
 
     static func driveLoadedImage(_ log: Log) -> [Written] {
-        // Its loads run in a task, which a drawing off screen doesn't start: LoadedImageTests drives them.
-        _ = Stage(LoadedImage(ImageReference(id: appText, accessibilityLabel: Text(verbatim: appText))).log(log))
+        // Its loads run in a task, which a drawing off screen may or may not start, and start again as its frame
+        // settles: drawn hidden, it loads nothing and writes nothing either way. LoadedImageTests drives the loads.
+        // Its retry is a system button, which nothing off screen can tap: it retries through LoadedImageLook, run here
+        // as the button runs it.
+        _ = Stage(LoadedImage(nil).log(log))
         LoadedImageLook.retry(attempt: MoleculeValue(0).binding, events: LoadedImageEvents(log: log))
         return [Written(.info, "retryTapped")]
     }
@@ -166,6 +186,8 @@ extension LogCoverageTests {
         let stage = Stage(bar(isLoading: false))
         stage.show(bar(isLoading: true))
         stage.show(bar(isLoading: false))
+        // Its actions are system buttons, which nothing off screen can tap: they tap through ActionBarLook, run here as
+        // the buttons run it.
         let events = ActionBarEvents(log: log)
         ActionBarLook.tap(BarAction(appText) {}, kind: .primary, events: events)
         ActionBarLook.tap(BarAction(appText) {}, kind: .secondary, events: events)
