@@ -1,0 +1,192 @@
+import NamusKitCore
+import SwiftUI
+import Testing
+@testable import NamusKitUI
+
+@MainActor
+struct RangeSliderTests {
+    static let price = FloatingPointFormatStyle<Double>.Currency(code: "INR")
+
+    @Test("Values snap to the step within the bounds, and a value that isn't a number counts as the lowest")
+    func snapping() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        #expect(scale.snapped(1_049) == 1_000)
+        #expect(scale.snapped(1_051) == 1_100)
+        #expect(scale.snapped(-5) == 0)
+        #expect(scale.snapped(12_000) == 10_000)
+        #expect(scale.snapped(.nan) == 0)
+        #expect(scale.share(of: 2_500) == 0.25)
+        #expect(scale.value(atShare: 0.5) == 5_000)
+        #expect(scale.value(atShare: 2) == 10_000)
+        #expect(scale.value(1_000, movedBy: 3) == 1_300)
+        #expect(SliderScale(bounds: 0...100, step: 0).value(10, movedBy: 1) == 11, "without a step, a hundredth")
+        #expect(SliderScale(bounds: 0...100, step: -1).step == 0)
+    }
+
+    @Test("The log's bands are the quarter of the range a value is in, never the value", arguments: [
+        (0.0, 1), (2_499.0, 1), (2_500.0, 2), (7_600.0, 4), (10_000.0, 4)
+    ])
+    func bands(value: Double, band: Int) {
+        #expect(SliderScale(bounds: 0...10_000, step: 100).band(of: value) == band)
+    }
+
+    @Test("A range's thumbs never pass each other, and a single value moves on its own")
+    func thumbsStayApart() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = MoleculeValue(1_000.0...5_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.set(.lower, to: 7_000, in: scale)
+        #expect(range.value == 5_000...5_000)
+        selection.set(.upper, to: 2_000, in: scale)
+        #expect(range.value == 5_000...5_000)
+        selection.set(.upper, to: 9_050, in: scale)
+        #expect(range.value == 5_000...9_100)
+        let single = MoleculeValue(25.0)
+        RangeSliderSelection.single(single.binding).set(.value, to: 140, in: SliderScale(bounds: 1...100, step: 1))
+        #expect(single.value == 100)
+        #expect(RangeSliderSelection.range(range.binding).thumbs == [.lower, .upper])
+        #expect(RangeSliderSelection.single(single.binding).thumbs == [.value])
+    }
+
+    @Test("VoiceOver reads each thumb by the title and which end it is, with its value in the app's format")
+    func words() {
+        let lower = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .lower, title: Text(verbatim: "Price"), value: 1_000, format: Self.price
+        ))
+        let formatted = Self.price.locale(Locale(identifier: "en_IN")).format(1_000)
+        #expect(lower.label == "Price, minimum")
+        #expect(lower.value == formatted)
+        #expect(lower.inputLabels == ["Price, minimum"])
+        let upper = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .upper, title: Text(verbatim: "Price"), value: 5_000, format: Self.price
+        ))
+        #expect(upper.label == "Price, maximum")
+        #expect(upper.inputLabels == ["Price, maximum"])
+        let single = AccessibilityWords(RangeSliderLook.thumbAccessibility(
+            .value, title: Text(verbatim: "Distance"), value: 25, format: .number
+        ))
+        #expect(single.label == "Distance")
+        #expect(single.value == "25")
+    }
+
+    @Test("Each thumb is adjustable by a step up or down, and takes taps over the minimum area")
+    func adjustable() throws {
+        let thumb = RangeSliderLook.thumbAccessibility(.lower, title: Text(verbatim: "Age"), value: 25, format: .number)
+        let adjustment = try #require(thumb.adjustment)
+        #expect(adjustment.increment.value(as: Int.self) == 1)
+        #expect(adjustment.decrement.value(as: Int.self) == -1)
+        #expect(thumb.minimumHitSide == HitArea.minimumSize)
+        #expect(thumb.element == .ignoringParts)
+    }
+
+    @Test("A swipe or an arrow key moves a thumb one step and writes what moved and where it settled")
+    func stepping() {
+        let log = MoleculeLog()
+        let range = MoleculeValue(1_000.0...5_000.0)
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let events = RangeSliderEvents(log: log.log)
+        let selection = RangeSliderSelection.range(range.binding)
+        selection.step(.upper, by: 1, source: .accessibility, in: scale, events: events)
+        #expect(range.value == 1_000...5_100)
+        selection.step(.lower, by: -20, source: .keyboard, in: scale, events: events)
+        #expect(range.value == 0...5_100)
+        #expect(log.written == [
+            LogCoverageTests.Written(.info, "adjusted thumb=upper source=accessibility"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3"),
+            LogCoverageTests.Written(.info, "adjusted thumb=lower source=keyboard"),
+            LogCoverageTests.Written(.debug, "settled lowerBand=1 upperBand=3")
+        ])
+    }
+
+    @Test("The arrow keys move toward the end they point at: the right arrow forward left to right, back right to left")
+    func keys() {
+        #expect(RangeSliderKeys.steps(for: .rightArrow, layoutDirection: .leftToRight) == 1)
+        #expect(RangeSliderKeys.steps(for: .leftArrow, layoutDirection: .leftToRight) == -1)
+        #expect(RangeSliderKeys.steps(for: .rightArrow, layoutDirection: .rightToLeft) == -1)
+        #expect(RangeSliderKeys.steps(for: .leftArrow, layoutDirection: .rightToLeft) == 1)
+        #expect(RangeSliderKeys.steps(for: .upArrow, layoutDirection: .rightToLeft) == 1)
+        #expect(RangeSliderKeys.steps(for: .downArrow, layoutDirection: .leftToRight) == -1)
+    }
+
+    @Test("As drawn, each thumb is its own adjustable element, and the values above the track are hidden")
+    func drawn() {
+        let slider = RangeSlider(
+            Text(verbatim: "Price"),
+            value: .constant(1_000.0...5_000.0),
+            in: 0...10_000,
+            step: 100,
+            format: Self.price
+        )
+        .frame(width: 240)
+        let applied = AppliedAccessibilityReading.values(in: slider)
+        let words = applied.map(AccessibilityWords.init)
+        #expect(words.contains { $0.label == "Price, minimum" })
+        #expect(words.contains { $0.label == "Price, maximum" })
+        #expect(applied.contains(.hidden))
+    }
+
+    @Test(
+        "A thumb with the keyboard's focus draws the theme's ring; without it, none",
+        arguments: Theme.Family.allCases
+    )
+    func focusRing(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        let ring = FocusRingLook.color(in: palette, borders: family.theme.borders)
+        func pixels(isFocused: Bool) throws -> Pixels {
+            try MoleculeDirection.draw(
+                RangeSliderThumbFace(isDragging: false, isFocused: isFocused),
+                in: family,
+                direction: .leftToRight
+            )
+        }
+        let focused = try pixels(isFocused: true)
+        let unfocused = try pixels(isFocused: false)
+        let ringed = focused.count(of: ring, inColumns: 0..<focused.width)
+        #expect(ringed > unfocused.count(of: ring, inColumns: 0..<unfocused.width))
+    }
+
+    @Test(
+        "The filled track starts at the leading end: the left left to right, the right right to left, in every theme",
+        arguments: Theme.Family.allCases, MoleculeDirection.directions
+    )
+    func rightToLeft(family: Theme.Family, direction: LayoutDirection) throws {
+        let fill = TrackLook.fill(tone: .accent, isEnabled: true, in: family.theme.palette(for: .light))
+        let slider = RangeSlider(
+            String("Price"),
+            value: .constant(0...2_000),
+            in: 0...10_000,
+            step: 100,
+            format: .number
+        )
+            .frame(width: 240)
+        try MoleculeDirection.expect(fill, isLeading: true, in: slider, family: family, direction: direction)
+    }
+
+    @Test(
+        "A title in each script shows whole above the track on a narrow phone, at the default size and the largest",
+        arguments: ScriptSample.all, ScriptRenderingTests.textSizes
+    )
+    func scripts(sample: ScriptSample, textSize: DynamicTypeSize) throws {
+        try MoleculeScripts.checkNarrowTitle(sample.title, textSize: textSize) { title in
+            RangeSlider(title, value: .constant(1_000...5_000), in: 0...10_000, step: 100, format: .number)
+        }
+        try MoleculeScripts.expectNativeDigits(
+            RangeSlider(String(sample.label), value: .constant(17...77), in: 0...100, format: .number)
+                .frame(width: MoleculeScripts.narrowWidth),
+            sample: sample,
+            textSize: textSize
+        )
+    }
+
+    @Test("Its tone, its values and its spacing come from its tokens, over the theme's")
+    func tokens() {
+        let theme = ResolvedTheme(theme: .solid, settings: .standard)
+        let standard = RangeSliderMetrics(RangeSliderTokens(), in: theme)
+        #expect(standard.tone == .accent)
+        #expect(standard.showsValues)
+        #expect(standard.spacing == theme.spacing.small)
+        let custom = RangeSliderMetrics(RangeSliderTokens(tone: .success, showsValues: false), in: theme)
+        #expect(custom.tone == .success)
+        #expect(!custom.showsValues)
+    }
+}
