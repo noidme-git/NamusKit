@@ -24,7 +24,7 @@ import SwiftUI
 ///
 /// - Made of: `Text`'s timer, in the emphasis text role and the phase's palette colour, and an ``Icon`` before it once
 ///   little is left, with Differentiate Without Color.
-/// - Used by: an app's sale, auction and offer timers.
+/// - Used by: ``Countdown``, through the face they share, and an app's sale, auction and offer timers.
 public struct CountdownText: View {
     private let end: Date
     private let endedText: Text
@@ -241,8 +241,8 @@ struct CountdownFace: View {
     }
 }
 
-/// What a countdown writes to the log, under "ui.countdown": its phase as it appears and each change of phase, never
-/// its ticks or its end.
+/// What a countdown writes to the log, under "ui.countdown": its phase as it appears and each change of phase, and the
+/// announcements a ``Countdown`` makes of them; never its ticks or its end.
 struct CountdownEvents {
     private let log: Log
 
@@ -262,6 +262,11 @@ struct CountdownEvents {
     /// The countdown moved to `phase`.
     func changed(to phase: CountdownPhase) {
         log.debug("phaseChanged phase=\(name: phase)")
+    }
+
+    /// A ``Countdown`` around the time posted the announcement that it moved to `phase`.
+    func announced(_ phase: CountdownPhase) {
+        log.debug("announced phase=\(name: phase)")
     }
 }
 

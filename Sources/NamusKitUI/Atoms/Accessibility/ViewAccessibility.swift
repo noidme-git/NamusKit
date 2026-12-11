@@ -142,6 +142,22 @@ struct ViewAccessibility: Equatable, Sendable {
         }
     }
 
+    /// What moves an adjustable view's value a step, as VoiceOver's swipe up and down do on a rating or a page
+    /// indicator: a value of the view's own action type for each way, which `viewAccessibility(_:perform:)` hands
+    /// back to the view.
+    struct Adjustment: Equatable, Sendable {
+        /// The action a swipe up runs: one more star, the next page.
+        let increment: ActionValue
+        /// The action a swipe down runs: one star fewer, the page before.
+        let decrement: ActionValue
+
+        /// Runs `increment` for a swipe up and `decrement` for a swipe down.
+        init(increment: some Hashable & Sendable, decrement: some Hashable & Sendable) {
+            self.increment = ActionValue(increment)
+            self.decrement = ActionValue(decrement)
+        }
+    }
+
     /// Where the label VoiceOver reads comes from.
     enum Label: Equatable, Sendable {
         /// The view's own words, as SwiftUI reads them: a text's characters, a button's title, an element's parts.
@@ -196,6 +212,10 @@ struct ViewAccessibility: Equatable, Sendable {
     var activation: ActionValue?
     /// The actions offered under a name in place of the view's gestures, in the order they're listed.
     var actions: [NamedAction] = []
+    /// What moves the view's value a step, for a view that's adjustable, as a slider is: VoiceOver says so, and a
+    /// swipe up or down runs the ``Adjustment``'s action; nil for a view that isn't. Only a view applied with
+    /// `viewAccessibility(_:perform:)` can be.
+    var adjustment: Adjustment?
     /// The names Voice Control answers to, the first the one it shows over the view; empty to answer to the label
     /// alone. A control that shows only a symbol lists its label first, then any other name people might say for it.
     var inputLabels: [Words] = []
@@ -236,20 +256,6 @@ struct ViewAccessibility: Equatable, Sendable {
     /// Whether people act on the view: it takes taps over a minimum area.
     var isControl: Bool {
         minimumHitSide != nil
-    }
-}
-
-/// The ``ViewAccessibility`` values applied in a part of the view tree: each value a view there gave
-/// `viewAccessibility(_:)`, inner views first.
-///
-/// Nothing in an app reads it, and SwiftUI gathers a preference only for a view above that reads it, so it costs an
-/// app nothing. The tests draw a component as an app does and read this off it, so a component that stopped applying
-/// its label, traits or tap area fails there.
-struct AppliedAccessibility: PreferenceKey {
-    static let defaultValue: [ViewAccessibility] = []
-
-    static func reduce(value: inout [ViewAccessibility], nextValue: () -> [ViewAccessibility]) {
-        value += nextValue()
     }
 }
 
@@ -296,10 +302,11 @@ extension View {
     }
 }
 
-/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``. Its label source, tap area and large
-/// content viewer are fixed for each kind of view, and whether its parts make one element or are left as drawn, so the
-/// branches below never change for a view while it's shown, and it keeps its identity: the kind of element, the
-/// activation and the named actions change only values.
+/// Applies a ``ViewAccessibility``, and reports it as ``AppliedAccessibility``, with what runs its actions as
+/// ``AppliedAccessibilityActions``. Its label source, tap area and large content viewer are fixed for each kind of
+/// view, and whether its parts make one element or are left as drawn, so the branches below never change for a view
+/// while it's shown, and it keeps its identity: the kind of element, the activation and the named actions change only
+/// values.
 private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier {
     let accessibility: ViewAccessibility
     let configurationLabel: ConfigurationLabel
@@ -315,7 +322,7 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
         let value = accessibility.value?.text(in: locale)
         let hint = accessibility.hint?.text(in: locale)
         let inputLabels = accessibility.inputLabels.map { $0.text(in: locale) }
-        return activated(largeContent(hitArea(labelled(element(content)))))
+        return adjustable(activated(largeContent(hitArea(labelled(element(content))))))
             .accessibilityLabel(label ?? Text(verbatim: ""), isEnabled: label != nil)
             .accessibilityValue(value ?? Text(verbatim: ""), isEnabled: value != nil)
             .accessibilityHint(hint ?? Text(verbatim: ""), isEnabled: hint != nil)
@@ -333,6 +340,9 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
                 }
             }
             .transformPreference(AppliedAccessibility.self) { $0.append(accessibility) }
+            .transformPreference(AppliedAccessibilityActions.self) {
+                $0.append(AppliedAccessibilityActions.Performer(accessibility: accessibility, perform: perform))
+            }
     }
 
     @ViewBuilder
@@ -355,6 +365,25 @@ private struct ViewAccessibilityModifier<ConfigurationLabel: View>: ViewModifier
             return content.accessibilityAction { perform(activation) }
         }
         return content.accessibilityHidden(false, isEnabled: false)
+    }
+
+    /// Makes the view adjustable where its accessibility says it is: a swipe up or down in VoiceOver runs ``perform``
+    /// with the adjustment's action that way. Whether a view is adjustable is fixed for each kind of view, so the
+    /// branch never changes while it's shown.
+    @ViewBuilder
+    private func adjustable(_ content: some View) -> some View {
+        if let adjustment = accessibility.adjustment {
+            let perform = perform
+            content.accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: perform(adjustment.increment)
+                case .decrement: perform(adjustment.decrement)
+                @unknown default: break
+                }
+            }
+        } else {
+            content
+        }
     }
 
     @ViewBuilder

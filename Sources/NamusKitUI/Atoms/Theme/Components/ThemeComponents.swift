@@ -27,7 +27,9 @@ extension Theme {
     /// tokens, and give their colours as a ``Tone``, never as a colour, so ``verify(overrides:)`` checks that they
     /// read: a theme's own alone, a part of the app's when it passes them as the overrides.
     ///
-    /// The tokens of more components follow the same pattern as they're added.
+    /// The tokens of more components follow the same pattern as they're added, at the end. Tokens are design decisions
+    /// below every level of component, so this registry holds a molecule's or an organism's as well as an atom's, and
+    /// names the component each styles, without using it.
     public struct Components: Sendable, Hashable {
         /// How chips look: ``Chip`` and ``ChipToggleStyle``.
         public var chip: ChipTokens
@@ -35,6 +37,44 @@ extension Theme {
         public var iconButton: IconButtonTokens
         /// How message bubbles are shaped: ``BubbleShape``.
         public var bubble: BubbleTokens
+        /// How rating pickers look: ``RatingPicker``.
+        public var ratingPicker: RatingPickerTokens
+        /// How page indicators look: ``PageIndicator``.
+        public var pageIndicator: PageIndicatorTokens
+        /// How tag lists mark highlighted tags: ``TagList``.
+        public var tagList: TagListTokens
+        /// How countdowns look: ``Countdown``.
+        public var countdown: CountdownTokens
+        /// How step bars look: ``StepProgress``.
+        public var stepProgress: StepProgressTokens
+        /// How status timelines look: ``StatusTimeline``.
+        public var statusTimeline: StatusTimelineTokens
+        /// How section headers look: ``SectionHeader``.
+        public var sectionHeader: SectionHeaderTokens
+        /// How expandable text looks: ``ExpandableText``.
+        public var expandableText: ExpandableTextTokens
+        /// How fact rows look: ``FactRow``.
+        public var factRow: FactRowTokens
+        /// How price labels look: ``PriceLabel``.
+        public var priceLabel: PriceLabelTokens
+        /// How rating indicators look: ``RatingIndicator``.
+        public var ratingIndicator: RatingIndicatorTokens
+        /// How quantity steppers look: ``QuantityStepper``.
+        public var quantityStepper: QuantityStepperTokens
+        /// How range sliders look: ``RangeSlider``.
+        public var rangeSlider: RangeSliderTokens
+        /// How chip groups lay out their chips: ``ChipGroup``.
+        public var chipGroup: ChipGroupTokens
+        /// How filter tokens look: ``FilterToken``.
+        public var filterToken: FilterTokenTokens
+        /// How sort menus look: ``SortMenu``.
+        public var sortMenu: SortMenuTokens
+        /// How loaded images look: ``LoadedImage``.
+        public var loadedImage: LoadedImageTokens
+        /// How empty states look when something failed: ``EmptyState``.
+        public var emptyState: EmptyStateTokens
+        /// How action bars look: ``ActionBar``.
+        public var actionBar: ActionBarTokens
         /// How histogram rows look: ``HistogramRow``.
         public var histogramRow: HistogramRowTokens
         /// How swipe action bars look: ``SwipeActionBar``.
@@ -64,6 +104,25 @@ extension Theme {
         ///   - chip: How chips look.
         ///   - iconButton: How icon buttons look.
         ///   - bubble: How message bubbles are shaped.
+        ///   - ratingPicker: How rating pickers look.
+        ///   - pageIndicator: How page indicators look.
+        ///   - tagList: How tag lists mark highlighted tags.
+        ///   - countdown: How countdowns look.
+        ///   - stepProgress: How step bars look.
+        ///   - statusTimeline: How status timelines look.
+        ///   - sectionHeader: How section headers look.
+        ///   - expandableText: How expandable text looks.
+        ///   - factRow: How fact rows look.
+        ///   - priceLabel: How price labels look.
+        ///   - ratingIndicator: How rating indicators look.
+        ///   - quantityStepper: How quantity steppers look.
+        ///   - rangeSlider: How range sliders look.
+        ///   - chipGroup: How chip groups lay out their chips.
+        ///   - filterToken: How filter tokens look.
+        ///   - sortMenu: How sort menus look.
+        ///   - loadedImage: How loaded images look.
+        ///   - emptyState: How empty states look when something failed.
+        ///   - actionBar: How action bars look.
         ///   - histogramRow: How histogram rows look.
         ///   - swipeActionBar: How swipe action bars look.
         ///   - searchField: How search fields look.
@@ -79,6 +138,25 @@ extension Theme {
             chip: ChipTokens = ChipTokens(),
             iconButton: IconButtonTokens = IconButtonTokens(),
             bubble: BubbleTokens = BubbleTokens(),
+            ratingPicker: RatingPickerTokens = RatingPickerTokens(),
+            pageIndicator: PageIndicatorTokens = PageIndicatorTokens(),
+            tagList: TagListTokens = TagListTokens(),
+            countdown: CountdownTokens = CountdownTokens(),
+            stepProgress: StepProgressTokens = StepProgressTokens(),
+            statusTimeline: StatusTimelineTokens = StatusTimelineTokens(),
+            sectionHeader: SectionHeaderTokens = SectionHeaderTokens(),
+            expandableText: ExpandableTextTokens = ExpandableTextTokens(),
+            factRow: FactRowTokens = FactRowTokens(),
+            priceLabel: PriceLabelTokens = PriceLabelTokens(),
+            ratingIndicator: RatingIndicatorTokens = RatingIndicatorTokens(),
+            quantityStepper: QuantityStepperTokens = QuantityStepperTokens(),
+            rangeSlider: RangeSliderTokens = RangeSliderTokens(),
+            chipGroup: ChipGroupTokens = ChipGroupTokens(),
+            filterToken: FilterTokenTokens = FilterTokenTokens(),
+            sortMenu: SortMenuTokens = SortMenuTokens(),
+            loadedImage: LoadedImageTokens = LoadedImageTokens(),
+            emptyState: EmptyStateTokens = EmptyStateTokens(),
+            actionBar: ActionBarTokens = ActionBarTokens(),
             histogramRow: HistogramRowTokens = HistogramRowTokens(),
             swipeActionBar: SwipeActionBarTokens = SwipeActionBarTokens(),
             searchField: SearchFieldTokens = SearchFieldTokens(),
@@ -94,6 +172,25 @@ extension Theme {
             self.chip = chip
             self.iconButton = iconButton
             self.bubble = bubble
+            self.ratingPicker = ratingPicker
+            self.pageIndicator = pageIndicator
+            self.tagList = tagList
+            self.countdown = countdown
+            self.stepProgress = stepProgress
+            self.statusTimeline = statusTimeline
+            self.sectionHeader = sectionHeader
+            self.expandableText = expandableText
+            self.factRow = factRow
+            self.priceLabel = priceLabel
+            self.ratingIndicator = ratingIndicator
+            self.quantityStepper = quantityStepper
+            self.rangeSlider = rangeSlider
+            self.chipGroup = chipGroup
+            self.filterToken = filterToken
+            self.sortMenu = sortMenu
+            self.loadedImage = loadedImage
+            self.emptyState = emptyState
+            self.actionBar = actionBar
             self.histogramRow = histogramRow
             self.swipeActionBar = swipeActionBar
             self.searchField = searchField
@@ -113,6 +210,25 @@ extension Theme {
                 chip: chip.overridden(by: overrides.chip),
                 iconButton: iconButton.overridden(by: overrides.iconButton),
                 bubble: bubble.overridden(by: overrides.bubble),
+                ratingPicker: ratingPicker.overridden(by: overrides.ratingPicker),
+                pageIndicator: pageIndicator.overridden(by: overrides.pageIndicator),
+                tagList: tagList.overridden(by: overrides.tagList),
+                countdown: countdown.overridden(by: overrides.countdown),
+                stepProgress: stepProgress.overridden(by: overrides.stepProgress),
+                statusTimeline: statusTimeline.overridden(by: overrides.statusTimeline),
+                sectionHeader: sectionHeader.overridden(by: overrides.sectionHeader),
+                expandableText: expandableText.overridden(by: overrides.expandableText),
+                factRow: factRow.overridden(by: overrides.factRow),
+                priceLabel: priceLabel.overridden(by: overrides.priceLabel),
+                ratingIndicator: ratingIndicator.overridden(by: overrides.ratingIndicator),
+                quantityStepper: quantityStepper.overridden(by: overrides.quantityStepper),
+                rangeSlider: rangeSlider.overridden(by: overrides.rangeSlider),
+                chipGroup: chipGroup.overridden(by: overrides.chipGroup),
+                filterToken: filterToken.overridden(by: overrides.filterToken),
+                sortMenu: sortMenu.overridden(by: overrides.sortMenu),
+                loadedImage: loadedImage.overridden(by: overrides.loadedImage),
+                emptyState: emptyState.overridden(by: overrides.emptyState),
+                actionBar: actionBar.overridden(by: overrides.actionBar),
                 histogramRow: histogramRow.overridden(by: overrides.histogramRow),
                 swipeActionBar: swipeActionBar.overridden(by: overrides.swipeActionBar),
                 searchField: searchField.overridden(by: overrides.searchField),
@@ -128,7 +244,7 @@ extension Theme {
         }
 
         /// The names of the components these overrides change, as the log writes them: "chip", "iconButton",
-        /// "bubble".
+        /// "bubble", "priceLabel" and so on.
         var overriddenNames: [String] {
             names(differingFrom: Components())
         }
@@ -139,6 +255,25 @@ extension Theme {
                 ("chip", chip != other.chip),
                 ("iconButton", iconButton != other.iconButton),
                 ("bubble", bubble != other.bubble),
+                ("ratingPicker", ratingPicker != other.ratingPicker),
+                ("pageIndicator", pageIndicator != other.pageIndicator),
+                ("tagList", tagList != other.tagList),
+                ("countdown", countdown != other.countdown),
+                ("stepProgress", stepProgress != other.stepProgress),
+                ("statusTimeline", statusTimeline != other.statusTimeline),
+                ("sectionHeader", sectionHeader != other.sectionHeader),
+                ("expandableText", expandableText != other.expandableText),
+                ("factRow", factRow != other.factRow),
+                ("priceLabel", priceLabel != other.priceLabel),
+                ("ratingIndicator", ratingIndicator != other.ratingIndicator),
+                ("quantityStepper", quantityStepper != other.quantityStepper),
+                ("rangeSlider", rangeSlider != other.rangeSlider),
+                ("chipGroup", chipGroup != other.chipGroup),
+                ("filterToken", filterToken != other.filterToken),
+                ("sortMenu", sortMenu != other.sortMenu),
+                ("loadedImage", loadedImage != other.loadedImage),
+                ("emptyState", emptyState != other.emptyState),
+                ("actionBar", actionBar != other.actionBar),
                 ("histogramRow", histogramRow != other.histogramRow),
                 ("swipeActionBar", swipeActionBar != other.swipeActionBar),
                 ("searchField", searchField != other.searchField),
