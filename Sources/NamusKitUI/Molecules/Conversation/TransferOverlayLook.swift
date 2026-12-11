@@ -109,7 +109,7 @@ struct TransferOverlayLook: Equatable {
         case .transferring(let progress):
             button = Button(systemImage: "xmark", name: Self.cancelName(isDownload), action: .cancel)
             ring = progress.map(Ring.filling) ?? .turning
-            value = progress.map(PercentReading.spokenValue) ?? .kit(RingProgressLook.inProgress)
+            value = progress.map(PercentReading.spokenValue) ?? InProgressAnnouncement.value
         case .failed:
             button = Button(systemImage: "arrow.clockwise", name: KitWords.tryAgain, action: .retry)
             ring = .absent

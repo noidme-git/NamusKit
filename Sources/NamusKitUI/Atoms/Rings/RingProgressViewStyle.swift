@@ -190,17 +190,8 @@ enum RingProgressLook {
     static func accessibility(fraction: Double?) -> ViewAccessibility {
         ViewAccessibility(
             element: .combined,
-            value: fraction.map(PercentReading.spokenValue) ?? .kit(inProgress),
+            value: fraction.map(PercentReading.spokenValue) ?? InProgressAnnouncement.value,
             traits: .updatesFrequently
-        )
-    }
-
-    /// VoiceOver's value for a task that can't say how far it's gone.
-    static var inProgress: LocalizedStringResource {
-        LocalizedStringResource(
-            "In progress",
-            bundle: #bundle,
-            comment: "VoiceOver's value for a progress ring whose task can't say how far it has gone yet."
         )
     }
 }
