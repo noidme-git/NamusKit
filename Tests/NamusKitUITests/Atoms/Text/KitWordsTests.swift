@@ -2,22 +2,23 @@ import Foundation
 import Testing
 @testable import NamusKitUI
 
-/// The words more than one component says, owned once, and the words the kit can speak itself.
+/// The words more than one view says, each owned once.
 struct KitWordsTests {
-    @Test("Each shared word is one entry, in English as the components show it")
-    func sharedWords() {
-        let english = Locale(identifier: "en_IN")
-        #expect(BuiltStrings.string(KitWords.send, in: english) == "Send")
-        #expect(BuiltStrings.string(KitWords.tryAgain, in: english) == "Try Again")
-        #expect(KitWords.send.key == "Send")
-        #expect(KitWords.tryAgain.key == "Try Again")
-        #expect(KitWords.newCount(3).key == "%lld new")
+    @Test(
+        "Each shared word is one catalogue entry, in English as the views show it",
+        arguments: [
+            (KitWords.copy, "Copy"), (KitWords.delete, "Delete"), (KitWords.dismiss, "Dismiss"),
+            (KitWords.send, "Send"), (KitWords.tryAgain, "Try Again"), (KitWords.unavailable, "Unavailable")
+        ]
+    )
+    func sharedWord(_ word: LocalizedStringResource, english: String) {
+        #expect(word.key == english)
+        #expect(BuiltStrings.string(word, in: Locale(identifier: "en_IN")) == english)
     }
 
-    @Test("Spoken words are the string as it is, or the resource in the view's locale")
-    func spokenWords() {
-        #expect(SpokenWords.plain("Offline").resolved(in: Locale(identifier: "hi")) == "Offline")
-        let resource = LocalizedStringResource("Close", bundle: #bundle)
-        #expect(SpokenWords.resource(resource).resolved(in: Locale(identifier: "en")) == "Close")
+    @Test("How many are new is one plural entry, read in the form its number takes")
+    func newCount() {
+        #expect(KitWords.newCount(3).key == "%lld new")
+        #expect(BuiltStrings.string(KitWords.newCount(3), in: Locale(identifier: "en_IN")) == "3 new")
     }
 }

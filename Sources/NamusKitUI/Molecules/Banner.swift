@@ -353,7 +353,7 @@ struct BannerCloseButton: View {
     var body: some View {
         IconButton(
             title: Text("Close", bundle: #bundle, comment: "The spoken name of the X button that closes a banner."),
-            otherNames: [Text(ActionWords.dismiss)],
+            otherNames: [Text(KitWords.dismiss)],
             systemImage: "xmark",
             style: .borderless(tone),
             role: .close
