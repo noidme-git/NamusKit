@@ -92,10 +92,23 @@ extension Linker {
     // MARK: Remote settings
 
     // A remote value is only ever shown. The validator follows it by the paths a formula reads (see
-    // `FormulaContext.remotePaths`) and refuses it in every place that could decide what a person can reach: a
-    // guard (`if`, `disabled`, `concealed`, `skeleton`) over a feature, a `ForEach` whose rows hold one, a
-    // component's own value in a node that holds one, and, wherever it is, a state write or an argument to a
-    // parameter, so it can't be carried somewhere else and decide there.
+    // `FormulaContext.remotePaths`) and by control flow: a guard that reads one (`if`, `disabled`, `concealed` or
+    // `skeleton`, which also cover everything a node holds) and the rows of a `ForEach` over a list one chose make a
+    // gated scope. A gated scope holds no guarded effect: nothing that navigates, opens a link or uses a capability,
+    // and nothing that writes state, which a later guard could read. Named lists and alerts are followed to what they
+    // run. A component's own non-text value read from one is refused in a node that holds a guarded effect, and the
+    // value itself is refused in a state write or an argument to a parameter, so it can't be carried somewhere else
+    // and decide there.
+
+    /// A named part a search for guarded effects has entered, so a cycle of lists, alerts or fragments ends.
+    enum EffectSource: Hashable {
+        /// One of the screen's named action lists.
+        case list(Identifier)
+        /// One of the screen's alerts.
+        case alert(Identifier)
+        /// A fragment a node inserts.
+        case fragment(Identifier)
+    }
 
     /// Reports a remote value in a place where it could decide whether a person can reach a feature.
     mutating func reportRemoteGate(file: String, at pointer: JSONPointer) {
@@ -104,8 +117,8 @@ extension Linker {
             file: file,
             at: pointer,
             """
-            A remotely changed setting can't decide whether a person can navigate, open a link or use a \
-            capability. Show it always, or decide in a new app version.
+            A remotely changed setting can't decide whether a person can navigate, open a link, use a capability or \
+            change state. Show it always, or decide in a new app version.
             """
         )
     }
@@ -124,35 +137,70 @@ extension Linker {
         )
     }
 
-    /// Whether an action list, or a list it runs, navigates, opens a link or uses a capability.
-    func containsFeature(_ actions: [Action], lists: [Identifier: [Action]], seen: Set<Identifier>) -> Bool {
+    /// Whether an action list, or a list it runs or an alert it shows, has an effect a remote value can't guard:
+    /// navigating, opening a link, using a capability, or writing state.
+    ///
+    /// - Parameters:
+    ///   - screen: The screen whose named lists and alerts are followed; nil in a fragment, which has none.
+    ///   - visited: The lists, alerts and fragments already entered.
+    func containsGuardedEffect(
+        _ actions: [Action],
+        in screen: ScreenDefinition?,
+        visited: Set<EffectSource> = []
+    ) -> Bool {
         actions.contains { action in
             switch action.effect {
-            case .push, .present, .selectTab: return true
+            case .push, .present, .selectTab, .setState, .resetState:
+                return true
             case .run(let name):
-                guard !seen.contains(name), let list = lists[name] else { return false }
-                return containsFeature(list, lists: lists, seen: seen.union([name]))
+                guard !visited.contains(.list(name)), let list = screen?.actionLists[name] else { return false }
+                return containsGuardedEffect(list, in: screen, visited: visited.union([.list(name)]))
+            case .showAlert(let name):
+                guard !visited.contains(.alert(name)), let alert = screen?.alerts[name] else { return false }
+                let inside = visited.union([.alert(name)])
+                return alert.options.contains { containsGuardedEffect($0.actions, in: screen, visited: inside) }
             default:
                 if action.effect.capability != nil { return true }
                 return [action.onSuccess, action.onFailure, action.onCompletion].contains {
-                    containsFeature($0, lists: lists, seen: seen)
+                    containsGuardedEffect($0, in: screen, visited: visited)
                 }
             }
         }
     }
 
-    /// Whether a node, or a fragment it inserts, runs an action that navigates, opens a link or uses a capability,
-    /// following the screen's named `lists`. A fragment's own nodes run no named lists.
-    func containsFeature(_ node: Node, lists: [Identifier: [Action]], seen: Set<Identifier>) -> Bool {
-        if node.events.values.contains(where: { containsFeature($0, lists: lists, seen: []) })
-            || node.accessibility.actions.contains(where: { containsFeature($0.actions, lists: lists, seen: []) }) {
+    /// Whether a node, what it holds, or a fragment it inserts has an effect a remote value can't guard: an action
+    /// with one, or a property bound to state, which writes it.
+    ///
+    /// - Parameters:
+    ///   - screen: The screen whose named lists and alerts the node's actions follow; nil in a fragment.
+    ///   - countsOwnBindings: Whether the node's own bindings count. A component's own values bound its own
+    ///     binding, as a limit does, which a remote value may change; what the node holds always counts.
+    ///   - visited: The lists, alerts and fragments already entered.
+    func containsGuardedEffect(
+        _ node: Node,
+        in screen: ScreenDefinition?,
+        countsOwnBindings: Bool = true,
+        visited: Set<EffectSource> = []
+    ) -> Bool {
+        if (countsOwnBindings && node.properties.values.contains(where: \.isBinding))
+            || node.events.values.contains(where: { containsGuardedEffect($0, in: screen, visited: visited) })
+            || node.accessibility.actions.contains(where: {
+                containsGuardedEffect($0.actions, in: screen, visited: visited)
+            }) {
             return true
         }
         if node.type == .fragment, case .literal(.string(let name))? = node.properties["fragment"],
-           let id = Identifier(rawValue: name), !seen.contains(id), let fragment = project.fragments[id],
-           containsFeature(fragment.value.body, lists: [:], seen: seen.union([id])) {
+           let id = Identifier(rawValue: name), !visited.contains(.fragment(id)), let fragment = project.fragments[id],
+           containsGuardedEffect(fragment.value.body, in: nil, visited: visited.union([.fragment(id)])) {
             return true
         }
-        return node.containedNodes.contains { containsFeature($0, lists: lists, seen: seen) }
+        return node.containedNodes.contains { containsGuardedEffect($0, in: screen, visited: visited) }
+    }
+}
+
+private extension PropertyValue {
+    /// Whether the value is a two-way binding to state.
+    var isBinding: Bool {
+        if case .binding = self { true } else { false }
     }
 }

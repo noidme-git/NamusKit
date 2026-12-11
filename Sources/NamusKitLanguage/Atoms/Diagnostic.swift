@@ -163,7 +163,8 @@ public struct Diagnostic: Hashable, Sendable, CustomStringConvertible {
         case userActionRequired
         /// A sensitive value flows somewhere that doesn't accept one.
         case sensitiveFlow
-        /// A remote setting decides whether a screen or a capability can be reached.
+        /// A remote setting decides whether a screen, a link, a capability or a state write can be reached, or is
+        /// carried into state or an argument where it could decide that later.
         case remoteSettingGatesFeature
         /// State is marked both sensitive and persisted.
         case sensitivePersisted

@@ -149,7 +149,8 @@ extension Linker {
             )
         }
         inserts[scope.owner, default: [:]][id, default: 0] += 1
-        if scope.isGated, !cyclicFragments.contains(id), containsFeature(fragment.value.body, lists: [:], seen: []) {
+        if scope.isGated, !cyclicFragments.contains(id),
+           containsGuardedEffect(fragment.value.body, in: nil, visited: [.fragment(id)]) {
             reportRemoteGate(file: file, at: pointer.appending("if"))
         }
         var arguments: [Identifier: ArgumentValue] = [:]
