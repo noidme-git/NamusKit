@@ -125,6 +125,7 @@ struct Linker {
             nodeCount: totalNodes,
             records: records,
             enumerations: enumerations,
+            limits: limits,
             bundledContent: bundledContent
         )
     }

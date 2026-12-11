@@ -1,4 +1,5 @@
 import Foundation
+import NamusKitIdentity
 import NamusKitWire
 
 /// Builds the typed definition from a file that already fits its shape, rebuilding every value from the fields its
@@ -36,6 +37,30 @@ struct DefinitionDecoder {
     mutating func reject(_ diagnostic: Diagnostic) {
         diagnostics.append(diagnostic)
     }
+
+    /// The value `read` makes of `member`'s text, which the shape check has already held to the grammar.
+    ///
+    /// Should the grammar and this decoder ever disagree, the file is refused here rather than given a value it
+    /// didn't say: `placeholder` only stands in until ``decode(_:kind:)`` returns nil for the refused file.
+    mutating func parse<Value>(
+        _ member: Object,
+        _ what: String,
+        placeholder: Value,
+        _ read: (String) -> Value?
+    ) -> Value {
+        if let value = read(member.stringValue) { return value }
+        reject(Diagnostic(
+            .invalidFormat, file: file, at: member.pointer,
+            "The grammar allows this \(what), and the reader can't build one from it. The file is refused."
+        ))
+        return placeholder
+    }
+
+    /// The value `read` makes of an optional member's text, or `absent` when the member isn't there.
+    mutating func parse<Value>(_ member: Object?, _ what: String, absent: Value, _ read: (String) -> Value?) -> Value {
+        guard let member else { return absent }
+        return parse(member, what, placeholder: absent, read)
+    }
 }
 
 // MARK: Files
@@ -64,7 +89,7 @@ extension DefinitionDecoder {
         return AppManifest(
             version: root.version,
             id: root.identifier("id"),
-            minimumRenderer: FormatVersion(root.string("minimumRenderer")) ?? .current,
+            minimumRenderer: parse(root.member("minimumRenderer"), "version", placeholder: .current, FormatVersion.init),
             strings: AppManifest.Strings(table: strings.string("table"), locales: strings.member("locales").strings),
             themes: AppManifest.Themes(
                 defaultTheme: theme.identifier("default"),
@@ -76,9 +101,9 @@ extension DefinitionDecoder {
             backends: root.optionalObject("backends")?.identifierMap { backend in
                 let writes = backend.optionalObject("writes")
                 return AppManifest.Backend(
-                    baseURL: URL(string: backend.string("baseURL")) ?? URL(filePath: "/"),
+                    baseURL: parse(backend.member("baseURL"), "URL", placeholder: URL.homeDirectory) { URL(string: $0) },
                     credential: backend.optionalIdentifier("credential"),
-                    route: AppManifest.Route(rawValue: backend.string("route")) ?? .direct,
+                    route: parse(backend.member("route"), "route", placeholder: .direct, AppManifest.Route.init(rawValue:)),
                     writes: writes.map {
                         AppManifest.Backend.Writes(burst: $0.integer("burst"), perSecond: $0.number("perSecond"))
                     },
@@ -90,10 +115,9 @@ extension DefinitionDecoder {
                 AppManifest.Link(
                     template: link.string("url"),
                     parameters: link.optionalObject("params")?.identifierMap { kind in
-                        AppManifest.Link.ParameterKind(rawValue: kind.stringValue) ?? .string
+                        parse(kind, "parameter kind", placeholder: .string, AppManifest.Link.ParameterKind.init(rawValue:))
                     } ?? [:],
-                    destination: link.optionalString("opens").flatMap(AppManifest.Link.Destination.init(rawValue:))
-                        ?? .inApp
+                    destination: parse(link.optional("opens"), "destination", absent: .inApp, AppManifest.Link.Destination.init(rawValue:))
                 )
             } ?? [:],
             deepLinks: root.optional("deepLinks")?.elements.map { link in
@@ -131,8 +155,7 @@ extension DefinitionDecoder {
                 ScreenDefinition.Alert(
                     title: propertyValue(alert.member("title")) ?? .verbatim(""),
                     message: alert.optional("message").flatMap { propertyValue($0) },
-                    style: alert.optionalString("style").flatMap(ScreenDefinition.Alert.Style.init(rawValue:))
-                        ?? .alert,
+                    style: parse(alert.optional("style"), "alert style", absent: .alert, ScreenDefinition.Alert.Style.init(rawValue:)),
                     buttons: alert.array("buttons").map { button in
                         ScreenDefinition.Alert.Button(
                             title: localizedText(button.member("title")),
@@ -144,7 +167,9 @@ extension DefinitionDecoder {
             } ?? [:],
             toolbar: root.optional("toolbar")?.elements.map { item in
                 ScreenDefinition.ToolbarItem(
-                    placement: ScreenDefinition.ToolbarPlacement(rawValue: item.string("placement")) ?? .primaryAction,
+                    placement: parse(
+                        item.member("placement"), "placement", placeholder: .primaryAction, ScreenDefinition.ToolbarPlacement.init
+                    ),
                     item: node(item.member("item"))
                 )
             } ?? [],
@@ -175,7 +200,7 @@ extension DefinitionDecoder {
         return ThemeDefinition(
             version: root.version,
             id: root.identifier("id"),
-            family: ThemeDefinition.Family(rawValue: root.string("family")) ?? .glass,
+            family: parse(root.member("family"), "theme family", placeholder: .glass, ThemeDefinition.Family.init(rawValue:)),
             brand: ThemeDefinition.Brand(
                 accent: brand.string("accent"),
                 success: brand.optionalString("success"),
@@ -211,7 +236,7 @@ extension DefinitionDecoder {
             endpoints: root.optionalObject("endpoints")?.identifierMap { endpoint in
                 DataDefinition.Endpoint(
                     backend: endpoint.identifier("backend"),
-                    method: DataDefinition.Method(rawValue: endpoint.string("method")) ?? .get,
+                    method: parse(endpoint.member("method"), "method", placeholder: .get, DataDefinition.Method.init(rawValue:)),
                     path: endpoint.member("path").elementValues.map { part($0) },
                     parameters: parameters(endpoint.optionalObject("params")),
                     query: Dictionary(
@@ -267,7 +292,7 @@ extension DefinitionDecoder {
             id: root.identifier("id"),
             values: root.object("values").identifierMap { setting in
                 SettingsDefinition.Setting(
-                    kind: SettingsDefinition.Kind(rawValue: setting.string("type")) ?? .string,
+                    kind: parse(setting.member("type"), "setting type", placeholder: .string, SettingsDefinition.Kind.init(rawValue:)),
                     defaultValue: literal(setting.member("default")),
                     range: range(setting.optional("range")),
                     choices: setting.optional("choices")?.strings.compactMap(Identifier.init(rawValue:)) ?? [],
@@ -275,11 +300,19 @@ extension DefinitionDecoder {
                     isRemote: setting.bool("remote")
                 )
             },
-            remote: remote.map { remote in
-                SettingsDefinition.Remote(
+            remote: remote.flatMap { remote in
+                let keyText = remote.member("signedBy")
+                guard let key = try? VerifyingKey(base64URLEncoded: keyText.stringValue) else {
+                    reject(Diagnostic(
+                        .invalidFormat, file: file, at: keyText.pointer,
+                        "The key isn't an Ed25519 public key: a valid point, not of small order, in 43 characters of base64url."
+                    ))
+                    return nil
+                }
+                return SettingsDefinition.Remote(
                     endpoint: remote.qualifiedName("endpoint"),
-                    signedBy: remote.string("signedBy"),
-                    refresh: DurationText.duration(from: remote.string("refresh")) ?? .seconds(3_600)
+                    signedBy: key,
+                    refresh: parse(remote.member("refresh"), "duration", placeholder: .zero, DurationText.duration)
                 )
             }
         )

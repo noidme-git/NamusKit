@@ -1,6 +1,6 @@
-import CryptoKit
 import Foundation
 import NamusKitCore
+import NamusKitIdentity
 import NamusKitWire
 
 /// Settings values from the app's settings endpoint that passed every check, ready to replace bundled defaults.
@@ -9,50 +9,68 @@ public struct VerifiedSettings: Hashable, Sendable {
     public let values: [Identifier: Value]
     /// How many keys of the payload were dropped: not declared, not remote, or out of their type or bounds.
     public let droppedCount: Int
+    /// The payload's sequence number. Keep it, and pass it as `lastSequence` next time, so an older payload can't
+    /// replace these values.
+    public let sequence: Int
+    /// When the values stop being valid; after it, the bundled defaults apply again until a newer payload arrives.
+    public let expiry: Date
 }
 
 /// Checks a remote settings payload before any value in it is used.
 ///
-/// The payload is the signed envelope `{"values": "<canonical JSON>", "signature": "<base64url>"}`: `values` is the
-/// text of a JSON object, and `signature` the Ed25519 signature of its UTF-8 bytes by the private key whose public key
-/// the settings file names in `remote.signedBy`. Signing the exact bytes, and requiring them to be canonical JSON,
-/// means there's one way to read what was signed.
+/// The payload is the signed envelope `{"payload": "<canonical JSON>", "signature": "<base64url>"}`. `payload` is
+/// the text of a canonical JSON object that binds the values to one app, one moment and one place in a sequence:
 ///
-/// The payload as a whole is refused when it's too large, malformed, not canonical or badly signed: every setting
-/// keeps its bundled default. Then each key is held alone: one that isn't declared, isn't marked `remote`, or whose
-/// value is outside its type, range, choices or length is dropped and counted, and the rest are accepted. A setting
-/// is a value, never behaviour; the validator has already made sure no remote value decides whether a person can
-/// reach a screen, a link or a capability.
+/// ```json
+/// {"app":"shop","expires":"2026-12-12T00:00:00Z","sequence":42,"values":{"maximumQuantity":5}}
+/// ```
+///
+/// `signature` is the Ed25519 signature of the payload's UTF-8 bytes by the private key whose public key the settings
+/// file names in `remote.signedBy`. Signing the exact bytes, and requiring them to be canonical JSON, means there's
+/// one way to read what was signed.
+///
+/// The payload as a whole is refused when it's too large, malformed, not canonical or badly signed; when it names
+/// another app; when it has expired; or when its sequence is lower than the last one accepted, so a stored or
+/// replayed older payload can't roll a setting back. Then every setting keeps its bundled default. Otherwise each
+/// key is held alone: one that isn't declared, isn't marked `remote`, or whose value is outside its type, range,
+/// choices or length is dropped and counted, and the rest are accepted. A setting is a value, never behaviour; the
+/// validator has already made sure no remote value decides whether a person can reach a screen, a link or a
+/// capability.
 ///
 /// ```swift
 /// let verifier = SettingsVerifier(app: app, log: log)
-/// let settings = try verifier.verify(payload)
+/// let settings = try verifier.verify(response, at: .now, lastSequence: store.lastSettingsSequence)
+/// store.lastSettingsSequence = settings.sequence
 /// ```
 public struct SettingsVerifier: Sendable {
+    private let appID: Identifier
     private let settings: SettingsDefinition?
-    private let key: Curve25519.Signing.PublicKey?
     private let reader: ContentReader
     private let limits: Limits
     private let log: Log
 
-    /// A verifier for `app`'s settings, noting what it accepts and refuses under "language.settings": counts and
-    /// reasons, never a value.
-    public init(app: ValidatedApp, limits: Limits = .standard, log: Log = .disabled) {
+    /// A verifier for `app`'s settings, with the limits `app` was validated with, noting what it accepts and refuses
+    /// under "language.settings": counts and reasons, never a value.
+    public init(app: ValidatedApp, log: Log = .disabled) {
+        appID = app.manifest.id
         settings = app.settings
-        key = app.settings?.remote.flatMap { Linker.verifyingKey($0.signedBy) }
-        reader = app.contentReader(limits: limits)
-        self.limits = limits
+        reader = app.contentReader
+        limits = app.limits
         var log = log
         log.category = "language.settings"
         self.log = log
     }
 
-    /// The values of `payload` that may replace bundled defaults.
+    /// The values of `envelope` that may replace bundled defaults.
     ///
+    /// - Parameters:
+    ///   - envelope: The settings endpoint's response.
+    ///   - now: The current time, which the payload's expiry is checked against.
+    ///   - lastSequence: The sequence of the last payload accepted; nil when none has been.
     /// - Throws: ``LanguageError/settingsRejected(_:)`` when the payload is refused as a whole.
-    public func verify(_ payload: Data) throws(LanguageError) -> VerifiedSettings {
+    public func verify(_ envelope: Data, at now: Date, lastSequence: Int? = nil) throws(LanguageError) -> VerifiedSettings {
         do {
-            let verified = try check(payload)
+            let verified = try check(envelope, at: now, lastSequence: lastSequence)
             if verified.droppedCount > 0 {
                 log.warning("Dropped \(verified.droppedCount) remote setting(s) outside their declaration")
             }
@@ -64,24 +82,32 @@ public struct SettingsVerifier: Sendable {
         }
     }
 
-    private func check(_ payload: Data) throws(LanguageError.SettingsRejection) -> VerifiedSettings {
-        guard let settings, let key, settings.values.values.contains(where: \.isRemote) else { throw .notDeclared }
-        guard payload.count <= limits.remoteSettingsBytes else { throw .tooLarge }
+    private func check(
+        _ envelope: Data,
+        at now: Date,
+        lastSequence: Int?
+    ) throws(LanguageError.SettingsRejection) -> VerifiedSettings {
+        guard let settings, let remote = settings.remote, settings.values.values.contains(where: \.isRemote) else {
+            throw .notDeclared
+        }
+        guard envelope.count <= limits.remoteSettingsBytes else { throw .tooLarge }
+        let signed = try Self.signedBytes(of: envelope, verifiedBy: remote.signedBy)
 
-        guard case .object(let envelope)? = try? JSONValue(parsing: payload), envelope.count == 2,
-            case .string(let valuesText)? = envelope["values"],
-            case .string(let signatureText)? = envelope["signature"],
-            let signature = try? Base64URL.decode(signatureText), signature.count == 64
+        guard case .object(let payload)? = try? JSONValue(parsing: signed), payload.count == 4,
+              case .string(let app)? = payload["app"],
+              case .string(let expiresText)? = payload["expires"], let expiry = DateText.date(from: expiresText),
+              case .number(let sequenceNumber)? = payload["sequence"], let sequence = Int(exactly: sequenceNumber),
+              sequence >= 0,
+              case .object(let object)? = payload["values"]
         else {
             throw .malformed
         }
-        let signed = Data(valuesText.utf8)
-        guard key.isValidSignature(signature, for: signed) else { throw .signatureInvalid }
-
-        guard case .object(let object)? = try? JSONValue(parsing: signed) else { throw .malformed }
-        guard let canonical = try? CanonicalJSONEncoder().encode(JSONValue.object(object)), canonical == signed else {
+        guard let canonical = try? CanonicalJSONEncoder().encode(JSONValue.object(payload)), canonical == signed else {
             throw .notCanonical
         }
+        guard app == appID.rawValue else { throw .wrongApp }
+        guard now < expiry else { throw .expired }
+        if let lastSequence, sequence < lastSequence { throw .replayed }
         guard object.count <= limits.remoteSettingsKeys else { throw .tooLarge }
 
         var values: [Identifier: Value] = [:]
@@ -94,7 +120,25 @@ public struct SettingsVerifier: Sendable {
             }
             values[key] = value
         }
-        return VerifiedSettings(values: values, droppedCount: dropped)
+        return VerifiedSettings(values: values, droppedCount: dropped, sequence: sequence, expiry: expiry)
+    }
+
+    /// The payload's bytes, once the envelope is strict JSON of exactly `payload` and `signature` and the signature
+    /// verifies with `key`.
+    private static func signedBytes(
+        of envelope: Data,
+        verifiedBy key: VerifyingKey
+    ) throws(LanguageError.SettingsRejection) -> Data {
+        guard case .object(let members)? = try? JSONValue(parsing: envelope), members.count == 2,
+              case .string(let payloadText)? = members["payload"],
+              case .string(let signatureText)? = members["signature"],
+              let signature = try? Signature(base64URLEncoded: signatureText)
+        else {
+            throw .malformed
+        }
+        let signed = Data(payloadText.utf8)
+        guard key.isValidSignature(signature, for: signed) else { throw .signatureInvalid }
+        return signed
     }
 
     /// The value `json` gives a setting, or nil when it's outside the setting's type or bounds.

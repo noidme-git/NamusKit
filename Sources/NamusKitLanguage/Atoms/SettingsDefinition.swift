@@ -1,3 +1,5 @@
+import NamusKitIdentity
+
 /// The settings file, `settings.namus.json`: typed values with bundled defaults, some of which a signed payload from
 /// a declared endpoint may change within their bounds.
 ///
@@ -53,8 +55,8 @@ public struct SettingsDefinition: Hashable, Sendable {
     public struct Remote: Hashable, Sendable {
         /// The endpoint, as `<data file>.<endpoint>`: a GET.
         public let endpoint: QualifiedName
-        /// The Ed25519 public key that signs payloads, as 43 characters of base64url.
-        public let signedBy: String
+        /// The Ed25519 public key that signs payloads, written in the file as 43 characters of base64url.
+        public let signedBy: VerifyingKey
         /// How often the values are fetched again.
         public let refresh: Duration
     }

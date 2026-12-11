@@ -8,7 +8,7 @@ extension DefinitionDecoder {
         let modifiers = value.optionalObject("modifiers")
         let accessibility = value.optionalObject("a11y")
         return Node(
-            type: ComponentType(rawValue: value.string("type")) ?? .fragment,
+            type: parse(value.member("type"), "component type", placeholder: .fragment, ComponentType.init(rawValue:)),
             id: value.optionalIdentifier("id"),
             condition: value.optional("if").flatMap { formula($0) },
             properties: value.optionalObject("props")?.identifierMap { propertyValue($0) }.compactMapValues { $0 }
@@ -29,7 +29,7 @@ extension DefinitionDecoder {
                 modifiers.padding = .all(spacing)
             } else {
                 let edges = Set(padding.member("edges").strings.compactMap(Node.Modifiers.Edge.init(rawValue:)))
-                let amount = Node.Modifiers.Spacing(rawValue: padding.string("amount")) ?? .medium
+                let amount = parse(padding.member("amount"), "spacing", placeholder: .medium, Node.Modifiers.Spacing.init(rawValue:))
                 modifiers.padding = .edges(edges, amount)
             }
         }
@@ -92,7 +92,7 @@ extension DefinitionDecoder {
             effect = .present(
                 screen: value.identifier("screen"),
                 arguments: with,
-                style: value.optionalString("style").flatMap(Action.PresentationStyle.init(rawValue:)) ?? .sheet
+                style: parse(value.optional("style"), "presentation style", absent: .sheet, Action.PresentationStyle.init(rawValue:))
             )
         case "navigate.back": effect = .back
         case "navigate.dismiss": effect = .dismiss
@@ -112,7 +112,9 @@ extension DefinitionDecoder {
                 effect = .share(.link(value.identifier("link"), arguments: with))
             }
         case "permission.request":
-            effect = .requestPermission(SystemPermission(rawValue: value.string("permission")) ?? .notifications)
+            effect = .requestPermission(
+                parse(value.member("permission"), "permission", placeholder: .notifications, SystemPermission.init(rawValue:))
+            )
         default:
             guard let capability = QualifiedName(rawValue: name) else { return nil }
             effect = .capability(capability, arguments: with)
