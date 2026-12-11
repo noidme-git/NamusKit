@@ -48,6 +48,43 @@ struct RangeSliderTests {
         #expect(RangeSliderSelection.single(single.binding).thumbs == [.value])
     }
 
+    @Test("Touching thumbs, even both at a bound, part the way a drag goes: towards the lower bound the lower thumb")
+    func touchingThumbsPart() {
+        let scale = SliderScale(bounds: 0...10_000, step: 100)
+        let range = MoleculeValue(10_000.0...10_000.0)
+        let selection = RangeSliderSelection.range(range.binding)
+        // Touching: the upper thumb, drawn over the lower, is the one grabbed.
+        #expect(selection.thumb(forDragOf: .upper, movedBy: -0.1, in: scale) == .lower)
+        #expect(selection.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
+        #expect(selection.thumb(forDragOf: .upper, movedBy: 0, in: scale) == nil, "no direction yet")
+        #expect(selection.drag(nil, grabbed: .upper, movedBy: 0, in: scale) == nil)
+        let drag = selection.drag(nil, grabbed: .upper, movedBy: -0.25, in: scale)
+        #expect(drag == SliderDrag(grabbed: .upper, thumb: .lower, startShare: 1))
+        if let drag {
+            selection.set(drag.thumb, to: scale.value(atShare: drag.startShare - 0.25), in: scale)
+        }
+        #expect(range.value == 7_500...10_000, "the lower thumb left the upper bound")
+        // The same drag goes on moving the thumb it picked, though the thumbs no longer touch.
+        #expect(selection.drag(drag, grabbed: .upper, movedBy: -0.3, in: scale) == drag)
+        // Apart, or at the lower bound with a drag upwards, a drag moves the thumb it went down on.
+        #expect(selection.thumb(forDragOf: .lower, movedBy: 0.1, in: scale) == .lower)
+        let atLowest = RangeSliderSelection.range(MoleculeValue(0.0...0.0).binding)
+        #expect(atLowest.thumb(forDragOf: .upper, movedBy: 0.1, in: scale) == .upper)
+        let single = MoleculeValue(50.0)
+        #expect(RangeSliderSelection.single(single.binding).thumb(forDragOf: .value, movedBy: 0, in: scale) == .value)
+    }
+
+    @Test(
+        "A drag moves a thumb by the share of the track it covers, towards the upper bound along the reading direction",
+        arguments: MoleculeDirection.directions
+    )
+    func dragShare(direction: LayoutDirection) {
+        let towardsUpper: CGFloat = direction == .rightToLeft ? -50 : 50
+        #expect(SliderScale.shareMoved(by: towardsUpper, along: 200, in: direction) == 0.25)
+        #expect(SliderScale.shareMoved(by: -towardsUpper, along: 200, in: direction) == -0.25)
+        #expect(SliderScale.shareMoved(by: 50, along: 0, in: direction) == 0, "a track with no length moves nothing")
+    }
+
     @Test("VoiceOver reads each thumb by the title and which end it is, with its value in the app's format")
     func words() {
         let lower = AccessibilityWords(RangeSliderLook.thumbAccessibility(

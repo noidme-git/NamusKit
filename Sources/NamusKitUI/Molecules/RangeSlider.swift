@@ -5,9 +5,10 @@ import SwiftUI
 /// value, such as a distance or a volume.
 ///
 /// Each thumb runs along the theme's track, filled between the two thumbs (or from the start to the one), and snaps to
-/// `step` from the lower bound; the lower thumb never passes the upper. Its title and its values, written by `format`
-/// in the locale, show above the track. The track fills from the leading edge and a drag follows the finger, so the
-/// slider mirrors in right-to-left languages. Each change of a value plays the theme's selection haptic.
+/// `step` from the lower bound; the lower thumb never passes the upper. Where the two touch, even at a bound, a drag
+/// moves the one its direction points to, so they always part. Its title and its values, written by `format` in the
+/// locale, show above the track. The track fills from the leading edge and a drag follows the finger, so the slider
+/// mirrors in right-to-left languages. Each change of a value plays the theme's selection haptic.
 ///
 /// ```swift
 /// RangeSlider("Price", value: $priceRange, in: 0...10_000, step: 100, format: .currency(code: "INR"))
@@ -189,7 +190,7 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
                             move: { steps, source in step(thumb, by: steps, source: source) }
                         )
                         .padding(.leading, scale.share(of: values.value(of: thumb)) * travel)
-                        .gesture(dragGesture(for: thumb, values: values, travel: travel))
+                        .gesture(dragGesture(for: thumb, travel: travel))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -199,25 +200,25 @@ where Format.FormatInput == Double, Format.FormatOutput == String {
         .haptic(.selection, trigger: values)
     }
 
-    /// The drag that moves `thumb` with the finger, by the share of `travel` it's dragged: settled on a step as it
-    /// goes, and written to the log once it ends.
-    private func dragGesture(for thumb: RangeSliderThumb, values: SliderValues, travel: CGFloat) -> some Gesture {
-        // In global space, so the drag's direction is the screen's: flipped here for right-to-left layouts.
+    /// The drag that went down on `thumb` and moves a thumb with the finger, by the share of `travel` it's dragged:
+    /// `thumb`, or, where a range's thumbs touch, the one the drag's direction picks. Settled on a step as it goes, and
+    /// written to the log once it ends.
+    private func dragGesture(for thumb: RangeSliderThumb, travel: CGFloat) -> some Gesture {
+        // In global space, so the drag's direction is the screen's, which the scale flips for right-to-left layouts.
         DragGesture(minimumDistance: 0, coordinateSpace: .global)
             .onChanged { gesture in
-                let start = drag?.thumb == thumb ? drag?.startShare : nil
-                let startShare = start ?? scale.share(of: values.value(of: thumb))
-                if start == nil {
-                    drag = SliderDrag(thumb: thumb, startShare: startShare)
+                let moved = SliderScale.shareMoved(by: gesture.translation.width, along: travel, in: layoutDirection)
+                guard let current = selection.drag(drag, grabbed: thumb, movedBy: moved, in: scale) else { return }
+                if current != drag {
+                    drag = current
                 }
-                let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
-                let share = startShare + Double(gesture.translation.width * direction / travel)
-                selection.set(thumb, to: scale.value(atShare: share), in: scale)
+                selection.set(current.thumb, to: scale.value(atShare: current.startShare + moved), in: scale)
             }
             .onEnded { _ in
+                guard let ended = drag, ended.grabbed == thumb else { return }
                 drag = nil
                 let events = RangeSliderEvents(log: log)
-                events.adjusted(thumb, source: .drag)
+                events.adjusted(ended.thumb, source: .drag)
                 events.settled(selection.values(in: scale), isRange: selection.isRange, in: scale)
             }
     }

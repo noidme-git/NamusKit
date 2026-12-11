@@ -49,6 +49,33 @@ enum RangeSliderSelection {
         }
     }
 
+    /// The thumb a drag that started on `grabbed` moves, once it has moved `share` along the track, towards the upper
+    /// bound where positive: `grabbed` itself, unless the two thumbs of a range touch. There the upper thumb, drawn
+    /// last, covers the lower, so the drag's direction picks: towards the lower bound the lower thumb, the other way
+    /// the upper, and nil until it has moved one way or the other. So touching thumbs, even at a bound, always part.
+    func thumb(forDragOf grabbed: RangeSliderThumb, movedBy share: Double, in scale: SliderScale) -> RangeSliderThumb? {
+        let values = values(in: scale)
+        guard isRange, values.lower == values.upper else { return grabbed }
+        if share < 0 { return .lower }
+        if share > 0 { return .upper }
+        return nil
+    }
+
+    /// The drag in progress once a drag that started on `grabbed` has moved `share` along the track: `current` where
+    /// it's that drag, else a new one of the thumb ``thumb(forDragOf:movedBy:in:)`` picks, from where that thumb is;
+    /// nil until it picks one.
+    func drag(
+        _ current: SliderDrag?,
+        grabbed: RangeSliderThumb,
+        movedBy share: Double,
+        in scale: SliderScale
+    ) -> SliderDrag? {
+        if let current, current.grabbed == grabbed { return current }
+        guard let thumb = thumb(forDragOf: grabbed, movedBy: share, in: scale) else { return nil }
+        let start = scale.share(of: values(in: scale).value(of: thumb))
+        return SliderDrag(grabbed: grabbed, thumb: thumb, startShare: start)
+    }
+
     /// Moves `thumb` by `steps` steps of `scale`, asked for from `source`, and writes to `events` which thumb moved
     /// and where it settled.
     func step(
@@ -85,8 +112,10 @@ struct SliderValues: Hashable {
     }
 }
 
-/// A slider's drag in progress: which thumb, and the share of the track it started at.
+/// A slider's drag in progress: the thumb the finger went down on, the thumb it moves, which differ only where touching
+/// thumbs parted, and the share of the track the moved thumb started at.
 struct SliderDrag: Equatable {
+    let grabbed: RangeSliderThumb
     let thumb: RangeSliderThumb
     let startShare: Double
 }
@@ -138,6 +167,19 @@ struct SliderScale: Hashable {
     func value(_ value: Double, movedBy steps: Int) -> Double {
         let distance = step > 0 ? step : (bounds.upperBound - bounds.lowerBound) / 100
         return snapped(value + Double(steps) * distance)
+    }
+
+    /// How far a drag of `translation` points, along `travel` points of track, moves a thumb, as a share of the track:
+    /// positive towards the upper bound. The drag is measured in the screen's direction, so in a right-to-left layout,
+    /// where the upper bound is on the left, a drag to the left is positive.
+    static func shareMoved(
+        by translation: CGFloat,
+        along travel: CGFloat,
+        in layoutDirection: LayoutDirection
+    ) -> Double {
+        guard travel > 0, travel.isFinite else { return 0 }
+        let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
+        return Double(translation * direction / travel)
     }
 
     /// The quarter of the track `value` is in, from 1 to 4: what the log says of where a value settled, never the
