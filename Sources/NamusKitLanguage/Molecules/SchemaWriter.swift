@@ -56,26 +56,8 @@ public struct SchemaWriter: Sendable {
 
     private func schema(_ shape: Shape, references prefix: String) -> JSONValue {
         switch shape {
-        case .boolean:
-            return ["type": "boolean"]
-        case .null:
-            return ["type": "null"]
-        case .integer(let minimum, let maximum):
-            var members: [String: JSONValue] = ["type": "integer"]
-            if let minimum { members["minimum"] = .number(Double(minimum)) }
-            if let maximum { members["maximum"] = .number(Double(maximum)) }
-            return .object(members)
-        case .number(let minimum, let maximum, let isExclusive):
-            var members: [String: JSONValue] = ["type": "number"]
-            if let minimum { members[isExclusive ? "exclusiveMinimum" : "minimum"] = .number(minimum) }
-            if let maximum { members["maximum"] = .number(maximum) }
-            return .object(members)
-        case .string(let rule):
-            return string(rule)
-        case .choice(let choices):
-            return ["type": "string", "enum": .array(choices.map(JSONValue.string))]
-        case .constant(let text):
-            return ["const": .string(text)]
+        case .boolean, .null, .integer, .number, .string, .choice, .constant:
+            return scalar(shape)
         case .array(let element, let minimum, let maximum, let isUnique):
             var members: [String: JSONValue] = [
                 "type": "array",
@@ -99,21 +81,53 @@ public struct SchemaWriter: Sendable {
         case .oneOf(let alternatives):
             return ["oneOf": .array(alternatives.map { schema($0, references: prefix) })]
         case .tagged(let tagged):
-            var alternatives = tagged.cases.map { value, shape in
-                object(shape, references: prefix, tag: (tagged.tag, ["const": .string(value)]))
-            }
-            if let otherwise = tagged.otherwise {
-                var tagSchema = string(otherwise.rule)
-                if case .object(var members) = tagSchema {
-                    members["not"] = ["enum": .array(tagged.cases.map { .string($0.value) })]
-                    tagSchema = .object(members)
-                }
-                alternatives.append(object(otherwise.shape, references: prefix, tag: (tagged.tag, tagSchema)))
-            }
-            return ["type": "object", "required": [.string(tagged.tag)], "oneOf": .array(alternatives)]
+            return self.tagged(tagged, references: prefix)
         case .reference(let name):
             return ["$ref": .string(prefix + name)]
         }
+    }
+
+    /// The schema of a shape that holds no other shape: a boolean, null, a number, a string, a choice or a constant.
+    private func scalar(_ shape: Shape) -> JSONValue {
+        switch shape {
+        case .boolean:
+            return ["type": "boolean"]
+        case .integer(let minimum, let maximum):
+            var members: [String: JSONValue] = ["type": "integer"]
+            if let minimum { members["minimum"] = .number(Double(minimum)) }
+            if let maximum { members["maximum"] = .number(Double(maximum)) }
+            return .object(members)
+        case .number(let minimum, let maximum, let isExclusive):
+            var members: [String: JSONValue] = ["type": "number"]
+            if let minimum { members[isExclusive ? "exclusiveMinimum" : "minimum"] = .number(minimum) }
+            if let maximum { members["maximum"] = .number(maximum) }
+            return .object(members)
+        case .string(let rule):
+            return string(rule)
+        case .choice(let choices):
+            return ["type": "string", "enum": .array(choices.map(JSONValue.string))]
+        case .constant(let text):
+            return ["const": .string(text)]
+        default:
+            return ["type": "null"]
+        }
+    }
+
+    /// An object with a tag field, one alternative per tag value, and the `otherwise` alternative for every other
+    /// value its rule allows.
+    private func tagged(_ tagged: TaggedShape, references prefix: String) -> JSONValue {
+        var alternatives = tagged.cases.map { value, shape in
+            object(shape, references: prefix, tag: (tagged.tag, ["const": .string(value)]))
+        }
+        if let otherwise = tagged.otherwise {
+            var tagSchema = string(otherwise.rule)
+            if case .object(var members) = tagSchema {
+                members["not"] = ["enum": .array(tagged.cases.map { .string($0.value) })]
+                tagSchema = .object(members)
+            }
+            alternatives.append(object(otherwise.shape, references: prefix, tag: (tagged.tag, tagSchema)))
+        }
+        return ["type": "object", "required": [.string(tagged.tag)], "oneOf": .array(alternatives)]
     }
 
     /// A closed object: its fields, `$comment`, and nothing else. `tag` replaces one field's schema, as a tagged

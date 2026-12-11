@@ -25,11 +25,8 @@ import Testing
                 registry.add(ComponentSchema("Card", accessibleName: .required(property: "title")))
                 registry.add(Capability("api.send", effects: [.network]) { _ in .null })
                 registry.add(Capability("send", effects: [.network]) { _ in .null })
-                registry.add(
-                    Capability("note.save", parameters: [ParameterDeclaration("body", .text)], effects: [.storage]) { _ in
-                        .null
-                    }
-                )
+                let body = ParameterDeclaration("body", .text)
+                registry.add(Capability("note.save", parameters: [body], effects: [.storage]) { _ in .null })
                 registry.add(RecordType("bad name", fields: [RecordType.Field("id", .id)]))
                 registry.add(RecordType("Empty", fields: []))
                 registry.add(RecordType("Owner", fields: [RecordType.Field("pet", .named("Pet"))]))

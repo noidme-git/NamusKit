@@ -35,81 +35,138 @@ struct FormulaTypeChecker: Sendable {
 
     // MARK: Syntax
 
+    /// The type of a formula's syntax, and whether its value is sensitive; `elements` holds the element a list
+    /// function's predicate reads as `it`, innermost last.
     func type(
         of syntax: FormulaSyntax,
         in context: FormulaContext,
         elements: inout [TypedValue]
     ) throws(FormulaTypeError) -> TypedValue {
         switch syntax {
-        case .null: return TypedValue(.null)
-        case .bool: return TypedValue(.bool)
-        case .integer: return TypedValue(.integerLiteral)
-        case .number: return TypedValue(.numberLiteral)
-        case .string(let text): return TypedValue(.stringLiteral([text]))
+        case .null, .bool, .integer, .number, .string:
+            return Self.literalType(of: syntax)
         case .name(let name):
-            if name == "it" {
-                guard let element = elements.last else {
-                    throw FormulaTypeError(
-                        code: .unknownName,
-                        message: "'it' is the element inside a list function's predicate, and only there."
-                    )
-                }
-                return element
-            }
-            guard let root = context.roots[name] else {
-                let names = context.roots.keys.sorted().joined(separator: ", ")
-                throw FormulaTypeError(
-                    code: .unknownName,
-                    message: "'\(name)' isn't a name here. A formula here starts with one of: \(names)."
-                )
-            }
-            return narrowed(root, path: name, in: context)
+            return try nameType(name, in: context, elements: elements)
         case .member(let base, let member):
-            let baseValue = try type(of: base, in: context, elements: &elements)
-            let path = syntax.path
-            if baseValue.type == .any { return TypedValue(.any, isSensitive: baseValue.isSensitive) }
-            if baseValue.type.isOptional {
-                throw FormulaTypeError(
-                    code: .optionalNotProven,
-                    message:
-                        """
-                        '\(base.path ?? "the value")' may be missing. Check it with '!= null &&' first, or put the \
-                        node inside an if that does.
-                        """
-                )
-            }
-            guard let fields = table.fields(of: baseValue.type) else {
-                throw FormulaTypeError(
-                    code: .unknownName,
-                    message: "\(baseValue.type) has no members, so '.\(member)' can't be read."
-                )
-            }
-            guard let field = fields[member] else {
-                let known = fields.keys.sorted().joined(separator: ", ")
-                throw FormulaTypeError(
-                    code: .unknownName,
-                    message: "'\(member)' isn't a member of \(baseValue.type). Its members are: \(known)."
-                )
-            }
-            let value = TypedValue(field.type, isSensitive: baseValue.isSensitive || field.isSensitive)
-            return path.map { narrowed(value, path: $0, in: context) } ?? value
+            return try memberType(base, member, path: syntax.path, in: context, elements: &elements)
         case .index(let base, let index):
-            let list = try type(of: base, in: context, elements: &elements)
-            let position = try type(of: index, in: context, elements: &elements)
-            guard table.isAssignable(position.type, to: .integer) else {
+            return try indexType(base, index, in: context, elements: &elements)
+        case .unary(let operation, let operand):
+            return try unary(operation, operand, in: context, elements: &elements)
+        case .binary(let operation, let lhs, let rhs):
+            return try binary(operation, lhs, rhs, in: context, elements: &elements)
+        case .conditional(let condition, let then, let otherwise):
+            return try conditional(condition, then, otherwise, in: context, elements: &elements)
+        case .call(let function, let arguments):
+            return try call(function, arguments, in: context, elements: &elements)
+        }
+    }
+
+    /// The type of a literal's syntax.
+    private static func literalType(of syntax: FormulaSyntax) -> TypedValue {
+        switch syntax {
+        case .bool: TypedValue(.bool)
+        case .integer: TypedValue(.integerLiteral)
+        case .number: TypedValue(.numberLiteral)
+        case .string(let text): TypedValue(.stringLiteral([text]))
+        default: TypedValue(.null)
+        }
+    }
+
+    /// A root by name, narrowed by the facts that hold, or `it`, the innermost element.
+    private func nameType(
+        _ name: String,
+        in context: FormulaContext,
+        elements: [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        if name == "it" {
+            guard let element = elements.last else {
                 throw FormulaTypeError(
-                    code: .typeMismatch,
-                    message: "A list's index is an integer, not \(position.type)."
+                    code: .unknownName,
+                    message: "'it' is the element inside a list function's predicate, and only there."
                 )
             }
-            let element = try listElement(list, describing: base)
-            return TypedValue(element.type, isSensitive: element.isSensitive || position.isSensitive)
-        case .unary(.not, let operand):
-            let value = try type(of: operand, in: context, elements: &elements)
+            return element
+        }
+        guard let root = context.roots[name] else {
+            let names = context.roots.keys.sorted().joined(separator: ", ")
+            throw FormulaTypeError(
+                code: .unknownName,
+                message: "'\(name)' isn't a name here. A formula here starts with one of: \(names)."
+            )
+        }
+        return narrowed(root, path: name, in: context)
+    }
+
+    /// A member of a record that's proven present, narrowed by the facts that hold on its `path`.
+    private func memberType(
+        _ base: FormulaSyntax,
+        _ member: String,
+        path: String?,
+        in context: FormulaContext,
+        elements: inout [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        let baseValue = try type(of: base, in: context, elements: &elements)
+        if baseValue.type == .any { return TypedValue(.any, isSensitive: baseValue.isSensitive) }
+        if baseValue.type.isOptional {
+            throw FormulaTypeError(
+                code: .optionalNotProven,
+                message:
+                    """
+                    '\(base.path ?? "the value")' may be missing. Check it with '!= null &&' first, or put the \
+                    node inside an if that does.
+                    """
+            )
+        }
+        guard let fields = table.fields(of: baseValue.type) else {
+            throw FormulaTypeError(
+                code: .unknownName,
+                message: "\(baseValue.type) has no members, so '.\(member)' can't be read."
+            )
+        }
+        guard let field = fields[member] else {
+            let known = fields.keys.sorted().joined(separator: ", ")
+            throw FormulaTypeError(
+                code: .unknownName,
+                message: "'\(member)' isn't a member of \(baseValue.type). Its members are: \(known)."
+            )
+        }
+        let value = TypedValue(field.type, isSensitive: baseValue.isSensitive || field.isSensitive)
+        return path.map { narrowed(value, path: $0, in: context) } ?? value
+    }
+
+    /// An element of a list, at an integer index.
+    private func indexType(
+        _ base: FormulaSyntax,
+        _ index: FormulaSyntax,
+        in context: FormulaContext,
+        elements: inout [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        let list = try type(of: base, in: context, elements: &elements)
+        let position = try type(of: index, in: context, elements: &elements)
+        guard table.isAssignable(position.type, to: .integer) else {
+            throw FormulaTypeError(
+                code: .typeMismatch,
+                message: "A list's index is an integer, not \(position.type)."
+            )
+        }
+        let element = try listElement(list, describing: base)
+        return TypedValue(element.type, isSensitive: element.isSensitive || position.isSensitive)
+    }
+
+    /// `!` on a bool, or `-` on a number or a duration.
+    private func unary(
+        _ operation: FormulaSyntax.UnaryOperator,
+        _ operand: FormulaSyntax,
+        in context: FormulaContext,
+        elements: inout [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        let value = try type(of: operand, in: context, elements: &elements)
+        switch operation {
+        case .not:
             try expect(value, .bool, "'!'")
             return TypedValue(.bool, isSensitive: value.isSensitive)
-        case .unary(.negate, let operand):
-            let value = try type(of: operand, in: context, elements: &elements)
+        case .negate:
             guard value.type.isNumeric || value.type == .duration || value.type == .any else {
                 throw FormulaTypeError(
                     code: .typeMismatch,
@@ -117,23 +174,28 @@ struct FormulaTypeChecker: Sendable {
                 )
             }
             return value
-        case .binary(let operation, let lhs, let rhs):
-            return try binary(operation, lhs, rhs, in: context, elements: &elements)
-        case .conditional(let condition, let then, let otherwise):
-            let test = try type(of: condition, in: context, elements: &elements)
-            try expect(test, .bool, "A conditional's test")
-            let whenTrue = try type(of: then, in: context.adding(Self.facts(of: condition)), elements: &elements)
-            let whenFalse = try type(of: otherwise, in: context, elements: &elements)
-            guard let shared = table.unify(whenTrue.type, whenFalse.type) else {
-                throw FormulaTypeError(
-                    code: .typeMismatch,
-                    message: "A conditional's branches have one type; these are \(whenTrue.type) and \(whenFalse.type)."
-                )
-            }
-            return TypedValue(shared, isSensitive: test.isSensitive || whenTrue.isSensitive || whenFalse.isSensitive)
-        case .call(let function, let arguments):
-            return try call(function, arguments, in: context, elements: &elements)
         }
+    }
+
+    /// A conditional: a bool test, and two branches of one type, the first read with the test's facts.
+    private func conditional(
+        _ condition: FormulaSyntax,
+        _ then: FormulaSyntax,
+        _ otherwise: FormulaSyntax,
+        in context: FormulaContext,
+        elements: inout [TypedValue]
+    ) throws(FormulaTypeError) -> TypedValue {
+        let test = try type(of: condition, in: context, elements: &elements)
+        try expect(test, .bool, "A conditional's test")
+        let whenTrue = try type(of: then, in: context.adding(Self.facts(of: condition)), elements: &elements)
+        let whenFalse = try type(of: otherwise, in: context, elements: &elements)
+        guard let shared = table.unify(whenTrue.type, whenFalse.type) else {
+            throw FormulaTypeError(
+                code: .typeMismatch,
+                message: "A conditional's branches have one type; these are \(whenTrue.type) and \(whenFalse.type)."
+            )
+        }
+        return TypedValue(shared, isSensitive: test.isSensitive || whenTrue.isSensitive || whenFalse.isSensitive)
     }
 
     func narrowed(_ value: TypedValue, path: String, in context: FormulaContext) -> TypedValue {
