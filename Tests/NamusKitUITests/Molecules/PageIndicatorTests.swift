@@ -69,10 +69,30 @@ struct PageIndicatorTests {
         let sink = InMemoryLogSink()
         let events = PageIndicatorEvents(log: Log(category: "app", sink: sink, minimumLevel: .debug))
         let page = HeldValue(0)
-        PageIndicator.go(page.binding, to: 2, source: .accessibility, events: events)
+        var moves = PositionMoves()
+        PageIndicator.go(page.binding, to: 2, source: .accessibility, events: events, moves: &moves)
         #expect(page.value == 2)
         #expect(sink.entries.map(\.message) == ["adjusted page=2 source=accessibility"])
         #expect(sink.entries.map(\.level) == [.info])
+    }
+
+    /// The haptic played on every change of the bound page, so swiping the pager or segments playing on buzzed on
+    /// every page, which the system's page control never does.
+    @Test("The haptic counts only the pages a person moves to, never the pages the app moves to")
+    func hapticFollowsThePerson() {
+        let events = PageIndicatorEvents(log: .disabled)
+        let page = HeldValue(0)
+        var moves = PositionMoves()
+        // The pager swipes, or the segments play on: the app moves the page, and the haptic stays still.
+        page.value = 1
+        page.value = 2
+        #expect(moves.count == 0)
+        PageIndicator.go(page.binding, to: 3, source: .tap, events: events, moves: &moves)
+        #expect(moves.count == 1)
+        // A scrub moved the page as it passed each dot; ending where it shows plays nothing more.
+        moves.move(page.binding, to: 4)
+        PageIndicator.go(page.binding, to: 4, source: .scrub, events: events, moves: &moves)
+        #expect(moves.count == 2)
     }
 
     /// The old test compared the ring's shape with the one line that returns it, so nothing showed the ring drew.
@@ -136,6 +156,20 @@ struct PageIndicatorTests {
             } else {
                 #expect(right > 0 && left == 0, "\(family)")
             }
+        }
+    }
+
+    @Test(
+        "With segments, the first page's bar fills at the leading edge: the left, or the right right to left",
+        arguments: Theme.Family.allCases
+    )
+    func segmentsMirror(family: Theme.Family) throws {
+        // The first page played through: its bar alone is filled, in the tone's text colour.
+        let indicator = PageIndicator(count: 4, selection: .constant(0), style: .segments(progress: 1))
+            .frame(width: 160)
+        let fill = family.theme.palette(for: .light).accent.text
+        for direction in MoleculeDirection.directions {
+            try MoleculeDirection.expect(fill, isLeading: true, in: indicator, family: family, direction: direction)
         }
     }
 }
