@@ -182,6 +182,17 @@ ends with what it's made of and what uses it.
 - ``ChipTokens``
 - ``IconButtonTokens``
 - ``BubbleTokens``
+- ``HistogramRowTokens``
+- ``SwipeActionBarTokens``
+- ``SearchFieldTokens``
+- ``SearchSuggestionRowTokens``
+- ``ToastTokens``
+- ``CodeFieldTokens``
+- ``CopyableTextTokens``
+- ``AddressCardTokens``
+- ``AvatarPresenceTokens``
+- ``AvatarEditableTokens``
+- ``AvatarRingTokens``
 - ``SwiftUI/View/componentTokens(_:_:)``
 
 ### Atoms: colour and contrast
@@ -305,3 +316,16 @@ ends with what it's made of and what uses it.
 - ``QRCodeImage``
 - ``QRCodeCopy``
 - ``SwiftUI/View/qrCodeCopyable(_:)``
+- ``HistogramRow``
+- ``SwipeActionBar``
+- ``SearchField``
+- ``SearchSuggestionRow``
+- ``Toast``
+- ``SwiftUI/View/toast(item:edge:duration:content:)``
+- ``CodeField``
+- ``CopyableText``
+- ``AddressCard``
+- ``Avatar/presence(_:)``
+- ``Avatar/editable(action:)``
+- ``AvatarRing``
+- ``Avatar/ring(_:)``

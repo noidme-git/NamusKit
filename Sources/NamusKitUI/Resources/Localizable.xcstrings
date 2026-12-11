@@ -329,8 +329,8 @@
         }
       }
     },
-    "%lld of %lld" : {
-      "comment" : "VoiceOver's value for a code field: how many characters are typed, then how many the code has, such as 4 of 6. The one form is for one character typed. Keep the typed count first.",
+    "%lld of %@" : {
+      "comment" : "VoiceOver's value for a code field: how many characters are typed, then how many the code has, already written as a number, such as 4 of 6. The one form is for one character typed. Keep the typed count first.",
       "localizations" : {
         "en" : {
           "variations" : {
@@ -338,13 +338,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld of %lld"
+                  "value" : "%lld of %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld of %lld"
+                  "value" : "%lld of %@"
                 }
               }
             }
@@ -356,13 +356,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, कुल %lld"
+                  "value" : "%lld, कुल %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, कुल %lld"
+                  "value" : "%lld, कुल %@"
                 }
               }
             }
@@ -374,13 +374,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, மொத்தம் %lld"
+                  "value" : "%lld, மொத்தம் %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, மொத்தம் %lld"
+                  "value" : "%lld, மொத்தம் %@"
                 }
               }
             }
@@ -392,13 +392,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, మొత్తం %lld"
+                  "value" : "%lld, మొత్తం %@"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "needs_review",
-                  "value" : "%lld, మొత్తం %lld"
+                  "value" : "%lld, మొత్తం %@"
                 }
               }
             }

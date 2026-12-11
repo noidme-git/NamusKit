@@ -20,11 +20,18 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
     case conversation(ConversationSample)
     /// A sample of a gesture modifier: a swipe, a selectable row, a view that snaps to corners, a hold.
     case gesture(GestureSample)
+    /// A sample of a molecule people type or copy into: a search field, a suggestion row, a code field, copyable text.
+    case entry(EntrySample)
+    /// A sample of a molecule that answers what people do: a toast, a swipe action bar, a histogram row.
+    case feedback(FeedbackSample)
+    /// A sample of a molecule about a person: an avatar's presence dot, edit button and ring, an address card.
+    case people(PeopleSample)
 
     static var allCases: [ComponentSample] {
         BaseSample.allCases.map(Self.base) + TextSample.allCases.map(Self.text) + MarkSample.allCases.map(Self.mark)
             + ControlSample.allCases.map(Self.control) + ConversationSample.allCases.map(Self.conversation)
-            + GestureSample.allCases.map(Self.gesture)
+            + GestureSample.allCases.map(Self.gesture) + EntrySample.allCases.map(Self.entry)
+            + FeedbackSample.allCases.map(Self.feedback) + PeopleSample.allCases.map(Self.people)
     }
 
     var id: Self {
@@ -40,6 +47,9 @@ enum ComponentSample: Hashable, CaseIterable, Identifiable {
         case .control(let sample): sample.rawValue
         case .conversation(let sample): sample.rawValue
         case .gesture(let sample): sample.rawValue
+        case .entry(let sample): sample.rawValue
+        case .feedback(let sample): sample.rawValue
+        case .people(let sample): sample.rawValue
         }
     }
 }
@@ -56,6 +66,9 @@ struct ComponentSampleView: View {
         case .control(let sample): ControlSampleView(sample: sample)
         case .conversation(let sample): ConversationSampleView(sample: sample)
         case .gesture(let sample): GestureSampleView(sample: sample)
+        case .entry(let sample): EntrySampleView(sample: sample)
+        case .feedback(let sample): FeedbackSampleView(sample: sample)
+        case .people(let sample): PeopleSampleView(sample: sample)
         }
     }
 }
