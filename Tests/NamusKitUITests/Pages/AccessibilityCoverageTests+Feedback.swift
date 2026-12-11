@@ -5,8 +5,11 @@ extension AccessibilityCoverageTests {
     /// What VoiceOver gets from one of the feedback molecules' samples.
     static func feedbackReading(of sample: FeedbackSample) -> Reading {
         switch sample {
-        case .toast, .toastWithAction:
+        case .toast:
             .element(ToastLook.wordsAccessibility)
+        case .toastWithAction:
+            // Its words read with Dismiss (ToastTests.controls); its button reads by its own title.
+            .control(name: nil, target: ButtonChromeLook.labelAccessibility)
         case .toastWithLeading:
             .element(ToastLook.wholeAccessibility)
         case .swipeActionBar:
