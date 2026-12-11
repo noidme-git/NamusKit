@@ -18,8 +18,12 @@ struct AppModelSceneTests {
         AppModel(modules: modules, timeouts: timeouts, clock: clock)
     }
 
-    func module(_ id: ModuleID, needs: [Dependency] = [], sceneBody: @escaping @Sendable (SceneActivity) async -> Void = { _ in },
-                body: @escaping @Sendable (any ModuleContext) async throws -> Void = { _ in }) -> TestModule {
+    func module(
+        _ id: ModuleID,
+        needs: [Dependency] = [],
+        body: @escaping @Sendable (any ModuleContext) async throws -> Void = { _ in },
+        sceneBody: @escaping @Sendable (SceneActivity) async -> Void = { _ in }
+    ) -> TestModule {
         TestModule(id: id, dependencies: needs, journal: journal, body: body, sceneBody: sceneBody)
     }
 
@@ -31,7 +35,7 @@ struct AppModelSceneTests {
         await model.setActivity(.background, ofScene: first)
         #expect(model.sceneActivity == .background)
         #expect(journal.entries(startingWith: "scene") == [
-            "scene a active", "scene b active", "scene a background", "scene b background",
+            "scene a active", "scene b active", "scene a background", "scene b background"
         ])
     }
 
@@ -50,7 +54,9 @@ struct AppModelSceneTests {
         await model.removeScene(second)
         #expect(model.sceneActivity == .background)
         await model.removeScene(second)
-        #expect(journal.entries(startingWith: "scene") == ["scene a active", "scene a background", "scene a inactive", "scene a background"])
+        #expect(journal.entries(startingWith: "scene") == [
+            "scene a active", "scene a background", "scene a inactive", "scene a background"
+        ])
     }
 
     @Test("Modules that failed, or haven't started, aren't told")

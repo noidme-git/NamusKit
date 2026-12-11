@@ -67,41 +67,27 @@ public struct DependencyGraph: Sendable {
 
     // MARK: Working it out
 
+    /// What the modules declare: their identifiers, and the capabilities they provide, by name, with their
+    /// providers in the app's order.
+    private struct Declarations {
+        var ids = Set<ModuleID>()
+        var capabilities: [String: AnyCapability] = [:]
+        var providers: [String: [ModuleID]] = [:]
+    }
+
     /// Each module's dependencies, resolved to the modules that satisfy them, after checking the modules' identifiers
     /// and capabilities.
-    private static func requirements(of modules: [any Module], log: Log) throws(AppError) -> [ModuleID: [Requirement]] {
-        var ids = Set<ModuleID>()
-        for module in modules where !ids.insert(module.id).inserted {
-            throw .duplicateModule(module.id)
-        }
-        let (declared, providers) = try capabilities(of: modules)
+    private static func requirements(
+        of modules: [any Module],
+        log: Log
+    ) throws(AppError) -> [ModuleID: [Requirement]] {
+        let declarations = try declarations(of: modules)
         var requirements: [ModuleID: [Requirement]] = [:]
         for module in modules {
             var list: [Requirement] = []
             for dependency in module.dependencies {
-                switch dependency.target {
-                case .module(let id) where id == module.id:
-                    throw .dependencyCycle([id, id])
-                case .module(let id):
-                    if ids.contains(id) {
-                        list.append(Requirement(dependency: dependency, providers: [id]))
-                    } else if dependency.isOptional {
-                        log.debug("\(public: module.id) has no \(public: id), an optional dependency")
-                    } else {
-                        throw .missingModule(id, requiredBy: module.id)
-                    }
-                case .capability(let capability):
-                    if let existing = declared[capability.name], existing != capability {
-                        throw .conflictingCapability(capability.name)
-                    }
-                    let found = providers[capability.name, default: []]
-                    if found.isEmpty, !dependency.isOptional {
-                        throw .missingProvider(capability: capability.name, requiredBy: module.id)
-                    }
-                    if found.isEmpty {
-                        log.debug("\(public: module.id) has no provider of \(public: capability.name), an optional dependency")
-                    }
-                    list.append(Requirement(dependency: dependency, providers: found.filter { $0 != module.id }))
+                if let requirement = try requirement(for: dependency, of: module.id, in: declarations, log: log) {
+                    list.append(requirement)
                 }
             }
             requirements[module.id] = list
@@ -109,33 +95,70 @@ public struct DependencyGraph: Sendable {
         return requirements
     }
 
-    /// The capabilities the modules declare, by name, and their providers in the app's order.
-    private static func capabilities(
-        of modules: [any Module]
-    ) throws(AppError) -> (declared: [String: AnyCapability], providers: [String: [ModuleID]]) {
-        var declared: [String: AnyCapability] = [:]
-        var providers: [String: [ModuleID]] = [:]
+    /// One dependency of `module`, resolved; nil for an optional dependency on a module the app doesn't have.
+    private static func requirement(
+        for dependency: Dependency,
+        of module: ModuleID,
+        in declarations: Declarations,
+        log: Log
+    ) throws(AppError) -> Requirement? {
+        switch dependency.target {
+        case .module(let id) where id == module:
+            throw .dependencyCycle([id, id])
+        case .module(let id):
+            if declarations.ids.contains(id) {
+                return Requirement(dependency: dependency, providers: [id])
+            }
+            guard dependency.isOptional else { throw .missingModule(id, requiredBy: module) }
+            log.debug("\(public: module) has no \(public: id), an optional dependency")
+            return nil
+        case .capability(let capability):
+            if let existing = declarations.capabilities[capability.name], existing != capability {
+                throw .conflictingCapability(capability.name)
+            }
+            let found = declarations.providers[capability.name, default: []]
+            if found.isEmpty {
+                guard dependency.isOptional else {
+                    throw .missingProvider(capability: capability.name, requiredBy: module)
+                }
+                log.debug("\(public: module) has no provider of \(public: capability.name), an optional dependency")
+            }
+            return Requirement(dependency: dependency, providers: found.filter { $0 != module })
+        }
+    }
+
+    /// The modules' identifiers and capabilities, checked: no identifier twice, no capability name with two types or
+    /// provider counts, and no second provider of a capability that allows one.
+    private static func declarations(of modules: [any Module]) throws(AppError) -> Declarations {
+        var declarations = Declarations()
+        for module in modules where !declarations.ids.insert(module.id).inserted {
+            throw .duplicateModule(module.id)
+        }
         for module in modules {
             for capability in module.capabilities {
-                if let existing = declared[capability.name], existing != capability {
+                if let existing = declarations.capabilities[capability.name], existing != capability {
                     throw .conflictingCapability(capability.name)
                 }
-                declared[capability.name] = capability
-                if !providers[capability.name, default: []].contains(module.id) {
-                    providers[capability.name, default: []].append(module.id)
+                declarations.capabilities[capability.name] = capability
+                var found = declarations.providers[capability.name, default: []]
+                if !found.contains(module.id) {
+                    found.append(module.id)
                 }
-                let found = providers[capability.name, default: []]
+                declarations.providers[capability.name] = found
                 if !capability.allowsManyProviders, found.count > 1 {
                     throw .duplicateProvider(capability: capability.name, modules: found)
                 }
             }
         }
-        return (declared, providers)
+        return declarations
     }
 
     /// The start-up order: each step takes the first module, in the app's order, whose dependencies have all been
     /// taken.
-    private static func order(of ids: [ModuleID], requirements: [ModuleID: [Requirement]]) throws(AppError) -> [ModuleID] {
+    private static func order(
+        of ids: [ModuleID],
+        requirements: [ModuleID: [Requirement]]
+    ) throws(AppError) -> [ModuleID] {
         var remaining = ids
         var taken = Set<ModuleID>()
         var order: [ModuleID] = []

@@ -1,0 +1,88 @@
+import Foundation
+import NamusKitCore
+import NamusKitTesting
+import Testing
+@testable import NamusKitApp
+
+/// The app model stops what started, in reverse, within time limits, and can start again.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct AppModelStopTests: ModuleTesting {
+    let journal = Journal()
+    let clock = ManualClock()
+
+    // MARK: Stopping
+
+    @Test("Stopping stops what started, in reverse, and leaves failures as they were")
+    func stops() async {
+        let model = model([
+            module("a"),
+            module("b", needs: [.module("a")]),
+            module("broken") { _ in throw TestFailure.refused },
+            module("c", needs: [.module("b")])
+        ])
+        await model.start()
+        await model.stop()
+        #expect(journal.entries(startingWith: "stop") == ["stop c", "stop b", "stop a"])
+        #expect(model.phase == .stopped)
+        #expect(model.statuses["a"] == .stopped)
+        #expect(model.statuses["broken"] == .failed(ModuleFailure(module: "broken", reason: .threw)))
+        await model.stop()
+        #expect(journal.entries(startingWith: "stop").count == 3, "stopping again does nothing")
+    }
+
+    @Test("A module still stopping at its limit is left behind, and the others stop")
+    func stopTimeout() async {
+        let model = model(
+            [module("a"), module("stuck", stopBody: { await Gate().waitIgnoringCancellation() })],
+            timeouts: ModuleTimeouts(stop: .seconds(3))
+        )
+        await model.start()
+        let shutdown = Task { await model.stop() }
+        await clock.waitForSleepers(count: 1)
+        clock.advance(by: .seconds(3))
+        await shutdown.value
+        #expect(journal.entries(startingWith: "stop") == ["stop stuck", "stop a"])
+        #expect(model.statuses["stuck"] == .stopped)
+        #expect(model.phase == .stopped)
+    }
+
+    @Test("Stopping during start-up cancels the module starting, leaves the rest waiting, and stops what started")
+    func stopDuringStartup() async throws {
+        let began = Gate()
+        let model = model([
+            module("first"),
+            module("second") { _ in
+                began.open()
+                try await Gate().wait()
+            },
+            module("third")
+        ])
+        let startup = Task { await model.start() }
+        try await began.wait()
+        await model.stop()
+        await startup.value
+        #expect(model.statuses["second"] == .failed(ModuleFailure(module: "second", reason: .cancelled)))
+        #expect(model.statuses["third"] == .waiting)
+        #expect(model.statuses["first"] == .stopped)
+        #expect(model.phase == .stopped)
+    }
+
+    @Test("Starting after a stop starts everything again")
+    func restart() async {
+        let model = model([module("a"), module("b")])
+        await model.start()
+        await model.stop()
+        await model.start()
+        #expect(model.phase == .running)
+        #expect(journal.entries(startingWith: "start") == ["start a", "start b", "start a", "start b"])
+    }
+
+    @Test("Stopping before starting does nothing")
+    func stopIdle() async {
+        let model = model([module("a")])
+        await model.stop()
+        #expect(model.phase == .idle)
+        #expect(journal.entries(startingWith: "stop").isEmpty)
+    }
+}

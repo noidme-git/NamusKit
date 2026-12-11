@@ -34,7 +34,7 @@ struct DependencyGraphTests {
             module("top", needs: [.module("left"), .module("right")]),
             module("right", needs: [.module("base")]),
             module("left", needs: [.module("base")]),
-            module("base"),
+            module("base")
         ]
         #expect(try order(diamond) == ["base", "right", "left", "top"])
     }
@@ -46,7 +46,7 @@ struct DependencyGraphTests {
             module("settings", needs: [.capability(Capability<Int>.numbers)]),
             module("payments", provides: [AnyCapability(Capability<Int>.number)]),
             module("one", provides: [AnyCapability(Capability<Int>.numbers)]),
-            module("two", provides: [AnyCapability(Capability<Int>.numbers)]),
+            module("two", provides: [AnyCapability(Capability<Int>.numbers)])
         ]
         let order = try order(modules)
         #expect(order == ["payments", "checkout", "one", "two", "settings"])
@@ -54,7 +54,8 @@ struct DependencyGraphTests {
 
     @Test("A missing optional dependency is left out; a present one still orders the start-up")
     func optional() throws {
-        #expect(try order([module("a", needs: [.module("ghost").optional, .capability(Capability<Int>.number).optional])])
+        let optional = [Dependency.module("ghost").optional, .capability(Capability<Int>.number).optional]
+        #expect(try order([module("a", needs: optional)])
             == ["a"])
         #expect(try order([module("a", needs: [.module("b").optional]), module("b")]) == ["b", "a"])
     }
@@ -62,8 +63,12 @@ struct DependencyGraphTests {
     @Test("A module that needs a capability only it provides needs nothing else")
     func selfProvided() throws {
         let graph = try DependencyGraph([
-            module("a", needs: [.capability(Capability<Int>.numbers)], provides: [AnyCapability(Capability<Int>.numbers)]),
-            module("b", provides: [AnyCapability(Capability<Int>.numbers)]),
+            module(
+                "a",
+                needs: [.capability(Capability<Int>.numbers)],
+                provides: [AnyCapability(Capability<Int>.numbers)]
+            ),
+            module("b", provides: [AnyCapability(Capability<Int>.numbers)])
         ])
         #expect(graph.order == ["b", "a"])
         #expect(graph.requirements["a"]?.first?.providers == ["b"])
@@ -76,7 +81,7 @@ struct DependencyGraphTests {
             module("b", needs: [.module("a")]),
             module("c", needs: [.capability(Capability<Int>.number)]),
             module("d", provides: [AnyCapability(Capability<Int>.number)]),
-            module("e", needs: [.module("b")]),
+            module("e", needs: [.module("b")])
         ])
         #expect(graph.dependents(of: "a") == ["b", "e"])
         #expect(graph.dependents(of: "d") == ["c"])
@@ -114,7 +119,7 @@ struct DependencyGraphTests {
         #expect(throws: AppError.duplicateProvider(capability: "number", modules: ["a", "b"])) {
             try order([
                 module("a", provides: [AnyCapability(Capability<Int>.number)]),
-                module("b", provides: [AnyCapability(Capability<Int>.number)]),
+                module("b", provides: [AnyCapability(Capability<Int>.number)])
             ])
         }
     }
@@ -124,13 +129,13 @@ struct DependencyGraphTests {
         #expect(throws: AppError.conflictingCapability("number")) {
             try order([
                 module("a", provides: [AnyCapability(Capability<Int>.number)]),
-                module("b", needs: [.capability(Capability<String>.numberAsText)]),
+                module("b", needs: [.capability(Capability<String>.numberAsText)])
             ])
         }
         #expect(throws: AppError.conflictingCapability("number")) {
             try order([
                 module("a", provides: [AnyCapability(Capability<Int>.number)]),
-                module("b", provides: [AnyCapability(Capability<Int>("number", allowsManyProviders: true))]),
+                module("b", provides: [AnyCapability(Capability<Int>("number", allowsManyProviders: true))])
             ])
         }
     }
@@ -150,7 +155,7 @@ struct DependencyGraphTests {
                 module("free"),
                 module("a", needs: [.module("b")]),
                 module("b", needs: [.capability(Capability<Int>.number)]),
-                module("c", needs: [.module("a")], provides: [AnyCapability(Capability<Int>.number)]),
+                module("c", needs: [.module("a")], provides: [AnyCapability(Capability<Int>.number)])
             ])
         }
     }
@@ -161,7 +166,7 @@ struct DependencyGraphTests {
             try order([
                 module("a", needs: [.module("b")]),
                 module("b", needs: [.module("c")]),
-                module("c", needs: [.module("b")]),
+                module("c", needs: [.module("b")])
             ])
         }
     }

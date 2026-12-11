@@ -4,7 +4,7 @@ import Testing
 @testable import NamusKitApp
 
 /// The capability registry keeps what starting and started modules provide, and a module's context lets it read and
-/// provide only what it declared.
+/// provide only what it declared. The context is an organism, so the tests sit with the organisms.
 struct CapabilityRegistryTests {
     let sink = InMemoryLogSink()
 
@@ -111,7 +111,7 @@ struct CapabilityRegistryTests {
             "b read number from 0 providers",
             "b found no started provider of number",
             "b read numbers without declaring it",
-            "b provided number without declaring it",
+            "b provided number without declaring it"
         ])
     }
 }

@@ -75,25 +75,26 @@ public struct RouteParameter: Sendable, Hashable {
         guard !text.isEmpty, !text.unicodeScalars.contains(where: Self.isRefused) else { return nil }
         switch kind {
         case .integer(let range):
-            guard let number = Self.integer(from: text), range.contains(number) else { return nil }
-            return .integer(number)
+            return Self.integer(from: text).flatMap { range.contains($0) ? .integer($0) : nil }
         case .token(let maximumLength):
-            guard text.count <= maximumLength, text.unicodeScalars.allSatisfy(Self.isTokenScalar) else { return nil }
-            return .text(text)
+            return text.count <= maximumLength && text.unicodeScalars.allSatisfy(Self.isTokenScalar) ? .text(text) : nil
         case .text(let maximumLength):
-            guard text.count <= maximumLength else { return nil }
-            return .text(text)
+            return text.count <= maximumLength ? .text(text) : nil
         case .uuid:
-            guard text.utf8.count == 36, let uuid = UUID(uuidString: text) else { return nil }
-            return .uuid(uuid)
+            return text.utf8.count == 36 ? UUID(uuidString: text).map(RouteValue.uuid) : nil
         case .choice(let values):
             return values.contains(text) ? .text(text) : nil
         case .boolean:
-            switch text {
-            case "true", "1": return .boolean(true)
-            case "false", "0": return .boolean(false)
-            default: return nil
-            }
+            return Self.boolean(from: text).map(RouteValue.boolean)
+        }
+    }
+
+    /// `true` for "true" or "1", `false` for "false" or "0", nil for anything else.
+    private static func boolean(from text: String) -> Bool? {
+        switch text {
+        case "true", "1": true
+        case "false", "0": false
+        default: nil
         }
     }
 
@@ -111,13 +112,15 @@ public struct RouteParameter: Sendable, Hashable {
         return Int(text)
     }
 
-    private static func isTokenScalar(_ scalar: Unicode.Scalar) -> Bool {
-        scalar.isASCII && (scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || scalar == "-" || scalar == "_")
+    /// Whether `scalar` is an ASCII letter, a digit, `-` or `_`: a token's characters, and a route parameter's name's.
+    static func isTokenScalar(_ scalar: Unicode.Scalar) -> Bool {
+        guard scalar.isASCII else { return false }
+        return scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) || scalar == "-" || scalar == "_"
     }
 
-    /// Control characters, invisible formatting characters such as bidirectional overrides, and line and paragraph
-    /// separators.
-    private static func isRefused(_ scalar: Unicode.Scalar) -> Bool {
+    /// Whether `scalar` is refused anywhere in a link: a control character, an invisible formatting character such as
+    /// a bidirectional override, a line or paragraph separator, or a surrogate, private-use or unassigned code point.
+    static func isRefused(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .control, .format, .lineSeparator, .paragraphSeparator, .surrogate, .privateUse, .unassigned: true
         default: false

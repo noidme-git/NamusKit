@@ -17,7 +17,8 @@ struct AppRootTests {
         #expect(RootScreen(phase: .running, hasBlockingFailures: true) == .failure(canRetry: true))
         #expect(RootScreen(phase: .stopping, hasBlockingFailures: false) == .content)
         #expect(RootScreen(phase: .stopped, hasBlockingFailures: true) == .failure(canRetry: true))
-        #expect(RootScreen(phase: .misconfigured(.unknownRoute), hasBlockingFailures: false) == .failure(canRetry: false))
+        #expect(RootScreen(phase: .misconfigured(.unknownRoute), hasBlockingFailures: false)
+            == .failure(canRetry: false))
     }
 
     @Test("A model whose required module failed leads the root to its failure screen")
@@ -66,7 +67,7 @@ struct AppRootTests {
         #expect(sink.entries.map(\.level) == [.notice, .notice, .notice, .notice, .info])
         #expect(sink.entries.map(\.message) == [
             "showing the progress screen", "showing the failure screen", "showing the misconfigured screen",
-            "showing the content screen", "trying start-up again",
+            "showing the content screen", "trying start-up again"
         ])
     }
 
