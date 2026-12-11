@@ -1,0 +1,341 @@
+theme=glass direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=glass direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=glass direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=solid direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=solid direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=solid direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=elevated direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=elevated direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=elevated direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=outlined direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=outlined direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=outlined direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=immersive direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=immersive direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=immersive direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=highContrast direction=leftToRight scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=highContrast direction=rightToLeft scheme=light type=large locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
+
+theme=highContrast direction=leftToRight scheme=light type=accessibility5 locale=en
+title "Shop"
+toolbar primaryAction:
+  HStack spacing="xxSmall" a11y.combine
+    Icon name="Cart" systemImage="cart"
+body:
+  DataPhase data="products"
+    phase=loaded
+    List
+      ForEach items=list(2)
+        row
+          ListRow title="Steel bottle"
+            slot trailing:
+              PriceText price=499 INR
+        row
+          ListRow title="Lunch box"
+            slot trailing:
+              PriceText price=0 INR
