@@ -6,11 +6,11 @@ extension AccessibilityCoverageTests {
     static func progressReading(of sample: ProgressSample) -> Reading {
         switch sample {
         case .pageIndicator:
-            .element(PageIndicatorLook.accessibility(page: 1, count: 5))
+            .control(name: PageIndicatorLook.accessibility(page: 1, count: 5), target: PositionInputLook.target)
         case .pageIndicatorWindowed:
-            .element(PageIndicatorLook.accessibility(page: 6, count: 12))
+            .control(name: PageIndicatorLook.accessibility(page: 6, count: 12), target: PositionInputLook.target)
         case .pageIndicatorSegments:
-            .element(PageIndicatorLook.accessibility(page: 1, count: 4))
+            .control(name: PageIndicatorLook.accessibility(page: 1, count: 4), target: PositionInputLook.target)
         case .countdown:
             countdown(secondsLeft: 3 * 60 * 60)
         case .countdownEndingSoon:
@@ -50,11 +50,11 @@ extension AccessibilityCoverageTests {
     static func contentReading(of sample: ContentSample) -> Reading {
         switch sample {
         case .ratingPicker:
-            .element(RatingPickerLook.accessibility(title: RatingPickerLook.defaultTitle, rating: 3, maximum: 5))
+            ratingPicker(title: RatingPickerLook.defaultTitle, rating: 3)
         case .ratingPickerUnset:
-            .element(RatingPickerLook.accessibility(title: .given(Text("Delivery")), rating: 0, maximum: 5))
+            ratingPicker(title: .given(Text("Delivery")), rating: 0)
         case .ratingPickerDisabled:
-            .element(RatingPickerLook.accessibility(title: RatingPickerLook.defaultTitle, rating: 4, maximum: 5))
+            ratingPicker(title: RatingPickerLook.defaultTitle, rating: 4)
         case .tagList:
             .element(TagListLook.accessibility(highlightedCount: 2))
         case .tagListPlain:
@@ -68,7 +68,16 @@ extension AccessibilityCoverageTests {
         case .factRow, .factRowEmphasized:
             .element(FactRowLook.accessibility)
         case .factRowConcealed:
-            .element(ConcealedLook.coverAccessibility(label: Text(FactRowLook.hidden)))
+            .element(ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden)))
         }
+    }
+
+    /// A rating picker of five stars named `title` at `rating`: the adjustable element, and the row inside it that
+    /// takes the taps.
+    static func ratingPicker(title: ViewAccessibility.Words, rating: Int) -> Reading {
+        .control(
+            name: RatingPickerLook.accessibility(title: title, rating: rating, maximum: 5),
+            target: PositionInputLook.target
+        )
     }
 }

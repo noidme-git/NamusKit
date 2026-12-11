@@ -14,7 +14,8 @@ import SwiftUI
 /// in the emphasis role for a total, unless the ``FactRowTokens`` say otherwise. A concealed value shows only a lock
 /// over a blurred stand-in: the fact carries no value, so nothing hidden reaches the screen (``Fact``). At
 /// accessibility text sizes the value goes under the label, so neither is squeezed, and both wrap rather than being
-/// cut short.
+/// cut short. It's laid out by the theme, as the kit's other rows are, rather than by `LabeledContent`, whose styles
+/// don't stack at those sizes: in a `Form` that should look like the system's, use `LabeledContent` itself.
 ///
 /// VoiceOver reads the row as one element, the label then the value, or the label then "Hidden" while it's concealed,
 /// never the stand-in. The row only draws; the concealment it draws writes to the log under "ui.concealed", at debug,
@@ -23,7 +24,8 @@ import SwiftUI
 /// Don't put a control in the value: a row people act on is a ``ListRow``. Don't conceal a value by giving the fact a
 /// placeholder of your own: conceal it, so the kit says it's hidden.
 ///
-/// - Made of: the label and value in text roles, and `concealed(_:label:)` over a stand-in while the value is hidden.
+/// - Made of: the label and value in text roles, in the theme's side-by-side layout, and `concealed(_:label:)` over a
+///   stand-in while the value is hidden.
 /// - Used by: an app's profiles, product details, order summaries and price breakdowns.
 public struct FactRow: View {
     private let fact: Fact
@@ -76,27 +78,18 @@ private struct FactValue: View {
             case .concealed: Text(verbatim: FactRowLook.standIn)
             }
         }
-        .concealed(value == .concealed, label: Text(FactRowLook.hidden))
+        .concealed(value == .concealed, label: Text(ConcealedLook.hidden))
     }
 }
 
 /// What a fact row draws in place of a hidden value, and what VoiceOver hears of it: pure value code, which writes
-/// nothing to the log.
+/// nothing to the log. The lock's "Hidden" is the concealed content's own (``ConcealedLook/hidden``).
 enum FactRowLook {
     /// What a concealed value's lock covers: a few dots, never the value, which the fact doesn't carry.
     static let standIn = "••••••"
 
     /// What VoiceOver hears of the row: one element, the label then the value, or then "Hidden".
     static let accessibility = ViewAccessibility(element: .combined)
-
-    /// "Hidden": what the lock over a concealed value says.
-    static var hidden: LocalizedStringResource {
-        LocalizedStringResource(
-            "Hidden",
-            bundle: #bundle,
-            comment: "What VoiceOver reads for an image, or a detail such as an income, the person can't see yet."
-        )
-    }
 }
 
 #Preview("Fact row") {

@@ -12,7 +12,7 @@ struct ContentMoleculeTests {
     func sectionHeaderWords() {
         #expect(SectionHeaderLook.titleAccessibility.element == .combined)
         #expect(SectionHeaderLook.titleAccessibility.traits == .isHeader)
-        let header = SectionHeader(String("Similar items"), count: 24, actionTitle: Text(verbatim: "See all")) {}
+        let header = SectionHeader(String("Similar items"), count: 24, actionTitle: String("See all")) {}
         let applied = AppliedAccessibilityReading.values(in: header)
         #expect(applied.contains(SectionHeaderLook.titleAccessibility))
         #expect(applied.contains(ButtonChromeLook.labelAccessibility))
@@ -28,6 +28,53 @@ struct ContentMoleculeTests {
         SectionHeader.perform({ entriesWhenRun = sink.entries.count }, events: events)
         #expect(entriesWhenRun == 1)
         #expect(sink.entries.map(\.message) == ["actionTapped"])
+    }
+
+    /// `view` drawn in `family`, light, in `direction`, and the middle column, from 0 to 1 across it, of its pixels in
+    /// `colour`.
+    static func centre(
+        of colour: SRGBColor,
+        in view: some View,
+        family: Theme.Family,
+        direction: LayoutDirection
+    ) throws -> Double? {
+        let drawn = view
+            .theme(family.theme)
+            .environment(\.colorScheme, .light)
+            .environment(\.layoutDirection, direction)
+        let pixels = try #require(OffscreenDrawing.image(of: drawn).flatMap(Pixels.init))
+        return pixels.centreColumn(of: colour).map { $0 / Double(pixels.width) }
+    }
+
+    @Test(
+        "A section header's action is at the trailing edge: the right, or the left right to left, in every theme",
+        arguments: Theme.Family.allCases
+    )
+    func sectionHeaderMirrors(family: Theme.Family) throws {
+        let action = family.theme.palette(for: .light).accent.text
+        let header = SectionHeader(String("Recent"), actionTitle: String("See all")) {}.frame(width: 300)
+        let leftToRight = try #require(try Self.centre(of: action, in: header, family: family, direction: .leftToRight))
+        let rightToLeft = try #require(try Self.centre(of: action, in: header, family: family, direction: .rightToLeft))
+        #expect(leftToRight > 0.6, "\(family)")
+        #expect(rightToLeft < 0.4, "\(family)")
+    }
+
+    /// The action drew its own words in the accent, so `.disabled(true)` left "See all" looking tappable.
+    @Test("A disabled section header's action turns to the secondary text colour")
+    func sectionHeaderDisabled() throws {
+        let palette = Theme.solid.palette(for: .light)
+        func pixels(isEnabled: Bool) throws -> Pixels {
+            let header = SectionHeader(String("Recent"), actionTitle: String("See all")) {}
+                .frame(width: 300)
+                .disabled(!isEnabled)
+                .theme(.solid)
+                .environment(\.colorScheme, .light)
+            return try #require(OffscreenDrawing.image(of: header).flatMap(Pixels.init))
+        }
+        let enabled = try pixels(isEnabled: true)
+        #expect(enabled.count(of: palette.accent.text, inColumns: 0..<enabled.width) > 0)
+        let disabled = try pixels(isEnabled: false)
+        #expect(disabled.count(of: palette.accent.text, inColumns: 0..<disabled.width) == 0)
     }
 
     // MARK: - Expandable text
@@ -75,9 +122,33 @@ struct ContentMoleculeTests {
         #expect(AppliedAccessibilityReading.values(in: shown).contains(FactRowLook.accessibility))
         let concealed = FactRow(Fact(id: "income", label: Text(verbatim: "Income"), value: .concealed))
         let applied = AppliedAccessibilityReading.values(in: concealed)
-        let cover = ConcealedLook.coverAccessibility(label: Text(FactRowLook.hidden))
+        let cover = ConcealedLook.coverAccessibility(label: Text(ConcealedLook.hidden))
         #expect(applied.contains { $0 == cover && AccessibilityWords($0).label == "Hidden" })
         #expect(applied.contains(ConcealedLook.contentAccessibility(isConcealed: true)))
+    }
+
+    @Test(
+        "A fact row's value is at the trailing edge and its label at the leading one, in both directions",
+        arguments: Theme.Family.allCases
+    )
+    func factMirrors(family: Theme.Family) throws {
+        let palette = family.theme.palette(for: .light)
+        // The label is in the secondary text colour and the value in the primary one.
+        let row = FactRow(Fact(id: "height", label: Text(verbatim: "Height"), value: .shown(Text(verbatim: "175"))))
+            .frame(width: 300)
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let value = try #require(
+                try Self.centre(of: palette.primaryText, in: row, family: family, direction: direction)
+            )
+            let label = try #require(
+                try Self.centre(of: palette.secondaryText, in: row, family: family, direction: direction)
+            )
+            if direction == .leftToRight {
+                #expect(value > 0.6 && label < 0.4, "\(family)")
+            } else {
+                #expect(value < 0.4 && label > 0.6, "\(family)")
+            }
+        }
     }
 
     @Test("A fact's value hidden and then shown writes that change, never its label or value")
